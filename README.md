@@ -11,7 +11,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
 ![Lisans](https://img.shields.io/badge/lisans-GPL--3.0-E8A33D)
 
-<img src="docs/screenshots/demo.gif" alt="Tayf ile ışık ayarı, hazır ayarlar, arka plan silme ve yazı ekleme" width="100%">
+<img src="docs/screenshots/demo.gif" alt="Tayf'ın dört bölümü: ışık ayarı, arka plan silme, logo çizimi ve sayfa tasarımı" width="100%">
 
 </div>
 
@@ -101,7 +101,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.9-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.9-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
+1. **[Tayf-2.0-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-2.0-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
@@ -123,7 +123,7 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar ve Ulukayın'da açık olan işini görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Katman Stüdyosu'nda yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Çizim'de serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; stüdyodaki, Çizim'deki ve Sayfa'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar ve Ulukayın'da açık olan işini görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafın kalitesini artırır: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Ülgen'de yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Tulpar'da serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Ülgen, Tulpar ve Ulukayın'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
 
 - Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen dört bölümde açık olan işin bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
@@ -208,6 +208,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video ve ses düzenlemez ([değerlendirme](docs/video-ses.md)).
+- Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - PSD dosyalarını açmaz.
 
 ## Teşekkürler

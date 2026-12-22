@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [2.0] - 2026-12-22
+
+Yapay zekâ artık açık pencerede, dört bölümde de sen izlerken çalışıyor. Bölümler adını Türk mitolojisinden alıyor.
+
 ### Eklendi
 
 - **Yapay zekâ açık pencerede:** Araçlar menüsünden izin verirsen yapay zekâ dört bölümde açık işini görüp sen izlerken düzenler. Ülgen'de yazı, efekt ve ayar katmanı ekler, Tulpar'da serbest eğri çizer. Her değişiklik tek Ctrl+Z ile geri alınır, izin her açılışta kapalı gelir. Zemin, bayrak ya da lamba gibi bir yeri ayrıca seçebilir, yakından bakabilir, önceki hâliyle karşılaştırabilir, hazır görünümleri kullanabilir.
@@ -175,6 +179,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.0]: https://github.com/Armone0/tayf/releases/tag/v2.0
 [1.9]: https://github.com/Armone0/tayf/releases/tag/v1.9
 [1.8]: https://github.com/Armone0/tayf/releases/tag/v1.8
 [1.7]: https://github.com/Armone0/tayf/releases/tag/v1.7
