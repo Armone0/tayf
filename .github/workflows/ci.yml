@@ -37,4 +37,5 @@ jobs:
       - run: python test_islem.py
       - run: python test_coklu.py
       - run: python test_uygulama.py
+      - run: python test_arsiv.py
       - run: python -u -X faulthandler test_katman.py  # Qt ve onnxruntime çökerse yeri görünsün

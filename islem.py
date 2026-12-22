@@ -57,7 +57,8 @@ MASKE_AYAR = [ISIK[0], ISIK[1], ISIK[2], ISIK[3], RENK[0], RENK[3], DETAY[1],
 KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + RENKLENDIRME + OBJEKTIF + LUT
 DUZ_EGRI = [[0.0, 0.0], [1.0, 1.0]]
 TAM_KARE = [0.0, 0.0, 1.0, 1.0]
-YEREL = ("kirp", "maskeler", "lekeler", "yildiz", "etiket")  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
+KUNYE = ("yildiz", "etiket", "baslik", "not")  # görüntüyü değiştirmez
+YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
 TUVAL = 1600  # yarıçaplar bu uzun kenara göre tanımlı; fırça maskesi de bu boyda çizilir
 
 _havuz = ThreadPoolExecutor(6)
@@ -69,7 +70,7 @@ def varsayilan():
     p["kirp"] = {"don": 0, "yatay": False, "dikey": False, "aci": 0.0, "dikey_p": 0.0, "yatay_p": 0.0,
                  "kutu": list(TAM_KARE)}
     p["maskeler"], p["lekeler"], p["yildiz"] = [], [], 0
-    p["etiket"] = []
+    p["etiket"], p["baslik"], p["not"] = [], "", ""
     p["lut"] = None  # LUT_KLASOR'deki dosyanın adı
     return p
 
@@ -108,6 +109,10 @@ def _nokta(v, yedek=(0.0, 0.0)):
 def etiketler(d):
     e = d.get("etiket")
     return list(dict.fromkeys(x.strip()[:40] for x in e if isinstance(x, str) and x.strip()))[:30] if isinstance(e, list) else []
+
+
+def yazi(d, k):
+    return d[k] if isinstance(d.get(k), str) else ""
 
 
 def temizle(d):
@@ -176,6 +181,7 @@ def temizle(d):
         p["maskeler"].append(y)
     p["yildiz"] = int(_sayi(d.get("yildiz"), 0, 5))
     p["etiket"] = etiketler(d)
+    p["baslik"], p["not"] = yazi(d, "baslik"), yazi(d, "not")
     lekeler = d.get("lekeler")
     for l in lekeler if isinstance(lekeler, list) else []:
         if isinstance(l, dict) and isinstance(l.get("n"), list) and l["n"]:

@@ -579,7 +579,9 @@ class Pencere(AnaPencere):
         if not self.kutuphane:
             k = self.kutuphane = Kutuphane(self, VERI / "kutuphane.json")
             k.ac.connect(self._kutuphaneden)
-            k.etiketlendi.connect(self._etiketle)
+            k.kunye_degisti.connect(self._kunye_yaz)
+            k.adlandirildi.connect(self._adlandirildi)
+            k.engel = self._ad_engeli
         self._durdu()  # açık fotoğrafın yıldızı da görünsün
         self.kutuphane.show()
         self.kutuphane.activateWindow()
@@ -592,11 +594,37 @@ class Pencere(AnaPencere):
         self.konum_ac(yol)
         self.activateWindow()
 
-    def _etiketle(self, yeni):
+    def _kunye_yaz(self, yeni):
+        """Kütüphanede değişen etiket, başlık ve not: {yol: {anahtar: değer}}"""
         if self.foto and self.yol in yeni:
-            self.p["etiket"] = yeni[self.yol]
+            self.p.update(yeni[self.yol])
             self._durdu()
-        self._topluca_yaz({y: {"etiket": e} for y, e in yeni.items() if y != self.yol or not self.foto})
+        diger = {y: k for y, k in yeni.items() if y != self.yol or not self.foto}
+        if diger:
+            self._topluca_yaz(diger)
+
+    def _ad_engeli(self, yollar):
+        """Bu fotoğrafların adı şu an değiştirilemezse nedenini söyler: bekleyen iş eski yola bağlıdır."""
+        if self.aktar["kalan"]:
+            return "Dışa aktarma sürüyor. Bitince yeniden dene."
+        st = self.studyo.s.katmanlar if self.studyo else []
+        acik = [Path(y) for y in (self.yol, self.istenen, self.studyo and self.studyo.kaynak, *(k.bagli["yol"] for k in st if k.bagli)) if y]
+        for y in yollar:
+            for a in acik:
+                if y == a or (y.name.lower() == a.name.lower() and y.exists() and a.exists() and y.samefile(a)):
+                    return f"{y.name} şu an açık, adı değiştirilemez. Onu seçimden çıkar ya da önce başka bir fotoğraf aç."
+        return ""
+
+    def _adlandirildi(self, yeni):
+        """Şerit ve toplu geri alma eski yolu tutmasın: {eski: yeni}"""
+        self.toplu_geri = {yeni.get(y, y): p for y, p in self.toplu_geri.items()}
+        for i in map(self.serit.item, range(self.serit.count())):
+            y = yeni.get(i.data(Qt.UserRole))
+            if y:
+                i.setData(Qt.UserRole, y)
+                i.setToolTip(y.name)
+                self._yildiz_goster(i, i.data(Qt.UserRole + 1))
+                self.kucuk_isci.ekle(y, lambda y=y: qresim(dosya.kucuk_resim(y)))
 
     def konum_ac(self, yol):
         """Klasörü şeride doldurur; yol bir fotoğrafsa onu, klasörse ilk fotoğrafı açar."""
@@ -997,7 +1025,7 @@ class Pencere(AnaPencere):
         self._ayarla({**self.p, "sicaklik": v[0], "ton": v[1]})
 
     def sifirla(self):
-        self._ayarla({**islem.varsayilan(), **{k: self.p[k] for k in ("yildiz", "etiket")}})
+        self._ayarla({**islem.varsayilan(), **{k: self.p[k] for k in islem.KUNYE}})
 
     def _egri_goster(self):
         k = KANALLAR[self.kanal.checkedId()][1]
@@ -1579,7 +1607,7 @@ class Pencere(AnaPencere):
         self.activateWindow()
 
     def _ayarlar(self):
-        return copy.deepcopy({k: v for k, v in self.p.items() if k not in ("yildiz", "etiket")})
+        return copy.deepcopy({k: v for k, v in self.p.items() if k not in islem.KUNYE})
 
     def studyoya_gec(self):
         """Stüdyoda bu fotoğraftan kalan iş varsa ona döner, yoksa fotoğrafı gönderir."""
@@ -1672,6 +1700,8 @@ class Pencere(AnaPencere):
                 e.ignore()
                 return
             self._aktarmayi_durdur()
+        if self.kutuphane:
+            self.kutuphane.yazilani_kaydet()
         for p in (self.studyo, self.cizim):
             if p and not p.close():
                 e.ignore()

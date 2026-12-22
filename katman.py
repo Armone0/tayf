@@ -650,7 +650,7 @@ def proje_oku(yol):
                 k.ayar, k.stil = ayar, efekt.stil(b["stil"]) if b.get("stil") else None
                 if im and isinstance(bagli, dict) and isinstance(bagli.get("yol"), str):
                     p = islem.temizle(bagli.get("ayar"))
-                    del p["yildiz"], p["etiket"]
+                    p = {a: v for a, v in p.items() if a not in islem.KUNYE}
                     k.bagli = {"yol": bagli["yol"], "ayar": p}
                 if (im or ayar) and b.get("maske"):
                     m = cv2.imdecode(np.frombuffer(z.read(f"{i}m.png"), np.uint8), cv2.IMREAD_GRAYSCALE)
