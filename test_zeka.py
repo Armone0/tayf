@@ -8,8 +8,10 @@ import cv2
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import Qt
+from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
+import islem
 import uygulama
 import zeka
 from test_uygulama import bekle
@@ -57,6 +59,74 @@ def test_nesne():
         assert a[m > 0].min() > 20
     finally:
         zeka.NESNE = model
+
+
+def nesneler():
+    """Kare olmayan, dik fotoğraf: üstte kırmızı daire, altta mavi kutu."""
+    a = np.full((900, 600, 3), (190, 185, 175), np.uint8)
+    cv2.circle(a, (430, 200), 90, (200, 40, 40), -1, cv2.LINE_AA)
+    cv2.rectangle(a, (80, 600), (300, 780), (30, 60, 170), -1)
+    return a
+
+
+def ortusme(m, renk):
+    """Bulunan maskenin gerçek nesneyle örtüşmesi, 0..1."""
+    a = nesneler()
+    g, b = (np.abs(a.astype(int) - renk).sum(2) < 60), cv2.resize(m, (600, 900)) > 127
+    return (g & b).sum() / (g | b).sum()
+
+
+def test_tikla(d):
+    f = d / "nesne.png"
+    Image.fromarray(nesneler()).save(f)
+    w = uygulama.Pencere()
+    w.setAttribute(Qt.WA_DontShowOnScreen)
+    w.resize(1300, 900)
+    w.show()
+    w.konum_ac(f)
+    bekle(lambda: w.foto and w.yol == f)
+    t, L = w.tuval, 900
+
+    def tikla(x, y, tus=Qt.NoModifier):
+        QTest.mouseClick(t, Qt.LeftButton, tus, t.ekrana([x / L, y / L]).toPoint())
+
+    maske = lambda i: (islem._maske_resmi(w.p["maskeler"][i]["png"]) * 255).astype(np.uint8)
+    w.maske_dugme["Nesneye tıkla"].click()
+    assert t.nesne_bekle and not w.p["maskeler"]
+    w._arac("el")
+    tikla(430, 200)
+    assert not w.p["maskeler"], "araç değişince bekleyen tıklama iptal olur"
+    w.maske_dugme["Nesneye tıkla"].click()
+    tikla(430, 200)
+    assert len(w.p["maskeler"]) == 1 and not t.nesne_bekle and w.nesne_ipucu.isVisible()
+    print(f"  örtüşme {ortusme(maske(0), (200, 40, 40)):.2f}")
+    assert ortusme(maske(0), (200, 40, 40)) > 0.9
+    w._durdu()
+    tikla(190, 690)  # aynı maskeye ikinci nesne
+    assert len(w.p["maskeler"]) == 1 and maske(0)[785, 216] > 127 and maske(0)[227, 489] > 127, "ikinci tıklama birinciyi düşürmez"
+    tikla(190, 690, Qt.AltModifier)
+    assert [n[2] for n in w.p["maskeler"][0]["noktalar"]] == [True, True, False]
+    assert ortusme(maske(0), (200, 40, 40)) > 0.9, "yalnız Alt ile tıklanan nesne çıkar"
+    w._durdu()
+    w._gecmise_git(-1)
+    assert len(w.p["maskeler"][0]["noktalar"]) == 1
+    # kırpılmış ve çevrilmiş fotoğrafta tıklanan yer kaymaz
+    w.p["kirp"].update(kutu=[0.05, 0.4, 0.95, 1.0], aci=4.0)
+    w._ekrani_yenile()
+    w.maske_dugme["Nesneye tıkla"].click()
+    tikla(190, 690)
+    assert len(w.p["maskeler"]) == 2 and ortusme(maske(1), (30, 60, 170)) > 0.9
+    w.maske_ekle("dogrusal")
+    tikla(300, 700)
+    assert len(w.p["maskeler"]) == 3 and len(w.p["maskeler"][1]["noktalar"]) == 1
+    uyari, eski = [], (QMessageBox.warning, zeka.TIKLA)
+    QMessageBox.warning, zeka.TIKLA = lambda *x: uyari.append(x[2]), (Path("yok.onnx"),)
+    try:
+        w.maske_dugme["Nesneye tıkla"].click()
+        assert uyari and not t.nesne_bekle
+    finally:
+        QMessageBox.warning, zeka.TIKLA = eski
+    w.close()
 
 
 def test_buyut():
@@ -121,6 +191,9 @@ if __name__ == "__main__":
         if zeka.NESNE.exists():
             test_nesne()
             print("tamam nesne")
+        if all(f.exists() for f in zeka.TIKLA):
+            test_tikla(Path(d))
+            print("tamam tikla")
         test_buyut()
         print("tamam buyut")
         test_pencere(Path(d))

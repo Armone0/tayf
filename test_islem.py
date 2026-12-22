@@ -399,6 +399,10 @@ def test_gokyuzu():
     p["maskeler"] = [I.resim_maskesi("Gökyüzü", m)]
     p["maskeler"][0]["ayar"]["pozlama"] = -2.0
     assert I.temizle(json.loads(json.dumps(p))) == p
+    p["maskeler"][0]["noktalar"] = [[0.2, 0.3, True], [0.4, 0.1, False]]  # tıklanan nesne yeniden açılınca düzeltilebilir
+    assert I.temizle(json.loads(json.dumps(p))) == p
+    bozuk = {**p, "maskeler": [{**p["maskeler"][0], "noktalar": [[1], "x", [0.1, "a", 1]]}]}
+    assert I.temizle(bozuk)["maskeler"][0]["noktalar"] == [[0.1, 0.0, False]]
     assert I.temizle({"maskeler": [{"tur": "resim", "png": "bozuk"}, {"tur": "resim"}]})["maskeler"] == []
     a, b = I.isle(im, p), I.isle(im, ayarli())
     assert a[100, 600].mean() < b[100, 600].mean() * 0.7 and np.abs(a[700] - b[700]).max() < 0.02

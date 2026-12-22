@@ -1,12 +1,16 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Nesne silme ve büyütme modelleri; internetsiz çalışır. Arayüzden bağımsız.
+"""Nesne silme, büyütme ve tıklanan nesneyi bulma modelleri; internetsiz çalışır. Arayüzden bağımsız.
 
 model/nesne.onnx: LaMa, Apache-2.0, sha256 7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2
   https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx
 model/buyut.onnx: Real-ESRGAN realesr-general-x4v3, BSD-3-Clause (model/buyut-LISANS.txt); .pth dosyasından ONNX'e çevrildi
   https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
+model/tikla-kodlayici.onnx, tikla-cozucu.onnx: MobileSAM, Apache-2.0
+  sha256 580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749, 93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d
+  https://huggingface.co/Acly/MobileSAM (mobile_sam_image_encoder.onnx, sam_mask_decoder_single.onnx)
 """
+import hashlib
 from pathlib import Path
 
 import cv2
@@ -16,6 +20,8 @@ import islem
 
 KLASOR = Path(__file__).parent / "model"
 NESNE, BUYUT = KLASOR / "nesne.onnx", KLASOR / "buyut.onnx"
+TIKLA = KLASOR / "tikla-kodlayici.onnx", KLASOR / "tikla-cozucu.onnx"
+_tikla_onbellek = (None, None)  # son fotoğrafın özeti ve modelin ondan çıkardığı
 BUYUK_PIKSEL = 120e6  # büyütülmüş görüntünün sınırı
 
 
@@ -68,6 +74,30 @@ def nesne_sil(a, m):
         g = cv2.GaussianBlur(cv2.dilate(pm, np.ones((5, 5), np.uint8)), (0, 0), 1.5)[..., None].astype(np.float32) / 255
         g = np.maximum(g, pm[..., None] > 0)
         renk[:] = np.clip(renk * (1 - g) + s * g + 0.5, 0, 255)
+
+
+def tiklanan(rgb, noktalar):
+    """RGB uint8 fotoğrafta tıklanan nesnenin uint8 maskesi (uzun kenar 1024); bulunamazsa None.
+
+    noktalar: [x, y, ekle] listesi; x ve y uzun kenara bölünmüş, ekle False ise oradaki nesne maskeden çıkarılır."""
+    global _tikla_onbellek
+    h, w = rgb.shape[:2]
+    o = 1024 / max(h, w)
+    x = cv2.resize(rgb, (max(1, round(w * o)), max(1, round(h * o))), interpolation=cv2.INTER_AREA if o < 1 else cv2.INTER_LINEAR)
+    ozet = hashlib.sha256(x).digest(), x.shape
+    if _tikla_onbellek[0] != ozet:
+        _tikla_onbellek = ozet, _oturum(TIKLA[0]).run(None, {"input_image": x.astype(np.float32)})[0]
+    cozucu = _oturum(TIKLA[1])
+    # Model bütün noktaları tek nesne sayar: ikinci nesneye tıklayınca birincisi düşerdi. Her tıklamanın nesnesi ayrı bulunup eklenir ya da çıkarılır.
+    s = np.full(x.shape[:2], -1, np.float32)
+    for a, b, ekle in noktalar:
+        m = cozucu.run(["masks"], {
+            "image_embeddings": _tikla_onbellek[1],
+            "point_coords": np.float32([[[a * 1024, b * 1024], [0, 0]]]), "point_labels": np.float32([[1, -1]]),  # ikinci nokta: kutu verilmedi
+            "mask_input": np.zeros((1, 1, 256, 256), np.float32), "has_mask_input": np.zeros(1, np.float32),
+            "orig_im_size": np.float32(x.shape[:2])})[0][0, 0]
+        s = np.maximum(s, m) if ekle else np.minimum(s, -m)
+    return (np.clip(s + 0.5, 0, 1) * 255 + 0.5).astype(np.uint8) if (s > 0).any() else None
 
 
 def buyut(rgb, kat, ilerle=lambda oran: None, dur=lambda: False, temizle=False):

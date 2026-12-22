@@ -31,7 +31,7 @@ Tayf'ın dört bölümü adını Türk mitolojisinden alır:
 <img src="docs/ekran/duzenle.jpg" alt="Düzenleme ekranı: roket fotoğrafının öncesi ve sonrası yan yana" width="100%">
 
 - **Işık ve renk:** pozlama, kontrast, gölgeler, ton eğrisi, renk karışımı, renklendirme, sis giderme, gren azaltma
-- **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske; gökyüzünü ve konuyu kendisi bulur
+- **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur
 - **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik, perspektif, fıçı ve renk saçılması düzeltme
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
@@ -142,12 +142,14 @@ pip install -r requirements.txt
 python uygulama.py
 ```
 
-Arka plan silmek (179 MB) ve nesne silmek (93 MB) için modelleri bir kez indir. Modeller olmadan uygulamanın geri kalanı çalışır; büyütme modeli depodadır.
+Arka plan silmek (179 MB), nesne silmek (93 MB) ve tıkladığın nesneyi seçmek (45 MB) için modelleri bir kez indir. Modeller olmadan uygulamanın geri kalanı çalışır; büyütme modeli depodadır.
 
 ```powershell
 mkdir model
 curl.exe -L -o model/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
 curl.exe -L -o model/nesne.onnx https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx
+curl.exe -L -o model/tikla-kodlayici.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx
+curl.exe -L -o model/tikla-cozucu.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx
 ```
 
 <details>
@@ -228,6 +230,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 | [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
+| [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (tıklanan nesneyi bulma modeli, [ONNX kopyası](https://huggingface.co/Acly/MobileSAM) üzerinden) | Apache-2.0 |
 | [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](model/buyut-LISANS.txt) |
 

@@ -28,7 +28,9 @@ jobs:
           path: |
             model/isnet-general-use.onnx
             model/nesne.onnx
-          key: isnet-60920e99c454-lama-7df918ac3921
+            model/tikla-kodlayici.onnx
+            model/tikla-cozucu.onnx
+          key: isnet-60920e99c454-lama-7df918ac3921-sam-580f5fb648ea
       - name: Modeli indir ve doğrula
         if: steps.model.outputs.cache-hit != 'true'
         shell: bash
@@ -38,6 +40,10 @@ jobs:
           echo "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a *model/isnet-general-use.onnx" | sha256sum -c
           curl -fsSL --retry 3 -o model/nesne.onnx https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx
           echo "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2 *model/nesne.onnx" | sha256sum -c
+          curl -fsSL --retry 3 -o model/tikla-kodlayici.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx
+          echo "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749 *model/tikla-kodlayici.onnx" | sha256sum -c
+          curl -fsSL --retry 3 -o model/tikla-cozucu.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx
+          echo "93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d *model/tikla-cozucu.onnx" | sha256sum -c
       - run: python test_islem.py
       - run: python test_coklu.py
       - run: python test_uygulama.py

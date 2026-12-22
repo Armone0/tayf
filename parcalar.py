@@ -516,6 +516,7 @@ class Tuval(QWidget):
     duzenlendi = pyqtSignal()   # araç parametreleri değiştirdi
     gorunum = pyqtSignal()      # yakınlık veya konum değişti
     nokta_secildi = pyqtSignal(object)  # beyaz ayarı damlalığı ve renk maskesi: kaynak koordinatı
+    nesne_tiklandi = pyqtSignal(object, bool)  # kaynak koordinatı, False: maskeden çıkar
     leke_cizildi = pyqtSignal(object)   # leke silme vuruşunun noktaları
     leke_kaldir = pyqtSignal(int)
 
@@ -532,6 +533,7 @@ class Tuval(QWidget):
         self.oran = None                 # ekran pikseli / fotoğraf pikseli; None = sığdır
         self.merkez = [0.5, 0.5]
         self.arac, self.maske, self.kirp_oran = "el", None, None
+        self.nesne_bekle = False  # Nesneye tıkla seçildi, ilk tıklama bekleniyor
         self.firca = {"r": 0.04, "y": 0.5, "sil": False}
         self.leke_r, self.leke = 0.012, []  # leke fırçası; süren vuruş
         self.tut = self.son = None
@@ -667,6 +669,8 @@ class Tuval(QWidget):
             self.tut = "bolme"
         elif self.arac == "beyaz" or (self.arac == "maske" and self.maske and self.maske["tur"] == "renk"):
             self.nokta_secildi.emit(self.kaynaga(pos))
+        elif self.arac == "maske" and (self.nesne_bekle or self.maske and "noktalar" in self.maske):
+            self.nesne_tiklandi.emit(self.kaynaga(pos), not e.modifiers() & Qt.AltModifier)
         elif self.arac == "leke" and e.modifiers() & Qt.AltModifier:
             q = self.kaynaga(pos)
             uzak = [min(math.dist(q, n) for n in l["n"]) - l["r"] for l in self.p["lekeler"]]
@@ -785,6 +789,15 @@ class Tuval(QWidget):
             self._kirp_ciz(c, k)
         elif self.arac == "maske" and self.maske and self.maske["tur"] not in ("renk", "resim"):
             self._maske_ciz(c)
+        elif self.arac == "maske" and self.maske and "noktalar" in self.maske:
+            for x, y, ekle in self.maske["noktalar"]:
+                q = self.ekrana([x, y])
+                c.setPen(QPen(Qt.white, 1.5))
+                c.setBrush(QColor("#2e9e5b" if ekle else "#d64545"))
+                c.drawEllipse(q, 7, 7)
+                c.drawLine(q - QPointF(3, 0), q + QPointF(3, 0))
+                if ekle:
+                    c.drawLine(q - QPointF(0, 3), q + QPointF(0, 3))
         elif self.arac == "leke":
             self._leke_ciz(c)
 

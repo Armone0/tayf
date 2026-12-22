@@ -178,6 +178,8 @@ def temizle(d):
             y.update(ad=str(m.get("ad"))[:40], png=m.get("png"))
             if not isinstance(y["png"], str) or _maske_resmi(y["png"]) is None:
                 continue
+            if isinstance(m.get("noktalar"), list):  # tıklanan nesne: sonradan yeni tıklamayla düzeltilebilsin
+                y["noktalar"] = [[*_nokta(n[:2]), n[2] is True] for n in m["noktalar"][:200] if isinstance(n, list) and len(n) == 3]
         ayar = m.get("ayar") if isinstance(m.get("ayar"), dict) else {}
         for a, _, az, cok, _ in MASKE_AYAR:
             y["ayar"][a] = _sayi(ayar.get(a), az, cok)

@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Nesneye tıkla** (Ayzıt, Maskeler): fotoğrafta tıkladığın nesneyi yapay zekâ seçer. Eksik yere yine tıklarsın, fazlasını Alt + tıkla ile çıkarırsın. İnternetsiz çalışır.
+
 ### Değişti
 
 - **Maskeler bölümü** (Ayzıt): yapay zekânın bulduğu ve elle çizdiğin maskeler ayrı gruplarda. Liste boşken yer kaplamaz, silme düğmesi listenin altında.

@@ -111,6 +111,7 @@ class Pencere(AnaPencere):
         self.tuval.duzenlendi.connect(self._tuval_duzenledi)
         self.tuval.gorunum.connect(self._gorunum_degisti)
         self.tuval.nokta_secildi.connect(lambda n: self._maske_renk_sec(n) if self.tuval.arac == "maske" else self._beyaz_sec(n))
+        self.tuval.nesne_tiklandi.connect(self._nesne_tikla)
         self.tuval.leke_cizildi.connect(self._leke_ekle)
         self.tuval.leke_kaldir.connect(self._leke_kaldir)
         self.setCentralWidget(self.tuval)
@@ -216,6 +217,7 @@ class Pencere(AnaPencere):
         E(m, "Yeni renk maskesi", lambda: self.maske_ekle("renk"), "C")
         E(m, "Gökyüzünü seç", lambda: self.maske_bul("Gökyüzü"))
         E(m, "Konuyu seç", lambda: self.maske_bul("Konu"))
+        E(m, "Nesneye tıklayarak seç", self.nesne_sec)
         E(m, "Seçili maskeyi sil", self.maske_sil, "Delete")
         m.addSeparator()
         self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
@@ -487,10 +489,14 @@ class Pencere(AnaPencere):
         d.addWidget(QLabel("Yapay zekâ seçsin", objectName="grup"))
         s = QHBoxLayout()
         s.setSpacing(4)
-        for ad, ipucu in (("Konu", "Öne çıkan kişiyi ya da nesneyi kendisi bulur"), ("Gökyüzü", "Gökyüzünü kendisi bulur")):
+        for ad, ipucu, islev in (
+                ("Konu", "Öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
+                ("Gökyüzü", "Gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
+                ("Nesneye tıkla", "Fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec)):
             b = self.maske_dugme[ad] = QPushButton(ad)
+            b.setStyleSheet("padding: 5px 2px")
             b.setToolTip(ipucu)
-            b.clicked.connect(lambda _, ad=ad: self.maske_bul(ad))
+            b.clicked.connect(lambda _, f=islev: f())
             s.addWidget(b)
         d.addLayout(s)
         d.addSpacing(6)
@@ -523,6 +529,8 @@ class Pencere(AnaPencere):
         s.addWidget(self.ters_kutu, 1)
         s.addWidget(b)
         d.addLayout(s)
+        self.nesne_ipucu = QLabel("Tıkla: ekle. Alt + tıkla: çıkar.", objectName="ad")
+        d.addWidget(self.nesne_ipucu)
         self.firca_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 20, arac=True)
         self.firca_boy.degisti.connect(lambda v: self.tuval.firca.update(r=v / 500))
         self.yumusak = Kaydirici("Kenar yumuşaklığı", 0, 100, 1, 50, arac=True)
@@ -932,6 +940,7 @@ class Pencere(AnaPencere):
     def _ekrani_yenile(self):
         """Tüm denetimleri self.p'ye eşitler."""
         self.tuval.p, self.tuval.tut = self.p, None  # süren bir sürükleme eski ayarlara yazmasın
+        self.tuval.nesne_bekle = False
         for k, s in self.kaydiricilar.items():
             s.yaz(self.p[k])
         for k, s in (("aci", self.aci), *self.perspektif.items()):
@@ -1312,6 +1321,7 @@ class Pencere(AnaPencere):
 
     def _arac(self, ad):
         onceki, self.tuval.arac = self.tuval.arac, ad
+        self.tuval.nesne_bekle = False
         self.e_arac[ad].setChecked(True)
         self.tuval.setCursor(Qt.OpenHandCursor if ad == "el" else Qt.CrossCursor)
         if ad == "beyaz":
@@ -1396,6 +1406,7 @@ class Pencere(AnaPencere):
             self.sil_kutu.setVisible(firca)
             self.yumusak.setVisible(m["tur"] in ("firca", "dairesel"))
             self.tolerans.setVisible(m["tur"] == "renk")
+            self.nesne_ipucu.setVisible("noktalar" in m)
             self.tolerans.yaz(m.get("tolerans", 0) * 100)
             self.yumusak.yaz((self.tuval.firca["y"] if firca else m.get("yumusak", 0)) * 100)
             self.ters_kutu.setChecked(m["ters"])
@@ -1426,9 +1437,7 @@ class Pencere(AnaPencere):
         self.statusBar().showMessage(f"{ad} aranıyor...")
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            im = islem.lekesiz(islem.objektif(self.foto["orta"], self.p), self.p["lekeler"])
-            sekiz = im if im.dtype == np.uint8 else (im >> 8).astype(np.uint8)
-            m = islem.gokyuzu_bul(im) if ad == "Gökyüzü" else arkaplan.konu_maskesi(sekiz)
+            m = (islem.gokyuzu_bul if ad == "Gökyüzü" else arkaplan.konu_maskesi)(self._maske_girdi())
         except Exception as e:  # model dosyası eksik ya da bellek yetmedi
             QMessageBox.warning(self, "Maske yapılamadı", str(e))
             return
@@ -1444,6 +1453,48 @@ class Pencere(AnaPencere):
         self._arac("maske")
         self.degisti()
         self.statusBar().showMessage("Kırmızı yerler seçildi. Sağdan ayar ver; tersini istersen Tersini seç'i işaretle.", 10000)
+
+    def _maske_girdi(self):
+        """Yapay zekânın bakacağı görüntü: ışık ve renk ayarları uygulanmamış uint8 RGB."""
+        im = islem.lekesiz(islem.objektif(self.foto["orta"], self.p), self.p["lekeler"])
+        return im if im.dtype == np.uint8 else (im >> 8).astype(np.uint8)
+
+    def nesne_sec(self):
+        if not all(f.exists() for f in zeka.TIKLA):
+            QMessageBox.warning(self, "Maske yapılamadı", "Nesne bulma modeli eksik: " + ", ".join(f.name for f in zeka.TIKLA))
+            return
+        self.maske_liste.setCurrentRow(-1)  # tıklama seçili maskeye değil yenisine gitsin
+        self._arac("maske")
+        self.tuval.nesne_bekle = True
+        self.statusBar().showMessage("Fotoğrafta seçmek istediğin nesneye tıkla.", 15000)
+
+    def _nesne_tikla(self, nokta, ekle):
+        h, w = self.foto["orta"].shape[:2]
+        if not (0 <= nokta[0] <= w / max(h, w) and 0 <= nokta[1] <= h / max(h, w)):
+            return
+        eski = None if self.tuval.nesne_bekle else self._maske()
+        noktalar = [*(eski["noktalar"] if eski else []), [*nokta, ekle or not eski]]
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            m = zeka.tiklanan(self._maske_girdi(), noktalar)
+        except Exception as e:  # model dosyası bozuk ya da bellek yetmedi
+            QMessageBox.warning(self, "Maske yapılamadı", str(e))
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        if m is None:
+            self.statusBar().showMessage("Burada nesne bulunamadı ya da maskede bir şey kalmıyor. Başka bir yere tıkla.", 8000)
+            return
+        yeni = islem.resim_maskesi("Nesne", m)
+        if eski:
+            eski.update(png=yeni["png"], noktalar=noktalar)
+        else:
+            self.p["maskeler"].append({**yeni, "noktalar": noktalar})
+            self._maske_listele(len(self.p["maskeler"]) - 1)
+            self._arac("maske")
+        self.e_kirmizi.setChecked(True)
+        self.degisti()
+        self.statusBar().showMessage("Eksik kaldıysa oraya da tıkla, fazla yeri Alt basılıyken tıklayıp çıkar.", 10000)
 
     def _maske_renk_sec(self, nokta):
         renk = islem.renk_al(islem.objektif(self.foto["orta"], self.p), self.p["lekeler"], nokta)
@@ -2089,6 +2140,7 @@ def kontrol():
     assert set(tema.HAZIR_YAZI) <= set(QFontDatabase().families())
     import sablon
     assert all(not sablon.kucuk_resim(*f()).isNull() for f in sablon.HAZIR[1].values()) and sablon.HAZIR[3]["Afiş (A3)"]()["sayfalar"]
+    assert zeka.tiklanan(np.pad(im + 100, ((40, 40), (40, 40), (0, 0))), [[0.5, 0.4, True]]) is not None
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     import canli
     import yapay
