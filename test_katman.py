@@ -991,7 +991,7 @@ def test_ortak_proje(d, cek):
         w.close()
         assert not eski.exists(), "düzgün kapanınca ara kayıt kalmamalı"
     finally:
-        K.Studyo.kurtarma = Cizim.kurtarma = None
+        K.Studyo.kurtarma = Cizim.kurtarma = Sayfa.kurtarma = None
 
 
 def test_bolumler(d, cek):

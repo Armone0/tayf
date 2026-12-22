@@ -257,9 +257,13 @@ class SayfaTuvali(Sahne):
         self.update()
 
     def paintEvent(self, e):
-        super().paintEvent(e)
         if not self.w:
+            c = QPainter(self)
+            c.fillRect(self.rect(), QColor(tema.TUVAL))
+            c.setPen(QColor(tema.YAZI3))
+            c.drawText(self.rect(), Qt.AlignCenter | Qt.TextWordWrap, "Dosya menüsünden yeni belge oluştur ya da bir belge aç.")
             return
+        super().paintEvent(e)
         c, T, b = QPainter(self), self.gorunus(), self.bilgi
         kenar = px(b, b["kenar"])
         if b["tasma"]:
