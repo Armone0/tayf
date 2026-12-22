@@ -17,8 +17,10 @@ AYARLAR = {
 }
 STIL = {
     "golge": ("Gölge", "#000000", [("uzaklik", "Uzaklık", 0, 200, 12), ("yumusak", "Yumuşaklık", 0, 100, 12), ("guc", "Koyuluk", 0, 100, 60)]),
+    "ic_golge": ("İç gölge", "#000000", [("uzaklik", "Uzaklık", 0, 200, 8), ("yumusak", "Yumuşaklık", 0, 100, 12), ("guc", "Koyuluk", 0, 100, 60)]),
     "kontur": ("Dış çizgi", "#ffffff", [("kalinlik", "Kalınlık", 1, 100, 8)]),
     "parilti": ("Parıltı", "#ffcc44", [("yumusak", "Yayılma", 1, 200, 25), ("guc", "Güç", 0, 100, 80)]),
+    "kaplama": ("Renk kaplama", "#ff3b30", [("guc", "Güç", 0, 100, 100)]),
 }
 
 
@@ -101,8 +103,9 @@ def _ust_uste(ust, alt):
     return cv2.add(ust, ((alt.astype(np.uint16) * (255 - ust[..., 3:].astype(np.uint16)) + 127) // 255).astype(np.uint8))
 
 
-def stil_uygula(a, d, s):
-    """Katmanın çevresine efekt ekler. s: tuval pikseli başına görüntü pikseli."""
+def stil_uygula(a, d, s, ustune=None):
+    """Katmanın içine ve çevresine efekt ekler; a değişebilir. s: tuval pikseli başına görüntü pikseli.
+    ustune(a): kaplamadan sonra, öteki efektlerden önce çağrılır; katmana kırpılanları çizer."""
     alfa, h, w = a[..., 3].copy(), *a.shape[:2]
 
     def boya(m, renk):
@@ -110,7 +113,19 @@ def stil_uygula(a, d, s):
         return np.dstack([m * (k / 255) for k in bgr(renk)] + [m]).round().astype(np.uint8)
 
     def yay(m, r):
-        return cv2.GaussianBlur(m, (0, 0), r * s / 2) if r * s > 0.4 else m
+        return cv2.GaussianBlur(m, (0, 0), r * s / 2, borderType=cv2.BORDER_REPLICATE) if r * s > 0.4 else m
+
+    def ic_boya(guc, renk):  # saydamlık aynı kalır, yalnız renk değişir
+        a[:] = (a + (boya(alfa, renk).astype(np.float32) - a) * guc).round()
+    if d["kaplama"]["ac"]:
+        ic_boya(np.float32(d["kaplama"]["guc"] / 100), d["kaplama"]["renk"])
+    if ustune:
+        ustune(a)
+    if d["ic_golge"]["ac"]:
+        e = d["ic_golge"]
+        k = e["uzaklik"] * s * math.sqrt(0.5)
+        m = cv2.warpAffine(255 - alfa, np.float32([[1, 0, k], [0, 1, k]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
+        ic_boya(yay(m, e["yumusak"])[..., None].astype(np.float32) * (e["guc"] / 25500), e["renk"])
     sonuc = a
     if d["kontur"]["ac"]:
         e = d["kontur"]

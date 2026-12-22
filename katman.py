@@ -261,7 +261,8 @@ class Katman:
         self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci = True, 1.0, "Normal", 1.0, 0.0
         self.maske = None  # im ile aynı boyda Alpha8 görüntü; 0 olan yer gizli
         self.ayar = None   # ayar katmanı (efekt.ayar): altındakilerin rengini değiştirir, kendi görüntüsü yoktur
-        self.stil = None   # gölge, dış çizgi, parıltı (efekt.stil)
+        self.stil = None   # gölge, dış çizgi, parıltı, kaplama (efekt.stil)
+        self.kirp = False  # alttakine kırpılı: yalnız altındaki kırpılmamış katmanın dolu yerinde görünür
         self.bagli = None  # {"yol", "ayar"}: Fotoğraf bölümünden geldi, oradaki ayar değişince yenilenir
         self._kucuk = {}
 
@@ -271,6 +272,7 @@ class Katman:
         k.gorunur, k.opaklik, k.karisim, k.olcek, k.aci = self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci
         k.maske = QImage(self.maske) if self.maske else None
         k.ayar, k.stil, k.bagli = copy.deepcopy((self.ayar, self.stil, self.bagli))
+        k.kirp = self.kirp
         k._kucuk = {n: v for n, v in self._kucuk.items() if n != "yazi"}
         return k
 
@@ -463,33 +465,60 @@ class Katman:
         c.restore()
 
 
-def _yuzey(im):
-    y = bos(im.width(), im.height())
+def _yuzey(im, pay=0):
+    y = bos(im.width() + 2 * pay, im.height() + 2 * pay)
     y.setDevicePixelRatio(im.devicePixelRatioF())
     return y
+
+
+def grup_sonu(katmanlar, i):
+    """i. katmanın üstündeki, ona kırpılı katmanlar bitince gelen sıra."""
+    i += 1
+    while i < len(katmanlar) and katmanlar[i].kirp:
+        i += 1
+    return i
+
+
+def taban(katmanlar, i):
+    """i. katman kırpılırsa hangi katmana kırpılır; yoksa None. Ayar katmanının kendi pikseli olmadığından taban olmaz."""
+    i -= 1
+    while i >= 0 and katmanlar[i].kirp:
+        i -= 1
+    return None if i < 0 or katmanlar[i].ayar else i
+
+
+def _kirpilanlari_ciz(a, ara, katmanlar, T, oran):
+    """Katmanları ara'nın (a: aynı belleğin dizisi) yalnız dolu yerine çizer. Taban önce opak yapılır, sonra kendi alfasıyla
+    çarpılır: karışım, ayar katmanı ve yumuşak kenar doğru çıkar, taban rengi kenardan sızmaz."""
+    alfa = a[..., 3].copy()
+    opak = ara.convertToFormat(QImage.Format_ARGB32)
+    dizi(opak)[..., 3] = 255
+    opak.reinterpretAsFormat(BICIM)
+    katmanlari_ciz(opak, katmanlar, T, None, oran)
+    a[:] = carp(dizi(opak), alfa)
 
 
 def katmanlari_ciz(im, katmanlar, T, alan=None, oran=lambda k: 1.0):
     """Görünür katmanları im üstüne sırayla çizer. T: tuval -> im, alan: çizimin sınırı (im koordinatı)."""
     c, w = QPainter(), im.width()
 
-    def basla(hedef):
+    def basla(hedef, T=T, alan=alan):
         c.begin(hedef)
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform | QPainter.TextAntialiasing)
         if alan:
             c.setClipRect(alan)
         c.setTransform(T, True)
     basla(im)
-    for k in katmanlar:
-        if not k.gorunur:
+    for i, k in enumerate(katmanlar):
+        if not k.gorunur or k.kirp and taban(katmanlar, i) is not None:  # kırpılanları tabanı çizer
             continue
-        if not (k.ayar or k.stil):
+        ustundekiler = [] if k.kirp or k.ayar else [x for x in katmanlar[i + 1:grup_sonu(katmanlar, i)] if x.gorunur]
+        if not (k.ayar or k.stil or ustundekiler):
             k.ciz(c, oran(k))
             continue
         c.end()  # efektler pikselin kendisinde çalışır
-        ara = _yuzey(im)
         if k.ayar:
-            m = None
+            ara, m = _yuzey(im), None
             if k.maske:
                 basla(ara)
                 c.setTransform(k.matris(), True)
@@ -501,12 +530,22 @@ def katmanlari_ciz(im, katmanlar, T, alan=None, oran=lambda k: 1.0):
             continue
         duz = copy.copy(k)
         duz.opaklik, duz.karisim = 1.0, "Normal"
-        basla(ara)
-        c.setClipping(False)  # tuvalin dışında kalan parçanın gölgesi içeri düşebilir
+        # Çevrede bir piksel pay: iç gölge, katman tuvalin kenarında bitiyor mu sürüyor mu oradan anlar.
+        ara, o = _yuzey(im, 1), im.devicePixelRatioF()
+        T1 = T * QTransform.fromTranslate(1 / o, 1 / o)
+        basla(ara, T1, None)  # sınırsız: tuvalin dışında kalan parçanın gölgesi içeri düşebilir
         duz.ciz(c, oran(k))
         c.end()
-        a = dizi(ara)[:, :w]
-        a[:] = efekt.stil_uygula(a, k.stil, math.hypot(T.m11(), T.m12()) * im.devicePixelRatioF())
+        a = dizi(ara)
+
+        def kirpilanlar(a):
+            if ustundekiler:
+                _kirpilanlari_ciz(a, ara, ustundekiler, T1, oran)
+        if k.stil:
+            a[:] = efekt.stil_uygula(a, k.stil, math.hypot(T.m11(), T.m12()) * o, kirpilanlar)
+        else:
+            kirpilanlar(a)
+        ara = ara.copy(1, 1, w, im.height())
         basla(im)
         c.save()
         c.resetTransform()
@@ -543,8 +582,8 @@ def svg(katmanlar, w, h):
     for i, k in enumerate(katmanlar):
         if not k.gorunur:
             continue
-        if k.ayar or k.stil:
-            raise ValueError("Ayar katmanı ve katman efekti SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
+        if k.ayar or k.stil or k.kirp:
+            raise ValueError("Ayar katmanı, katman efekti ve alttakine kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
         T = k.matris()
         s.append(f'<g transform="matrix({T.m11():.6f} {T.m12():.6f} {T.m21():.6f} {T.m22():.6f} {T.dx():.3f} {T.dy():.3f})" '
                  f'opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM[k.karisim]}">')
@@ -588,7 +627,7 @@ def proje_yaz(yol, w, h, katmanlar):
     tampon, bilgi = io.BytesIO(), []
     with zipfile.ZipFile(tampon, "w") as z:
         for i, k in enumerate(katmanlar):
-            bilgi.append({a: getattr(k, a) for a in ("ad", "x", "y", "yazi", "vektor", "ayar", "stil", "bagli", "gorunur", "opaklik", "karisim", "olcek", "aci")})
+            bilgi.append({a: getattr(k, a) for a in ("ad", "x", "y", "yazi", "vektor", "ayar", "stil", "kirp", "bagli", "gorunur", "opaklik", "karisim", "olcek", "aci")})
             if k.im:
                 b = QBuffer()
                 b.open(QBuffer.WriteOnly)
@@ -657,6 +696,7 @@ def proje_oku(yol):
                     if m is None or m.shape != k.boyut()[::-1]:
                         raise ValueError(f"{i + 1}. katmanın maskesi bozuk")
                     k.maske = maske_resmi(m)
+                k.kirp = i > 0 and b.get("kirp") is True
                 k.gorunur, k.opaklik = bool(b["gorunur"]), min(max(float(b["opaklik"]), 0), 1)
                 k.karisim = b["karisim"] if b["karisim"] in KARISIM else "Normal"
                 k.olcek, k.aci = min(max(float(b["olcek"]), 0.01), 100), float(b["aci"]) % 360
