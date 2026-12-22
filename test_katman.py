@@ -1401,6 +1401,37 @@ def test_arkaplan(d, cek):
     st.close()
 
 
+def test_tiklanan_sekil():
+    """Şekil aracıyla basıp sürüklemeden beklemek çökertmez, boş katman da bırakmaz; çizim sırasındaki hata tek pencere açar."""
+    st, hatalar, eski, eski_kutu = K.Studyo(), [], sys.excepthook, QMessageBox.critical
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.show()
+    st.resimden_ac(K.qimage(np.full((400, 600, 3), 255, np.uint8)), "x")
+    st._arac("sekil")
+    sys.excepthook = lambda *a: hatalar.append(a[1])
+    try:
+        for i in range(st.sekil_tur.count()):
+            st.sekil_tur.setCurrentIndex(i)
+            n = len(st.s.katmanlar)
+            q = ekran(st.s, 100, 100)
+            QTest.mousePress(st.s, Qt.LeftButton, Qt.NoModifier, q)
+            st.s.grab()
+            QTest.mouseRelease(st.s, Qt.LeftButton, Qt.NoModifier, q)
+            st.s.grab()
+            assert not hatalar and len(st.s.katmanlar) == n, (st.sekil_tur.currentText(), hatalar)
+        pencereler = []
+        QMessageBox.critical = lambda *a: pencereler.append(a)
+        for _ in range(3):
+            uygulama.hata_goster(ValueError, ValueError("deneme"), None)
+        assert not pencereler
+        bekle(lambda: pencereler)
+        assert len(pencereler) == 1 and not uygulama.hata_goster.acik
+    finally:
+        sys.excepthook, QMessageBox.critical = eski, eski_kutu
+    st.kayitli = st.sira
+    st.close()
+
+
 def test_sekil_yazi(d, cek):
     st = K.Studyo()
     st.setAttribute(Qt.WA_DontShowOnScreen)
@@ -1556,7 +1587,7 @@ if __name__ == "__main__":
         a = uygulama.uygulama()
         for ad, f in (("leke", lambda: (test_leke(), test_leke_saydam())), ("studyo", lambda: test_studyo(Path(d), cek)),
                       ("secim", lambda: test_secim(cek)), ("dayaniklilik", test_dayaniklilik),
-                      ("maske", lambda: test_maske(Path(d), cek)), ("sekil_yazi", lambda: test_sekil_yazi(Path(d), cek)),
+                      ("maske", lambda: test_maske(Path(d), cek)), ("sekil_yazi", lambda: (test_tiklanan_sekil(), test_sekil_yazi(Path(d), cek))),
                       ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("kirpma", lambda: test_kirpma(Path(d), cek)),
                       ("ic_efekt", lambda: test_ic_efekt(cek)), ("hizli", lambda: test_hizli_secim(cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
                       ("dar", lambda: test_dar_pencere(cek)), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek)))):

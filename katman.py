@@ -359,7 +359,7 @@ class Katman:
         """Noktalar değişince katmanın kutusunu şekle uydurur; şekil tuvalde yerinden oynamaz."""
         v = self.vektor
         noktalar = [n for y in v["yollar"] for n in y["n"]]
-        r = yol_kur(v).boundingRect() if len(noktalar) > 1 else QRectF(*noktalar[0][:2], 0, 0)
+        r = yol_kur(v).boundingRect() if len(noktalar) > 1 else QRectF(*(noktalar[0][:2] if noktalar else (0, 0)), 0, 0)  # basılıp sürüklenmemiş şekil boştur
         pay = 1 + (v["kalinlik"] / 2 if v["cizgi"] else 0)
         r.adjust(-pay, -pay, pay, pay)
         orta = self.matris().map(r.center())

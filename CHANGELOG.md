@@ -4,6 +4,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Düzeltildi
+
+- Şekil aracında dikdörtgen, elips ya da çizgi seçiliyken tıklayıp sürüklemeden beklemek uygulamayı çökertiyordu.
+- Beklenmeyen bir hata olduğunda uygulama kapanmak yerine hatayı gösterir.
+
 ## [1.3] - 2026-12-22
 
 ### Eklendi

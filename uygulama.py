@@ -1730,7 +1730,17 @@ def hata_goster(tur, deger, iz):
     metin = "".join(traceback.format_exception(tur, deger, iz))
     with open(VERI / "hata.log", "a", encoding="utf-8") as f:
         f.write(metin + "\n")
+    if not hata_goster.acik:  # çizim sırasında pencere açmak uygulamayı çökertir: bir sonraki turda, bir tane
+        hata_goster.acik = True
+        QTimer.singleShot(0, lambda: _hata_penceresi(deger))
+
+
+hata_goster.acik = False
+
+
+def _hata_penceresi(deger):
     QMessageBox.critical(None, "Beklenmeyen hata", f"{deger}\n\nAyrıntı: {VERI / 'hata.log'}")
+    hata_goster.acik = False
 
 
 def ayarlar():
