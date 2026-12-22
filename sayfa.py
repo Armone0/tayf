@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (QAction, QComboBox, QDialog, QDialogButtonBox, QDoc
 import dosya
 import tema
 from duzen import DuzenStudyo, DuzenTuvali
-from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, proje_bayt, proje_oku
+from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
 from parcalar import Kaydirici
 
 # ad: (birim, en, boy, dpi). Baskı boyları mm'dir, piksel karşılığı dpi'ye göre bulunur.
@@ -197,14 +197,19 @@ def pdf_yaz(yol, belge, tasma=False):
         c.scale(kagit.width() * b["dpi"] / 72 / w, kagit.height() * b["dpi"] / 72 / h)
         c.translate(t, t)
         katmanlar = sayfa_katmanlari(belge["ana"], sayfa, i + 1)
-        # shortcut: Qt'nin PDF'i karışım modu ve kırpma bilmez; öyle bir katman ve altındakiler belge çözünürlüğünde tek resim olur
-        n = max((j + 1 for j, k in enumerate(katmanlar) if k.gorunur and (k.ayar or k.stil or k.kirp or k.karisim != "Normal")), default=0)
+        # shortcut: Qt'nin PDF'i karışım modu ve yumuşak kırpma bilmez; öyle bir katman ve altındakiler belge çözünürlüğünde tek resim olur
+        n = max((j + 1 for j, k in enumerate(katmanlar) if k.gorunur and (k.ayar or k.stil or k.kirp and yol_kirpmasi(katmanlar, j) is None or k.karisim != "Normal")), default=0)
         if n:
             im = bos(math.ceil(w), math.ceil(h))
             katmanlari_ciz(im, katmanlar[:n], QTransform().translate(t, t))
             c.drawImage(QPointF(-t, -t), im)
-        for k in (k for k in katmanlar[n:] if k.gorunur):
-            k.ciz(c, max(1, 300 / b["dpi"]))
+        for j, k in enumerate(katmanlar[n:], n):
+            if k.gorunur and not kirpma_gizli(katmanlar, j):
+                c.save()
+                if k.kirp:
+                    c.setClipPath(yol_kirpmasi(katmanlar, j))
+                k.ciz(c, max(1, 300 / b["dpi"]))
+                c.restore()
         c.restore()
     c.end()
     dosya.bayt_yaz(yol, bytes(tampon.data()))

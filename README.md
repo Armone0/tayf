@@ -67,6 +67,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Şekilleri birleştirme, çıkarma, kesiştirme; kavisli yazı
 - Birkaç şekli birlikte seçme, gruplama, kilitleme, hizalama ve aralık eşitleme; ızgara ve cetvel
 - Çizim ile Sayfa arasında kopyala-yapıştır
+- Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
 - SVG, PNG ve JPEG olarak kaydetme
 - Çizimi tek düğmeyle Katman Stüdyosu'ndaki fotoğrafın üstüne gönderme
 
@@ -74,7 +75,9 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası
 - Kendisi satır atlayan metin kutuları, kenar boşluğu, sütun ve taşma payı çizgileri
-- Çizim'deki seçme, hizalama ve gruplama araçlarının aynısı; cetvel milimetre gösterir
+- Çizim'deki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
+- Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
+- **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
 
 ## İndir ve dene
@@ -89,7 +92,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.7-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.7-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
+1. **[Tayf-1.8-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.8-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
@@ -145,6 +148,7 @@ python exe_yap.py
 | `katman.py`, `efekt.py` | Katman Stüdyosu; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Çizim bölümü, aynı altyapıyı kullanır |
 | `duzen.py` | Çizim ve Sayfa'nın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
+| `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
 | `sayfa.py` | Sayfa bölümü: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |

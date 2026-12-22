@@ -4,6 +4,26 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [1.8] - 2026-12-22
+
+### Eklendi
+
+- **Fotoğrafı şekle oturtma** (Çizim ve Sayfa, Ctrl+Shift+F): fotoğraf seçili şeklin içini doldurur; çift tıklayınca çerçevenin içinde kaydırılır
+- **Fotoğrafı Sayfa'ya gönderme** (Ctrl+Shift+L): düzenlediğin fotoğraf seçili şeklin içine, şekil seçili değilse sayfanın ortasına gelir
+- **Renk geçişi:** şekillerin dolgusu iki renk arasında düz ya da ortadan dışa doğru geçer
+- **Harf aralığı:** yazı penceresinde, bütün yazılar için
+- **İkonlar** (Ctrl+Shift+I): 29 hazır ikon; rengi ve noktaları sonradan değişir
+- Altı yeni şablon: indirim gönderisi, uygulama simgesi, kahveci logosu, menü, özgeçmiş, sertifika
+
+### Değişti
+
+- Şekle oturtulan fotoğraf PDF ve SVG'de vektör çerçeveyle kırpılır; altındaki yazılar PDF'te yazı olarak kalır.
+
+### Düzeltildi
+
+- Çizim'de arka plan seçiliyken ok tuşları ve hizalama onu yerinden oynatmaz.
+- Alçak ekranlarda sağdaki panel pencereyi taşırmaz, kayar.
+
 ## [1.7] - 2026-12-22
 
 Çizim ve Sayfa bölümlerinde rahat düzenleme.
@@ -131,6 +151,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.8]: https://github.com/Armone0/tayf/releases/tag/v1.8
 [1.7]: https://github.com/Armone0/tayf/releases/tag/v1.7
 [1.6]: https://github.com/Armone0/tayf/releases/tag/v1.6
 [1.5]: https://github.com/Armone0/tayf/releases/tag/v1.5

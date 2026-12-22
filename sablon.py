@@ -7,7 +7,8 @@ from PyQt5.QtCore import QPointF, QSize, Qt
 from PyQt5.QtGui import QColor, QIcon, QImage, QPainter, QPixmap, QTransform
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QLabel, QListWidget, QListWidgetItem, QMessageBox, QVBoxLayout
 
-from katman import Katman, bos, katmanlari_ciz, sekil_katmani
+import ikon
+from katman import Katman, bos, katmanlari_ciz, sekil_katmani, vektor_katmani, yoldan
 from sayfa import BILGI, KUTU, NUMARA, Metin, sayfa_katmanlari
 
 KUCUK = 200
@@ -15,10 +16,22 @@ METIN = ("Buraya kendi yazını yaz. Bu metin yalnızca yerini gösterir; çift 
          "Uzun yazılar kutunun genişliğinde kendiliğinden alt satıra geçer. ") * 3
 
 
-def _kutu(ad, x0, y0, x1, y1, renk, tur="dikdortgen", kalinlik=6, dolu=True):
+def _kutu(ad, x0, y0, x1, y1, renk, tur="dikdortgen", kalinlik=6, dolu=True, gecis=None, aci=90):
     k = sekil_katmani(ad, tur, QPointF(x0, y0), QPointF(x1, y1), kalinlik, dolu, QColor(renk))
+    if gecis:
+        k.vektor["gecis"] = {"renk": gecis, "aci": aci, "daire": False}
     k.kilit = ad in ("Zemin", "Kapak zemini")  # Çizim ve Sayfa'da yazı seçerken altından kaymasın
     return k
+
+
+def _ikon(ad, x, y, boy, renk):
+    """Ortası (x, y) olan ikon."""
+    r = ikon.yol(ad).boundingRect()
+    o = boy / max(r.width(), r.height())
+    yollar = yoldan(QTransform().translate(x, y).scale(o, o).translate(-r.center().x(), -r.center().y()).map(ikon.yol(ad)))
+    for y in yollar:
+        y["kapali"] = True
+    return vektor_katmani(ad, yollar, renk, None, 6)
 
 
 def _yazi(metin, x, y, boy, renk, kalin=False, sinif=Katman, **ek):
@@ -50,6 +63,22 @@ def _alinti():
                         _kutu("Çizgi", 460, 760, 620, 768, "#e9c46a"), _yazi("Söyleyen kişi", 540, 850, 46, "#e9c46a")]
 
 
+def _indirim():
+    return 1080, 1080, [_kutu("Zemin", 0, 0, 1080, 1080, "#ff5f6d", gecis="#ffc371", aci=45),
+                        _yazi("BÜYÜK İNDİRİM", 540, 220, 74, "#ffffff", True, harf=20), _yazi("%50", 540, 500, 400, "#ffffff", True),
+                        _kutu("Düğme", 290, 800, 790, 920, "#ffffff"), _yazi("Hemen incele", 540, 860, 54, "#ff5f6d", True)]
+
+
+def _uygulama():
+    return 1000, 1000, [_kutu("Zemin", 0, 0, 1000, 1000, "#4776e6", gecis="#8e54e9", aci=45), _ikon("Konuşma balonu", 500, 520, 560, "#ffffff"),
+                        _ikon("Kalp", 500, 450, 230, "#8e54e9")]
+
+
+def _kahveci():
+    return 1200, 1000, [_ikon("Fincan", 600, 330, 380, "#6f4e37"), _yazi("KAHVE EVİ", 600, 680, 130, "#6f4e37", True, harf=15),
+                        _yazi("her sabah taze", 600, 830, 58, "#a47551", harf=30)]
+
+
 def _rozet():
     return 1000, 1000, [_kutu("Dış daire", 100, 100, 900, 900, "#1d3557", "elips"), _kutu("İç halka", 150, 150, 850, 850, "#f1faee", "elips", 10, False),
                         _yazi("MARKA ADI", 500, 500, 92, "#f1faee", True), _kutu("Üst çizgi", 300, 400, 700, 408, "#e63946"),
@@ -61,9 +90,9 @@ def _amblem():
                        _yazi("Marka", 850, 260, 200, "#264653", True), _yazi("ne yaptığını anlatan söz", 850, 410, 60, "#2a9d8f")]
 
 
-def _kutulu(metin, x, y, en, yuk, boy, renk="#222222", kalin=False, hiza="sol"):
+def _kutulu(metin, x, y, en, yuk, boy, renk="#222222", kalin=False, hiza="sol", **ek):
     """Sol üst köşesi verilen, satırlarını kendisi atlayan yazı."""
-    return _yazi(metin, x + en / 2, y + yuk / 2, boy, renk, kalin, Metin, **{**KUTU, "en": en, "yuk": yuk, "hiza": hiza})
+    return _yazi(metin, x + en / 2, y + yuk / 2, boy, renk, kalin, Metin, **{**KUTU, "en": en, "yuk": yuk, "hiza": hiza, **ek})
 
 
 def _afis():
@@ -109,10 +138,51 @@ def _kartvizit():
          _kutulu("Görev", 100, 230, 840, 70, 42, "#4a4e69"), _kutulu("telefon\ne-posta\nadres", 100, 380, 840, 190, 38)]]}
 
 
+def _menu():
+    b = {**BILGI, "w": 1748, "h": 2480}  # A5
+    satir = "Ürün adı\nÜrün adı\nÜrün adı\nÜrün adı"
+    s = [_kutu("Zemin", -40, -40, 1788, 2520, "#fdf6ec"), _ikon("Fincan", 874, 270, 230, "#7f5539"),
+         _kutulu("MENÜ", 177, 420, 1394, 300, 190, "#7f5539", True, "orta", harf=20)]
+    for i, baslik in enumerate(("İçecekler", "Tatlılar")):
+        y = 780 + i * 780
+        s += [_kutulu(baslik, 177, y, 1394, 130, 86, "#7f5539", True), _kutu("Çizgi", 177, y + 140, 1571, y + 146, "#ddb892"),
+              _kutulu(satir, 177, y + 180, 1000, 480, 62, "#3b2a1f"), _kutulu("00 TL\n00 TL\n00 TL\n00 TL", 1177, y + 180, 394, 480, 62, "#3b2a1f", hiza="sag")]
+    return {"bilgi": b, "ana": [], "sayfalar": [s]}
+
+
+def _ozgecmis():
+    x, en = 900, 1403
+    s = [_kutu("Zemin", -40, -40, 780, 3548, "#22223b", gecis="#4a4e69"), _kutu("Fotoğraf yeri", 140, 200, 640, 700, "#c9ada7", "elips"),
+         _kutulu("İletişim", 110, 820, 580, 110, 70, "#ffffff", True)]
+    for i, (ad, metin) in enumerate((("Telefon", "telefon"), ("Zarf", "e-posta"), ("Konum", "şehir"))):
+        s += [_ikon(ad, 145, 1010 + i * 120, 62, "#c9ada7"), _kutulu(metin, 220, 970 + i * 120, 470, 84, 48, "#ffffff")]
+    s += [_kutulu("Beceriler", 110, 1420, 580, 110, 70, "#ffffff", True), _kutulu("Birinci beceri\nİkinci beceri\nÜçüncü beceri", 110, 1560, 580, 300, 48, "#ffffff"),
+          _kutulu("Ad Soyad", x, 220, en, 230, 160, "#22223b", True), _kutulu("Meslek", x, 450, en, 110, 70, "#9a8c98", harf=10)]
+    for i, baslik in enumerate(("Hakkımda", "Deneyim", "Eğitim")):
+        y = 700 + i * 880
+        s += [_kutulu(baslik, x, y, en, 120, 78, "#22223b", True), _kutu("Çizgi", x, y + 130, x + en, y + 136, "#c9ada7"),
+              _kutulu(METIN, x, y + 180, en, 620, 46)]
+    return {"bilgi": {**BILGI, "h": 3508}, "ana": [], "sayfalar": [s]}
+
+
+def _sertifika():
+    b = {**BILGI, "w": 3508, "h": 2480}  # A4 yatay
+    return {"bilgi": b, "ana": [], "sayfalar": [[
+        _kutu("Zemin", -40, -40, 3548, 2520, "#1d3557", gecis="#457b9d", aci=30), _kutu("Kâğıt", 150, 150, 3358, 2330, "#fffdf7"),
+        _kutulu("SERTİFİKA", 300, 340, 2908, 300, 210, "#1d3557", True, "orta", harf=25),
+        _kutulu("Bu belge", 300, 740, 2908, 120, 74, "#457b9d", hiza="orta"), _kutulu("Ad Soyad", 300, 900, 2908, 330, 230, "#1d3557", True, "orta"),
+        _kutulu("adına, etkinliğe katıldığı için verilmiştir.", 300, 1280, 2908, 130, 78, "#457b9d", hiza="orta"),
+        _ikon("Rozet", 1754, 1800, 380, "#e9c46a"), _ikon("Yıldız", 1754, 1800, 190, "#fffdf7"),
+        _kutulu("Tarih", 400, 1960, 900, 110, 64, "#1d3557", hiza="orta"), _kutulu("İmza", 2208, 1960, 900, 110, 64, "#1d3557", hiza="orta"),
+        _kutu("Tarih çizgisi", 400, 1930, 1300, 1936, "#1d3557"), _kutu("İmza çizgisi", 2208, 1930, 3108, 1936, "#1d3557")]]}
+
+
 # Bölüm numarası -> {ad: üretici}. Sayfa belge sözlüğü, ötekiler (en, boy, katmanlar) döndürür.
-HAZIR = {1: {"Duyuru (1080 x 1350)": _duyuru, "Hikâye (1080 x 1920)": _hikaye, "Video kapağı (1280 x 720)": _kapak, "Alıntı (1080 x 1080)": _alinti},
-         2: {"Rozet logo": _rozet, "Amblem ve ad": _amblem},
-         3: {"Afiş (A3)": _afis, "Dergi yazısı (A4)": _dergi, "Üçe katlanan broşür (A4)": _brosur, "Kartvizit (85 x 55 mm)": _kartvizit}}
+HAZIR = {1: {"Duyuru (1080 x 1350)": _duyuru, "Hikâye (1080 x 1920)": _hikaye, "Video kapağı (1280 x 720)": _kapak, "Alıntı (1080 x 1080)": _alinti,
+             "İndirim (1080 x 1080)": _indirim},
+         2: {"Rozet logo": _rozet, "Amblem ve ad": _amblem, "Uygulama simgesi": _uygulama, "Kahveci logosu": _kahveci},
+         3: {"Afiş (A3)": _afis, "Dergi yazısı (A4)": _dergi, "Üçe katlanan broşür (A4)": _brosur, "Kartvizit (85 x 55 mm)": _kartvizit,
+             "Menü (A5)": _menu, "Özgeçmiş (A4)": _ozgecmis, "Sertifika (A4 yatay)": _sertifika}}
 
 
 def kucuk_resim(w, h, katmanlar):

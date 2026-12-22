@@ -40,7 +40,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-YENILIK = "1.7"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
+YENILIK = "1.8"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "resim": "Resim"}
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
@@ -98,7 +98,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
         self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
-        self.studyo_isci.bitti.connect(self._studyoda_ac)
+        self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
         self.buyuyen, self.buyutme_dur = None, False
@@ -148,6 +148,7 @@ class Pencere(AnaPencere):
         self._son_menu_doldur()
         m.addSeparator()
         self.e_studyo = E(m, "Fotoğrafı Katman Stüdyosu'na gönder", self.studyoya_gonder, "Ctrl+L")
+        E(m, "Fotoğrafı Sayfa'ya gönder", self.sayfaya_gonder, "Ctrl+Shift+L")
         E(m, "Boş Katman Stüdyosu aç", lambda: self._studyo_goster(), foto=False)
         E(m, "Çizim bölümünü aç", lambda: self.bolume_git(2), foto=False)
         E(m, "Sayfa bölümünü aç", lambda: self.bolume_git(3), foto=False)
@@ -245,7 +246,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 1.7</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 1.8</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         t = self.cubuk = self.addToolBar("Araç çubuğu")
@@ -1729,14 +1730,30 @@ class Pencere(AnaPencere):
 
     def studyoya_gonder(self, tazele=False):
         """Fotoğrafı düzenlenmiş hâliyle, tam boyutta stüdyoya taşır. tazele: yalnız oradaki bağlı katmanı yeniler."""
+        self._gonder(tazele, "Katman Stüdyosu", self._studyoda_ac)
+
+    def sayfaya_gonder(self):
+        """Düzenlenmiş fotoğraf Sayfa'da seçili şeklin içine oturur; şekil seçili değilse sayfanın ortasına gelir."""
+        self._gonder(False, "Sayfa", self._sayfada_ac)
+
+    def _gonder(self, tazele, ad, varis):
         self._durdu()
         im, p = self.foto["tam"], copy.deepcopy(self.p)
-        self.gonderilen = tazele, self._ayarlar()
-        self.statusBar().showMessage("Fotoğraf Katman Stüdyosu için hazırlanıyor...")
+        self.gonderilen, self.varis = (tazele, self._ayarlar()), varis
+        self.statusBar().showMessage(f"Fotoğraf {ad} için hazırlanıyor...")
         self.studyo_isci.ekle(self.yol, lambda: qimage(islem.sekiz_bit(islem.isle(im, p))))
 
-    def _studyoda_ac(self, yol, im):
+    def _sayfada_ac(self, yol, im):
+        self._sayfa_goster()
+        c = self.sayfa._cerceve()
+        if self.sayfa._dene("Eklenemedi", lambda: self.sayfa.foto_koy(im, yol.stem, c)):
+            self.sayfa.bildir(f'Fotoğraf seçili "{c.ad}" şeklinin içine kondu. Geri almak için Ctrl+Z.' if c else "Fotoğraf sayfaya eklendi.")
+
+    def _gonderilen_geldi(self, yol, im):
         self.statusBar().clearMessage()
+        self.varis(yol, im)
+
+    def _studyoda_ac(self, yol, im):
         self._studyo_goster()
         tazele, ayar = self.gonderilen
         bagli = tazele and self.studyo.bagli_katman(str(yol))

@@ -44,7 +44,7 @@ class Cizim(DuzenStudyo):
         k, hepsi = [], self.s.katmanlar
         for i, x in enumerate(hepsi):
             t = taban(hepsi, i) if x.kirp else None
-            if x.gorunur and not x.im and (t is None or hepsi[t].gorunur):
+            if x.gorunur and (not x.im or t is not None and hepsi[t].vektor) and (t is None or hepsi[t].gorunur):
                 k.append(x.kopya())
                 k[-1].kilit, k[-1].grup = False, 0  # stüdyoda bunları açacak menü yok
                 k[-1].kirp = t is not None and not hepsi[t].im  # tabanı gitmeyen, stüdyoda başka katmana kırpılmasın

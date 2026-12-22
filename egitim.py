@@ -283,6 +283,9 @@ def sayfa_egitimi(p):
          "görürsen metin kutuya sığmıyor demektir.", lambda: [p.kutu_panel, s], lambda: p._arac("tasi"), None),
         ("Birlikte taşı", "<b>Shift</b> ile tıklayarak ya da boş yerden sürükleyerek birkaç şeyi birden seç. Ctrl+G gruplar; hizalama "
          "düğmeleri ve yeri sayıyla girme burada. Izgara ve cetvel Görünüm menüsünde.", lambda: [p.yer_panel, s], None, None),
+        ("Fotoğrafı şekle koy", "Bir şekil seçip Katman menüsünden <b>Şekle fotoğraf koy</b>'u aç: fotoğraf şeklin içini doldurur. Çift tıklayınca "
+         "çerçevenin içinde kaydırırsın. Fotoğraf bölümündeki <b>Sayfa'ya gönder</b> de (Ctrl+Shift+L) seçili şekle koyar.",
+         lambda: _menu_yeri(p, "Katman"), None, None),
         ("Yeni sayfa ekle", "Sayfa listesinin altındaki <b>+</b> düğmesine bas. Yanındakiler sayfayı çoğaltır, siler ve sırasını değiştirir.",
          lambda: [p.sayfa_kap], None, lambda: len(p.sayfalar) > sayfa),
         ("Ana sayfa", "<b>Ana sayfa</b> düğmesine bas. Buraya koyduğun her şey bütün sayfalarda görünür. Sayfa menüsündeki "
@@ -428,7 +431,9 @@ def yenilik_cizim(p):
             p.katman_ekle(sekil)
         p._arac("kalem")
         ilk[0] = nokta()
-    ilk = [0]
+    def sekil_say():
+        ilk[1] = len(s.katmanlar)
+    ilk = [0, 0]
     Egitim(p, [
         ("Çizim", "Logo ve şekiller için ayrı bölüm. Çizdiklerin noktalardan oluşur, büyütünce bozulmaz.", lambda: [], None, None),
         ("Çizgiye nokta ekle", "Seçili şeklin <b>kenar çizgisine</b> tıkla: oraya yeni nokta gelir, basılı tutup sürüklersen şekil değişir. "
@@ -436,6 +441,9 @@ def yenilik_cizim(p):
         ("Yazıyı kavisle", "<b>Yazı</b> aracını seç (T), sayfaya tıkla, metnini yaz ve <b>Kavis</b> değerini 40 yap.",
          lambda: [p.arac_cubugu.widgetForAction(p.e_arac["yazi"]), s], lambda: p._arac("yazi"),
          lambda: any(k.yazi and k.yazi.get("kavis") for k in s.katmanlar)),
+        ("İkon ekle", "<b>Katman</b> menüsünden <b>İkon ekle</b>'yi aç ve birini seç. İkon da şekildir: rengini ve noktalarını "
+         "değiştirebilirsin. Sağdaki <b>Renk geçişi</b> dolguyu iki renkli yapar.", lambda: _menu_yeri(p, "Katman"), sekil_say,
+         lambda: len(s.katmanlar) > ilk[1]),
         ("SVG kaydet", "Dosya menüsündeki <b>SVG olarak kaydet</b>, çizimini web siteleri ve başka çizim programları için verir.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Fotoğrafa koy", "<b>Stüdyoya gönder</b> çizimini fotoğrafın üstüne ekler.", lambda: _menu_yeri(p, "Dosya"), None, None),

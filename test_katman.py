@@ -1159,7 +1159,7 @@ def test_yenilik(d, cek):
         r = k.boyut()[0] / 2 - 1
         boya(c.s, [(k.x + r * math.cos(0.7), k.y - r * math.sin(0.7))])
     gez(c, {1: nokta, 2: lambda: c.yazi_ekle(dict(YAZI, metin="Kavis", kavis=40), QPointF(500, 200)),
-            5: c.hepsini_sec}, 3)
+            3: lambda: c.ikon_ekle("Yıldız"), 6: c.hepsini_sec}, 3)
     assert not w.acik_egitim and not st.acik_egitim and not c.acik_egitim
     st.kayitli, c.kayitli = st.sira, c.sira
     w.close()
@@ -1486,7 +1486,7 @@ def test_sekil_yazi(d, cek):
     k.opaklik = 1.0
     K.proje_yaz(d / "y.fdk", s.w, s.h, s.katmanlar)
     w, h, kk = K.proje_oku(d / "y.fdk")
-    assert kk[-1].yazi == {**k.yazi, "kavis": 0} and np.abs(K.dizi(K.birlestir(kk, w, h)).astype(int) - ef).max() <= 1
+    assert kk[-1].yazi == {**k.yazi, "kavis": 0, "harf": 0} and np.abs(K.dizi(K.birlestir(kk, w, h)).astype(int) - ef).max() <= 1
     # önceki sürümün projesi (yeni alanlar yok) olduğu gibi açılır
     with zipfile.ZipFile(d / "eski.fdk", "w") as z:
         ort = {"x": 50, "y": 50, "gorunur": True, "opaklik": 1.0, "karisim": "Normal", "olcek": 1.0, "aci": 0.0}
@@ -1496,7 +1496,7 @@ def test_sekil_yazi(d, cek):
     _, _, kk = K.proje_oku(d / "eski.fdk")
     assert kk[0].maske is None and kk[1]._pay() == 0
     p = K.YaziPenceresi(st, YAZI)
-    assert {**p.deger(), "metin": YAZI["metin"]} == {**YAZI, "kenar": 0, "kenar_renk": "#000000", "golge": False, "kavis": 0}
+    assert {**p.deger(), "metin": YAZI["metin"]} == {**YAZI, "kenar": 0, "kenar_renk": "#000000", "golge": False, "kavis": 0, "harf": 0}
     cek(p, "19_yazi_penceresi")
     st.kayitli = st.sira
     st.close()

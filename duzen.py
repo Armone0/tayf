@@ -3,14 +3,16 @@
 """Çizim ve Sayfa'nın ortak düzenleme araçları: çoklu seçim, gruplama, kilit, hizalama, kopyala-yapıştır, ızgara ve cetvel."""
 import io
 import math
+from pathlib import Path
 
 from PyQt5.QtCore import QMimeData, QPointF, QRectF, QSettings, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QTransform
-from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout,
+from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout,
                              QWidget)
 
+import ikon
 import tema
-from katman import BICIM, Katman, Sahne, Studyo, grup_sonu, proje_bayt, proje_oku
+from katman import BICIM, Katman, Sahne, Studyo, grup_sonu, proje_bayt, proje_oku, resim_oku, taban, vektor_katmani, yoldan
 from parcalar import VURGU
 
 PANO = "application/x-tayf-katman"
@@ -21,9 +23,9 @@ DAGIT = [("dagit_x", "Yatay aralıkları eşitle", "x"), ("dagit_y", "Dikey aral
 
 
 def kutusu(katmanlar):
-    """Katmanları saran, tuvale paralel dikdörtgen."""
+    """Katmanları saran, tuvale paralel dikdörtgen. Çerçeveye konan fotoğrafın dışarıda kalan, görünmeyen kısmı sayılmaz."""
     r = QRectF()
-    for k in katmanlar:
+    for k in [k for k in katmanlar if not k.kirp] or katmanlar:
         r = r.united(k.matris().mapRect(QRectF(0, 0, *k.boyut())))
     return r
 
@@ -45,19 +47,22 @@ class DuzenTuvali(Sahne):
         super().__init__()
         self.ek = []             # etkin katmanla birlikte seçili olanlar
         self.toplu = self.lastik = None
+        self.tek = None          # çift tıklanan çerçeve fotoğrafı: grubundan ayrı oynar
 
     # --- seçim ---
 
     def secililer(self):
         """Seçili katmanlar, alttan üste. Gruptan biri seçiliyse grubun tamamı seçilidir; Çizim'in arka planı çoklu seçime girmez."""
         k = self.katman()
+        if k and k is self.tek:
+            return [k]
         s = [x for x in self.katmanlar if x is k or any(x is y for y in self.ek)]
         g = {x.grup for x in s if x.grup}
         s = [x for x in self.katmanlar if x.grup in g or any(x is y for y in s)]
         return s[1:] if len(s) > 1 and s[0] is self.katmanlar[0] and self._zemin(0) else s
 
     def oynayan(self):
-        return [k for k in self.secililer() if not k.kilit]
+        return [k for k in self.secililer() if not k.kilit and not (k is self.katmanlar[0] and self._zemin(0))]
 
     def birimler(self):
         """Hizalanacak parçalar: her grup tek parça sayılır."""
@@ -71,7 +76,9 @@ class DuzenTuvali(Sahne):
 
     def _altindaki(self, q):
         return next((i for i in range(len(self.katmanlar) - 1, -1, -1) if (k := self.katmanlar[i]).gorunur and not k.kilit
-                     and not self._zemin(i) and k.isabet(q, 5 / self.olcek())), None)
+                     and not self._zemin(i) and k.isabet(q, 5 / self.olcek())
+                     and (not k.kirp or (t := taban(self.katmanlar, i)) is None or self.katmanlar[t].gorunur
+                          and self.katmanlar[t].isabet(q, 0))), None)
 
     def _yol_katmani(self):
         k = super()._yol_katmani()
@@ -118,8 +125,11 @@ class DuzenTuvali(Sahne):
                 elif kalan:
                     self._sec(kalan, next(j for j, x in enumerate(self.katmanlar) if x is kalan[-1]))
                 return
-            self.daralt = icinde  # sürüklemeden bırakılırsa yalnız tıklanan seçili kalır
-            self._sec(secili if icinde else [], i)
+            if k is self.tek:
+                secili = None
+            self.daralt = icinde and k is not self.tek  # sürüklemeden bırakılırsa yalnız tıklanan seçili kalır
+            if secili is not None:
+                self._sec(secili if icinde else [], i)
         s = self.oynayan()
         k = s[0] if len(s) == 1 else self.katman()
         self.tut, self.tutulan, self.basla = tut, k, (q, k.x, k.y, k.olcek, k.aci)
@@ -131,7 +141,7 @@ class DuzenTuvali(Sahne):
         self._ek_yaz(ek)
 
     def _ek_yaz(self, ek):
-        self.ek = ek
+        self.ek, self.tek = ek, None
         self.secildi.emit()
         self.update()
 
@@ -191,7 +201,7 @@ class DuzenTuvali(Sahne):
         if max(r.width(), r.height()) < 3 / self.olcek():
             return
         yeni = [i for i, k in enumerate(self.katmanlar) if k.gorunur and not k.kilit and not k.ayar and not self._zemin(i)
-                and (b := kutusu([k])).intersects(r) and not b.contains(r)]  # çerçeve içinde çizildiyse o katman arka plandır
+                and not (k.kirp and k.grup) and (b := kutusu([k])).intersects(r) and not b.contains(r)]  # çerçeve içinde çizildiyse o katman arka plandır
         if yeni:
             self._sec((self.secililer() if ekle else []) + [self.katmanlar[i] for i in yeni], yeni[-1])
 
@@ -200,6 +210,11 @@ class DuzenTuvali(Sahne):
         i = self._altindaki(q) if q and self.arac == "tasi" and e.button() == Qt.LeftButton else None
         if i is not None and self.katmanlar[i].yazi:
             self.yazi_istendi.emit(q)
+        elif i is not None and self.katmanlar[i].kirp and self.katmanlar[i].im:
+            self._sec([], i)
+            self.tek = self.katmanlar[i]
+            self.secildi.emit()
+            self.update()
         else:
             self.mousePressEvent(e)
 
@@ -235,7 +250,7 @@ class DuzenTuvali(Sahne):
         self.ust_ciz(c, T)
         secili = self.secililer() if self.arac == "tasi" else []
         for k in secili:
-            if len(secili) > 1 or k.kilit:
+            if len(secili) > 1 and not k.kirp or k.kilit:
                 c.setPen(QPen(QColor(tema.YAZI2) if k.kilit else VURGU, 1, Qt.DashLine))
                 c.drawPolygon((k.matris() * T).map(QPolygonF(QRectF(0, 0, *k.boyut()))))
         if self.lastik:
@@ -343,7 +358,18 @@ class DuzenStudyo(Studyo):
             b.clicked.connect(lambda _, f=f: f())
             s.addWidget(b)
         d.addLayout(s)
+        self.foto_d = QPushButton("Şekle fotoğraf koy")
+        self.foto_d.setToolTip("Fotoğraf seçili şeklin içini doldurur. Sonra çift tıklayıp çerçevenin içinde kaydırabilirsin.")
+        self.foto_d.clicked.connect(self.sekle_foto)
+        d.addWidget(self.foto_d)
+        self.ikon_d = QPushButton("İkonlar...")
+        self.ikon_d.clicked.connect(self.ikon_sec)
         p = self.panel.layout()
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        p.insertLayout(p.indexOf(self.renk), s)
+        s.addWidget(self.renk, 1)
+        s.addWidget(self.ikon_d)
         p.insertWidget(p.indexOf(self.vektor_panel), self.yer_panel)
 
     def _menu_kur(self):
@@ -368,6 +394,9 @@ class DuzenStudyo(Studyo):
         for _, ad, e in DAGIT:
             E(h, ad, lambda e=e: self.dagit(e))
         self._ek_menu = ek  # eylemlerin sahibi
+        ek.addSeparator()
+        E(ek, "İkon ekle...", self.ikon_sec, "Ctrl+Shift+I")
+        E(ek, "Şekle fotoğraf koy...", self.sekle_foto, "Ctrl+Shift+F")
         ek.addSeparator()
         m.insertActions(ilk, ek.actions())
         m = menu["Görünüm"]
@@ -413,9 +442,12 @@ class DuzenStudyo(Studyo):
         self.liste.blockSignals(False)
         self.liste.viewport().update()
         self._yer_goster()
+        if self.s.tek:
+            self.statusBar().showMessage("Fotoğrafı çerçevenin içinde sürükle ya da köşesinden büyüt. Bitince boş bir yere tıkla.")
 
     def _liste_secildi(self):
         s, n = self.s, len(self.s.katmanlar)
+        s.tek = None
         s.ek = [s.katmanlar[n - 1 - i] for i in sorted(self.liste.row(o) for o in self.liste.selectedItems())]
         if len(s.ek) > 1 and s._zemin(0) and s.ek[0] is s.katmanlar[0]:
             del s.ek[0]
@@ -433,6 +465,7 @@ class DuzenStudyo(Studyo):
         s = self.s.secililer()
         oynar = bool(self.s.oynayan())
         self.yer_panel.setVisible(bool(s))
+        self.foto_d.setVisible(self._cerceve() is not None)
         self.e_kilit.setChecked(bool(s) and all(k.kilit for k in s))
         if s:
             r, k = kutusu(self.s.oynayan() or s), s[0]
@@ -452,7 +485,9 @@ class DuzenStudyo(Studyo):
         self._bekleyeni_yaz()
         s = self.s.oynayan()
         if not s:
-            self.statusBar().showMessage("Seçili katman kilitli. Katman menüsünden kilidini aç." if self.s.secililer() else "Seçili katman yok.", 6000)
+            k = self.s.katman()
+            self.statusBar().showMessage("Seçili katman yok." if not k else "Seçili katman kilitli. Katman menüsünden kilidini aç." if k.kilit else
+                                         "Arka plan yerinden oynamaz.", 6000)
         return s
 
     # --- yer ---
@@ -525,12 +560,21 @@ class DuzenStudyo(Studyo):
         self.adim()
 
     def grubu_ayir(self):
-        s = [k for k in self._oynayan() if k.grup]
-        if s:
-            self.s.ek = s
-            for k in s:
-                k.grup = 0
-            self.adim()
+        """Çerçeve ile içindeki fotoğraf ayrılmaz; yoksa çerçeve taşınınca fotoğraf geride kalıp kaybolur."""
+        L, s = self.s.katmanlar, [k for k in self._oynayan() if k.grup]
+        if sum(not k.kirp for k in s) < 2:
+            if s:
+                self.statusBar().showMessage("Fotoğraf çerçevesine bağlı. Yalnız onu oynatmak için çift tıkla.", 6000)
+            return
+        self.s.ek = s
+        for k in s:
+            k.grup = 0
+        for i, k in enumerate(L):
+            if any(k is x for x in s) and not k.kirp and grup_sonu(L, i) > i + 1:
+                no = max(x.grup for x in L) + 1
+                for x in L[i:grup_sonu(L, i)]:
+                    x.grup = no
+        self.adim()
 
     def kilitle(self):
         self._bekleyeni_yaz()
@@ -593,9 +637,7 @@ class DuzenStudyo(Studyo):
         elif m.hasImage():
             im = QImage(m.imageData()).convertToFormat(BICIM)
             if not im.isNull():
-                k = Katman("Yapıştırılan", self.s.w / 2, self.s.h / 2, im)
-                k.olcek = min(1, self.s.w * 0.8 / im.width(), self.s.h * 0.8 / im.height())
-                self._ekle([k])
+                self.foto_koy(im, "Yapıştırılan")
         elif m.text().strip():
             self.yazi_ekle({"metin": m.text().strip()[:20000], "font": "Segoe UI", "boy": max(4, round(self.s.w / 50)), "renk": self.s.renk.name(),
                             "kalin": False, "italik": False}, QPointF(self.s.w / 2, self.s.h / 2))
@@ -609,6 +651,61 @@ class DuzenStudyo(Studyo):
             for k in katmanlar:
                 k.x, k.y = k.x + self.s.w / 2 - orta.x(), k.y + self.s.h / 2 - orta.y()
         self._ekle(katmanlar)
+
+    # --- çerçeveye fotoğraf, ikon ---
+
+    def _cerceve(self):
+        """Fotoğraf konabilecek seçili şekil; içindeki fotoğraf seçiliyse onun çerçevesi."""
+        L, k = self.s.katmanlar, self.s.katman()
+        if k and k.kirp and k.im and (i := taban(L, self.s.aktif)) is not None:
+            k = L[i]
+        return k if k and k.vektor and not k.kirp and not k.kilit and all(y["kapali"] for y in k.vektor["yollar"]) else None
+
+    def foto_koy(self, im, ad, cerceve=None):
+        """Fotoğrafı çerçeveyi dolduracak boyda içine koyar; çerçevede fotoğraf varsa yerine geçer. Çerçevesiz: ortaya ekler."""
+        k, L = Katman(ad, self.s.w / 2, self.s.h / 2, im), self.s.katmanlar
+        if not cerceve:
+            k.olcek = min(1, self.s.w * 0.8 / im.width(), self.s.h * 0.8 / im.height())
+            self._ekle([k])
+            return
+        self._bekleyeni_yaz()
+        c, (w, h) = cerceve, cerceve.boyut()
+        c.vektor["dolgu"] = c.vektor["dolgu"] or "#d9d9d9"  # içi boş şeklin içinde fotoğraf görünmez
+        c.grup = c.grup or max(x.grup for x in L) + 1
+        k.x, k.y, k.aci, k.kirp, k.grup = c.x, c.y, c.aci, True, c.grup
+        k.olcek = min(max(w * c.olcek / im.width(), h * c.olcek / im.height(), 0.01), 100)
+        i = next(i for i, x in enumerate(L) if x is c) + 1
+        L[i:grup_sonu(L, i - 1)] = [k, *(x for x in L[i:grup_sonu(L, i - 1)] if not x.im)]
+        self.s.aktif, self.s.ek = i, []
+        self._arac("tasi")
+        self.adim()
+
+    def sekle_foto(self):
+        self.s.kalem_birak()
+        c = self._cerceve()
+        if not c:
+            self.statusBar().showMessage("Önce kapalı ve kilitsiz bir şekil seç: fotoğraf onun içine oturur.", 6000)
+            return
+        yol = self._resim_sor("Şekle konacak fotoğraf")
+        if yol:
+            self._dene("Eklenemedi", lambda: self.foto_koy(resim_oku(yol), Path(yol).stem, c))
+
+    def ikon_sec(self):
+        d = ikon.IkonPenceresi(self)
+        if d.exec_() == QDialog.Accepted:
+            self.ikon_ekle(d.liste.currentItem().text())
+
+    def ikon_ekle(self, ad):
+        boy = min(self.s.w, self.s.h) / 4
+        yol = ikon.yol(ad)
+        r = yol.boundingRect()
+        o = boy / max(r.width(), r.height())
+        T = QTransform().translate(self.s.w / 2, self.s.h / 2).scale(o, o).translate(-r.center().x(), -r.center().y())
+        yollar = yoldan(T.map(yol))
+        for y in yollar:
+            y["kapali"] = True
+        self.katman_ekle(vektor_katmani(ad, yollar, self.s.renk.name(), None, max(1, boy / 40)))
+        self._arac("tasi")
 
     METIN = Katman  # yazı katmanının sınıfı
 
@@ -635,7 +732,12 @@ class DuzenStudyo(Studyo):
         self._ekle(yeni)
 
     def sil(self):
-        s = self._oynayan()
+        self.s.kalem_birak()
+        self._bekleyeni_yaz()
+        s = [k for k in self.s.secililer() if not k.kilit]  # Çizim'in arka planı silinebilir: saydam zemin
+        if not s:
+            self._oynayan()  # nedenini söyler
+            return
         if len(s) == 1:
             self.s.aktif = next(i for i, k in enumerate(self.s.katmanlar) if k is s[0])
             super().sil()
