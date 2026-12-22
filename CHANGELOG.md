@@ -4,7 +4,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
-## [Yayınlanmadı]
+## [1.9] - 2026-12-22
+
+Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 
 ### Eklendi
 
@@ -157,6 +159,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.9]: https://github.com/Armone0/tayf/releases/tag/v1.9
 [1.8]: https://github.com/Armone0/tayf/releases/tag/v1.8
 [1.7]: https://github.com/Armone0/tayf/releases/tag/v1.7
 [1.6]: https://github.com/Armone0/tayf/releases/tag/v1.6
