@@ -349,7 +349,7 @@ class BelgePenceresi(QDialog):
 
 class Sayfa(DuzenStudyo):
     """s.katmanlar açık sayfanın canlı kopyasıdır. sayfalar ve ana'daki katmanlar hiç değişmez, geçmişle paylaşılır."""
-    AD, BOLUM, RENK_ADI, CIZIM = "Sayfa", 3, "Çizim rengi", True
+    AD, BOLUM, RENK_ADI, CIZIM = "Ulukayın", 3, "Çizim rengi", True
     UZANTI, TUR, SAHNE = ".tsf", "Sayfa belgesi (*.tsf)", SayfaTuvali
     METIN = Metin
 

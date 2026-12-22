@@ -17,7 +17,16 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-### Fotoğraf bölümü
+Tayf'ın dört bölümü adını Türk mitolojisinden alır:
+
+| Bölüm | Ne işe yarar | Adı nereden |
+|---|---|---|
+| **Ayzıt** | Fotoğraf: ışık, renk, onarım | Güzellik tanrıçası |
+| **Ülgen** | Katmanlar: fotoğraf birleştirme, afiş | Kat kat göğün en üstünde oturan yaratıcı |
+| **Tulpar** | Vektör çizim: logo, ikon | Kanatlı at |
+| **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
+
+### Ayzıt: fotoğraf
 
 <img src="docs/ekran/duzenle.jpg" alt="Düzenleme ekranı: roket fotoğrafının öncesi ve sonrası yan yana" width="100%">
 
@@ -27,7 +36,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
-- **Yapay zekâyla büyütme:** 2 ya da 4 kat, ayrıntıyı tamamlayarak; istersen aynı boyda greni temizleyip netleştirir
+- **Yapay zekâyla kaliteyi artırma:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
 - **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
 
@@ -44,9 +53,9 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 </tr>
 </table>
 
-### Katman Stüdyosu
+### Ülgen: katmanlar
 
-<img src="docs/ekran/studyo.jpg" alt="Katman Stüdyosu: arka planı silinmiş bir fincan, uzay fotoğrafının üstünde" width="100%">
+<img src="docs/ekran/studyo.jpg" alt="Ülgen: arka planı silinmiş bir fincan, uzay fotoğrafının üstünde" width="100%">
 
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
 - Katmanlar, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
@@ -61,21 +70,21 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **[Eklentiler](docs/eklenti.md):** kendi süzgecini birkaç satır Python ile yaz
 - Katmanları koruyan proje dosyası (`.fdk`)
 
-### Çizim
+### Tulpar: çizim
 
 - Kalem ile köşe ve eğri çizme; noktalar sonradan düzenlenir, büyütünce bozulmaz
 - Şekilleri birleştirme, çıkarma, kesiştirme; kavisli yazı
 - Birkaç şekli birlikte seçme, gruplama, kilitleme, hizalama ve aralık eşitleme; ızgara ve cetvel
-- Çizim ile Sayfa arasında kopyala-yapıştır
+- Tulpar ile Ulukayın arasında kopyala-yapıştır
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
 - SVG, PNG ve JPEG olarak kaydetme
-- Çizimi tek düğmeyle Katman Stüdyosu'ndaki fotoğrafın üstüne gönderme
+- Çizimi tek düğmeyle Ülgen'deki fotoğrafın üstüne gönderme
 
-### Sayfa
+### Ulukayın: sayfalar
 
 - Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası
 - Kendisi satır atlayan metin kutuları, kenar boşluğu, sütun ve taşma payı çizgileri
-- Çizim'deki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
+- Tulpar'daki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
 - Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
@@ -114,7 +123,7 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Fotoğraf, Katman Stüdyosu, Çizim ve Sayfa'da açık olan işini görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Katman Stüdyosu'nda yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Çizim'de serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; stüdyodaki, Çizim'deki ve Sayfa'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar ve Ulukayın'da açık olan işini görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Katman Stüdyosu'nda yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Çizim'de serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; stüdyodaki, Çizim'deki ve Sayfa'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
 
 - Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen dört bölümde açık olan işin bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
@@ -171,17 +180,17 @@ python exe_yap.py
 |---|---|
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
 | `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
-| `katman.py`, `efekt.py` | Katman Stüdyosu; belge, katman ve geçmiş altyapısı |
-| `cizim.py` | Çizim bölümü, aynı altyapıyı kullanır |
-| `duzen.py` | Çizim ve Sayfa'nın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
+| `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
+| `cizim.py` | Tulpar, aynı altyapıyı kullanır |
+| `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
-| `sayfa.py` | Sayfa bölümü: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
+| `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
 | `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
-| `yapay.py`, `canli.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
+| `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
 

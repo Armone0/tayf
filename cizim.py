@@ -15,7 +15,7 @@ from katman import Katman, bos, sekil_katmani, svg, taban
 
 class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
-    AD, BOLUM, RENK_ADI, CIZIM = "Çizim", 2, "Çizim rengi", True
+    AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     gonderildi = pyqtSignal(int, int, list)
 
     def __init__(self):

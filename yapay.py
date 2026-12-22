@@ -28,6 +28,7 @@ import dosya
 import efekt
 import ikon
 import islem
+import rehber
 import sablon
 import sayfa as belgeler
 import zeka
@@ -42,7 +43,8 @@ ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme, katman, çizim ve sa
 Önce klasor_listele ile dosyaları gör. Düzenlemeden önce foto_bak ile fotoğrafa bak; her araç sonucu resim olarak döndürür, bakıp gerekirse düzelt.
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
 pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
-Pencerenin bölümleri: fotograf (ışık ve renk), studyo (Katman Stüdyosu: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (vektör: logo, ikon), sayfa (belge).
+Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan.
+Her bölümün çalışma rehberi o bölüme ilk baktığında yanıta eklenir; işi ona göre yap. Rehber artık önünde değilse rehber aracıyla yeniden oku.
 Orijinal dosyalar değişmez; ad doluysa sonuç "ad (2)" olarak kaydedilir, gerçek yol yanıtta yazar."""
 
 
@@ -349,12 +351,12 @@ def nesne_sil(yol, kutular, hedef):
     return yanit(f"Kaydedildi: {h_yol}", islem.kucult(im, ONIZLEME))
 
 
-def foto_buyut(yol, hedef, kat=2, ilerle=lambda oran: None):
+def foto_buyut(yol, hedef, kat=2, temizle=False, ilerle=lambda oran: None):
     y, h_yol = okunacak(yol, dosya.UZANTILAR), yazilacak(hedef, ".jpg", ".jpeg", ".png")
     im, exif = dosya.ac(y)
     if im.shape[0] * im.shape[1] > (24e6 if kat == 1 else 6e6):  # megapikseli 8 sn sürüyor; çoğu istemci bir dakikadan sonra beklemeyi bırakır
         raise Hata("Bu fotoğraf zaten büyük (sınır 6, kat 1 için 24 megapiksel). Daha büyüğü Tayf'ın kendi penceresinde büyütülür.")
-    b = zeka.buyut(sekizlik(im), kat, ilerle)
+    b = zeka.buyut(sekizlik(im), kat, ilerle, temizle=temizle)
     rgb_kaydet(h_yol, b, exif)
     return yanit(f"Kaydedildi: {h_yol}, {b.shape[1]} x {b.shape[0]} piksel", islem.kucult(b, ONIZLEME))
 
@@ -535,7 +537,7 @@ def _yol_ekle(b, L, d, dolgu=None, cizgi=None, kalinlik=6, gecis=None, aci=90):
 
 def _yalniz_studyo(b, ne):
     if b.get("bolum") != "studyo":
-        raise Hata(f"{ne} yalnız Katman Stüdyosu'nda var.")
+        raise Hata(f"{ne} yalnız Ülgen'de var.")
 
 
 def _ayar_yaz(k, deger):
@@ -621,6 +623,7 @@ def _degistir(b, L, oge, x=None, y=None, en=None, yuk=None, aci=None, opaklik=No
         oge.stil = s if any(e["ac"] for e in s.values()) else None
     if gorunur is not None:
         oge.gorunur = gorunur
+    eski, oran = (oge.x, oge.y), 1
     r, icindekiler = cerceve(oge), L[L.index(oge) + 1:grup_sonu(L, L.index(oge))] if not oge.kirp else []
     if renk:
         if oge.im:
@@ -642,20 +645,21 @@ def _degistir(b, L, oge, x=None, y=None, en=None, yuk=None, aci=None, opaklik=No
         oge.oturt()
         for k in icindekiler:  # fotoğraf çerçeveyi doldurmayı sürdürür
             k.olcek = min(max(k.olcek * max(o), 0.01), 100)
+        oran = max(o)
     elif en or yuk:
         o = min(v / e for v, e in ((en, r.width()), (yuk, r.height())) if v)
         for k in (oge, *icindekiler):
             k.olcek = min(max(k.olcek * o, 0.01), 100)
+        oran = o
     if aci is not None:
         oge.aci = aci % 360
     if opaklik is not None:
         oge.opaklik = opaklik / 100
     oge.degisti()
-    eski = oge.x, oge.y
     if x is not None or y is not None or en or yuk:
         _tasi(oge, r.x() if x is None else x, r.y() if y is None else y)
     for k in icindekiler:  # çerçevedeki fotoğraf çerçeveyle gider
-        k.x, k.y = k.x + oge.x - eski[0], k.y + oge.y - eski[1]
+        k.x, k.y = oge.x + (k.x - eski[0]) * oran, oge.y + (k.y - eski[1]) * oran
 
 
 def _sil(b, L, oge):
@@ -763,6 +767,21 @@ def pencereye(ad):
     return f
 
 
+# ---------- rehber ----------
+
+VERILEN = set()  # bu bağlantıda rehberi verilen bölümler
+PENCERE_ADI = {"fotograf": "Açık fotoğraf:", "studyo": "Açık Ülgen belgesi", "cizim": "Açık Tulpar belgesi", "sayfa": "Açık Ulukayın belgesi"}
+
+
+def arac_bolumu(ad):
+    return "sayfa" if ad.startswith("belge_") else "fotograf" if ad.startswith("foto_") else None
+
+
+def rehber_oku(bolum):
+    VERILEN.add(bolum)
+    return yanit(rehber.rehber(bolum))
+
+
 # ---------- araç tanımları ----------
 
 def nesne(gerekli=(), **alanlar):
@@ -799,7 +818,7 @@ RENK_ADLARI = ", ".join(f"{i} {ad}" for i, (ad, _) in enumerate(islem.RENKLER))
 YAZI_ALAN = dict(metin=metin(), boy=sayi(1, 5000, "Harf boyu, piksel", "integer"), renk=RENK, kalin=dogru("Kalın"), italik=dogru("İtalik"),
                  hiza=metin(enum=list(HIZALAR)), font=metin("Yazı tipi adı. Bahnschrift'in kalınını kullanma: Windows bazı harflerini ince çiziyor"), harf=sayi(-20, 200, "Harf aralığı, harf boyunun yüzdesi", "integer"))
 EFEKT = {**nesne(**{tur: {**nesne(ac=dogru("false: kaldır"), renk=RENK, **{a: sayi(az, cok, ad) for a, ad, az, cok, _ in alanlar}), "description": baslik}
-                   for tur, (baslik, _, alanlar) in efekt.STIL.items()}), "description": "Yalnız Katman Stüdyosu. Yazdığın efekt açılır, ötekiler kalır"}
+                   for tur, (baslik, _, alanlar) in efekt.STIL.items()}), "description": "Yalnız Ülgen. Yazdığın efekt açılır, ötekiler kalır"}
 KATMAN_AYAR = {**nesne(**{a: sayi(az, cok, ad) for t in ("isik", "renk") for a, ad, az, cok, _ in efekt.AYARLAR[t][1]},
                        koyu=metin("Koyu yerlerin rengi, #rrggbb"), acik=metin("Açık yerlerin rengi, #rrggbb")), "description": "Ayar katmanının değerleri; türüne uymayan alan hata verir"}
 ISLEMLER = {
@@ -810,14 +829,14 @@ ISLEMLER = {
     "foto_ekle": (_foto_ekle, nesne(("yol", "x", "y", "en"), yol=FOTO, x=YER, y=YER, en=UZUN)),
     "sekle_foto": (_sekle_foto, nesne(("oge", "yol"), oge=OGE, yol=FOTO)),
     "degistir": (_degistir, nesne(("oge",), oge=OGE, x=YER, y=YER, en=UZUN, yuk=sayi(1, 30000, "Şekilde en ve yuk birlikte verilirse şekil esner; yalnız biri verilirse ve fotoğrafta oran korunur"), aci=sayi(-360, 360), opaklik=sayi(0, 100), gorunur=dogru("false: gizle"),
-                                    karisim=metin("Yalnız Katman Stüdyosu", enum=list(KARISIM)), efekt=EFEKT, ayar=KATMAN_AYAR, **YAZI_ALAN)),
+                                    karisim=metin("Yalnız Ülgen", enum=list(KARISIM)), efekt=EFEKT, ayar=KATMAN_AYAR, **YAZI_ALAN)),
     "yol_ekle": (_yol_ekle, nesne(("d",), d=metin("Serbest şekil, SVG yolu: M L H V C Q Z, büyük harf, tuvalin pikseli. Aynı yoldaki iç içe ikinci parça delik olur", maxLength=20000),
                                   dolgu=RENK, cizgi=metin("Çizginin rengi, #rrggbb"), kalinlik=sayi(0.1, 5000, "Çizgi kalınlığı, piksel"),
                                   gecis=metin("Renk geçişinin ikinci rengi, #rrggbb"), aci=sayi(0, 360, "Geçişin açısı"))),
-    "ayar_ekle": (_ayar_ekle, nesne(("tur", "ayar"), tur=metin("Katman Stüdyosu: altındaki her şeyin rengini değiştiren katman. isik: parlaklik, kontrast; renk: ton, doygunluk, aciklik; gradyan: koyu, acik",
+    "ayar_ekle": (_ayar_ekle, nesne(("tur", "ayar"), tur=metin("Ülgen: altındaki her şeyin rengini değiştiren katman. isik: parlaklik, kontrast; renk: ton, doygunluk, aciklik; gradyan: koyu, acik",
                                                               enum=["isik", "renk", "gradyan"]), ayar=KATMAN_AYAR,
                                     oge=sayi(0, 100000, "Verirsen yalnız bu katmanı etkiler", "integer"))),
-    "arka_plan_gizle": (_arka_plan_gizle, nesne(("oge",), oge=sayi(0, 100000, "Katman Stüdyosu: konusu kalacak fotoğraf katmanı; piksel silinmez, maske eklenir", "integer"))),
+    "arka_plan_gizle": (_arka_plan_gizle, nesne(("oge",), oge=sayi(0, 100000, "Ülgen: konusu kalacak fotoğraf katmanı; piksel silinmez, maske eklenir", "integer"))),
     "sil": (_sil, nesne(("oge",), oge=OGE)),
     "sirala": (_sirala, nesne(("oge", "yer"), oge=OGE, yer=metin(enum=["on", "arka"]))),
 }
@@ -830,6 +849,7 @@ for ad, (_, s) in ISLEMLER.items():
 
 OTOMATIK = dogru("Işığı kendisi ayarlasın; ayar içindekiler bunun yerine geçer")
 AYARLAR = {**ayarlar(AYAR), "description": "0 değişiklik yok demek. gren_azalt 50'yi geçince ince ayrıntıyı da siler. parlak, bembeyaz patlamış yere ayrıntı getirmez. Karanlık fotoğrafta golge tek başına az gelir, pozlama ile birlikte kullan. rb_*_t rengin açısı (0 kırmızı, 60 sarı, 120 yeşil, 180 camgöbeği, 240 mavi, 300 macenta), rb_*_d o rengin miktarı. " f"hsl_t renk tonu, hsl_d doygunluk, hsl_p parlaklık; sondaki sayı renk: {RENK_ADLARI}"}
+TEMIZLE = dogru("Çok grenli (gece, yüksek ISO) fotoğrafta büyütmeden önce greni temizle. Küçük yazıyı ve ince dokuyu bozabilir; az grenlide kullanma")
 KATLAR = {"type": "integer", "enum": [1, 2, 4], "description": "1: boyu değişmez, greni temizler ve kenarları netleştirir"}
 KIRP = nesne(sifirla=dogru("Önce var olan kırpmayı ve döndürmeyi kaldır"), kutu={**KUTU4, "description": "Görünen karenin (dönüş ve aynalamadan sonraki) kalacak kısmı: [sol, üst, sağ, alt], 0 ile 1 arası oran"},
              don=sayi(0, 3, "Saat yönünde 90 derecelik dönüş sayısı", "integer"), aci=sayi(-45, 45, "Ufuk düzeltme, derece"),
@@ -848,6 +868,7 @@ BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa"])
 
 # ad: (işlev, yalnız okur mu, açıklama, girdi)
 ARACLAR = {
+    "rehber": (rehber_oku, True, "Bölümün çalışma rehberi: hangi sırayla bakılır, iyi başlangıç değerleri, bitirmeden önce neler denetlenir. Bölüme ilk bakışta kendiliğinden gelir; yalnız artık önünde değilse çağır.", nesne(("bolum",), bolum=BOLUM)),
     "klasor_listele": (klasor_listele, True, "İzinli klasörlerdeki fotoğrafları, belgeleri (.tsf) ve alt klasörleri listeler.", nesne(klasor=metin("Boşsa izinli klasörler"))),
     "foto_bak": (foto_bak, True, "Fotoğrafı gösterir. bolge ile bir yerine yakınlaş, izgara ile konum oranlarını üstüne yazdır.",
                  nesne(("yol",), yol=FOTO, bolge=KUTU4, izgara=dogru("Oranlı ızgara çiz"))),
@@ -862,7 +883,7 @@ ARACLAR = {
     "nesne_sil": (nesne_sil, False, "Kutuların içindeki nesneleri silip çevreye uygun doldurur, yeni dosyaya kaydeder. Önce foto_bak'ı izgara ile kullanıp kutuyu belirle; gölgesini de kapsa.",
                   nesne(("yol", "kutular", "hedef"), yol=FOTO, kutular={"type": "array", "items": KUTU4, "minItems": 1, "maxItems": 20}, hedef=HEDEF)),
     "foto_buyut": (foto_buyut, False, "En çok 6 megapiksellik fotoğrafı ayrıntısını tamamlayarak büyütür; bir dakikaya kadar sürebilir. kat 1 aynı boyda greni temizleyip netleştirir. Odağı kaçmış fotoğrafı düzeltmez.",
-                   nesne(("yol", "hedef"), yol=FOTO, hedef=HEDEF, kat=KATLAR)),
+                   nesne(("yol", "hedef"), yol=FOTO, hedef=HEDEF, kat=KATLAR, temizle=TEMIZLE)),
     "belge_olustur": (belge_olustur, False, "Şablondan ya da verilen boyda boş sayfadan yeni belge yapar ve gösterir.",
                       nesne(("hedef",), hedef=metin("Yeni .tsf dosyası"), sablon=metin("Boşsa en, yuk ve birim kullanılır", enum=list(SABLONLAR)),
                             en=sayi(1, 15000), yuk=sayi(1, 15000), birim=metin(enum=["mm", "px"]))),
@@ -876,7 +897,7 @@ ARACLAR = {
                     nesne(("yol", "islem"), yol=BELGE, sayfa=SAYFA, islem=metin(enum=["bos_ekle", "cogalt", "sil"]))),
     "belge_aktar": (belge_aktar, False, "Belgeyi PDF (bütün sayfalar) ya da resim (tek sayfa: .png, .jpg) olarak kaydeder.",
                     nesne(("yol", "hedef"), yol=BELGE, hedef=HEDEF, sayfa=SAYFA, saydam=dogru("PNG'de kâğıt saydam kalsın"))),
-    "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı, Katman Stüdyosu'nu, Çizim'i ya da Sayfa belgesinin açık sayfasını, ayarları veya öğeleriyle gösterir.",
+    "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı, Ülgen'i, Tulpar'ı ya da Ulukayın belgesinin açık sayfasını, ayarları veya öğeleriyle gösterir.",
                     nesne(bolum={**BOLUM, "description": "Boşsa kullanıcının en son kullandığı"}, bolge={**KUTU4, "description": "Yakından bak: küçük bölge gerçek piksellerle gelir, gren ve netliği böyle denetle"}, izgara=dogru("Fotoğrafa oranlı ızgara çiz"),
                           maske=sayi(1, 1000, "Bu numaralı maskenin yerini kırmızı göster", "integer"), karsilastir=dogru("Fotoğrafın ayarsız hâlini de göster"))),
     "pencere_duzenle": (pencereye("pencere_duzenle"), False,
@@ -887,10 +908,10 @@ ARACLAR = {
     "pencere_buyut": (pencereye("pencere_buyut"), False,
                       "Açık fotoğrafı ayarları ve kırpmasıyla, ayrıntısını tamamlayarak büyütür ya da aynı boyda temizleyip netleştirir. Fotoğrafın yanına YENİ DOSYA yazar ve bitince pencerede onu açar; "
                       "Ctrl+Z ile geri alınmaz, orijinal değişmez. Dakikalar sürebilir, hemen yanıt döner. Kullanıcı istemeden kullanma. Odağı kaçmış fotoğrafı düzeltmez.",
-                      nesne(("surum", "kat"), surum=SURUM, kat=KATLAR)),
+                      nesne(("surum", "kat"), surum=SURUM, kat=KATLAR, temizle=TEMIZLE)),
     "pencere_degistir": (pencereye("pencere_degistir"), False,
-                         "Katman Stüdyosu'nda, Çizim'de ya da Sayfa'da açık tuvalin öğelerini (katmanlarını) ekler, değiştirir, siler. Hangi bölüm olduğu surum'dan anlaşılır. Biri hatalıysa hiçbiri uygulanmaz. "
-                         "Stüdyo ve Çizim'de yazı eklenirken en'e göre satırlara bölünür, satırlar ortalanır; sonra değiştirdiğin metni kendin böl. Kaydetmek kullanıcıya kalır.",
+                         "Ülgen'de, Tulpar'da ya da Ulukayın'da açık tuvalin öğelerini (katmanlarını) ekler, değiştirir, siler. Hangi bölüm olduğu surum'dan anlaşılır. Biri hatalıysa hiçbiri uygulanmaz. "
+                         "Ülgen ve Tulpar'da yazı eklenirken en'e göre satırlara bölünür, satırlar ortalanır; sonra değiştirdiğin metni kendin böl. Kaydetmek kullanıcıya kalır.",
                          nesne(("surum", "islemler"), surum=SURUM, islemler=ISLEM_LISTESI)),
     "pencere_geri_al": (pencereye("pencere_geri_al"), False, "Açık pencerede son adım senin değişikliğinse geri alır.", nesne(("bolum",), bolum=BOLUM)),
 }
@@ -940,7 +961,13 @@ def cagir(p, gonder):
         jeton, ek = (p.get("_meta") or {}).get("progressToken"), {}
         if ad == "foto_buyut" and jeton is not None:
             ek["ilerle"] = lambda o: gonder({"method": "notifications/progress", "params": {"progressToken": jeton, "progress": o, "total": 1}})
-        return islev(**girdi, **ek)
+        r, bolum = islev(**girdi, **ek), arac_bolumu(ad)
+        if ad.startswith("pencere_"):
+            bolum = next((b for b, a in PENCERE_ADI.items() if a in r[0]["text"]), None)
+        if bolum and bolum not in VERILEN:
+            VERILEN.add(bolum)
+            r = [*r, *yanit(rehber.rehber(bolum))]
+        return r
     return guvenli(f)
 
 

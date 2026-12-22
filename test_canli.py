@@ -185,8 +185,8 @@ def main(d):
     p.sayfaya_git(0)
     print("tamam sayfa")
 
-    # Katman Stüdyosu ve Çizim: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
-    assert "stüdyosu boş" in arac("pencere_bak", True, bolum="studyo").lower().replace("i̇", "i")
+    # Ülgen ve Tulpar: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
+    assert "Ülgen boş" in arac("pencere_bak", True, bolum="studyo")
     for bolum in ("studyo", "cizim"):
         ad = {"studyo": "Studyo", "cizim": "Cizim"}[bolum]
         sinif = getattr(uygulama, ad)

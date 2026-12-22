@@ -46,7 +46,7 @@ class Istemci:
         r = self.iste("tools/call", name=ad, arguments=girdi)["result"]
         metin = r["content"][0]["text"]
         assert r["isError"] == hata, metin
-        resimler = [cv2.imdecode(np.frombuffer(base64.b64decode(c["data"]), np.uint8), cv2.IMREAD_COLOR) for c in r["content"][1:]]
+        resimler = [cv2.imdecode(np.frombuffer(base64.b64decode(c["data"]), np.uint8), cv2.IMREAD_COLOR) for c in r["content"] if c["type"] == "image"]
         assert all(im is not None and max(im.shape) <= 1024 for im in resimler)
         if CIKTI and resimler:
             cv2.imencode(".png", resimler[-1])[1].tofile(CIKTI / f"80_{self.no:02}_{ad}.png")
@@ -71,6 +71,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     ozet = hashlib.sha256((is_ / "foto.jpg").read_bytes()).hexdigest()
 
     assert subprocess.run([*KOMUT, "--mcp"], capture_output=True).returncode == 2, "klasörsüz başlamaz"
+    from PyQt5.QtGui import QGuiApplication
+    uyg = QGuiApplication([])
+    import islem
+    import katman as K
     import yapay
     yapay.KOKLER[:], coz, cozulen = [is_], Path.resolve, []
     Path.resolve = lambda y, *a: cozulen.append(y) or coz(y, *a)
@@ -89,7 +93,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     c.yaz(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
     assert c.iste("ping")["result"] == {}
     araclar = {t["name"]: t for t in c.iste("tools/list")["result"]["tools"]}
-    assert len(araclar) == 16 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
+    assert len(araclar) == 17 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
     c.yaz(b"bozuk {")
     assert c.oku()["error"]["code"] == -32700
     assert c.iste("yok")["error"]["code"] == -32601 and c.iste("tools/call", name="yok")["error"]["code"] == -32602
@@ -104,6 +108,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     c.arac("arka_plan_sil", True, yol="foto.jpg", hedef="x.exe")
     print("tamam klasör")
 
+    r = [c.iste("tools/call", name=ad, arguments=g)["result"]["content"] for ad, g in (("foto_bak", {"yol": "foto.jpg"}), ("foto_bak", {"yol": "foto.jpg"}), ("rehber", {"bolum": "cizim"}))]
+    assert ["REHBERİ" in x[-1].get("text", "") for x in r] == [True, False, True] and "TULPAR" in r[2][0]["text"], "rehber bölüme ilk bakışta kendiliğinden gelir"
     m, a = c.arac("foto_bak", yol="foto.jpg")
     assert "1600 x 900" in m and a.shape == (576, 1024, 3)
     assert c.arac("foto_bak", yol="foto.jpg", bolge=[0.8, 0.6, 0.9, 0.8], izgara=True)[1].shape == (768, 683, 3)
@@ -154,6 +160,25 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     L = ogeler(m)
     assert [o["tur"] for o in L] == ["sekil", "sekil", "foto", "yazi"] and L[2]["icinde"] == 1 and "sığmıyor" in L[3]["UYARI"]
     assert abs(L[1]["x"] - 50) < 3 and abs(L[1]["en"] - 500) < 5 and a[450, 300][2] > 180, "fotoğraf çerçevesiyle taşınır"
+    b, C = {"bilgi": {"w": 1600, "h": 1000}, "ana": [], "sayfalar": [[]], "bolum": "studyo"}, []
+    yapay.islemleri_uygula(b, C, [{"is": "sekil_ekle", "x": 50, "y": 50, "en": 300, "yuk": 300, "renk": "#ff00ff"}])
+    yapay.islemleri_uygula(b, C, [{"is": "sekle_foto", "oge": 0, "yol": "foto.jpg"}])
+    for boy in ({"en": 900, "yuk": 300}, {"en": 1200}, {"en": 300, "yuk": 900}):
+        yapay.islemleri_uygula(b, C, [{"is": "degistir", "oge": 0, "x": 50, "y": 50, **boy}])
+        k = K.birlestir(C, 1600, 1000)
+        r = yapay.cerceve(C[0])
+        assert all(k.pixelColor(int(r.x() + r.width() * i), int(r.y() + r.height() * j)).name() != "#ff00ff" for i in (.02, .5, .98) for j in (.02, .5, .98)), "çerçeve esneyince fotoğraf doldurmayı sürdürür"
+    C = []
+    yapay.islemleri_uygula(b, C, [{"is": "foto_ekle", "yol": "foto.jpg", "x": 0, "y": 0, "en": 1600}])
+    acik = K.birlestir(C, 1600, 1000).pixelColor(100, 100)
+    yapay.islemleri_uygula(b, C, [{"is": "arka_plan_gizle", "oge": 0}])
+    k = K.birlestir(C, 1600, 1000)
+    assert k.pixelColor(800, 450).alpha() > 200 and k.pixelColor(30, 30).alpha() < 30, "konu kalır, arkası gizlenir"
+    (is_ / "foto.jpg.duzen.json").write_text(json.dumps({**islem.varsayilan(), "pozlama": -2}), encoding="utf-8")
+    C = []
+    yapay.islemleri_uygula(b, C, [{"is": "foto_ekle", "yol": "foto.jpg", "x": 0, "y": 0, "en": 1600}])
+    assert K.birlestir(C, 1600, 1000).pixelColor(100, 100).lightness() < acik.lightness() * 0.8, "Tayf'taki düzenlemesiyle eklenir"
+    (is_ / "foto.jpg.duzen.json").unlink()
     ilk = Path(belge).read_bytes()
     for kotu in ([{"is": "sil", "oge": 0}, {"is": "sil", "oge": 0}], [{"is": "sekle_foto", "oge": 1, "yol": str(dis / "gizli.jpg")}],
                  [{"is": "degistir", "oge": 0, "metin": "x"}], [{"is": "degistir", "oge": 0, "renk": "mavimsi"}], [{"is": "uç"}], [{"is": "sil"}]):

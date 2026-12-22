@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Önizleme: dört bölümün de çıktısını panelsiz, kılavuzsuz, tam ekran gösterir. Resim, dışa aktarmadakiyle aynı yoldan üretilir."""
+"""Önizleme: dört bölümün de çıktısını panelsiz, kılavuzsuz, tam ekran gösterir. Resim, dışa aktarmadakiyle aynı yoldan üretilir;
+aktarma penceresinde seçilen çerçeve, filigran ve boy burada yoktur."""
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QKeySequence, QPixmap
-from PyQt5.QtWidgets import QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QShortcut, QVBoxLayout
+from PyQt5.QtWidgets import QApplication, QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QShortcut, QVBoxLayout
 
 import tema
 
@@ -24,11 +25,11 @@ class Onizleme(QDialog):
         d = QVBoxLayout(self)
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(0)
-        d.addWidget(self.alan, 1)
         s = QHBoxLayout()
         s.setContentsMargins(16, 10, 16, 10)
         s.setSpacing(6)
         d.addLayout(s)
+        d.addWidget(self.alan, 1)
         s.addWidget(self.bilgi)
         s.addStretch(1)
         if adet > 1:
@@ -42,9 +43,15 @@ class Onizleme(QDialog):
         s.addSpacing(16)
         self.zeminler = self._grup(s, [(a, r, "Arkadaki renk; saydam yerler de bu renkte görünür") for a, r in ZEMINLER], self.zemin_sec)
         s.addSpacing(16)
-        self._dugme(s, "Kapat (Esc)", lambda _: self.reject())
-        QShortcut(QKeySequence("F5"), self, self.reject)
+        self._dugme(s, "✕  Kapat (Esc)", lambda _: self.reject(), objectName="ana")
+        QShortcut(QKeySequence("F5"), self, self.reject).setAutoRepeat(False)
+        self.finished.connect(self._birak)
         self.setWindowState(Qt.WindowFullScreen)
+
+    def _birak(self):
+        """Pencere, sahibi kapanana dek yaşar; tam boy resim bellekte kalmasın."""
+        self.ciz = self.im = None
+        self.resim.clear()
 
     def _dugme(self, s, ad, f, **ek):
         b = QPushButton(ad, autoDefault=False, **ek)
@@ -73,7 +80,11 @@ class Onizleme(QDialog):
 
     def goster(self):
         if self.im is None:
-            self.im = self.ciz(self.no)
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                self.im = self.ciz(self.no)
+            finally:
+                QApplication.restoreOverrideCursor()
         w, h, o, ekran = self.im.width(), self.im.height(), self.devicePixelRatioF(), self.alan.maximumViewportSize()
         k = {"sigdir": min(1, (ekran.width() - 48) * o / w, (ekran.height() - 48) * o / h), "tam": 1,
              "baski": self.physicalDpiX() * o / (self.dpi or 1)}[self.olcu]

@@ -101,10 +101,10 @@ class AnaPencere(QMainWindow):
         s.setContentsMargins(2, 2, 2, 2)
         s.setSpacing(2)
         for i, (ad, simge, ipucu) in enumerate((
-                ("Fotoğraf", "ayarlar", "Işık, renk, kırpma ve maskeler"),
-                ("Katman Stüdyosu", "katmanlar", "Birkaç resmi birleştirme, maske, boyama, yazı ve arka plan silme"),
-                ("Çizim", "kalem", "Logo, ikon ve şekil çizimi: noktaları her zaman düzenlenebilir"),
-                ("Sayfa", "sayfa", "Birkaç sayfalık belge: broşür, dergi, sunum; PDF olarak dışa aktarılır"))):
+                ("Ayzıt", "ayarlar", "Fotoğraf. Adını güzellik tanrıçasından alır.\nIşık, renk, kırpma ve maskeler"),
+                ("Ülgen", "katmanlar", "Katmanlar. Adını kat kat göğün yaratıcısından alır.\nBirkaç resmi birleştirme, maske, boyama, yazı ve arka plan silme"),
+                ("Tulpar", "kalem", "Çizim. Adını kanatlı attan alır.\nLogo, ikon ve şekil çizimi: noktaları her zaman düzenlenebilir"),
+                ("Ulukayın", "sayfa", "Sayfalar. Adını yapraklı dünya ağacından alır.\nBirkaç sayfalık belge: broşür, dergi, sunum; PDF olarak dışa aktarılır"))):
             b = QToolButton(objectName="bolum", text=ad, icon=tema.simge(simge), toolTip=ipucu, checkable=True, checked=i == burasi)
             b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             b.setIconSize(QSize(16, 16))

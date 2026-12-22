@@ -1290,7 +1290,7 @@ def test_bolumler(d, cek):
     c = w.cizim
     assert c.s.w == 1920 and set(c.e_arac) == set(K.CIZIM_ARACLARI) and c.s.arac == "kalem"
     assert not c.maske_ekle_d.isVisible() and not c.arka_sil_d.isVisible() and not c.boy.isVisible()
-    assert [b.isChecked() for b in c.bolum_dugmeleri] == [False, False, True, False] and [b.text() for b in c.bolum_dugmeleri][2] == "Çizim"
+    assert [b.isChecked() for b in c.bolum_dugmeleri] == [False, False, True, False] and [b.text() for b in c.bolum_dugmeleri][2] == "Tulpar"
     c.gonder()  # boş sayfada gönderecek bir şey yok
     assert w.studyo is None
     c.s.renk = QColor("#0000ff")
@@ -1554,7 +1554,7 @@ def test_egitim(cek, boy=None):
     # bölüm geçişi: stüdyodaki iş yerinde kalır, sorusuz döner
     st.show()
     st.bolum_dugmeleri[0].click()
-    assert st.bolum_dugmeleri[0].text() == "Fotoğraf" and not st.bolum_dugmeleri[0].isChecked()
+    assert st.bolum_dugmeleri[0].text() == "Ayzıt" and not st.bolum_dugmeleri[0].isChecked()
     once, adim = st.s.katmanlar[0], st.sira
     assert st.sira != st.kayitli
     st.bildirim.hide()

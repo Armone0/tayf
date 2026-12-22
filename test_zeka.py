@@ -77,6 +77,10 @@ def test_buyut():
     grenli = np.clip(im + np.random.default_rng(3).normal(0, 12, im.shape), 0, 255).astype(np.uint8)
     b = zeka.buyut(grenli, 1)
     assert b.shape == im.shape and np.abs(b - im.astype(float)).mean() < 0.35 * np.abs(grenli - im.astype(float)).mean(), "gren azalır"
+    oranlar = []
+    b = zeka.buyut(grenli, 2, oranlar.append, temizle=True)
+    assert b.shape == (600, 540, 3) and oranlar[0] == 0 and oranlar == sorted(oranlar) and max(oranlar) < 1
+    assert b[480:580, 20:500].std((0, 1)).mean() < 0.7 * zeka.buyut(grenli, 2)[480:580, 20:500].std((0, 1)).mean(), "ön temizlik greni daha çok azaltır"
     try:
         zeka.buyut(np.zeros((6000, 6000, 3), np.uint8), 4)
         raise SystemExit("sığmayacak boyu kabul etti")

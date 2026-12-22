@@ -1704,7 +1704,7 @@ def renk_simgesi(renk):
 # ---------- pencere ----------
 
 class Studyo(AnaPencere):
-    AD, BOLUM, RENK_ADI, CIZIM = "Katman Stüdyosu", 1, "Fırça rengi", False
+    AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
     bolume_git = pyqtSignal(int)
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
     VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
@@ -1913,7 +1913,7 @@ class Studyo(AnaPencere):
         aktar = E(m, "Resim olarak dışa aktar...", self.disa_aktar, "Ctrl+E")
         if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
-            self.e_gonder = E(m, "Şekil ve yazıları Katman Stüdyosu'na gönder", self.gonder, "Ctrl+L")
+            self.e_gonder = E(m, "Şekil ve yazıları Ülgen'e gönder", self.gonder, "Ctrl+L")
         m.addSeparator()
         E(m, "Pencereyi kapat", self.close, "Ctrl+W", foto=False)
         m = cubuk.addMenu("Dü&zen")
@@ -1982,7 +1982,7 @@ class Studyo(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, self.BOLUM, self.bolume_git.emit)
-        ek = [(self.e_gonder, "Stüdyoya gönder", "katmanlar"), (self.e_svg, "SVG", "kaydet")] if self.BOLUM == 2 else []
+        ek = [(self.e_gonder, "Ülgen'e gönder", "katmanlar"), (self.e_svg, "SVG", "kaydet")] if self.BOLUM == 2 else []
         for x in ((ac, "Aç", "ac"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
                   (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk", *ek,
                   (sigdir, "Sığdır", "sigdir"), (onizle, "Önizle", "goz"), (aktar, "Dışa aktar", "aktar")):

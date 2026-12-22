@@ -146,11 +146,11 @@ class Pencere(AnaPencere):
         self.son_menu = m.addMenu("Son klasörler")
         self._son_menu_doldur()
         m.addSeparator()
-        self.e_studyo = E(m, "Fotoğrafı Katman Stüdyosu'na gönder", self.studyoya_gonder, "Ctrl+L")
-        E(m, "Fotoğrafı Sayfa'ya gönder", self.sayfaya_gonder, "Ctrl+Shift+L")
-        E(m, "Boş Katman Stüdyosu aç", lambda: self._studyo_goster(), foto=False)
-        E(m, "Çizim bölümünü aç", lambda: self.bolume_git(2), foto=False)
-        E(m, "Sayfa bölümünü aç", lambda: self.bolume_git(3), foto=False)
+        self.e_studyo = E(m, "Fotoğrafı Ülgen'e gönder (katmanlar)", self.studyoya_gonder, "Ctrl+L")
+        E(m, "Fotoğrafı Ulukayın'a gönder (sayfalar)", self.sayfaya_gonder, "Ctrl+Shift+L")
+        E(m, "Ülgen'i boş aç (katmanlar)", lambda: self._studyo_goster(), foto=False)
+        E(m, "Tulpar'ı aç (çizim)", lambda: self.bolume_git(2), foto=False)
+        E(m, "Ulukayın'ı aç (sayfalar)", lambda: self.bolume_git(3), foto=False)
         m.addSeparator()
         aktar = self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
@@ -186,10 +186,15 @@ class Pencere(AnaPencere):
                                E(m, "Seçili fotoğrafları HDR olarak birleştir", self.hdr),
                                E(m, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
                                E(m, "Seçili fotoğraflardan panorama yap", self.panorama)])
-        y = self.buyut_menu = m.addMenu("Yapay zekâyla büyüt")
-        E(y, "Aynı boyda temizle ve netleştir", lambda: self.buyut(1))
-        E(y, "2 kat", lambda: self.buyut(2))
-        E(y, "4 kat", lambda: self.buyut(4))
+        y = self.buyut_menu = m.addMenu("Yapay zekâyla kaliteyi artır")
+        E(y, "Aynı boyda: greni temizle, netleştir", lambda: self.buyut(1))
+        E(y, "2 kat büyüterek", lambda: self.buyut(2))
+        E(y, "4 kat büyüterek", lambda: self.buyut(4))
+        y.addSeparator()
+        self.e_temizle = y.addAction("Fotoğraf çok grenli: büyütmeden önce temizle")
+        self.e_temizle.setCheckable(True)
+        self.e_temizle.setToolTip("Gece ve yüksek ISO fotoğrafında çok daha temiz sonuç verir. Küçük yazıyı ve ince dokuyu bozabilir.")
+        y.setToolTipsVisible(True)
         m.addSeparator()
         sol = E(m, "Sola döndür", lambda: self._geometri(islem.dondur, -1), "Ctrl+Left")
         sag = E(m, "Sağa döndür", lambda: self._geometri(islem.dondur, 1), "Ctrl+Right")
@@ -224,7 +229,7 @@ class Pencere(AnaPencere):
         self._hazir_menu_doldur()
 
         m = cubuk.addMenu("&Görünüm")
-        onizle = E(m, "Önizle", self.onizle, "F5")
+        onizle = self.e_onizle = E(m, "Önizle", self.onizle, "F5")
         self.e_once = E(m, "Öncesini göster", lambda _: self._oncesi(), "Y", True)
         self.e_bolme = E(m, "Öncesi ve sonrası yan yana", lambda _: self._karsilastir(), "K", True)
         self.e_patlama = E(m, "Patlayan yerleri göster (kırmızı: bembeyaz, mavi: simsiyah)", lambda _: self._bastan_ciz(), "P", True)
@@ -270,7 +275,7 @@ class Pencere(AnaPencere):
                 t.addAction(e)
             else:
                 t.addSeparator()
-        self.buyut_menu.menuAction().setIconText("Büyüt")
+        self.buyut_menu.menuAction().setIconText("Kalite")
         for e in (sigdir, self.e_patlama):  # yalnız simge: çubuk 1300 piksele sığsın
             e.setPriority(QAction.LowPriority)
         t.widgetForAction(self.buyut_menu.menuAction()).setPopupMode(QToolButton.InstantPopup)
@@ -1545,7 +1550,7 @@ class Pencere(AnaPencere):
         self.bildir(f"{len(yollar)} fotoğraf birleştiriliyor...")
         self.coklu_isci.ekle((ek, hedef), is_)
 
-    def buyut(self, kat):
+    def buyut(self, kat, temizle=None):
         """Açık fotoğrafı ayarları ve kırpmasıyla büyütüp (1: aynı boyda netleştirip) yanına yeni dosya yazar."""
         if self.buyuyen:
             if QMessageBox.question(self, "Büyütme sürüyor", "Süren büyütme durdurulsun mu?") == QMessageBox.Yes:
@@ -1555,9 +1560,10 @@ class Pencere(AnaPencere):
         yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
         hedef = dosya.bos_ad(yol.with_name(f"{yol.stem}_{'net' if kat == 1 else f'{kat}x'}.jpg"))
         self.buyuyen, self.buyutme_dur = yol, False
+        temizle = self.e_temizle.isChecked() if temizle is None else temizle
 
         def is_():
-            b = zeka.buyut(islem.sekiz_bit(islem.isle(im, p)), kat, self.buyudu.emit, lambda: self.buyutme_dur)
+            b = zeka.buyut(islem.sekiz_bit(islem.isle(im, p)), kat, self.buyudu.emit, lambda: self.buyutme_dur, temizle)
             dosya.disa_aktar(None, hedef, b, islem.varsayilan(), 95)
         self.bildir("Büyütme hazırlanıyor...")
         self.coklu_isci.ekle(("buyut", hedef), is_)
@@ -1730,7 +1736,7 @@ class Pencere(AnaPencere):
             if not (degisti and el_degmemis):
                 self._studyo_goster()
                 if degisti:
-                    st.bildir("Fotoğraf ayarları sonradan değişti. Yeni hâlini almak için Fotoğraf bölümünde Ctrl+L'ye bas.")
+                    st.bildir("Fotoğraf ayarları sonradan değişti. Yeni hâlini almak için Ayzıt'ta Ctrl+L'ye bas.")
                 return
         if self.foto:
             self.studyoya_gonder()
@@ -1739,11 +1745,11 @@ class Pencere(AnaPencere):
 
     def studyoya_gonder(self, tazele=False):
         """Fotoğrafı düzenlenmiş hâliyle, tam boyutta stüdyoya taşır. tazele: yalnız oradaki bağlı katmanı yeniler."""
-        self._gonder(tazele, "Katman Stüdyosu", self._studyoda_ac)
+        self._gonder(tazele, "Ülgen", self._studyoda_ac)
 
     def sayfaya_gonder(self):
         """Düzenlenmiş fotoğraf Sayfa'da seçili şeklin içine oturur; şekil seçili değilse sayfanın ortasına gelir."""
-        self._gonder(False, "Sayfa", self._sayfada_ac)
+        self._gonder(False, "Ulukayın", self._sayfada_ac)
 
     def _gonder(self, tazele, ad, varis):
         self._durdu()
@@ -1754,7 +1760,11 @@ class Pencere(AnaPencere):
 
     def onizle(self):
         """Fotoğrafı bütün ayarlarıyla, tam boyda işleyip tam ekran gösterir."""
-        self._gonder(False, "önizleme", lambda yol, im: Onizleme(self, yol.name, lambda _: im).exec_())
+        if QApplication.activeModalWidget():  # önizlemeler üst üste açılıp kapanmıyor gibi görünmesin
+            return
+        self._durdu()
+        im, p = self.foto["tam"], copy.deepcopy(self.p)
+        Onizleme(self, self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))).exec_()
 
     def _sayfada_ac(self, yol, im):
         self._sayfa_goster()
@@ -1990,7 +2000,7 @@ def kontrol():
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     import canli
     import yapay
-    assert len(yapay.ARACLAR) == 16 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert len(yapay.ARACLAR) == 17 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

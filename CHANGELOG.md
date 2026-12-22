@@ -6,9 +6,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
-- **Yapay zekâ açık pencerede:** Araçlar menüsünden izin verirsen yapay zekâ Fotoğraf, Katman Stüdyosu, Çizim ve Sayfa'da açık işini görüp sen izlerken düzenler. Stüdyoda yazı, efekt ve ayar katmanı ekler, Çizim'de serbest eğri çizer. Her değişiklik tek Ctrl+Z ile geri alınır, izin her açılışta kapalı gelir. Zemin, bayrak ya da lamba gibi bir yeri ayrıca seçebilir, yakından bakabilir, önceki hâliyle karşılaştırabilir, hazır görünümleri kullanabilir.
-- **Önizle (F5):** dört bölümde de sonucu tam ekran, panelsiz ve kılavuzsuz gösterir; dışa aktardığında çıkacak resmin aynısıdır. Gerçek piksellerine yakınlaşır, arkasına koyu, gri ya da beyaz zemin koyar, Sayfa'da sayfaları gezer ve kâğıttaki gerçek boyunu gösterir.
-- **Aynı boyda temizle ve netleştir:** büyütme modeli greni siler, kenarları netleştirir ve sonucu yeni dosyaya yazar. Büyütme artık üst çubuktaki **Büyüt** düğmesinde de var.
+- **Yapay zekâ açık pencerede:** Araçlar menüsünden izin verirsen yapay zekâ dört bölümde açık işini görüp sen izlerken düzenler. Ülgen'de yazı, efekt ve ayar katmanı ekler, Tulpar'da serbest eğri çizer. Her değişiklik tek Ctrl+Z ile geri alınır, izin her açılışta kapalı gelir. Zemin, bayrak ya da lamba gibi bir yeri ayrıca seçebilir, yakından bakabilir, önceki hâliyle karşılaştırabilir, hazır görünümleri kullanabilir.
+- **Önizle (F5):** dört bölümde de sonucu tam ekran, panelsiz ve kılavuzsuz gösterir; aktarma penceresinde seçtiğin çerçeve, filigran ve boy dışında çıkacak resmin aynısıdır. Gerçek piksellerine yakınlaşır, arkasına koyu, gri ya da beyaz zemin koyar, Ulukayın'da sayfaları gezer ve kâğıttaki gerçek boyunu gösterir.
+- **Kalite düğmesi:** yapay zekâ greni siler, kenarları netleştirir ve sonucu yeni dosyaya yazar; aynı boyda ya da 2 ve 4 kat büyüterek. Çok grenli fotoğrafı büyütmeden önce temizlemeyi seçebilirsin.
+- **Yapay zekâ için çalışma rehberi:** her bölümde hangi sırayla bakacağını, iyi başlangıç değerlerini ve bitirmeden neyi denetleyeceğini kendiliğinden alır.
+- **Bölümlerin yeni adları:** Fotoğraf **Ayzıt**, Katman Stüdyosu **Ülgen**, Çizim **Tulpar**, Sayfa **Ulukayın** oldu. Dosyaların ve kısayolların aynı kalır.
 
 ### Düzeltildi
 

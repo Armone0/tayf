@@ -70,14 +70,18 @@ def nesne_sil(a, m):
         renk[:] = np.clip(renk * (1 - g) + s * g + 0.5, 0, 255)
 
 
-def buyut(rgb, kat, ilerle=lambda oran: None, dur=lambda: False):
-    """uint8 RGB görüntüyü ayrıntısını tamamlayarak 2 ya da 4 kat büyütür. kat=1: aynı boyda greni temizler, kenarları netleştirir."""
+def buyut(rgb, kat, ilerle=lambda oran: None, dur=lambda: False, temizle=False):
+    """uint8 RGB görüntüyü ayrıntısını tamamlayarak 2 ya da 4 kat büyütür. kat=1: aynı boyda greni temizler, kenarları netleştirir.
+    temizle: büyütmeden önce kat=1 uygulanır; grenli fotoğrafta temiz sonuç verir, küçük yazıyı bozabilir."""
     h, w = rgb.shape[:2]
     if kat == 1:  # yarıya küçültmek greni ve telefonun yumuşaklığını götürür, model ayrıntıyı geri çizer
         yari = cv2.resize(rgb, (max(1, w // 2), max(1, h // 2)), interpolation=cv2.INTER_AREA)
         return cv2.resize(buyut(yari, 2, ilerle, dur), (w, h), interpolation=cv2.INTER_AREA)
     if h * w * kat * kat > BUYUK_PIKSEL:
         raise ValueError(f"Sonuç çok büyük olur ({w * kat} x {h * kat}). Daha az büyüt ya da önce kırp.")
+    if temizle:
+        rgb, son = buyut(rgb, 1, lambda o: ilerle(o * 0.2), dur), ilerle
+        ilerle = lambda o: son(0.2 + o * 0.8)  # noqa: E731
     oturum, B, P = _oturum(BUYUT), 256, 12
     genis = cv2.copyMakeBorder(rgb, P, P, P, P, cv2.BORDER_REFLECT_101 if min(h, w) > P else cv2.BORDER_REPLICATE)
     sonuc = np.empty((h * kat, w * kat, 3), np.uint8)

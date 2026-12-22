@@ -21,7 +21,7 @@ import zeka
 from egitim import Egitim
 from yapay import Hata
 
-BOLUMLER = {"studyo": "Katman Stüdyosu", "cizim": "Çizim", "sayfa": "Sayfa"}  # Pencere'deki adı: görünen adı
+BOLUMLER = {"studyo": "Ülgen", "cizim": "Tulpar", "sayfa": "Ulukayın"}  # Pencere'deki adı: görünen adı
 EN_BUYUK = 5_000_000  # bir isteğin bayt sınırı
 
 
@@ -112,7 +112,7 @@ class Canli(QObject):
     def _tuval(self, bolum):
         p = getattr(self.p, bolum)
         if not p or not p.s.w:
-            raise Hata("Katman Stüdyosu boş. Kullanıcıdan Fotoğraf bölümünde Ctrl+L ile fotoğrafı göndermesini ya da stüdyoda yeni tuval açmasını iste." if bolum == "studyo"
+            raise Hata("Ülgen boş. Kullanıcıdan Ayzıt'ta Ctrl+L ile fotoğrafı göndermesini ya da Ülgen'de yeni tuval açmasını iste." if bolum == "studyo"
                        else f"{BOLUMLER[bolum]} bölümünde açık belge yok. Kullanıcıdan Tayf'ta {BOLUMLER[bolum]} bölümünü açmasını iste.")
         if bolum == "sayfa" and p.yer < 0:
             raise Hata("Kullanıcı ana sayfayı düzenliyor. Sıradan bir sayfaya geçmesini iste.")
@@ -196,15 +196,15 @@ class Canli(QObject):
             raise Hata("Kullanıcı başka bir fotoğrafa geçmiş ya da kırpmayı değiştirmiş. Önce pencere_bak ile bak.")
         return p
 
-    def buyut(self, surum, kat):
+    def buyut(self, surum, kat, temizle=False):
         p = self._ayni_foto(surum)
         if p.buyuyen:
             raise Hata("Zaten süren bir büyütme var. pencere_bak ile bitmesini bekle.")
         w, h = islem.donusum(p.foto["tam"].shape[1], p.foto["tam"].shape[0], p.p)[1]
         if w * h * kat * kat > zeka.BUYUK_PIKSEL:
             raise Hata(f"Sonuç çok büyük olur ({w * kat} x {h * kat}). Daha az büyüt ya da önce kırp.")
-        p.buyut(kat)
-        return self._foto_yaniti(p, on=f"Başladı; bu bilgisayarın hızına göre yaklaşık {max(5, round(w * h * 8e-6 / (4 if kat == 1 else 1)))} saniye sürer. "
+        p.buyut(kat, temizle)
+        return self._foto_yaniti(p, on=f"Başladı; bu bilgisayarın hızına göre yaklaşık {max(5, round(w * h * 8e-6 * (0.25 if kat == 1 else 1.25 if temizle else 1)))} saniye sürer. "
                                        "Bitince pencerede yeni dosya açılır ve surum değişir; pencere_bak ile bak.\n")
 
     def duzenle(self, surum, ayar=None, otomatik=False, kirp=None, maskeler=None, hazir=None, maske_sil=()):

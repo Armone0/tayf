@@ -7,10 +7,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import QPointF, Qt
+from PyQt5.QtCore import QPointF, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QShortcut
+from PyQt5.QtWidgets import QApplication, QPushButton, QShortcut
 
 import islem
 import katman as K
@@ -56,7 +56,24 @@ def main(d):
     o = acilan[-1]
     assert ayni(o.im, K.qimage(islem.isle(im, w.p, tur=np.uint8))) and "700 x 900" in o.bilgi.text(), "ayar ve kırpma uygulanmış tam boy"
     cek(o, "95_onizle_foto")
-    o.reject()
+    kapat = next(b for b in o.findChildren(QPushButton) if "Kapat" in b.text())
+    assert kapat.mapTo(o, kapat.rect().center()).y() < 60 and kapat.mapTo(o, kapat.rect().topRight()).x() < o.width(), "kapatma üstte, görünür yerde"
+    kapat.click()
+    assert not o.isVisible()
+    del onizle.Onizleme.exec_  # sabırsızca üç kez basılınca üst üste açılmaz
+    acik = []
+
+    def say():
+        acik.append(sum(x.isVisible() for x in w.findChildren(onizle.Onizleme)))
+        QTest.keyClick(QApplication.activeModalWidget(), Qt.Key_Escape)
+    onizle.Onizleme.setWindowState = lambda o, _: (o.setAttribute(Qt.WA_DontShowOnScreen), o.resize(1400, 900))
+    for i in range(3):
+        QTimer.singleShot(0, w.e_onizle.trigger)
+    QTimer.singleShot(1500, say)
+    QTest.qWait(3000)
+    assert acik == [1] and not QApplication.activeModalWidget(), acik
+    del onizle.Onizleme.setWindowState
+    onizle.Onizleme.exec_ = exec_
 
     for sinif in (uygulama.Studyo, uygulama.Cizim):
         s = sinif()
