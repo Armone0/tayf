@@ -51,7 +51,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
 - Çevresine göre doldurma, sıvılaştırma, hizalama kılavuzları
 - Çökmeye karşı kendiliğinden yedek
-- Kement, sihirli değnek, dikdörtgen ve elips seçim
+- Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı
 - Şekiller: rengi ve kenarı sonradan değişir
 - Katmanları koruyan proje dosyası (`.fdk`)

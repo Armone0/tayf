@@ -364,6 +364,9 @@ def yenilik_studyo(p, ana=None):
          "yalnız bir yerde gösterebilirsin.", lambda: [p.ayar_panel, s], None, oynadi),
         ("Katman efektleri", "<b>Yazı</b> aracıyla (T) bir yazı ekle, sonra <b>Efektler</b>'e basıp gölge, dış çizgi ya da parıltı ver.",
          lambda: [p.efekt_d, s], None, lambda: any(k.stil for k in s.katmanlar)),
+        ("Alttakine kırp", "Listeden <b>Ton ve doygunluk</b> katmanını seç, <b>Ctrl+Alt+G</b>'ye bas: artık yalnız altındaki katmanı "
+         "etkiler. Bir fotoğrafı yazının üstüne koyup kırparsan da yalnız harflerin içinde görünür.",
+         lambda: [p.liste, s], None, lambda: any(k.kirp for k in s.katmanlar)),
         ("Sıvılaştır", "Listeden fotoğraf katmanını seç, <b>Sıvılaştır</b> aracını al (Y) ve sürükle: altındaki yer fareyle birlikte kayar.",
          lambda: [p.arac_cubugu.widgetForAction(p.e_arac["sivi"]), s], None, lambda: s.arac == "sivi"),
         ("Nesneyi kaldır", "Kement ile istemediğin şeyin çevresini çiz, <b>Shift+F5</b>'e bas. Yeri çevresindeki dokuyla dolar. "

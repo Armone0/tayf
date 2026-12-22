@@ -4,6 +4,18 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Alttakine kırp** (Ctrl+Alt+G): katman yalnız altındakinin dolu yerinde görünür; fotoğrafı yazının ya da şeklin içine koymak, ayar katmanını tek katmana uygulamak için
+- **Hızlı seçim** aracı (Q): nesnenin üstünü kabaca boya, kenarını kendisi bulsun
+- Seçimi yumuşatma, genişletme ve daraltma tek pencerede, canlı önizlemeyle (Shift+F6)
+- Seçim menüsünde **Renk aralığından seç**: tıklanan rengin resimdeki bütün benzerleri
+- İki yeni katman efekti: iç gölge ve renk kaplama
+
+### Değişti
+
+- Efektli yazı ya da şekil resme çevrilince efektleri düzenlenebilir kalır.
+
 ## [1.1] - 2026-12-22
 
 ### Eklendi
