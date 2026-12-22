@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Çalıştır: python test_islem.py [test adı...]   Hız ölçümü: python test_islem.py hiz"""
 import copy
 import io

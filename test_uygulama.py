@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Pencereyi ekrana çıkarmadan gerçek fare olaylarıyla dener.
 
 Çalıştır: python test_uygulama.py [ekran görüntüsü klasörü]

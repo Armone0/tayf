@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Katman Stüdyosu ve eğitim kontrolleri. Çalıştır: python test_katman.py [ekran görüntüsü klasörü [bölüm adları]]"""
 import json
 import sys
@@ -14,6 +16,7 @@ from PyQt5.QtGui import QColor
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
+import arkaplan
 import egitim
 import islem
 import katman as K
@@ -434,6 +437,9 @@ def test_gizli_kenar():
 
 def test_arkaplan(d, cek):
     test_gizli_kenar()
+    if not arkaplan.MODEL.exists():
+        print("  atlandı: arka plan modeli yok")
+        return
     st = K.Studyo()
     st.setAttribute(Qt.WA_DontShowOnScreen)
     st.show()

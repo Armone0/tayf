@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Uygulamayı dist/Tayf/Tayf.exe olarak paketler. Çalıştır: python exe_yap.py"""
 import shutil
 import subprocess

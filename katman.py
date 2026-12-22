@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Katman Stüdyosu: katmanlar, fırça, silgi, leke silme, klon damga ve yazı (ayrı pencere)."""
 import io
 import json

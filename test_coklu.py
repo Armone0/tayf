@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Kolaj, HDR, çerçeve, filigran ve boyut sınırı kontrolleri. Çalıştır: python test_coklu.py"""
 import tempfile
 import time

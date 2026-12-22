@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Dışa aktarma ve kolaj pencereleri."""
 import json
 import random

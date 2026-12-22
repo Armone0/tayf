@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Uygulama içi eğitim: ekranı karartır, ilgili yeri aydınlatır, kullanıcı adımı yapınca onaylar."""
 import numpy as np
 from PIL import Image

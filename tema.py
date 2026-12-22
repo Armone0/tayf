@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Figma'daki tasarımın renkleri, simgeleri ve Qt stil sayfası."""
 from PyQt5.QtCore import QByteArray, QRectF, Qt
 from PyQt5.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap

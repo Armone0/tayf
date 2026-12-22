@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Birkaç fotoğraftan tek görüntü: kolaj ve HDR. Arayüzden bağımsız."""
 import math
 

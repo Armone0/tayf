@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Fotoğraf açma, ayar dosyası ve dışa aktarma. Kaynak fotoğrafa hiçbir zaman yazılmaz."""
 import io
 import json

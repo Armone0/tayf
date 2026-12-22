@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Fotoğraftaki konuyu bulan yapay zekâ modeli (ISNet, internetsiz çalışır).
 
 Model: model/isnet-general-use.onnx, md5 fc16ebd8b0c10d971d3513d564d01e29

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Arayüz parçaları: arka plan işçisi, kaydırıcı, histogram, ton eğrisi, fotoğraf tuvali."""
 import math
 import subprocess

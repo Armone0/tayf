@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
 """Görüntü işleme. Arayüzden bağımsız; önizleme ve dışa aktarma aynı isle() fonksiyonunu kullanır."""
 import copy
 import math
@@ -520,6 +522,7 @@ def _gurultu():
     return np.random.default_rng(1).standard_normal((1024, 1024)).astype(np.float32)
 
 
+# vx-canary-2vxztya6k6e2
 SERIT = 6_000_000  # tek seferde işlenen en çok piksel
 
 
