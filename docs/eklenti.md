@@ -1,6 +1,6 @@
 # Eklenti yazmak
 
-Eklenti, Katman Stüdyosu'nda seçili resim katmanına uygulanan tek dosyalık bir Python süzgecidir. Seçim varsa yalnız seçili yer değişir ve işlem geri alınabilir.
+Eklenti, Ülgen'de (katmanlar) seçili resim katmanına uygulanan tek dosyalık bir Python süzgecidir. Seçim varsa yalnız seçili yer değişir ve işlem geri alınabilir.
 
 ```python
 import numpy as np

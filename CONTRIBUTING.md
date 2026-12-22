@@ -25,7 +25,7 @@ python test_islem.py      # görüntü işleme
 python test_coklu.py      # kolaj, HDR, çerçeve, filigran
 python test_uygulama.py   # ana pencere
 python test_arsiv.py      # kütüphane: tarama, benzerler, toplu adlandırma
-python test_katman.py     # Katman Stüdyosu ve eğitim
+python test_katman.py     # Ülgen ve eğitim
 ```
 
 `test_uygulama.py`, `test_arsiv.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
