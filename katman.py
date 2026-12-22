@@ -2644,6 +2644,8 @@ class Studyo(AnaPencere):
         k.karisim, k.kirp = alt.karisim, alt.kirp
         a = alt.kopya()
         a.karisim = "Normal"
+        if ust.kirp and not alt.kirp:  # efekt ve opaklık gruba uygulanır; pişirilirse kalan kırpılılar gölgeye de taşar
+            k.stil, k.opaklik, a.stil, a.opaklik = alt.stil, alt.opaklik, None, 1.0
         k.im = birlestir([a, ust], s.w, s.h)
         s.katmanlar[s.aktif - 1:s.aktif + 1] = [k]
         s.aktif -= 1

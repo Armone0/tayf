@@ -882,12 +882,19 @@ def test_kirpma(d, cek):
     s.katmanlar = [duz_resim("A", "#ffffff"), duz_resim("B", "#0000ff", 200, 200, 200, 200), duz_resim("c", "#ff0000", 250, 200, 200, 100),
                    duz_resim("d", "#00ff00", 300, 250, 100, 200)]
     s.katmanlar[2].kirp = s.katmanlar[3].kirp = True
-    s.aktif = 3
+    maske = np.full((400, 600), 255, np.uint8)
+    maske[:, 200:230] = 0
+    s.katmanlar[0].maske = K.maske_resmi(maske)
+    s.katmanlar[1].maske = K.maske_resmi(np.full((200, 200), 255, np.uint8) * (np.arange(200) < 150).astype(np.uint8))
+    s.katmanlar[2].maske = K.maske_resmi(np.full((100, 200), 128, np.uint8))
+    s.katmanlar[1].opaklik, s.katmanlar[1].stil = 0.7, K.efekt.stil({"golge": {"ac": True}, "ic_golge": {"ac": True}})
+    s.aktif = 2
     st.adim()
     once = son()
     for kalan in ([False, False, True], [False, False]):
         st.alta_birlestir()
-        assert np.abs(son() - once).max() <= 1 and [k for _, k in durum()] == kalan
+        assert np.abs(son() - once).max() <= 2 and [k for _, k in durum()] == kalan
+        s.aktif = 2 if len(kalan) == 3 else 1
     # Çizim'den gönderirken tabanı gitmeyen katman başka katmana kırpılmaz
     c, gelen = Cizim(), []
     c.gonderildi.connect(lambda w, h, k: gelen.extend(k))

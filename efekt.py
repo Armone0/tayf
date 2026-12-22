@@ -122,6 +122,7 @@ def stil_uygula(a, d, s, ustune=None):
     if ustune:
         ustune(a)
     if d["ic_golge"]["ac"]:
+        # shortcut: yarı saydam yer yarı "dışarı" sayılır, orada iç gölge hafifçe her yere düşer; rahatsız ederse alfayı eşiklemek gerekir
         e = d["ic_golge"]
         k = e["uzaklik"] * s * math.sqrt(0.5)
         m = cv2.warpAffine(255 - alfa, np.float32([[1, 0, k], [0, 1, k]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
