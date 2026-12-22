@@ -435,6 +435,25 @@ def test_gizli_kenar():
         assert kalan == 0, (olcek, aci, kalan)
 
 
+def test_dar_pencere(cek):
+    """Dışa aktar düğmesi dar pencerede de görünür, pencere genişleyince yazılar geri gelir."""
+    for ad, w in (("ana", uygulama.Pencere()), ("studyo", K.Studyo())):
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.setWindowState(Qt.WindowNoState)
+        w.show()
+        for g in (1000, 800, 1000):
+            w.resize(g, 700)
+            QTest.qWait(50)
+            assert w.width() == g and w.ust_ana.isVisible(), (ad, g)
+            if g == 800:
+                cek(w, f"28_dar_{ad}")
+                assert w.ust_cubuk.toolButtonStyle() == Qt.ToolButtonIconOnly
+        w.resize(1300, 700)
+        QTest.qWait(50)
+        assert w.ust_cubuk.toolButtonStyle() == Qt.ToolButtonTextBesideIcon or w.width() < 1110, (ad, w.width())
+        w.close()
+
+
 def test_arkaplan(d, cek):
     test_gizli_kenar()
     if not arkaplan.MODEL.exists():
@@ -550,11 +569,17 @@ def test_sekil_yazi(d, cek):
     st.close()
 
 
-def test_egitim(cek):
+def egitim_dar(cek):
+    test_egitim(cek, (1024, 740))
+
+
+def test_egitim(cek, boy=None):
     w = uygulama.Pencere()
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.setWindowState(Qt.WindowNoState)
     w.show()
+    if boy:
+        w.resize(*boy)
     w.egitim()
     bekle(lambda: getattr(w, "acik_egitim", None) and w.tuval.resim)
     e = w.acik_egitim
@@ -633,7 +658,7 @@ if __name__ == "__main__":
                       ("secim", lambda: test_secim(cek)), ("dayaniklilik", test_dayaniklilik),
                       ("maske", lambda: test_maske(Path(d), cek)), ("sekil_yazi", lambda: test_sekil_yazi(Path(d), cek)),
                       ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
-                      ("egitim", lambda: test_egitim(cek))):
+                      ("dar", lambda: test_dar_pencere(cek)), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek)))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

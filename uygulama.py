@@ -240,7 +240,8 @@ class Pencere(AnaPencere):
                       *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items())):
             e.setIcon(tema.simge(ad))
         aktar.setIcon(tema.simge("aktar", tema.VURGU_YAZI))
-        t.widgetForAction(aktar).setObjectName("ana")
+        self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
+        self.ust_ana.setObjectName("ana")
         for e, ad in ((ac, "Aç"), (klasor, "Klasör"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"),
                       (sigdir, "Sığdır"), (yuzde, "%100"), (self.e_once, "Öncesi"), (self.e_bolme, "Yan yana"),
                       (self.e_patlama, "Patlama"),

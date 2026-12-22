@@ -1078,7 +1078,8 @@ class Studyo(AnaPencere):
                 e.setIconText(ad)
                 e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
-        t.widgetForAction(aktar).setObjectName("ana")
+        self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
+        self.ust_ana.setObjectName("ana")
 
     # --- belge ---
 

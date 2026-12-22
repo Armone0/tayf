@@ -10,6 +10,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- Dar pencerede Dışa aktar düğmesi görünmüyordu; üst çubuk artık yer daralınca simgelere dönüyor.
 - Kaynaktan kurulumda yeni `onnxruntime` sürümü arka plan silerken uygulamayı kapatıyordu; çalışan sürüme sabitlendi. Hazır 1.0 paketi etkilenmiyor.
 
 ## [1.0] - 2026-12-22

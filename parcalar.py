@@ -68,6 +68,20 @@ class AnaPencere(QMainWindow):
         menu.addAction(e)
         return e
 
+    ust_cubuk = ust_ana = None
+    _cubuk_genis = 0
+
+    def resizeEvent(self, e):
+        """Dar pencerede üst çubuk yalnız simgeye döner; yoksa sağdaki Dışa aktar düğmesi » menüsüne düşer."""
+        super().resizeEvent(e)
+        c = self.ust_cubuk
+        if not c:
+            return
+        if c.toolButtonStyle() == Qt.ToolButtonTextBesideIcon:
+            self._cubuk_genis = c.sizeHint().width()
+        c.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if self.width() >= self._cubuk_genis else Qt.ToolButtonIconOnly)
+        self.ust_ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+
     def bolum_gecisi(self, cubuk, burasi, git):
         """Çubuğun başına iki bölüm arasında geçiş koyar. burasi: 0 fotoğraf, 1 stüdyo. Öteki bölümün düğmesini döndürür."""
         kap = QFrame(objectName="bolumler")
