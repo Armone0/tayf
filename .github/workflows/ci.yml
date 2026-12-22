@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Arka plan modeli (önbellek)
+        id: model
+        uses: actions/cache@v6
+        with:
+          path: model/isnet-general-use.onnx
+          key: isnet-60920e99c454
+      - name: Modeli indir ve doğrula
+        if: steps.model.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p model
+          curl -fsSL --retry 3 -o model/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
+          echo "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a *model/isnet-general-use.onnx" | sha256sum -c
+      - run: python test_islem.py
+      - run: python test_coklu.py
+      - run: python test_uygulama.py
+      - run: python test_katman.py
