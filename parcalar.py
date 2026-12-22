@@ -27,7 +27,7 @@ def klasorde_goster(yol):
 
 
 class AnaPencere(QMainWindow):
-    """Ana pencere ile Katman Stüdyosu'nun ortak menü yardımcısı."""
+    """Fotoğraf, Katman Stüdyosu ve Çizim pencerelerinin ortak menü yardımcısı."""
 
     def __init__(self):
         super().__init__()
@@ -79,28 +79,85 @@ class AnaPencere(QMainWindow):
             return
         if c.toolButtonStyle() == Qt.ToolButtonTextBesideIcon:
             self._cubuk_genis = c.sizeHint().width()
-        c.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if self.width() >= self._cubuk_genis else Qt.ToolButtonIconOnly)
+        genis = self.width() >= self._cubuk_genis
+        c.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if genis else Qt.ToolButtonIconOnly)
+        for b in self.bolum_dugmeleri:
+            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if genis or b.isChecked() else Qt.ToolButtonIconOnly)
         self.ust_ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
     def bolum_gecisi(self, cubuk, burasi, git):
-        """Çubuğun başına iki bölüm arasında geçiş koyar. burasi: 0 fotoğraf, 1 stüdyo. Öteki bölümün düğmesini döndürür."""
+        """Çubuğun başına bölüm geçişini koyar. Bölümler: 0 fotoğraf, 1 stüdyo, 2 çizim. git(bölüm) çağrılır."""
+        self.bolum_dugmeleri = []
         kap = QFrame(objectName="bolumler")
         s = QHBoxLayout(kap)
         s.setContentsMargins(2, 2, 2, 2)
         s.setSpacing(2)
         for i, (ad, simge, ipucu) in enumerate((
                 ("Fotoğraf", "ayarlar", "Işık, renk, kırpma ve maskeler"),
-                ("Katman Stüdyosu", "katmanlar", "Ayrı bölüm: yazı, şekil, birkaç resmi birleştirme, arka plan silme"))):
+                ("Katman Stüdyosu", "katmanlar", "Birkaç resmi birleştirme, maske, boyama, yazı ve arka plan silme"),
+                ("Çizim", "kalem", "Logo, ikon ve şekil çizimi: noktaları her zaman düzenlenebilir"))):
             b = QToolButton(objectName="bolum", text=ad, icon=tema.simge(simge), toolTip=ipucu, checkable=True, checked=i == burasi)
             b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             b.setIconSize(QSize(16, 16))
-            b.clicked.connect(lambda _, b=b, i=i: (b.setChecked(i == burasi), i != burasi and git()))
+            b.clicked.connect(lambda _, b=b, i=i: (b.setChecked(i == burasi), i != burasi and git(i)))
             s.addWidget(b)
-            if i != burasi:
-                oteki = b
+            self.bolum_dugmeleri.append(b)
         cubuk.addWidget(kap)
         cubuk.addSeparator()
-        return oteki
+
+
+class RenkTekeri(QWidget):
+    """Yön rengi, merkeze uzaklık miktarı verir. Çift tık sıfırlar."""
+    degisti = pyqtSignal(float, float)  # ton 0..360, miktar 0..100
+
+    def __init__(self, ad):
+        super().__init__()
+        self.ton = self.miktar = 0.0
+        self.setFixedSize(84, 84)
+        self.setCursor(Qt.CrossCursor)
+        self.setToolTip(f"{ad}: noktayı istediğin renge sürükle · Çift tıkla: sıfırla")
+        self.setAccessibleName(f"{ad} renk tekeri")
+        y, x = np.mgrid[0:168, 0:168].astype(np.float32) - 83.5
+        r = np.hypot(x, y) / 80
+        hsv = np.dstack([np.degrees(np.arctan2(-y, x)) % 360, np.minimum(r, 1) * 0.75, np.full_like(r, 0.8)])
+        renk = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+        alfa = np.clip((1 - r) * 80 + 0.5, 0, 1)[..., None]
+        a = (np.dstack([renk, np.ones_like(r)]) * alfa * 255).astype(np.uint8).copy()
+        self.resim = QImage(a.data, 168, 168, 672, QImage.Format_RGBA8888_Premultiplied).copy()
+
+    def yaz(self, ton, miktar):
+        self.ton, self.miktar = ton, miktar
+        self.update()
+
+    def _al(self, e):
+        d = e.localPos() - QPointF(42, 42)
+        uz = min(math.hypot(d.x(), d.y()) / 40, 1)
+        if uz:
+            self.yaz(math.degrees(math.atan2(-d.y(), d.x())) % 360, uz * 100)
+            self.degisti.emit(round(self.ton), round(self.miktar))
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._al(e)
+
+    def mouseMoveEvent(self, e):
+        if e.buttons() & Qt.LeftButton:
+            self._al(e)
+
+    def mouseDoubleClickEvent(self, _):
+        self.yaz(0.0, 0.0)
+        self.degisti.emit(0.0, 0.0)
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        c.setOpacity(1 if self.isEnabled() else 0.3)
+        c.drawImage(QRectF(0, 0, 84, 84), self.resim)
+        a, r = math.radians(self.ton), self.miktar / 100 * 40
+        q = QPointF(42 + r * math.cos(a), 42 - r * math.sin(a))
+        for renk, kalin in ((Qt.black, 3.5), (Qt.white, 1.8)):
+            c.setPen(QPen(renk, kalin))
+            c.drawEllipse(q, 5, 5)
 
 
 class Isci(QThread):
@@ -557,7 +614,7 @@ class Tuval(QWidget):
     def _tutamaclar(self):
         """Seçili maskenin ekrandaki tutamaçları."""
         m = self.maske
-        if self.arac != "maske" or not m or m["tur"] in ("firca", "renk"):
+        if self.arac != "maske" or not m or m["tur"] in ("firca", "renk", "resim"):
             return {}
         if m["tur"] == "dogrusal":
             a, b = m["a"], m["b"]
@@ -708,7 +765,7 @@ class Tuval(QWidget):
             self._bolme_ciz(c, k, bx)
         if self.arac == "kirp":
             self._kirp_ciz(c, k)
-        elif self.arac == "maske" and self.maske and self.maske["tur"] != "renk":
+        elif self.arac == "maske" and self.maske and self.maske["tur"] not in ("renk", "resim"):
             self._maske_ciz(c)
         elif self.arac == "leke":
             self._leke_ciz(c)

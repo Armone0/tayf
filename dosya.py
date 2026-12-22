@@ -182,12 +182,16 @@ def ayar_oku(yol):
 
 
 def yildiz_oku(yol):
-    """Şerit için: yalnız okur, bozuk dosyaya dokunmaz."""
+    return ozet_oku(yol)[0]
+
+
+def ozet_oku(yol):
+    """Şerit ve kütüphane için (yıldız, etiketler): yalnız okur, bozuk dosyaya dokunmaz."""
     try:
         d = json.loads(ayar_yolu(yol).read_text(encoding="utf-8"))
-        return int(islem._sayi(d.get("yildiz"), 0, 5)) if isinstance(d, dict) else 0
+        return (int(islem._sayi(d.get("yildiz"), 0, 5)), islem.etiketler(d)) if isinstance(d, dict) else (0, [])
     except (OSError, ValueError):
-        return 0
+        return 0, []
 
 
 # ---------- çerçeve ve filigran ----------

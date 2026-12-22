@@ -1,0 +1,151 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Ayar katmanları ve katman efektleri. Görüntüler önceden çarpılmış BGRA, uint8."""
+import math
+
+import cv2
+import numpy as np
+
+KANALLAR = [("k", "Kırmızı"), ("y", "Yeşil"), ("m", "Mavi")]
+# tür: (ad, [(anahtar, ad, en az, en çok, başlangıç)])
+AYARLAR = {
+    "isik": ("Parlaklık ve kontrast", [("parlaklik", "Parlaklık", -100, 100, 0), ("kontrast", "Kontrast", -100, 100, 0)]),
+    "renk": ("Ton ve doygunluk", [("ton", "Ton", -180, 180, 0), ("doygunluk", "Doygunluk", -100, 100, 0),
+                                  ("aciklik", "Açıklık", -100, 100, 0)]),
+    "gradyan": ("Gradyan haritası", []),
+    "kanal": ("Kanal karıştırıcı", [(c + g, ad, -200, 200, 100 if c == g else 0) for c, _ in KANALLAR for g, ad in KANALLAR]),
+}
+STIL = {
+    "golge": ("Gölge", "#000000", [("uzaklik", "Uzaklık", 0, 200, 12), ("yumusak", "Yumuşaklık", 0, 100, 12), ("guc", "Koyuluk", 0, 100, 60)]),
+    "kontur": ("Dış çizgi", "#ffffff", [("kalinlik", "Kalınlık", 1, 100, 8)]),
+    "parilti": ("Parıltı", "#ffcc44", [("yumusak", "Yayılma", 1, 200, 25), ("guc", "Güç", 0, 100, 80)]),
+}
+
+
+def _renk(r, yedek):
+    try:
+        if isinstance(r, str) and len(r) == 7 and r[0] == "#" and int(r[1:], 16) >= 0:
+            return r
+    except ValueError:
+        pass
+    return yedek
+
+
+def _sayi(v, az, cok, yedek):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return yedek
+    return min(max(v, az), cok)
+
+
+def ayar(tur, w, h, d=None):
+    """Yeni ya da dosyadan okunan (d) ayar katmanı; bilinmeyen değerler başlangıca döner."""
+    d = d or {}
+    y = {"tur": tur, "w": w, "h": h, **{k: _sayi(d.get(k), az, cok, s) for k, _, az, cok, s in AYARLAR[tur][1]}}
+    if tur == "gradyan":
+        y.update(koyu=_renk(d.get("koyu"), "#1b1464"), acik=_renk(d.get("acik"), "#ffd27a"))
+    return y
+
+
+def stil(d=None):
+    d = d if isinstance(d, dict) else {}
+    y = {}
+    for tur, (_, renk, alanlar) in STIL.items():
+        e = d.get(tur) if isinstance(d.get(tur), dict) else {}
+        y[tur] = {"ac": e.get("ac") is True, "renk": _renk(e.get("renk"), renk),
+                  **{k: _sayi(e.get(k), az, cok, s) for k, _, az, cok, s in alanlar}}
+    return y
+
+
+def bgr(renk):
+    return [int(renk[i:i + 2], 16) for i in (5, 3, 1)]
+
+
+def _renkler(a, d):
+    x = np.arange(256, dtype=np.float32)
+    if d["tur"] == "isik":
+        k = d["kontrast"] / 100
+        return cv2.LUT(a, np.clip((x - 127.5) * (1 + (2 * k if k > 0 else k)) + 127.5 + d["parlaklik"] * 1.275, 0, 255).round().astype(np.uint8))
+    if d["tur"] == "gradyan":
+        t = np.array([np.linspace(k, c, 256) for k, c in zip(bgr(d["koyu"]), bgr(d["acik"]))]).T.round().astype(np.uint8)
+        return cv2.LUT(cv2.merge([cv2.cvtColor(a, cv2.COLOR_BGR2GRAY)] * 3), t[None])
+    if d["tur"] == "kanal":
+        return cv2.transform(a, np.float32([[d[c + g] / 100 for g in "myk"] for c in "myk"]))
+    if d["ton"] or d["doygunluk"]:
+        hsv = cv2.cvtColor(a, cv2.COLOR_BGR2HSV_FULL)
+        tablo = np.dstack([(x + d["ton"] / 360 * 256) % 256, np.clip(x * (1 + d["doygunluk"] / 100), 0, 255), x])
+        a = cv2.cvtColor(cv2.LUT(hsv, tablo.astype(np.uint8).reshape(1, 256, 3)), cv2.COLOR_HSV2BGR_FULL)
+    if d["aciklik"]:
+        k = d["aciklik"] / 100
+        a = cv2.LUT(a, (x + (255 - x) * k if k > 0 else x * (1 + k)).round().astype(np.uint8))
+    return a
+
+
+def ayar_uygula(a, d, opaklik, m=None):
+    """a'yı yerinde değiştirir. m: 0..255 maske; None ise her yer."""
+    alfa, once = a[..., 3], a[..., :3].copy()
+    dolu = alfa.min() == 255
+    if dolu:
+        y = _renkler(once, d)
+    else:
+        al = np.maximum(alfa, 1)[..., None].astype(np.float32)
+        y = _renkler(np.minimum(once * (255 / al), 255).round().astype(np.uint8), d)
+        y = (y * (alfa[..., None] / np.float32(255))).round().astype(np.uint8)
+    if m is None:
+        a[..., :3] = cv2.addWeighted(y, opaklik, once, 1 - opaklik, 0)
+    else:
+        k = m[..., None].astype(np.float32) * (opaklik / 255)
+        a[..., :3] = (once + (y.astype(np.float32) - once) * k).round()
+
+
+def _ust_uste(ust, alt):
+    return cv2.add(ust, ((alt.astype(np.uint16) * (255 - ust[..., 3:].astype(np.uint16)) + 127) // 255).astype(np.uint8))
+
+
+def stil_uygula(a, d, s):
+    """Katmanın çevresine efekt ekler. s: tuval pikseli başına görüntü pikseli."""
+    alfa, h, w = a[..., 3].copy(), *a.shape[:2]
+
+    def boya(m, renk):
+        m = m.astype(np.float32)
+        return np.dstack([m * (k / 255) for k in bgr(renk)] + [m]).round().astype(np.uint8)
+
+    def yay(m, r):
+        return cv2.GaussianBlur(m, (0, 0), r * s / 2) if r * s > 0.4 else m
+    sonuc = a
+    if d["kontur"]["ac"]:
+        e = d["kontur"]
+        if (alfa > 127).any():
+            uzak = cv2.distanceTransform((alfa <= 127).astype(np.uint8), cv2.DIST_L2, 5)
+            sonuc = _ust_uste(sonuc, boya(np.clip(e["kalinlik"] * s + 0.5 - uzak, 0, 1) * 255, e["renk"]))
+    if d["parilti"]["ac"]:
+        e = d["parilti"]
+        m = np.minimum(yay(alfa, e["yumusak"]).astype(np.float32) * 2, 255) * (e["guc"] / 100)
+        sonuc = _ust_uste(sonuc, boya(m, e["renk"]))
+    if d["golge"]["ac"]:
+        e = d["golge"]
+        k = e["uzaklik"] * s * math.sqrt(0.5)
+        m = cv2.warpAffine(sonuc[..., 3], np.float32([[1, 0, k], [0, 1, k]]), (w, h))
+        sonuc = _ust_uste(sonuc, boya(yay(m, e["yumusak"]).astype(np.float32) * (e["guc"] / 100), e["renk"]))
+    return sonuc
+
+
+def it(a, x, y, dx, dy, r, secim=None):
+    """Sıvılaştırma: (x, y) çevresindeki r yarıçaplı alanı (dx, dy) kadar iter; a yerinde değişir."""
+    # shortcut: her hareket pikselleri yeniden örnekler, aynı yerde çok uzun oynanırsa ayrıntı yumuşar;
+    # rahatsız ederse vuruş boyunca kayma alanı biriktirip en baştaki görüntüden bir kez örneklemek gerekir.
+    h, w = a.shape[:2]
+    pay = r + abs(dx) + abs(dy) + 3
+    X0, Y0, X1, Y1 = max(0, int(x - pay)), max(0, int(y - pay)), min(w, int(x + pay) + 1), min(h, int(y + pay) + 1)
+    if X1 - X0 < 2 or Y1 - Y0 < 2:
+        return
+    kx = np.arange(X0, X1, dtype=np.float32)[None] + 0.5
+    ky = np.arange(Y0, Y1, dtype=np.float32)[:, None] + 0.5
+    g = np.clip(1 - ((kx - x) ** 2 + (ky - y) ** 2) / (r * r), 0, 1) ** 2
+    if secim is not None:
+        g = g * (secim[Y0:Y1, X0:X1] / np.float32(255))
+    p = a[Y0:Y1, X0:X1]
+    y_ = cv2.remap(p.copy(), (kx - g * dx - 0.5 - X0).astype(np.float32), (ky - g * dy - 0.5 - Y0).astype(np.float32),
+                   cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    if a.ndim == 3:
+        y_[..., :3] = np.minimum(y_[..., :3], y_[..., 3:])  # renk alfayı aşmasın
+    p[g > 0] = y_[g > 0]

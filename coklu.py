@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Birkaç fotoğraftan tek görüntü: kolaj ve HDR. Arayüzden bağımsız."""
+"""Birkaç fotoğraftan tek görüntü: kolaj, HDR ve panorama. Arayüzden bağımsız."""
 import math
 
 import cv2
@@ -106,3 +106,29 @@ def _hizala(ref, a):
     k = max(ref.shape) / max(r.shape)
     return islem._kaydir(-0.5, -0.5) @ np.diag([k, k, 1]) @ islem._kaydir(0.5, 0.5) @ M @ (
         islem._kaydir(-0.5, -0.5) @ np.diag([1 / k, 1 / k, 1]) @ islem._kaydir(0.5, 0.5))
+
+
+def panorama(resimler):
+    """Yan yana çekilmiş, birbirine binen kareleri (uint8/uint16 RGB) tek geniş görüntüde birleştirir."""
+    if sum(r.shape[0] * r.shape[1] for r in resimler) > HDR_PIKSEL * 2:
+        resimler = [islem.kucult(r, 4000) for r in resimler]
+    sekiz = [cv2.cvtColor(r if r.dtype == np.uint8 else (r >> 8).astype(np.uint8), cv2.COLOR_RGB2BGR) for r in resimler]
+    durum, p = cv2.Stitcher.create(cv2.Stitcher_PANORAMA).stitch(sekiz)
+    if durum != cv2.Stitcher_OK:
+        raise ValueError("Kareler birleşmedi. Yan yana fotoğraflar birbirine en az üçte bir oranında binmeli.")
+    return cv2.cvtColor(_ic_kutu(p), cv2.COLOR_BGR2RGB)
+
+
+def _ic_kutu(p):
+    """Birleştirmenin siyah kalan kenarlarını atar: içinde boş yer olmayan dikdörtgen, en boş kenardan kısaltılarak bulunur."""
+    bos = cv2.copyMakeBorder((p.max(2) == 0).astype(np.uint8), 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=1)
+    n, etiket = cv2.connectedComponents(bos)  # yalnız kenara bağlı siyahlar boştur, fotoğrafın içindeki siyah değil
+    bos = (etiket == etiket[0, 0])[1:-1, 1:-1]
+    y0, y1, x0, x1 = 0, bos.shape[0], 0, bos.shape[1]
+    while y1 - y0 > 2 and x1 - x0 > 2:
+        k = [bos[y0, x0:x1].mean(), bos[y1 - 1, x0:x1].mean(), bos[y0:y1, x0].mean(), bos[y0:y1, x1 - 1].mean()]
+        i = int(np.argmax(k))
+        if k[i] == 0:
+            break
+        y0, y1, x0, x1 = y0 + (i == 0), y1 - (i == 1), x0 + (i == 2), x1 - (i == 3)
+    return p[y0:y1, x0:x1]

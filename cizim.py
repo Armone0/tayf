@@ -1,0 +1,62 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Çizim bölümü. Belge, katman, geçmiş ve dışa aktarma Katman Stüdyosu ile ortaktır."""
+from pathlib import Path
+
+from PyQt5.QtCore import QPointF, Qt, pyqtSignal
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import QFileDialog
+
+import dosya
+import tema
+from katman import Katman, Studyo, bos, sekil_katmani, svg
+
+
+class Cizim(Studyo):
+    """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
+    AD, BOLUM, RENK_ADI, CIZIM = "Çizim", 2, "Çizim rengi", True
+    gonderildi = pyqtSignal(int, int, list)
+
+    def __init__(self):
+        super().__init__()
+        self.s.tikla_sec = True
+        self.s.tiklandi.connect(lambda i: self.liste.setCurrentRow(len(self.s.katmanlar) - 1 - i))
+        self._renk_yaz(QColor(tema.VURGU))
+        self._arac("kalem")
+
+    def bos_sayfa(self, w=1920, h=1080):
+        im = bos(w, h)
+        im.fill(Qt.white)
+        self.belge_ac(w, h, [Katman("Arka plan", w / 2, h / 2, im)], "Yeni çizim")
+
+    def svg_kaydet(self):
+        ilk = Path(self.proje).with_suffix(".svg") if self.proje else Path.home() / "cizim.svg"
+        yol, _ = QFileDialog.getSaveFileName(self, "SVG olarak kaydet", str(ilk), "SVG (*.svg)")
+        if not yol:
+            return
+        yol = yol if yol.lower().endswith(".svg") else yol + ".svg"
+        self.s.kalem_birak()
+        if self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, svg(self.s.katmanlar, self.s.w, self.s.h).encode())):
+            self.bildir(f"✓ Kaydedildi: {Path(yol).name}", Path(yol))
+
+    def gonder(self):
+        self._bekleyeni_yaz()
+        self.s.kalem_birak()
+        k = [k.kopya() for k in self.s.katmanlar if k.gorunur and not k.im]
+        if k:
+            self.gonderildi.emit(self.s.w, self.s.h, k)
+        else:
+            self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
+
+    def ornek_sekil(self):
+        w, h = self.s.w, self.s.h
+        r = min(w, h) / 4
+        return sekil_katmani("Elips", "elips", QPointF(w / 2 - r, h / 2 - r), QPointF(w / 2 + r, h / 2 + r), 4, True, QColor(tema.VURGU))
+
+    def yenilikler(self):
+        from egitim import yenilik_cizim
+        yenilik_cizim(self)
+
+    def egitim(self):
+        from egitim import cizim_egitimi
+        cizim_egitimi(self)

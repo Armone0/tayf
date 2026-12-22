@@ -421,6 +421,47 @@ def main(cikti):
         w.serit.setCurrentItem(oge("foto 0.jpg"))
         bekle(lambda: w.yol.name == "foto 0.jpg")
 
+        # renk tekeri: sağ kenar kırmızı (0), üst 90 derece; kaydırıcılarla iki yönlü bağlı
+        te = w.tekerler["golge"]
+        QTest.mouseClick(te, Qt.LeftButton, pos=QPoint(42, 12))
+        assert w.p["rb_golge_t"] == 90 and 70 <= w.p["rb_golge_d"] <= 80 and w.kaydiricilar["rb_golge_t"].deger() == 90
+        w.kaydiricilar["rb_golge_d"]._yeni(10)
+        assert te.miktar == 10
+        w.renk_bolum.baslik.setChecked(True)
+        w.panel_alan.ensureWidgetVisible(te, 0, 200)
+        cek("19_tekerler")
+        QTest.mouseDClick(te, Qt.LeftButton)
+        assert w.p["rb_golge_d"] == 0
+
+        # LUT, tarif dosyası, gökyüzü maskesi
+        from test_islem import cube
+        (d / "ters.cube").write_text(cube(lambda v: 1 - v, 9))
+        w._lut_al(d / "ters.cube")
+        assert w.p["lut"].startswith("ters-") and w.kaydiricilar["lut_guc"].deger() == 100 and "ters" == w.lut_ad.text()
+        w._tarif_yaz(d / "benim.tayf")
+        (d / "ters.cube").unlink()
+        for f in islem.LUT_KLASOR.iterdir():
+            f.unlink()  # başka bilgisayar: LUT dosyası yalnız tarifin içinde
+        w.sifirla()
+        w._tarif_oku(d / "benim.tayf")
+        assert "benim" in w.hazirlar and islem.lut_tablosu(w.p["lut"]) is not None and w.p["lut_guc"] == 100
+        w._tarif_oku(d / "benim.tayf")
+        assert "benim (2)" in w.hazirlar
+        w.lut_bolum.baslik.setChecked(True)
+        w.panel_alan.verticalScrollBar().setValue(9999)
+        cek("17_lut")
+        w.sifirla()
+        gok = np.full((1000, 1500, 3), (90, 150, 230), np.uint8)
+        gok[600:] = np.random.default_rng(0).integers(20, 120, (400, 1500, 3))
+        eski, w.foto["orta"] = w.foto["orta"], gok
+        n = len(w.p["maskeler"])
+        w.maske_bul("Gökyüzü")
+        w.foto["orta"] = eski
+        assert w.p["maskeler"][n]["ad"] == "Gökyüzü" and "Gökyüzü" in w.maske_liste.currentItem().text()
+        cek("18_gokyuzu")
+        QTest.mouseClick(t, Qt.LeftButton, pos=t.rect().center())
+        w.maske_sil()
+
         # açılamayan dosya uygulamayı kapatmaz
         uyarilar = []
         QMessageBox.warning = lambda *x: uyarilar.append(x[2])

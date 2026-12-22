@@ -298,6 +298,108 @@ def test_firca_onbellegi():
         I._vurus_ekle = asil
 
 
+def cube(f, n=17):
+    k = np.linspace(0, 1, n)
+    return f"TITLE \"x\"\n# not\nLUT_3D_SIZE {n}\n" + "\n".join(
+        "%.6f %.6f %.6f" % tuple(f(np.array([r, g, b]))) for b in k for g in k for r in k)
+
+
+def test_lut():
+    r = np.random.default_rng(1).random((40, 50, 3)).astype(np.float32)
+    assert np.abs(I.lut_uygula(r, I.lut_oku(cube(lambda v: v))) - r).max() < 0.003
+    assert np.abs(I.lut_uygula(r, I.lut_oku(cube(lambda v: v[[2, 0, 1]]))) - r[..., [2, 0, 1]]).max() < 0.003, "kanal sırası"
+    for bozuk in ("", "LUT_3D_SIZE 2\n0 0 0", "LUT_3D_SIZE x", "LUT_1D_SIZE 2\n0 0 0\n1 1 1", cube(lambda v: v * np.nan, 2),
+                  cube(lambda v: v, 2) + "\nDOMAIN_MAX 2 2 2"):
+        try:
+            I.lut_oku(bozuk)
+            raise AssertionError(bozuk[:30])
+        except ValueError:
+            pass
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as d:
+        I.LUT_KLASOR = Path(d)
+        (Path(d) / "a.cube").write_text(cube(lambda v: 1 - v))
+        im = ornek(300, 200)
+        p = {**ayarli(), "lut": "a.cube", "lut_guc": 100.0}
+        assert I.temizle(json.loads(json.dumps(p))) == p
+        duz = I.isle(im, ayarli())
+        assert np.abs(I.isle(im, p) - (1 - duz)).max() < 0.004
+        assert np.abs(I.isle(im, {**p, "lut_guc": 50.0}) - 0.5).max() < 0.004
+        assert np.array_equal(I.isle(im, {**p, "lut": "yok.cube"}), duz)
+        assert I.temizle({"lut": "../a.cube"})["lut"] is None and I.temizle({"lut": 5})["lut"] is None
+    I.LUT_KLASOR = None
+
+
+def test_objektif():
+    im = np.full((600, 900, 3), 30, np.uint8)
+    cv2.line(im, (0, 60), (899, 60), (255, 255, 255), 3)
+    assert I.objektif(im, ayarli()) is im
+
+    def satir(a, x, k=1):
+        s = a[:200, x, k].astype(float) - 30
+        return (s * np.arange(200)).sum() / s.sum()
+    p = {**ayarli(), "bozulma": 60.0}
+    a = I.objektif(im, p)
+    assert a is I.objektif(im, p) and abs(satir(a, 450) - satir(a, 30)) > 5  # düz çizgi eğilir
+    b = I.objektif(im, {**p, "bozulma": -60.0})
+    assert (satir(b, 450) - satir(b, 30)) * (satir(a, 450) - satir(a, 30)) < 0
+    for v in (100.0, -100.0):  # kenarda boş yer kalmaz: dolu fotoğraf dolu kalır
+        assert I.objektif(np.full((200, 300, 3), 77, np.uint8), {**p, "bozulma": v}).min() == 77
+    # saçılma: yalnız o kanal kayar, ters ayar geri getirir
+    c = I.objektif(im, {**ayarli(), "sac_k": 100.0})
+    assert abs(satir(c, 450, 0) - 60) > 0.5 and np.array_equal(c[..., 1:], im[..., 1:])
+    q = {**p, "pozlama": 0.5}
+    assert np.abs(I.isle(im, q, (100, 40, 300, 160)) - I.isle(im, q)[40:160, 100:300]).max() < 0.01
+
+
+def test_nokta_rengi():
+    im = np.empty((300, 600, 3), np.uint8)
+    im[:, :300], im[:, 300:] = (200, 40, 40), (40, 60, 200)
+    p = ayarli()
+    m = I.yeni_maske("renk")
+    m["renk"], m["ayar"]["ton_kay"] = [v / 255 for v in (200, 40, 40)], 120.0
+    p["maskeler"] = [m]
+    assert I.temizle(json.loads(json.dumps(p))) == p
+    c = I.isle(im, p)
+    assert np.abs(c[150, 100] - np.array([40, 200, 40]) / 255).max() < 0.02  # kırmızı yeşile döner
+    assert np.abs(c[150, 500] - np.array([40, 60, 200]) / 255).max() < 0.01  # mavi aynı kalır
+
+
+def test_cilt():
+    r = np.random.default_rng(2)
+    im = np.empty((500, 700, 3), np.float32)
+    im[:, :350], im[:, 350:] = (215, 165, 140), (110, 140, 190)
+    im = np.clip(im + r.normal(0, 7, (500, 700, 1)), 0, 255).astype(np.uint8)
+    im[200:300, 150:200] = 25  # göz: koyu ve keskin
+    a, b = I.isle(im, ayarli()), I.isle(im, {**ayarli(), "cilt": 100.0})
+    assert b[50:150, 50:300].std(axis=(0, 1)).max() < 0.65 * a[50:150, 50:300].std(axis=(0, 1)).max()
+    assert np.abs(b[:, 400:] - a[:, 400:]).max() < 0.01 and np.abs(b[220:280, 160:190] - a[220:280, 160:190]).max() < 0.03
+    assert np.abs(I.isle(im, {**ayarli(), "cilt": 100.0}, (100, 100, 400, 350)) - b[100:350, 100:400]).max() < 0.01
+
+
+def test_gokyuzu():
+    h, w = 800, 1200
+    y, x = np.mgrid[0:h, 0:w]
+    sirt = 420 + 60 * np.sin(x / 130)
+    r = np.random.default_rng(5)
+    gok = np.dstack([90 + y * 0.12, 140 + y * 0.12, np.full_like(x, 225.0)])
+    yer = np.dstack([70 + 0 * x, 95 + 0 * x, 45 + 0 * x]) + r.normal(0, 22, (h, w, 1))
+    im = np.where((y < sirt)[..., None], gok, yer).clip(0, 255).astype(np.uint8)
+    m = I.gokyuzu_bul(im)
+    tam = cv2.resize(m, (w, h)) > 127
+    assert (tam != (y < sirt)).mean() < 0.02
+    assert I.gokyuzu_bul(im[500:]) is None and I.gokyuzu_bul(np.zeros((50, 50, 3), np.uint8)) is None
+    p = ayarli()
+    p["maskeler"] = [I.resim_maskesi("Gökyüzü", m)]
+    p["maskeler"][0]["ayar"]["pozlama"] = -2.0
+    assert I.temizle(json.loads(json.dumps(p))) == p
+    assert I.temizle({"maskeler": [{"tur": "resim", "png": "bozuk"}, {"tur": "resim"}]})["maskeler"] == []
+    a, b = I.isle(im, p), I.isle(im, ayarli())
+    assert a[100, 600].mean() < b[100, 600].mean() * 0.7 and np.abs(a[700] - b[700]).max() < 0.02
+    assert np.abs(I.isle(im, p, (300, 350, 500, 500)) - a[350:500, 300:500]).max() < 0.01
+
+
 def test_beyaz_ayari():
     for gri in ((150, 120, 90), (95, 120, 140), (120, 140, 120)):
         im = np.full((80, 120, 3), gri, np.uint8)

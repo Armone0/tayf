@@ -22,10 +22,11 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 <img src="docs/ekran/duzenle.jpg" alt="Düzenleme ekranı: roket fotoğrafının öncesi ve sonrası yan yana" width="100%">
 
 - **Işık ve renk:** pozlama, kontrast, gölgeler, ton eğrisi, renk karışımı, renklendirme, sis giderme, gren azaltma
-- **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske
-- **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik ve perspektif düzeltme
-- **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür
-- **Birkaç fotoğrafla:** kolaj, HDR birleştirme, ayar kopyalama, toplu dışa aktarma
+- **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske; gökyüzünü ve konuyu kendisi bulur
+- **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik, perspektif, fıçı ve renk saçılması düzeltme
+- **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
+- **Kütüphane:** klasörlerin tek yerde; ada, etikete ve yıldıza göre arama
+- **Birkaç fotoğrafla:** kolaj, HDR, panorama, ayar kopyalama, toplu dışa aktarma
 - **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
@@ -46,10 +47,21 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 <img src="docs/ekran/studyo.jpg" alt="Katman Stüdyosu: arka planı silinmiş bir fincan, uzay fotoğrafının üstünde" width="100%">
 
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
-- Katmanlar, 10 karışım modu, katman maskeleri
+- Katmanlar, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
+- Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
+- Çevresine göre doldurma, sıvılaştırma, hizalama kılavuzları
+- Çökmeye karşı kendiliğinden yedek
 - Kement, sihirli değnek, dikdörtgen ve elips seçim
-- Fırça, silgi, klon damga, leke silme, yazı, şekiller
+- Fırça, silgi, klon damga, leke silme, yazı
+- Şekiller: rengi ve kenarı sonradan değişir
 - Katmanları koruyan proje dosyası (`.fdk`)
+
+### Çizim
+
+- Kalem ile köşe ve eğri çizme; noktalar sonradan düzenlenir, büyütünce bozulmaz
+- Şekilleri birleştirme, çıkarma, kesiştirme; kavisli yazı
+- SVG, PNG ve JPEG olarak kaydetme
+- Çizimi tek düğmeyle Katman Stüdyosu'ndaki fotoğrafın üstüne gönderme
 
 ## İndir ve dene
 
@@ -63,7 +75,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.0.1-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.0.1-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
+1. **[Tayf-1.1-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.1-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
@@ -110,8 +122,10 @@ python exe_yap.py
 |---|---|
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
 | `uygulama.py`, `parcalar.py`, `pencereler.py` | Ana pencere ve parçaları |
-| `katman.py` | Katman Stüdyosu |
-| `coklu.py` | Kolaj ve HDR |
+| `katman.py`, `efekt.py` | Katman Stüdyosu; belge, katman ve geçmiş altyapısı |
+| `cizim.py` | Çizim bölümü, aynı altyapıyı kullanır |
+| `kutuphane.py` | Fotoğraf kütüphanesi |
+| `coklu.py` | Kolaj, HDR ve panorama |
 | `arkaplan.py` | Arka plan silme |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
@@ -125,7 +139,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 ## Bilinen sınırlar
 
 - RAW açma var, ama henüz gerçek RAW dosyalarıyla sınanmadı.
-- HDR yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
+- HDR, panorama ve gökyüzü maskesi yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
 - PSD dosyalarını açmaz.
 
 ## Teşekkürler

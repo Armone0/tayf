@@ -76,6 +76,21 @@ def test_hdr():
     assert coklu.hdr([duzluk, duzluk]).shape == duzluk.shape  # hizalanacak ayrıntı yok: çökmemeli
 
 
+def test_panorama():
+    r = np.random.default_rng(4)
+    sahne = cv2.resize(r.integers(0, 255, (60, 180, 3), np.uint8), (1800, 600), interpolation=cv2.INTER_CUBIC)
+    for _ in range(150):
+        x, y, b = int(r.integers(0, 1800)), int(r.integers(0, 600)), int(r.integers(8, 40))
+        cv2.rectangle(sahne, (x, y), (x + b, y + b // 2), tuple(int(v) for v in r.integers(0, 255, 3)), -1)
+    p = coklu.panorama([sahne[:, 0:800], sahne[:, 500:1300], sahne[:, 1000:1800]])
+    assert p.dtype == np.uint8 and p.shape[1] > 1500 and p.shape[0] > 480 and not (p.max(2) == 0).all(0).any()
+    try:
+        coklu.panorama([np.full((300, 400, 3), 90, np.uint8), np.full((300, 400, 3), 200, np.uint8)])
+        raise AssertionError("ilgisiz kareler birleşmemeli")
+    except ValueError:
+        pass
+
+
 def test_susle(d):
     c = ornek(900, 600)
     ilk = c.copy()
@@ -123,6 +138,7 @@ def test_susle(d):
 if __name__ == "__main__":
     test_kolaj()
     test_hdr()
+    test_panorama()
     with tempfile.TemporaryDirectory() as d:
         test_susle(Path(d))
-    print("tamam: kolaj, hdr, süs")
+    print("tamam: kolaj, hdr, panorama, süs")

@@ -7,6 +7,7 @@ from PyQt5.QtCore import QPoint, QRect, Qt, QTimer
 from PyQt5.QtGui import QColor, QPainter, QPen, QRegion
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+import efekt
 from parcalar import VURGU
 
 
@@ -203,7 +204,7 @@ def ana_egitim(p):
         ("Tek tıkla görünüm", "<b>Hazır ayarlar</b> menüsünde siyah beyaz, sinematik gibi görünümler var. Kendi ayarını da "
          "oraya kaydedebilirsin.", lambda: [menu(p.hazir_menu), t], lambda: p.e_once.isChecked() and p.e_once.trigger(), None),
         ("Katman Stüdyosu", "Yazı ekleme, seçim, klon damgası ve katmanlar ayrı bölümde. Bu düğme fotoğrafı düzenlenmiş hâliyle "
-         "oraya taşır, oradaki Fotoğraf düğmesi geri getirir.", lambda: [p.studyo_dugme, t], None, None),
+         "oraya taşır, oradaki Fotoğraf düğmesi geri getirir. Logo ve şekil çizmek için yanında <b>Çizim</b> bölümü var.", lambda: [p.bolum_dugmeleri[1], t], None, None),
         ("Kaydet", "Bitince <b>Dışa aktar</b> ile yeni bir dosya oluştur. Ayarların zaten kendiliğinden saklanıyor. "
          "Bu eğitimi Yardım menüsünden yeniden açabilirsin.", lambda: [dugme(p.e_aktar), t], None, None),
     ])
@@ -240,3 +241,163 @@ def studyo_egitimi(p):
         ("İki tür kayıt", "<b>Projeyi kaydet</b> katmanları saklar, sonra devam edersin. <b>Dışa aktar</b> paylaşılacak "
          "JPEG ya da PNG'yi üretir. İkisi de Dosya menüsünde.", lambda: [], None, None),
     ])
+
+
+def cizim_egitimi(p):
+    s = p.s
+
+    def dugme(k):
+        return p.arac_cubugu.widgetForAction(p.e_arac[k])
+
+    def sekil():
+        return [k for k in s.katmanlar if k.vektor]
+    ilk = len(sekil())
+    Egitim(p, [
+        ("Çizim", "Burada çizdiğin her şey noktalardan oluşur. Büyütünce bozulmaz, istediğin zaman değiştirirsin.",
+         lambda: [], None, None),
+        ("Kalemle çiz", "Sayfada üç yere tıkla, sonra <b>ilk noktaya</b> tıklayıp şekli kapat. Tıklarken sürüklersen eğri olur.",
+         lambda: [s, dugme("kalem")], lambda: p._arac("kalem"),
+         lambda: len(sekil()) > ilk and sekil()[-1].vektor["yollar"][0]["kapali"]),
+        ("Rengini ver", "<b>Dolgu</b> kutusunu işaretle, yanındaki düğmeden rengini seç.",
+         lambda: [p.vektor_panel, s], None, lambda: any(k.vektor["dolgu"] for k in sekil())),
+        ("Şekilleri birleştir", "<b>Şekil</b> aracıyla (U) üstüne bir elips çiz. <b>Birleştir</b>, <b>Çıkar</b> ve "
+         "<b>Kesiştir</b> onu alttaki şekille işler.", lambda: [s, dugme("sekil")], None, None),
+        ("Fotoğrafa koy", "<b>Stüdyoya gönder</b> çizimini Katman Stüdyosu'ndaki fotoğrafın üstüne ekler. Tek başına kaydetmek "
+         "için Dışa aktar'a bas.", lambda: [], None, None),
+    ])
+
+
+# ---------- yenilikler turu: Fotoğraf -> Katman Stüdyosu -> Çizim ----------
+
+def _menu_yeri(p, ad):
+    c = p.menuBar()
+    e = next((e for e in c.actions() if e.text().replace("&", "") == ad), None)
+    if not e:
+        return []
+    r = c.actionGeometry(e)
+    return [QRect(c.mapTo(p, r.topLeft()), r.size())]
+
+
+def _acilinca(p, kosul, islev):
+    """Öteki bölüm açılıp hazır olunca turu orada sürdürür; 20 saniyede açılmazsa vazgeçer."""
+    saat, kalan = QTimer(p, interval=200), [100]
+
+    def bak():
+        kalan[0] -= 1
+        if kosul():
+            islev()
+        if kosul() or kalan[0] <= 0:
+            saat.stop()
+    saat.timeout.connect(bak)
+    saat.start()
+
+
+def yenilik_fotograf(p):
+    """Örnek fotoğraf açıkken başlar."""
+    t = p.tuval
+
+    def goster(o):
+        return lambda: p.panel_alan.ensureWidgetVisible(o, 0, 120)
+
+    def ac(bolum, o):
+        return lambda: (p._arac("el"), bolum.baslik.setChecked(True), QTimer.singleShot(50, goster(o)))
+    bozulma = p.kaydiricilar["bozulma"]
+
+    def bitince():
+        p.bolum_dugmeleri[1].click()
+        _acilinca(p, lambda: bool(p.studyo and p.studyo.isVisible() and p.studyo.s.w), lambda: yenilik_studyo(p.studyo, p))
+    Egitim(p, [
+        ("Yenilikler turu", "Yeni gelen özellikleri üç bölümde de birlikte deneyelim: Fotoğraf, Katman Stüdyosu ve Çizim. "
+         "Örnek bir fotoğraf açtım, kendi fotoğrafların değişmez.", lambda: [], None, None),
+        ("Gökyüzünü kendisi bulsun", "<b>Gökyüzü</b> düğmesine bas. Bulduğu yer kırmızı görünür. Yanındaki <b>Konu</b> da öne "
+         "çıkan kişiyi ya da nesneyi bulur.", lambda: [p.maske_dugme["Gökyüzü"], t],
+         lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_dugme["Gökyüzü"]))),
+         lambda: any(m["tur"] == "resim" for m in p.p["maskeler"])),
+        ("Yalnız gökyüzünü değiştir", "Maskenin <b>Pozlama</b> ayarını sola çek: gökyüzü koyulaşır, tepeler aynı kalır.",
+         lambda: [p.maske_kaydirici["pozlama"], t], goster(p.maske_kaydirici["pozlama"]),
+         lambda: any(m["ayar"]["pozlama"] for m in p.p["maskeler"])),
+        ("Renk tekerlekleri", "Soldaki teker <b>gölgelerin</b> rengidir. Noktayı maviye doğru sürükle; ortadaki orta tonlar, sağdaki "
+         "parlak yerler. Çift tıklama sıfırlar.", lambda: [p.tekerler["golge"], t], ac(p.renk_bolum, p.tekerler["golge"]),
+         lambda: any(p.p[f"rb_{b}_d"] for b in p.tekerler)),
+        ("Tek bir rengi değiştir", "<b>Nokta rengi</b> düğmesine basıp fotoğrafta bir renge tıklarsan yalnız o renk seçilir. "
+         "<b>Rengi kaydır</b> ile kırmızı arabayı mavi yapabilirsin.", lambda: [p.nokta_renk, t], ac(p.hsl_bolum, p.nokta_renk), None),
+        ("Objektif düzeltme", "Geniş açıda dışa bombe yapan çizgileri <b>Fıçı düzeltme</b> doğrultur. Kenarlarda renkli çizgi "
+         "varsa altındaki iki ayar onu siler. Biraz oynat.", lambda: [bozulma, t], ac(p.objektif_bolum, bozulma),
+         lambda: p.p["bozulma"] != 0),
+        ("LUT", "Film renkleri için hazır tablolardır. İnternetten indirdiğin <b>.cube</b> dosyasını buradan seçersin, "
+         "gücünü alttaki çubukla ayarlarsın.", lambda: [p.lut_ad.parentWidget(), t], ac(p.lut_bolum, p.lut_ad), None),
+        ("Tarifini paylaş", "<b>Hazır ayarlar</b> menüsündeki <b>Paylaşmak için dosyaya kaydet</b>, bütün ayarlarını (LUT dahil) tek "
+         "dosya yapar. Arkadaşın aynı menüden ekler.", lambda: _menu_yeri(p, "Hazır ayarlar"), None, None),
+        ("Kütüphane", "<b>Ctrl+K</b> ile açılır (Dosya menüsünde). Klasörlerini ekle; fotoğrafları ada, etikete ve yıldıza göre bul.",
+         lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
+         "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+        ("Sırada stüdyo", "Bitir'e basınca bu fotoğraf Katman Stüdyosu'na geçer, tur orada sürer.",
+         lambda: [p.bolum_dugmeleri[1]], None, None),
+    ], bitince)
+
+
+def yenilik_studyo(p, ana=None):
+    """ana: Fotoğraf penceresi; verilirse tur sonunda Çizim'e geçer."""
+    s = p.s
+    if not s.w:
+        p.statusBar().showMessage("Tur için önce bir fotoğraf aç.", 6000)
+        return
+
+    def ayarli():
+        return [k for k in s.katmanlar if k.ayar]
+
+    def oynadi():
+        return any(k.ayar != efekt.ayar(k.ayar["tur"], k.ayar["w"], k.ayar["h"]) for k in ayarli())
+
+    def bitince():
+        p.bolume_git.emit(2)
+        _acilinca(ana, lambda: bool(ana.cizim and ana.cizim.isVisible() and ana.cizim.s.w), lambda: yenilik_cizim(ana.cizim))
+    ilk = len(ayarli())
+    Egitim(p, [
+        ("Fotoğraf bağlı kalıyor", "Buraya gelen fotoğraf, Fotoğraf bölümündeki ayarlarına bağlı. Oraya dönüp ışığını değiştirirsen "
+         "yalnız o katman yenilenir; yazıların ve şekillerin yerinde kalır. Üstünü fırçayla boyarsan bağ kopar.",
+         lambda: [p.bolum_dugmeleri[0], s], None, None),
+        ("Ayar katmanı ekle", "<b>Ayar katmanı</b> düğmesinden <b>Ton ve doygunluk</b> seç. Altındaki her şeyin rengini değiştirir, "
+         "ama fotoğrafa dokunmaz.", lambda: [p.ayar_ekle_d, s], None, lambda: len(ayarli()) > ilk),
+        ("Ayarını ver", "Kaydırıcıları oynat. İstediğin an yeniden değiştirir, gizler ya da silersin. <b>Maske ekle</b> ile "
+         "yalnız bir yerde gösterebilirsin.", lambda: [p.ayar_panel, s], None, oynadi),
+        ("Katman efektleri", "<b>Yazı</b> aracıyla (T) bir yazı ekle, sonra <b>Efektler</b>'e basıp gölge, dış çizgi ya da parıltı ver.",
+         lambda: [p.efekt_d, s], None, lambda: any(k.stil for k in s.katmanlar)),
+        ("Sıvılaştır", "Listeden fotoğraf katmanını seç, <b>Sıvılaştır</b> aracını al (Y) ve sürükle: altındaki yer fareyle birlikte kayar.",
+         lambda: [p.arac_cubugu.widgetForAction(p.e_arac["sivi"]), s], None, lambda: s.arac == "sivi"),
+        ("Nesneyi kaldır", "Kement ile istemediğin şeyin çevresini çiz, <b>Shift+F5</b>'e bas. Yeri çevresindeki dokuyla dolar. "
+         "Düzgün zeminde en iyi sonucu verir.", lambda: _menu_yeri(p, "Seçim"), None, None),
+        ("Hizalama kılavuzları", "Bir katmanı taşırken ortaya ya da başka katmanın kenarına yaklaşınca pembe çizgi çıkar ve oturur. "
+         "<b>Ctrl</b> basılıyken oturmaz.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["tasi"]), s], lambda: p._arac("tasi"), None),
+        ("İşin kaybolmaz", "Kaydetmediğin iş dakikada bir yedeklenir. Bilgisayar kapanırsa Tayf açılışta geri getirmeyi sorar.",
+         lambda: [], None, None),
+    ], bitince if ana else None)
+
+
+def yenilik_cizim(p):
+    s = p.s
+
+    def nokta():
+        return sum(len(y["n"]) for k in s.katmanlar if k.vektor for y in k.vektor["yollar"])
+
+    def sekil_koy():
+        if not any(k.vektor for k in s.katmanlar):
+            sekil = p.ornek_sekil()
+            p.katman_ekle(sekil)
+        p._arac("kalem")
+        ilk[0] = nokta()
+    ilk = [0]
+    Egitim(p, [
+        ("Çizim", "Logo ve şekiller için ayrı bölüm. Çizdiklerin noktalardan oluşur, büyütünce bozulmaz.", lambda: [], None, None),
+        ("Çizgiye nokta ekle", "Seçili şeklin <b>kenar çizgisine</b> tıkla: oraya yeni nokta gelir, basılı tutup sürüklersen şekil değişir. "
+         "Sağ tık noktayı siler.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["kalem"]), s], sekil_koy, lambda: nokta() > ilk[0]),
+        ("Yazıyı kavisle", "<b>Yazı</b> aracını seç (T), sayfaya tıkla, metnini yaz ve <b>Kavis</b> değerini 40 yap.",
+         lambda: [p.arac_cubugu.widgetForAction(p.e_arac["yazi"]), s], lambda: p._arac("yazi"),
+         lambda: any(k.yazi and k.yazi.get("kavis") for k in s.katmanlar)),
+        ("SVG kaydet", "Dosya menüsündeki <b>SVG olarak kaydet</b>, çizimini web siteleri ve başka çizim programları için verir.",
+         lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Fotoğrafa koy", "<b>Stüdyoya gönder</b> çizimini fotoğrafın üstüne ekler. Tur bitti! Yardım menüsünden her bölümün turunu "
+         "yeniden açabilirsin.", lambda: _menu_yeri(p, "Dosya"), None, None),
+    ])
+

@@ -2,6 +2,31 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+## [1.1] - 2026-12-22
+
+### Eklendi
+
+- Üçüncü bölüm: **Çizim**. Kalem (P) ile köşe ve eğri çizme, noktaları sonradan düzenleme, şekilleri birleştirme, çıkarma ve kesiştirme, SVG kaydetme
+- Çizimi tek düğmeyle Katman Stüdyosu'ndaki fotoğrafın üstüne gönderme
+- Çizgiye tıklayarak nokta ekleme, kavisli yazı
+- **Ortak proje:** stüdyoya gönderilen fotoğraf ayarlarına bağlı kalır; ışığı değişince yalnız o katman yenilenir, yazı, şekil ve maskeler yerinde kalır
+- **Kurtarma:** kaydedilmemiş stüdyo ve çizim işi dakikada bir yedeklenir, Tayf düzgün kapanmazsa açılışta geri gelir
+- Ayar katmanları: parlaklık ve kontrast, ton ve doygunluk, gradyan haritası, kanal karıştırıcı
+- Katman efektleri: gölge, dış çizgi, parıltı
+- Çevresine göre doldurma (Shift+F5), sıvılaştırma aracı (Y), taşırken hizalama kılavuzları
+- Fotoğraf: gökyüzünü ve konuyu kendisi bulan maskeler, .cube LUT, fıçı ve renk saçılması düzeltme
+- Hazır ayarı LUT'uyla birlikte tek dosya (.tayf) olarak paylaşma
+- Kütüphane (Ctrl+K): klasörler, etiket, arama ve yıldıza göre süzme
+- Panorama birleştirme
+- Renk tekerlekleri, nokta rengi (yalnız tıklanan rengi değiştirme), cilt yumuşatma
+- Yardım menüsünde üç bölümü gezdiren **Yenilikler turu**
+
+### Değişti
+
+- Ok, çizgi, dikdörtgen ve elips artık düzenlenebilir şekil: rengi, kenarı ve noktaları sonradan değişir, büyütünce bozulmaz. Boyamak ya da maske eklemek için önce resme çevrilir.
+
 ## [1.0.1] - 2026-12-22
 
 ### Eklendi
@@ -28,5 +53,6 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.1]: https://github.com/Armone0/tayf/releases/tag/v1.1
 [1.0.1]: https://github.com/Armone0/tayf/releases/tag/v1.0.1
 [1.0]: https://github.com/Armone0/tayf/releases/tag/v1.0
