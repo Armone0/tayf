@@ -58,6 +58,7 @@ def test_cekim_onbellek(d):
         for parca in ("Canon EOS R5", "RF50mm", "ISO 400 · 50 mm · f/2.8 · 1/200 sn", "Çekim: 2024-05-17 10:20", "160 x 240", "KB", "Konum: 41.00823, -28.97836"):
             assert parca in s[a]["bilgi"], (parca, s[a]["bilgi"])
         assert s[b]["makine"] == "Nikon Z6" and s[c]["tarih"] == s[c]["makine"] == "" and s[r]["makine"] == "Canon EOS R5"
+        assert "ISO 400 · 50 mm" in s[r]["bilgi"] and "RF50mm" in s[r]["bilgi"] and s[r]["tarih"] == s[a]["tarih"], s[r]
         assert len(okunan) == 4
         # ikinci tarama hiçbir fotoğrafı açmaz; yalnız değişen yeniden okunur
         k = arsiv.tara([str(d)], kayit)
@@ -357,7 +358,6 @@ def test_pencere(d, cek):
     k.liste.itemActivated.emit(k.ogeler[yeni_dag])
     bekle(lambda: w.yol == yeni_dag)
     assert w.p["baslik"] == "Zirve"
-    bekle(lambda: hazir() and not k.tarayici.isler)
     k.ad_geri.click()
     assert "şu an açık" in haber[-1] and yeni_dag.exists(), haber
     haber.clear()
@@ -371,6 +371,17 @@ def test_pencere(d, cek):
     k.adlandir([(gol, f / "x.png"), (dag, acik)])
     assert "Hiçbir ad değişmedi" in haber.pop() and gol.exists() and dag.exists()
     assert {y: y.read_bytes() for y in ham} == ham  # fotoğrafların hiçbirine yazılmadı
+    # stüdyodaki bağlı fotoğrafın adı da değişmez
+    w.konum_ac(dag)
+    bekle(lambda: w.yol == dag)
+    w.bolum_dugmeleri[1].click()
+    bekle(lambda: w.studyo and w.studyo.s.w)
+    w.konum_ac(acik)
+    bekle(lambda: w.yol == acik)
+    assert "dag.jpg şu an açık" in w._ad_engeli([dag]) and w._ad_engeli([gol]) == ""
+    w.studyo.kaynak = None  # yalnız katmandaki bağ kalsa da
+    assert "dag.jpg şu an açık" in w._ad_engeli([dag])
+    w.studyo.kayitli = w.studyo.sira
     # yazarken kapanırsa başlık kaybolmaz
     bekle(hazir)
     sec(acik)

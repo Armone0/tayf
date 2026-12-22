@@ -470,10 +470,10 @@ class Kutuphane(QDialog):
 
     # ---------- toplu adlandırma ----------
 
-    def _ad_uygun(self, yollar):
+    def _ad_uygun(self, yollar, tarih_gerek=True):
         self.yazilani_kaydet()
         engel = ("Benzer arama sürüyor. Önce durdur ya da bitmesini bekle." if self.araniyor else
-                 "Çekim tarihleri okunuyor. Birazdan yeniden dene." if any(y in self.kunyeler and self.kunyeler[y]["tarih"] is None for y in yollar)
+                 "Çekim tarihleri okunuyor. Birazdan yeniden dene." if tarih_gerek and any(self.kunyeler[y]["tarih"] is None for y in yollar)
                  else self.engel(yollar))
         if engel:
             QMessageBox.information(self, "Yeniden adlandır", engel)
@@ -483,11 +483,11 @@ class Kutuphane(QDialog):
         secili = self._secili()
         if self._ad_uygun(secili):
             d = AdPenceresi(self, [(y, arsiv.an(self.kunyeler[y])) for y in secili])
-            if d.exec_() == QDialog.Accepted and self._ad_uygun(secili):
+            if d.exec_() == QDialog.Accepted and self._ad_uygun(secili, False):
                 self.adlandir(d.plan)
 
     def ad_geri_al(self):
-        if self._ad_uygun(list(self.son_ad)):
+        if self._ad_uygun(list(self.son_ad), False):
             self.adlandir(list(self.son_ad.items()))
 
     def adlandir(self, plan):
@@ -516,7 +516,7 @@ class Kutuphane(QDialog):
         self._diz()
         self.yenile()
         if hata:
-            QMessageBox.warning(self, "Adlar değiştirilemedi", ("Bazı adlar geri alınamadı.\n\n" if yeni else "Hiçbir ad değişmedi.\n\n") + hata)
+            QMessageBox.warning(self, "Adlar değiştirilemedi", ("Bazı adlar geri alınamadı.\n\n" if yeni or "döndürülemedi" in hata else "Hiçbir ad değişmedi.\n\n") + hata)
 
     def hideEvent(self, e):
         self.yazilani_kaydet()

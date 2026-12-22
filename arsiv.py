@@ -88,16 +88,11 @@ def cekimleri_oku(yollar, kayit, dur=lambda: False, ilerle=lambda n, toplam: Non
 
 
 def cekim_oku(yol):
-    """(çekildiği an "2026-12-22 10:11:12", makine, bilgi metni). Yalnız dosyanın başını okur, resmi çözmez."""
+    """(çekildiği an "2026-12-22 10:11:12", makine, bilgi metni). Resmi çözmez; TIFF yapılı olmayan RAW dışında yalnız dosyanın başını okur."""
     ham, boy, e = b"", "", Image.Exif()
     tarih = makine = gps = ""
     with suppress(Exception), open(yol, "rb") as f:  # bozuk çekim bilgisi taramayı durdurmasın
         if yol.suffix.lower() in dosya.RAW:
-            with suppress(Exception):
-                import rawpy
-                with rawpy.imread(f) as r:
-                    boy = f"{r.sizes.width} x {r.sizes.height} · "
-            f.seek(0)
             e.load_from_fp(f)  # shortcut: yalnız TIFF yapılı RAW'larda tarih ve makine çıkar; CR3, RAF, ORF ve RW2 dosya tarihine düşer
         else:
             with Image.open(f) as im:
@@ -110,8 +105,15 @@ def cekim_oku(yol):
                 ham = im.info.get("exif", b"") if png else dosya._exif(im)
             e.load(ham)
         makine = _temiz(f"{e.get(271, '')} {e.get(272, '')}")
-        tarih, gps = _tarih(e.get_ifd(0x8769).get(36867)), _gps(e.get_ifd(0x8825))
-    kisa, uzun = dosya.cekim(yol, ham)
+        a = e.get_ifd(0x8769)
+        tarih, gps = _tarih(a.get(36867)), _gps(e.get_ifd(0x8825))
+        if a and not ham:  # RAW: okunan bilgi JPEG'inki gibi verilir, yoksa rawpy 50 MB'lık dosyanın tamamını okur
+            boy = f"{a[40962]} x {a[40963]} · " if a.get(40962) and a.get(40963) else ""
+            k = Image.Exif()
+            k[271], k[272] = _temiz(e.get(271)), _temiz(e.get(272))
+            k.get_ifd(0x8769).update({t: a[t] for t in (34855, 37386, 33437, 33434, 42036, 36867) if a.get(t) is not None})
+            ham = k.tobytes()
+    kisa, uzun = dosya.cekim("bilgi.jpg" if ham else yol, ham)
     satirlar = uzun.split("\n")
     if makine and makine not in satirlar:
         satirlar.insert(0, makine)
