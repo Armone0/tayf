@@ -4,6 +4,14 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Yapay zekâ açık pencerede:** Araçlar menüsünden izin verirsen yapay zekâ açık fotoğrafını ve Sayfa belgeni görüp sen izlerken düzenler. Her değişiklik tek Ctrl+Z ile geri alınır, izin her açılışta kapalı gelir.
+
+### Düzeltildi
+
+- Yapay zekânın gökyüzü ve konu maskeleri, aynı istekte objektif düzeltmesi de varsa yerine tam oturur.
+
 ## [1.9] - 2026-12-22
 
 Yapay zekâ Tayf'ı arka planda kullanabiliyor.

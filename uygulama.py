@@ -97,7 +97,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
-        self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = self.canli = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
@@ -126,6 +126,10 @@ class Pencere(AnaPencere):
         self.bilgi, self.yakinlik = QLabel("  Fotoğraf yok"), QLabel()
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().addWidget(self.bilgi)
+        self.yapay_bilgi = QLabel("● Yapay zekâ izinli")
+        self.yapay_bilgi.setStyleSheet(f"color: {tema.VURGU}")
+        self.yapay_bilgi.hide()
+        self.statusBar().addPermanentWidget(self.yapay_bilgi)
         self.statusBar().addPermanentWidget(self.yakinlik)
         self._arac("el")
         self._ekrani_yenile()
@@ -212,6 +216,10 @@ class Pencere(AnaPencere):
         E(m, "Gökyüzünü seç", lambda: self.maske_bul("Gökyüzü"))
         E(m, "Konuyu seç", lambda: self.maske_bul("Konu"))
         E(m, "Seçili maskeyi sil", self.maske_sil, "Delete")
+        m.addSeparator()
+        self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
+        m.setToolTipsVisible(True)
+        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması açık fotoğrafı ve Sayfa belgeni görür, düzenler. Tayf kapanınca izin de kapanır.")
         m.addSeparator()
         self.e_kirmizi = E(m, "Maske alanını kırmızı göster", lambda _: self.degisti(), "O", True)
 
@@ -1785,6 +1793,20 @@ class Pencere(AnaPencere):
 
     # ================= çalışma alanı =================
 
+    def _yapay_izin(self, ac):
+        if ac and not self.canli:
+            from canli import Canli
+            self.canli = Canli(self, VERI)
+        hata = self.canli.ac() if ac else self.canli and self.canli.kapat()
+        if hata:
+            self.e_yapay.setChecked(False)
+            QMessageBox.warning(self, "İzin açılamadı", hata)
+            return
+        self.yapay_bilgi.setVisible(ac)
+        self.bildir("Bağladığın yapay zekâ açık fotoğrafını ve Sayfa belgeni görüp düzenleyebilir. Kapatmak için Araçlar menüsü."
+                    if ac else "Yapay zekâ artık bu pencereyi göremez.")
+        self.bildirim_sure.start()
+
     def _alanlar(self):
         """Hazır ve kaydedilmiş çalışma alanları; dosyadaki bozuk kayıt atlanır."""
         return {**ALANLAR, **self._alan_dosyasi()}
@@ -1877,6 +1899,8 @@ class Pencere(AnaPencere):
                 e.ignore()
                 return
             self._aktarmayi_durdur()
+        if self.canli:
+            self.canli.kapat()
         if self.kutuphane:
             self.kutuphane.yazilani_kaydet()
         for p in (self.studyo, self.cizim, self.sayfa):
@@ -1963,8 +1987,9 @@ def kontrol():
     import sablon
     assert all(not sablon.kucuk_resim(*f()).isNull() for f in sablon.HAZIR[1].values()) and sablon.HAZIR[3]["Afiş (A3)"]()["sayfalar"]
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
+    import canli
     import yapay
-    assert len(yapay.ARACLAR) == 11
+    assert len(yapay.ARACLAR) == 15 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

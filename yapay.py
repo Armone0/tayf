@@ -7,6 +7,8 @@ Yalnız verilen klasörlerde çalışır; var olan hiçbir dosyanın üstüne ya
 Araçlar sonucu resim olarak da döndürür: yapay zekâ yaptığını görüp düzeltebilir.
 """
 import base64
+import copy
+import hashlib
 import io
 import json
 import math
@@ -18,6 +20,7 @@ import cv2
 import numpy as np
 from PyQt5.QtCore import QBuffer, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QGuiApplication, QTransform
+from PyQt5.QtNetwork import QLocalSocket
 
 import arkaplan
 import dosya
@@ -34,6 +37,7 @@ SURUMLER = ("2025-06-18", "2025-03-26", "2024-11-05")
 ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme ve sayfa tasarımı uygulamasıdır.
 Önce klasor_listele ile dosyaları gör. Düzenlemeden önce foto_bak ile fotoğrafa bak; her araç sonucu resim olarak döndürür, bakıp gerekirse düzelt.
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
+pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, her değişiklikten sonra gelen yeni surum ile devam et.
 Orijinal dosyalar değişmez; ad doluysa sonuç "ad (2)" olarak kaydedilir, gerçek yol yanıtta yazar."""
 
 
@@ -163,10 +167,27 @@ def foto_bak(yol, bolge=None, izgara=False):
     return yanit(f"{y.name}: {w} x {h} piksel. {olcum(k)}", izgarali(k, bolge) if izgara else k)
 
 
-def _ayarla(im, ayar, otomatik, kirp, maskeler):
-    p = {**islem.varsayilan(), "kirp": {**islem.varsayilan()["kirp"], **(kirp or {})}}
-    if "kutu" in (kirp or {}):
-        piksel(kirp["kutu"], im)
+def _kirp(p, k, im):
+    """Fotoğrafın o an görünen karesine göre döndürür, aynalar, kırpar: yapay zekâ konumu gördüğü resimden okur."""
+    if k.get("sifirla"):
+        p["kirp"] = islem.varsayilan()["kirp"]
+    for _ in range(k.get("don", 0)):
+        islem.dondur(p, 1)
+    for eksen in ("yatay", "dikey"):
+        if k.get(eksen):
+            islem.cevir(p, eksen)
+    p["kirp"]["aci"] = k.get("aci", p["kirp"]["aci"])
+    if "kutu" in k:
+        piksel(k["kutu"], im)
+        x0, y0, x1, y1 = p["kirp"]["kutu"]
+        a, b, c, d = k["kutu"]
+        p["kirp"]["kutu"] = [x0 + a * (x1 - x0), y0 + b * (y1 - y0), x0 + c * (x1 - x0), y0 + d * (y1 - y0)]
+
+
+def _ayarla(im, ayar, otomatik, kirp, maskeler, eski=None):
+    """eski: üstüne eklenecek ayar; yoksa sıfırdan başlar."""
+    p = copy.deepcopy(eski or islem.varsayilan())
+    _kirp(p, kirp or {}, im)
     if otomatik:
         p.update(islem.otomatik_isik(islem.kucult(im, 800), p["kirp"]))
     p.update(ayar or {})
@@ -174,13 +195,13 @@ def _ayarla(im, ayar, otomatik, kirp, maskeler):
     for m in maskeler or []:
         yer = "gokyuzu" if m["yer"] == "gokyuzu" else "konu"
         if yer not in bulunan:
-            k = islem.kucult(im, islem.TUVAL)
+            k = islem.lekesiz(islem.objektif(islem.kucult(im, islem.TUVAL), p), p["lekeler"])
             bulunan[yer] = islem.gokyuzu_bul(k) if yer == "gokyuzu" else arkaplan.konu_maskesi(sekizlik(k))
         if bulunan[yer] is None:
             raise Hata(f"Bu fotoğrafta {'gökyüzü' if yer == 'gokyuzu' else 'belirgin bir konu'} bulunamadı.")
         y = islem.resim_maskesi(m["yer"], bulunan[yer])
         y["ayar"].update(m["ayar"])
-        p["maskeler"].append({**y, "ters": m["yer"] == "arka_plan"})
+        p["maskeler"] = [x for x in p["maskeler"] if x.get("ad") != m["yer"]] + [{**y, "ters": m["yer"] == "arka_plan"}]
     return islem.temizle(p)
 
 
@@ -411,7 +432,12 @@ def _sirala(b, L, oge, yer):
 def belge_degistir(yol, islemler, sayfa=1):
     y = okunacak(yol, {".tsf"})
     b = belgeler.belge_oku(y)
-    L = sayfa_al(b, sayfa)
+    islemleri_uygula(b, sayfa_al(b, sayfa), islemler)
+    return belge_yaniti(belge_kaydet(y, b), b, sayfa)
+
+
+def islemleri_uygula(b, L, islemler, kilide_uy=False):
+    """L yerinde değişir. kilide_uy: kullanıcının kilitlediği öğe yerinden oynamaz, silinmez."""
     baslangic = list(L)  # öğe numaraları çağrının başındaki listeye göredir, silme ve ekleme kaydırmaz
     for n, i in enumerate(islemler, 1):
         a = {k: v for k, v in i.items() if k != "is"}
@@ -420,10 +446,11 @@ def belge_degistir(yol, islemler, sayfa=1):
                 if a["oge"] >= len(baslangic) or not any(k is baslangic[a["oge"]] for k in L):
                     raise Hata(f"{a['oge']} numaralı öğe yok ya da silindi.")
                 a["oge"] = baslangic[a["oge"]]
+                if kilide_uy and a["oge"].kilit and (i["is"] != "degistir" or a.keys() & {"x", "y", "en", "yuk", "aci"}):
+                    raise Hata("Bu öğe kilitli; kullanıcı Tayf'ta kilidini açmalı.")
             ISLEMLER[i["is"]][0](b, L, **a)
         except Hata as e:
             raise Hata(f"{n}. işlem ({i['is']}): {e} Hiçbir değişiklik kaydedilmedi.") from e
-    return belge_yaniti(belge_kaydet(y, b), b, sayfa)
 
 
 def belge_sayfa(yol, islem, sayfa=1):
@@ -456,6 +483,32 @@ def belge_aktar(yol, hedef, sayfa=1, saydam=False):
         raise Hata("Resim oluşturulamadı.")
     dosya.bayt_yaz(h_yol, bytes(t.data()))
     return yanit(f"Kaydedildi: {h_yol}, {b['bilgi']['w']} x {b['bilgi']['h']} piksel")
+
+
+# ---------- açık pencere ----------
+
+def kanal(veri):
+    """Açık Tayf'ın dinlediği yerel kanalın adı; veri klasörüne bağlı."""
+    return "tayf-" + hashlib.sha256(str(veri).lower().encode()).hexdigest()[:16]
+
+
+def pencereye(ad):
+    """İsteği açık Tayf penceresine iletip yanıtını döndüren araç (canli.py)."""
+    def f(**girdi):
+        s = QLocalSocket()
+        s.connectToServer(kanal(Path.home() / ".foto_duzenleyici"))
+        if not s.waitForConnected(2000):
+            raise Hata("Tayf açık değil ya da izin verilmemiş. Kullanıcıdan Tayf'ı açıp Araçlar menüsünden "
+                       "'Yapay zekâ bu pencerede çalışabilsin'i işaretlemesini iste.")
+        s.write(json.dumps({"ad": ad, "girdi": girdi, "kokler": [str(k) for k in KOKLER]}).encode() + b"\n")
+        while not s.canReadLine():
+            if not s.waitForReadyRead(60000):
+                raise Hata("Tayf penceresi yanıt vermedi. İş yapılmış olabilir; pencere_bak ile kontrol et.")
+        r = json.loads(bytes(s.readLine()))
+        if r["isError"]:
+            raise Hata(r["content"][0]["text"])
+        return r["content"]
+    return f
 
 
 # ---------- araç tanımları ----------
@@ -508,6 +561,17 @@ for ad, (_, s) in ISLEMLER.items():
     s["properties"] = {"is": {"type": "string", "const": ad}, **s["properties"]}
     s["required"] = ["is", *s["required"]]
 
+OTOMATIK = dogru("Işığı kendisi ayarlasın; ayar içindekiler bunun yerine geçer")
+AYARLAR = {**ayarlar(AYAR), "description": f"0 değişiklik yok demek. hsl_t renk tonu, hsl_d doygunluk, hsl_p parlaklık; sondaki sayı renk: {RENK_ADLARI}"}
+KIRP = nesne(sifirla=dogru("Önce var olan kırpmayı ve döndürmeyi kaldır"), kutu={**KUTU4, "description": "Görünen karenin (dönüş ve aynalamadan sonraki) kalacak kısmı: [sol, üst, sağ, alt], 0 ile 1 arası oran"},
+             don=sayi(0, 3, "Saat yönünde 90 derecelik dönüş sayısı", "integer"), aci=sayi(-45, 45, "Ufuk düzeltme, derece"),
+             yatay=dogru("Yatay aynala"), dikey=dogru("Dikey aynala"))
+MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgeye ayar",
+            "items": nesne(("yer", "ayar"), yer=metin(enum=["konu", "arka_plan", "gokyuzu"]), ayar=ayarlar(islem.MASKE_AYAR))}
+ISLEM_LISTESI = {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "anyOf": [s for _, s in ISLEMLER.values()]}}
+SURUM = metin("Son yanıttaki surum")
+BOLUM = metin(enum=["fotograf", "sayfa"])
+
 # ad: (işlev, yalnız okur mu, açıklama, girdi)
 ARACLAR = {
     "klasor_listele": (klasor_listele, True, "İzinli klasörlerdeki fotoğrafları, belgeleri (.tsf) ve alt klasörleri listeler.", nesne(klasor=metin("Boşsa izinli klasörler"))),
@@ -516,13 +580,7 @@ ARACLAR = {
     "foto_duzenle": (foto_duzenle, False,
                      "Işık, renk, detay, kırpma ve bölgesel ayar uygular, sonucu gösterir. hedef verilmezse yalnız önizler. Ayarlar her çağrıda sıfırdan verilir, birikmez. "
                      "Fotoğrafta küçük değerlerle başla (pozlama ±1, ötekiler ±30).",
-                     nesne(("yol",), yol=FOTO,
-                           ayar={**ayarlar(AYAR), "description": f"0 değişiklik yok demek. hsl_t renk tonu, hsl_d doygunluk, hsl_p parlaklık; sondaki sayı renk: {RENK_ADLARI}"},
-                           otomatik=dogru("Işığı kendisi ayarlasın; ayar içindekiler bunun yerine geçer"),
-                           kirp=nesne(kutu=KUTU4, don=sayi(0, 3, "90 derecelik dönüş sayısı", "integer"), aci=sayi(-45, 45, "Ufuk düzeltme, derece"),
-                                      yatay=dogru("Yatay aynala"), dikey=dogru("Dikey aynala")),
-                           maskeler={"type": "array", "maxItems": 10, "description": "Yalnız bir bölgeye ayar",
-                                     "items": nesne(("yer", "ayar"), yer=metin(enum=["konu", "arka_plan", "gokyuzu"]), ayar=ayarlar(islem.MASKE_AYAR))},
+                     nesne(("yol",), yol=FOTO, ayar=AYARLAR, otomatik=OTOMATIK, kirp=KIRP, maskeler=MASKELER,
                            karsilastir=dogru("Önceki hâlini de göster"), hedef=metin("Kaydetmek için yeni dosya: .jpg, .png ya da .tif"),
                            uzun_kenar=sayi(0, 30000, "Kaydedilenin uzun kenarı, piksel; 0 tam boy", "integer"), kalite=sayi(40, 100, "JPEG kalitesi", "integer"))),
     "arka_plan_sil": (arka_plan_sil, False, "Konunun arkasını saydam yapıp PNG kaydeder.", nesne(("yol", "hedef"), yol=FOTO, hedef=HEDEF)),
@@ -538,11 +596,21 @@ ARACLAR = {
                        "Sayfadaki öğeleri ekler, değiştirir, siler; sonucu gösterir. Biri hatalıysa hiçbiri uygulanmaz. Öğe numaraları son listeye göredir. "
                        "Belgeyi bu oturumda sen oluşturmadıysan kopyası yazılır; yanıttaki yolla devam et.",
                        nesne(("yol", "islemler"), yol=BELGE, sayfa=SAYFA,
-                             islemler={"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "anyOf": [s for _, s in ISLEMLER.values()]}})),
+                             islemler=ISLEM_LISTESI)),
     "belge_sayfa": (belge_sayfa, False, "Verilen sayfadan sonra boş sayfa ekler, sayfayı çoğaltır ya da siler.",
                     nesne(("yol", "islem"), yol=BELGE, sayfa=SAYFA, islem=metin(enum=["bos_ekle", "cogalt", "sil"]))),
     "belge_aktar": (belge_aktar, False, "Belgeyi PDF (bütün sayfalar) ya da resim (tek sayfa: .png, .jpg) olarak kaydeder.",
                     nesne(("yol", "hedef"), yol=BELGE, hedef=HEDEF, sayfa=SAYFA, saydam=dogru("PNG'de kâğıt saydam kalsın"))),
+    "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı ya da Sayfa belgesinin açık sayfasını, ayarları veya öğeleriyle gösterir.",
+                    nesne(bolum={**BOLUM, "description": "Boşsa kullanıcının en son kullandığı"}, bolge=KUTU4, izgara=dogru("Fotoğrafa oranlı ızgara çiz"))),
+    "pencere_duzenle": (pencereye("pencere_duzenle"), False,
+                        "Açık penceredeki fotoğrafın ayarlarını değiştirir. Verilmeyen ayar kullanıcının bıraktığı gibi kalır, verilen yeni değer eskinin yerine geçer; aynı yere verdiğin yeni maske eskisini değiştirir. Dönüş, aynalama ve kırpma o an görünene uygulanır. "
+                        "Kullanıcı Ctrl+Z ile geri alabilir.",
+                        nesne(("surum",), surum=SURUM, ayar=AYARLAR, otomatik=OTOMATIK, kirp=KIRP, maskeler=MASKELER)),
+    "pencere_degistir": (pencereye("pencere_degistir"), False,
+                         "Sayfa bölümünde açık sayfanın öğelerini ekler, değiştirir, siler. Biri hatalıysa hiçbiri uygulanmaz. Belgeyi kaydetmek kullanıcıya kalır.",
+                         nesne(("surum", "islemler"), surum=SURUM, islemler=ISLEM_LISTESI)),
+    "pencere_geri_al": (pencereye("pencere_geri_al"), False, "Açık pencerede son adım senin değişikliğinse geri alır.", nesne(("bolum",), bolum=BOLUM)),
 }
 
 TURLER = {"string": str, "boolean": bool, "integer": int, "number": (int, float), "array": list, "object": dict}
@@ -582,12 +650,20 @@ def cagir(p, gonder):
     if ad not in ARACLAR:
         raise KeyError(ad)
     islev, _, _, tanim = ARACLAR[ad]
-    try:
+
+    def f():
         denetle(girdi, tanim)
         jeton, ek = (p.get("_meta") or {}).get("progressToken"), {}
         if ad == "foto_buyut" and jeton is not None:
             ek["ilerle"] = lambda o: gonder({"method": "notifications/progress", "params": {"progressToken": jeton, "progress": o, "total": 1}})
-        return {"content": islev(**girdi, **ek), "isError": False}
+        return islev(**girdi, **ek)
+    return guvenli(f)
+
+
+def guvenli(f):
+    """f'nin yanıtı ya da yapay zekânın okuyacağı hata."""
+    try:
+        return {"content": f(), "isError": False}
     except Hata as e:
         m = str(e)
     except MemoryError:

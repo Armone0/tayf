@@ -114,7 +114,9 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-- Yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ açık fotoğrafını ve Sayfa belgeni görür, sen izlerken düzenler. Her değişiklik tek **Ctrl+Z** ile geri alınır. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Sayfa belgesini kaydetmek sana kalır. İzin her açılışta kapalı gelir. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+
+- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen açık fotoğraf ve belge bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
 - Tayf internete bağlanmaz, ama yapay zekânın baktığı resimler kullandığın yapay zekâ hizmetine gider.
 - Tayf'ı güncellemeden önce yapay zekâ uygulamasını kapat; arka planda çalışan Tayf dosyaları kilitler.
@@ -149,6 +151,7 @@ python test_duzen.py
 python test_zeka.py
 python test_sistem.py
 python test_yapay.py
+python test_canli.py
 python test_katman.py
 ```
 
@@ -177,7 +180,7 @@ python exe_yap.py
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
 | `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
-| `yapay.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu |
+| `yapay.py`, `canli.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
 
