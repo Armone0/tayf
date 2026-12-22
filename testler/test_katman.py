@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Katman Stüdyosu ve eğitim kontrolleri. Çalıştır: python test_katman.py [ekran görüntüsü klasörü [bölüm adları]]"""
+"""Katman Stüdyosu ve eğitim kontrolleri. Çalıştır: python testler/test_katman.py [ekran görüntüsü klasörü [bölüm adları]]"""
 import json
 import math
 import sys
@@ -17,6 +17,7 @@ from PyQt5.QtGui import QColor, QFont, QFontDatabase, QMouseEvent, QPainter
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import arkaplan
 import egitim
 import islem

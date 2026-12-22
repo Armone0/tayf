@@ -21,14 +21,44 @@ Ayrı bir test aracı yok, dosyalar doğrudan çalışır:
 
 ```powershell
 $env:PYTHONUTF8 = 1
-python test_islem.py      # görüntü işleme
-python test_coklu.py      # kolaj, HDR, çerçeve, filigran
-python test_uygulama.py   # ana pencere
-python test_arsiv.py      # kütüphane: tarama, benzerler, toplu adlandırma
-python test_katman.py     # Ülgen ve eğitim
+python testler/test_islem.py                                    # tek dosya
+Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
 `test_uygulama.py`, `test_arsiv.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+
+## Hangi dosya ne yapıyor?
+
+Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca programı başlatır.
+
+| Dosya | İşi |
+|---|---|
+| `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
+| `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
+| `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
+| `cizim.py` | Tulpar, aynı altyapıyı kullanır |
+| `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
+| `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
+| `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
+| `kutuphane.py` | Fotoğraf kütüphanesi |
+| `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
+| `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
+| `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
+| `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
+| `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
+| `dosya.py` | Açma, kaydetme, dışa aktarma |
+| `egitim.py` | Uygulama içi eğitim |
+
+Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasında hesaplanır; yakınlaşınca yalnızca görünen bölge tam çözünürlükte işlenir.
+
+## Exe paketleme
+
+Modeller indirilmiş olmalı:
+
+```powershell
+pip install pyinstaller
+python exe_yap.py
+```
 
 ## Kod nasıl yazılıyor?
 

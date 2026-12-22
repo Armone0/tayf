@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Önizleme dört bölümde de dışa aktarılacak resmin aynısını gösterir. Çalıştır: python test_onizle.py [görüntü klasörü]"""
+"""Önizleme dört bölümde de dışa aktarılacak resmin aynısını gösterir. Çalıştır: python testler/test_onizle.py [görüntü klasörü]"""
 import sys
 import tempfile
 from pathlib import Path
@@ -12,6 +12,7 @@ from PyQt5.QtGui import QColor, QImage
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QPushButton, QShortcut
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import islem
 import katman as K
 import onizle

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""MCP sunucusunu gerçek bir istemci gibi dener: ayrı işlem, standart giriş ve çıkış. Çalıştır: python test_yapay.py [görüntü klasörü]"""
+"""MCP sunucusunu gerçek bir istemci gibi dener: ayrı işlem, standart giriş ve çıkış. Çalıştır: python testler/test_yapay.py [görüntü klasörü]"""
 import base64
 import hashlib
 import json
@@ -12,8 +12,9 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 
-KOMUT = [sys.executable, "uygulama.py"] if not os.environ.get("TAYF_EXE") else [os.environ["TAYF_EXE"]]
+KOMUT = [sys.executable, str(ortam.KOK / "uygulama.py")] if not os.environ.get("TAYF_EXE") else [os.environ["TAYF_EXE"]]
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
 

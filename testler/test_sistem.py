@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Dışa aktarma kuyruğu, çalışma alanları, şablonlar ve eklentiler. Çalıştır: python test_sistem.py [görüntü klasörü]"""
+"""Dışa aktarma kuyruğu, çalışma alanları, şablonlar ve eklentiler. Çalıştır: python testler/test_sistem.py [görüntü klasörü]"""
 import json
 import sys
 import tempfile
@@ -13,6 +13,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import eklenti
 import katman as K
 import sablon

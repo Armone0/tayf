@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Pencereyi ekrana çıkarmadan gerçek fare olaylarıyla dener.
 
-Çalıştır: python test_uygulama.py [ekran görüntüsü klasörü]
+Çalıştır: python testler/test_uygulama.py [ekran görüntüsü klasörü]
 """
 import copy
 import faulthandler
@@ -19,6 +19,7 @@ from PyQt5.QtGui import QMouseEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import dosya
 import islem
 import uygulama

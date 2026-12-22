@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Çalıştır: python test_islem.py [test adı...]   Hız ölçümü: python test_islem.py hiz"""
+"""Çalıştır: python testler/test_islem.py [test adı...]   Hız ölçümü: python test_islem.py hiz"""
 import copy
 import io
 import json
@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageCms
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import dosya
 import islem as I
 

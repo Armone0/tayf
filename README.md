@@ -145,61 +145,13 @@ python uygulama.py
 Arka plan silmek (179 MB), nesne silmek (93 MB) ve tıkladığın nesneyi seçmek (45 MB) için modelleri bir kez indir. Modeller olmadan uygulamanın geri kalanı çalışır; büyütme modeli depodadır.
 
 ```powershell
-mkdir model
-curl.exe -L -o model/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
-curl.exe -L -o model/nesne.onnx https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx
-curl.exe -L -o model/tikla-kodlayici.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx
-curl.exe -L -o model/tikla-cozucu.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx
+curl.exe -L -o tayf/model/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
+curl.exe -L -o tayf/model/nesne.onnx https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx
+curl.exe -L -o tayf/model/tikla-kodlayici.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx
+curl.exe -L -o tayf/model/tikla-cozucu.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx
 ```
 
-<details>
-<summary>Testler ve exe paketleme</summary>
-
-```powershell
-python test_islem.py
-python test_coklu.py
-python test_uygulama.py
-python test_arsiv.py
-python test_sayfa.py
-python test_duzen.py
-python test_zeka.py
-python test_sistem.py
-python test_yapay.py
-python test_canli.py
-python test_onizle.py
-python test_katman.py
-```
-
-Exe için modeller indirilmiş olmalı:
-
-```powershell
-pip install pyinstaller
-python exe_yap.py
-```
-
-</details>
-
-## Nasıl çalışıyor?
-
-| Dosya | İşi |
-|---|---|
-| `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
-| `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
-| `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
-| `cizim.py` | Tulpar, aynı altyapıyı kullanır |
-| `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
-| `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
-| `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
-| `kutuphane.py` | Fotoğraf kütüphanesi |
-| `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
-| `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
-| `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
-| `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
-| `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
-| `dosya.py` | Açma, kaydetme, dışa aktarma |
-| `egitim.py` | Uygulama içi eğitim |
-
-Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasında hesaplanır; yakınlaşınca yalnızca görünen bölge tam çözünürlükte işlenir.
+Kodun nasıl düzenlendiği, testler ve exe paketleme [katkı rehberinde](CONTRIBUTING.md).
 
 ## Katkı
 
@@ -219,6 +171,9 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 
 ## Teşekkürler
 
+<details>
+<summary>Kullanılan parçalar ve lisansları</summary>
+
 | Parça | Lisans |
 |---|---|
 | [PyQt5](https://www.riverbankcomputing.com/software/pyqt/) | GPL-3.0 |
@@ -231,8 +186,10 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
 | [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (tıklanan nesneyi bulma modeli, [ONNX kopyası](https://huggingface.co/Acly/MobileSAM) üzerinden) | Apache-2.0 |
-| [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
-| [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](model/buyut-LISANS.txt) |
+| [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](tayf/yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
+| [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](tayf/model/buyut-LISANS.txt) |
+
+</details>
 
 Ekran görüntülerindeki fotoğraflar: roket (SpaceX, kamu malı), uzay (NASA, Hubble), fincan (Rachel Michetti, CC0), kedi (Stefan van der Walt, CC0).
 

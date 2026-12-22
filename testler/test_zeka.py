@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Yapay zekâ modellerinin kontrolleri. Çalıştır: python test_zeka.py. Modeli olmayan parça atlanır."""
+"""Yapay zekâ modellerinin kontrolleri. Çalıştır: python testler/test_zeka.py. Modeli olmayan parça atlanır."""
 import tempfile
 from pathlib import Path
 
@@ -11,6 +11,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import islem
 import uygulama
 import zeka

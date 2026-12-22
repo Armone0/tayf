@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Kolaj, HDR, çerçeve, filigran ve boyut sınırı kontrolleri. Çalıştır: python test_coklu.py"""
+"""Kolaj, HDR, çerçeve, filigran ve boyut sınırı kontrolleri. Çalıştır: python testler/test_coklu.py"""
 import tempfile
 import time
 from pathlib import Path
@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import coklu
 import dosya
 import islem as I

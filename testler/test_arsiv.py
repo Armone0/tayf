@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Kütüphane düzeni: önbellek, koleksiyon, benzerler, toplu adlandırma. Çalıştır: python test_arsiv.py [ekran görüntüsü klasörü]"""
+"""Kütüphane düzeni: önbellek, koleksiyon, benzerler, toplu adlandırma. Çalıştır: python testler/test_arsiv.py [ekran görüntüsü klasörü]"""
 import json
 import os
 import sys
@@ -14,6 +14,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QInputDialog, QMessageBox
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import arsiv
 import dosya
 import islem

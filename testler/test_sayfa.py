@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Sayfa bölümünün kontrolleri. Çalıştır: python test_sayfa.py [ekran görüntüsü klasörü]"""
+"""Sayfa bölümünün kontrolleri. Çalıştır: python testler/test_sayfa.py [ekran görüntüsü klasörü]"""
 import io
 import json
 import re
@@ -17,6 +17,7 @@ from PyQt5.QtGui import QColor, QMouseEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QFileDialog, QMessageBox
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import katman as K
 import sayfa as S
 import uygulama

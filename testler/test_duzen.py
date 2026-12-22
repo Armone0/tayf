@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Çizim ve Sayfa'nın ortak düzenleme araçları. Çalıştır: python test_duzen.py [görüntü klasörü]"""
+"""Çizim ve Sayfa'nın ortak düzenleme araçları. Çalıştır: python testler/test_duzen.py [görüntü klasörü]"""
 import sys
 import tempfile
 from pathlib import Path
@@ -12,6 +12,7 @@ from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QAction, QApplication
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import duzen as D
 import ikon
 import katman as K

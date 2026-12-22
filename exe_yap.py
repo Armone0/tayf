@@ -9,11 +9,12 @@ from pathlib import Path
 from PIL import Image
 from PyQt5.QtGui import QGuiApplication
 
-import arkaplan
-import tema
-import zeka
+KOK = Path(__file__).resolve().parent
+sys.path.insert(0, str(KOK / "tayf"))
+import arkaplan  # noqa: E402
+import tema  # noqa: E402
+import zeka  # noqa: E402
 
-KOK = Path(__file__).parent
 HEDEF = KOK / "dist" / "Tayf"
 CIKTI = KOK / "build" / "dist" / "Tayf"  # sınamayı geçince HEDEF'in yerine geçer
 GEREKSIZ = ["tkinter", "matplotlib", "scipy", "pandas", "IPython", "numba", "torch", "PySide6", "PyQt6", "pytest", "pygame",
@@ -27,7 +28,7 @@ subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed"
                 "--icon", str(KOK / "build" / "simge.ico"), "--specpath", str(KOK / "build"),
                 "--workpath", str(KOK / "build"), "--distpath", str(CIKTI.parent), *(a for f in (arkaplan.MODEL, zeka.NESNE, *zeka.TIKLA, zeka.BUYUT, zeka.KLASOR / "buyut-LISANS.txt") for a in ("--add-data", f"{f};model")),
                 "--add-data", f"{tema.YAZI_TIPI};yazi_tipi",
-                *(a for g in GEREKSIZ for a in ("--exclude-module", g)), str(KOK / "uygulama.py")], check=True)
+                *(a for g in GEREKSIZ for a in ("--exclude-module", g)), str(KOK / "tayf" / "uygulama.py")], check=True)
 for desen in ("opencv_videoio_ffmpeg*.dll", "opengl32sw.dll"):  # video ve yazılımsal OpenGL kullanılmıyor
     for f in CIKTI.rglob(desen):
         f.unlink()

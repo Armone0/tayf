@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Yapay zekânın açık pencerede çalışması: gerçek MCP sunucusu gizli bir Tayf penceresine bağlanır. Çalıştır: python test_canli.py [görüntü klasörü]"""
+"""Yapay zekânın açık pencerede çalışması: gerçek MCP sunucusu gizli bir Tayf penceresine bağlanır. Çalıştır: python testler/test_canli.py [görüntü klasörü]"""
 import copy
 import json
 import os
@@ -19,6 +19,7 @@ from PyQt5.QtGui import QColor
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMenu, QMessageBox
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import canli
 import islem
 import katman as K
@@ -43,7 +44,7 @@ def main(d):
 
     izinli = d / "izinli"
     izinli.mkdir()
-    mcp = subprocess.Popen([*([os.environ["TAYF_EXE"]] if os.environ.get("TAYF_EXE") else [sys.executable, "uygulama.py"]), "--mcp", str(izinli)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    mcp = subprocess.Popen([*([os.environ["TAYF_EXE"]] if os.environ.get("TAYF_EXE") else [sys.executable, str(ortam.KOK / "uygulama.py")]), "--mcp", str(izinli)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                            env={**os.environ, "USERPROFILE": str(d)})
     havuz = ThreadPoolExecutor(1)
 
