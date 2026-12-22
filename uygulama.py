@@ -1963,6 +1963,8 @@ def kontrol():
     import sablon
     assert all(not sablon.kucuk_resim(*f()).isNull() for f in sablon.HAZIR[1].values()) and sablon.HAZIR[3]["Afiş (A3)"]()["sayfalar"]
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
+    import yapay
+    assert len(yapay.ARACLAR) == 11
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 
@@ -1970,6 +1972,9 @@ if __name__ == "__main__":
     if "--kontrol" in sys.argv:
         kontrol()
         sys.exit(0)
+    if "--mcp" in sys.argv:
+        import yapay
+        sys.exit(yapay.calistir(sys.argv[sys.argv.index("--mcp") + 1:]))
     a = uygulama()
     sys.excepthook = hata_goster
     p = Pencere()

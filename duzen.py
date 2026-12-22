@@ -30,6 +30,23 @@ def kutusu(katmanlar):
     return r
 
 
+def cerceve_olur(k):
+    """Kapalı şekil fotoğrafa çerçeve olabilir; açık çizginin içi yoktur."""
+    return bool(k.vektor) and not k.kirp and all(y["kapali"] for y in k.vektor["yollar"])
+
+
+def cerceveye_koy(L, c, k):
+    """k fotoğrafını L içindeki c şeklini dolduracak boyda içine koyar; eski fotoğrafın yerine geçer. Yeni sırasını döndürür."""
+    (w, h), im = c.boyut(), k.im
+    c.vektor["dolgu"] = c.vektor["dolgu"] or "#d9d9d9"  # içi boş şeklin içinde fotoğraf görünmez
+    c.grup = c.grup or max(x.grup for x in L) + 1
+    k.x, k.y, k.aci, k.kirp, k.grup = c.x, c.y, c.aci, True, c.grup
+    k.olcek = min(max(w * c.olcek / im.width(), h * c.olcek / im.height(), 0.01), 100)
+    i = next(i for i, x in enumerate(L) if x is c) + 1
+    L[i:grup_sonu(L, i - 1)] = [k, *(x for x in L[i:grup_sonu(L, i - 1)] if not x.im)]
+    return i
+
+
 def adim_bul(en_az):
     """en_az'dan küçük olmayan ilk yuvarlak adım: 1, 2, 5, 10, 20, 50..."""
     us = 10.0 ** math.floor(math.log10(en_az))
@@ -659,7 +676,7 @@ class DuzenStudyo(Studyo):
         L, k = self.s.katmanlar, self.s.katman()
         if k and k.kirp and k.im and (i := taban(L, self.s.aktif)) is not None:
             k = L[i]
-        return k if k and k.vektor and not k.kirp and not k.kilit and all(y["kapali"] for y in k.vektor["yollar"]) else None
+        return k if k and not k.kilit and cerceve_olur(k) else None
 
     def foto_koy(self, im, ad, cerceve=None):
         """Fotoğrafı çerçeveyi dolduracak boyda içine koyar; çerçevede fotoğraf varsa yerine geçer. Çerçevesiz: ortaya ekler."""
@@ -669,14 +686,7 @@ class DuzenStudyo(Studyo):
             self._ekle([k])
             return
         self._bekleyeni_yaz()
-        c, (w, h) = cerceve, cerceve.boyut()
-        c.vektor["dolgu"] = c.vektor["dolgu"] or "#d9d9d9"  # içi boş şeklin içinde fotoğraf görünmez
-        c.grup = c.grup or max(x.grup for x in L) + 1
-        k.x, k.y, k.aci, k.kirp, k.grup = c.x, c.y, c.aci, True, c.grup
-        k.olcek = min(max(w * c.olcek / im.width(), h * c.olcek / im.height(), 0.01), 100)
-        i = next(i for i, x in enumerate(L) if x is c) + 1
-        L[i:grup_sonu(L, i - 1)] = [k, *(x for x in L[i:grup_sonu(L, i - 1)] if not x.im)]
-        self.s.aktif, self.s.ek = i, []
+        self.s.aktif, self.s.ek = cerceveye_koy(L, cerceve, k), []
         self._arac("tasi")
         self.adim()
 

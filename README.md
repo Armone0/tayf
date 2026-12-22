@@ -98,6 +98,27 @@ Elle kurmak istersen:
 
 > Windows "bilgisayarınızı korudu" uyarısı gösterebilir, çünkü uygulama dijital olarak imzalı değil. Devam etmek istersen **Ek bilgi > Yine de çalıştır**. İçin rahat etmezse aşağıdaki gibi kaynaktan çalıştırabilirsin.
 
+## Yapay zekâyla kullanma (MCP)
+
+Claude gibi MCP destekleyen uygulamalar Tayf'ı arka planda kullanabilir: fotoğrafa bakar, ışığını ve rengini ayarlar, arka planını ya da istemediğin bir nesneyi siler, büyütür, şablon doldurur, PDF yapar. Her adımda sonucu resim olarak görür ve beğenmezse düzeltir. Tayf'ın penceresi açılmaz.
+
+Claude Code için (yolları kendine göre değiştir):
+
+```powershell
+claude mcp add --scope user tayf -- "$env:LOCALAPPDATA\Programs\Tayf\Tayf.exe" --mcp "$HOME\Pictures"
+```
+
+Ayar dosyası kullanan uygulamalar için:
+
+```json
+{"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
+```
+
+- Yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin.
+- Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
+- Tayf internete bağlanmaz, ama yapay zekânın baktığı resimler kullandığın yapay zekâ hizmetine gider.
+- Tayf'ı güncellemeden önce yapay zekâ uygulamasını kapat; arka planda çalışan Tayf dosyaları kilitler.
+
 ## Kaynaktan çalıştırma
 
 Windows'ta, Python 3.13 ile denendi.
@@ -127,6 +148,7 @@ python test_sayfa.py
 python test_duzen.py
 python test_zeka.py
 python test_sistem.py
+python test_yapay.py
 python test_katman.py
 ```
 
@@ -155,6 +177,7 @@ python exe_yap.py
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
 | `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
+| `yapay.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
 

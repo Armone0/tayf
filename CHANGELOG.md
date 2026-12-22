@@ -4,6 +4,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Yapay zekâyla kullanma (MCP):** `Tayf.exe --mcp <klasör>` ile Claude gibi uygulamalar fotoğraf düzenler ve belge hazırlar, her adımda sonucu görür. Yalnız izin verilen klasörlerde çalışır, orijinallere dokunmaz.
+
 ## [1.8] - 2026-12-22
 
 ### Eklendi
