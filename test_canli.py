@@ -133,6 +133,7 @@ def main(d):
     arac("pencere_duzenle", True, surum=v, ayar={"pozlamaa": 1})
     arac("pencere_duzenle", True, surum="yanlis00", ayar={"pozlama": 1})
     menu = QMenu(w)
+    menu.setAttribute(Qt.WA_DontShowOnScreen)  # başka pencere öne geçince Windows kapatmasın
     menu.popup(w.pos())
     assert "menü" in arac("pencere_duzenle", True, surum=v, ayar={"pozlama": 1})
     menu.close()

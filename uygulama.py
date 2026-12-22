@@ -265,7 +265,7 @@ class Pencere(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, 0, self.bolume_git)
-        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_once, onizle, None, aktar):  # gerisi menülerde
+        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_once, self.buyut_menu.menuAction(), onizle, None, aktar):  # gerisi menülerde
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -276,6 +276,8 @@ class Pencere(AnaPencere):
                 t.addSeparator()
         for e in (self.e_geri, self.e_ileri):  # yalnız simge
             e.setPriority(QAction.LowPriority)
+        self.buyut_menu.menuAction().setIconText("Kalite")
+        t.widgetForAction(self.buyut_menu.menuAction()).setPopupMode(QToolButton.InstantPopup)
         self.ray = QToolBar("Araçlar", objectName="ray")
         self.ray.setMovable(False)
         self.ray.setIconSize(QSize(20, 20))
