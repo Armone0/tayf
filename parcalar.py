@@ -187,6 +187,15 @@ class Isci(QThread):
         self.kilit.unlock()
         return n
 
+    def cikar(self, etiket):
+        """Başlamamış tek işi iptal eder; iş başlamışsa ya da yoksa False."""
+        self.kilit.lock()
+        n = len(self.isler)
+        self.isler[:] = [x for x in self.isler if x[0] is not etiket]
+        oldu = len(self.isler) < n
+        self.kilit.unlock()
+        return oldu
+
     def kapat(self):
         """Kuyruktaki işler bitince iş parçacığını kapatır."""
         self.kilit.lock()

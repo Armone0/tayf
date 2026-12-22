@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (
 import arkaplan
 import coklu
 import dosya
+import eklenti
 import islem
 import tema
 import zeka
@@ -31,7 +32,7 @@ from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
 from kutuphane import Kutuphane
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, Tuval, klasorde_goster, qresim
-from pencereler import DisaAktarPenceresi, KolajPenceresi
+from pencereler import DisaAktarPenceresi, KolajPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
@@ -39,7 +40,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-YENILIK = "1.5"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
+YENILIK = "1.6"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "resim": "Resim"}
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
@@ -55,6 +56,12 @@ HAZIR = {
 }
 
 
+# Görünüm > Çalışma alanı: açık duran panel bölümleri, ayar paneli ve fotoğraf şeridi görünsün mü
+ALANLAR = {"Renk": {"acik": ["Renk", "Ton eğrisi", "Renk karışımı (HSL)", "Renklendirme", "LUT (hazır renk tablosu)"], "panel": True, "serit": False},
+           "Rötuş": {"acik": ["Leke silme", "Maskeler", "Detay ve efekt"], "panel": True, "serit": False},
+           "Fotoğraf seçme": {"acik": [], "panel": False, "serit": True}}
+
+
 class Pencere(AnaPencere):
     buyudu = pyqtSignal(float)  # büyütmenin biten oranı
 
@@ -64,6 +71,7 @@ class Pencere(AnaPencere):
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
+        Studyo.VERI = VERI
         self.ayar = ayarlar()
         self.yol = self.foto = None       # foto: {"tam", "orta", "kucuk", "exif"}
         self.p = islem.varsayilan()
@@ -73,6 +81,7 @@ class Pencere(AnaPencere):
         self.istenen = None
         self.toplu_geri = {}              # {yol: son toplu yapıştırmadan önceki ayar}
         self.aktar = {"toplam": 0, "kalan": 0, "hatalar": [], "hedefler": set()}
+        self.kuyruk, self.kuyruk_pencere = [], None  # dışa aktarma satırları: {"hedef", "durum"}
         self.kaydiricilar = {}
         self.once_etiket = None           # tuval.once hangi (kırpma, boy) için çizildi
         islem.LUT_KLASOR = VERI / "lut"
@@ -120,6 +129,8 @@ class Pencere(AnaPencere):
         self.statusBar().addPermanentWidget(self.yakinlik)
         self._arac("el")
         self._ekrani_yenile()
+        self.ilk_alan = self._alan_oku()
+        self._alan_uygula(self._alanlar().get(self.ayar.value("calisma_alani"), self.ilk_alan))
         if self.ayar.value("pencere"):
             self.restoreGeometry(self.ayar.value("pencere"))
         else:
@@ -144,6 +155,7 @@ class Pencere(AnaPencere):
         aktar = self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
         self.e_durdur.setEnabled(False)
+        E(m, "Dışa aktarma kuyruğu...", self.kuyruk_ac, "Ctrl+Shift+E", foto=False)
         E(m, "Klasörde göster", lambda: klasorde_goster(self.yol))
         m.addSeparator()
         E(m, "Çıkış", self.close, "Ctrl+Q", foto=False)
@@ -220,6 +232,8 @@ class Pencere(AnaPencere):
             e = dok.toggleViewAction()
             e.setShortcut(tus)
             m.addAction(e)
+        self.alan_menu = m.addMenu("Çalışma alanı")
+        self.alan_menu.aboutToShow.connect(self._alan_menu_doldur)
         b = m.addMenu("Arayüz boyutu")
         g = QActionGroup(self)
         for y in BOYUTLAR:
@@ -231,7 +245,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 1.5</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 1.6</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         t = self.cubuk = self.addToolBar("Araç çubuğu")
@@ -1418,7 +1432,26 @@ class Pencere(AnaPencere):
             self._aktar_ekle(hedef, is_)
         self._aktar_goster(klasor)
 
+    def kuyruk_ac(self):
+        self.kuyruk_pencere = self.kuyruk_pencere or KuyrukPenceresi(self, self.kuyruk, self._aktar_iptal)
+        self._kuyruk_yenile()
+        self.kuyruk_pencere.show()
+        self.kuyruk_pencere.raise_()
+        self.kuyruk_pencere.activateWindow()
+
+    def _kuyruk_yenile(self):
+        if self.kuyruk_pencere:
+            self.kuyruk_pencere.yenile()
+
+    def _aktar_iptal(self, satir):
+        if self.aktar_isci.cikar(satir["hedef"]):
+            satir["durum"] = "İptal edildi"
+            self.aktar["kalan"] -= 1
+            self.aktar["toplam"] -= 1
+            self._aktar_goster(self.yol)
+
     def _aktar_ekle(self, hedef, is_):
+        self.kuyruk.append({"hedef": hedef, "durum": "Bekliyor"})
         self.aktar["toplam"] += 1
         self.aktar["kalan"] += 1
         self.aktar["hedefler"].add(str(hedef).lower())
@@ -1426,6 +1459,9 @@ class Pencere(AnaPencere):
         self._aktar_goster(hedef)
 
     def _aktarildi(self, hedef, hata=None):
+        for s in self.kuyruk:
+            if s["hedef"] is hedef:
+                s["durum"] = f"Olmadı: {hata}" if hata else "Tamam"
         self.aktar["kalan"] -= 1
         if hata:
             self.aktar["hatalar"].append(f"{hedef.name}: {hata}")
@@ -1434,6 +1470,7 @@ class Pencere(AnaPencere):
     def _aktar_goster(self, hedef):
         """Sürerken ilerlemeyi, bitince sonucu gösterir."""
         a = self.aktar
+        self._kuyruk_yenile()
         self.e_durdur.setEnabled(a["kalan"] > 1)
         if a["kalan"]:
             self.bildir(f"Dışa aktarılıyor: {a['toplam'] - a['kalan'] + 1} / {a['toplam']}")
@@ -1450,6 +1487,8 @@ class Pencere(AnaPencere):
 
     def _aktarmayi_durdur(self):
         n = self.aktar_isci.bosalt()
+        for s in [s for s in self.kuyruk if s["durum"] == "Bekliyor"][-n:] if n else []:
+            s["durum"] = "İptal edildi"
         self.aktar["kalan"] -= n
         self.aktar["toplam"] -= n
         self._aktar_goster(self.yol)
@@ -1716,6 +1755,7 @@ class Pencere(AnaPencere):
         yol = VERI / "ornek" / "ornek manzara.jpg"
         if not yol.exists():
             ornek_foto(yol)
+        self._alan_uygula(self.ilk_alan)  # turun gösterdiği yerler görünsün; seçili çalışma alanı sonraki açılışta geri gelir
         self.egitim_bekliyor = tur
         self.konum_ac(yol)
 
@@ -1725,6 +1765,69 @@ class Pencere(AnaPencere):
 
     def egitim(self):
         self._egitim_baslat(ana_egitim)
+
+    # ================= çalışma alanı =================
+
+    def _alanlar(self):
+        """Hazır ve kaydedilmiş çalışma alanları; dosyadaki bozuk kayıt atlanır."""
+        return {**ALANLAR, **self._alan_dosyasi()}
+
+    @staticmethod
+    def _alan_dosyasi():
+        try:
+            v = json.loads((VERI / "alanlar.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return {ad: a for ad, a in v.items() if isinstance(a, dict) and isinstance(a.get("acik"), list)
+                and type(a.get("panel")) is bool and type(a.get("serit")) is bool} if isinstance(v, dict) else {}
+
+    def _alan_oku(self):
+        return {"acik": [b.text() for b, _ in self.bolumler if b.isChecked()],
+                "panel": not self.panel_dok.isHidden(), "serit": not self.serit_dok.isHidden()}
+
+    def _alan_uygula(self, a):
+        for b, _ in self.bolumler:
+            b.setChecked(b.text() in a["acik"])
+        self.panel_dok.setVisible(a["panel"])
+        self.serit_dok.setVisible(a["serit"])
+
+    def _alan_sec(self, ad):
+        self.ayar.setValue("calisma_alani", ad)
+        self._alan_uygula(self._alanlar().get(ad, self.ilk_alan))
+
+    def _alan_menu_doldur(self):
+        m, kayitli, secili = self.alan_menu, self._alan_dosyasi(), self.ayar.value("calisma_alani", "")
+        m.clear()
+        for ad in ("", *ALANLAR, *kayitli):
+            e = m.addAction(ad or "Varsayılan", lambda ad=ad: self._alan_sec(ad))
+            e.setCheckable(True)
+            e.setChecked(ad == secili)
+        m.addSeparator()
+        m.addAction("Şu anki düzeni kaydet...", self._alan_kaydet)
+        if kayitli:
+            sil = m.addMenu("Sil")
+            for ad in kayitli:
+                sil.addAction(ad, lambda ad=ad: self._alan_sil(ad))
+
+    def _alan_kaydet(self):
+        ad, tamam = QInputDialog.getText(self, "Çalışma alanı kaydet", "Ad:")
+        ad = ad.strip()
+        if not tamam or not ad:
+            return
+        if ad in ALANLAR or ad == "Varsayılan":
+            QMessageBox.information(self, "Çalışma alanı", f'"{ad}" hazır gelen bir ad. Başka bir ad seç.')
+            return
+        kayitli = self._alan_dosyasi()
+        if ad in kayitli and QMessageBox.question(self, "Çalışma alanı", f'"{ad}" zaten var. Değiştirilsin mi?') != QMessageBox.Yes:
+            return
+        dosya.json_yaz(VERI / "alanlar.json", {**kayitli, ad: self._alan_oku()})
+        self.ayar.setValue("calisma_alani", ad)
+
+    def _alan_sil(self, ad):
+        if QMessageBox.question(self, "Çalışma alanı", f'"{ad}" silinsin mi?') == QMessageBox.Yes:
+            kayitli = self._alan_dosyasi()
+            del kayitli[ad]
+            dosya.json_yaz(VERI / "alanlar.json", kayitli)
 
     def _boyut_sec(self, y):
         self.ayar.setValue("arayuz_boyutu", y)
@@ -1837,8 +1940,11 @@ def kontrol():
     assert islem.isle(im, {**islem.varsayilan(), "pozlama": 1.0, "kontrast": 20.0}).mean() > 0.4
     assert (dosya.susle(im, {**dosya.SUS, "filigran": "yazi", "yazi": "©", "cerceve": "1:1"}) > 150).any()
     assert coklu.hdr([im, im + 60]).dtype == np.uint16
+    assert eklenti.calistir(eklenti.ORNEK.encode(), "örnek.py", im).shape == im.shape
     a = uygulama()  # referans tutulmazsa Qt hemen kapanır
     assert not a.windowIcon().isNull() and not tema.simge("el").pixmap(20, 20).isNull() and (VERI / "tik.png").exists()
+    import sablon
+    assert all(not sablon.kucuk_resim(*f()).isNull() for f in sablon.HAZIR[1].values()) and sablon.HAZIR[3]["Afiş (A3)"]()["sayfalar"]
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 

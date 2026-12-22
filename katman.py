@@ -3,9 +3,13 @@
 """Katman Stüdyosu: katman, maske, boyama, seçim. Çizim bölümü (cizim.py) aynı belgeyi ve tuvali kullanır."""
 import base64
 import copy
+import hashlib
 import io
 import json
 import math
+import os
+import re
+import shutil
 import time
 import zipfile
 from functools import lru_cache
@@ -25,6 +29,7 @@ from PyQt5.QtWidgets import (
 import arkaplan
 import dosya
 import efekt
+import eklenti
 import islem
 import tema
 import zeka
@@ -1648,6 +1653,7 @@ class Studyo(AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Katman Stüdyosu", 1, "Fırça rengi", False
     bolume_git = pyqtSignal(int)
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
+    VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
 
     def __init__(self):
@@ -1812,6 +1818,7 @@ class Studyo(AnaPencere):
         E, cubuk = self._eylem, self.menuBar()
         m = cubuk.addMenu("&Dosya")
         E(m, "Yeni tuval...", self.yeni_tuval, "Ctrl+N", foto=False)
+        E(m, "Şablondan yeni...", self.sablondan, "Ctrl+Alt+N", foto=False)
         ac = E(m, "Fotoğraf aç...", self.fotograf_ac, "Ctrl+O", foto=False)
         E(m, "Proje aç...", self.proje_ac, "Ctrl+Shift+O", foto=False)
         m.addSeparator()
@@ -1819,6 +1826,7 @@ class Studyo(AnaPencere):
         m.addSeparator()
         kaydet = E(m, "Projeyi kaydet", self.proje_kaydet, "Ctrl+S")
         E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
+        E(m, "Şablon olarak kaydet...", self.sablon_kaydet)
         aktar = E(m, "Resim olarak dışa aktar...", self.disa_aktar, "Ctrl+E")
         if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
@@ -1850,6 +1858,8 @@ class Studyo(AnaPencere):
             self.maske_eylem = [E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
             m.addSeparator()
             E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir)
+            self.eklenti_menu = m.addMenu("Eklentiler")
+            self.eklenti_menu.aboutToShow.connect(self._eklenti_menu_doldur)
         m.addSeparator()
         E(m, "Yazıyı düzenle...", lambda: self._yazi_duzenle(self.s.katman()))
         E(m, "Yatay çevir", lambda: self.ayna(True))
@@ -2044,6 +2054,138 @@ class Studyo(AnaPencere):
             im = bos(w, h)
             im.fill(Qt.white)
             self.belge_ac(w, h, [Katman("Arka plan", w / 2, h / 2, im)], "Yeni tuval")
+
+    # --- şablonlar ---
+
+    def _sablon_klasoru(self):
+        d = self.VERI / "sablon" / str(self.BOLUM)
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def sablondan(self):
+        import sablon  # sablon bu modülü kullanıyor
+        d = sablon.SablonPenceresi(self, self.BOLUM, self._sablon_klasoru(), self.UZANTI)
+        if d.exec_() == QDialog.Accepted and self.birakilabilir():
+            ad, kaynak = d.secilen
+            # Proje yolu verilmez: Kaydet yeni dosya sorar, şablonun üstüne yazmaz.
+            self._dene("Açılamadı", lambda: self._projeyi_ac(kaynak, ad) if isinstance(kaynak, Path) else self._hazir_ac(kaynak(), ad))
+
+    def _hazir_ac(self, b, ad):
+        self.belge_ac(*b, ad)
+
+    def _kapak_resmi(self):
+        import sablon
+        return sablon.kucuk_resim(self.s.w, self.s.h, self.s.katmanlar)
+
+    def sablon_kaydet(self):
+        ad, tamam = QInputDialog.getText(self, "Şablon olarak kaydet", "Şablonun adı:")
+        ad = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", ad).strip(" .")
+        if not tamam or not ad:
+            return
+        yol = self._sablon_klasoru() / (ad + self.UZANTI)
+        if yol.exists() and QMessageBox.question(self, "Şablon", f'"{ad}" zaten var. Değiştirilsin mi?') != QMessageBox.Yes:
+            return
+        self._bekleyeni_yaz()
+
+        def yaz():
+            self._yazici(self.s.w, self.s.h, self.s.katmanlar)(yol)
+            self._kapak_resmi().save(str(yol.with_suffix(".png")))
+        if self._dene("Kaydedilemedi", yaz):
+            self.bildir(f"✓ Şablon kaydedildi: {ad}")
+            self.bildirim_sure.start()
+
+    # --- eklentiler ---
+
+    def _eklenti_klasoru(self):
+        d = self.VERI / "eklenti"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _eklenti_menu_doldur(self):
+        """Yalnızca dosya adları okunur; eklentinin kodu seçilene kadar çalışmaz."""
+        m = self.eklenti_menu
+        m.clear()
+        yollar = sorted(self._eklenti_klasoru().glob("*.py"))
+        for yol in yollar:
+            m.addAction(yol.stem.replace("_", " "), lambda yol=yol: self.eklenti_calistir(yol)).setEnabled(bool(self.s.w))
+        if yollar:
+            m.addSeparator()
+        m.addAction("Eklenti ekle...", self.eklenti_ekle)
+        m.addAction("Örnek eklentiyi ekle", self.eklenti_ornek)
+        m.addAction("Eklenti klasörünü aç", lambda: os.startfile(self._eklenti_klasoru()))
+
+    def eklenti_ekle(self):
+        kaynak, _ = QFileDialog.getOpenFileName(self, "Eklenti ekle", "", "Python dosyası (*.py)")
+        if not kaynak:
+            return
+        hedef = self._eklenti_klasoru() / Path(kaynak).name
+        if hedef.exists() and (hedef.samefile(kaynak) or QMessageBox.question(
+                self, "Eklenti", f"{hedef.name} zaten var. Değiştirilsin mi?") != QMessageBox.Yes):
+            return
+        if self._dene("Eklenemedi", lambda: shutil.copyfile(kaynak, hedef)):
+            self.bildir(f"✓ Eklendi: Katman > Eklentiler > {hedef.stem.replace('_', ' ')}")
+            self.bildirim_sure.start()
+
+    def eklenti_ornek(self):
+        yol = self._eklenti_klasoru() / "sıcak_siyah_beyaz.py"
+        if yol.exists() or self._dene("Eklenemedi", lambda: yol.write_text(eklenti.ORNEK, encoding="utf-8")):
+            self.bildir(f"✓ Örnek burada: {yol.name}. Kopyalayıp kendi eklentini yazabilirsin", yol)
+
+    def _eklenti_onayi(self, ad, kod):
+        """Her dosya bir kez sorulur; içeriği değişirse yeniden."""
+        yol, ozet = self.VERI / "eklenti_izin.json", hashlib.sha256(kod).hexdigest()
+        try:
+            izinli = json.loads(yol.read_text(encoding="utf-8"))
+            izinli = izinli if isinstance(izinli, list) else []
+        except (OSError, ValueError):
+            izinli = []
+        if ozet in izinli:
+            return True
+        k = QMessageBox(QMessageBox.Warning, "Eklenti çalıştırılsın mı?", (
+            f"{ad} bir programdır. Çalışınca bilgisayarındaki dosyaları okuyabilir, değiştirebilir, silebilir ve internete bağlanabilir; "
+            "Tayf bunu engellemez.\n\nYalnızca kendin yazdıysan ya da yazana güveniyorsan çalıştır."), parent=self)
+        evet = k.addButton("Güveniyorum, çalıştır", QMessageBox.AcceptRole)
+        k.setDefaultButton(k.addButton("Vazgeç", QMessageBox.RejectRole))
+        k.exec_()
+        if k.clickedButton() is not evet:
+            return False
+        self._dene("İzin kaydedilemedi", lambda: dosya.json_yaz(yol, [*izinli, ozet]))
+        return True
+
+    def eklenti_calistir(self, yol):
+        """Eklentiyi seçili resim katmanına, seçim varsa yalnız seçili alana uygular."""
+        self._bekleyeni_yaz()
+        k = self.s._boyanabilir()
+        if not k:
+            return
+        if not k.im or self.s.hedef(k) is not k.im:
+            self.statusBar().showMessage("Eklenti yalnızca resim katmanında çalışır; ayar katmanında ve maskede çalışmaz.", 6000)
+            return
+        try:
+            kod = yol.read_bytes()
+        except OSError as e:
+            QMessageBox.warning(self, "Eklenti okunamadı", e.strerror or str(e))
+            return
+        if not self._eklenti_onayi(yol.name, kod):
+            return
+
+        def is_():
+            # shortcut: arayüzü bekletir, sonsuz döngüye giren eklenti Tayf'ı kilitler; gerekirse ayrı süreçte çalıştırılır.
+            a = dizi(k.im)[:, :k.im.width()]
+            alfa = a[..., 3:].astype(np.uint16)
+            rgb = np.minimum((a[..., 2::-1] * np.uint16(255) + alfa // 2) // np.maximum(alfa, 1), 255).astype(np.uint8)
+            yeni = eklenti.calistir(kod, yol.name, rgb)[..., ::-1]
+            yeni = np.dstack([(yeni * alfa + 127) // 255, alfa]).astype(np.uint8)
+            if self.s.secim is None:
+                a[:] = yeni
+            else:
+                m = k.yerel(self.s.secim)[..., None].astype(np.uint16)
+                a[:] = (yeni * m + a * (255 - m) + 127) // 255
+        if self._dene("Eklenti çalışmadı", is_):
+            k.bagli = None
+            k.degisti()
+            self.adim()
+            self.statusBar().showMessage(f"{yol.stem.replace('_', ' ')} uygulandı.", 5000)
 
     def fotograf_ac(self):
         yol = self._resim_sor("Fotoğraf aç")

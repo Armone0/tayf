@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Dışa aktarma ve kolaj pencereleri."""
+"""Dışa aktarma, dışa aktarma kuyruğu ve kolaj pencereleri."""
 import json
 import random
 from pathlib import Path
@@ -8,12 +8,12 @@ from pathlib import Path
 from PyQt5.QtCore import QTimer, Qt
 from PyQt5.QtGui import QColor, QIcon, QPixmap
 from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-                             QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox)
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QSpinBox, QVBoxLayout)
 
 import coklu
 import dosya
 import islem
-from parcalar import qresim
+from parcalar import klasorde_goster, qresim
 
 SAYFALAR = {"Kare": (3000, 3000), "4:5 dikey": (2400, 3000), "3:2 yatay": (3000, 2000), "9:16 hikâye": (1688, 3000),
             "A4 dikey": (2480, 3508)}
@@ -168,6 +168,66 @@ class DisaAktarPenceresi(QDialog):
             if not Path(self.logo).is_file():
                 return
         super().accept()
+
+
+class KuyrukPenceresi(QDialog):
+    """Dışa aktarma sırası. satirlar: Pencere.kuyruk, sırayla {"hedef", "durum"}; iptal(satir) bekleyeni sıradan çıkarır."""
+
+    def __init__(self, ebeveyn, satirlar, iptal):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Dışa aktarma kuyruğu")
+        self.resize(560, 420)
+        self.satirlar, self.iptal = satirlar, iptal
+        self.liste, self.ozet = QListWidget(), QLabel()
+        self.liste.setAccessibleName("Dışa aktarılan fotoğraflar")
+        self.liste.setSelectionMode(QListWidget.ExtendedSelection)
+        self.liste.itemSelectionChanged.connect(self._dugmeler)
+        self.liste.itemDoubleClicked.connect(lambda _: self.goster())
+        d, s = QVBoxLayout(self), QHBoxLayout()
+        d.addWidget(self.ozet)
+        d.addWidget(self.liste)
+        self.b_iptal, self.b_goster, self.b_temizle = (QPushButton(ad) for ad in ("Seçileni iptal et", "Klasörde göster", "Bitenleri temizle"))
+        for b, f in ((self.b_iptal, self._iptal), (self.b_goster, self.goster), (self.b_temizle, self._temizle)):
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _, f=f: f())
+            s.addWidget(b)
+        d.addLayout(s)
+        self.yenile()
+
+    def _secili(self):
+        return [self.satirlar[self.liste.row(o)] for o in self.liste.selectedItems()]
+
+    def yenile(self):
+        bekleyen = [s for s in self.satirlar if s["durum"] == "Bekliyor"]
+        if self.liste.count() != len(self.satirlar):
+            self.liste.clear()
+            self.liste.addItems([""] * len(self.satirlar))
+        for i, s in enumerate(self.satirlar):  # işler sırayla yapılır: ilk bekleyen şu an yazılandır
+            self.liste.item(i).setText(f"{s['hedef'].name}  ·  {'Yazılıyor' if bekleyen and s is bekleyen[0] else s['durum']}")
+            self.liste.item(i).setToolTip(str(s["hedef"]))
+        self.ozet.setText(f"{len(bekleyen)} fotoğraf kaldı." if bekleyen else "Sırada iş yok." if self.satirlar else
+                          "Dışa aktardığın fotoğraflar burada sıralanır.")
+        self._dugmeler()
+
+    def _dugmeler(self):
+        secili, bekleyen = self._secili(), [s for s in self.satirlar if s["durum"] == "Bekliyor"]
+        self.b_iptal.setEnabled(any(s in bekleyen[1:] for s in secili))
+        self.b_goster.setEnabled(any(s["durum"] == "Tamam" for s in secili))
+        self.b_temizle.setEnabled(len(bekleyen) < len(self.satirlar))
+
+    def _iptal(self):
+        for s in self._secili():
+            if s["durum"] == "Bekliyor":
+                self.iptal(s)
+
+    def goster(self):
+        s = next((s for s in self._secili() if s["durum"] == "Tamam"), None)
+        if s:
+            klasorde_goster(s["hedef"])
+
+    def _temizle(self):
+        self.satirlar[:] = [s for s in self.satirlar if s["durum"] == "Bekliyor"]
+        self.yenile()
 
 
 class KolajPenceresi(QDialog):

@@ -28,7 +28,8 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla büyütme:** 2 ya da 4 kat, ayrıntıyı tamamlayarak
-- **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı
+- **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
+- **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
 
@@ -56,6 +57,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı
 - Şekiller: rengi ve kenarı sonradan değişir
+- **Şablonlar:** gönderi, hikâye, video kapağı; kendi tasarımını da şablon yaparsın
+- **[Eklentiler](docs/eklenti.md):** kendi süzgecini birkaç satır Python ile yaz
 - Katmanları koruyan proje dosyası (`.fdk`)
 
 ### Çizim
@@ -77,7 +80,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.5-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.5-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
+1. **[Tayf-1.6-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.6-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
@@ -110,6 +113,7 @@ python test_uygulama.py
 python test_arsiv.py
 python test_sayfa.py
 python test_zeka.py
+python test_sistem.py
 python test_katman.py
 ```
 
@@ -134,6 +138,7 @@ python exe_yap.py
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
+| `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
@@ -149,6 +154,8 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - RAW açma var, ama henüz gerçek RAW dosyalarıyla sınanmadı.
 - HDR, odak birleştirme, panorama ve gökyüzü maskesi yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
 - Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer.
+- Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
+- Video ve ses düzenlemez ([değerlendirme](docs/video-ses.md)).
 - PSD dosyalarını açmaz.
 
 ## Teşekkürler

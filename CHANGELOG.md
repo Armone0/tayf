@@ -4,6 +4,15 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [1.6] - 2026-12-22
+
+### Eklendi
+
+- **Şablonlar:** Katman Stüdyosu, Çizim ve Sayfa'da on hazır tasarım (gönderi, hikâye, logo, afiş, broşür, kartvizit...); kendi işini de şablon olarak saklarsın
+- **Eklentiler:** Katman Stüdyosu'nda kendi Python süzgecini çalıştırma. Her eklenti ilk seferinde ve değiştiğinde onay ister ([nasıl yazılır](docs/eklenti.md))
+- **Çalışma alanları:** Fotoğraf bölümünde renk, rötuş ve fotoğraf seçme düzenleri; kendi düzenini kaydetme
+- **Dışa aktarma kuyruğu** (Ctrl+Shift+E): sırayı görme, bekleyen fotoğrafı tek tek iptal etme
+
 ## [1.5] - 2026-12-22
 
 ### Eklendi
@@ -105,6 +114,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.6]: https://github.com/Armone0/tayf/releases/tag/v1.6
 [1.5]: https://github.com/Armone0/tayf/releases/tag/v1.5
 [1.4]: https://github.com/Armone0/tayf/releases/tag/v1.4
 [1.3]: https://github.com/Armone0/tayf/releases/tag/v1.3

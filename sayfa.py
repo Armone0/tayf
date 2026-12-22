@@ -466,8 +466,14 @@ class Sayfa(Studyo):
         return lambda yol: belge_yaz(yol, b)
 
     def _projeyi_ac(self, yol, ad, proje=None):
-        b = belge_oku(yol)
+        self._hazir_ac(belge_oku(yol), ad, proje)
+
+    def _hazir_ac(self, b, ad, proje=None):
         self.belge_ac(b["bilgi"]["w"], b["bilgi"]["h"], [k.kopya() for k in b["sayfalar"][0]], ad, None, proje, b)
+
+    def _kapak_resmi(self):
+        import sablon
+        return sablon.kucuk_resim(self.s.w, self.s.h, sayfa_katmanlari(self.ana, self.sayfalar[0], 1))
 
     def belge_ayarlari(self):
         d = BelgePenceresi(self, "Belge ayarları", self.bilgi)

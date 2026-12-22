@@ -360,6 +360,10 @@ def yenilik_fotograf(p):
          "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Büyütme ve netlik", "<b>Yapay zekâyla büyüt</b> fotoğrafının 2 ya da 4 katını yanına yeni dosya olarak yazar. Yakın çekimde farklı "
          "yerlere netlediğin kareleri <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+        ("Çalışma alanı", "Görünüm menüsündeki <b>Çalışma alanı</b>, işine göre yalnız gereken bölümleri açar: renk, rötuş ya da fotoğraf "
+         "seçme. Kendi düzenini de kaydedersin.", lambda: _menu_yeri(p, "Görünüm"), None, None),
+        ("Dışa aktarma kuyruğu", "Çok fotoğraf aktarırken <b>Ctrl+Shift+E</b> ile sırayı görür, bekleyenleri tek tek iptal edersin.",
+         lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Sırada stüdyo", "Bitir'e basınca bu fotoğraf Katman Stüdyosu'na geçer, tur orada sürer.",
          lambda: [p.bolum_dugmeleri[1]], None, None),
     ], bitince)
@@ -401,6 +405,10 @@ def yenilik_studyo(p, ana=None):
          "doldurur; birkaç saniye sürer.", lambda: _menu_yeri(p, "Seçim"), None, None),
         ("Hizalama kılavuzları", "Bir katmanı taşırken ortaya ya da başka katmanın kenarına yaklaşınca pembe çizgi çıkar ve oturur. "
          "<b>Ctrl</b> basılıyken oturmaz.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["tasi"]), s], lambda: p._arac("tasi"), None),
+        ("Şablonlar", "Dosya menüsündeki <b>Şablondan yeni</b> hazır tasarımla başlatır; Çizim ve Sayfa'da da var. Kendi işini "
+         "<b>Şablon olarak kaydet</b> ile saklarsın.", lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Eklentiler", "<b>Katman > Eklentiler</b> ile Python'da yazılmış süzgeç eklersin. Eklenti bir programdır: yalnız güvendiğin "
+         "kişininkini çalıştır.", lambda: _menu_yeri(p, "Katman"), None, None),
         ("İşin kaybolmaz", "Kaydetmediğin iş dakikada bir yedeklenir. Bilgisayar kapanırsa Tayf açılışta geri getirmeyi sorar.",
          lambda: [], None, None),
     ], bitince if ana else None)
