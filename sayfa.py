@@ -447,6 +447,7 @@ class Sayfa(DuzenStudyo):
         E(m, "Ana sayfayı düzenle", lambda: self.sayfaya_git(-1))
         E(m, "Sayfa numarası ekle", self.numara_ekle)
         m.addSeparator()
+        E(m, "Listeden üret...", self.listeden_uret)
         E(m, "Belge ayarları...", self.belge_ayarlari)
 
     # --- belge ---
@@ -578,6 +579,40 @@ class Sayfa(DuzenStudyo):
         b = self.bilgi
         self.katman_ekle(Metin("Sayfa numarası", b["w"] / 2, b["h"] - max(px(b, b["kenar"]) / 2, b["w"] / 40), yazi={
             "metin": NUMARA, "font": "Segoe UI", "boy": max(4, round(b["w"] / 50)), "renk": self.s.renk.name(), "kalin": False, "italik": False}))
+
+    def listeden_uret(self):
+        """Seçilen CSV'nin her satırı için sayfaları çoğaltır; sonuç yeni belgedir, şablon değişmez."""
+        import liste  # liste bu modülü kullanıyor
+        self._bitir()
+        self._yenile()
+        yol, _ = QFileDialog.getOpenFileName(self, "Listeyi seç", "", "Liste (*.csv *.txt *.tsv)")
+        if not yol:
+            return
+        belge = self._belge()
+        try:
+            sutunlar, satirlar = liste.oku(yol)
+            var, yok = liste.eslesme(belge, sutunlar)
+        except (OSError, ValueError) as h:
+            QMessageBox.warning(self, "Listeden üret", str(h))
+            return
+        adlar = ", ".join(f"{{{s}}}" for s in sutunlar)
+        if not var:
+            QMessageBox.information(self, "Listeden üret", f"Sayfada listeden doldurulacak yer yok.\n\nListendeki sütunlar: {adlar}\n\n"
+                                    "Değişecek yazının yerine sütunun adını süslü ayraçla yaz, sonra yeniden dene.")
+            return
+        soru = f"{len(satirlar)} satırdan {len(satirlar) * len(self.sayfalar)} sayfalık yeni bir belge açılacak.\n\nDoldurulacak: " + ", ".join(var)
+        if yok:
+            soru += "\nListede olmadığı için olduğu gibi kalacak: " + ", ".join(f"{{{a}}}" for a in yok)
+        if QMessageBox.question(self, "Listeden üret", soru, QMessageBox.Ok | QMessageBox.Cancel) != QMessageBox.Ok or not self.birakilabilir():
+            return
+
+        def ac():
+            self._hazir_ac(liste.uret(belge, satirlar), f"{self.ad} (liste)")
+            self.kayitli = -1  # henüz hiçbir dosyada yok: kapatırken sorulsun
+        if self._dene("Üretilemedi", ac):
+            self._yenile()
+            tasan = sum(self._sayfa_resmi(i)[1] for i in range(len(self.sayfalar)))
+            self.bildir(f"✓ {len(self.sayfalar)} sayfa hazır" + (f"; {tasan} sayfada metin kutusuna sığmıyor" if tasan else ". Dışa aktar ile PDF yap"))
 
     # --- geçmiş ---
 

@@ -634,6 +634,9 @@ def test_svg_ve_tiklama(d, cek):
     K.QFileDialog.getSaveFileName = staticmethod(lambda *a: (str(d / "çizim"), ""))
     try:
         c.e_svg.trigger()
+        K.QFileDialog.getSaveFileName = staticmethod(lambda *a: (str(d / "aktar"), "SVG, büyüyünce bozulmaz (*.svg)"))
+        c.disa_aktar()
+        assert (d / "aktar.svg").read_bytes() == (d / "çizim.svg").read_bytes()
     finally:
         K.QFileDialog.getSaveFileName = eski
     metin = (d / "çizim.svg").read_text("utf-8")
@@ -1305,7 +1308,7 @@ def test_bolumler(d, cek):
     c.e_gonder.trigger()
     bekle(lambda: w.studyo and len(w.studyo.s.katmanlar) == 2)
     st = w.studyo
-    assert "kalem" not in st.e_arac and "firca" in st.e_arac and st.maske_ekle_d.isVisible()
+    assert "kalem" not in st.e_arac and "firca" in st.e_arac and not st.maske_ekle_d.isVisible()  # gelen şekle maske eklenmez
 
     def renk(x, y):
         return K.birlestir(st.s.katmanlar, st.s.w, st.s.h).pixelColor(x, y).getRgb()[:3]
@@ -1350,7 +1353,7 @@ def test_dar_pencere(cek):
             assert w.width() == g and w.ust_ana.isVisible(), (ad, g)
             if g == 800:
                 cek(w, f"28_dar_{ad}")
-                assert w.ust_cubuk.toolButtonStyle() == Qt.ToolButtonIconOnly
+                assert w.ust_cubuk.toolButtonStyle() == Qt.ToolButtonIconOnly or w._cubuk_genis <= 800
         w.resize(1300, 700)
         QTest.qWait(50)
         assert w.ust_cubuk.toolButtonStyle() == Qt.ToolButtonTextBesideIcon or w.width() < 1110, (ad, w.width())

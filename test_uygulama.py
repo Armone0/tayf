@@ -5,6 +5,7 @@
 Çalıştır: python test_uygulama.py [ekran görüntüsü klasörü]
 """
 import copy
+import json
 import sys
 import tempfile
 import time
@@ -280,6 +281,49 @@ def main(cikti):
         w.hazir_liste.itemClicked.emit(w.hazir_liste.item(0))
         assert w.p["doygunluk"] == 0 and w.p["kirp"]["kutu"][0] == 0.1
         w._kirp_sifirla()
+
+        # kendi hazır ayarı: kaydet, gücünü ayarla, güncelle, adını değiştir, sil
+        def tikla(ad):
+            w.hazir_liste.setCurrentItem(w.hazir_liste.findItems(ad, Qt.MatchExactly)[0])
+            w.hazir_liste.itemClicked.emit(w.hazir_liste.currentItem())
+            w.hazir_duzen.menu().aboutToShow.emit()
+            return [e for e in w.hazir_duzen.menu().actions() if e.isEnabled()]
+
+        def diskte():
+            return json.loads((uygulama.VERI / "hazir.json").read_text(encoding="utf-8"))
+        sor, soru, ilk = uygulama.QInputDialog.getText, QMessageBox.question, list(w.hazirlar)
+        assert not w.hazir_guc.isVisible()
+        w._ayarla({**islem.varsayilan(), "kontrast": 40.0, "rb_golge_t": 200.0, "rb_golge_d": 50.0, "egri": {**islem.varsayilan()["egri"], "rgb": [[0.0, 0.2], [1.0, 1.0]]}})
+        uygulama.QInputDialog.getText = lambda *x, **k: ("Benim", True)
+        w._hazir_kaydet()
+        assert diskte()["Benim"]["kontrast"] == 40
+        bekle(lambda: w.hazir_liste.findItems("Benim", Qt.MatchExactly))
+        assert len([e for e in tikla("Siyah beyaz") if e.text()]) == 2  # Tayf'ın kendi ayarı düzenlenmez
+        assert len([e for e in tikla("Benim") if e.text()]) == 5 and w.hazir_guc.isVisible() and w.p["kontrast"] == 40
+        w.hazir_guc.cubuk.setValue(50)
+        assert (w.p["kontrast"], w.p["rb_golge_t"], w.p["rb_golge_d"], w.p["egri"]["rgb"][0][1]) == (20, 200, 25, 0.1)
+        cek("23b_guc")
+        w.hazir_guc.cubuk.setValue(100)
+        assert w.p["kontrast"] == 40 and diskte()["Benim"]["kontrast"] == 40
+        w._durdu()
+        w.kaydiricilar["kontrast"].cubuk.setValue(10)
+        w._durdu()
+        assert not w.hazir_guc.isVisible(), "elle değişince güç çubuğu gizlenir"
+        w._hazir_guncelle("Benim")
+        assert diskte()["Benim"]["kontrast"] == 10
+        w._hazir_adlandir("Benim")  # aynı ad: değişmez
+        QMessageBox.information = lambda *x: None
+        uygulama.QInputDialog.getText = lambda *x, **k: ("Sinematik", True)
+        w._hazir_adlandir("Benim")
+        assert "Benim" in w.hazirlar and "Sinematik" not in w.hazirlar
+        uygulama.QInputDialog.getText = lambda *x, **k: ("Yeni ad", True)
+        w._hazir_adlandir("Benim")
+        assert list(diskte()) == [*ilk, "Yeni ad"]
+        QMessageBox.question = lambda *x: QMessageBox.Yes
+        w._hazir_sil("Yeni ad")
+        assert list(diskte()) == ilk
+        uygulama.QInputDialog.getText, QMessageBox.question = sor, soru
+        w.sifirla()
         w.hazir_bolum.baslik.setChecked(False)
 
         # renk maskesi: renge tıkla, aralığı ayarla

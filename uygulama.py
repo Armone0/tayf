@@ -16,7 +16,7 @@ from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqt
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
-    QFileDialog, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
+    QFileDialog, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
     QPushButton, QScrollArea, QSizePolicy, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import arkaplan
@@ -265,8 +265,7 @@ class Pencere(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, 0, self.bolume_git)
-        for e in (ac, klasor, None, self.e_geri, self.e_ileri,
-                  "bosluk", sigdir, self.e_patlama, self.e_once, self.e_bolme, self.buyut_menu.menuAction(), onizle, None, aktar):
+        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_once, onizle, None, aktar):  # gerisi menülerde
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -275,17 +274,16 @@ class Pencere(AnaPencere):
                 t.addAction(e)
             else:
                 t.addSeparator()
-        self.buyut_menu.menuAction().setIconText("Kalite")
-        for e in (sigdir, self.e_patlama):  # yalnız simge: çubuk 1300 piksele sığsın
+        for e in (self.e_geri, self.e_ileri):  # yalnız simge
             e.setPriority(QAction.LowPriority)
-        t.widgetForAction(self.buyut_menu.menuAction()).setPopupMode(QToolButton.InstantPopup)
         self.ray = QToolBar("Araçlar", objectName="ray")
         self.ray.setMovable(False)
         self.ray.setIconSize(QSize(20, 20))
         self.ray.setContextMenuPolicy(Qt.PreventContextMenu)
         self.addToolBar(Qt.LeftToolBarArea, self.ray)
-        for e in (*self.e_arac.values(), None, sol, sag):
-            self.ray.addAction(e) if e else self.ray.addSeparator()
+        for k, e in self.e_arac.items():
+            if k != "beyaz":  # düğmesi Renk bölümünde
+                self.ray.addAction(e)
         for e, ad in ((ac, "ac"), (klasor, "klasor"), (self.e_geri, "geri"), (self.e_ileri, "ileri"), (sol, "sola"),
                       (sag, "saga"), (sigdir, "sigdir"), (self.e_once, "oncesi"), (self.e_bolme, "karsilastir"),
                       (self.e_patlama, "uyari"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
@@ -294,14 +292,12 @@ class Pencere(AnaPencere):
         aktar.setIcon(tema.simge("aktar", tema.VURGU_YAZI))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
-        for e, ad in ((ac, "Aç"), (klasor, "Klasör"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"),
-                      (sigdir, "Sığdır"), (self.e_once, "Öncesi"), (self.e_bolme, "Yan yana"),
-                      (self.e_patlama, "Patlama"), (onizle, "Önizle"),
-                      (aktar, "Dışa aktar")):
+        for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_once, "Öncesi"), (onizle, "Önizle"), (aktar, "Dışa aktar")):
             e.setIconText(ad)
         for e in t.actions() + self.ray.actions():
             if e.shortcut():
                 e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
+        self.e_once.setToolTip(self.e_once.toolTip() + "\nYan yana görmek için K")
 
     def _bos_kur(self):
         """Fotoğraf yokken tuvalde duran karşılama alanı."""
@@ -424,10 +420,23 @@ class Pencere(AnaPencere):
         self.hazir_liste.setStyleSheet("QListWidget { font-size: 11px } QListWidget::item { padding: 2px 0 }")
         self.hazir_liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.hazir_liste.itemClicked.connect(lambda i: self._hazir_uygula(i.data(Qt.UserRole)))
-        b = QPushButton("Şu anki ayarları kaydet...")
+        self.hazir_liste.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.hazir_liste.customContextMenuRequested.connect(self._hazir_sag_tik)
+        self.hazir_guc, self.hazir_son = Kaydirici("Gücü", 0, 100, 1, 100, arac=True), None
+        self.hazir_guc.degisti.connect(lambda v: self._hazir_uygula(self.hazir_son, v))
+        b, self.hazir_duzen = QPushButton("Kaydet..."), QPushButton("Düzenle")
+        b.setToolTip("Bu fotoğraftaki ayarları kendi hazır ayarın yapar")
         b.clicked.connect(self._hazir_kaydet)
+        m = QMenu(self)
+        m.aboutToShow.connect(lambda: self._hazir_duzen_doldur(m))
+        self.hazir_duzen.setMenu(m)
         d.addWidget(self.hazir_liste)
-        d.addWidget(b)
+        d.addWidget(self.hazir_guc)
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        s.addWidget(b)
+        s.addWidget(self.hazir_duzen)
+        d.addLayout(s)
         d.baslik.toggled.connect(lambda _: self._hazir_ciz())
 
         # --- kırpma ---
@@ -445,6 +454,13 @@ class Pencere(AnaPencere):
         bitti, sifir = QPushButton("Bitti"), QPushButton("Kırpmayı sıfırla")
         bitti.clicked.connect(lambda: self._arac("el"))
         sifir.clicked.connect(self._kirp_sifirla)
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        for ad, ipucu, yon in (("sola", "Sola döndür", -1), ("saga", "Sağa döndür", 1)):
+            b = QPushButton(tema.simge(ad), ipucu)
+            b.clicked.connect(lambda _, yon=yon: self._geometri(islem.dondur, yon))
+            s.addWidget(b)
+        d.addLayout(s)
         d.addWidget(self.oran)
         for o in (self.aci, *self.perspektif.values()):
             d.addWidget(o)
@@ -562,7 +578,7 @@ class Pencere(AnaPencere):
         for i, (_, ad) in enumerate(islem.BOLGELER):
             d.addWidget(QLabel(ad, objectName="grup"))
             self._ayar_ekle(d, islem.RENKLENDIRME[2 * i:2 * i + 2])
-        self._ayar_ekle(self._bolum("Detay ve efekt", oynadi(islem.DETAY)), islem.DETAY)
+        self._ayar_ekle(self._bolum("Detay ve efekt", oynadi(islem.DETAY), False), islem.DETAY)
         self.objektif_bolum = self._bolum("Objektif düzeltme", oynadi(islem.OBJEKTIF), False)
         self._ayar_ekle(self.objektif_bolum, islem.OBJEKTIF)
         d = self.lut_bolum = self._bolum("LUT (hazır renk tablosu)", lambda p: bool(p["lut"]), False)
@@ -918,6 +934,7 @@ class Pencere(AnaPencere):
             e.setEnabled(bool(self.foto))
         self.panel_ic.setEnabled(bool(self.foto))
         self.bos.setVisible(not self.foto)
+        self._hazir_guc_goster()
         for baslik, islev in self.bolumler:
             baslik.isaretle(islev(self.p))
         if self.foto:
@@ -1123,8 +1140,39 @@ class Pencere(AnaPencere):
             self.hazir_liste.addItem(i)
         self.hazir_liste.setFixedHeight(min(3, -(-len(sonuc) // 3)) * 88 + 8)
 
-    def _hazir_uygula(self, d):
-        self._ayarla({**copy.deepcopy(d), **{k: self.p[k] for k in islem.YEREL}})
+    def _hazir_uygula(self, d, guc=100):
+        self.hazir_son = d
+        self.hazir_guc.yaz(guc)
+        self._ayarla({**islem.hafiflet(d, guc / 100), **{k: self.p[k] for k in islem.YEREL}})
+
+    def _hazir_guc_goster(self):
+        """Güç çubuğu yalnız fotoğrafta o hazır ayar durdukça görünür: elle yapılan değişikliği ezmesin."""
+        d = self.hazir_son
+        var = bool(self.foto and d) and any(d[k] != v for k, v in islem.varsayilan().items() if k not in islem.YEREL)
+        if var:
+            p = islem.hafiflet(d, self.hazir_guc.deger() / 100)
+            var = all(self.p[k] == v for k, v in p.items() if k not in islem.YEREL)
+        self.hazir_guc.setVisible(var)
+
+    def _hazir_sag_tik(self, yer):
+        i = self.hazir_liste.itemAt(yer)
+        if i:
+            self.hazir_liste.setCurrentItem(i)
+            self.hazir_duzen.menu().popup(self.hazir_liste.viewport().mapToGlobal(yer))
+
+    def _hazir_duzen_doldur(self, m):
+        m.clear()
+        i = self.hazir_liste.currentItem()
+        ad = i.text() if i else None
+        if ad in self.hazirlar:
+            m.addAction(f'"{ad}": bu fotoğraftaki ayarlarla güncelle', lambda: self._hazir_guncelle(ad))
+            m.addAction("Adını değiştir...", lambda: self._hazir_adlandir(ad))
+            m.addAction("Sil", lambda: self._hazir_sil(ad))
+        else:
+            m.addAction("Düzenlemek için kendi kaydettiğin bir ayara tıkla").setEnabled(False)
+        m.addSeparator()
+        m.addAction("Paylaşmak için dosyaya kaydet...", self.tarif_kaydet)
+        m.addAction("Dosyadan ekle...", self.tarif_ac)
 
     def lut_sec(self):
         yol, _ = QFileDialog.getOpenFileName(self, "LUT seç", self.ayar.value("lut_klasor", ""), "LUT (*.cube)")
@@ -1194,32 +1242,58 @@ class Pencere(AnaPencere):
             n = 2
             while ad in self.hazirlar or ad in HAZIR:
                 ad, n = f"{kok} ({n})", n + 1
-            dosya.json_yaz(VERI / "hazir.json", {**self.hazirlar, ad: p})
+            if not self._hazir_yaz({**self.hazirlar, ad: p}):
+                return
         except (OSError, ValueError, RecursionError) as e:
             QMessageBox.warning(self, "Tarif eklenemedi", str(e))
             return
-        self.hazirlar[ad] = p
-        self._hazir_ciz()
         if self.foto:
             self._hazir_uygula(p)
         self.bildir(f"✓ {ad} hazır ayarlara eklendi" + (" ve uygulandı" if self.foto else ""))
 
     def _hazir_kaydet(self):
-        ad, tamam = QInputDialog.getText(self, "Hazır ayar kaydet", "Ad:")
-        ad = ad.strip()
-        if not tamam or not ad:
+        ad = self._hazir_ad_sor("Hazır ayar kaydet")
+        if not ad:
             return
         if ad in self.hazirlar and QMessageBox.question(self, "Hazır ayar", f'"{ad}" zaten var. Değiştirilsin mi?') != QMessageBox.Yes:
             return
-        self.hazirlar[ad] = {**copy.deepcopy(self.p), **{k: islem.varsayilan()[k] for k in islem.YEREL}}
-        dosya.json_yaz(VERI / "hazir.json", self.hazirlar)
+        self._hazir_guncelle(ad)
+
+    def _hazir_ad_sor(self, baslik, eski=""):
+        ad, tamam = QInputDialog.getText(self, baslik, "Ad:", text=eski)
+        ad = ad.strip()[:40]
+        if tamam and ad in ("Ayarsız", *HAZIR):
+            QMessageBox.information(self, baslik, f'"{ad}" Tayf\'ın kendi ayarının adı. Başka bir ad seç.')
+            return ""
+        return ad if tamam else ""
+
+    def _hazir_yaz(self, yeni):
+        try:
+            dosya.json_yaz(VERI / "hazir.json", yeni)
+        except OSError as e:
+            QMessageBox.warning(self, "Hazır ayar kaydedilemedi", str(e))
+            return False
+        self.hazirlar = yeni
         self._hazir_ciz()
+        return True
+
+    def _hazir_guncelle(self, ad):
+        p = {**copy.deepcopy(self.p), **{k: islem.varsayilan()[k] for k in islem.YEREL}}
+        if self._hazir_yaz({**self.hazirlar, ad: p}):
+            self.bildir(f"✓ {ad} kaydedildi")
+
+    def _hazir_adlandir(self, ad):
+        yeni = self._hazir_ad_sor("Hazır ayarın adını değiştir", ad)
+        if not yeni or yeni == ad:
+            return
+        if yeni in self.hazirlar:
+            QMessageBox.information(self, "Hazır ayar", f'"{yeni}" zaten var. Başka bir ad seç.')
+            return
+        self._hazir_yaz({yeni if k == ad else k: v for k, v in self.hazirlar.items()})
 
     def _hazir_sil(self, ad):
         if QMessageBox.question(self, "Hazır ayar", f'"{ad}" silinsin mi?') == QMessageBox.Yes:
-            del self.hazirlar[ad]
-            dosya.json_yaz(VERI / "hazir.json", self.hazirlar)
-            self._hazir_ciz()
+            self._hazir_yaz({k: v for k, v in self.hazirlar.items() if k != ad})
 
     # ================= araçlar =================
 
@@ -2002,7 +2076,7 @@ def kontrol():
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     import canli
     import yapay
-    assert len(yapay.ARACLAR) == 17 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert len(yapay.ARACLAR) == 18 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

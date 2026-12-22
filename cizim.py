@@ -31,8 +31,10 @@ class Cizim(DuzenStudyo):
     def svg_kaydet(self):
         ilk = Path(self.proje).with_suffix(".svg") if self.proje else Path.home() / "cizim.svg"
         yol, _ = QFileDialog.getSaveFileName(self, "SVG olarak kaydet", str(ilk), "SVG (*.svg)")
-        if not yol:
-            return
+        if yol:
+            self.svg_yaz(yol)
+
+    def svg_yaz(self, yol):
         yol = yol if yol.lower().endswith(".svg") else yol + ".svg"
         self.s.kalem_birak()
         if self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, svg(self.s.katmanlar, self.s.w, self.s.h).encode())):

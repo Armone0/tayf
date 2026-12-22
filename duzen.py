@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QDialog, QDoubleSp
                              QWidget)
 
 import ikon
+import qr
 import tema
 from katman import BICIM, Katman, Sahne, Studyo, grup_sonu, proje_bayt, proje_oku, resim_oku, taban, vektor_katmani, yoldan
 from parcalar import VURGU
@@ -413,6 +414,7 @@ class DuzenStudyo(Studyo):
         self._ek_menu = ek  # eylemlerin sahibi
         ek.addSeparator()
         E(ek, "İkon ekle...", self.ikon_sec, "Ctrl+Shift+I")
+        E(ek, "QR kod...", self.qr_sec, "Ctrl+Shift+Q")
         E(ek, "Şekle fotoğraf koy...", self.sekle_foto, "Ctrl+Shift+F")
         ek.addSeparator()
         m.insertActions(ilk, ek.actions())
@@ -494,7 +496,8 @@ class DuzenStudyo(Studyo):
                 o.setEnabled(oynar and (a in "xy" or len(s) == 1))
         n = len(self.s.birimler())
         for ad, b in self.hiza_dugme.items():
-            b.setEnabled(n > 2 if ad.startswith("dagit") else n > 0)
+            b.setEnabled(n > 0)
+            b.setVisible(n > 2 or not ad.startswith("dagit"))
 
     def _oynayan(self):
         """Değiştirilebilir seçili katmanlar; hepsi kilitliyse uyarır."""
@@ -717,6 +720,25 @@ class DuzenStudyo(Studyo):
         self.katman_ekle(vektor_katmani(ad, yollar, self.s.renk.name(), None, max(1, boy / 40)))
         self._arac("tasi")
 
+    def qr_sec(self):
+        """Seçili katman QR kodsa içeriğini değiştirir, değilse yenisini ekler."""
+        self.s.kalem_birak()
+        k = self.s.katman()
+        eski = k.vektor.get("qr", "") if k and k.vektor and not k.kilit else ""
+        d = qr.QrPenceresi(self, eski)
+        if d.exec_() != QDialog.Accepted:
+            return
+        if eski:
+            self._bekleyeni_yaz()
+            qr.yaz(k, d.deger())
+            self.adim()
+        else:
+            self.qr_ekle(d.deger())
+
+    def qr_ekle(self, metin):
+        boy = min(self.s.w, self.s.h) / 4
+        self._ekle(qr.katmanlar(metin, (self.s.w - boy) / 2, (self.s.h - boy) / 2, boy))
+
     METIN = Katman  # yazı katmanının sınıfı
 
     # --- katman işlemlerinin çoklu hâli ---
@@ -730,6 +752,7 @@ class DuzenStudyo(Studyo):
             self.s.ek = []
             self._secim_goster()
         super()._arac(ad)
+        self.ikon_d.setVisible(ad == "sekil")  # her zaman Ekle menüsünde
 
     def cogalt(self):
         s = self.s.secililer()

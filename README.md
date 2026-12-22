@@ -33,7 +33,7 @@ Tayf'ın dört bölümü adını Türk mitolojisinden alır:
 - **Işık ve renk:** pozlama, kontrast, gölgeler, ton eğrisi, renk karışımı, renklendirme, sis giderme, gren azaltma
 - **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske; gökyüzünü ve konuyu kendisi bulur
 - **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik, perspektif, fıçı ve renk saçılması düzeltme
-- **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
+- **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla kaliteyi artırma:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
@@ -87,6 +87,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Kendisi satır atlayan metin kutuları, kenar boşluğu, sütun ve taşma payı çizgileri
 - Tulpar'daki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
 - Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
+- **Listeden üret:** yazının yerine `{Ad}` koy, CSV listeni seç; yüzlerce kişinin sertifikası ya da kartviziti tek belgede hazır
+- **QR kod:** bağlantı, Wi-Fi ya da kişi kartı; vektördür, listeden üretirken herkesin kodu ayrı olabilir
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
 

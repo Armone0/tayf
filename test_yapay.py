@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     c.yaz(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
     assert c.iste("ping")["result"] == {}
     araclar = {t["name"]: t for t in c.iste("tools/list")["result"]["tools"]}
-    assert len(araclar) == 17 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
+    assert len(araclar) == 18 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
     c.yaz(b"bozuk {")
     assert c.oku()["error"]["code"] == -32700
     assert c.iste("yok")["error"]["code"] == -32601 and c.iste("tools/call", name="yok")["error"]["code"] == -32602
@@ -193,6 +193,18 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     assert all((resim[a] != resim[b]).any() for i, a in enumerate(fark) for b in fark[:i]), "her yazı tipi gerçekten kendi harfleriyle çizilir"
     assert "Yazı tipi yok: Playfair." in c.arac("belge_degistir", True, yol="font.tsf", islemler=[{**yaz, "font": "Playfair"}])[0]
     assert "Yazı tipi yok" in c.arac("belge_degistir", True, yol="font.tsf", islemler=[{"is": "degistir", "oge": 0, "font": "Yok"}])[0]
+    c.arac("belge_olustur", hedef="kart.tsf", en=1000, yuk=600, birim="px")
+    m, a = c.arac("belge_degistir", yol="kart.tsf", islemler=[{**yaz, "metin": "{Ad} {soyad}", "en": 600, "boy": 60},
+                                                              {"is": "qr_ekle", "metin": "https://ornek.com/{Ad}", "x": 700, "y": 250, "boy": 250}])
+    assert cv2.QRCodeDetector().detectAndDecode(a)[0] == "https://ornek.com/{Ad}" and ogeler(m)[2]["qr"].endswith("{Ad}")
+    m, a = c.arac("belge_listeden", yol="kart.tsf", hedef="kartlar.tsf", satirlar=[{"Ad": "Işıl", "Soyad": "Öz"}, {"Ad": "Can", "Soyad": "Uzun " * 20}])
+    assert "2 satırdan 2 sayfa" in m and "sığmıyor: 2" in m and ogeler(m)[0]["metin"] == "Işıl Öz"
+    assert cv2.QRCodeDetector().detectAndDecode(a)[0] == "https://ornek.com/Işıl"
+    (is_ / "l.csv").write_bytes("Ad;Soyad\nŞule;Ay\n".encode("cp1254"))
+    assert "Şule Ay" in c.arac("belge_listeden", yol="kart.tsf", hedef="k2.tsf", liste_yolu="l.csv")[0]
+    assert "{Adı}" in c.arac("belge_listeden", True, yol="kart.tsf", hedef="k3.tsf", satirlar=[{"Adı": "x"}])[0]
+    assert "kart (2).tsf" in c.arac("belge_listeden", yol="kart.tsf", hedef="kart.tsf", satirlar=[{"Ad": "x"}])[0]
+    c.arac("belge_listeden", True, yol="kart.tsf", hedef="k3.tsf", liste_yolu=str(dis / "gizli.csv"))
     ilk = Path(belge).read_bytes()
     for kotu in ([{"is": "sil", "oge": 0}, {"is": "sil", "oge": 0}], [{"is": "sekle_foto", "oge": 1, "yol": str(dis / "gizli.jpg")}],
                  [{"is": "degistir", "oge": 0, "metin": "x"}], [{"is": "degistir", "oge": 0, "renk": "mavimsi"}], [{"is": "uç"}], [{"is": "sil"}]):

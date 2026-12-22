@@ -22,9 +22,9 @@ from PyQt5.QtCore import QBuffer, QEvent, QPointF, QRect, QRectF, QSize, Qt, QTi
 from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QLinearGradient, QPainter,
                          QPainterPath, QPainterPathStroker, QPen, QPixmap, QPolygonF, QRadialGradient, QTransform)
 from PyQt5.QtWidgets import (
-    QAbstractSpinBox, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
+    QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
     QFontComboBox, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox,
-    QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QVBoxLayout, QWidget)
+    QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import arkaplan
 import dosya
@@ -54,6 +54,7 @@ ARACLAR = [("tasi", "Taşı", "V"), ("dikdortgen", "Dikdörtgen seçim", "M"), (
            ("firca", "Fırça", "B"), ("silgi", "Silgi", "E"), ("leke", "Leke silme", "J"),
            ("klon", "Klon damga", "S"), ("sivi", "Sıvılaştır", "Y"), ("yazi", "Yazı", "T"), ("sekil", "Şekil", "U"),
            ("kalem", "Kalem", "P"), ("damlalik", "Damlalık", "I")]
+ARAC_GRUBU = (("dikdortgen", "elips", "kement", "degnek", "hizli"), ("leke", "klon", "sivi"))  # soldaki şeritte tek düğme
 CIZIM_ARACLARI = ("tasi", "kalem", "sekil", "yazi", "damlalik")
 IPUCU = {
     "tasi": "Sürükle: taşı (Ctrl: kılavuza yapışmaz) · Köşe: boyutlandır · Üstteki yuvarlak: döndür (Shift: 15° adım)",
@@ -789,7 +790,8 @@ def _vektor_oku(v):
     g = v.get("gecis")
     return {"yollar": yollar, "dolgu": renk(v["dolgu"]), "cizgi": renk(v["cizgi"]),
             "kalinlik": min(max(sayi(v["kalinlik"]), 0.01), 5000), "w": sayi(v["w"]), "h": sayi(v["h"]),
-            **({"gecis": {"renk": renk(str(g["renk"])), "aci": sayi(g["aci"]) % 360, "daire": bool(g["daire"])}} if g else {})}
+            **({"gecis": {"renk": renk(str(g["renk"])), "aci": sayi(g["aci"]) % 360, "daire": bool(g["daire"])}} if g else {}),
+            **({"qr": str(v["qr"])[:2000]} if v.get("qr") else {})}
 
 
 def proje_oku(yol, sinif=Katman):
@@ -1769,7 +1771,8 @@ class Studyo(AnaPencere):
         kap = QWidget()
         d = QVBoxLayout(kap)
         d.setContentsMargins(12, 10, 12, 10)
-        d.addWidget(QLabel("Araç ayarları", objectName="altbaslik"))
+        self.arac_baslik = QLabel("Araç ayarları", objectName="altbaslik")
+        d.addWidget(self.arac_baslik)
         self.boy = Kaydirici("Boyut", 2, 600, 1, 60, arac=True)
         self.boy.degisti.connect(lambda v: self._firca(boy=v))
         self.yumusak = Kaydirici("Yumuşaklık", 0, 100, 1, 50, arac=True)
@@ -1976,13 +1979,23 @@ class Studyo(AnaPencere):
         self.arac_cubugu.setIconSize(QSize(20, 20))
         self.arac_cubugu.setContextMenuPolicy(Qt.PreventContextMenu)
         self.addToolBar(Qt.LeftToolBarArea, self.arac_cubugu)
-        self.e_arac = {}
+        self.e_arac, self.arac_grubu = {}, {}
         for k, ad, tus in (x for x in ARACLAR if (x[0] in CIZIM_ARACLARI if self.CIZIM else x[0] != "kalem")):
             e = E(m, ad, lambda _, k=k: self._arac(k), tus, True, grup=g)
             e.setToolTip(f"{ad} ({tus})\n{IPUCU[k]}")
             e.setIcon(tema.simge(k))
-            self.arac_cubugu.addAction(e)
             self.e_arac[k] = e
+            uye = next((u for u in ARAC_GRUBU if k in u), None)
+            if not uye:
+                self.arac_cubugu.addAction(e)
+                continue
+            if uye[0] not in self.arac_grubu:
+                b = QToolButton(popupMode=QToolButton.InstantPopup)
+                b.setMenu(QMenu(b))
+                b.setDefaultAction(e)
+                self.arac_cubugu.addWidget(b)
+                self.arac_grubu.update(dict.fromkeys(uye, b))
+            self.arac_grubu[k].menu().addAction(e)
         m.addSeparator()
         if not self.CIZIM:
             E(m, "Fırçayı büyüt", lambda: self._firca(boy=min(600, self.s.boy * 1.2 + 1)), "+")
@@ -2000,10 +2013,9 @@ class Studyo(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, self.BOLUM, self.bolume_git.emit)
-        ek = [(self.e_gonder, "Ülgen'e gönder", "katmanlar"), (self.e_svg, "SVG", "kaydet")] if self.BOLUM == 2 else []
         for x in ((ac, "Aç", "ac"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
-                  (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk", *ek,
-                  (sigdir, "Sığdır", "sigdir"), (onizle, "Önizle", "goz"), (aktar, "Dışa aktar", "aktar")):
+                  (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk",
+                  (onizle, "Önizle", "goz"), (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -2016,6 +2028,8 @@ class Studyo(AnaPencere):
                 e.setIconText(ad)
                 e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
+        for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge
+            e.setPriority(QAction.LowPriority)
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
 
@@ -2324,12 +2338,17 @@ class Studyo(AnaPencere):
     def disa_aktar(self):
         ilk = Path(self.kaynak or Path.home() / "resim")
         tur = ["JPEG (*.jpg)", "PNG, saydamlık korunur (*.png)"]
+        if self.BOLUM == 2:
+            tur.insert(0, "SVG, büyüyünce bozulmaz (*.svg)")
         saydam = self.CIZIM or any(k.maske for k in self.s.katmanlar)  # maskeli resim JPEG'de beyaz zemine düşer
         yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(ilk.with_name(ilk.stem + "_katmanli" + (".png" if saydam else ".jpg"))),
                                                    ";;".join(tur[::-1] if saydam else tur))
         if not yol:
             return
-        if Path(yol).suffix.lower() not in (".jpg", ".jpeg", ".png"):
+        uzanti = Path(yol).suffix.lower()
+        if self.BOLUM == 2 and (uzanti == ".svg" or "svg" in secilen and uzanti not in (".jpg", ".jpeg", ".png")):
+            return self.svg_yaz(yol)
+        if uzanti not in (".jpg", ".jpeg", ".png"):
             yol += ".png" if "png" in secilen else ".jpg"
         if self._dene("Dışa aktarılamadı", lambda: self.resim_yaz(yol)):
             self.statusBar().showMessage(f"Kaydedildi: {yol}", 8000)
@@ -2466,9 +2485,8 @@ class Studyo(AnaPencere):
                 self.gecis_aci.yaz(g["aci"])
             self.vektor_kalin.yaz(v["kalinlik"])
         maske = bool(k and k.maske)
-        self.maske_ekle_d.setVisible(not maske)
-        self.maske_ekle_d.setEnabled(bool(k and (k.im or k.ayar)))
-        self.arka_sil_d.setEnabled(bool(k and k.im))
+        self.maske_ekle_d.setVisible(bool(k and (k.im or k.ayar) and not maske))
+        self.arka_sil_d.setVisible(bool(k and k.im) and not self.CIZIM)
         self.maske_boya.setVisible(maske)
         self.maske_boya.setChecked(maske and self.s.maskede == self.s.aktif)
         self.maske_sil_d.setVisible(maske)
@@ -2513,16 +2531,21 @@ class Studyo(AnaPencere):
         self.s.arac = ad
         self.e_arac[ad].setChecked(True)
         self.s.setCursor({"tasi": Qt.SizeAllCursor, "yazi": Qt.IBeamCursor}.get(ad, Qt.CrossCursor))
-        self.boy.setEnabled(ad in ("firca", "silgi", "leke", "klon", "sivi", "hizli"))
-        self.yumusak.setEnabled(ad in ("firca", "silgi", "klon"))
+        if ad in self.arac_grubu:
+            self.arac_grubu[ad].setDefaultAction(self.e_arac[ad])
+        self.arac_baslik.setVisible(ad != "tasi")
+        self.renk.setVisible(ad not in ("tasi", "silgi", "leke", "klon", "sivi"))
+        self.boy.setVisible(ad in ("firca", "silgi", "leke", "klon", "sivi", "hizli"))
+        self.yumusak.setVisible(ad in ("firca", "silgi", "klon"))
         self.tolerans.setVisible(ad == "degnek")
         self.bitisik.setVisible(ad == "degnek")
         for o in (self.sekil_tur, self.kalinlik, self.dolu):
             o.setVisible(ad == "sekil")
-        for o in (self.boy, self.yumusak):
-            o.setVisible(ad != "sekil" and not self.CIZIM)
         self.statusBar().showMessage(IPUCU[ad])
         self.s.update()
+
+    def arac_dugmesi(self, ad):
+        return self.arac_grubu.get(ad) or self.arac_cubugu.widgetForAction(self.e_arac[ad])
 
     def _firca(self, **d):
         for k, v in d.items():

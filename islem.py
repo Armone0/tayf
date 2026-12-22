@@ -85,6 +85,17 @@ def varsayilan():
     return p
 
 
+def hafiflet(p, g):
+    """Hazır ayarı g oranında (0..1) uygular; renk açısı aynı kalır, yoksa renk değişirdi."""
+    y = copy.deepcopy(p)
+    if g < 1:
+        for k, *_ in KAYDIRICILAR:
+            if not (k.startswith("rb_") and k.endswith("_t")):
+                y[k] = p[k] * g
+        y["egri"] = {k: [[a, a + (b - a) * g] for a, b in e] for k, e in p["egri"].items()}
+    return y
+
+
 def yeni_maske(tur, merkez=(0.5, 0.35)):
     """Konumlar kaynak fotoğrafın uzun kenarına bölünmüş koordinatlardır."""
     x, y = merkez

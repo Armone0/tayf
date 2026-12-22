@@ -262,6 +262,89 @@ def test_metin(cek):
     kapat(p)
 
 
+def test_liste(d, cek):
+    """Listeden üretim: her satır kendi sayfası, kendi QR kodu; şablon değişmez. Kötü listeler anlaşılır hata verir."""
+    import liste
+    import qr
+
+    def kod(katmanlar, w, h):
+        return cv2.QRCodeDetector().detectAndDecode(K.dizi(K.birlestir(katmanlar, w, h))[:, :w, :3].copy())[0]
+    csv = d / "liste.csv"
+    for ham, beklenen in (("Ad;Soyad\r\nIşıl;Öz\r\n;\r\nCan;\"A;B\"\r\n".encode("utf-8-sig"), ["Öz", "A;B"]), ("Ad;Soyad\nIşıl;Öz\n".encode("cp1254"), ["Öz"]),
+                          ("Ad\tSoyad\nIşıl\tÖz\n".encode("utf-16"), ["Öz"]), ("Ad,Soyad,\nIşıl,Öz,x\nCan\n".encode(), ["Öz", ""])):
+        csv.write_bytes(ham)
+        s, r = liste.oku(csv)
+        assert s == ["Ad", "Soyad"] and [x["soyad"] for x in r] == beklenen, ham
+    for ham in (b"", b"Ad\n", b"PK\x03\x04", b"Ad;ad\n1;2\n"):
+        csv.write_bytes(ham)
+        try:
+            liste.oku(csv)
+            raise AssertionError(ham)
+        except ValueError:
+            pass
+    p = pencere(KUCUK)
+    s = p.s
+    kutular = QMessageBox.question, QMessageBox.information, QMessageBox.warning, S.QFileDialog.getOpenFileName, p.birakilabilir
+    soylenen = []
+    QMessageBox.question = lambda *a: soylenen.append(a[2]) or QMessageBox.Ok
+    QMessageBox.information = QMessageBox.warning = lambda *a: soylenen.append(a[2])
+    S.QFileDialog.getOpenFileName = lambda *a: (str(csv), "")
+    p.birakilabilir = lambda: True
+    try:
+        csv.write_bytes("AD;Link;Boş\nIşıl;a1;\nCan;b2;\n".encode())
+        p.katman_ekle(kare(x=100, y=700))
+        p.listeden_uret()
+        assert "{AD}" in soylenen[-1] and len(p.sayfalar) == 1, "yer yoksa ne yazılacağı söylenir"
+        p.yazi_ekle(dict(YAZI, metin="Sayın { ad }, {yok}"), QPointF(100, 100))
+        p.yazi_ekle(dict(YAZI, metin="{Boş}"), QPointF(100, 200))
+        p.qr_ekle("https://ornek.com/{Link}")
+        assert [k.ad for k in s.katmanlar[-2:]] == ["QR zemini", "QR kod"] and s.katmanlar[-1].grup == s.katmanlar[-2].grup > 0
+        assert kod(s.katmanlar, 600, 800) == "https://ornek.com/{Link}"
+        p.sayfa_ekle()
+        sablon = p._belge()
+        p.listeden_uret()
+        assert "4 sayfalık" in soylenen[-1] and "{yok}" in soylenen[-1]
+        assert len(p.sayfalar) == 4 and p.sira != p.kayitli and not p.proje and not p.sayfalar[1]
+        for i, (ad, link) in enumerate((("Işıl", "a1"), ("Can", "b2"))):
+            L = p.sayfalar[2 * i]
+            assert L[1].yazi["metin"] == f"Sayın {ad}, {{yok}}" and not L[2].gorunur and kod(L, 600, 800) == f"https://ornek.com/{link}"
+        assert p.sayfalar[0][0] is not p.sayfalar[2][1] and sablon["sayfalar"][0][1].yazi["metin"] == "Sayın { ad }, {yok}"
+        S.belge_yaz(d / "l.tsf", p._belge())
+        assert S.belge_oku(d / "l.tsf")["sayfalar"][2][-1].vektor["qr"].endswith("b2")
+        cek(p, "43_liste")
+        # seçili kodun içeriği pencereden değişir, yeri kalır; tek geri alma adımıdır
+        p.sayfaya_git(0)
+        s.aktif, n = next(i for i, k in enumerate(s.katmanlar) if k.ad == "QR kod"), len(s.katmanlar)
+        yer, eski = (s.katman().x, s.katman().y, s.katman().boyut()), qr.QrPenceresi.exec_
+        qr.QrPenceresi.exec_ = lambda x: (cek(x, "44_qr"), x.tur.setCurrentIndex(1), x.alanlar[1][0].setText("Ev;1"), x.alanlar[1][1].setText("abc"), x._bitir(), x.result())[-1]
+        try:
+            p.qr_sec()
+        finally:
+            qr.QrPenceresi.exec_ = eski
+        assert kod(s.katmanlar, 600, 800) == r"WIFI:T:WPA;S:Ev\;1;P:abc;;" and len(s.katmanlar) == n and (s.katman().x, s.katman().y, s.katman().boyut()) == yer
+        p.git(-1)
+        assert kod(s.katmanlar, 600, 800) == "https://ornek.com/a1"
+        p.sayfaya_git(-1)
+        p.yazi_ekle(dict(YAZI, metin="{AD}"), QPointF(100, 100))
+        p.listeden_uret()
+        assert "Ana sayfa" in soylenen[-1]
+    finally:
+        QMessageBox.question, QMessageBox.information, QMessageBox.warning, S.QFileDialog.getOpenFileName, p.birakilabilir = kutular
+    kapat(p)
+    for metin in ("", "x" * 801):
+        try:
+            qr.katmanlar(metin, 0, 0, 100)
+            raise AssertionError
+        except ValueError:
+            pass
+    b = {"bilgi": KUCUK, "ana": [], "sayfalar": [[]]}
+    try:
+        liste.uret(b, [{}] * 501)
+        raise AssertionError
+    except ValueError:
+        pass
+
+
 def test_kilavuz(cek):
     """Taşınan katman kenar boşluğuna, sütuna ve taşma çizgisine yapışır; Ctrl ile yapışmaz."""
     p = pencere(KUCUK)
@@ -534,7 +617,7 @@ if __name__ == "__main__":
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
         for ad, f in (("sayfalar", test_sayfalar), ("fare", lambda: test_fare(cek)), ("ana sayfa", lambda: test_ana_sayfa(cek)),
-                      ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("belge", lambda: test_belge(Path(d))),
+                      ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
                       ("aktar", lambda: test_aktar(Path(d), cek)), ("pencere", test_pencere), ("bolum", lambda: test_bolum(cek)),
                       ("gorunus", lambda: test_gorunus(cek))):
             f()

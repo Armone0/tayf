@@ -7,6 +7,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **8 hazır yazı tipi:** Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat ve Pacifico; Türkçe harfleri tam.
+- **Hazır ayarların gücü** (Ayzıt): uyguladığın ayarı bir çubukla hafifletirsin. Kendi kaydettiklerini güncelleyip adını değiştirebilirsin; **Düzenle** düğmesinde ya da sağ tıkta.
+- **Daha sade ekran:** üst çubukta yalnız sık kullanılanlar kaldı, gerisi menülerde ve kısayollarda. Ülgen'in seçim ve rötuş araçları iki düğmede toplandı. İşe yaramadığı anda görünen ayarlar gizleniyor. Döndürme Kırpma bölümüne, SVG Dışa aktar penceresine taşındı.
+- **Listeden üret** (Ulukayın, Sayfa menüsü): yazıya ya da QR koda `{Ad}` gibi sütun adı koyup CSV seçersin; her satır için sayfa çıkar. Şablonun değişmez.
+- **QR kod** (Tulpar ve Ulukayın, Ctrl+Shift+Q): bağlantı, Wi-Fi ya da kişi kartı. Her kod eklenmeden önce okunarak denetlenir, içeriği sonradan değişir.
 - **Yazı tipi ekle:** yazı penceresindeki düğmeyle indirdiğin `.ttf` ya da `.otf` dosyasını Windows'a kurmadan kullanırsın.
 - Yapay zekâ bu yazı tiplerini tanır; bilgisayarda olmayan bir yazı tipi isterse sessizce başkasına dönmez, uyarı alır.
 

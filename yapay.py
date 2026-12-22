@@ -28,6 +28,8 @@ import dosya
 import efekt
 import ikon
 import islem
+import liste
+import qr
 import rehber
 import sablon
 import sayfa as belgeler
@@ -418,6 +420,8 @@ def belge_listesi(yol, b, no):
                 d["UYARI"] = "yazı kutusuna sığmıyor"
         elif k.vektor:
             d.update(renk=k.vektor["dolgu"] or k.vektor["cizgi"], cerceve_olur=cerceve_olur(k))
+            if k.vektor.get("qr"):
+                d["qr"] = k.vektor["qr"]
         elif k.ayar:
             d["ayar"] = {a: v for a, v in k.ayar.items() if a not in ("w", "h")}
         if k.stil:
@@ -583,6 +587,13 @@ def _ikon_ekle(b, L, ad, x, y, boy, renk="#222222"):
     L.append(sablon._ikon(ad, x + boy / 2, y + boy / 2, boy, renk_oku(renk)))
 
 
+def _qr_ekle(b, L, metin, x, y, boy, renk="#000000", zemin="#ffffff"):
+    try:
+        L += qr.katmanlar(metin, x, y, boy, renk_oku(renk), renk_oku(zemin), max((k.grup for k in L), default=0) + 1)
+    except ValueError as h:
+        raise Hata(str(h))
+
+
 def _foto(yol):
     """Tayf'ta ayarlanmış fotoğraf düzenlenmiş hâliyle gelir."""
     y = okunacak(yol, dosya.UZANTILAR)
@@ -731,6 +742,30 @@ def belge_sayfa(yol, islem, sayfa=1):
     return belge_yaniti(belge_kaydet(y, b), b, sayfa)
 
 
+def belge_listeden(yol, hedef, liste_yolu=None, satirlar=None):
+    b = belgeler.belge_oku(okunacak(yol, {".tsf"}))
+    if bool(liste_yolu) == bool(satirlar):
+        raise Hata("liste_yolu ya da satirlar'dan birini ver.")
+    try:
+        if liste_yolu:
+            sutunlar, S = liste.oku(okunacak(liste_yolu, {".csv", ".txt", ".tsv"}))
+        else:
+            sutunlar = list(dict.fromkeys(a for s in satirlar for a in s))
+            sutunlar, S = liste.tablo(sutunlar, [[str(s.get(a, "")) for a in sutunlar] for s in satirlar])
+        var, yok = liste.eslesme(b, sutunlar)
+        if not var:
+            raise Hata(f"Belgede listeden doldurulacak yer yok. Yazıya sütun adını ayraçla koy; sütunlar: {', '.join(f'{{{s}}}' for s in sutunlar)}")
+        yeni = liste.uret(b, S)
+    except ValueError as h:
+        raise Hata(str(h))
+    y = belge_kaydet(yazilacak(hedef, ".tsf"), yeni)
+    tasan = [i for i, s in enumerate(yeni["sayfalar"], 1) if any(k.yazi and k.gorunur and k.tasti() for k in s)]
+    r = belge_yaniti(y, yeni, 1)
+    r[0]["text"] += f"\n{len(S)} satırdan {len(yeni['sayfalar'])} sayfa." + (f" Listede olmayan alanlar: {', '.join(yok)}." if yok else "") + (
+        f" UYARI: yazı şu sayfalarda kutusuna sığmıyor: {', '.join(map(str, tasan[:30]))}" if tasan else "")
+    return r
+
+
 def belge_aktar(yol, hedef, sayfa=1, saydam=False):
     y, h_yol = okunacak(yol, {".tsf"}), yazilacak(hedef, ".pdf", ".png", ".jpg", ".jpeg")
     b = belgeler.belge_oku(y)
@@ -846,11 +881,13 @@ ISLEMLER = {
     "ayar_ekle": (_ayar_ekle, nesne(("tur", "ayar"), tur=metin("Ülgen: altındaki her şeyin rengini değiştiren katman. isik: parlaklik, kontrast; renk: ton, doygunluk, aciklik; gradyan: koyu, acik",
                                                               enum=["isik", "renk", "gradyan"]), ayar=KATMAN_AYAR,
                                     oge=sayi(0, 100000, "Verirsen yalnız bu katmanı etkiler", "integer"))),
+    "qr_ekle": (_qr_ekle, nesne(("metin", "x", "y", "boy"), metin=metin("Kodun içeriği: bağlantı, yazı, WIFI: ya da VCARD metni", maxLength=qr.EN_COK), x=YER, y=YER,
+                                boy=sayi(20, 30000, "Beyaz zeminiyle birlikte, piksel; baskıda en az 2 cm"), renk=metin("Koyu renk"), zemin=metin("Açık renk"))),
     "arka_plan_gizle": (_arka_plan_gizle, nesne(("oge",), oge=sayi(0, 100000, "Ülgen: konusu kalacak fotoğraf katmanı; piksel silinmez, maske eklenir", "integer"))),
     "sil": (_sil, nesne(("oge",), oge=OGE)),
     "sirala": (_sirala, nesne(("oge", "yer"), oge=OGE, yer=metin(enum=["on", "arka"]))),
 }
-EKLEYENLER = ("yazi_ekle", "sekil_ekle", "ikon_ekle", "foto_ekle", "yol_ekle")  # yeni öğeyi en üste koyanlar
+EKLEYENLER = ("yazi_ekle", "sekil_ekle", "ikon_ekle", "qr_ekle", "foto_ekle", "yol_ekle")  # yeni öğeyi en üste koyanlar
 for ad in EKLEYENLER:
     ISLEMLER[ad][1]["properties"].update(opaklik=sayi(0, 100, "Boşsa 100"), katman_adi=metin("Listede görünen ad", maxLength=30))
 for ad, (_, s) in ISLEMLER.items():
@@ -905,6 +942,10 @@ ARACLAR = {
                              islemler=ISLEM_LISTESI)),
     "belge_sayfa": (belge_sayfa, False, "Verilen sayfadan sonra boş sayfa ekler, sayfayı çoğaltır ya da siler.",
                     nesne(("yol", "islem"), yol=BELGE, sayfa=SAYFA, islem=metin(enum=["bos_ekle", "cogalt", "sil"]))),
+    "belge_listeden": (belge_listeden, False, "Şablon belgeden listenin her satırı için ayrı sayfa üretip yeni belgeye yazar (sertifika, kartvizit). Şablondaki yazıya ve QR koda "
+                       "{Ad} gibi sütun adı koy. Kişisel listeyi yanıtta tekrar etme.",
+                       nesne(("yol", "hedef"), yol=BELGE, hedef=metin("Yeni .tsf dosyası"), liste_yolu=metin("CSV dosyası; ilk satırı sütun adları"),
+                             satirlar={"type": "array", "minItems": 1, "maxItems": belgeler.EN_COK, "items": {"type": "object"}, "description": "Dosya yoksa: [{\"Ad\": \"Ayşe\"}, ...]"})),
     "belge_aktar": (belge_aktar, False, "Belgeyi PDF (bütün sayfalar) ya da resim (tek sayfa: .png, .jpg) olarak kaydeder.",
                     nesne(("yol", "hedef"), yol=BELGE, hedef=HEDEF, sayfa=SAYFA, saydam=dogru("PNG'de kâğıt saydam kalsın"))),
     "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı, Ülgen'i, Tulpar'ı ya da Ulukayın belgesinin açık sayfasını, ayarları veya öğeleriyle gösterir.",
@@ -949,7 +990,7 @@ def denetle(v, s, yer="girdi"):
             raise Hata(f"{yer}: {s.get('minItems', 0)} ile {s['maxItems']} arası öğe olmalı.")
         for i, x in enumerate(v):
             denetle(x, s["items"], f"{yer}[{i}]")
-    if s["type"] == "object":
+    if s["type"] == "object" and "properties" in s:  # tanımsızsa anahtarları kullanıcı belirler (liste satırı)
         if fazla := v.keys() - s["properties"].keys():
             raise Hata(f"{yer}: bilinmeyen alan {', '.join(sorted(fazla))}. Olabilenler: {', '.join(s['properties'])}")
         if eksik := [a for a in s["required"] if a not in v]:

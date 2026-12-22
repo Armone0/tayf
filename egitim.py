@@ -204,7 +204,7 @@ def ana_egitim(p):
         ("Tek tıkla görünüm", "<b>Hazır ayarlar</b> menüsünde siyah beyaz, sinematik gibi görünümler var. Kendi ayarını da "
          "oraya kaydedebilirsin.", lambda: [menu(p.hazir_menu), t], lambda: p.e_once.isChecked() and p.e_once.trigger(), None),
         ("Ülgen: katmanlar", "Yazı ekleme, seçim, klon damgası ve katmanlar ayrı bölümde. Bu düğme fotoğrafı düzenlenmiş hâliyle "
-         "oraya taşır, oradaki Fotoğraf düğmesi geri getirir. Logo ve şekil çizmek için yanında <b>Çizim</b> bölümü var.", lambda: [p.bolum_dugmeleri[1], t], None, None),
+         "oraya taşır, oradaki <b>Ayzıt</b> düğmesi geri getirir. Logo ve şekil çizmek için yanında <b>Tulpar</b> var.", lambda: [p.bolum_dugmeleri[1], t], None, None),
         ("Kaydet", "Bitince <b>Dışa aktar</b> ile yeni bir dosya oluştur. Ayarların zaten kendiliğinden saklanıyor. "
          "Bu eğitimi Yardım menüsünden yeniden açabilirsin.", lambda: [dugme(p.e_aktar), t], None, None),
     ])
@@ -215,7 +215,7 @@ def studyo_egitimi(p):
     baslangic = {"leke": p.leke_sayisi, "yazi": sum(bool(k.yazi) for k in s.katmanlar)}
 
     def dugme(k):
-        return p.arac_cubugu.widgetForAction(p.e_arac[k])
+        return p.arac_dugmesi(k)
 
     if not s.w:
         p.statusBar().showMessage("Eğitim için önce bir fotoğraf aç.", 6000)
@@ -223,7 +223,7 @@ def studyo_egitimi(p):
     Egitim(p, [
         ("Ülgen", "Katmanlar üst üste konmuş saydam kâğıtlar gibidir. Birini değiştirince diğerleri bozulmaz.",
          lambda: [], None, None),
-        ("Leke silme aracı", "Soldan <b>Leke silme</b> aracını seç (J).", lambda: [dugme("leke"), s], None,
+        ("Leke silme aracı", "Soldaki düğmeye bas, açılan listeden <b>Leke silme</b>'yi seç (J).", lambda: [dugme("leke"), s], None,
          lambda: s.arac == "leke"),
         ("Lekeyi kapat", "Fırçayı lekeden biraz büyük yap (+ ve - tuşları) ve lekenin üstünü boya. Bırakınca kaybolur.",
          lambda: [s, p.boy], None, lambda: p.leke_sayisi > baslangic["leke"]),
@@ -247,7 +247,7 @@ def cizim_egitimi(p):
     s = p.s
 
     def dugme(k):
-        return p.arac_cubugu.widgetForAction(p.e_arac[k])
+        return p.arac_dugmesi(k)
 
     def sekil():
         return [k for k in s.katmanlar if k.vektor]
@@ -277,7 +277,7 @@ def sayfa_egitimi(p):
         ("Ulukayın: sayfalar", "Burası broşür, dergi ve sunum gibi birkaç sayfalık belgeler için. Her sayfanın kendi katmanları olur.",
          lambda: [], None, None),
         ("Metin kutusu koy", "<b>Yazı</b> aracını seç (T), mavi çerçevenin içine tıkla ve metnini yaz. Kutu sütun genişliğinde "
-         "açılır, metin kendisi satır atlar.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["yazi"]), s],
+         "açılır, metin kendisi satır atlar.", lambda: [p.arac_dugmesi("yazi"), s],
          lambda: p._arac("yazi"), lambda: len(kutular()) > ilk),
         ("Kutuyu ayarla", "Köşesinden çekince yazı büyümez, kutu genişler. Hizalama ve satır aralığı sağda. Köşede <b>kırmızı +</b> "
          "görürsen metin kutuya sığmıyor demektir.", lambda: [p.kutu_panel, s], lambda: p._arac("tasi"), None),
@@ -363,7 +363,7 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
          "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
-        ("Kalite ve netlik", "<b>Kalite</b> düğmesi greni temizler ve ayrıntıyı tamamlar; aynı boyda ya da büyüterek. Sonucu yeni dosyaya yazar. Yakın çekimde farklı "
+        ("Kalite ve netlik", "Fotoğraf menüsündeki <b>Yapay zekâyla kaliteyi artır</b> greni temizler ve ayrıntıyı tamamlar; aynı boyda ya da büyüterek. Sonucu yeni dosyaya yazar. Yakın çekimde farklı "
          "yerlere netlediğin kareleri <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Önizle", "<b>Önizle</b> düğmesi ya da <b>F5</b>, elinde kalacak sonucu tam ekran gösterir. Dört bölümde de var. <b>Esc</b> ile çıkarsın.",
          lambda: _menu_yeri(p, "Görünüm"), None, None),
@@ -409,11 +409,11 @@ def yenilik_studyo(p, ana=None):
          "etkiler. Bir fotoğrafı yazının üstüne koyup kırparsan da yalnız harflerin içinde görünür.",
          lambda: [p.liste, s], None, lambda: any(k.kirp for k in s.katmanlar)),
         ("Sıvılaştır", "Listeden fotoğraf katmanını seç, <b>Sıvılaştır</b> aracını al (Y) ve sürükle: altındaki yer fareyle birlikte kayar.",
-         lambda: [p.arac_cubugu.widgetForAction(p.e_arac["sivi"]), s], None, lambda: s.arac == "sivi"),
+         lambda: [p.arac_dugmesi("sivi"), s], None, lambda: s.arac == "sivi"),
         ("Nesneyi kaldır", "Kement ile istemediğin şeyin çevresini çiz, <b>Shift+F5</b>'e bas. Yerini yapay zekâ çevresine göre "
          "doldurur; birkaç saniye sürer.", lambda: _menu_yeri(p, "Seçim"), None, None),
         ("Hizalama kılavuzları", "Bir katmanı taşırken ortaya ya da başka katmanın kenarına yaklaşınca pembe çizgi çıkar ve oturur. "
-         "<b>Ctrl</b> basılıyken oturmaz.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["tasi"]), s], lambda: p._arac("tasi"), None),
+         "<b>Ctrl</b> basılıyken oturmaz.", lambda: [p.arac_dugmesi("tasi"), s], lambda: p._arac("tasi"), None),
         ("Şablonlar", "Dosya menüsündeki <b>Şablondan yeni</b> hazır tasarımla başlatır; Tulpar ve Ulukayın'da da var. Kendi işini "
          "<b>Şablon olarak kaydet</b> ile saklarsın.", lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Eklentiler", "<b>Katman > Eklentiler</b> ile Python'da yazılmış süzgeç eklersin. Eklenti bir programdır: yalnız güvendiğin "
@@ -441,9 +441,9 @@ def yenilik_cizim(p):
     Egitim(p, [
         ("Tulpar", "Logo ve şekiller için ayrı bölüm. Çizdiklerin noktalardan oluşur, büyütünce bozulmaz.", lambda: [], None, None),
         ("Çizgiye nokta ekle", "Seçili şeklin <b>kenar çizgisine</b> tıkla: oraya yeni nokta gelir, basılı tutup sürüklersen şekil değişir. "
-         "Sağ tık noktayı siler.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["kalem"]), s], sekil_koy, lambda: nokta() > ilk[0]),
+         "Sağ tık noktayı siler.", lambda: [p.arac_dugmesi("kalem"), s], sekil_koy, lambda: nokta() > ilk[0]),
         ("Yazıyı kavisle", "<b>Yazı</b> aracını seç (T), sayfaya tıkla, metnini yaz ve <b>Kavis</b> değerini 40 yap.",
-         lambda: [p.arac_cubugu.widgetForAction(p.e_arac["yazi"]), s], lambda: p._arac("yazi"),
+         lambda: [p.arac_dugmesi("yazi"), s], lambda: p._arac("yazi"),
          lambda: any(k.yazi and k.yazi.get("kavis") for k in s.katmanlar)),
         ("İkon ekle", "<b>Katman</b> menüsünden <b>İkon ekle</b>'yi aç ve birini seç. İkon da şekildir: rengini ve noktalarını "
          "değiştirebilirsin. Sağdaki <b>Renk geçişi</b> dolguyu iki renkli yapar.", lambda: _menu_yeri(p, "Katman"), sekil_say,
