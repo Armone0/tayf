@@ -752,7 +752,7 @@ class DuzenStudyo(Studyo):
             self.s.ek = []
             self._secim_goster()
         super()._arac(ad)
-        self.ikon_d.setVisible(ad == "sekil")  # her zaman Ekle menüsünde
+        self.ikon_d.setVisible(ad == "sekil")  # her zaman Katman menüsünde
 
     def cogalt(self):
         s = self.s.secililer()

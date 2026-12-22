@@ -79,7 +79,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Tulpar ile Ulukayın arasında kopyala-yapıştır
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
 - SVG, PNG ve JPEG olarak kaydetme
-- Çizimi tek düğmeyle Ülgen'deki fotoğrafın üstüne gönderme
+- Çizimi Ctrl+L ile Ülgen'deki fotoğrafın üstüne gönderme
 
 ### Ulukayın: sayfalar
 

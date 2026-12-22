@@ -1309,6 +1309,9 @@ def test_bolumler(d, cek):
     bekle(lambda: w.studyo and len(w.studyo.s.katmanlar) == 2)
     st = w.studyo
     assert "kalem" not in st.e_arac and "firca" in st.e_arac and not st.maske_ekle_d.isVisible()  # gelen şekle maske eklenmez
+    st.liste.setCurrentRow(1)
+    assert st.s.katman().im and st.maske_ekle_d.isVisible() and st.arka_sil_d.isVisible()
+    st.liste.setCurrentRow(0)
 
     def renk(x, y):
         return K.birlestir(st.s.katmanlar, st.s.w, st.s.h).pixelColor(x, y).getRgb()[:3]

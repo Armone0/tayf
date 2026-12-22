@@ -11,6 +11,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QPointF, Qt
@@ -205,18 +206,21 @@ def main(d):
         islemler = [{"is": "yazi_ekle", "metin": "Uzunca bir başlık satırı", "x": 100, "y": 300, "en": 400, "yuk": 300, "boy": 80, "renk": "#ffcc00", "hiza": "orta"},
                     {"is": "sekil_ekle", "x": 50, "y": 650, "en": 200, "yuk": 100, "renk": "#ff0000", "gecis": "#0000ff"},
                     {"is": "yol_ekle", "d": "M 700 500 L 900 500 V 700 H 700 Z M 750 550 L 750 650 L 850 650 L 850 550 Z", "dolgu": "#00ff00", "katman_adi": "Halka", "opaklik": 100},
-                    {"is": "yol_ekle", "d": "M600,300 C650,200 750,200 800,300 Q 850 400 900,300", "cizgi": "#ffffff", "kalinlik": 8}]
+                    {"is": "yol_ekle", "d": "M600,300 C650,200 750,200 800,300 Q 850 400 900,300", "cizgi": "#ffffff", "kalinlik": 8},
+                    {"is": "qr_ekle", "metin": "https://ornek.com/ş", "x": 20, "y": 20, "boy": 200}]
         if bolum == "studyo":
             islemler += [{"is": "degistir", "oge": 1, "efekt": {"golge": {"guc": 90}}, "karisim": "Ekran (aç)"}, {"is": "degistir", "oge": 2, "ayar": {"parlaklik": -30}},
                          {"is": "ayar_ekle", "tur": "renk", "ayar": {"doygunluk": -100}, "oge": 0}]
         arac("pencere_degistir", surum=v, islemler=islemler)
         L = q.s.katmanlar
-        assert len(q.gecmis) == n + 1 and len(L) == taban_ + len(islemler) - 2 * (bolum == "studyo")
+        assert len(q.gecmis) == n + 1 and len(L) == taban_ + len(islemler) + 1 - 2 * (bolum == "studyo")
         y = next(k for k in L if k.yazi and "Uzunca" in k.yazi["metin"])
         r = canli.yapay.cerceve(y)
         assert type(y) is K.Katman and "\n" in y.yazi["metin"] and "en" not in y.yazi and r.x() >= 60 and r.right() <= 540 and abs(r.center().x() - 300) < 2 and abs(r.y() - 300) < 2
         assert "Halka" in [k.ad for k in L]
         im = K.birlestir(L, 1000, 800)
+        assert cv2.QRCodeDetector().detectAndDecode(K.dizi(im)[:240, :240, :3].copy())[0] == "https://ornek.com/ş"
+        assert len({k.grup for k in L if k.ad.startswith("QR")}) == 1 and any(k.grup for k in L) == (bolum == "cizim")
         assert im.pixelColor(720, 520).name() == "#00ff00" and im.pixelColor(800, 600).name() != "#00ff00", "içteki kare deliktir"
         if bolum == "studyo":
             assert L[1].ayar["doygunluk"] == -100 and L[1].kirp and L[2].stil["golge"]["guc"] == 90 and L[2].karisim == "Ekran (aç)" and L[3].ayar["parlaklik"] == -30
