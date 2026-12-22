@@ -6,11 +6,12 @@
 
 Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek uygulamada birleştiren, Türkçe bir masaüstü fotoğraf düzenleyici.
 
+[![CI](https://github.com/Armone0/tayf/actions/workflows/ci.yml/badge.svg)](https://github.com/Armone0/tayf/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
 ![Lisans](https://img.shields.io/badge/lisans-GPL--3.0-E8A33D)
 
-<img src="docs/ekran/studyo.jpg" alt="Katman Stüdyosu: arka planı silinmiş bir fincan, uzay fotoğrafının üstünde" width="100%">
+<img src="docs/screenshots/demo.gif" alt="Tayf ile ışık ayarı, hazır ayarlar, arka plan silme ve yazı ekleme" width="100%">
 
 </div>
 
@@ -42,6 +43,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 ### Katman Stüdyosu
 
+<img src="docs/ekran/studyo.jpg" alt="Katman Stüdyosu: arka planı silinmiş bir fincan, uzay fotoğrafının üstünde" width="100%">
+
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
 - Katmanlar, 10 karışım modu, katman maskeleri
 - Kement, sihirli değnek, dikdörtgen ve elips seçim
@@ -49,6 +52,16 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Katmanları koruyan proje dosyası (`.fdk`)
 
 ## İndir ve dene
+
+PowerShell'e tek satır:
+
+```powershell
+irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
+```
+
+[Betik](install.ps1) son sürümü indirir, SHA-256 özetiyle doğrular ve yalnızca senin kullanıcına kurar. Yönetici izni istemez.
+
+Elle kurmak istersen:
 
 1. **[Tayf-1.0-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.0-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
@@ -105,6 +118,10 @@ python exe_yap.py
 
 Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasında hesaplanır; yakınlaşınca yalnızca görünen bölge tam çözünürlükte işlenir.
 
+## Katkı
+
+Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRIBUTING.md) bak. Kolay işler [good first issue](https://github.com/Armone0/tayf/labels/good%20first%20issue) etiketinde. Değişiklikler [CHANGELOG](CHANGELOG.md) dosyasında.
+
 ## Bilinen sınırlar
 
 - RAW açma var, ama henüz gerçek RAW dosyalarıyla sınanmadı.
@@ -113,7 +130,16 @@ Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasınd
 
 ## Teşekkürler
 
-[PyQt5](https://www.riverbankcomputing.com/software/pyqt/), [OpenCV](https://opencv.org), [NumPy](https://numpy.org), [Pillow](https://python-pillow.org), [rawpy](https://github.com/letmaik/rawpy), [ONNX Runtime](https://onnxruntime.ai), [rembg](https://github.com/danielgatis/rembg) ve [IS-Net](https://github.com/xuebinqin/DIS).
+| Parça | Lisans |
+|---|---|
+| [PyQt5](https://www.riverbankcomputing.com/software/pyqt/) | GPL-3.0 |
+| [Qt 5](https://www.qt.io) | LGPL-3.0 |
+| [OpenCV](https://opencv.org) | Apache-2.0 |
+| [NumPy](https://numpy.org) | BSD-3-Clause |
+| [Pillow](https://python-pillow.org) | MIT-CMU |
+| [rawpy](https://github.com/letmaik/rawpy) / [LibRaw](https://www.libraw.org) | MIT / LGPL-2.1 veya CDDL-1.0 |
+| [ONNX Runtime](https://onnxruntime.ai) | MIT |
+| [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
 
 Ekran görüntülerindeki fotoğraflar: roket (SpaceX, kamu malı), uzay (NASA, Hubble), fincan (Rachel Michetti, CC0), kedi (Stefan van der Walt, CC0).
 
