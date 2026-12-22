@@ -111,7 +111,10 @@ def kucuk_resim(yol, boy=160):
     if Path(yol).suffix.lower() in RAW:
         import rawpy
         with open(yol, "rb") as f, rawpy.imread(f) as r:
-            t = r.extract_thumb()
+            try:
+                t = r.extract_thumb()
+            except (rawpy.LibRawNoThumbnailError, rawpy.LibRawUnsupportedThumbnailError):  # telefonların DNG'sinde gömülü resim olmayabilir
+                return islem.kucult(r.postprocess(use_camera_wb=True, half_size=True), boy)
         if t.format != rawpy.ThumbFormat.JPEG:
             return islem.kucult(np.array(t.data), boy)
         yol = io.BytesIO(t.data)

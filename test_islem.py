@@ -537,6 +537,29 @@ def test_cekim():
         assert dosya.yildiz_oku(yol) == 5
 
 
+def test_raw_kucuk_resimsiz():
+    """Telefonların DNG'sinde gömülü küçük resim olmayabilir; o zaman fotoğrafın kendisinden yapılır."""
+    import rawpy
+
+    class Raw:
+        __enter__ = lambda s: s
+        __exit__ = lambda s, *a: None
+
+        def extract_thumb(self):
+            raise rawpy.LibRawNoThumbnailError()
+
+        def postprocess(self, **_):
+            return np.zeros((600, 400, 3), np.uint8)
+    gercek, rawpy.imread = rawpy.imread, lambda f: Raw()
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "a.dng"
+            yol.write_bytes(b"x")
+            assert dosya.kucuk_resim(yol).shape == (160, 107, 3)
+    finally:
+        rawpy.imread = gercek
+
+
 def hiz():
     p = ayarli(**HEPSI)
     p["maskeler"] = [I.yeni_maske("dairesel")]

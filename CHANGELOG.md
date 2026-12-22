@@ -10,6 +10,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- Gömülü küçük resmi olmayan RAW dosyaları (telefonların DNG'si) şeritte ve kütüphanede boş görünmez.
 - Yapay zekânın gökyüzü ve konu maskeleri, aynı istekte objektif düzeltmesi de varsa yerine tam oturur.
 
 ## [1.9] - 2026-12-22
