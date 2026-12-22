@@ -26,12 +26,13 @@ import eklenti
 import islem
 import tema
 import zeka
+from canli import Canli
 from cizim import Cizim
 from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
 from kutuphane import Kutuphane
-from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, Tuval, klasorde_goster, qresim
+from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, Tuval, klasorde_goster, qresim, resim_simgesi
 from pencereler import DisaAktarPenceresi, KolajPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
@@ -45,15 +46,7 @@ MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Da
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
               "doygunluk": ["#777", "#a66", "#f33"], "canlilik": ["#777", "#a66", "#f33"]}
-HAZIR = {
-    "Siyah beyaz": {"doygunluk": -100, "kontrast": 25, "netlik": 15},
-    "Sıcak akşam": {"sicaklik": 28, "golge": 20, "canlilik": 15, "rb_parlak_t": 42, "rb_parlak_d": 25},
-    "Soğuk sabah": {"sicaklik": -25, "kontrast": 8, "rb_golge_t": 215, "rb_golge_d": 25},
-    "Sinematik": {"kontrast": 18, "parlak": -25, "doygunluk": -12, "rb_golge_t": 195, "rb_golge_d": 35,
-                  "rb_parlak_t": 35, "rb_parlak_d": 30, "vinyet": -20},
-    "Soluk film": {"kontrast": -18, "siyah": 45, "doygunluk": -15, "gren": 25, "rb_golge_t": 160, "rb_golge_d": 12},
-    "Canlı manzara": {"canlilik": 40, "sis": 18, "netlik": 18, "golge": 25, "parlak": -30, "hsl_d5": 15},
-}
+HAZIR = islem.HAZIR
 
 
 # Görünüm > Çalışma alanı: açık duran panel bölümleri, ayar paneli ve fotoğraf şeridi görünsün mü
@@ -97,18 +90,19 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
-        self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = self.canli = None
+        self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
         self.buyuyen, self.buyutme_dur = None, False
-        self.buyudu.connect(lambda o: self.bildir(f"Büyütülüyor: %{o * 100:.0f} · durdurmak için aynı menüye yeniden bas"))
+        self.buyudu.connect(lambda o: self.bildir(f"Yapay zekâ işliyor: %{o * 100:.0f} · durdurmak için aynı menüye yeniden bas"))
         self.coklu_isci.bitti.connect(self._coklu_bitti)
         self.coklu_isci.hata.connect(self._coklu_hata)
         self.egitim_bekliyor = False
         for i in (self.ciz_isci, self.parca_isci, self.studyo_isci, self.hazir_isci):
             i.hata.connect(lambda _, h: self.statusBar().showMessage("Görüntü işlenemedi: " + h, 10000))
 
+        self.canli = Canli(self, VERI)
         self.bekle = QTimer(self, singleShot=True, interval=300, timeout=self._durdu)
         self.parca_bekle = QTimer(self, singleShot=True, interval=150, timeout=self._parca_iste)
 
@@ -191,7 +185,8 @@ class Pencere(AnaPencere):
                                E(m, "Seçili fotoğrafları HDR olarak birleştir", self.hdr),
                                E(m, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
                                E(m, "Seçili fotoğraflardan panorama yap", self.panorama)])
-        y = m.addMenu("Yapay zekâyla büyüt")
+        y = self.buyut_menu = m.addMenu("Yapay zekâyla büyüt")
+        E(y, "Aynı boyda temizle ve netleştir", lambda: self.buyut(1))
         E(y, "2 kat", lambda: self.buyut(2))
         E(y, "4 kat", lambda: self.buyut(4))
         m.addSeparator()
@@ -264,7 +259,7 @@ class Pencere(AnaPencere):
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, 0, self.bolume_git)
         for e in (ac, klasor, None, self.e_geri, self.e_ileri,
-                  "bosluk", sigdir, yuzde, self.e_patlama, self.e_once, self.e_bolme, None, aktar):
+                  "bosluk", sigdir, yuzde, self.e_patlama, self.e_once, self.e_bolme, self.buyut_menu.menuAction(), None, aktar):
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -273,6 +268,8 @@ class Pencere(AnaPencere):
                 t.addAction(e)
             else:
                 t.addSeparator()
+        self.buyut_menu.menuAction().setIconText("Büyüt")
+        t.widgetForAction(self.buyut_menu.menuAction()).setPopupMode(QToolButton.InstantPopup)
         self.ray = QToolBar("Araçlar", objectName="ray")
         self.ray.setMovable(False)
         self.ray.setIconSize(QSize(20, 20))
@@ -696,7 +693,7 @@ class Pencere(AnaPencere):
     def _kucuk_geldi(self, yol, resim):
         for i in range(self.serit.count()):
             if self.serit.item(i).data(Qt.UserRole) == yol:
-                self.serit.item(i).setIcon(QIcon(QPixmap.fromImage(resim)))
+                self.serit.item(i).setIcon(resim_simgesi(resim))
                 return
 
     def _ac(self, yol):
@@ -1111,7 +1108,7 @@ class Pencere(AnaPencere):
             return
         self.hazir_liste.clear()
         for ad, d, resim in sonuc:
-            i = QListWidgetItem(QIcon(QPixmap.fromImage(resim)), ad)
+            i = QListWidgetItem(resim_simgesi(resim), ad)
             i.setData(Qt.UserRole, d)
             i.setToolTip(ad)
             self.hazir_liste.addItem(i)
@@ -1545,14 +1542,14 @@ class Pencere(AnaPencere):
         self.coklu_isci.ekle((ek, hedef), is_)
 
     def buyut(self, kat):
-        """Açık fotoğrafı ayarları ve kırpmasıyla büyütüp yanına yeni dosya yazar."""
+        """Açık fotoğrafı ayarları ve kırpmasıyla büyütüp (1: aynı boyda netleştirip) yanına yeni dosya yazar."""
         if self.buyuyen:
             if QMessageBox.question(self, "Büyütme sürüyor", "Süren büyütme durdurulsun mu?") == QMessageBox.Yes:
                 self.buyutme_dur = True
             return
         self._durdu()
         yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
-        hedef = dosya.bos_ad(yol.with_name(f"{yol.stem}_{kat}x.jpg"))
+        hedef = dosya.bos_ad(yol.with_name(f"{yol.stem}_{'net' if kat == 1 else f'{kat}x'}.jpg"))
         self.buyuyen, self.buyutme_dur = yol, False
 
         def is_():
@@ -1592,7 +1589,7 @@ class Pencere(AnaPencere):
             return
         if self.yol and self.yol.parent == veri.parent and self.yol == kaynak:  # büyütme sürerken geçilen fotoğraftan koparma
             self.konum_ac(veri)
-        self.bildir(f"✓ {'Büyütüldü' if tur == 'buyut' else 'Birleştirildi'}: {veri.name}", veri)
+        self.bildir(f"✓ {'Hazır' if tur == 'buyut' else 'Birleştirildi'}: {veri.name}", veri)
 
     def _coklu_hata(self, etiket, hata):
         self.bildirim.hide()
@@ -1794,10 +1791,7 @@ class Pencere(AnaPencere):
     # ================= çalışma alanı =================
 
     def _yapay_izin(self, ac):
-        if ac and not self.canli:
-            from canli import Canli
-            self.canli = Canli(self, VERI)
-        hata = self.canli.ac() if ac else self.canli and self.canli.kapat()
+        hata = self.canli.ac() if ac else self.canli.kapat()
         if hata:
             self.e_yapay.setChecked(False)
             QMessageBox.warning(self, "İzin açılamadı", hata)
@@ -1899,14 +1893,13 @@ class Pencere(AnaPencere):
                 e.ignore()
                 return
             self._aktarmayi_durdur()
-        if self.canli:
-            self.canli.kapat()
         if self.kutuphane:
             self.kutuphane.yazilani_kaydet()
         for p in (self.studyo, self.cizim, self.sayfa):
             if p and not p.close():
                 e.ignore()
                 return
+        self.canli.bitir()
         self._durdu()
         self.buyutme_dur = True  # dakikalarca beklenmesin
         self.ayar.setValue("pencere", self.saveGeometry())
@@ -1989,7 +1982,7 @@ def kontrol():
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     import canli
     import yapay
-    assert len(yapay.ARACLAR) == 15 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert len(yapay.ARACLAR) == 16 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

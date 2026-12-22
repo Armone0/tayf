@@ -13,7 +13,7 @@ import arsiv
 import dosya
 import tema
 from arsiv import duz
-from parcalar import Isci, qresim
+from parcalar import Isci, qresim, resim_simgesi
 
 YOL, RESIM = Qt.UserRole, Qt.UserRole + 1
 
@@ -321,7 +321,7 @@ class Kutuphane(QDialog):
     def _resim_geldi(self, yol, resim):
         o = self.ogeler.get(yol)
         if o:
-            self.resimler[yol] = QIcon(QPixmap.fromImage(resim))
+            self.resimler[yol] = resim_simgesi(resim)
             o.setIcon(self.resimler[yol])
             o.setData(RESIM, True)
 

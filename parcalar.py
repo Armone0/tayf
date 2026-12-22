@@ -7,7 +7,7 @@ import subprocess
 import cv2
 import numpy as np
 from PyQt5.QtCore import QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
-from PyQt5.QtGui import QColor, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QAction, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSizePolicy, QSlider, QToolButton,
                              QWidget)
 
@@ -20,6 +20,14 @@ VURGU = QColor(tema.VURGU)
 def qresim(a):
     h, w = a.shape[:2]
     return QImage(a.tobytes(), w, h, 3 * w, QImage.Format_RGB888).copy()
+
+
+def resim_simgesi(resim):
+    """Listede seçilince de kendi renginde kalan küçük resim (Qt seçiliyi maviye boyar)."""
+    p = QPixmap.fromImage(resim)
+    s = QIcon(p)
+    s.addPixmap(p, QIcon.Selected)
+    return s
 
 
 def klasorde_goster(yol):

@@ -71,8 +71,11 @@ def nesne_sil(a, m):
 
 
 def buyut(rgb, kat, ilerle=lambda oran: None, dur=lambda: False):
-    """uint8 RGB görüntüyü ayrıntısını tamamlayarak 2 ya da 4 kat büyütür."""
+    """uint8 RGB görüntüyü ayrıntısını tamamlayarak 2 ya da 4 kat büyütür. kat=1: aynı boyda greni temizler, kenarları netleştirir."""
     h, w = rgb.shape[:2]
+    if kat == 1:  # yarıya küçültmek greni ve telefonun yumuşaklığını götürür, model ayrıntıyı geri çizer
+        yari = cv2.resize(rgb, (max(1, w // 2), max(1, h // 2)), interpolation=cv2.INTER_AREA)
+        return cv2.resize(buyut(yari, 2, ilerle, dur), (w, h), interpolation=cv2.INTER_AREA)
     if h * w * kat * kat > BUYUK_PIKSEL:
         raise ValueError(f"Sonuç çok büyük olur ({w * kat} x {h * kat}). Daha az büyüt ya da önce kırp.")
     oturum, B, P = _oturum(BUYUT), 256, 12

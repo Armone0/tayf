@@ -61,13 +61,14 @@ def main(d):
     def surum(metin):
         return re.search(r"surum: (\w{8})", metin)[1]
 
-    assert "izin verilmemiş" in arac("pencere_bak", True), "izin varsayılan olarak kapalı"
+    assert "açık ama izin verilmemiş" in arac("pencere_bak", True), "izin varsayılan olarak kapalı"
     w.e_yapay.trigger()
     assert w.e_yapay.isChecked() and w.yapay_bilgi.isVisibleTo(w)
     uyari, QMessageBox.warning = QMessageBox.warning, lambda *a: uyarilar.append(a[-1])
     uyarilar = []
     ikinci = canli.Canli(w, veri)
     assert "başka bir Tayf" in ikinci.ac()
+    ikinci.bitir()
     print("tamam izin")
 
     w._ayarla({**w.p, "doygunluk": 20.0, "yildiz": 4})  # adımı daha yazılmamış kullanıcı değişikliği
@@ -90,13 +91,34 @@ def main(d):
     w._ayarla({**w.p, "maskeler": [islem.resim_maskesi("Konu", np.full((10, 10), 255, np.uint8))], "kirp": {**w.p["kirp"], "kutu": [0.2, 0.2, 0.8, 1.0]}})
     for _ in range(2):
         arac("pencere_duzenle", surum=v, maskeler=maske)
-    assert [x["ad"] for x in w.p["maskeler"]] == ["Konu", "konu"], "kullanıcının maskesi kalır, kendi maskesi üst üste binmez"
+    assert [x["ad"] for x in w.p["maskeler"]] == ["Konu", "YZ konu"], "kullanıcının maskesi kalır, kendi maskesi üst üste binmez"
     onceki = islem.isle(w.foto["orta"], w.p)
     arac("pencere_duzenle", surum=v, kirp={"don": 1, "yatay": True, "kutu": [0, 0, 0.5, 0.5]})
     beklenen = np.rot90(onceki, -1)[:, ::-1]
     beklenen = beklenen[:beklenen.shape[0] // 2, :beklenen.shape[1] // 2]
     sonuc = islem.isle(w.foto["orta"], w.p)
     assert sonuc.shape == beklenen.shape and np.abs(sonuc - beklenen).mean() < 0.01, "görünen kare döner, aynalanır, kırpılır"
+    # Bölge maskeleri kırpılmış, döndürülmüş ve aynalanmış karede gördüğü yere oturur
+    once = islem.isle(w.foto["orta"], {**w.p, "maskeler": []})
+    H, W = once.shape[:2]
+    elle = [{"yer": "elips", "ad": "lamba", "kutu": [0.1, 0.5, 0.3, 0.9], "yumusak": 0, "ayar": {"pozlama": 2}},
+            {"yer": "cokgen", "ad": "bayrak", "noktalar": [[0.6, 0.1], [0.9, 0.1], [0.9, 0.3], [0.6, 0.3]], "yumusak": 0, "ayar": {"pozlama": 2}},
+            {"yer": "gecis", "ad": "zemin", "bas": [0.5, 1], "son": [0.5, 0.95], "ayar": {"pozlama": -2}}]
+    m = arac("pencere_duzenle", surum=v, maskeler=elle, maske_sil=["konu"])
+    fark = (islem.isle(w.foto["orta"], {**w.p, "maskeler": w.p["maskeler"][1:]}) - once).mean(-1)
+    n = lambda x, y: fark[int(y * H), int(x * W)]
+    assert n(0.2, 0.7) > 0.05 and n(0.12, 0.7) > 0.05 and n(0.2, 0.52) > 0.05 and abs(n(0.11, 0.52)) < 0.01, "elips"
+    assert n(0.75, 0.2) > 0.05 and n(0.62, 0.12) > 0.05 and abs(n(0.55, 0.2)) < 0.01 and abs(n(0.75, 0.35)) < 0.01, "cokgen"
+    assert n(0.5, 0.995) < -0.05 and abs(n(0.5, 0.9)) < 0.01, "gecis"
+    assert [x["ad"] for x in w.p["maskeler"]] == ["Konu", "YZ lamba", "YZ bayrak", "YZ zemin"] and '"ad": "bayrak", "kimin": "senin", "kapladigi_yuzde": 6.' in m, m
+    arac("pencere_duzenle", surum=v, maskeler=[{"ad": "lamba", "ayar": {"kontrast": 9}}])
+    assert w.p["maskeler"][1]["ayar"]["pozlama"] == 2 and w.p["maskeler"][1]["ayar"]["kontrast"] == 9
+    for kotu in ({"maske_sil": ["Konu"]}, {"maskeler": [{"yer": "elips", "ayar": {}}]}, {"maskeler": [{"ad": "yok", "ayar": {}}]}, {"maskeler": [{"yer": "konu", "kutu": [0, 0, 1, 1], "ayar": {}}]}, {"maskeler": elle[:1] * 2}):
+        arac("pencere_duzenle", True, surum=v, **kotu)
+    assert "kırmızı" in arac("pencere_bak", maske=2) and "1500 x 1000" in arac("pencere_bak", bolge=[0.4, 0.4, 0.6, 0.6], karsilastir=True)
+    arac("pencere_bak", True, maske=9)
+    for _ in range(2):
+        arac("pencere_geri_al", bolum="fotograf")
     arac("pencere_duzenle", surum=v, kirp={"sifirla": True})
     assert w.p["kirp"] == islem.varsayilan()["kirp"]
     for _ in range(3):  # aynı isteğin ikincisi adım bırakmaz
@@ -109,6 +131,12 @@ def main(d):
     menu.popup(w.pos())
     assert "menü" in arac("pencere_duzenle", True, surum=v, ayar={"pozlama": 1})
     menu.close()
+    w._ayarla({**w.p, "kirp": {**w.p["kirp"], "kutu": [0.0, 0.0, 0.2, 0.2]}})
+    assert "Başladı" in arac("pencere_buyut", surum=v, kat=2)
+    assert "süren" in arac("pencere_buyut", True, surum=v, kat=2)
+    bekle(lambda: w.yol.name == "a_2x.jpg" and w.foto, 60)
+    m = arac("pencere_bak")
+    assert "a_2x.jpg, 600 x 400" in m and surum(m) != v, m
     w.konum_ac(d / "b.jpg")
     bekle(lambda: w.yol.name == "b.jpg")
     assert "başka bir fotoğrafa" in arac("pencere_duzenle", True, surum=v, ayar={"pozlama": 1})
@@ -155,7 +183,7 @@ def main(d):
     w.e_yapay.trigger()
     p.kayitli = p.sira
     w.close()
-    assert "izin verilmemiş" in arac("pencere_bak", True)
+    assert "Tayf açık değil" in arac("pencere_bak", True)
     QMessageBox.warning = uyari
     assert not uyarilar, uyarilar
     mcp.stdin.close()

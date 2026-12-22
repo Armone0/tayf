@@ -70,7 +70,13 @@ def test_buyut():
         assert fark.mean() < 8
         ek = np.abs(np.diff(b.astype(float), axis=1)).mean((0, 2))  # parçaların birleştiği yerde iz olmaz
         assert ek[256 * kat - 1] < ek.max() * 1.05
-    assert zeka.buyut(im[:5, :7], 2).shape == (10, 14, 3)
+    assert zeka.buyut(im[:5, :7], 2).shape == (10, 14, 3) and zeka.buyut(im[:5, :7], 1).shape == (5, 7, 3)
+    im = np.full((300, 270, 3), (70, 90, 110), np.uint8)
+    cv2.circle(im, (130, 150), 80, (200, 120, 60), -1, cv2.LINE_AA)
+    cv2.putText(im, "TAYF", (60, 60), 1, 3, (240, 240, 240), 3, cv2.LINE_AA)
+    grenli = np.clip(im + np.random.default_rng(3).normal(0, 12, im.shape), 0, 255).astype(np.uint8)
+    b = zeka.buyut(grenli, 1)
+    assert b.shape == im.shape and np.abs(b - im.astype(float)).mean() < 0.35 * np.abs(grenli - im.astype(float)).mean(), "gren azalır"
     try:
         zeka.buyut(np.zeros((6000, 6000, 3), np.uint8), 4)
         raise SystemExit("sığmayacak boyu kabul etti")

@@ -37,7 +37,7 @@ SURUMLER = ("2025-06-18", "2025-03-26", "2024-11-05")
 ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme ve sayfa tasarımı uygulamasıdır.
 Önce klasor_listele ile dosyaları gör. Düzenlemeden önce foto_bak ile fotoğrafa bak; her araç sonucu resim olarak döndürür, bakıp gerekirse düzelt.
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
-pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, her değişiklikten sonra gelen yeni surum ile devam et.
+pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
 Orijinal dosyalar değişmez; ad doluysa sonuç "ad (2)" olarak kaydedilir, gerçek yol yanıtta yazar."""
 
 
@@ -103,12 +103,11 @@ def kes(im, bolge):
     """0..1 oranlı [x0, y0, x1, y1] bölgesi."""
     if not bolge:
         return im
-    x0, y0, x1, y1 = piksel(bolge, im)
+    x0, y0, x1, y1 = piksel(bolge, *im.shape[:2])
     return im[y0:y1, x0:x1]
 
 
-def piksel(b, im):
-    h, w = im.shape[:2]
+def piksel(b, h, w):
     x0, y0, x1, y1 = math.floor(b[0] * w), math.floor(b[1] * h), math.ceil(b[2] * w), math.ceil(b[3] * h)
     if x1 <= x0 or y1 <= y0:
         raise Hata("Bölge [sol, üst, sağ, alt] olmalı; sağ soldan, alt üstten büyük.")
@@ -178,48 +177,143 @@ def _kirp(p, k, im):
             islem.cevir(p, eksen)
     p["kirp"]["aci"] = k.get("aci", p["kirp"]["aci"])
     if "kutu" in k:
-        piksel(k["kutu"], im)
+        piksel(k["kutu"], *im.shape[:2])
         x0, y0, x1, y1 = p["kirp"]["kutu"]
         a, b, c, d = k["kutu"]
         p["kirp"]["kutu"] = [x0 + a * (x1 - x0), y0 + b * (y1 - y0), x0 + c * (x1 - x0), y0 + d * (y1 - y0)]
 
 
-def _ayarla(im, ayar, otomatik, kirp, maskeler, eski=None):
+def gorunum(im, p, bolge=None):
+    """Ayarlanmış fotoğrafın bölgesi. Yakından bakınca gerçek piksellerden hesaplanır: gren ve netlik görülür."""
+    h, w = im.shape[:2]
+    W, H = islem.donusum(w, h, p)[1]
+    x0, y0, x1, y1 = piksel(bolge or (0, 0, 1, 1), H, W)
+    o = ONIZLEME * 1.5 / max(x1 - x0, y1 - y0)  # payı küçültme götürür, kenarlar temiz çıkar
+    im = islem.kucult(im, max(1, round(max(h, w) * min(1, o))))
+    W, H = islem.donusum(im.shape[1], im.shape[0], p)[1]
+    return islem.kucult(islem.isle(im, p, piksel(bolge or (0, 0, 1, 1), H, W), np.uint8), ONIZLEME)
+
+
+BENDEN = "YZ "  # yapay zekânın maskeleri bu adla başlar: kullanıcınınkine dokunamaz
+
+
+def maske_adi(m):
+    return m.get("ad") or {"firca": "Fırça", "dogrusal": "Doğrusal", "dairesel": "Dairesel", "renk": "Renk"}.get(m["tur"], "Resim")
+
+
+def maske_alani(im, p, m):
+    """Maskenin görünen karedeki 0..1 yeri."""
+    h, w = im.shape[:2]
+    M, boyut = islem.donusum(w, h, p)
+    k = islem.isle(im, {**islem.varsayilan(), **{a: p[a] for a in ("kirp", "lekeler", *(o[0] for o in islem.OBJEKTIF))}}) if m["tur"] == "renk" else None
+    return islem.maske_ciz(m, M, boyut, (w, h), k)
+
+
+def maske_listesi(im, p):
+    """Her maskenin yeri ve ayarı: yapay zekâ neyin seçildiğini bilsin."""
+    satir, im = [], islem.kucult(im, 400)
+    for no, m in enumerate(p["maskeler"], 1):
+        a = maske_alani(im, p, m)
+        h, w = a.shape
+        y, x = np.nonzero(a > 0.5)
+        ad = maske_adi(m)
+        satir.append("\nMaske " + json.dumps({
+            "no": no, "ad": ad.removeprefix(BENDEN), "kimin": "senin" if ad.startswith(BENDEN) else "kullanıcının", "kapladigi_yuzde": round(float(a.mean()) * 100, 1),
+            "kutu": [round(v, 2) for v in (x.min() / w, y.min() / h, (x.max() + 1) / w, (y.max() + 1) / h)] if len(x) else None,
+            "ayar": {k: v for k, v in m["ayar"].items() if v}}, ensure_ascii=False))
+    return "".join(satir)
+
+
+def _bolge_maskesi(m, im, p):
+    """Görünen karede oranla verilen şekli, kaynak fotoğrafın konumlarına çevirir."""
+    h, w = im.shape[:2]
+    M, (W, H) = islem.donusum(w, h, p)
+    T, L = np.linalg.inv(M), max(w, h)
+
+    def n(x, y):
+        x, y = islem.tasi(T, x * W - 0.5, y * H - 0.5)
+        return [float((x + 0.5) / L), float((y + 0.5) / L)]
+    if m["yer"] == "elips":
+        piksel(m["kutu"], H, W)
+        x0, y0, x1, y1 = m["kutu"]
+        o = n((x0 + x1) / 2, (y0 + y1) / 2)
+        a, b = (np.subtract(n(*q), o) for q in ((x1, (y0 + y1) / 2), ((x0 + x1) / 2, y1)))
+        if abs(a[0]) < abs(a[1]):  # fotoğraf çeyrek döndürülmüş
+            a, b = b, a
+        return {**islem.yeni_maske("dairesel"), "m": o, "rx": float(np.hypot(*a)), "ry": float(np.hypot(*b)), "yumusak": m.get("yumusak", 0.6)}
+    if m["yer"] == "gecis":
+        return {**islem.yeni_maske("dogrusal"), "a": n(*m["bas"]), "b": n(*m["son"])}
+    o = min(1, 1024 / L)
+    s = np.zeros((max(1, round(h * o)), max(1, round(w * o))), np.uint8)
+    cv2.fillPoly(s, [np.int32([[round(v * L * o * 16) for v in n(*q)] for q in m["noktalar"]])], 255, cv2.LINE_AA, 4)
+    return islem.resim_maskesi("", cv2.GaussianBlur(s, (0, 0), 0.7 + 40 * m.get("yumusak", 0.05)))
+
+
+GEREKEN = {"elips": ("kutu",), "gecis": ("bas", "son"), "cokgen": ("noktalar",)}
+
+
+def _maskele(p, eski, im, maskeler, sil):
+    adlar = [m.get("ad", m.get("yer")) for m in maskeler]
+    if None in adlar or len(set(adlar)) < len(adlar):
+        raise Hata("Her maskeye ayrı bir ad ver.")
+    for ad in sil:
+        if not any(x.get("ad") == BENDEN + ad for x in p["maskeler"]):
+            raise Hata(f"Senin {ad} adlı bir masken yok. Kullanıcının maskesini yalnız kullanıcı siler.")
+        p["maskeler"] = [x for x in p["maskeler"] if x.get("ad") != BENDEN + ad]
+    bulunan = {}
+    for m, ad in zip(maskeler, adlar):
+        yer, onceki = m.get("yer"), next((x for x in p["maskeler"] if x.get("ad") == BENDEN + ad), None)
+        if not yer:
+            if not onceki:
+                raise Hata(f"Senin {ad} adlı bir masken yok; yeni maske için yer de ver.")
+            onceki["ayar"].update(m["ayar"])
+            continue
+        if eksik := [a for a in GEREKEN.get(yer, ()) if a not in m]:
+            raise Hata(f"{yer} maskesi için {' ve '.join(eksik)} de gerekli.")
+        if fazla := [a for a in ("kutu", "bas", "son", "noktalar") if a in m and a not in GEREKEN.get(yer, ())]:
+            raise Hata(f"{yer} maskesinde {' ve '.join(fazla)} kullanılmaz. Yerini kendin vermek için: elips (kutu), gecis (bas, son) ya da cokgen (noktalar).")
+        if yer in GEREKEN:
+            y = _bolge_maskesi(m, im, eski)
+        else:
+            ne = "gokyuzu" if yer == "gokyuzu" else "konu"
+            if ne not in bulunan:
+                k = islem.lekesiz(islem.objektif(islem.kucult(im, islem.TUVAL), p), p["lekeler"])
+                bulunan[ne] = islem.gokyuzu_bul(k) if ne == "gokyuzu" else arkaplan.konu_maskesi(sekizlik(k))
+            if bulunan[ne] is None:
+                raise Hata(f"Bu fotoğrafta {'gökyüzü' if ne == 'gokyuzu' else 'belirgin bir konu'} bulunamadı. Yerini kendin ver: elips, gecis ya da cokgen.")
+            y = islem.resim_maskesi("", bulunan[ne])
+        y["ayar"].update(m["ayar"])
+        y.update(ad=BENDEN + ad, ters=(yer == "arka_plan") != m.get("ters", False))
+        p["maskeler"] = [x for x in p["maskeler"] if x is not onceki] + [y]
+
+
+def _ayarla(im, ayar, otomatik, kirp, maskeler, eski=None, hazir=None, maske_sil=()):
     """eski: üstüne eklenecek ayar; yoksa sıfırdan başlar."""
     p = copy.deepcopy(eski or islem.varsayilan())
+    if hazir:
+        p = {**islem.varsayilan(), **islem.HAZIR[hazir], **{k: p[k] for k in islem.YEREL}}
     _kirp(p, kirp or {}, im)
     if otomatik:
         p.update(islem.otomatik_isik(islem.kucult(im, 800), p["kirp"]))
     p.update(ayar or {})
-    bulunan = {}
-    for m in maskeler or []:
-        yer = "gokyuzu" if m["yer"] == "gokyuzu" else "konu"
-        if yer not in bulunan:
-            k = islem.lekesiz(islem.objektif(islem.kucult(im, islem.TUVAL), p), p["lekeler"])
-            bulunan[yer] = islem.gokyuzu_bul(k) if yer == "gokyuzu" else arkaplan.konu_maskesi(sekizlik(k))
-        if bulunan[yer] is None:
-            raise Hata(f"Bu fotoğrafta {'gökyüzü' if yer == 'gokyuzu' else 'belirgin bir konu'} bulunamadı.")
-        y = islem.resim_maskesi(m["yer"], bulunan[yer])
-        y["ayar"].update(m["ayar"])
-        p["maskeler"] = [x for x in p["maskeler"] if x.get("ad") != m["yer"]] + [{**y, "ters": m["yer"] == "arka_plan"}]
+    _maskele(p, eski or islem.varsayilan(), im, maskeler or [], maske_sil)
     return islem.temizle(p)
 
 
-def foto_duzenle(yol, ayar=None, otomatik=False, kirp=None, maskeler=None, karsilastir=False, hedef=None, uzun_kenar=0, kalite=92):
+def foto_duzenle(yol, ayar=None, otomatik=False, kirp=None, maskeler=None, karsilastir=False, hedef=None, uzun_kenar=0, kalite=92, hazir=None, bolge=None):
     y = okunacak(yol, dosya.UZANTILAR)
     h_yol = yazilacak(hedef, ".jpg", ".jpeg", ".png", ".tif", ".tiff") if hedef else None
     im, exif = dosya.ac(y)
-    p = _ayarla(im, ayar, otomatik, kirp, maskeler)
-    kucuk = islem.kucult(im, ONIZLEME)
-    sonra = islem.isle(kucuk, p, tur=np.uint8)
-    metin = "Uygulanan ayar: " + json.dumps({k: round(p[k], 3) for k, *_ in islem.KAYDIRICILAR if p[k]}) + ". " + olcum(sonra)
+    p = _ayarla(im, ayar, otomatik, kirp, maskeler, None, hazir)
+    sonra = gorunum(im, p, bolge)
+    metin = "Uygulanan ayar: " + json.dumps({k: round(p[k], 3) for k, *_ in islem.KAYDIRICILAR if p[k]}) + ". " + olcum(sonra) + maske_listesi(im, p)
     if h_yol:
         dosya.disa_aktar(y, h_yol, im, p, kalite, uzun_kenar, exif)
         metin += f"\nKaydedildi: {h_yol}"
     else:
         metin += "\nBu yalnız önizleme, dosya yazılmadı. Kaydetmek için aynı ayarlarla hedef ver."
     if karsilastir:
-        return yanit(metin + "\nİlk resim önceki, ikinci resim sonraki hâli.", sekizlik(kucuk), sonra)
+        return yanit(metin + "\nİlk resim önceki, ikinci resim sonraki hâli.", gorunum(im, {**islem.varsayilan(), "kirp": p["kirp"]}, bolge), sonra)
     return yanit(metin, sonra)
 
 
@@ -241,7 +335,7 @@ def nesne_sil(yol, kutular, hedef):
     im = np.ascontiguousarray(sekizlik(im)).copy()
     m = np.zeros(im.shape[:2], np.uint8)
     for b in kutular:
-        x0, y0, x1, y1 = piksel(b, im)
+        x0, y0, x1, y1 = piksel(b, *im.shape[:2])
         m[y0:y1, x0:x1] = 255
     if m.mean() > 0.6 * 255:
         raise Hata("Silinecek alan fotoğrafın çoğunu kaplıyor. Kutuyu daralt.")
@@ -253,8 +347,8 @@ def nesne_sil(yol, kutular, hedef):
 def foto_buyut(yol, hedef, kat=2, ilerle=lambda oran: None):
     y, h_yol = okunacak(yol, dosya.UZANTILAR), yazilacak(hedef, ".jpg", ".jpeg", ".png")
     im, exif = dosya.ac(y)
-    if im.shape[0] * im.shape[1] > 6e6:  # megapikseli 8 sn sürüyor; çoğu istemci bir dakikadan sonra beklemeyi bırakır
-        raise Hata("Bu fotoğraf zaten büyük (sınır 6 megapiksel). Daha büyüğü Tayf'ın kendi penceresinde büyütülür.")
+    if im.shape[0] * im.shape[1] > (24e6 if kat == 1 else 6e6):  # megapikseli 8 sn sürüyor; çoğu istemci bir dakikadan sonra beklemeyi bırakır
+        raise Hata("Bu fotoğraf zaten büyük (sınır 6, kat 1 için 24 megapiksel). Daha büyüğü Tayf'ın kendi penceresinde büyütülür.")
     b = zeka.buyut(sekizlik(im), kat, ilerle)
     rgb_kaydet(h_yol, b, exif)
     return yanit(f"Kaydedildi: {h_yol}, {b.shape[1]} x {b.shape[0]} piksel", islem.kucult(b, ONIZLEME))
@@ -492,14 +586,19 @@ def kanal(veri):
     return "tayf-" + hashlib.sha256(str(veri).lower().encode()).hexdigest()[:16]
 
 
+ACIK = "-acik"  # izin olmasa da açık duran, hiçbir istek okumayan kanalın eki
+
+
 def pencereye(ad):
     """İsteği açık Tayf penceresine iletip yanıtını döndüren araç (canli.py)."""
     def f(**girdi):
         s = QLocalSocket()
         s.connectToServer(kanal(Path.home() / ".foto_duzenleyici"))
         if not s.waitForConnected(2000):
-            raise Hata("Tayf açık değil ya da izin verilmemiş. Kullanıcıdan Tayf'ı açıp Araçlar menüsünden "
-                       "'Yapay zekâ bu pencerede çalışabilsin'i işaretlemesini iste.")
+            s.connectToServer(kanal(Path.home() / ".foto_duzenleyici") + ACIK)
+            if s.waitForConnected(500):
+                raise Hata("Tayf açık ama izin verilmemiş. Kullanıcıdan Araçlar menüsünden 'Yapay zekâ bu pencerede çalışabilsin'i işaretlemesini iste.")
+            raise Hata("Tayf açık değil. Kullanıcıdan Tayf'ı açıp Araçlar menüsünden 'Yapay zekâ bu pencerede çalışabilsin'i işaretlemesini iste.")
         s.write(json.dumps({"ad": ad, "girdi": girdi, "kokler": [str(k) for k in KOKLER]}).encode() + b"\n")
         while not s.canReadLine():
             if not s.waitForReadyRead(60000):
@@ -562,14 +661,21 @@ for ad, (_, s) in ISLEMLER.items():
     s["required"] = ["is", *s["required"]]
 
 OTOMATIK = dogru("Işığı kendisi ayarlasın; ayar içindekiler bunun yerine geçer")
-AYARLAR = {**ayarlar(AYAR), "description": f"0 değişiklik yok demek. hsl_t renk tonu, hsl_d doygunluk, hsl_p parlaklık; sondaki sayı renk: {RENK_ADLARI}"}
+AYARLAR = {**ayarlar(AYAR), "description": "0 değişiklik yok demek. gren_azalt 50'yi geçince ince ayrıntıyı da siler. parlak, bembeyaz patlamış yere ayrıntı getirmez. Karanlık fotoğrafta golge tek başına az gelir, pozlama ile birlikte kullan. rb_*_t rengin açısı (0 kırmızı, 60 sarı, 120 yeşil, 180 camgöbeği, 240 mavi, 300 macenta), rb_*_d o rengin miktarı. " f"hsl_t renk tonu, hsl_d doygunluk, hsl_p parlaklık; sondaki sayı renk: {RENK_ADLARI}"}
+KATLAR = {"type": "integer", "enum": [1, 2, 4], "description": "1: boyu değişmez, greni temizler ve kenarları netleştirir"}
 KIRP = nesne(sifirla=dogru("Önce var olan kırpmayı ve döndürmeyi kaldır"), kutu={**KUTU4, "description": "Görünen karenin (dönüş ve aynalamadan sonraki) kalacak kısmı: [sol, üst, sağ, alt], 0 ile 1 arası oran"},
              don=sayi(0, 3, "Saat yönünde 90 derecelik dönüş sayısı", "integer"), aci=sayi(-45, 45, "Ufuk düzeltme, derece"),
              yatay=dogru("Yatay aynala"), dikey=dogru("Dikey aynala"))
-MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgeye ayar",
-            "items": nesne(("yer", "ayar"), yer=metin(enum=["konu", "arka_plan", "gokyuzu"]), ayar=ayarlar(islem.MASKE_AYAR))}
+NOKTA = {"type": "array", "items": sayi(0, 1), "minItems": 2, "maxItems": 2, "description": "[x, y] oranı"}
+MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgeye ayar. Konumlar fotoğrafın son gördüğün karesine göre 0 ile 1 arası oran; önce izgara ile bak.",
+            "items": nesne(("ayar",), ad=metin("Maskenin adı, boşsa yer. Var olan adla yeni yer verirsen o maske yenilenir; yer vermezsen yalnız ayarı değişir", maxLength=30),
+                           yer=metin("konu, arka_plan ve gokyuzu kendisi bulunur. elips: kutu içindeki yuvarlak, ışık ve yüz için. gecis: bas noktasında tam, son noktasında biten, "
+                                     "zemin ve ufuk için. cokgen: noktaların içi, bayrak ve bina için", enum=["konu", "arka_plan", "gokyuzu", *GEREKEN]),
+                           kutu=KUTU4, bas=NOKTA, son=NOKTA, noktalar={"type": "array", "items": NOKTA, "minItems": 3, "maxItems": 60},
+                           yumusak=sayi(0, 1, "Kenar yumuşaklığı; elips ve cokgen için"), ters=dogru("Bölgenin dışına uygula"), ayar=ayarlar(islem.MASKE_AYAR))}
+HAZIR = metin("Hazır görünüm: ayarları sıfırlayıp bununla başlar, ayar içindekiler üstüne gelir", enum=list(islem.HAZIR))
 ISLEM_LISTESI = {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "anyOf": [s for _, s in ISLEMLER.values()]}}
-SURUM = metin("Son yanıttaki surum")
+SURUM = metin("Son yanıttaki surum. Fotoğrafta başka fotoğrafa geçilince, sayfada her değişiklikte yenilenir")
 BOLUM = metin(enum=["fotograf", "sayfa"])
 
 # ad: (işlev, yalnız okur mu, açıklama, girdi)
@@ -580,14 +686,15 @@ ARACLAR = {
     "foto_duzenle": (foto_duzenle, False,
                      "Işık, renk, detay, kırpma ve bölgesel ayar uygular, sonucu gösterir. hedef verilmezse yalnız önizler. Ayarlar her çağrıda sıfırdan verilir, birikmez. "
                      "Fotoğrafta küçük değerlerle başla (pozlama ±1, ötekiler ±30).",
-                     nesne(("yol",), yol=FOTO, ayar=AYARLAR, otomatik=OTOMATIK, kirp=KIRP, maskeler=MASKELER,
+                     nesne(("yol",), yol=FOTO, ayar=AYARLAR, otomatik=OTOMATIK, kirp=KIRP, maskeler=MASKELER, hazir=HAZIR,
+                           bolge={**KUTU4, "description": "Önizlemede sonucun yalnız bu bölgesini yakından göster"},
                            karsilastir=dogru("Önceki hâlini de göster"), hedef=metin("Kaydetmek için yeni dosya: .jpg, .png ya da .tif"),
                            uzun_kenar=sayi(0, 30000, "Kaydedilenin uzun kenarı, piksel; 0 tam boy", "integer"), kalite=sayi(40, 100, "JPEG kalitesi", "integer"))),
     "arka_plan_sil": (arka_plan_sil, False, "Konunun arkasını saydam yapıp PNG kaydeder.", nesne(("yol", "hedef"), yol=FOTO, hedef=HEDEF)),
     "nesne_sil": (nesne_sil, False, "Kutuların içindeki nesneleri silip çevreye uygun doldurur, yeni dosyaya kaydeder. Önce foto_bak'ı izgara ile kullanıp kutuyu belirle; gölgesini de kapsa.",
                   nesne(("yol", "kutular", "hedef"), yol=FOTO, kutular={"type": "array", "items": KUTU4, "minItems": 1, "maxItems": 20}, hedef=HEDEF)),
-    "foto_buyut": (foto_buyut, False, "En çok 6 megapiksellik fotoğrafı ayrıntısını tamamlayarak büyütür; bir dakikaya kadar sürebilir.",
-                   nesne(("yol", "hedef"), yol=FOTO, hedef=HEDEF, kat={"type": "integer", "enum": [2, 4]})),
+    "foto_buyut": (foto_buyut, False, "En çok 6 megapiksellik fotoğrafı ayrıntısını tamamlayarak büyütür; bir dakikaya kadar sürebilir. kat 1 aynı boyda greni temizleyip netleştirir. Odağı kaçmış fotoğrafı düzeltmez.",
+                   nesne(("yol", "hedef"), yol=FOTO, hedef=HEDEF, kat=KATLAR)),
     "belge_olustur": (belge_olustur, False, "Şablondan ya da verilen boyda boş sayfadan yeni belge yapar ve gösterir.",
                       nesne(("hedef",), hedef=metin("Yeni .tsf dosyası"), sablon=metin("Boşsa en, yuk ve birim kullanılır", enum=list(SABLONLAR)),
                             en=sayi(1, 15000), yuk=sayi(1, 15000), birim=metin(enum=["mm", "px"]))),
@@ -602,11 +709,17 @@ ARACLAR = {
     "belge_aktar": (belge_aktar, False, "Belgeyi PDF (bütün sayfalar) ya da resim (tek sayfa: .png, .jpg) olarak kaydeder.",
                     nesne(("yol", "hedef"), yol=BELGE, hedef=HEDEF, sayfa=SAYFA, saydam=dogru("PNG'de kâğıt saydam kalsın"))),
     "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı ya da Sayfa belgesinin açık sayfasını, ayarları veya öğeleriyle gösterir.",
-                    nesne(bolum={**BOLUM, "description": "Boşsa kullanıcının en son kullandığı"}, bolge=KUTU4, izgara=dogru("Fotoğrafa oranlı ızgara çiz"))),
+                    nesne(bolum={**BOLUM, "description": "Boşsa kullanıcının en son kullandığı"}, bolge={**KUTU4, "description": "Yakından bak: küçük bölge gerçek piksellerle gelir, gren ve netliği böyle denetle"}, izgara=dogru("Fotoğrafa oranlı ızgara çiz"),
+                          maske=sayi(1, 1000, "Bu numaralı maskenin yerini kırmızı göster", "integer"), karsilastir=dogru("Fotoğrafın ayarsız hâlini de göster"))),
     "pencere_duzenle": (pencereye("pencere_duzenle"), False,
-                        "Açık penceredeki fotoğrafın ayarlarını değiştirir. Verilmeyen ayar kullanıcının bıraktığı gibi kalır, verilen yeni değer eskinin yerine geçer; aynı yere verdiğin yeni maske eskisini değiştirir. Dönüş, aynalama ve kırpma o an görünene uygulanır. "
+                        "Açık penceredeki fotoğrafın ayarlarını değiştirir. Verilmeyen ayar kullanıcının bıraktığı gibi kalır, verilen yeni değer eskinin yerine geçer; yanıttaki listeden maskelerinin yerini denetle. Dönüş, aynalama ve kırpma o an görünene uygulanır. "
                         "Kullanıcı Ctrl+Z ile geri alabilir.",
-                        nesne(("surum",), surum=SURUM, ayar=AYARLAR, otomatik=OTOMATIK, kirp=KIRP, maskeler=MASKELER)),
+                        nesne(("surum",), surum=SURUM, ayar=AYARLAR, otomatik=OTOMATIK, kirp=KIRP, maskeler=MASKELER, hazir=HAZIR,
+                              maske_sil={"type": "array", "items": metin("Senin maskenin adı"), "maxItems": 20})),
+    "pencere_buyut": (pencereye("pencere_buyut"), False,
+                      "Açık fotoğrafı ayarları ve kırpmasıyla, ayrıntısını tamamlayarak büyütür ya da aynı boyda temizleyip netleştirir. Fotoğrafın yanına YENİ DOSYA yazar ve bitince pencerede onu açar; "
+                      "Ctrl+Z ile geri alınmaz, orijinal değişmez. Dakikalar sürebilir, hemen yanıt döner. Kullanıcı istemeden kullanma. Odağı kaçmış fotoğrafı düzeltmez.",
+                      nesne(("surum", "kat"), surum=SURUM, kat=KATLAR)),
     "pencere_degistir": (pencereye("pencere_degistir"), False,
                          "Sayfa bölümünde açık sayfanın öğelerini ekler, değiştirir, siler. Biri hatalıysa hiçbiri uygulanmaz. Belgeyi kaydetmek kullanıcıya kalır.",
                          nesne(("surum", "islemler"), surum=SURUM, islemler=ISLEM_LISTESI)),
@@ -627,6 +740,8 @@ def denetle(v, s, yer="girdi"):
         raise Hata(f"{yer}: {s['type']} olmalı.")
     if "enum" in s and v not in s["enum"]:
         raise Hata(f"{yer}: şunlardan biri olmalı: {', '.join(map(str, s['enum']))}")
+    if "maxLength" in s and len(v) > s["maxLength"]:
+        raise Hata(f"{yer}: en çok {s['maxLength']} harf olmalı.")
     if "minimum" in s and not s["minimum"] <= v <= s["maximum"]:  # NaN da burada elenir
         raise Hata(f"{yer}: {s['minimum']} ile {s['maximum']} arasında olmalı.")
     if s["type"] == "array":

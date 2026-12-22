@@ -61,6 +61,16 @@ KUNYE = ("yildiz", "etiket", "baslik", "not")  # görüntüyü değiştirmez
 YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
 TUVAL = 1600  # yarıçaplar bu uzun kenara göre tanımlı; fırça maskesi de bu boyda çizilir
 
+HAZIR = {
+    "Siyah beyaz": {"doygunluk": -100, "kontrast": 25, "netlik": 15},
+    "Sıcak akşam": {"sicaklik": 28, "golge": 20, "canlilik": 15, "rb_parlak_t": 42, "rb_parlak_d": 25},
+    "Soğuk sabah": {"sicaklik": -25, "kontrast": 8, "rb_golge_t": 215, "rb_golge_d": 25},
+    "Sinematik": {"kontrast": 18, "parlak": -25, "doygunluk": -12, "rb_golge_t": 195, "rb_golge_d": 35,
+                  "rb_parlak_t": 35, "rb_parlak_d": 30, "vinyet": -20},
+    "Soluk film": {"kontrast": -18, "siyah": 45, "doygunluk": -15, "gren": 25, "rb_golge_t": 160, "rb_golge_d": 12},
+    "Canlı manzara": {"canlilik": 40, "sis": 18, "netlik": 18, "golge": 25, "parlak": -30, "hsl_d5": 15},
+}
+
 _havuz = ThreadPoolExecutor(6)
 
 
@@ -151,6 +161,8 @@ def temizle(d):
             continue
         y = yeni_maske(m["tur"])
         y["ters"] = m.get("ters") is True
+        if isinstance(m.get("ad"), str):
+            y["ad"] = m["ad"][:40]
         if m["tur"] == "resim":
             y.update(ad=str(m.get("ad"))[:40], png=m.get("png"))
             if not isinstance(y["png"], str) or _maske_resmi(y["png"]) is None:
@@ -477,6 +489,9 @@ def gokyuzu_bul(im):
     ust = np.unique(etiket[:max(2, h // 50)])
     ust = [i for i in ust if i and (etiket[:max(2, h // 50)] == i).any(0).mean() > 0.08]  # üst kenara gerçekten yaslanan
     aday = np.isin(etiket, ust)
+    gece = _gece_gogu(im)
+    if gece is not None:
+        aday |= gece
     if aday.mean() < 0.03:
         return None
     _, etiket, bilgi, _ = cv2.connectedComponentsWithStats((~aday).astype(np.uint8))
@@ -490,7 +505,30 @@ def gokyuzu_bul(im):
     if (m == cv2.GC_FGD).any() and (m != cv2.GC_FGD).any():
         cv2.grabCut(cv2.cvtColor(im, cv2.COLOR_RGB2BGR), m, None, np.zeros((1, 65)), np.zeros((1, 65)), 3, cv2.GC_INIT_WITH_MASK)
     s = np.isin(m, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8) * 255
-    return cv2.GaussianBlur(s, (0, 0), 1)
+    return _kenara_uydur(cv2.GaussianBlur(s, (0, 0), 1), gri)
+
+
+def _gece_gogu(im):
+    """Karanlık ve düz, üst kenarın yarısından çoğunu tek parça kaplayan alan; yoksa None."""
+    h, w = im.shape[:2]
+    # Karekök karanlıktaki ayrıntıyı açar: ağaç, duvar ve bina düz görünmez
+    g = cv2.GaussianBlur(np.sqrt(cv2.cvtColor(im, cv2.COLOR_RGB2GRAY) * np.float32(255)), (0, 0), 2)
+    ort = cv2.blur(g, (15, 15))
+    duz = np.sqrt(np.maximum(cv2.blur(g * g, (15, 15)) - ort * ort, 0)) < 3
+    n, etiket = cv2.connectedComponents(duz.astype(np.uint8))
+    ust = etiket[:max(2, h // 50)]
+    aday = np.isin(etiket, [i for i in np.unique(ust) if i and (ust == i).any(0).mean() > 0.5])
+    # shortcut: pürüzsüz karanlık tavan da gökyüzü sanılır; ayırmak için sahneyi tanıyan bir model gerekir
+    return aday if 0.03 < aday.mean() < 0.95 and np.median(im.max(2)[aday]) < 90 else None
+
+
+def _kenara_uydur(m, gri):
+    """Maskenin kenarını fotoğrafın kenarına oturtur: çatıda keskin kalır, ışık halesinde yavaşça azalır (guided filter)."""
+    m, g, k = m.astype(np.float32) / 255, np.sqrt(gri / 255), (61, 61)
+    om, og = cv2.blur(m, k), cv2.blur(g, k)
+    a = (cv2.blur(m * g, k) - om * og) / (cv2.blur(g * g, k) - og * og + 1e-4)
+    s = cv2.blur(a, k) * g + cv2.blur(om - a * og, k)
+    return (np.clip((s - 0.1) / 0.8, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
 # ---------- otomatik ayarlar ----------

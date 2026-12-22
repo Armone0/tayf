@@ -6,10 +6,14 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
-- **Yapay zekâ açık pencerede:** Araçlar menüsünden izin verirsen yapay zekâ açık fotoğrafını ve Sayfa belgeni görüp sen izlerken düzenler. Her değişiklik tek Ctrl+Z ile geri alınır, izin her açılışta kapalı gelir.
+- **Yapay zekâ açık pencerede:** Araçlar menüsünden izin verirsen yapay zekâ açık fotoğrafını ve Sayfa belgeni görüp sen izlerken düzenler. Her değişiklik tek Ctrl+Z ile geri alınır, izin her açılışta kapalı gelir. Zemin, bayrak ya da lamba gibi bir yeri ayrıca seçebilir, yakından bakabilir, önceki hâliyle karşılaştırabilir, hazır görünümleri kullanabilir.
+- **Aynı boyda temizle ve netleştir:** büyütme modeli greni siler, kenarları netleştirir ve sonucu yeni dosyaya yazar. Büyütme artık üst çubuktaki **Büyüt** düğmesinde de var.
 
 ### Düzeltildi
 
+- **Gökyüzü** gece fotoğraflarında da bulunur; ışık halelerinin çevresinde sert kenar bırakmaz.
+- Şeritte seçili fotoğrafın küçük resmi maviye çalmaz.
+- Tayf'ı kapatmaktan vazgeçince yapay zekâ izni habersiz kapanmaz.
 - Gömülü küçük resmi olmayan RAW dosyaları (telefonların DNG'si) şeritte ve kütüphanede boş görünmez.
 - Yapay zekânın gökyüzü ve konu maskeleri, aynı istekte objektif düzeltmesi de varsa yerine tam oturur.
 

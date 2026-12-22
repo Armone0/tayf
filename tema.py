@@ -134,7 +134,7 @@ QToolBar {{ background: {CUBUK}; border: none; border-bottom: 1px solid {GIRDI};
 QToolBar::separator {{ width: 1px; background: {KENAR}; margin: 4px 6px; }}
 QToolBar#ray {{ border: none; border-right: 1px solid {GIRDI}; padding: 6px 4px; spacing: 4px; }}
 QToolBar#ray::separator {{ height: 1px; width: 24px; margin: 6px 6px; }}
-QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 8px; }}
+QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 7px; }}
 QToolButton:hover {{ background: {UZERI}; }}
 QToolButton:checked {{ background: {SECILI}; border-color: {KENAR}; }}
 QToolButton:focus {{ border-color: {VURGU}; }} QToolButton:disabled {{ color: {KAPALI}; }}

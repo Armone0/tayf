@@ -390,6 +390,11 @@ def test_gokyuzu():
     tam = cv2.resize(m, (w, h)) > 127
     assert (tam != (y < sirt)).mean() < 0.02
     assert I.gokyuzu_bul(im[500:]) is None and I.gokyuzu_bul(np.zeros((50, 50, 3), np.uint8)) is None
+    gece = np.where((y < sirt)[..., None], [9.0, 8.0, 14.0], yer * 0.5) + r.normal(0, 2, (h, w, 1))
+    gece[300:306, 200:206] = 255  # yıldız
+    m2 = I.gokyuzu_bul(gece.clip(0, 255).astype(np.uint8))
+    assert m2 is not None and ((cv2.resize(m2, (w, h)) > 127) != (y < sirt)).mean() < 0.03, "gece göğü de bulunur"
+    assert I.gokyuzu_bul(np.zeros((400, 600, 3), np.uint8)) is None
     p = ayarli()
     p["maskeler"] = [I.resim_maskesi("Gökyüzü", m)]
     p["maskeler"][0]["ayar"]["pozlama"] = -2.0

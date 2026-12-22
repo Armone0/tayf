@@ -363,7 +363,7 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
          "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
-        ("Büyütme ve netlik", "<b>Yapay zekâyla büyüt</b> fotoğrafının 2 ya da 4 katını yanına yeni dosya olarak yazar. Yakın çekimde farklı "
+        ("Büyütme ve netlik", "<b>Büyüt</b> düğmesi fotoğrafını büyütür ya da aynı boyda temizleyip netleştirir, sonucu yeni dosyaya yazar. Yakın çekimde farklı "
          "yerlere netlediğin kareleri <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Çalışma alanı", "Görünüm menüsündeki <b>Çalışma alanı</b>, işine göre yalnız gereken bölümleri açar: renk, rötuş ya da fotoğraf "
          "seçme. Kendi düzenini de kaydedersin.", lambda: _menu_yeri(p, "Görünüm"), None, None),

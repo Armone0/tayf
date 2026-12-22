@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     c.yaz(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
     assert c.iste("ping")["result"] == {}
     araclar = {t["name"]: t for t in c.iste("tools/list")["result"]["tools"]}
-    assert len(araclar) == 15 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
+    assert len(araclar) == 16 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
     c.yaz(b"bozuk {")
     assert c.oku()["error"]["code"] == -32700
     assert c.iste("yok")["error"]["code"] == -32601 and c.iste("tools/call", name="yok")["error"]["code"] == -32602
@@ -119,6 +119,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     assert "foto (2).jpg" in c.arac("foto_duzenle", yol="foto.jpg", hedef="foto.jpg")[0], "orijinalin üstüne yazılmaz"
     a = c.arac("foto_duzenle", yol="foto.jpg", maskeler=[{"yer": "konu", "ayar": {"doygunluk": -100}}])[1]
     assert np.ptp(a[288, 512].astype(int)) < 60 < np.ptp(a[60, 60].astype(int)), "yalnız konu griye döner"
+    a = c.arac("foto_duzenle", yol="foto.jpg", kirp={"kutu": [0.4, 0.4, 0.6, 0.6]})[1]
+    assert a.shape == (180, 320, 3), "kırpılmış önizleme gerçek piksellerle gelir"
+    assert c.arac("foto_duzenle", yol="foto.jpg", hazir="Siyah beyaz")[1].std(-1).max() < 6
     c.arac("arka_plan_sil", yol="foto.jpg", hedef="kesik.png")
     a = cv2.imdecode(np.fromfile(is_ / "kesik.png", np.uint8), cv2.IMREAD_UNCHANGED)
     assert a.shape == (900, 1600, 4) and a[450, 800, 3] > 200 and a[30, 30, 3] < 30 and a[450, 800, 2] > 180
@@ -166,7 +169,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     ilk = Path(belge).read_bytes()
     assert "belge (2).tsf" in c.arac("belge_degistir", yol=belge, islemler=[{"is": "sil", "oge": 0}])[0]
     assert Path(belge).read_bytes() == ilk, "kullanıcının değiştirdiği belgenin üstüne yazılmaz"
-    assert "izin verilmemiş" in c.arac("pencere_bak", True)[0]
+    assert "Tayf açık değil" in c.arac("pencere_bak", True)[0]
     print("tamam belge")
 
     c.p.stdin.close()

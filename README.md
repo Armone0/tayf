@@ -27,7 +27,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
-- **Yapay zekâyla büyütme:** 2 ya da 4 kat, ayrıntıyı tamamlayarak
+- **Yapay zekâyla büyütme:** 2 ya da 4 kat, ayrıntıyı tamamlayarak; istersen aynı boyda greni temizleyip netleştirir
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
 - **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
 
@@ -114,7 +114,7 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ açık fotoğrafını ve Sayfa belgeni görür, sen izlerken düzenler. Her değişiklik tek **Ctrl+Z** ile geri alınır. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Sayfa belgesini kaydetmek sana kalır. İzin her açılışta kapalı gelir. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ açık fotoğrafını ve Sayfa belgeni görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Sayfa belgesini kaydetmek sana kalır. İzin her açılışta kapalı gelir. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
 
 - Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen açık fotoğraf ve belge bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
@@ -192,9 +192,10 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 
 ## Bilinen sınırlar
 
-- RAW açma var, ama henüz gerçek RAW dosyalarıyla sınanmadı.
-- HDR, odak birleştirme, panorama ve gökyüzü maskesi yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
-- Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer.
+- RAW açma gerçek dosyalarla yalnız bir telefonun üç DNG'sinde sınandı.
+- HDR, odak birleştirme ve panorama yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
+- Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer. Odağı kaçmış fotoğrafı düzeltmez; kumaş gibi çok sık desenleri değiştirebilir.
+- Gökyüzü renginden ve düzlüğünden tanınır: pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video ve ses düzenlemez ([değerlendirme](docs/video-ses.md)).
 - PSD dosyalarını açmaz.

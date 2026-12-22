@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PyQt5.QtCore import QObject
 from PyQt5.QtNetwork import QLocalServer, QLocalSocket
@@ -16,6 +17,7 @@ from PyQt5.QtWidgets import QApplication
 
 import islem
 import yapay
+import zeka
 from egitim import Egitim
 from yapay import Hata
 
@@ -34,6 +36,11 @@ class Canli(QObject):
         self.sunucu = QLocalServer(self)
         self.sunucu.setSocketOptions(QLocalServer.UserAccessOption)
         self.sunucu.newConnection.connect(self._baglandi)
+        # İzin yokken de durur ama hiçbir şey okumaz: yapay zekâ "Tayf kapalı" ile "izin yok"u ayırabilsin
+        self.acik = QLocalServer(self)
+        self.acik.setSocketOptions(QLocalServer.UserAccessOption)
+        self.acik.newConnection.connect(lambda: self.acik.nextPendingConnection().abort())
+        self.acik.listen(self.kanal + yapay.ACIK)
         QApplication.instance().focusChanged.connect(self._odak)
 
     def ac(self):
@@ -46,6 +53,10 @@ class Canli(QObject):
 
     def kapat(self):
         self.sunucu.close()
+
+    def bitir(self):
+        self.kapat()
+        self.acik.close()
 
     def _odak(self, _, yeni):
         if yeni and yeni.window() in (self.p, self.p.sayfa):
@@ -72,7 +83,8 @@ class Canli(QObject):
                 raise Hata(f"Bu Tayf sürümünde {ad} yok; Tayf'ı güncelle.")
             yapay.denetle(girdi, yapay.ARACLAR[ad][3])
             yapay.KOKLER[:] = [Path(k) for k in d["kokler"]]
-            self._bos_mu()
+            if ad != "pencere_bak":
+                self._bos_mu()
             return ISLEVLER[ad](self, **girdi)
         return yapay.guvenli(f)
 
@@ -111,13 +123,26 @@ class Canli(QObject):
         p.bildir("Yapay zekâ bir değişiklik yaptı. Geri almak için Ctrl+Z.")
         p.bildirim_sure.start()
 
-    def _foto_yaniti(self, p, bolge=None, izgara=False):
+    def _foto_yaniti(self, p, bolge=None, izgara=False, maske=None, karsilastir=False, on=""):
         ayar = {k: round(p.p[k], 3) for k, *_ in islem.KAYDIRICILAR if p.p[k]}
-        im = islem.isle(p.foto["orta"], p.p, tur=np.uint8)
-        k, (h, w) = islem.kucult(yapay.kes(im, bolge), yapay.ONIZLEME), p.foto["tam"].shape[:2]
-        metin = (f"Açık fotoğraf: {p.yol.name}, {w} x {h} piksel. surum: {ozet(str(p.yol))}\nŞu anki ayarlar: {json.dumps(ayar)}, "
+        k, (h, w) = yapay.gorunum(p.foto["tam"], p.p, bolge), p.foto["tam"].shape[:2]
+        if p.buyuyen:
+            on += f"{p.buyuyen.name} büyütülüyor, daha bitmedi.\n"
+        metin = (f"{on}Açık fotoğraf: {p.yol.name}, {w} x {h} piksel. surum: {ozet(str(p.yol))}\nŞu anki ayarlar: {json.dumps(ayar)}, "
                  f"kırpma {json.dumps(p.p['kirp'])}, {len(p.p['maskeler'])} maske, {len(p.p['lekeler'])} silinmiş leke. {yapay.olcum(k)}")
-        return yapay.yanit(metin, yapay.izgarali(k, bolge) if izgara else k)
+        metin += yapay.maske_listesi(p.foto["orta"], p.p)
+        once = []
+        if karsilastir:
+            once = [yapay.gorunum(p.foto["tam"], {**islem.varsayilan(), "kirp": p.p["kirp"]}, bolge)]
+            metin += "\nİlk resim ayarsız, ikinci resim şimdiki hâli."
+        if maske:
+            if maske > len(p.p["maskeler"]):
+                raise Hata(f"{maske} numaralı maske yok.")
+            a = yapay.kes(yapay.maske_alani(p.foto["orta"], p.p, p.p["maskeler"][maske - 1]), bolge)
+            a = cv2.resize(np.ascontiguousarray(a), k.shape[1::-1])[..., None] * 0.6
+            k = (k * (1 - a) + np.float32([255, 0, 0]) * a).astype(np.uint8)
+            metin += f"\n{maske}. maskenin yeri kırmızı."
+        return yapay.yanit(metin, *once, yapay.izgarali(k, bolge) if izgara else k)
 
     def _sayfa_yaniti(self, p, bolge=None):
         b, no = p._belge(), p.yer + 1
@@ -128,18 +153,33 @@ class Canli(QObject):
 
     # --- araçlar ---
 
-    def bak(self, bolum=None, bolge=None, izgara=False):
+    def bak(self, bolum=None, bolge=None, izgara=False, maske=None, karsilastir=False):
         if (bolum or self.bolum) == "sayfa":
             return self._sayfa_yaniti(self._sayfa(), bolge)
-        return self._foto_yaniti(self._foto(), bolge, izgara)
+        return self._foto_yaniti(self._foto(), bolge, izgara, maske, karsilastir)
 
-    def duzenle(self, surum, ayar=None, otomatik=False, kirp=None, maskeler=None):
+    def _ayni_foto(self, surum):
         p = self._foto()
         if surum != ozet(str(p.yol)):
             raise Hata("Kullanıcı başka bir fotoğrafa geçmiş. Önce pencere_bak ile bak.")
+        return p
+
+    def buyut(self, surum, kat):
+        p = self._ayni_foto(surum)
+        if p.buyuyen:
+            raise Hata("Zaten süren bir büyütme var. pencere_bak ile bitmesini bekle.")
+        w, h = islem.donusum(p.foto["tam"].shape[1], p.foto["tam"].shape[0], p.p)[1]
+        if w * h * kat * kat > zeka.BUYUK_PIKSEL:
+            raise Hata(f"Sonuç çok büyük olur ({w * kat} x {h * kat}). Daha az büyüt ya da önce kırp.")
+        p.buyut(kat)
+        return self._foto_yaniti(p, on=f"Başladı; bu bilgisayarın hızına göre yaklaşık {max(5, round(w * h * 8e-6 / (4 if kat == 1 else 1)))} saniye sürer. "
+                                       "Bitince pencerede yeni dosya açılır ve surum değişir; pencere_bak ile bak.\n")
+
+    def duzenle(self, surum, ayar=None, otomatik=False, kirp=None, maskeler=None, hazir=None, maske_sil=()):
+        p = self._ayni_foto(surum)
         p._durdu()  # kullanıcının bekleyen değişikliği kendi adımı olsun
         once = p.gecmis[p.sira]
-        p._ayarla(yapay._ayarla(p.foto["orta"], ayar, otomatik, kirp, maskeler, p.p))
+        p._ayarla(yapay._ayarla(p.foto["orta"], ayar, otomatik, kirp, maskeler, p.p, hazir, maske_sil))
         p._durdu()
         self._yazildi("fotograf", p, once)
         return self._foto_yaniti(p)
@@ -169,4 +209,5 @@ class Canli(QObject):
         return self._foto_yaniti(p) if bolum == "fotograf" else self._sayfa_yaniti(p)
 
 
-ISLEVLER = {"pencere_bak": Canli.bak, "pencere_duzenle": Canli.duzenle, "pencere_degistir": Canli.degistir, "pencere_geri_al": Canli.geri_al}
+ISLEVLER = {"pencere_bak": Canli.bak, "pencere_duzenle": Canli.duzenle, "pencere_degistir": Canli.degistir, "pencere_geri_al": Canli.geri_al,
+            "pencere_buyut": Canli.buyut}
