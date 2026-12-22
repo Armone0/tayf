@@ -4,6 +4,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [1.2] - 2026-12-22
+
 ### Eklendi
 
 - **Alttakine kırp** (Ctrl+Alt+G): katman yalnız altındakinin dolu yerinde görünür; fotoğrafı yazının ya da şeklin içine koymak, ayar katmanını tek katmana uygulamak için
@@ -65,6 +67,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.2]: https://github.com/Armone0/tayf/releases/tag/v1.2
 [1.1]: https://github.com/Armone0/tayf/releases/tag/v1.1
 [1.0.1]: https://github.com/Armone0/tayf/releases/tag/v1.0.1
 [1.0]: https://github.com/Armone0/tayf/releases/tag/v1.0
