@@ -10,6 +10,9 @@ Bitirince kısa yaz: ne değişti, ne düzeltilemedi, nasıl geri alınır. İst
 
 _TASARIM = """- Önce tek cümleyle karar ver: kim okuyacak, ilk ne görülecek? Tek bir odak seç, gerisi ona yardım etsin.
 - En çok 2 yazı tipi, 3 ana renk. Renkleri fotoğraftan ya da konudan al. Başlık, alt yazının en az 2-3 katı büyük olsun.
+- Yazı tipini işe göre seç. Afiş ve büyük başlık: Bebas Neue, Oswald. Logo ve sade tasarım: Montserrat, Poppins. Şık başlık: Playfair Display.
+  Uzun metin: Lora. El yazısı, yalnız kısa söz: Caveat, Pacifico. Bebas Neue küçük harfi büyük çizer; Pacifico ve Caveat'ı hep büyük harfle yazma.
+  Oswald, Poppins ve Pacifico'nun satırı yüksektir: kutusunu harf boyunun en az 2 katı yap, yoksa yazı görünmez.
 - Kenarlarda her yerde aynı boşluk (kısa kenarın %5-8'i). Öğeler ortak bir çizgiye hizalansın; boş yer bırakmaktan korkma.
 - Yazı ile arkası arasında güçlü açık-koyu farkı olsun. Fotoğrafın karışık yerine yazı koyma; sakin yer yoksa arkasına yarı saydam şekil ya da gölge.
 - Kullanıcının vermediği tarih, fiyat, adres, telefon gibi bilgiyi uydurma. Süs yazısı uydurduysan söyle."""

@@ -4,6 +4,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **8 hazır yazı tipi:** Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat ve Pacifico; Türkçe harfleri tam.
+- **Yazı tipi ekle:** yazı penceresindeki düğmeyle indirdiğin `.ttf` ya da `.otf` dosyasını Windows'a kurmadan kullanırsın.
+- Yapay zekâ bu yazı tiplerini tanır; bilgisayarda olmayan bir yazı tipi isterse sessizce başkasına dönmez, uyarı alır.
+
 ## [2.0] - 2026-12-22
 
 Yapay zekâ artık açık pencerede, dört bölümde de sen izlerken çalışıyor. Bölümler adını Türk mitolojisinden alıyor.

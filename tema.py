@@ -1,9 +1,17 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Figma'daki tasarımın renkleri, simgeleri ve Qt stil sayfası."""
+import hashlib
+from pathlib import Path
+
 from PyQt5.QtCore import QByteArray, QRectF, Qt
-from PyQt5.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QLinearGradient, QPainter, QPixmap
 from PyQt5.QtSvg import QSvgRenderer
+
+import dosya
+
+YAZI_TIPI = Path(__file__).parent / "yazi_tipi"
+HAZIR_YAZI = ("Bebas Neue", "Caveat", "Lora", "Montserrat", "Oswald", "Pacifico", "Playfair Display", "Poppins")  # YAZI_TIPI'nde duranlar
 
 TUVAL, PANEL, CUBUK, GIRDI = "#1c1c1c", "#232323", "#2a2a2a", "#171717"
 CIZGI, KENAR, RAY, SIFIR = "#383838", "#4a4a4a", "#4d4d4d", "#6e6e6e"
@@ -194,3 +202,27 @@ QLabel#sayac {{ color: {VURGU}; font-size: 13px; font-weight: 600; }} QLabel#eba
 QLabel#emetin {{ color: {YAZI}; font-size: 14px; }} QFrame#egitim QPushButton {{ font-size: 14px; padding: 7px 16px; }}
 QLabel#oldu {{ color: {VURGU}; font-size: 14px; font-weight: 600; }}
 """
+
+
+def yazi_tipi_klasoru(veri):
+    return veri / "yazi_tipi"
+
+
+def yazi_tiplerini_yukle(veri):
+    """Tayf'la gelen ve kullanıcının eklediği yazı tiplerini tanıtır; QGuiApplication açıldıktan sonra çağrılır."""
+    for d in (YAZI_TIPI, yazi_tipi_klasoru(veri)):
+        for f in sorted(d.glob("*.[to]tf")):
+            QFontDatabase.addApplicationFont(str(f))
+
+
+def yazi_tipi_ekle(yol, veri):
+    """Yazı tipini tanıtır, sonraki açılışlar için kopyalar; ailesinin adını döndürür."""
+    b = Path(yol).read_bytes()
+    no = QFontDatabase.addApplicationFontFromData(b)
+    if no < 0:
+        raise ValueError(f"{Path(yol).name} bir yazı tipi değil ya da bozuk.")
+    d = yazi_tipi_klasoru(veri)
+    d.mkdir(parents=True, exist_ok=True)
+    # özet: ayrı ailelerin aynı adlı dosyaları (Regular.ttf) birbirini ezmesin
+    dosya.bayt_yaz(d / f"{Path(yol).stem}-{hashlib.sha256(b).hexdigest()[:8]}{Path(yol).suffix.lower()}", b)
+    return QFontDatabase.applicationFontFamilies(no)[0]

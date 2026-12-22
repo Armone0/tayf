@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
-from PyQt5.QtGui import QColor, QMouseEvent, QPainter
+from PyQt5.QtGui import QColor, QFont, QFontDatabase, QMouseEvent, QPainter
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
@@ -23,6 +23,7 @@ import islem
 import katman as K
 from cizim import Cizim
 from sayfa import Sayfa
+import tema
 import uygulama
 from test_uygulama import bekle, suruk
 
@@ -1495,9 +1496,32 @@ def test_sekil_yazi(d, cek):
         z.writestr("0.png", cv2.imencode(".png", np.full((100, 100, 4), 255, np.uint8))[1].tobytes())
     _, _, kk = K.proje_oku(d / "eski.fdk")
     assert kk[0].maske is None and kk[1]._pay() == 0
+    st.VERI = d / "yazi_veri"
     p = K.YaziPenceresi(st, YAZI)
     assert {**p.deger(), "metin": YAZI["metin"]} == {**YAZI, "kenar": 0, "kenar_renk": "#000000", "golge": False, "kavis": 0, "harf": 0}
     cek(p, "19_yazi_penceresi")
+    # kullanıcının yazı tipi: listede olmayan aile eklenince seçilir, kopyası sonraki açılışta da yüklenir; bozuk dosya eklenmez
+    ttf, bozuk, kutu = d / "Regular.ttf", d / "bozuk.ttf", (K.QFileDialog.getOpenFileNames, K.QMessageBox.warning)
+    b = (tema.YAZI_TIPI / "BebasNeue-Regular.ttf").read_bytes()
+    ttf.write_bytes(b.replace("Bebas Neue".encode("utf-16-be"), "Tayf Deney".encode("utf-16-be")).replace(b"Bebas Neue", b"Tayf Deney"))
+    bozuk.write_bytes(b"yazi tipi degil")
+    uyari = []
+    K.QFileDialog.getOpenFileNames, K.QMessageBox.warning = lambda *a: ([str(ttf), str(bozuk)], ""), lambda *a: uyari.append(a[2])
+    try:
+        assert "Tayf Deney" not in QFontDatabase().families()
+        next(x for x in p.findChildren(K.QPushButton) if x.text() == "Yazı tipi ekle...").click()
+        ttf.write_bytes(b)  # başka aile, aynı dosya adı
+        p._yazi_tipi_ekle()
+        assert p.deger()["font"] == "Bebas Neue"
+    finally:
+        K.QFileDialog.getOpenFileNames, K.QMessageBox.warning = kutu
+    p.font_.setCurrentFont(QFont("Tayf Deney"))
+    assert p.deger()["font"] == "Tayf Deney" and len(uyari) == 2 and "bozuk.ttf" in uyari[0]
+    assert len(list(tema.yazi_tipi_klasoru(st.VERI).iterdir())) == 2
+    QFontDatabase.removeAllApplicationFonts()
+    assert "Tayf Deney" not in QFontDatabase().families()
+    tema.yazi_tiplerini_yukle(st.VERI)
+    assert {"Tayf Deney", *tema.HAZIR_YAZI} <= set(QFontDatabase().families())
     st.kayitli = st.sira
     st.close()
 

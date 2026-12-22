@@ -1,0 +1,11 @@
+Dosyalar https://github.com/google/fonts deposunun ofl klasöründen, değiştirilmeden alındı (sabit kalınlıklı sürümler).
+Lisans: SIL Open Font License 1.1, her ailenin metni <ad>-OFL.txt dosyasında.
+
+Montserrat       commit 160c7fe82ecb74b108d886ed8d27762f6e346163
+Poppins          commit 7dc16b7de42db624b902f2292b68ed9e489e5053
+PlayfairDisplay  commit d08233f9c581786e8c834a1f0695a4f27869c119
+Lora             commit 5d3408b6aca8b7367e232c4900c7b27b2c320466
+Oswald           commit 23a95a792463c0670ef0f6d8cb0ba5fc4e7fd7ad
+Caveat           commit bac9b4ad19c8f13b8586908f09c735b528a05b2e
+BebasNeue        commit 1e42f687f08eac15a39bde41db3d32198d269067
+Pacifico         commit 34ce35e2b6d7a1467c0ecfd9cd13082a87ffd23e

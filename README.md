@@ -65,6 +65,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Çökmeye karşı kendiliğinden yedek
 - Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı
+- **Yazı tipleri:** 8 hazır yazı tipi gelir, indirdiğini Windows'a kurmadan eklersin
 - Şekiller: rengi ve kenarı sonradan değişir
 - **Şablonlar:** gönderi, hikâye, video kapağı; kendi tasarımını da şablon yaparsın
 - **[Eklentiler](docs/eklenti.md):** kendi süzgecini birkaç satır Python ile yaz
@@ -209,6 +210,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video ve ses düzenlemez ([değerlendirme](docs/video-ses.md)).
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
+- Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.
 
 ## Teşekkürler
@@ -224,6 +226,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 | [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
+| [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](model/buyut-LISANS.txt) |
 
 Ekran görüntülerindeki fotoğraflar: roket (SpaceX, kamu malı), uzay (NASA, Hubble), fincan (Rachel Michetti, CC0), kedi (Stefan van der Walt, CC0).

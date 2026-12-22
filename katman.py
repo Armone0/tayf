@@ -1598,7 +1598,14 @@ class YaziPenceresi(QDialog):
         self.golge.setChecked(bool(y.get("golge")))
         f = QFormLayout(self)
         f.addRow("Metin", self.metin)
-        f.addRow("Yazı tipi", self.font_)
+        s = QHBoxLayout()
+        s.addWidget(self.font_, 1)
+        if ebeveyn.VERI:
+            b = QPushButton("Yazı tipi ekle...")
+            b.setToolTip("İndirdiğin .ttf ya da .otf dosyasını Windows'a kurmadan Tayf'ta kullan")
+            b.clicked.connect(self._yazi_tipi_ekle)
+            s.addWidget(b)
+        f.addRow("Yazı tipi", s)
         f.addRow("Boyut (px)", self.boy)
         f.addRow("Kavis (-100, 100)", self.kavis)
         f.addRow("Harf aralığı (%)", self.harf)
@@ -1612,6 +1619,17 @@ class YaziPenceresi(QDialog):
         f.addRow("Kenar çizgisi (px)", s)
         f.addRow(_dugmeler(self))
         self.metin.selectAll()
+
+    def _yazi_tipi_ekle(self):
+        aile = None
+        for yol in QFileDialog.getOpenFileNames(self, "Yazı tipi ekle", "", "Yazı tipi (*.ttf *.otf)")[0]:
+            try:
+                aile = tema.yazi_tipi_ekle(yol, self.parent().VERI)
+            except (OSError, ValueError) as h:
+                QMessageBox.warning(self, "Yazı tipi eklenemedi", str(h))
+        if aile:
+            _kavis_yolu.cache_clear()  # eksik yazı tipiyle çizilmiş kavisli yazılar yenilensin
+            self.font_.setCurrentFont(QFont(aile))
 
     def _renk_dugmesi(self, ad, alan, baslik):
         b = QPushButton(renk_simgesi(getattr(self, alan)), ad)

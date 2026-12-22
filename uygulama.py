@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QIcon, QKeySequence, QPixmap
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
     QFileDialog, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
@@ -1979,6 +1979,7 @@ def uygulama():
     a = QApplication(sys.argv)
     a.setStyle("Fusion")
     VERI.mkdir(exist_ok=True)
+    tema.yazi_tiplerini_yukle(VERI)
     a.setStyleSheet(tema.stil(VERI))
     a.setWindowIcon(QIcon(tema.uygulama_simgesi()))
     return a
@@ -1995,6 +1996,7 @@ def kontrol():
     assert eklenti.calistir(eklenti.ORNEK.encode(), "örnek.py", im).shape == im.shape
     a = uygulama()  # referans tutulmazsa Qt hemen kapanır
     assert not a.windowIcon().isNull() and not tema.simge("el").pixmap(20, 20).isNull() and (VERI / "tik.png").exists()
+    assert set(tema.HAZIR_YAZI) <= set(QFontDatabase().families())
     import sablon
     assert all(not sablon.kucuk_resim(*f()).isNull() for f in sablon.HAZIR[1].values()) and sablon.HAZIR[3]["Afiş (A3)"]()["sayfalar"]
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)

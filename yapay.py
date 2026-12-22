@@ -20,7 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PyQt5.QtCore import QBuffer, QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QGuiApplication, QPainterPath, QTransform
+from PyQt5.QtGui import QColor, QFontDatabase, QGuiApplication, QPainterPath, QTransform
 from PyQt5.QtNetwork import QLocalSocket
 
 import arkaplan
@@ -31,6 +31,7 @@ import islem
 import rehber
 import sablon
 import sayfa as belgeler
+import tema
 import zeka
 from duzen import cerceve_olur, cerceveye_koy
 from efekt import stil as stil_oku
@@ -369,6 +370,13 @@ def renk_oku(r):
     return QColor(r).name()
 
 
+def font_oku(ad):
+    for f in QFontDatabase().families():
+        if f.lower() == ad.lower():
+            return f
+    raise Hata(f"Yazı tipi yok: {ad}. Tayf'la gelenler: {', '.join(tema.HAZIR_YAZI)}. Kullanıcı yazı penceresindeki Yazı tipi ekle düğmesiyle yenisini ekleyebilir.")
+
+
 def cerceve(k):
     w, h = k.boyut()
     return k.matris().mapRect(QRectF(0, 0, w, h))
@@ -474,7 +482,7 @@ def _tasi(k, x, y):
 
 
 def _yazi_ekle(b, L, metin, x, y, en, yuk, boy, renk="#222222", kalin=False, italik=False, hiza="sol", font="Segoe UI", harf=0):
-    k = sablon._kutulu(metin, x, y, en, yuk, boy, renk_oku(renk), kalin, hiza, font=font, italik=italik, harf=harf)
+    k = sablon._kutulu(metin, x, y, en, yuk, boy, renk_oku(renk), kalin, hiza, font=font_oku(font), italik=italik, harf=harf)
     if "bolum" in b:  # kutulu yazı yalnız Sayfa'da var: satırlar burada bölünüp düz yazı yapılır
         k.duzen()
         parca = [(d.text(), d.lineAt(i)) for d in k._kucuk["duzen"][3] for i in range(d.lineCount())]
@@ -602,6 +610,8 @@ def _sekle_foto(b, L, oge, yol):
 
 
 def _degistir(b, L, oge, x=None, y=None, en=None, yuk=None, aci=None, opaklik=None, renk=None, gorunur=None, karisim=None, efekt=None, ayar=None, **yazi):
+    if "font" in yazi:
+        yazi["font"] = font_oku(yazi["font"])
     if yazi and not oge.yazi:
         raise Hata(f"{', '.join(yazi)} yalnız yazıda değişir.")
     if "hiza" in yazi and not kutulu(oge):
@@ -816,7 +826,7 @@ AYAR = [k for k in islem.KAYDIRICILAR if k not in islem.LUT]
 RENK_ADLARI = ", ".join(f"{i} {ad}" for i, (ad, _) in enumerate(islem.RENKLER))
 
 YAZI_ALAN = dict(metin=metin(), boy=sayi(1, 5000, "Harf boyu, piksel", "integer"), renk=RENK, kalin=dogru("Kalın"), italik=dogru("İtalik"),
-                 hiza=metin(enum=list(HIZALAR)), font=metin("Yazı tipi adı. Bahnschrift'in kalınını kullanma: Windows bazı harflerini ince çiziyor"), harf=sayi(-20, 200, "Harf aralığı, harf boyunun yüzdesi", "integer"))
+                 hiza=metin(enum=list(HIZALAR)), font=metin(f"Yazı tipi adı. Tayf'la gelenler: {', '.join(tema.HAZIR_YAZI)}. Windows'takiler de olur. Bahnschrift'in kalınını kullanma: Windows bazı harflerini ince çiziyor"), harf=sayi(-20, 200, "Harf aralığı, harf boyunun yüzdesi", "integer"))
 EFEKT = {**nesne(**{tur: {**nesne(ac=dogru("false: kaldır"), renk=RENK, **{a: sayi(az, cok, ad) for a, ad, az, cok, _ in alanlar}), "description": baslik}
                    for tur, (baslik, _, alanlar) in efekt.STIL.items()}), "description": "Yalnız Ülgen. Yazdığın efekt açılır, ötekiler kalır"}
 KATMAN_AYAR = {**nesne(**{a: sayi(az, cok, ad) for t in ("isik", "renk") for a, ad, az, cok, _ in efekt.AYARLAR[t][1]},
@@ -1016,6 +1026,7 @@ def calistir(klasorler):
     giris, cikis = os.fdopen(os.dup(0), "rb"), os.fdopen(os.dup(1), "wb")
     os.dup2(os.open(os.devnull, os.O_WRONLY), 1)  # kitaplıkların yazdığı satırlar protokolü bozmasın
     uyg = QGuiApplication(sys.argv[:1])  # yazı çizmek için gerekli; pencere açılmaz
+    tema.yazi_tiplerini_yukle(Path.home() / ".foto_duzenleyici")
 
     def gonder(m):
         cikis.write(json.dumps({"jsonrpc": "2.0", **m}, ensure_ascii=False).encode("utf-8") + b"\n")

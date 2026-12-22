@@ -75,6 +75,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     uyg = QGuiApplication([])
     import islem
     import katman as K
+    import tema
     import yapay
     yapay.KOKLER[:], coz, cozulen = [is_], Path.resolve, []
     Path.resolve = lambda y, *a: cozulen.append(y) or coz(y, *a)
@@ -87,6 +88,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     assert not cozulen, "dışarıdaki yola hiç bakılmaz, ağdaki bilgisayara bağlanılmaz"
     assert yapay.izinli("foto.jpg") == is_ / "foto.jpg" and cozulen
     Path.resolve = coz
+    eklenen = ev / ".foto_duzenleyici" / "yazi_tipi"  # kullanıcının pencereden eklediği yazı tipini arka plan da kullanır
+    eklenen.mkdir(parents=True)
+    b = (tema.YAZI_TIPI / "Pacifico-Regular.ttf").read_bytes()
+    (eklenen / "a.ttf").write_bytes(b.replace("Pacifico".encode("utf-16-be"), "TayfDene".encode("utf-16-be")).replace(b"Pacifico", b"TayfDene"))
     c = Istemci(ev, is_)
     r = c.iste("initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name": "deneme", "version": "1"})["result"]
     assert r["protocolVersion"] == "2025-06-18" and "tools" in r["capabilities"] and r["serverInfo"]["name"] == "tayf"
@@ -179,6 +184,15 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     yapay.islemleri_uygula(b, C, [{"is": "foto_ekle", "yol": "foto.jpg", "x": 0, "y": 0, "en": 1600}])
     assert K.birlestir(C, 1600, 1000).pixelColor(100, 100).lightness() < acik.lightness() * 0.8, "Tayf'taki düzenlemesiyle eklenir"
     (is_ / "foto.jpg.duzen.json").unlink()
+    yaz = {"is": "yazi_ekle", "metin": "Işığı çöz", "x": 100, "y": 100, "en": 800, "yuk": 300, "boy": 150}
+    c.arac("belge_olustur", hedef="font.tsf", en=1000, yuk=800, birim="px")
+    resim = {f: c.arac("belge_degistir", yol="font.tsf", islemler=[*([{"is": "sil", "oge": 0}] if i else []), {**yaz, "font": f}])[1]
+             for i, f in enumerate(("Segoe UI", *tema.HAZIR_YAZI, "pacifico", "TayfDene"))}
+    assert (resim["Pacifico"] == resim["pacifico"]).all() and (resim["Pacifico"] == resim["TayfDene"]).all()
+    fark = ["Segoe UI", *tema.HAZIR_YAZI]
+    assert all((resim[a] != resim[b]).any() for i, a in enumerate(fark) for b in fark[:i]), "her yazı tipi gerçekten kendi harfleriyle çizilir"
+    assert "Yazı tipi yok: Playfair." in c.arac("belge_degistir", True, yol="font.tsf", islemler=[{**yaz, "font": "Playfair"}])[0]
+    assert "Yazı tipi yok" in c.arac("belge_degistir", True, yol="font.tsf", islemler=[{"is": "degistir", "oge": 0, "font": "Yok"}])[0]
     ilk = Path(belge).read_bytes()
     for kotu in ([{"is": "sil", "oge": 0}, {"is": "sil", "oge": 0}], [{"is": "sekle_foto", "oge": 1, "yol": str(dis / "gizli.jpg")}],
                  [{"is": "degistir", "oge": 0, "metin": "x"}], [{"is": "degistir", "oge": 0, "renk": "mavimsi"}], [{"is": "uç"}], [{"is": "sil"}]):
@@ -199,6 +213,6 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
 
     c.p.stdin.close()
     assert c.p.wait(20) == 0, "istemci kapanınca sunucu da kapanır"
-    assert not (ev / ".foto_duzenleyici").exists(), "kullanıcı ayarlarına dokunmaz"
+    assert [f.name for f in (ev / ".foto_duzenleyici").rglob("*")] == ["yazi_tipi", "a.ttf"], "kullanıcı ayarlarına dokunmaz"
     os.rmdir(is_ / "kisayol")  # kısayol silinir, gösterdiği klasör durur
     print("tamam kapanış")
