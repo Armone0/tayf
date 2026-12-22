@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Maskeler bölümü** (Ayzıt): yapay zekânın bulduğu ve elle çizdiğin maskeler ayrı gruplarda. Liste boşken yer kaplamaz, silme düğmesi listenin altında.
+
 ## [2.1] - 2026-12-22
 
 Bir listeden yüzlerce sertifika ya da kartvizit, QR kod ve daha sade bir ekran.

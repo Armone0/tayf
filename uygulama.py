@@ -483,9 +483,20 @@ class Pencere(AnaPencere):
 
         # --- maskeler ---
         d = self.maske_bolum = self._bolum("Maskeler", lambda p: bool(p["maskeler"]), False)
+        self.maske_dugme = {}
+        d.addWidget(QLabel("Yapay zekâ seçsin", objectName="grup"))
         s = QHBoxLayout()
         s.setSpacing(4)
-        self.maske_dugme = {}
+        for ad, ipucu in (("Konu", "Öne çıkan kişiyi ya da nesneyi kendisi bulur"), ("Gökyüzü", "Gökyüzünü kendisi bulur")):
+            b = self.maske_dugme[ad] = QPushButton(ad)
+            b.setToolTip(ipucu)
+            b.clicked.connect(lambda _, ad=ad: self.maske_bul(ad))
+            s.addWidget(b)
+        d.addLayout(s)
+        d.addSpacing(6)
+        d.addWidget(QLabel("Kendin çiz", objectName="grup"))
+        s = QHBoxLayout()
+        s.setSpacing(4)
         for tur, ad in (("firca", "Fırça"), ("dogrusal", "Doğrusal"), ("dairesel", "Dairesel"), ("renk", "Renk")):
             b = QPushButton(ad)
             b.setStyleSheet("padding: 5px 2px")
@@ -494,42 +505,42 @@ class Pencere(AnaPencere):
             self.maske_dugme[tur] = b
             s.addWidget(b)
         d.addLayout(s)
-        s = QHBoxLayout()
-        for ad, ipucu in (("Gökyüzü", "Gökyüzünü kendisi bulur"), ("Konu", "Öne çıkan kişiyi ya da nesneyi kendisi bulur")):
-            b = self.maske_dugme[ad] = QPushButton(ad)
-            b.setToolTip(ipucu)
-            b.clicked.connect(lambda _, ad=ad: self.maske_bul(ad))
-            s.addWidget(b)
-        d.addLayout(s)
+        d.addSpacing(6)
         self.maske_liste = QListWidget()
-        self.maske_liste.setFixedHeight(88)
+        self.maske_liste.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.maske_liste.currentRowChanged.connect(self._maske_secildi)
         d.addWidget(self.maske_liste)
         self.maske_ayar = QWidget()
         d.addWidget(self.maske_ayar)
         d = QVBoxLayout(self.maske_ayar)
-        d.setContentsMargins(0, 0, 0, 0)
+        d.setContentsMargins(0, 4, 0, 0)
+        self.ters_kutu = QCheckBox("Tersini seç")
+        self.ters_kutu.setToolTip("Maskenin içi yerine dışı ayarlanır")
+        self.ters_kutu.clicked.connect(self._ters_yaz)
+        b = QPushButton("Maskeyi sil")
+        b.clicked.connect(self.maske_sil)
+        s = QHBoxLayout()
+        s.addWidget(self.ters_kutu, 1)
+        s.addWidget(b)
+        d.addLayout(s)
         self.firca_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 20, arac=True)
         self.firca_boy.degisti.connect(lambda v: self.tuval.firca.update(r=v / 500))
         self.yumusak = Kaydirici("Kenar yumuşaklığı", 0, 100, 1, 50, arac=True)
         self.yumusak.degisti.connect(self._yumusak_yaz)
         self.sil_kutu = QCheckBox("Silgi: boyanan yeri maskeden çıkar")
         self.sil_kutu.toggled.connect(lambda v: self.tuval.firca.update(sil=v))
-        self.ters_kutu = QCheckBox("Maskeyi ters çevir")
-        self.ters_kutu.clicked.connect(self._ters_yaz)
         self.tolerans = Kaydirici("Renk aralığı", 0, 100, 1, 30, arac=True)
         self.tolerans.degisti.connect(self._tolerans_yaz)
-        for o in (self.firca_boy, self.yumusak, self.tolerans, self.sil_kutu, self.ters_kutu):
+        for o in (self.firca_boy, self.yumusak, self.tolerans, self.sil_kutu):
             d.addWidget(o)
+        d.addSpacing(6)
+        d.addWidget(QLabel("Seçili yerin ayarı", objectName="grup"))
         self.maske_kaydirici = {}
         for k, ad, az, cok, adim in islem.MASKE_AYAR:
             o = Kaydirici(ad, az, cok, adim, renkler=CUBUK_RENK.get(k))
             o.degisti.connect(lambda v, k=k: self._maske_yaz(k, v))
             self.maske_kaydirici[k] = o
             d.addWidget(o)
-        b = QPushButton("Bu maskeyi sil")
-        b.clicked.connect(self.maske_sil)
-        d.addWidget(b)
 
         # --- genel ayarlar ---
         for ad, tanim, dugme, islev in (("Işık", islem.ISIK, "Otomatik", self.otomatik),
@@ -1366,7 +1377,10 @@ class Pencere(AnaPencere):
         self.maske_liste.clear()
         for i, m in enumerate(self.p["maskeler"]):
             self.maske_liste.addItem(f"{i + 1}. {m.get('ad') or MASKE_AD[m['tur']]}")
-        self.maske_liste.setCurrentRow(min(max(sec, 0), len(self.p["maskeler"]) - 1))
+        n = len(self.p["maskeler"])
+        self.maske_liste.setVisible(n > 0)
+        self.maske_liste.setFixedHeight(min(n, 5) * max(self.maske_liste.sizeHintForRow(0), 20) + 4)
+        self.maske_liste.setCurrentRow(min(max(sec, 0), n - 1))
         self.maske_liste.blockSignals(False)
         self._maske_goster()
 
@@ -1429,7 +1443,7 @@ class Pencere(AnaPencere):
         self.e_kirmizi.setChecked(True)
         self._arac("maske")
         self.degisti()
-        self.statusBar().showMessage("Kırmızı yerler seçildi. Sağdan ayar ver; tersini istersen Maskeyi ters çevir'i işaretle.", 10000)
+        self.statusBar().showMessage("Kırmızı yerler seçildi. Sağdan ayar ver; tersini istersen Tersini seç'i işaretle.", 10000)
 
     def _maske_renk_sec(self, nokta):
         renk = islem.renk_al(islem.objektif(self.foto["orta"], self.p), self.p["lekeler"], nokta)
