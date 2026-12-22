@@ -489,11 +489,10 @@ def gokyuzu_bul(im):
     ust = np.unique(etiket[:max(2, h // 50)])
     ust = [i for i in ust if i and (etiket[:max(2, h // 50)] == i).any(0).mean() > 0.08]  # üst kenara gerçekten yaslanan
     aday = np.isin(etiket, ust)
-    gece = _gece_gogu(im)
-    if gece is not None:
-        aday |= gece
     if aday.mean() < 0.03:
-        return None
+        aday = _gece_gogu(im)
+        if aday is None:
+            return None
     _, etiket, bilgi, _ = cv2.connectedComponentsWithStats((~aday).astype(np.uint8))
     aday |= (bilgi[:, cv2.CC_STAT_AREA] < 0.004 * h * w)[etiket]  # güneş, kuş, toz lekesi
     # Kenarı renk modeli bulsun: bulunan çekirdek kesin, çevresi belirsiz

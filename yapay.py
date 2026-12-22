@@ -263,6 +263,8 @@ def _maskele(p, eski, im, maskeler, sil):
     bulunan = {}
     for m, ad in zip(maskeler, adlar):
         yer, onceki = m.get("yer"), next((x for x in p["maskeler"] if x.get("ad") == BENDEN + ad), None)
+        if fazla := [a for a in ("kutu", "bas", "son", "noktalar") if a in m and a not in GEREKEN.get(yer, ())]:
+            raise Hata(f"{yer or "yer verilmeyen"} maskede {' ve '.join(fazla)} kullanılmaz. Yerini kendin vermek için: elips (kutu), gecis (bas, son) ya da cokgen (noktalar).")
         if not yer:
             if not onceki:
                 raise Hata(f"Senin {ad} adlı bir masken yok; yeni maske için yer de ver.")
@@ -270,8 +272,6 @@ def _maskele(p, eski, im, maskeler, sil):
             continue
         if eksik := [a for a in GEREKEN.get(yer, ()) if a not in m]:
             raise Hata(f"{yer} maskesi için {' ve '.join(eksik)} de gerekli.")
-        if fazla := [a for a in ("kutu", "bas", "son", "noktalar") if a in m and a not in GEREKEN.get(yer, ())]:
-            raise Hata(f"{yer} maskesinde {' ve '.join(fazla)} kullanılmaz. Yerini kendin vermek için: elips (kutu), gecis (bas, son) ya da cokgen (noktalar).")
         if yer in GEREKEN:
             y = _bolge_maskesi(m, im, eski)
         else:
@@ -675,7 +675,7 @@ MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgey
                            yumusak=sayi(0, 1, "Kenar yumuşaklığı; elips ve cokgen için"), ters=dogru("Bölgenin dışına uygula"), ayar=ayarlar(islem.MASKE_AYAR))}
 HAZIR = metin("Hazır görünüm: ayarları sıfırlayıp bununla başlar, ayar içindekiler üstüne gelir", enum=list(islem.HAZIR))
 ISLEM_LISTESI = {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "anyOf": [s for _, s in ISLEMLER.values()]}}
-SURUM = metin("Son yanıttaki surum. Fotoğrafta başka fotoğrafa geçilince, sayfada her değişiklikte yenilenir")
+SURUM = metin("Son yanıttaki surum. Fotoğrafta başka fotoğrafa geçilince ya da kırpma değişince, sayfada her değişiklikte yenilenir")
 BOLUM = metin(enum=["fotograf", "sayfa"])
 
 # ad: (işlev, yalnız okur mu, açıklama, girdi)

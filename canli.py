@@ -28,6 +28,11 @@ def ozet(metin):
     return hashlib.sha256(metin.encode()).hexdigest()[:8]
 
 
+def foto_surumu(p):
+    """Fotoğraf ya da görünen karesi değişince değişir: eski kareden okunan konum yanlış yere düşmesin."""
+    return ozet(f"{p.yol}{json.dumps(p.p['kirp'], sort_keys=True)}")
+
+
 class Canli(QObject):
     def __init__(self, pencere, veri):
         super().__init__(pencere)
@@ -128,7 +133,7 @@ class Canli(QObject):
         k, (h, w) = yapay.gorunum(p.foto["tam"], p.p, bolge), p.foto["tam"].shape[:2]
         if p.buyuyen:
             on += f"{p.buyuyen.name} büyütülüyor, daha bitmedi.\n"
-        metin = (f"{on}Açık fotoğraf: {p.yol.name}, {w} x {h} piksel. surum: {ozet(str(p.yol))}\nŞu anki ayarlar: {json.dumps(ayar)}, "
+        metin = (f"{on}Açık fotoğraf: {p.yol.name}, {w} x {h} piksel. surum: {foto_surumu(p)}\nŞu anki ayarlar: {json.dumps(ayar)}, "
                  f"kırpma {json.dumps(p.p['kirp'])}, {len(p.p['maskeler'])} maske, {len(p.p['lekeler'])} silinmiş leke. {yapay.olcum(k)}")
         metin += yapay.maske_listesi(p.foto["orta"], p.p)
         once = []
@@ -160,8 +165,8 @@ class Canli(QObject):
 
     def _ayni_foto(self, surum):
         p = self._foto()
-        if surum != ozet(str(p.yol)):
-            raise Hata("Kullanıcı başka bir fotoğrafa geçmiş. Önce pencere_bak ile bak.")
+        if surum != foto_surumu(p):
+            raise Hata("Kullanıcı başka bir fotoğrafa geçmiş ya da kırpmayı değiştirmiş. Önce pencere_bak ile bak.")
         return p
 
     def buyut(self, surum, kat):

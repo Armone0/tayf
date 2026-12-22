@@ -114,7 +114,7 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ açık fotoğrafını ve Sayfa belgeni görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Sayfa belgesini kaydetmek sana kalır. İzin her açılışta kapalı gelir. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ açık fotoğrafını ve Sayfa belgeni görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Sayfa belgesini kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
 
 - Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen açık fotoğraf ve belge bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
@@ -195,7 +195,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - RAW açma gerçek dosyalarla yalnız bir telefonun üç DNG'sinde sınandı.
 - HDR, odak birleştirme ve panorama yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
 - Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer. Odağı kaçmış fotoğrafı düzeltmez; kumaş gibi çok sık desenleri değiştirebilir.
-- Gökyüzü renginden ve düzlüğünden tanınır: pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
+- Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video ve ses düzenlemez ([değerlendirme](docs/video-ses.md)).
 - PSD dosyalarını açmaz.

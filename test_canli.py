@@ -89,11 +89,14 @@ def main(d):
     assert w.p["pozlama"] == 0 and w.p["doygunluk"] == 20
     maske = [{"yer": "konu", "ayar": {"kontrast": 20}}]
     w._ayarla({**w.p, "maskeler": [islem.resim_maskesi("Konu", np.full((10, 10), 255, np.uint8))], "kirp": {**w.p["kirp"], "kutu": [0.2, 0.2, 0.8, 1.0]}})
+    ilk = v
+    assert "kırpmayı değiştirmiş" in arac("pencere_duzenle", True, surum=v, maskeler=maske), "eski kareden okunan konum kullanılmaz"
+    v = surum(arac("pencere_bak"))
     for _ in range(2):
         arac("pencere_duzenle", surum=v, maskeler=maske)
     assert [x["ad"] for x in w.p["maskeler"]] == ["Konu", "YZ konu"], "kullanıcının maskesi kalır, kendi maskesi üst üste binmez"
     onceki = islem.isle(w.foto["orta"], w.p)
-    arac("pencere_duzenle", surum=v, kirp={"don": 1, "yatay": True, "kutu": [0, 0, 0.5, 0.5]})
+    v = surum(arac("pencere_duzenle", surum=v, kirp={"don": 1, "yatay": True, "kutu": [0, 0, 0.5, 0.5]}))
     beklenen = np.rot90(onceki, -1)[:, ::-1]
     beklenen = beklenen[:beklenen.shape[0] // 2, :beklenen.shape[1] // 2]
     sonuc = islem.isle(w.foto["orta"], w.p)
@@ -124,6 +127,7 @@ def main(d):
     for _ in range(3):  # aynı isteğin ikincisi adım bırakmaz
         arac("pencere_geri_al", bolum="fotograf")
     w._gecmise_git(-1)
+    v = ilk
     once = copy.deepcopy(w.p)
     arac("pencere_duzenle", True, surum=v, ayar={"pozlamaa": 1})
     arac("pencere_duzenle", True, surum="yanlis00", ayar={"pozlama": 1})
@@ -132,6 +136,7 @@ def main(d):
     assert "menü" in arac("pencere_duzenle", True, surum=v, ayar={"pozlama": 1})
     menu.close()
     w._ayarla({**w.p, "kirp": {**w.p["kirp"], "kutu": [0.0, 0.0, 0.2, 0.2]}})
+    v = surum(arac("pencere_bak"))
     assert "Başladı" in arac("pencere_buyut", surum=v, kat=2)
     assert "süren" in arac("pencere_buyut", True, surum=v, kat=2)
     bekle(lambda: w.yol.name == "a_2x.jpg" and w.foto, 60)
