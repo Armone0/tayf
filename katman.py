@@ -323,7 +323,7 @@ class Katman:
         self._kucuk = {}
 
     def kopya(self):
-        k = Katman(self.ad, self.x, self.y, QImage(self.im) if self.im else None, dict(self.yazi) if self.yazi else None,
+        k = type(self)(self.ad, self.x, self.y, QImage(self.im) if self.im else None, dict(self.yazi) if self.yazi else None,
                    copy.deepcopy(self.vektor))
         k.gorunur, k.opaklik, k.karisim, k.olcek, k.aci = self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci
         k.maske = QImage(self.maske) if self.maske else None
@@ -679,7 +679,7 @@ def svg(katmanlar, w, h):
 
 # ---------- proje dosyası (.fdk) ----------
 
-def proje_yaz(yol, w, h, katmanlar):
+def proje_bayt(w, h, katmanlar):
     tampon, bilgi = io.BytesIO(), []
     with zipfile.ZipFile(tampon, "w") as z:
         for i, k in enumerate(katmanlar):
@@ -694,7 +694,24 @@ def proje_yaz(yol, w, h, katmanlar):
                 bilgi[-1]["maske"] = True
                 z.writestr(f"{i}m.png", cv2.imencode(".png", dizi(k.maske)[:, :k.maske.width()])[1].tobytes())
         z.writestr("katmanlar.json", json.dumps({"w": w, "h": h, "katmanlar": bilgi}, ensure_ascii=False))
-    dosya.bayt_yaz(yol, tampon.getbuffer())
+    return tampon.getvalue()
+
+
+def proje_yaz(yol, w, h, katmanlar):
+    dosya.bayt_yaz(yol, proje_bayt(w, h, katmanlar))
+
+
+HIZALAR = ("sol", "orta", "sag", "iki")
+
+
+def metin_kutusu(y):
+    """Dosyadaki yazının kutu alanları (yalnız Sayfa bölümünde olur); kutusu yoksa boş sözlük."""
+    if not y.get("en"):
+        return {}
+    en, yuk, aralik = float(y["en"]), float(y["yuk"]), float(y["aralik"])
+    if not (0 < en <= 30000 and 0 < yuk <= 30000 and 10 <= aralik <= 1000 and y["hiza"] in HIZALAR):
+        raise ValueError("metin kutusu geçersiz")
+    return {"en": en, "yuk": yuk, "aralik": aralik, "hiza": y["hiza"]}
 
 
 def _vektor_oku(v):
@@ -715,7 +732,7 @@ def _vektor_oku(v):
             "kalinlik": min(max(sayi(v["kalinlik"]), 0.01), 5000), "w": sayi(v["w"]), "h": sayi(v["h"])}
 
 
-def proje_oku(yol):
+def proje_oku(yol, sinif=Katman):
     try:
         with zipfile.ZipFile(yol) as z:
             d = json.loads(z.read("katmanlar.json"))
@@ -737,11 +754,12 @@ def proje_oku(yol):
                          "kenar": min(max(int(b["yazi"].get("kenar", 0)), 0), 500), "golge": bool(b["yazi"].get("golge")),
                          "kavis": min(max(int(b["yazi"].get("kavis", 0)), -100), 100),
                          "kenar_renk": str(b["yazi"].get("kenar_renk", "#000000"))}
+                    y.update(metin_kutusu(b["yazi"]))
                 else:
                     im = QImage.fromData(z.read(f"{i}.png")).convertToFormat(BICIM)
                     if im.isNull():
                         raise ValueError(f"{i + 1}. katmanın görüntüsü bozuk")
-                k = Katman(str(b["ad"]), float(b["x"]), float(b["y"]), im, y, v)
+                k = sinif(str(b["ad"]), float(b["x"]), float(b["y"]), im, y, v)
                 k.ayar, k.stil = ayar, efekt.stil(b["stil"]) if b.get("stil") else None
                 if im and isinstance(bagli, dict) and isinstance(bagli.get("yol"), str):
                     p = islem.temizle(bagli.get("ayar"))
@@ -775,6 +793,8 @@ class Sahne(QWidget):
     gorunum = pyqtSignal()
     tiklandi = pyqtSignal(int)      # Taşı aracıyla tıklanan katmanın sırası (yalnız Çizim'de)
     tikla_sec = False
+    en_az = 1                       # belgede kalması gereken katman; Sayfa'da kâğıt katman olmadığı için 0
+    ek_kilavuz = {"x": [], "y": []}  # taşırken ayrıca yapışılan çizgiler (sayfa kenarı, sütun)
 
     def __init__(self):
         super().__init__()
@@ -807,6 +827,13 @@ class Sahne(QWidget):
 
     def katman(self):
         return self.katmanlar[self.aktif] if 0 <= self.aktif < len(self.katmanlar) else None
+
+    def alan(self):
+        """Tuvalde görünen yer; Sayfa'da kesim payını da kapsar."""
+        return QRectF(0, 0, self.w, self.h)
+
+    def cizilecek(self):
+        return self.katmanlar
 
     def hedef(self, k):
         """Fırça, silgi ve seçim işlemlerinin değiştireceği görüntü: katmanın maskesi ya da kendisi."""
@@ -1068,7 +1095,7 @@ class Sahne(QWidget):
         """Çizimi bitirir. Tek noktada kalan yol görünmez bir katman bırakmasın diye silinir."""
         k, self.kalem, self.nokta = self.kalem, None, None
         i = next((i for i, x in enumerate(self.katmanlar) if x is k), None)
-        if i is not None and len(k.vektor["yollar"][0]["n"]) < 2 and len(self.katmanlar) > 1:
+        if i is not None and len(k.vektor["yollar"][0]["n"]) < 2 and len(self.katmanlar) > self.en_az:
             del self.katmanlar[i]
             self.aktif = max(0, self.aktif - (self.aktif >= i))
             self.bitti.emit("kalem")
@@ -1194,6 +1221,8 @@ class Sahne(QWidget):
             r = x.matris().mapRect(QRectF(0, 0, *x.boyut()))
             return {"x": (r.left(), r.center().x(), r.right()), "y": (r.top(), r.center().y(), r.bottom())}
         hedef = {"x": [0, self.w / 2, self.w], "y": [0, self.h / 2, self.h]}
+        for e, v in self.ek_kilavuz.items():
+            hedef[e] += v
         for x in self.katmanlar:
             if x is not k and x.gorunur and not x.ayar:
                 for e, v in cizgiler(x).items():
@@ -1256,7 +1285,7 @@ class Sahne(QWidget):
             tut = next((ad for ad, n in t.items() if any((x - pos).manhattanLength() < 16 for x in n)), "tasi")
             if self.tikla_sec and tut == "tasi":
                 i = next((i for i in range(len(self.katmanlar) - 1, -1, -1) if (x := self.katmanlar[i]).gorunur
-                          and not (i == 0 and x.im) and x.isabet(q, 5 / self.olcek())), None)
+                          and not (i < self.en_az and x.im) and x.isabet(q, 5 / self.olcek())), None)
                 if i is None:  # boş yerden sürüklemek seçili şekli ya da sayfanın zeminini kaydırmasın
                     return
                 self.tiklandi.emit(i)
@@ -1413,12 +1442,12 @@ class Sahne(QWidget):
             c.drawText(self.rect(), Qt.AlignCenter, "Dosya menüsünden bir fotoğraf aç ya da yeni tuval oluştur.")
             return
         T, o = self.gorunus(), self.devicePixelRatioF()
-        alan = T.mapRect(QRectF(0, 0, self.w, self.h))
+        alan = T.mapRect(self.alan())
         # Karışım modları yalnızca katmanlar arasında işlesin diye ayrı bir yüzeyde birleştirilir.
         ara = bos(round(self.width() * o), round(self.height() * o))
         ara.setDevicePixelRatio(o)
         boyanan = self.katman() if self.tut == "boya" else None  # küçük kopyası her harekette yeniden üretilmesin
-        katmanlari_ciz(ara, self.katmanlar, T, alan, lambda k: 1.0 if k is boyanan else self.olcek() * o)
+        katmanlari_ciz(ara, self.cizilecek(), T, alan, lambda k: 1.0 if k is boyanan else self.olcek() * o)
         c.fillRect(alan, self.kareli)
         c.drawImage(QPointF(0, 0), ara)
         c.setRenderHint(QPainter.Antialiasing)
@@ -1617,6 +1646,7 @@ def renk_simgesi(renk):
 class Studyo(AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Katman Stüdyosu", 1, "Fırça rengi", False
     bolume_git = pyqtSignal(int)
+    UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
 
     def __init__(self):
@@ -1632,7 +1662,7 @@ class Studyo(AnaPencere):
         self.kaynak = self.proje = None     # orijinal fotoğrafın ve .fdk projesinin yolu
         self.gecmis, self.sira, self.kayitli = [], 0, 0
         self.leke_sayisi = 0
-        self.s = Sahne()
+        self.s = self.SAHNE()
         self.setCentralWidget(self.s)
         self.s.bitti.connect(self._islem_bitti)
         self.s.mesaj.connect(lambda m: self.statusBar().showMessage(m, 6000))
@@ -1789,7 +1819,7 @@ class Studyo(AnaPencere):
         kaydet = E(m, "Projeyi kaydet", self.proje_kaydet, "Ctrl+S")
         E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Resim olarak dışa aktar...", self.disa_aktar, "Ctrl+E")
-        if self.CIZIM:
+        if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
             self.e_gonder = E(m, "Şekil ve yazıları Katman Stüdyosu'na gönder", self.gonder, "Ctrl+L")
         m.addSeparator()
@@ -1857,7 +1887,7 @@ class Studyo(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, self.BOLUM, self.bolume_git.emit)
-        ek = [(self.e_gonder, "Stüdyoya gönder", "katmanlar"), (self.e_svg, "SVG", "kaydet")] if self.CIZIM else []
+        ek = [(self.e_gonder, "Stüdyoya gönder", "katmanlar"), (self.e_svg, "SVG", "kaydet")] if self.BOLUM == 2 else []
         for x in ((ac, "Aç", "ac"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
                   (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk", *ek,
                   (sigdir, "Sığdır", "sigdir"), (aktar, "Dışa aktar", "aktar")):
@@ -1900,7 +1930,15 @@ class Studyo(AnaPencere):
             return
         self.kurtarilan, w, h = self.gecmis[self.sira], self.s.w, self.s.h
         katmanlar = [k.kopya() for k in self.kurtarilan[0]]
-        self.kurtar_isci.ekle("", lambda: proje_yaz(self.kurtarma, w, h, katmanlar))
+        yaz = self._yazici(w, h, katmanlar)
+        self.kurtar_isci.ekle("", lambda: yaz(self.kurtarma))
+
+    def _yazici(self, w, h, katmanlar):
+        """Belgeyi verilen dosyaya yazan işlev; ara kayıtta iş parçacığında çalışır."""
+        return lambda yol: proje_yaz(yol, w, h, katmanlar)
+
+    def _projeyi_ac(self, yol, ad, proje=None):
+        self.belge_ac(*proje_oku(yol), ad, None, proje)
 
     def kurtarma_sil(self):
         self.kurtarilan = None
@@ -1909,7 +1947,7 @@ class Studyo(AnaPencere):
 
     def kurtar(self):
         """Ara kaydı kaydedilmemiş iş olarak açar."""
-        self.belge_ac(*proje_oku(self.kurtarma), "Kurtarılan proje")
+        self._projeyi_ac(self.kurtarma, "Kurtarılan proje")
         self.kayitli = -1
         self._yenile()
         self.kurtarma_yaz()
@@ -2012,20 +2050,20 @@ class Studyo(AnaPencere):
             self._dene("Açılamadı", lambda: self.resimden_ac(resim_oku(yol), Path(yol).name, yol))
 
     def proje_ac(self):
-        yol, _ = QFileDialog.getOpenFileName(self, "Proje aç", "", "Katman projesi (*.fdk)")
+        yol, _ = QFileDialog.getOpenFileName(self, "Proje aç", "", self.TUR)
         if yol and self.birakilabilir():
-            self._dene("Açılamadı", lambda: self.belge_ac(*proje_oku(yol), Path(yol).name, None, yol))
+            self._dene("Açılamadı", lambda: self._projeyi_ac(yol, Path(yol).name, yol))
 
     def proje_kaydet(self, farkli=False):
         yol = self.proje
         if farkli or not yol:
-            ilk = Path(self.kaynak).with_suffix(".fdk") if self.kaynak else Path.home() / "proje.fdk"
-            yol, _ = QFileDialog.getSaveFileName(self, "Projeyi kaydet", str(ilk), "Katman projesi (*.fdk)")
+            ilk = Path(self.kaynak).with_suffix(self.UZANTI) if self.kaynak else Path.home() / f"proje{self.UZANTI}"
+            yol, _ = QFileDialog.getSaveFileName(self, "Projeyi kaydet", str(ilk), self.TUR)
             if not yol:
                 return False
-            yol = yol if yol.lower().endswith(".fdk") else yol + ".fdk"
+            yol = yol if yol.lower().endswith(self.UZANTI) else yol + self.UZANTI
         self._bekleyeni_yaz()
-        if not self._dene("Kaydedilemedi", lambda: proje_yaz(yol, self.s.w, self.s.h, self.s.katmanlar)):
+        if not self._dene("Kaydedilemedi", lambda: self._yazici(self.s.w, self.s.h, self.s.katmanlar)(yol)):
             return False
         self.proje, self.ad, self.kayitli = yol, Path(yol).name, self.sira
         self.kurtarma_sil()
@@ -2047,9 +2085,9 @@ class Studyo(AnaPencere):
             self.statusBar().showMessage(f"Kaydedildi: {yol}", 8000)
             self.bildir(f"✓ Aktarıldı: {Path(yol).name}", Path(yol))
 
-    def resim_yaz(self, yol):
+    def resim_yaz(self, yol, im=None):
         dosya.kaynak_mi(self.kaynak, yol)
-        im = birlestir(self.s.katmanlar, self.s.w, self.s.h).convertToFormat(QImage.Format_RGBA8888)
+        im = (im or birlestir(self.s.katmanlar, self.s.w, self.s.h)).convertToFormat(QImage.Format_RGBA8888)
         r = Image.fromarray(dizi(im)[:, :self.s.w].copy())
         t = io.BytesIO()
         if yol.lower().endswith(".png"):
@@ -2569,7 +2607,7 @@ class Studyo(AnaPencere):
         self.katman_ekle(k)
 
     def sil(self):
-        if len(self.s.katmanlar) < 2:
+        if len(self.s.katmanlar) <= self.s.en_az:
             self.statusBar().showMessage("Son katman silinemez.", 5000)
             return
         self._bekleyeni_yaz()
@@ -2705,7 +2743,7 @@ class Studyo(AnaPencere):
             return
         d = YaziPenceresi(self, k.yazi)
         if d.exec_() == QDialog.Accepted and d.deger()["metin"]:
-            k.yazi = d.deger()
+            k.yazi = {**k.yazi, **d.deger()}
             k.degisti()
             k.ad = k.yazi["metin"].split("\n")[0][:24]
             self.adim()

@@ -75,7 +75,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.3-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.3-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
+1. **[Tayf-1.4-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.4-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
@@ -105,6 +105,7 @@ python test_islem.py
 python test_coklu.py
 python test_uygulama.py
 python test_arsiv.py
+python test_sayfa.py
 python test_katman.py
 ```
 
@@ -125,6 +126,7 @@ python exe_yap.py
 | `uygulama.py`, `parcalar.py`, `pencereler.py` | Ana pencere ve parçaları |
 | `katman.py`, `efekt.py` | Katman Stüdyosu; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Çizim bölümü, aynı altyapıyı kullanır |
+| `sayfa.py` | Sayfa bölümü: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR ve panorama |

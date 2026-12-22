@@ -86,7 +86,7 @@ class AnaPencere(QMainWindow):
         self.ust_ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
     def bolum_gecisi(self, cubuk, burasi, git):
-        """Çubuğun başına bölüm geçişini koyar. Bölümler: 0 fotoğraf, 1 stüdyo, 2 çizim. git(bölüm) çağrılır."""
+        """Çubuğun başına bölüm geçişini koyar. Bölümler: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa. git(bölüm) çağrılır."""
         self.bolum_dugmeleri = []
         kap = QFrame(objectName="bolumler")
         s = QHBoxLayout(kap)
@@ -95,7 +95,8 @@ class AnaPencere(QMainWindow):
         for i, (ad, simge, ipucu) in enumerate((
                 ("Fotoğraf", "ayarlar", "Işık, renk, kırpma ve maskeler"),
                 ("Katman Stüdyosu", "katmanlar", "Birkaç resmi birleştirme, maske, boyama, yazı ve arka plan silme"),
-                ("Çizim", "kalem", "Logo, ikon ve şekil çizimi: noktaları her zaman düzenlenebilir"))):
+                ("Çizim", "kalem", "Logo, ikon ve şekil çizimi: noktaları her zaman düzenlenebilir"),
+                ("Sayfa", "sayfa", "Birkaç sayfalık belge: broşür, dergi, sunum; PDF olarak dışa aktarılır"))):
             b = QToolButton(objectName="bolum", text=ad, icon=tema.simge(simge), toolTip=ipucu, checkable=True, checked=i == burasi)
             b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             b.setIconSize(QSize(16, 16))

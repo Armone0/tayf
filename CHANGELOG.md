@@ -4,6 +4,18 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [1.4] - 2026-12-22
+
+### Eklendi
+
+- Dördüncü bölüm: **Sayfa**. Birkaç sayfalık belge hazırlama; sayfa ekleme, çoğaltma, silme ve sıralama, hepsi geri alınabilir
+- **Ana sayfa:** oraya konan her şey bütün sayfalarda görünür; `{sayfa}` yazısı her sayfada kendi numarasına döner
+- Metin kutusu: kendisi satır atlar; sola, ortaya, sağa ve iki yana yaslama, satır aralığı, sığmayan metin için uyarı
+- Kenar boşluğu, sütun ve taşma payı kılavuzları; taşınan katman bu çizgilere yapışır
+- A4, A5, kare, 1080 x 1350, 1080 x 1920 ve özel sayfa boyutu, çözünürlük (dpi) seçimi
+- Çok sayfalı PDF (yazı ve şekiller vektör, istenirse taşma payıyla) ve her sayfayı ayrı PNG ya da JPEG kaydetme
+- Sayfa belgesi (`.tsf`) ve çökmeden sonra kurtarma
+
 ### Düzeltildi
 
 - Şekil aracında dikdörtgen, elips ya da çizgi seçiliyken tıklayıp sürüklemeden beklemek uygulamayı çökertiyordu.
@@ -82,6 +94,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.4]: https://github.com/Armone0/tayf/releases/tag/v1.4
 [1.3]: https://github.com/Armone0/tayf/releases/tag/v1.3
 [1.2]: https://github.com/Armone0/tayf/releases/tag/v1.2
 [1.1]: https://github.com/Armone0/tayf/releases/tag/v1.1

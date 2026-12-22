@@ -25,6 +25,7 @@ import dosya
 import islem
 import tema
 from cizim import Cizim
+from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
 from kutuphane import Kutuphane
@@ -37,7 +38,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-YENILIK = "1.3"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
+YENILIK = "1.4"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "resim": "Resim"}
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
@@ -84,7 +85,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
-        self.cizim = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._studyoda_ac)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
@@ -133,6 +134,7 @@ class Pencere(AnaPencere):
         self.e_studyo = E(m, "Fotoğrafı Katman Stüdyosu'na gönder", self.studyoya_gonder, "Ctrl+L")
         E(m, "Boş Katman Stüdyosu aç", lambda: self._studyo_goster(), foto=False)
         E(m, "Çizim bölümünü aç", lambda: self.bolume_git(2), foto=False)
+        E(m, "Sayfa bölümünü aç", lambda: self.bolume_git(3), foto=False)
         m.addSeparator()
         aktar = self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
@@ -220,7 +222,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 1.3</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 1.4</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         t = self.cubuk = self.addToolBar("Araç çubuğu")
@@ -1543,8 +1545,8 @@ class Pencere(AnaPencere):
             self.studyo_gelis = self.yol, self._ayarlar()
 
     def bolume_git(self, i):
-        """Üç penceredeki bölüm düğmeleri buraya gelir."""
-        (self._one_gel, self.studyoya_gec, self._cizim_goster)[i]()
+        """Dört penceredeki bölüm düğmeleri buraya gelir."""
+        (self._one_gel, self.studyoya_gec, self._cizim_goster, self._sayfa_goster)[i]()
 
     def kurtarma_baslat(self):
         """Çökmeye karşı ara kaydı açar; geçen seferden kalan varsa sorup geri getirir."""
@@ -1555,7 +1557,8 @@ class Pencere(AnaPencere):
         if not self.kilit.tryLock(0):
             return  # Tayf zaten açık: onun ara kaydına dokunma
         Studyo.kurtarma, Cizim.kurtarma = d / "studyo.fdk", d / "cizim.fdk"
-        kalan = [s for s in (Studyo, Cizim) if s.kurtarma.exists()]
+        Sayfa.kurtarma = d / "sayfa.tsf"
+        kalan = [s for s in (Studyo, Cizim, Sayfa) if s.kurtarma.exists()]
         if not kalan:
             return
         if QMessageBox.question(self, "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
@@ -1568,9 +1571,12 @@ class Pencere(AnaPencere):
                 if s is Studyo:
                     self._studyo_goster()
                     self.studyo.kurtar()
-                else:
+                elif s is Cizim:
                     self._cizim_goster(False)
                     self.cizim.kurtar()
+                else:
+                    self._sayfa_goster(False)
+                    self.sayfa.kurtar()
             except (OSError, ValueError) as e:
                 QMessageBox.warning(self, "Kurtarılamadı", str(e))
 
@@ -1585,6 +1591,17 @@ class Pencere(AnaPencere):
         self.cizim.activateWindow()
         if bos_sayfa and not self.cizim.s.w:
             self.cizim.bos_sayfa()
+
+    def _sayfa_goster(self, bos_belge=True):
+        if not self.sayfa:
+            self.sayfa = Sayfa()
+            self.sayfa.setWindowState(Qt.WindowMaximized)
+            self.sayfa.bolume_git.connect(self.bolume_git)
+        self.sayfa.show()
+        self.sayfa.raise_()
+        self.sayfa.activateWindow()
+        if bos_belge and not self.sayfa.s.w:
+            self.sayfa.bos_belge()
 
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
@@ -1702,7 +1719,7 @@ class Pencere(AnaPencere):
             self._aktarmayi_durdur()
         if self.kutuphane:
             self.kutuphane.yazilani_kaydet()
-        for p in (self.studyo, self.cizim):
+        for p in (self.studyo, self.cizim, self.sayfa):
             if p and not p.close():
                 e.ignore()
                 return
@@ -1716,7 +1733,7 @@ class Pencere(AnaPencere):
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.coklu_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
-        for p in (self.studyo, self.cizim):
+        for p in (self.studyo, self.cizim, self.sayfa):
             if p and p.kurtar_isci:
                 p.kurtar_isci.kapat()
         if self.kutuphane:

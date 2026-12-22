@@ -267,6 +267,31 @@ def cizim_egitimi(p):
     ])
 
 
+def sayfa_egitimi(p):
+    s = p.s
+
+    def kutular():
+        return [k.yazi for k in s.katmanlar if k.yazi and k.yazi.get("en")]
+    ilk, sayfa = len(kutular()), len(p.sayfalar)
+    Egitim(p, [
+        ("Sayfa", "Burası broşür, dergi ve sunum gibi birkaç sayfalık belgeler için. Her sayfanın kendi katmanları olur.",
+         lambda: [], None, None),
+        ("Metin kutusu koy", "<b>Yazı</b> aracını seç (T), mavi çerçevenin içine tıkla ve metnini yaz. Kutu sütun genişliğinde "
+         "açılır, metin kendisi satır atlar.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["yazi"]), s],
+         lambda: p._arac("yazi"), lambda: len(kutular()) > ilk),
+        ("Kutuyu ayarla", "Köşesinden çekince yazı büyümez, kutu genişler. Hizalama ve satır aralığı sağda. Köşede <b>kırmızı +</b> "
+         "görürsen metin kutuya sığmıyor demektir.", lambda: [p.kutu_panel, s], lambda: p._arac("tasi"), None),
+        ("Yeni sayfa ekle", "Sayfa listesinin altındaki <b>+</b> düğmesine bas. Yanındakiler sayfayı çoğaltır, siler ve sırasını değiştirir.",
+         lambda: [p.sayfa_kap], None, lambda: len(p.sayfalar) > sayfa),
+        ("Ana sayfa", "<b>Ana sayfa</b> düğmesine bas. Buraya koyduğun her şey bütün sayfalarda görünür. Sayfa menüsündeki "
+         "<b>Sayfa numarası ekle</b> her sayfaya kendi numarasını yazar.", lambda: [p.ana_d, s], None, lambda: p.yer < 0),
+        ("Belge ayarları", "Sayfa boyutu, kenar boşluğu, sütun ve taşma payı Sayfa menüsündeki <b>Belge ayarları</b>'nda. "
+         "Sürüklediğin her şey bu çizgilere yapışır.", lambda: _menu_yeri(p, "Sayfa"), None, None),
+        ("PDF al", "<b>Dışa aktar</b> bütün sayfaları tek PDF yapar; istersen her sayfayı ayrı PNG ya da JPEG kaydeder.",
+         lambda: [p.ust_ana], lambda: p.sayfaya_git(max(p.yer, 0)), None),
+    ])
+
+
 # ---------- yenilikler turu: Fotoğraf -> Katman Stüdyosu -> Çizim ----------
 
 def _menu_yeri(p, ad):
@@ -401,7 +426,8 @@ def yenilik_cizim(p):
          lambda: any(k.yazi and k.yazi.get("kavis") for k in s.katmanlar)),
         ("SVG kaydet", "Dosya menüsündeki <b>SVG olarak kaydet</b>, çizimini web siteleri ve başka çizim programları için verir.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
-        ("Fotoğrafa koy", "<b>Stüdyoya gönder</b> çizimini fotoğrafın üstüne ekler. Tur bitti! Yardım menüsünden her bölümün turunu "
-         "yeniden açabilirsin.", lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Fotoğrafa koy", "<b>Stüdyoya gönder</b> çizimini fotoğrafın üstüne ekler.", lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Bir de Sayfa var", "Yeni dördüncü bölüm: birkaç sayfalık broşür, dergi ya da sunum hazırlayıp PDF alırsın. Onun turu kendi "
+         "Yardım menüsünde: <b>Sayfa eğitimi</b>. Tur bitti!", lambda: [p.bolum_dugmeleri[3]], None, None),
     ])
 
