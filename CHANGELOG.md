@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.1] - 2026-12-22
+
+Bir listeden yüzlerce sertifika ya da kartvizit, QR kod ve daha sade bir ekran.
 
 ### Eklendi
 
@@ -189,6 +191,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.1]: https://github.com/Armone0/tayf/releases/tag/v2.1
 [2.0]: https://github.com/Armone0/tayf/releases/tag/v2.0
 [1.9]: https://github.com/Armone0/tayf/releases/tag/v1.9
 [1.8]: https://github.com/Armone0/tayf/releases/tag/v1.8

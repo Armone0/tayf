@@ -292,6 +292,8 @@ def sayfa_egitimi(p):
          "<b>Sayfa numarası ekle</b> her sayfaya kendi numarasını yazar.", lambda: [p.ana_d, s], None, lambda: p.yer < 0),
         ("Belge ayarları", "Sayfa boyutu, kenar boşluğu, sütun ve taşma payı Sayfa menüsündeki <b>Belge ayarları</b>'nda. "
          "Sürüklediğin her şey bu çizgilere yapışır.", lambda: _menu_yeri(p, "Sayfa"), None, None),
+        ("Listeden üret", "Yazıda değişecek yere <b>{Ad}</b> gibi sütun adı koy, Sayfa menüsünden <b>Listeden üret</b> ile CSV listeni seç: "
+         "her satır için ayrı sayfa çıkar. Sertifika, kartvizit ve etiket için.", lambda: _menu_yeri(p, "Sayfa"), None, None),
         ("PDF al", "<b>Dışa aktar</b> bütün sayfaları tek PDF yapar; istersen her sayfayı ayrı PNG ya da JPEG kaydeder.",
          lambda: [p.ust_ana], lambda: p.sayfaya_git(max(p.yer, 0)), None),
     ])
@@ -356,6 +358,8 @@ def yenilik_fotograf(p):
          lambda: p.p["bozulma"] != 0),
         ("LUT", "Film renkleri için hazır tablolardır. İnternetten indirdiğin <b>.cube</b> dosyasını buradan seçersin, "
          "gücünü alttaki çubukla ayarlarsın.", lambda: [p.lut_ad.parentWidget(), t], ac(p.lut_bolum, p.lut_ad), None),
+        ("Hazır ayarı kıs", "<b>Hazır ayarlar</b> bölümünde birine tıkla, altında çıkan <b>Gücü</b> çubuğuyla hafiflet. Kendi kaydettiklerini "
+         "<b>Düzenle</b> düğmesinden günceller, adını değiştirirsin.", lambda: [p.hazir_bolum.baslik], None, None),
         ("Tarifini paylaş", "<b>Hazır ayarlar</b> menüsündeki <b>Paylaşmak için dosyaya kaydet</b>, bütün ayarlarını (LUT dahil) tek "
          "dosya yapar. Arkadaşın aynı menüden ekler.", lambda: _menu_yeri(p, "Hazır ayarlar"), None, None),
         ("Kütüphane", "<b>Ctrl+K</b> ile açılır (Dosya menüsünde). Klasörlerini ekle; ara, sırala, aramanı <b>koleksiyon</b> olarak sakla. "
@@ -454,7 +458,9 @@ def yenilik_cizim(p):
         ("Birkaçını birden seç", "<b>Shift</b> ile tıkla, boş yerden sürükle ya da <b>Ctrl+A</b> bas. Seçtiklerin birlikte taşınır, "
          "hizalanır, gruplanır (Ctrl+G) ve kopyalanır (Ctrl+C).", lambda: [p.yer_panel, s], lambda: p._arac("tasi"),
          lambda: len(s.secililer()) > 1),
-        ("Bir de Sayfa var", "Dördüncü bölüm: birkaç sayfalık broşür, dergi ya da sunum hazırlayıp PDF alırsın. Onun turu kendi "
+        ("QR kod", "Katman menüsündeki <b>QR kod</b> bağlantı, Wi-Fi ya da kişi kartı için kod koyar. Seçiliyken yeniden açarsan içeriği değişir.",
+         lambda: _menu_yeri(p, "Katman"), None, None),
+        ("Bir de Ulukayın var", "Dördüncü bölüm: birkaç sayfalık broşür, dergi ya da sunum hazırlayıp PDF alırsın. Onun turu kendi "
          "Yardım menüsünde: <b>Sayfa eğitimi</b>. Tur bitti!", lambda: [p.bolum_dugmeleri[3]], None, None),
     ])
 
