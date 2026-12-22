@@ -1,0 +1,456 @@
+"""Çalıştır: python test_islem.py [test adı...]   Hız ölçümü: python test_islem.py hiz"""
+import copy
+import io
+import json
+import struct
+import sys
+import tempfile
+import time
+import zlib
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageCms
+
+import dosya
+import islem as I
+
+
+def ornek(w=1200, h=800):
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    im = np.dstack([x / w, y / h, 0.5 + 0.4 * np.sin(x / 37) * np.cos(y / 29)])
+    return (im * 255).astype(np.uint8)
+
+
+def ayarli(**k):
+    p = I.varsayilan()
+    p.update(k)
+    return p
+
+
+IM = ornek()
+F = IM.astype(np.float32) / 255
+GRI = np.full((300, 400, 3), 128, np.uint8)
+
+
+def test_notr():
+    assert np.array_equal(I.sekiz_bit(I.isle(IM, I.varsayilan())), IM)
+
+
+def test_yonler():
+    ort = F.mean()
+    for k in ("pozlama", "golge", "parlak", "beyaz", "siyah"):
+        d = 1 if k == "pozlama" else 60
+        assert I.isle(IM, ayarli(**{k: d})).mean() > ort + 0.005, k
+        assert I.isle(IM, ayarli(**{k: -d})).mean() < ort - 0.005, k
+    for k in ("kontrast", "sis"):
+        assert I.isle(IM, ayarli(**{k: 60})).std() > F.std(), k
+    c = I.isle(GRI, ayarli(sicaklik=50))
+    assert c[..., 0].mean() > c[..., 2].mean()
+    c = I.isle(GRI, ayarli(ton=50))
+    assert c[..., 1].mean() < c[..., 0].mean()
+    c = I.isle(IM, ayarli(doygunluk=-100))
+    assert np.ptp(c, axis=2).max() < 0.01
+    c = I.isle(GRI, ayarli(vinyet=-80))
+    assert c[0, 0, 0] < c[150, 200, 0] - 0.1
+    for k in ("doku", "netlik", "keskinlik"):
+        assert cv2.Laplacian(I.isle(IM, ayarli(**{k: 80})), cv2.CV_32F).std() > cv2.Laplacian(F, cv2.CV_32F).std(), k
+    gurultulu = np.clip(GRI + np.random.default_rng(0).normal(0, 12, GRI.shape), 0, 255).astype(np.uint8)
+    assert I.isle(gurultulu, ayarli(gren_azalt=80)).std() < 0.5 * (gurultulu / 255).std()
+    assert I.isle(GRI, ayarli(gren=50)).std() > 0.01
+
+
+def test_tekduze_tonlar():
+    """Uç ayarlarda bile daha açık giriş daha koyu çıkmamalı."""
+    rampa = np.repeat(np.repeat(np.arange(256, dtype=np.uint8), 4)[None, :, None], 3, 2).repeat(50, 0)
+    for k in ("kontrast", "beyaz", "siyah"):
+        for d in (-100, 100):
+            c = I.isle(rampa, ayarli(**{k: d}))[25, :, 0]
+            assert (np.diff(c) >= -1e-4).all(), (k, d)
+
+
+def test_hsl_yalniz_kendi_rengi():
+    im = np.zeros((40, 80, 3), np.uint8)
+    im[:, :40], im[:, 40:] = (200, 30, 30), (30, 30, 200)
+    c = I.sekiz_bit(I.isle(im, ayarli(hsl_d0=-100)))
+    assert np.ptp(c[20, 10].astype(int)) < 5 and np.abs(c[20, 60].astype(int) - im[20, 60]).max() <= 1
+
+
+def test_egri():
+    p = I.varsayilan()
+    p["egri"]["rgb"] = [[0, 0], [0.5, 0.8], [1, 1]]
+    assert abs(I.isle(GRI, p)[0, 0, 0] - 0.8) < 0.01
+
+
+def test_egri_tasma_yapmaz():
+    n = [[0, 0.1], [0.3, 0.9], [0.5, 0.9], [0.7, 0.2], [1, 1]]
+    x = np.linspace(0, 1, 501)
+    y = I.egri_deger(n, x)
+    assert np.allclose(I.egri_deger(n, np.array([q[0] for q in n])), [q[1] for q in n])
+    assert y.max() <= 1 + 1e-9 and y.min() >= 0.1 - 1e-9 and (np.diff(y[:151]) >= -1e-9).all()
+    assert np.allclose(I.egri_deger(I.DUZ_EGRI, x), x)
+
+
+def test_maskeler():
+    for tur in ("firca", "dogrusal", "dairesel"):
+        p = I.varsayilan()
+        m = I.yeni_maske(tur, (0.25, 0.33))
+        if tur == "firca":
+            m["vuruslar"] = [{"n": [[0.25, 0.33], [0.3, 0.33]], "r": 0.05, "y": 0.5, "sil": False}]
+        if tur == "dogrusal":
+            m["a"], m["b"] = [0.2, 0.33], [0.6, 0.33]
+        m["ayar"]["pozlama"] = 1
+        p["maskeler"] = [m]
+        fark = np.abs(I.isle(IM, p) - F).max(2)
+        assert fark[396, 220:300].max() > 0.05 and fark[:, 1000:].max() < 0.003, tur
+        m["ters"] = True
+        fark = np.abs(I.isle(IM, p) - F).max(2)
+        assert fark[396, 1100] > 0.05, tur
+    m = I.yeni_maske("firca")
+    v = {"n": [[0.3, 0.3]], "r": 0.05, "y": 0.3, "sil": False}
+    m["vuruslar"] = [v, {**v, "sil": True, "r": 0.1}]
+    M, b = I.donusum(1200, 800, I.varsayilan())
+    assert I.maske_ciz(m, M, b, (1200, 800)).max() < 0.1
+
+
+def test_maske_fotografla_doner():
+    p = I.varsayilan()
+    p["maskeler"] = [I.yeni_maske("dairesel", (0.2, 0.2))]
+    p["maskeler"][0]["ayar"]["pozlama"] = 2
+    once = I.isle(IM, p)
+    I.dondur(p, 1)
+    assert np.abs(I.isle(IM, p) - np.rot90(once, -1)).max() < 0.01
+
+
+def test_geometri():
+    p = I.varsayilan()
+    p["kirp"]["kutu"] = [0.1, 0.2, 0.6, 0.9]
+    beklenen = I.isle(IM, p)
+    islemler = [("d", 1), ("yatay", 0), ("d", 1), ("dikey", 0), ("d", -1), ("yatay", 0), ("d", -1)]
+    for ad, yon in islemler:
+        if ad == "d":
+            I.dondur(p, yon)
+            beklenen = np.rot90(beklenen, -yon)
+        else:
+            I.cevir(p, ad)
+            beklenen = beklenen[:, ::-1] if ad == "yatay" else beklenen[::-1]
+        assert np.abs(I.isle(IM, p) - beklenen).max() < 0.01, ad
+    # Ufuk düzeltmede köşelerde boşluk kalmamalı
+    p = I.varsayilan()
+    p["kirp"]["aci"] = 17
+    M, (W, H) = I.donusum(1200, 800, p)
+    k = np.linalg.inv(M) @ np.array([[0, W - 1, 0, W - 1], [0, 0, H - 1, H - 1], [1, 1, 1, 1]])
+    assert k[0].min() > -1 and k[0].max() < 1200 and k[1].min() > -1 and k[1].max() < 800
+
+
+def test_perspektif():
+    p = I.varsayilan()
+    p["kirp"].update(dikey_p=70.0, yatay_p=-45.0, aci=6.0)
+    M, (W, H) = I.donusum(1200, 800, p)
+    for x, y in ((0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1), (W / 2, 0), (0, H / 2)):  # boş köşe kalmamalı
+        q = I.tasi(np.linalg.inv(M), x, y)
+        assert -1 < q[0] < 1200 and -1 < q[1] < 800
+    # dikey artı: yukarı doğru daralan bina düzelir, üst taraf genişler
+    p2 = I.varsayilan()
+    p2["kirp"]["dikey_p"] = 50.0
+    M = I.donusum(1200, 800, p2)[0]
+    gen = [I.tasi(M, 700, y)[0] - I.tasi(M, 500, y)[0] for y in (100, 700)]
+    assert gen[0] > gen[1] * 1.2
+    # bölge hesabı, maske ve döndürme perspektifte de tutmalı
+    for tur in ("firca", "dogrusal", "dairesel"):
+        m = I.yeni_maske(tur, (0.4, 0.3))
+        if tur == "firca":
+            m["vuruslar"] = [{"n": [[0.35, 0.3], [0.45, 0.3]], "r": 0.05, "y": 0.5, "sil": False}]
+        m["ayar"]["pozlama"] = 1.5
+        p["maskeler"] = [m]
+        tam = I.isle(IM, p)
+        assert np.abs(I.isle(IM, p, (300, 200, 700, 500)) - tam[200:500, 300:700]).max() < 0.01, tur
+        fark = np.abs(tam - I.isle(IM, {**p, "maskeler": []})).max(2)
+        x, y = I.tasi(I.donusum(1200, 800, p)[0], 0.4 * 1200, 0.3 * 1200)
+        assert fark[round(y), round(x)] > 0.05, tur
+        for ad, yon in (("d", 1), ("yatay", 0), ("d", -1), ("dikey", 0)):
+            if ad == "d":
+                I.dondur(p, yon)
+                tam = np.rot90(tam, -yon)
+            else:
+                I.cevir(p, ad)
+                tam = tam[:, ::-1] if ad == "yatay" else tam[::-1]
+            assert np.abs(I.isle(IM, p) - tam).max() < 0.02, (tur, ad)
+
+
+def test_renk_maskesi():
+    im = np.full((600, 900, 3), (60, 120, 210), np.uint8)
+    im[:, :, 2] = np.linspace(230, 160, 600)[:, None]  # gökyüzü: yukarıdan aşağı koyulaşır
+    cv2.circle(im, (300, 400), 120, (210, 60, 40), -1)
+    im[500:] = (70, 130, 60)
+    m = I.yeni_maske("renk")
+    p = I.varsayilan()
+    p["maskeler"] = [m]
+    m["ayar"]["pozlama"] = -1.5
+    ilk = I.isle(im, {**p, "maskeler": []})
+    assert np.abs(I.isle(im, p) - ilk).max() < 0.004, "renk seçilmeden hiçbir yer değişmemeli"
+    m["renk"] = I.renk_al(im, [], (600 / 900, 200 / 900))
+    fark = np.abs(I.isle(im, p) - ilk).max(2)
+    assert fark[20:480, 500:].min() > 0.1 and fark[330:470, 250:350].max() < 0.01 and fark[515:].max() < 0.01
+    m["ters"] = True
+    fark = np.abs(I.isle(im, p) - ilk).max(2)
+    assert fark[100, 700] < 0.01 and fark[400, 300] > 0.1
+    m["ters"] = False
+    p["kirp"].update(aci=8.0, dikey_p=40.0)
+    assert np.abs(I.isle(im, p, (200, 150, 600, 450)) - I.isle(im, p)[150:450, 200:600]).max() < 0.01
+    # seçim, genel ayarlardan ve bit derinliğinden etkilenmez
+    def secilen(im, **genel):
+        q = {**p, **genel}
+        return np.abs(I.isle(im, q) - I.isle(im, {**q, "maskeler": []})).max(2) > 0.02
+    temel = secilen(im)
+    for genel in ({"pozlama": 0.7}, {"sicaklik": -60}, {"gren_azalt": 80}):
+        assert (secilen(im, **genel) != temel).mean() < 0.02, genel
+    assert (secilen(im.astype(np.uint16) * 257) != temel).mean() < 0.001
+    assert np.allclose(I.renk_al(im.astype(np.uint16) * 257, [], (0.5, 0.2)), I.renk_al(im, [], (0.5, 0.2)))
+    assert I.renk_al(im, [], (2, 2)) is None
+    assert I.temizle(json.loads(json.dumps(p))) == p
+    p["maskeler"][0]["renk"] = [1, "x"]
+    assert I.temizle(p)["maskeler"][0]["renk"] is None
+
+
+HEPSI = dict(pozlama=0.4, kontrast=20, golge=40, parlak=-40, netlik=30, doku=20, keskinlik=40, sis=20,
+             gren_azalt=20, vinyet=-30, canlilik=20, hsl_t5=30, rb_golge_t=220, rb_golge_d=20)
+
+
+def test_bolge_tam_ile_ayni():
+    p = ayarli(**HEPSI, gren=20)
+    p["kirp"]["aci"] = 5
+    roi = (300, 200, 700, 500)
+    assert np.abs(I.isle(IM, p, roi) - I.isle(IM, p)[200:500, 300:700]).max() < 0.01
+
+
+def test_onizleme_ciktiya_benzer():
+    buyuk = ornek(4800, 3200)
+    p = ayarli(**HEPSI)
+    a = I.kucult(I.isle(buyuk, p), 1600)
+    b = I.isle(I.kucult(buyuk, 1600), p)
+    assert np.abs(a - b).mean() < 0.01
+
+
+def test_dosyalar():
+    with tempfile.TemporaryDirectory() as d:
+        yol = Path(d) / "çiğ ışık.jpg"
+        Image.fromarray(IM).save(yol, quality=95)
+        ham = yol.read_bytes()
+        im, exif = dosya.ac(yol)
+        p = ayarli(pozlama=0.5)
+        p["maskeler"] = [I.yeni_maske("firca"), I.yeni_maske("dairesel")]
+        p["maskeler"][0]["vuruslar"] = [{"n": [[0.1, 0.2]], "r": 0.05, "y": 0.5, "sil": False}]
+        dosya.json_yaz(dosya.ayar_yolu(yol), p)
+        assert dosya.ayar_oku(yol) == (p, "")
+        dosya.ayar_yolu(yol).write_text("{bozuk", encoding="utf-8")
+        q, uyari = dosya.ayar_oku(yol)
+        assert q == I.varsayilan() and uyari and Path(f"{dosya.ayar_yolu(yol)}.bozuk").exists()
+        try:
+            dosya.disa_aktar(yol, yol, im, p)
+            raise SystemExit("kaynağın üstüne yazdı")
+        except ValueError:
+            pass
+        assert yol.read_bytes() == ham
+        for ad in ("a.jpg", "b.png", "ş.tif"):
+            dosya.disa_aktar(yol, Path(d) / ad, im, p, uzun=600, exif=exif)
+            c, _ = dosya.ac(Path(d) / ad)
+            assert c.shape == (400, 600, 3) and c.dtype == (np.uint16 if ad == "ş.tif" else np.uint8), ad
+        assert dosya.kucuk_resim(yol).shape[1] == 160
+
+
+def test_seritli_isleme_ayni():
+    """Büyük fotoğraf şeritle işlenir; ek yerinde iz kalmamalı, tam sayı çıktı da aynı olmalı."""
+    p = ayarli(**HEPSI, gren=20)
+    p["maskeler"] = [I.yeni_maske("dairesel")]
+    p["maskeler"][0]["ayar"]["pozlama"] = 1
+    p["kirp"]["aci"] = 3
+    im, eski = ornek(1500, 1000), I.SERIT
+    tam = I.isle(im, p)
+    try:
+        I.SERIT = 400_000
+        for tur in (np.float32, np.uint8, np.uint16):
+            c = I.isle(im, p, tur=tur)
+            n = 1 if tur == np.float32 else np.iinfo(tur).max
+            assert c.dtype == tur and c.shape == tam.shape and np.abs(c / n - tam).max() < 0.012, tur
+    finally:
+        I.SERIT = eski
+
+
+def test_firca_onbellegi():
+    v = tuple((((0.1 + 0.01 * i, 0.2), (0.5, 0.2 + 0.01 * i)), 0.04, 0.5, i % 5 == 4) for i in range(40))
+    I._firca_onbellek = []
+    tam, asil, say = I._firca(v, 800, 533), I._vurus_ekle, []
+    try:
+        I._vurus_ekle = lambda *a: say.append(1) or asil(*a)
+        assert I._firca(v, 800, 533) is tam and not say
+        uzun = v + ((((0.3, 0.3),), 0.05, 0.5, False),)
+        for x in (0.31, 0.32, 0.33):  # süren vuruş: her karede yalnız kendisi çizilir
+            I._firca(v + ((((0.3, 0.3), (x, 0.3)), 0.05, 0.5, False),), 800, 533)
+        assert len(say) == 3
+        a = I._firca(uzun, 800, 533)
+        I._firca_onbellek = []
+        assert np.array_equal(a, I._firca(uzun, 800, 533))
+    finally:
+        I._vurus_ekle = asil
+
+
+def test_beyaz_ayari():
+    for gri in ((150, 120, 90), (95, 120, 140), (120, 140, 120)):
+        im = np.full((80, 120, 3), gri, np.uint8)
+        s, t = I.beyaz_ayari(im, (0.5, 0.3))
+        c = I.isle(im, ayarli(sicaklik=s, ton=t))[40, 60]
+        assert np.ptp(c) < 0.012, (gri, c)
+    assert I.beyaz_ayari(np.zeros((80, 120, 3), np.uint8), (0.5, 0.3)) is None
+    assert I.beyaz_ayari(im, (0.99, 0.99)) is None and I.beyaz_ayari(im, (-0.1, 0)) is None
+
+
+def test_otomatik_isik():
+    kirp = I.varsayilan()["kirp"]
+
+    def orta(im, p):
+        return np.median(I.isle(im, p))
+    iyi = ornek(600, 400)
+    koyu = (iyi * 0.3).astype(np.uint8)
+    p = ayarli(**I.otomatik_isik(koyu, kirp))
+    assert orta(koyu, p) > orta(koyu, ayarli()) + 0.1
+    assert (I.isle(koyu, p) >= 0.999).mean() < 0.02, "parlak yerler patlamamalı"
+    parlak = (255 - (255 - iyi) * 0.3).astype(np.uint8)
+    assert orta(parlak, ayarli(**I.otomatik_isik(parlak, kirp))) < orta(parlak, ayarli()) - 0.05
+    assert abs(I.otomatik_isik(iyi, kirp)["pozlama"]) < 0.5, "iyi pozlanmış fotoğrafa az dokunmalı"
+    for v in (0, 90, 255):
+        assert not any(I.otomatik_isik(np.full((40, 60, 3), v, np.uint8), kirp).values())
+    q = ayarli(**I.otomatik_isik(koyu, kirp))
+    assert I.temizle(json.loads(json.dumps(q))) == q
+
+
+def test_leke():
+    gurultu = np.random.default_rng(3).normal(0, 5, (1200, 1800, 1))
+    temiz = np.clip(ornek(1800, 1200) * 0.5 + 60 + gurultu, 0, 255).astype(np.uint8)
+    for tur in (np.uint8, np.uint16):
+        kat = 1 if tur == np.uint8 else 257
+        im = temiz.astype(tur) * kat
+        cv2.circle(im, (900, 500), 14, (0, 0, 0), -1)
+        cv2.line(im, (300, 800), (420, 830), (0, 0, 0), 8)
+        ham, orta = im.copy(), I.kucult(im, 900)
+        p = ayarli()
+        for n, r in (([[900 / 1800, 500 / 1800]], 0.012), ([[300 / 1800, 800 / 1800], [420 / 1800, 830 / 1800]], 0.006)):
+            p["lekeler"].append(I.yeni_leke(orta, p["lekeler"], n, r))
+        assert all(l["k"] for l in p["lekeler"])
+        assert I.temizle(json.loads(json.dumps(p))) == p
+        for boy in (im, orta):  # tam boyda da önizlemede de kapanmalı
+            k = boy.shape[1] / 1800
+            c, t = I.isle(boy, p), I.isle(I.kucult(temiz, boy.shape[1]), ayarli())
+            for x, y in ((900, 500), (300, 800), (360, 815), (420, 830)):
+                x, y = round(x * k), round(y * k)
+                assert np.abs(c[y - 3:y + 4, x - 3:x + 4].mean((0, 1)) - t[y - 3:y + 4, x - 3:x + 4].mean((0, 1))).max() < 0.06
+        assert np.array_equal(im, ham), "kaynak değişmemeli"
+        d = np.abs(I.isle(im, p) - I.isle(im, ayarli())).max(2)
+        assert d[:440].max() == 0 and d[:, 1100:].max() == 0
+        assert np.abs(I.isle(im, p, (850, 450, 950, 550)) - I.isle(im, p)[450:550, 850:950]).max() < 0.01
+        # önbellek: yeni leke öncekileri yeniden işlemez, kaldırınca baştan hesaplanır
+        assert I.lekesiz(im, p["lekeler"]) is I.lekesiz(im, p["lekeler"])
+        iki = I.lekesiz(im, p["lekeler"])
+        I.lekesiz(im, p["lekeler"][:1])
+        assert np.array_equal(I.lekesiz(im, p["lekeler"]), iki) and I.lekesiz(im, []) is im
+    del im, orta, boy
+    I.lekesiz(IM, [])
+    assert not I._leke_onbellek, "kapanan fotoğrafın kopyası bellekte kalmamalı"
+    kenar = ornek(200, 150)
+    I.isle(kenar, ayarli(lekeler=[{"n": [[0.0, 0.0]], "r": 0.2, "k": None}, {"n": [[4.0, 4.0]], "r": 0.01, "k": None},
+                                  {"n": [[0.5, 0.4]], "r": 0.05, "k": [3.0, 3.0]}]))  # kenarda, dışarıda, bozuk kayma
+
+
+def test_on_alti_bit():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        # Adobe RGB renkli profil: sonuç Pillow'un 8 bit çevirisiyle aynı olmalı
+        icc = bytearray(dosya.SRGB.tobytes())
+        for i in range(struct.unpack(">I", icc[128:132])[0]):
+            ad, y, _ = struct.unpack(">4sII", icc[132 + 12 * i:144 + 12 * i])
+            renk = {b"rXYZ": (0.60974, 0.31111, 0.01947), b"gXYZ": (0.20528, 0.62567, 0.06087),
+                    b"bXYZ": (0.14919, 0.06322, 0.74457)}.get(ad)
+            if renk:
+                icc[y + 8:y + 20] = struct.pack(">3i", *(round(v * 65536) for v in renk))
+        icc = bytes(icc)
+        a8 = np.random.default_rng(2).integers(40, 200, (60, 90, 3), np.uint8)
+        a8[:, :, 1:] = a8[:, :, 1:] // 2 + a8[:, :, :1] // 2
+        a16 = a8.astype(np.uint16) * 257
+        beklenen = np.array(ImageCms.profileToProfile(Image.fromarray(a8), ImageCms.ImageCmsProfile(io.BytesIO(icc)),
+                                                      dosya.SRGB, outputMode="RGB")).astype(int)
+        assert np.abs(dosya._srgbye(a16, icc) / 257 - beklenen).max() < 2.5
+        assert np.abs(beklenen - a8).max() > 8, "profil gerçekten renk değiştirmeli"
+        assert np.abs(dosya._srgbye(a16, dosya.SRGB.tobytes()).astype(int) - a16).max() < 80
+        assert dosya._srgbye(a16, b"bozuk") is a16
+        # dosyadan: PNG içindeki profil ve çekim bilgisi okunur
+        yol = d / "a.png"
+        cv2.imwrite(str(yol), a16[..., ::-1])
+        e = Image.Exif()
+        e[272], e[274] = "Kamera X", 6
+        b = yol.read_bytes()
+
+        def parca(ad, veri):
+            return struct.pack(">I", len(veri)) + ad + veri + struct.pack(">I", zlib.crc32(ad + veri))
+        ek = parca(b"iCCP", b"p\0\0" + zlib.compress(icc)) + parca(b"eXIf", e.tobytes()[6:])
+        yol.write_bytes(b[:33] + ek + b[33:])
+        c, exif = dosya.ac(yol)
+        x = Image.Exif()
+        x.load(exif)
+        assert x.get(272) == "Kamera X" and 274 not in x
+        assert c.dtype == np.uint16 and c.shape == (90, 60, 3), c.shape
+        assert np.abs(c / 257 - np.rot90(beklenen, -1)).max() < 2.5
+        # saydam yer beyaz
+        s = np.zeros((20, 30, 4), np.uint16)
+        s[:, 15:] = (0, 0, 65535, 65535)
+        cv2.imwrite(str(d / "s.png"), s)
+        c, _ = dosya.ac(d / "s.png")
+        assert c[5, 5].tolist() == [65535] * 3 and c[5, 20].tolist() == [65535, 0, 0]
+
+
+def test_temizle():
+    for cop in (None, [], {"pozlama": "x", "egri": 3, "yildiz": "x", "kirp": {"kutu": [1, 1, 0, 0], "dikey_p": []}, "maskeler": [1, {"tur": "y"}]},
+                {"pozlama": float("nan"), "maskeler": 5, "lekeler": [1, {"n": []}, {"n": "x"}]}):
+        assert I.temizle(cop) == I.varsayilan()
+    assert I.temizle({"pozlama": 99})["pozlama"] == 5
+    json.dumps(I.temizle(copy.deepcopy(I.varsayilan())))
+
+
+def test_cekim():
+    e = Image.Exif()
+    e[271], e[272], e[274] = "Canon", "EOS R5", 6
+    e.get_ifd(0x8769).update({34855: 400, 37386: 50.0, 33437: 2.8, 33434: 1 / 200, 42036: "RF50mm"})
+    with tempfile.TemporaryDirectory() as d:
+        yol = Path(d) / "a.jpg"
+        Image.fromarray(ornek(90, 60)).save(yol, exif=e.tobytes())
+        assert dosya.cekim(yol, dosya.ac(yol)[1]) == ("ISO 400 · 50 mm · f/2.8 · 1/200 sn", "Canon EOS R5\nRF50mm")
+        Image.fromarray(ornek(90, 60)).save(yol)
+        assert dosya.cekim(yol, dosya.ac(yol)[1]) == dosya.cekim(yol, b"bozuk") == ("", "")
+        # bozuk ayar dosyası: yıldız okurken yerinden oynamaz
+        dosya.ayar_yolu(yol).write_text("{bozuk")
+        assert dosya.yildiz_oku(yol) == 0 and dosya.ayar_yolu(yol).exists()
+        dosya.json_yaz(dosya.ayar_yolu(yol), {"yildiz": 9})
+        assert dosya.yildiz_oku(yol) == 5
+
+
+def hiz():
+    p = ayarli(**HEPSI)
+    p["maskeler"] = [I.yeni_maske("dairesel")]
+    p["maskeler"][0]["ayar"]["pozlama"] = 1
+    I.isle(ornek(400, 300), p)
+    for boy, tekrar in ((800, 5), (1600, 3), (6000, 1)):
+        im = ornek(boy, boy * 2 // 3)
+        t = time.perf_counter()
+        for _ in range(tekrar):
+            I.isle(im, p)
+        print(f"{boy} px, 15 ayar birden: {(time.perf_counter() - t) / tekrar * 1000:.0f} ms")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["hiz"]:
+        hiz()
+    else:
+        for ad, f in list(globals().items()):
+            if ad.startswith("test_") and (not sys.argv[1:] or ad in sys.argv[1:]):
+                f()
+                print("tamam", ad)

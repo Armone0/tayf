@@ -1,0 +1,216 @@
+"""Dışa aktarma ve kolaj pencereleri."""
+import json
+import random
+from pathlib import Path
+
+from PyQt5.QtCore import QTimer, Qt
+from PyQt5.QtGui import QColor, QIcon, QPixmap
+from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+                             QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox)
+
+import coklu
+import dosya
+import islem
+from parcalar import qresim
+
+SAYFALAR = {"Kare": (3000, 3000), "4:5 dikey": (2400, 3000), "3:2 yatay": (3000, 2000), "9:16 hikâye": (1688, 3000),
+            "A4 dikey": (2480, 3508)}
+
+
+def _secenek(liste, secili):
+    k = QComboBox()
+    for ad, v in liste:
+        k.addItem(ad, v)
+    k.setCurrentIndex(max(0, k.findData(secili)))
+    return k
+
+
+def _sayi(az, cok, v, ek=""):
+    k = QSpinBox()
+    k.setRange(az, cok)
+    k.setValue(v)
+    k.setSuffix(ek)
+    return k
+
+
+class RenkDugmesi(QPushButton):
+    def __init__(self, ad, renk, degisti):
+        super().__init__(ad)
+        self.degisti = degisti
+        self.ayarla(renk)
+        self.clicked.connect(self._sec)
+
+    def ayarla(self, renk):
+        self.renk = renk
+        p = QPixmap(16, 16)
+        p.fill(QColor(renk))
+        self.setIcon(QIcon(p))
+
+    def _sec(self):
+        r = QColorDialog.getColor(QColor(self.renk), self, self.text())
+        if r.isValid():
+            self.ayarla(r.name())
+            self.degisti()
+
+
+def _satir(*parcalar):
+    s = QHBoxLayout()
+    for o in parcalar:
+        s.addWidget(o)
+    return s
+
+
+class DisaAktarPenceresi(QDialog):
+    def __init__(self, ebeveyn, ayar, exif_var, secili, resim=None):
+        """resim: düzenlenmiş fotoğrafın küçük hâli; çerçeve ve filigran onun üstünde gösterilir."""
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Dışa aktar")
+        self.resim = resim
+        try:
+            s = dosya.sus_temizle(json.loads(ayar.value("sus", "{}")))
+        except (ValueError, TypeError):
+            s = dosya.sus_temizle({})
+        self.hepsi = QCheckBox(f"Şeritte seçili {secili} fotoğrafın hepsi")
+        self.hepsi.setChecked(secili > 1)
+        self.bicim = _secenek((("JPEG", ".jpg"), ("PNG", ".png"), ("TIFF (16 bit)", ".tif")), ayar.value("bicim", ".jpg"))
+        self.kalite = _sayi(40, 100, int(ayar.value("kalite", 92)))
+        self.en_cok = QDoubleSpinBox()
+        self.en_cok.setRange(0, 100)
+        self.en_cok.setSingleStep(0.5)
+        self.en_cok.setSuffix(" MB")
+        self.en_cok.setSpecialValueText("Sınır yok")
+        self.en_cok.setToolTip("Dosya bu boyuta sığana kadar kaliteyi, yetmezse resmin boyutunu düşürür")
+        self.uzun = _secenek((("Orijinal boyut", 0), ("4096 px", 4096), ("2048 px", 2048), ("1920 px", 1920), ("1080 px", 1080)), 0)
+        self.exif = QCheckBox("Çekim bilgilerini ekle (varsa konum dahil)")
+        self.exif.setChecked(exif_var or secili > 1)
+        self.cerceve = _secenek(dosya.CERCEVELER, s["cerceve"])
+        self.kenar = _sayi(0, 40, s["kenar"], " %")
+        self.renk = RenkDugmesi("Rengi", s["renk"], self._guncelle)
+        self.filigran = _secenek((("Yok", "yok"), ("Yazı", "yazi"), ("Logo", "logo")), s["filigran"])
+        self.yazi = QLineEdit(s["yazi"])
+        self.yazi.setPlaceholderText("Örneğin © Adın")
+        self.logo = s["logo"]
+        self.logo_dugme = QPushButton("Logo seç...")
+        self.logo_dugme.clicked.connect(self._logo_sec)
+        self.yer = _secenek(dosya.YERLER, s["yer"])
+        self.boy, self.saydam = _sayi(5, 100, s["boy"], " %"), _sayi(10, 100, s["saydam"], " %")
+
+        f = QFormLayout()
+        if secili > 1:
+            f.addRow(self.hepsi)
+        for ad, o in (("Biçim", self.bicim), ("JPEG kalitesi", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun)):
+            f.addRow(ad, o)
+        f.addRow(self.exif)
+        f.addRow("Çerçeve", self.cerceve)
+        f.addRow("Kenar genişliği", _satir(self.kenar, self.renk))
+        f.addRow("Filigran", self.filigran)
+        f.addRow("Yazısı", self.yazi)
+        f.addRow("Logosu", self.logo_dugme)
+        f.addRow("Yeri", self.yer)
+        f.addRow("Boyu / belirginliği", _satir(self.boy, self.saydam))
+        k = QDialogButtonBox()
+        k.addButton("Devam", QDialogButtonBox.AcceptRole)
+        k.addButton("Vazgeç", QDialogButtonBox.RejectRole)
+        k.accepted.connect(self.accept)
+        k.rejected.connect(self.reject)
+        f.addRow(k)
+        self.onizleme = QLabel(alignment=Qt.AlignCenter)
+        self.onizleme.setFixedSize(420, 420)
+        self.onizleme.setVisible(resim is not None)
+        d = QHBoxLayout(self)
+        d.addLayout(f)
+        d.addWidget(self.onizleme)
+
+        self.exif_var = exif_var
+        for o in (self.bicim, self.cerceve, self.filigran, self.yer):
+            o.currentIndexChanged.connect(self._guncelle)
+        for o in (self.kenar, self.boy, self.saydam):
+            o.valueChanged.connect(self._guncelle)
+        self.yazi.textChanged.connect(self._guncelle)
+        self.hepsi.toggled.connect(self._guncelle)
+        self._guncelle()
+
+    def sus(self):
+        return {"cerceve": self.cerceve.currentData(), "kenar": self.kenar.value(), "renk": self.renk.renk,
+                "filigran": self.filigran.currentData(), "yazi": self.yazi.text(), "logo": self.logo,
+                "yer": self.yer.currentData(), "boy": self.boy.value(), "saydam": self.saydam.value()}
+
+    def _logo_sec(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Logo seç", self.logo, "Resimler (*.png *.jpg *.jpeg *.webp *.bmp)")
+        if yol:
+            self.logo = yol
+            self._guncelle()
+
+    def _guncelle(self, *_):
+        s, jpeg = self.sus(), self.bicim.currentData() == ".jpg"
+        self.kalite.setEnabled(jpeg)
+        self.en_cok.setEnabled(jpeg)
+        self.exif.setEnabled((self.exif_var or self.hepsi.isChecked()) and self.bicim.currentData() != ".tif")
+        for o in (self.kenar, self.renk):
+            o.setEnabled(s["cerceve"] != "yok")
+        self.yazi.setEnabled(s["filigran"] == "yazi")
+        self.logo_dugme.setEnabled(s["filigran"] == "logo")
+        self.logo_dugme.setText(self.logo.replace("\\", "/").split("/")[-1][:28] or "Logo seç...")
+        for o in (self.yer, self.boy, self.saydam):
+            o.setEnabled(s["filigran"] != "yok")
+        if self.resim is not None:
+            try:
+                p = QPixmap.fromImage(qresim(dosya.susle(self.resim, s)))
+                self.onizleme.setPixmap(p.scaled(self.onizleme.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            except (OSError, ValueError) as e:
+                self.onizleme.setText(str(e))
+
+    def accept(self):
+        if self.filigran.currentData() == "logo" and not Path(self.logo).is_file():
+            self._logo_sec()
+            if not Path(self.logo).is_file():
+                return
+        super().accept()
+
+
+class KolajPenceresi(QDialog):
+    def __init__(self, ebeveyn, resimler):
+        super().__init__(ebeveyn)
+        self.setWindowTitle(f"Kolaj: {len(resimler)} fotoğraf")
+        self.resimler = resimler
+        self.kucukler = [islem.kucult(r, 500) for r in resimler]
+        self.sira = list(range(len(resimler)))
+        self.ciz = QTimer(self, singleShot=True, interval=30, timeout=self._ciz)
+        self.sayfa = _secenek(((ad, ad) for ad in SAYFALAR), "Kare")
+        self.sayfa.currentIndexChanged.connect(self.ciz.start)
+        self.bosluk = _sayi(0, 10, 1, " %")
+        self.bosluk.valueChanged.connect(self.ciz.start)
+        self.renk = RenkDugmesi("Boşluk rengi", "#ffffff", self.ciz.start)
+        karistir = QPushButton("Yerlerini karıştır")
+        karistir.clicked.connect(self._karistir)
+        f = QFormLayout()
+        f.addRow("Sayfa", self.sayfa)
+        f.addRow("Boşluk", self.bosluk)
+        f.addRow(self.renk)
+        f.addRow(karistir)
+        k = QDialogButtonBox()
+        k.addButton("Kaydet...", QDialogButtonBox.AcceptRole)
+        k.addButton("Vazgeç", QDialogButtonBox.RejectRole)
+        k.accepted.connect(self.accept)
+        k.rejected.connect(self.reject)
+        f.addRow(k)
+        self.onizleme = QLabel(alignment=Qt.AlignCenter)
+        self.onizleme.setFixedSize(520, 520)
+        d = QHBoxLayout(self)
+        d.addLayout(f)
+        d.addWidget(self.onizleme)
+        self._ciz()
+
+    def _karistir(self):
+        random.shuffle(self.sira)
+        self._ciz()
+
+    def uret(self, resimler, uzun=None):
+        W, H = SAYFALAR[self.sayfa.currentData()]
+        k = uzun / max(W, H) if uzun else 1
+        W, H = round(W * k), round(H * k)
+        return coklu.kolaj([resimler[i] for i in self.sira], W, H, round(self.bosluk.value() / 100 * max(W, H)),
+                           QColor(self.renk.renk).getRgb()[:3])
+
+    def _ciz(self):
+        self.onizleme.setPixmap(QPixmap.fromImage(qresim(self.uret(self.kucukler, 520))))

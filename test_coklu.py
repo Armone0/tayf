@@ -1,0 +1,126 @@
+"""Kolaj, HDR, çerçeve, filigran ve boyut sınırı kontrolleri. Çalıştır: python test_coklu.py"""
+import tempfile
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image
+
+import coklu
+import dosya
+import islem as I
+from test_islem import ornek
+
+
+def test_kolaj():
+    r = np.random.default_rng(5)
+    boylar = [(300, 200), (200, 300), (400, 300), (300, 300), (300, 400)]  # gerçek fotoğraf oranları
+    t, en_az, en_cok_kirpma = time.perf_counter(), 9, 0
+    for n in (2, 3, 4, 5, 8, 10, 20):
+        for W, H in ((600, 600), (400, 700), (900, 500)):
+            for bosluk in (0, 6, max(W, H) // 10):
+                secim = [boylar[i] for i in r.integers(0, 5, n)]
+                resimler = [np.full((h, w, 3), (i + 1, 0, 0), np.uint8) for i, (w, h) in enumerate(secim)]
+                s = coklu.kolaj(resimler, W, H, bosluk, (255, 255, 255))
+                assert s.shape == (H, W, 3)
+                paylar = np.array([(s[..., 0] == i + 1).sum() for i in range(n)])
+                assert paylar.min() > 0, (n, W, H, bosluk, "kaybolan fotoğraf")
+                if bosluk == 0:
+                    assert paylar.sum() == W * H, "boşluk 0 iken arada çizgi kalmamalı"
+                else:
+                    assert (s[:bosluk] == 255).all() and (s[-bosluk + 1:] == 255).all() and (s[:, :bosluk] == 255).all() and (s[:, -bosluk + 1:] == 255).all()
+                if bosluk <= 6:
+                    en_az = min(en_az, paylar.min() / paylar.mean())
+                    for i, (w, h) in enumerate(secim):
+                        y, x = np.nonzero(s[..., 0] == i + 1)
+                        en_cok_kirpma = max(en_cok_kirpma, abs(np.log(np.ptp(x) / np.ptp(y) / (w / h))))
+    print(f"  63 kolaj {time.perf_counter() - t:.1f} sn; en küçük fotoğraf ortalamanın {en_az:.2f} katı, en çok kırpma %{100 * (1 - np.exp(-en_cok_kirpma)):.0f}")
+    assert en_az > 0.2 and en_cok_kirpma < 0.8  # ölçülen 0.25 ve 0.71: iki fotoğraf sayfaya ancak bu kadar uyuyor
+
+
+def test_hdr():
+    r = np.random.default_rng(3)
+    s = cv2.GaussianBlur(r.random((900, 1300)).astype(np.float32), (0, 0), 6)
+    s = (s - s.min()) / np.ptp(s)
+    isik = np.dstack([s, s * 0.9, s * 0.8]) * np.geomspace(0.01, 3.0, 1300, dtype=np.float32)[None, :, None]  # solu karanlık, sağı çok parlak
+
+    def cek(ev, dx=0, dy=0, aci=0):
+        M = cv2.getRotationMatrix2D((650, 450), aci, 1)
+        M[:, 2] += dx, dy
+        x = cv2.warpAffine(isik, M, (1300, 900), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+        return (np.clip(x * 2.0 ** ev, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[50:-50, 50:-50]
+    orta, duz = cek(0), coklu.hdr([cek(-2), cek(0), cek(2)])
+    kaymis = coklu.hdr([cek(-2, 14, -9, 0.6), cek(0), cek(2, -11, 6, -0.5)])
+    assert duz.dtype == np.uint16 and duz.shape == orta.shape and kaymis.shape[0] > 700
+    d = duz / 65535
+    assert (orta[:, -200:] == 255).all(2).mean() > 0.05 and (d[:, -200:] > 0.995).all(2).mean() < 0.01, "patlayan yer kurtarılmalı"
+    koyu, acik = np.median(orta[:, :150]) / 255, np.median(cek(2)[:, :150]) / 255
+    print(f"  karanlık köşe {koyu:.2f} -> {np.median(d[:, :150]):.2f}")
+    assert koyu < 0.25 and np.median(d[:, :150]) > (koyu + acik) / 2, "karanlık açılmalı"
+    y, x = ((np.array(duz.shape) - kaymis.shape) // 2)[:2]
+    k = kaymis / 65535
+    fark = np.abs(k - d[y:y + k.shape[0], x:x + k.shape[1]]).mean()
+    hizasiz = np.abs(coklu.cv2.createMergeMertens(1, 1, 1).process([a.astype(np.float32) for a in (cek(-2, 14, -9, 0.6), cek(0), cek(2, -11, 6, -0.5))]) - d).mean()
+    print(f"  hizalı fark {fark:.4f}, hizalanmasa {hizasiz:.4f}")
+    assert fark < hizasiz / 3 and fark < 0.012
+    for kotu in ([orta, orta[:-10]], [orta, orta.transpose(1, 0, 2)]):
+        try:
+            coklu.hdr(kotu)
+            raise SystemExit("farklı boyda fotoğrafları kabul etti")
+        except ValueError:
+            pass
+    duzluk = np.full((300, 400, 3), 128, np.uint8)
+    assert coklu.hdr([duzluk, duzluk]).shape == duzluk.shape  # hizalanacak ayrıntı yok: çökmemeli
+
+
+def test_susle(d):
+    c = ornek(900, 600)
+    ilk = c.copy()
+    yok = dosya.sus_temizle({"boy": "x", "kenar": None})
+    assert yok == dosya.SUS and dosya.susle(c, yok) is c
+    for tur, (a, b) in (("1:1", (1, 1)), ("4:5", (4, 5)), ("9:16", (9, 16))):
+        s = dosya.susle(c, {**yok, "cerceve": tur, "kenar": 0, "renk": "#102030"})
+        h, w = s.shape[:2]
+        assert abs(w / h - a / b) < 0.003 and w >= 900 and tuple(s[0, 0]) == (0x10, 0x20, 0x30)
+        assert np.array_equal(s[(h - 600) // 2:(h - 600) // 2 + 600, (w - 900) // 2:(w - 900) // 2 + 900], c), "fotoğraf kırpılmamalı"
+    assert dosya.susle(c, {**yok, "cerceve": "kenar", "kenar": 10}).shape == (780, 1080, 3)
+    logo = d / "logo.png"
+    a = np.zeros((50, 100, 4), np.uint8)
+    a[10:40, 10:90] = (255, 0, 0, 255)
+    Image.fromarray(a).save(logo)
+    kose = {"sag alt": (slice(300, None), slice(450, None)), "sol ust": (slice(0, 300), slice(0, 450))}
+    for tur in ("yazi", "logo"):
+        for yer, dilim in kose.items():
+            f = {**yok, "filigran": tur, "yazi": "© Şule ğ", "logo": str(logo), "yer": yer, "saydam": 100, "boy": 40}
+            s = dosya.susle(c, f)
+            fark = (s != c).any(2)
+            assert fark[dilim].sum() > 500 and fark.sum() == fark[dilim].sum(), (tur, yer)
+            on_alti = dosya.susle(c.astype(np.uint16) * 257, f)
+            assert np.abs(on_alti / 257 - s).max() < 1.5
+    assert dosya.susle(c[:20, :30], {**yok, "filigran": "yazi", "yazi": "çok uzun bir yazı", "boy": 100}).shape == (20, 30, 3)
+    assert np.array_equal(c, ilk)
+    # dosya: uzun kenar çerçeve dahil, boyut sınırı tutar, kalite gereğinden çok düşmez
+    p, im = I.varsayilan(), ornek(3000, 2000)
+    r = np.random.default_rng(1)
+    im = np.clip(im + r.normal(0, 14, im.shape), 0, 255).astype(np.uint8)
+    dosya.disa_aktar(None, d / "k.jpg", im, p, 92, 1080, sus={**yok, "cerceve": "1:1"})
+    assert Image.open(d / "k.jpg").size == (1080, 1080)
+    dosya.disa_aktar(None, d / "tam.jpg", im, p, 95)
+    tam = (d / "tam.jpg").stat().st_size
+    t = time.perf_counter()
+    for sinir in (tam // 2, 150_000):
+        dosya.disa_aktar(None, d / "s.jpg", im, p, 95, en_cok=sinir)
+        boy = (d / "s.jpg").stat().st_size
+        assert 0.6 * sinir < boy <= sinir, (sinir, boy)
+    print(f"  6 MP, iki sınırlı kayıt {time.perf_counter() - t:.1f} sn; son boyut {Image.open(d / 's.jpg').size}")
+    (d / "x.jpg").write_bytes(b"")
+    assert dosya.bos_ad(d / "x.jpg").name == "x (2).jpg" and dosya.bos_ad(d / "y.jpg").name == "y.jpg"
+
+
+if __name__ == "__main__":
+    test_kolaj()
+    test_hdr()
+    with tempfile.TemporaryDirectory() as d:
+        test_susle(Path(d))
+    print("tamam: kolaj, hdr, süs")

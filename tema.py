@@ -1,0 +1,181 @@
+"""Figma'daki tasarımın renkleri, simgeleri ve Qt stil sayfası."""
+from PyQt5.QtCore import QByteArray, QRectF, Qt
+from PyQt5.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
+from PyQt5.QtSvg import QSvgRenderer
+
+TUVAL, PANEL, CUBUK, GIRDI = "#1c1c1c", "#232323", "#2a2a2a", "#171717"
+CIZGI, KENAR, RAY, SIFIR = "#383838", "#4a4a4a", "#4d4d4d", "#6e6e6e"
+UZERI, SECILI = "#333333", "#3c3c3c"
+YAZI, YAZI2, YAZI3, KAPALI = "#e4e4e4", "#b4b4b4", "#969696", "#666666"
+TUTAMAC, VURGU, VURGU_UZERI, VURGU_BASILI, VURGU_YAZI = "#d6d6d6", "#e8a33d", "#f2b65c", "#cc8c2c", "#1a1a1a"
+
+YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
+    "ac": "M3 4h14v12H3z M3 13.5l4-4 3.5 3.5 2-2 4.5 4.5 M13 7.5h.01",
+    "klasor": "M2.5 4.5h5l2 2h8v9.5h-15z",
+    "geri": "M7 4L3 8l4 4 M3 8h9.5a4.5 4.5 0 0 1 0 9H9",
+    "ileri": "M13 4l4 4-4 4 M17 8H7.5a4.5 4.5 0 0 0 0 9H11",
+    "el": "M6 11.5V5.5a1.25 1.25 0 0 1 2.5 0V10 M8.5 10V3.8a1.25 1.25 0 0 1 2.5 0V10 M11 10V4.8a1.25 1.25 0 0 1 2.5 0"
+          "V10.5 M13.5 10.5V7a1.25 1.25 0 0 1 2.5 0v5.5c0 3.2-2 5.5-5 5.5-2.5 0-3.6-1-5-3.2L3.8 11.4a1.3 1.3 0 0 1 2.2"
+          "-1.3L7 11.8",
+    "kirp": "M5 2v13h13 M2 5h13v13",
+    "maske": "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15z M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z",
+    "sola": "M4 8a6.5 6.5 0 1 1-.3 4 M3.5 3.5V8H8",
+    "saga": "M16 8a6.5 6.5 0 1 0 .3 4 M16.5 3.5V8H12",
+    "sigdir": "M3 7V3h4 M13 3h4v4 M17 13v4h-4 M7 17H3v-4",
+    "oncesi": "M3 4h14v12H3z M10 2v16",
+    "aktar": "M10 12.5V3 M6.5 6.5L10 3l3.5 3.5 M4 11.5V17h12v-5.5",
+    "acik": "M5 7.5l5 5 5-5",
+    "kapali": "M7.5 5l5 5-5 5",
+    "ayarlar": "M3 6h5 M11 6h6 M9.5 4v4 M3 14h9 M15 14h2 M13.5 12v4",
+    "katmanlar": "M10 3l7.5 4-7.5 4-7.5-4z M2.5 10.5l7.5 4 7.5-4 M2.5 14l7.5 4 7.5-4",
+    "tasi": "M10 2v16 M2 10h16 M7.5 4.5L10 2l2.5 2.5 M7.5 15.5L10 18l2.5-2.5 M4.5 7.5L2 10l2.5 2.5 M15.5 7.5L18 10l-2.5 2.5",
+    "firca": "M17 3l-7.5 7.5 M8 11c-2.5 0-3 2-3 3.5 0 1-1 2-2 2.5 3 .5 7 0 7-4z",
+    "silgi": "M3 13l8.5-8.5 5 5L11 15H5z M8 8l5 5 M9 17h8",
+    "leke": "M13 3.3a2.6 2.6 0 0 1 3.7 3.7L7 16.7a2.6 2.6 0 0 1-3.7-3.7z M7 9.3l3.7 3.7 M9.3 7l3.7 3.7 M10 10h.01",
+    "klon": "M8 11V8.5C6 7 6.5 2.5 10 2.5S14 7 12 8.5V11h4v3H4v-3z M4 17h12",
+    "yazi": "M4 5.5V3.5h12v2 M10 3.5v13 M7.5 16.5h5",
+    "damlalik": "M12 5l3 3 M13 6l2.2-2.2a1.4 1.4 0 0 0-2-2L11 4 M11.5 6.5L4 14v2h2l7.5-7.5 M10 5l5 5",
+    "goz": "M2 10c2-3.5 4.8-5.5 8-5.5s6 2 8 5.5c-2 3.5-4.8 5.5-8 5.5S4 13.5 2 10z M10 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z",
+    "gozkapali": "M2 10c2-3.5 4.8-5.5 8-5.5s6 2 8 5.5c-2 3.5-4.8 5.5-8 5.5S4 13.5 2 10z M3 17L17 3",
+    "yeni": "M10 4v12 M4 10h12",
+    "kopyala": "M7 7h10v10H7z M13 7V3H3v10h4",
+    "yukari": "M10 16V4 M5 9l5-5 5 5",
+    "asagi": "M10 4v12 M5 11l5 5 5-5",
+    "sil": "M3.5 5.5h13 M8 5.5v-2h4v2 M5 5.5l1 11.5h8l1-11.5 M8.5 8.5v5.5 M11.5 8.5v5.5",
+    "dikdortgen": "M3 6V3h3 M9 3h2 M14 3h3v3 M17 9v2 M17 14v3h-3 M11 17H9 M6 17H3v-3 M3 11V9",
+    "elips": "M17.0 10.0A7 7 0 0 1 16.2 13.3 M14.9 14.9A7 7 0 0 1 12.0 16.7 M10.0 17.0A7 7 0 0 1 6.7 16.2 M5.1 14.9A7 7 0 0 1 3.3 12.0 M3.0 10.0A7 7 0 0 1 3.8 6.7 M5.1 5.1A7 7 0 0 1 8.0 3.3 M10.0 3.0A7 7 0 0 1 13.3 3.8 M14.9 5.1A7 7 0 0 1 16.7 8.0",
+    "kement": "M10 3.5c4.2 0 7.5 2 7.5 5s-3.3 5-7.5 5-7.5-2-7.5-5 3.3-5 7.5-5z M5.5 12.5c-1.5 1-1.5 3 .5 3 1.5 0 1 2-.5 2",
+    "degnek": "M3 17L11.5 8.5 M14 2.500v4 M12 4.500h4 M17 8.500v3 M15.500 10h3 M8.500 2.500v2.500 M7.250 3.750h2.500",
+    "karsilastir": "M3 4h14v12H3z M10 2v16 M6.8 8L4.8 10l2 2 M13.200 8l2 2-2 2",
+    "uyari": "M10 3l7.5 13.5h-15z M10 8v4 M10 14.200h.01",
+    "kaydet": "M3 3h11l3 3v11H3z M6.5 3v4.500h6V3 M6 17v-6h8v6",
+    "sekil": "M3 3h9v9H3z M14.500 7.500A5 5 0 1 1 7.500 14.500",
+    "tik": "M4 10.5l4 4 8-9",
+}
+
+
+def _ciz(ad, renk, boy, cizgi=1.5):
+    p = QPixmap(boy, boy)
+    p.fill(Qt.transparent)
+    c = QPainter(p)
+    QSvgRenderer(QByteArray(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="{YOLLAR[ad]}" fill="none" stroke="{renk}" '
+        f'stroke-width="{cizgi}" stroke-linecap="round" stroke-linejoin="round"/></svg>'.encode())).render(c, QRectF(0, 0, boy, boy))
+    c.end()
+    return p
+
+
+def simge(ad, renk=YAZI, secili=VURGU):
+    s = QIcon()
+    for boy in (16, 20, 32, 40):  # 2x olanlar yüksek çözünürlüklü ekranlar için
+        s.addPixmap(_ciz(ad, renk, boy), QIcon.Normal, QIcon.Off)
+        s.addPixmap(_ciz(ad, secili, boy), QIcon.Normal, QIcon.On)
+        s.addPixmap(_ciz(ad, KAPALI, boy), QIcon.Disabled, QIcon.Off)
+        s.addPixmap(_ciz(ad, KAPALI, boy), QIcon.Disabled, QIcon.On)
+    return s
+
+
+def uygulama_simgesi(boy=256):
+    r = QPixmap(boy, boy)
+    r.fill(Qt.transparent)
+    c = QPainter(r)
+    c.setRenderHint(QPainter.Antialiasing)
+    c.scale(boy / 64, boy / 64)
+    c.setPen(Qt.NoPen)
+    c.setBrush(QColor("#262626"))
+    c.drawRoundedRect(QRectF(2, 2, 60, 60), 13, 13)
+    for y, x, dolu in ((20, 42, True), (32, 24, True), (44, 34, True)):
+        c.setBrush(QColor("#5a5a5a"))
+        c.drawRoundedRect(QRectF(12, y - 1.5, 40, 3), 1.5, 1.5)
+        g = QLinearGradient(12, 0, 52, 0)
+        g.setColorAt(0, QColor(VURGU_BASILI))
+        g.setColorAt(1, QColor(VURGU_UZERI))
+        c.setBrush(g)
+        c.drawRoundedRect(QRectF(12, y - 1.5, x - 12, 3), 1.5, 1.5)
+        c.setBrush(QColor(YAZI))
+        c.drawRoundedRect(QRectF(x - 2.5, y - 6, 5, 12), 1.8, 1.8)
+    c.end()
+    return r
+
+
+def stil(klasor):
+    """Qt stil sayfası resmi yalnızca dosyadan alabildiği için birkaç simge klasor'e yazılır."""
+    for ad, renk, cizgi in (("tik", VURGU_YAZI, 2.5), ("goz", YAZI, 1.5), ("gozkapali", YAZI3, 1.5)):
+        _ciz(ad, renk, 32, cizgi).save(str(klasor / f"{ad}.png"))
+    k = klasor.as_posix()
+    return f"""
+* {{ font-family: 'Segoe UI'; font-size: 12px; }}
+QMainWindow, QDialog, QWidget {{ background: {PANEL}; color: {YAZI}; }}
+QLabel, QCheckBox, QWidget#bosluk {{ background: transparent; }}
+QToolTip {{ background: {CUBUK}; color: {YAZI}; border: 1px solid {KENAR}; padding: 4px; }}
+QMenuBar {{ background: {CUBUK}; }} QMenuBar::item {{ padding: 5px 10px; background: transparent; }}
+QMenuBar::item:selected, QMenu::item:selected {{ background: {SECILI}; }}
+QMenu {{ background: {CUBUK}; border: 1px solid {KENAR}; padding: 4px; }}
+QMenu::item {{ padding: 5px 28px 5px 24px; border-radius: 3px; }}
+QMenu::item:disabled, QLabel:disabled, QCheckBox:disabled {{ color: {KAPALI}; }}
+QMenu::separator {{ height: 1px; background: {CIZGI}; margin: 4px; }}
+QMenu::icon {{ padding-left: 6px; }}
+QToolBar {{ background: {CUBUK}; border: none; border-bottom: 1px solid {GIRDI}; spacing: 2px; padding: 5px 6px; }}
+QToolBar::separator {{ width: 1px; background: {KENAR}; margin: 4px 6px; }}
+QToolBar#ray {{ border: none; border-right: 1px solid {GIRDI}; padding: 6px 4px; spacing: 4px; }}
+QToolBar#ray::separator {{ height: 1px; width: 24px; margin: 6px 6px; }}
+QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 8px; }}
+QToolButton:hover {{ background: {UZERI}; }}
+QToolButton:checked {{ background: {SECILI}; border-color: {KENAR}; }}
+QToolButton:focus {{ border-color: {VURGU}; }} QToolButton:disabled {{ color: {KAPALI}; }}
+QToolBar#ray QToolButton {{ padding: 7px; }}
+QFrame#bolumler {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 5px; }}
+QToolButton#bolum:checked {{ background: {SECILI}; border-color: {VURGU}; color: {YAZI}; font-weight: 600; }}
+QToolBar#ray QToolButton:checked {{ border: 1px solid transparent; border-left: 2px solid {VURGU}; }}
+QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4px; padding: 5px 10px; }}
+QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: {UZERI}; }}
+QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
+QPushButton:focus {{ border-color: {VURGU}; }}
+QPushButton:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
+QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
+QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}
+QPushButton#ana:focus, QToolButton#ana:focus {{ border: 2px solid {VURGU_YAZI}; }}
+QToolButton#ana:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QToolButton#sifirla {{ padding: 0; }} QToolButton#yildiz {{ padding: 0; border: none; font-size: 15px; color: {KAPALI}; }}
+QToolButton#yildiz[dolu="true"] {{ color: {VURGU}; }} QToolButton#yildiz:focus {{ background: {SECILI}; }}
+QToolButton#baslik {{ font-weight: 600; text-align: left; background: {CUBUK}; border: 1px solid {CUBUK};
+    border-top-color: {CIZGI}; border-radius: 0; padding: 4px 8px; }}
+QToolButton#baslik:hover {{ background: {UZERI}; }} QToolButton#baslik:focus {{ border-color: {VURGU}; }}
+QLabel#altbaslik {{ font-size: 12px; font-weight: 600; }} QLabel#grup {{ font-size: 11px; font-weight: 600; color: {YAZI2}; }}
+QLabel#ad {{ color: {YAZI2}; }} QLabel#ad[degisti="true"] {{ color: {YAZI}; }}
+QDoubleSpinBox#deger {{ background: transparent; border: 1px solid transparent; color: {YAZI3}; padding: 0 2px; border-radius: 3px; }}
+QDoubleSpinBox#deger[degisti="true"] {{ color: {VURGU}; }}
+QDoubleSpinBox#deger:hover {{ background: {GIRDI}; border-color: {KENAR}; }}
+QDoubleSpinBox#deger:focus {{ background: {GIRDI}; border-color: {VURGU}; }}
+QDoubleSpinBox#deger:disabled {{ color: {KAPALI}; }}
+QSpinBox, QDoubleSpinBox, QComboBox, QLineEdit, QPlainTextEdit {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; padding: 4px 6px;
+    selection-background-color: {VURGU}; selection-color: {VURGU_YAZI}; }}
+QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QLineEdit:focus, QPlainTextEdit:focus {{ border-color: {VURGU}; }}
+QComboBox QAbstractItemView {{ background: {CUBUK}; border: 1px solid {KENAR}; selection-background-color: {SECILI}; selection-color: {YAZI}; }}
+QCheckBox::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 1px solid {SIFIR}; border-radius: 3px; }}
+QCheckBox::indicator:checked {{ background: {VURGU}; border-color: {VURGU}; image: url("{k}/tik.png"); }}
+QListWidget::indicator {{ width: 16px; height: 16px; image: url("{k}/gozkapali.png"); }}
+QListWidget::indicator:checked {{ image: url("{k}/goz.png"); }}
+QCheckBox::indicator:focus {{ border-color: {VURGU}; }}
+QListWidget {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; outline: 0; }}
+QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 3px; }}
+QListWidget::item:hover {{ background: {CUBUK}; }}
+QListWidget::item:selected {{ background: {SECILI}; color: {YAZI}; border-left: 2px solid {VURGU}; }}
+QListWidget#serit {{ background: {PANEL}; border: none; border-top: 1px solid {CIZGI}; border-radius: 0; }}
+QListWidget#serit::item {{ padding: 3px; border-radius: 4px; }}
+QListWidget#serit::item:selected {{ border: 1px solid {VURGU}; }}
+QTabBar::tab {{ background: {CUBUK}; color: {YAZI2}; padding: 5px 10px; border-bottom: 2px solid transparent; }}
+QTabBar::tab:selected {{ background: {SECILI}; color: {YAZI}; border-bottom-color: {VURGU}; }} QTabWidget::pane {{ border: none; }}
+QScrollBar:vertical {{ width: 6px; background: transparent; }} QScrollBar:horizontal {{ height: 6px; background: transparent; }}
+QScrollBar::handle {{ background: {RAY}; border-radius: 3px; min-height: 24px; min-width: 24px; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QStatusBar {{ background: {CUBUK}; font-size: 11px; }} QStatusBar QLabel {{ color: {YAZI2}; font-size: 11px; }} QStatusBar::item {{ border: none; }}
+QWidget#bos {{ background: {TUVAL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
+QLabel#bosbaslik {{ font-size: 18px; font-weight: 600; }} QLabel#ipucu {{ font-size: 11px; color: {YAZI3}; }}
+QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 8px; }}
+QLabel#sayac {{ color: {VURGU}; font-size: 13px; font-weight: 600; }} QLabel#ebaslik {{ font-size: 19px; font-weight: 600; }}
+QLabel#emetin {{ color: {YAZI}; font-size: 14px; }} QFrame#egitim QPushButton {{ font-size: 14px; padding: 7px 16px; }}
+QLabel#oldu {{ color: {VURGU}; font-size: 14px; font-weight: 600; }}
+"""

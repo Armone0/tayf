@@ -1,0 +1,106 @@
+"""Birkaç fotoğraftan tek görüntü: kolaj ve HDR. Arayüzden bağımsız."""
+import math
+
+import cv2
+import numpy as np
+
+import islem
+
+# shortcut: karelerin toplam piksel sınırı; birleştirme piksel başına ~50 bayt ister, 60 MP yaklaşık 4 GB tutar.
+# Daha büyük çıktı gerekirse birleştirmeyi şerit şerit yapmak gerekir.
+HDR_PIKSEL = 60e6
+
+
+def kolaj(resimler, W, H, bosluk, renk):
+    """RGB uint8 resimleri sırayla satırlara ya da sütunlara dizer; sayfayı dolduracak kadar ortadan kırpar. bosluk: piksel."""
+    oran = np.array([r.shape[1] / r.shape[0] for r in resimler])
+    yatay, dikey = _diz(oran, W, H, bosluk), _diz(1 / oran, H, W, bosluk)
+    kutular = yatay[1] if yatay[0] <= dikey[0] else [(y0, x0, y1, x1) for x0, y0, x1, y1 in dikey[1]]
+    sayfa = np.full((H, W, 3), renk, np.uint8)
+    for r, (x0, y0, x1, y1) in zip(resimler, kutular):
+        sayfa[y0:y1, x0:x1] = _doldur(r, x1 - x0, y1 - y0)
+    return sayfa
+
+
+def _diz(oran, W, H, bosluk):
+    """En iyi satır düzeni: (ceza, kutular). Ceza, kırpma ile fotoğraf boyları arasındaki eşitsizliğin toplamıdır."""
+    n = len(oran)
+    if n <= 10:  # bütün sıralı bölünmeler
+        bolmeler = [np.split(np.arange(n), [i + 1 for i in range(n - 1) if b >> i & 1]) for b in range(1 << (n - 1))]
+    else:  # toplam genişlik satırlara eşit bölünür
+        orta = (np.cumsum(oran) - oran / 2) / oran.sum()
+        bolmeler = [[g for g in (np.nonzero((orta * k).astype(int) == i)[0] for i in range(k)) if len(g)] for k in range(1, n + 1)]
+
+    def dene(gruplar):
+        boylar = np.array([max(W - (len(g) + 1) * bosluk, 1) / oran[g].sum() for g in gruplar])
+        kat = max(H - (len(gruplar) + 1) * bosluk, 1) / boylar.sum()
+        alan = np.concatenate([np.log(oran[g] * b * b) for g, b in zip(gruplar, boylar)])
+        return abs(math.log(kat)) + 0.6 * alan.std(), gruplar, boylar * kat, boylar
+    ceza, gruplar, yukseklik, boylar = min(map(dene, bolmeler), key=lambda s: s[0])
+    kutular, y = [], bosluk
+    for g, yuk, boy in zip(gruplar, yukseklik, boylar):
+        x = bosluk
+        for i in g:
+            kutular.append((round(x), round(y), round(x + oran[i] * boy), round(y + yuk)))
+            x += oran[i] * boy + bosluk
+        y += yuk + bosluk
+    return ceza, kutular
+
+
+def _doldur(im, w, h):
+    s = max(w / im.shape[1], h / im.shape[0])
+    kw, kh = min(im.shape[1], max(1, round(w / s))), min(im.shape[0], max(1, round(h / s)))
+    x, y = (im.shape[1] - kw) // 2, (im.shape[0] - kh) // 2
+    return cv2.resize(im[y:y + kh, x:x + kw], (w, h), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
+
+
+def hdr(resimler):
+    """Aynı yerin farklı pozlamalı çekimlerini (uint8/uint16 RGB) hizalar ve tek 16 bit görüntüde toplar."""
+    h, w = resimler[0].shape[:2]
+    if any(r.shape != resimler[0].shape for r in resimler):
+        raise ValueError("HDR için fotoğraflar aynı boyda ve aynı yönde olmalı.")
+    k = min(1, math.sqrt(HDR_PIKSEL / (w * h * len(resimler))))
+    kareler = [np.multiply(islem.kucult(r, round(max(w, h) * k)), 255 / np.iinfo(r.dtype).max, dtype=np.float32) for r in resimler]
+    h, w = kareler[0].shape[:2]
+    ref = sorted(range(len(kareler)), key=lambda i: kareler[i][::8, ::8].mean())[len(kareler) // 2]
+    pay = np.zeros(2)
+    kose = np.array([[0, w, 0, w], [0, 0, h, h], [1, 1, 1, 1.0]])
+    for i, a in enumerate(kareler):
+        if i != ref:
+            M = _hizala(kareler[ref], a)
+            pay = np.maximum(pay, np.abs(M[:2] @ kose - kose[:2]).max(1))
+            kareler[i] = cv2.warpAffine(a, M[:2], (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    c = cv2.createMergeMertens(1, 1, 1).process(kareler)  # OpenCV varsayılanı pozlamayı hesaba katmaz
+    x, y = (int(math.ceil(v)) if v > 0.5 else 0 for v in pay)  # kaymış karelerin boş kalan kenarları
+    return (np.clip(c[y:h - y, x:w - x], 0, 1) * 65535 + 0.5).astype(np.uint16)
+
+
+def _isik_esitle(koyu, parlak):
+    """koyu'nun parlaklık dağılımını parlak'ınkine eşler (uint8, tek kanal)."""
+    k, p = (np.cumsum(np.bincount(x.ravel(), minlength=256)) / x.size for x in (koyu, parlak))
+    return np.minimum(np.searchsorted(p, k), 255).astype(np.uint8)[koyu]
+
+
+def _hizala(ref, a):
+    """ref pikselini a'daki yerine götüren matris. Bulunamazsa ya da kayma akla yatkın değilse birim matris."""
+    r, b = (islem.kucult(np.clip(x, 0, 255).astype(np.uint8), 1000)[..., 1] for x in (ref, a))
+    # Koyu kare parlak olanın dağılımına getirilir: ikisi de aynı yerde patlar, patlayan alanlar hizayı kaydırmaz.
+    if r.mean() < b.mean():
+        r = _isik_esitle(r, b)
+    else:
+        b = _isik_esitle(b, r)
+    M = np.eye(3)
+    try:
+        for boy in (4, 1):  # önce küçükte kabaca
+            S = np.diag([boy, boy, 1.0])
+            T = (np.linalg.inv(S) @ M @ S)[:2].astype(np.float32)
+            kucuk = [cv2.resize(x, None, fx=1 / boy, fy=1 / boy, interpolation=cv2.INTER_AREA) for x in (r, b)]
+            _, T = cv2.findTransformECC(*kucuk, T, cv2.MOTION_EUCLIDEAN, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 80, 1e-5), None, 5)
+            M = S @ np.vstack([T, [0, 0, 1]]) @ np.linalg.inv(S)
+    except cv2.error:
+        return np.eye(3)
+    if np.abs(M[:2, 2]).max() > 0.1 * max(r.shape) or abs(M[0, 1]) > 0.1:
+        return np.eye(3)
+    k = max(ref.shape) / max(r.shape)
+    return islem._kaydir(-0.5, -0.5) @ np.diag([k, k, 1]) @ islem._kaydir(0.5, 0.5) @ M @ (
+        islem._kaydir(-0.5, -0.5) @ np.diag([1 / k, 1 / k, 1]) @ islem._kaydir(0.5, 0.5))

@@ -1,0 +1,801 @@
+"""Arayüz parçaları: arka plan işçisi, kaydırıcı, histogram, ton eğrisi, fotoğraf tuvali."""
+import math
+import subprocess
+
+import cv2
+import numpy as np
+from PyQt5.QtCore import QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
+from PyQt5.QtGui import QColor, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt5.QtWidgets import (QAction, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSizePolicy, QSlider, QToolButton,
+                             QWidget)
+
+import islem
+import tema
+
+VURGU = QColor(tema.VURGU)
+
+
+def qresim(a):
+    h, w = a.shape[:2]
+    return QImage(a.tobytes(), w, h, 3 * w, QImage.Format_RGB888).copy()
+
+
+def klasorde_goster(yol):
+    subprocess.Popen(f'explorer /select,"{yol}"')
+
+
+class AnaPencere(QMainWindow):
+    """Ana pencere ile Katman Stüdyosu'nun ortak menü yardımcısı."""
+
+    def __init__(self):
+        super().__init__()
+        self.foto_araclari = []  # fotoğraf yokken kapalı kalacak eylemler
+        self.bildirim = QFrame(self, objectName="egitim")
+        self.bildirim.yazi = QLabel(objectName="altbaslik")
+        self.bildirim.goster = QPushButton("Klasörde göster")
+        self.bildirim.goster.clicked.connect(lambda: klasorde_goster(self.bildirim.yol))
+        d = QHBoxLayout(self.bildirim)
+        d.setContentsMargins(16, 10, 16, 10)
+        d.setSpacing(14)
+        d.addWidget(self.bildirim.yazi)
+        d.addWidget(self.bildirim.goster)
+        self.bildirim.hide()
+        self.bildirim_sure = QTimer(self, singleShot=True, interval=8000, timeout=self.bildirim.hide)
+
+    def bildir(self, metin, yol=None):
+        """Çalışma alanının üstünde bildirim. yol verilirse iş bitmiştir: klasör düğmesi çıkar, bildirim bir süre sonra kapanır."""
+        b, m = self.bildirim, self.centralWidget().geometry()
+        b.yol = yol
+        b.yazi.setText(b.yazi.fontMetrics().elidedText(metin, Qt.ElideMiddle, max(120, m.width() - 220)))
+        b.goster.setVisible(yol is not None)
+        b.adjustSize()
+        b.move(m.center().x() - b.width() // 2, m.top() + 16)
+        b.show()
+        b.raise_()
+        self.bildirim_sure.stop() if yol is None else self.bildirim_sure.start()
+
+    def _eylem(self, menu, ad, islev, kisayol=None, secmeli=False, foto=True, grup=None):
+        e = QAction(ad, self, checkable=secmeli)
+        if kisayol:
+            e.setShortcut(QKeySequence(kisayol))
+        e.triggered.connect((lambda v: islev(v)) if secmeli else (lambda _: islev()))
+        if grup:
+            grup.addAction(e)
+        if foto:
+            self.foto_araclari.append(e)
+        menu.addAction(e)
+        return e
+
+    def bolum_gecisi(self, cubuk, burasi, git):
+        """Çubuğun başına iki bölüm arasında geçiş koyar. burasi: 0 fotoğraf, 1 stüdyo. Öteki bölümün düğmesini döndürür."""
+        kap = QFrame(objectName="bolumler")
+        s = QHBoxLayout(kap)
+        s.setContentsMargins(2, 2, 2, 2)
+        s.setSpacing(2)
+        for i, (ad, simge, ipucu) in enumerate((
+                ("Fotoğraf", "ayarlar", "Işık, renk, kırpma ve maskeler"),
+                ("Katman Stüdyosu", "katmanlar", "Ayrı bölüm: yazı, şekil, birkaç resmi birleştirme, arka plan silme"))):
+            b = QToolButton(objectName="bolum", text=ad, icon=tema.simge(simge), toolTip=ipucu, checkable=True, checked=i == burasi)
+            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            b.setIconSize(QSize(16, 16))
+            b.clicked.connect(lambda _, b=b, i=i: (b.setChecked(i == burasi), i != burasi and git()))
+            s.addWidget(b)
+            if i != burasi:
+                oteki = b
+        cubuk.addWidget(kap)
+        cubuk.addSeparator()
+        return oteki
+
+
+class Isci(QThread):
+    """İşleri sırayla yürütür. tek=True ise bekleyenlerden yalnızca en yenisi kalır."""
+    bitti = pyqtSignal(object, object)
+    hata = pyqtSignal(object, str)
+
+    def __init__(self, ebeveyn, tek):
+        super().__init__(ebeveyn)
+        self.tek, self.isler, self.kilit, self.sinyal, self.dur = tek, [], QMutex(), QWaitCondition(), False
+        self.start()
+
+    def ekle(self, etiket, is_):
+        self.kilit.lock()
+        if self.tek:
+            self.isler.clear()
+        self.isler.append((etiket, is_))
+        self.sinyal.wakeOne()
+        self.kilit.unlock()
+
+    def bosalt(self):
+        """Başlamamış işleri iptal eder; kaç tane olduğunu döndürür."""
+        self.kilit.lock()
+        n = len(self.isler)
+        self.isler.clear()
+        self.kilit.unlock()
+        return n
+
+    def kapat(self):
+        """Kuyruktaki işler bitince iş parçacığını kapatır."""
+        self.kilit.lock()
+        self.dur = True
+        self.sinyal.wakeOne()
+        self.kilit.unlock()
+        self.wait()
+
+    def run(self):
+        while True:
+            self.kilit.lock()
+            while not self.isler and not self.dur:
+                self.sinyal.wait(self.kilit)
+            if not self.isler:
+                self.kilit.unlock()
+                return
+            etiket, is_ = self.isler.pop(0)
+            self.kilit.unlock()
+            try:
+                self.bitti.emit(etiket, is_())
+            except Exception as e:  # iş parçacığı sınırı: hata arayüzde gösterilir
+                self.hata.emit(etiket, str(e) or type(e).__name__)
+
+
+class _Cubuk(QSlider):
+    """İnce ray; değişen kısım sıfır noktasından itibaren dolar."""
+    sifirla = pyqtSignal()
+
+    def __init__(self, sifir, renkler):
+        super().__init__(Qt.Horizontal)
+        self.sifir, self.renkler = sifir, renkler
+        self.setAttribute(Qt.WA_Hover)
+        self.setFixedHeight(26)
+        self.setMinimumWidth(88)
+        self.setFocusPolicy(Qt.StrongFocus)
+
+    def _x(self, v):
+        return 4 + (v - self.minimum()) / (self.maximum() - self.minimum()) * (self.width() - 8)
+
+    def _fareye(self, e):
+        oran = (e.localPos().x() - 4) / (self.width() - 8)
+        self.setValue(round(self.minimum() + min(max(oran, 0), 1) * (self.maximum() - self.minimum())))
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._fareye(e)
+
+    def mouseMoveEvent(self, e):
+        if e.buttons() & Qt.LeftButton:
+            self._fareye(e)
+
+    def mouseReleaseEvent(self, e):
+        pass
+
+    def mouseDoubleClickEvent(self, e):
+        self.sifirla.emit()
+
+    def wheelEvent(self, e):
+        e.ignore()  # panel kaydırılırken ayar yanlışlıkla değişmesin
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.setRenderHint(QPainter.Antialiasing)
+        c.setPen(Qt.NoPen)
+        ray, x, x0 = QRectF(4, 11.5, self.width() - 8, 3), self._x(self.value()), self._x(self.sifir)
+        if self.renkler:
+            g = QLinearGradient(ray.topLeft(), ray.topRight())
+            for i, r in enumerate(self.renkler):
+                g.setColorAt(i / (len(self.renkler) - 1), QColor(r))
+            c.setOpacity(1 if self.isEnabled() else 0.35)
+            c.setBrush(g)
+            c.drawRoundedRect(ray, 1, 1)
+        else:
+            c.setBrush(QColor(tema.RAY))
+            c.drawRoundedRect(ray, 1, 1)
+            if self.minimum() < self.sifir < self.maximum():
+                c.fillRect(QRectF(x0 - 0.5, 8.5, 1, 9), QColor(tema.SIFIR))
+            if self.isEnabled():
+                c.fillRect(QRectF(min(x, x0), 11.5, abs(x - x0), 3), VURGU)
+        canli = self.isEnabled() and (self.underMouse() or self.hasFocus())
+        c.setBrush(VURGU if canli else QColor(tema.TUTAMAC if self.isEnabled() else tema.KAPALI))
+        c.setPen(QPen(QColor(tema.PANEL), 1))
+        c.drawRoundedRect(QRectF(x - 3.5, 5.5, 7, 15), 2, 2)
+
+
+class _Kutu(QDoubleSpinBox):
+    def wheelEvent(self, e):
+        e.ignore()
+
+
+class Kaydirici(QWidget):
+    degisti = pyqtSignal(float)
+    simge = None  # bütün kaydırıcılar aynı simgeyi paylaşır
+
+    def __init__(self, etiket, az, cok, adim=1, sifir=0, renkler=None, arac=False):
+        """arac=True: fotoğraf ayarı değil araç ayarı; baştan dolar, değişti diye işaretlenmez."""
+        super().__init__()
+        self.adim, self.sifir, self.arac, self.isaret = adim, sifir, arac, None
+        self.ad = QLabel(etiket, objectName="ad")
+        self.ad.setFixedWidth(108)
+        self.kutu = _Kutu(objectName="deger")
+        self.kutu.setDecimals(2 if adim < 0.1 else 1 if adim < 1 else 0)
+        self.kutu.setRange(az, cok)
+        self.kutu.setSingleStep(adim)
+        self.kutu.setButtonSymbols(QDoubleSpinBox.NoButtons)
+        self.kutu.setKeyboardTracking(False)
+        self.kutu.setAlignment(Qt.AlignRight)
+        self.kutu.setFixedSize(46, 20)
+        self.kutu.setAccessibleName(etiket)
+        self.cubuk = _Cubuk(round((az if arac else sifir) / adim), renkler)
+        self.cubuk.setRange(round(az / adim), round(cok / adim))
+        self.cubuk.setPageStep(max(1, round((cok - az) / adim / 20)))
+        self.cubuk.setAccessibleName(etiket)
+        self.cubuk.setToolTip("Sıfırlamak için çift tıkla")
+        Kaydirici.simge = Kaydirici.simge or tema.simge("sola", tema.YAZI2)
+        self.sifirla = QToolButton(objectName="sifirla", icon=self.simge, toolTip=f"{etiket}: sıfırla")
+        self.sifirla.setAccessibleName(f"{etiket}: sıfırla")
+        self.sifirla.setIconSize(QSize(12, 12))
+        self.sifirla.setFixedSize(18, 20)
+        self.sifirla.setFocusPolicy(Qt.TabFocus)
+        yer = self.sifirla.sizePolicy()
+        yer.setRetainSizeWhenHidden(True)  # belirip kaybolurken kaydırıcı oynamasın
+        self.sifirla.setSizePolicy(yer)
+        d = QHBoxLayout(self)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(4)
+        d.addWidget(self.ad)
+        d.addWidget(self.cubuk, 1)
+        d.addWidget(self.kutu)
+        d.addWidget(self.sifirla)
+        self.setFixedHeight(26)
+        self.yaz(sifir)
+        self.cubuk.valueChanged.connect(lambda v: self._yeni(v * self.adim))
+        self.kutu.valueChanged.connect(self._yeni)
+        self.cubuk.sifirla.connect(lambda: self._yeni(self.sifir))
+        self.sifirla.clicked.connect(self._sifirla)
+
+    def _sifirla(self):
+        self.cubuk.setFocus()  # düğme gizlenince odak başka yere kaçmasın
+        self._yeni(self.sifir)
+
+    def _yeni(self, v):
+        self.yaz(v)
+        self.degisti.emit(float(v))
+
+    def yaz(self, v):
+        """Sinyal göndermeden değeri gösterir."""
+        for o, x in ((self.cubuk, round(v / self.adim)), (self.kutu, v)):
+            o.blockSignals(True)
+            o.setValue(x)
+            o.blockSignals(False)
+        self.cubuk.update()
+        oynadi = abs(v - self.sifir) > 1e-6
+        self.sifirla.setVisible(oynadi)
+        isaret = not self.arac and oynadi
+        if isaret != self.isaret:  # stil yenilemek pahalı; yalnızca durum değişince
+            self.isaret = isaret
+            for o in (self.ad, self.kutu):
+                o.setProperty("degisti", isaret)
+                o.style().unpolish(o)
+                o.style().polish(o)
+
+    def deger(self):
+        return self.kutu.value()
+
+
+class Baslik(QToolButton):
+    """Panel bölümünün başlığı; bölümde değişiklik varsa sağda amber nokta gösterir."""
+
+    def __init__(self, ad, acik):
+        super().__init__(objectName="baslik", text=ad, checkable=True, checked=acik)
+        self.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.setIconSize(QSize(12, 12))
+        self.setFixedHeight(28)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.degisti = False
+
+    def isaretle(self, v):
+        if v != self.degisti:
+            self.degisti = v
+            self.setAccessibleDescription("değişiklik var" if v else "")
+            self.update()
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self.degisti:
+            c = QPainter(self)
+            c.setRenderHint(QPainter.Antialiasing)
+            c.setPen(Qt.NoPen)
+            c.setBrush(VURGU)
+            c.drawEllipse(QRectF(self.width() - 18, 11, 6, 6))
+
+
+class Histogram(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(60)
+        self.h = None
+
+    def goster(self, im):
+        if im is None:
+            self.h = None
+        else:
+            h = np.array([cv2.calcHist([im], [i], None, [128], [0, 256]).ravel() for i in range(3)])
+            self.h = np.minimum(h / max(np.percentile(h, 98) * 1.15, 1), 1)
+        self.update()
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.setRenderHint(QPainter.Antialiasing)
+        c.fillRect(self.rect(), QColor(tema.GIRDI))
+        if self.h is None:
+            return
+        c.setCompositionMode(QPainter.CompositionMode_Screen)
+        c.setPen(Qt.NoPen)
+        W, H = self.width(), self.height()
+        for v, r in zip(self.h, ("#b04848", "#4c9a58", "#4a6cb8")):
+            n = [QPointF(0, H)] + [QPointF(i * W / 127, H - y * (H - 4)) for i, y in enumerate(v)] + [QPointF(W, H)]
+            c.setBrush(QColor(r))
+            c.drawPolygon(QPolygonF(n))
+
+
+class Egri(QWidget):
+    """Tıkla: nokta ekle, sürükle: taşı, sağ tık: sil."""
+    degisti = pyqtSignal()
+    RENK = {"rgb": "#dddddd", "r": "#ff6b6b", "g": "#62d26f", "b": "#6b9bff"}
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(210)
+        self.setToolTip("Tıkla: nokta ekle · Sürükle: taşı · Sağ tık: sil")
+        self.n, self.kanal, self.tut = islem.DUZ_EGRI, "rgb", None
+
+    def ayarla(self, noktalar, kanal):
+        self.n, self.kanal = noktalar, kanal
+        self.update()
+
+    def _kare(self):
+        return QRectF(6, 6, self.width() - 12, self.height() - 12)
+
+    def _ekran(self, n):
+        k = self._kare()
+        return QPointF(k.left() + n[0] * k.width(), k.bottom() - n[1] * k.height())
+
+    def _yakin(self, pos):
+        d = [((self._ekran(n) - pos).manhattanLength(), i) for i, n in enumerate(self.n)]
+        return min(d)[1] if min(d)[0] < 16 else None
+
+    def _deger(self, pos):
+        k = self._kare()
+        return (min(max((pos.x() - k.left()) / k.width(), 0), 1), min(max((k.bottom() - pos.y()) / k.height(), 0), 1))
+
+    def mousePressEvent(self, e):
+        i = self._yakin(e.localPos())
+        if e.button() == Qt.RightButton:
+            if i not in (None, 0, len(self.n) - 1):
+                self.n.pop(i)
+                self._bildir()
+            return
+        if i is None:
+            x, y = self._deger(e.localPos())
+            i = sum(n[0] < x for n in self.n)
+            if i in (0, len(self.n)):  # uç noktaların dışına nokta eklenmez
+                return
+            self.n.insert(i, [x, y])
+        self.tut = i
+        self.mouseMoveEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self.tut is None:
+            return
+        x, y = self._deger(e.localPos())
+        i = self.tut
+        az = self.n[i - 1][0] + 0.01 if i else 0
+        cok = self.n[i + 1][0] - 0.01 if i + 1 < len(self.n) else 1
+        self.n[i][:] = [min(max(x, az), max(az, cok)), y]
+        self._bildir()
+
+    def mouseReleaseEvent(self, e):
+        self.tut = None
+
+    def _bildir(self):
+        self.update()
+        self.degisti.emit()
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.setRenderHint(QPainter.Antialiasing)
+        c.fillRect(self.rect(), QColor(tema.GIRDI))
+        k = self._kare()
+        c.setPen(QColor(tema.CIZGI))
+        for i in range(5):
+            c.drawLine(QPointF(k.left() + i * k.width() / 4, k.top()), QPointF(k.left() + i * k.width() / 4, k.bottom()))
+            c.drawLine(QPointF(k.left(), k.top() + i * k.height() / 4), QPointF(k.right(), k.top() + i * k.height() / 4))
+        t = islem._tablo(0, 0, 0, (tuple(map(tuple, self.n)),))
+        yol = QPainterPath()
+        for i in range(101):
+            q = self._ekran((i / 100, float(t[min(65535, round(i / 100 * 32767.5))])))
+            yol.lineTo(q) if i else yol.moveTo(q)
+        renk = QColor(self.RENK[self.kanal])
+        c.setPen(QPen(renk, 1.8))
+        c.drawPath(yol)
+        c.setBrush(renk)
+        for n in self.n:
+            c.drawEllipse(self._ekran(n), 4, 4)
+
+
+class Tuval(QWidget):
+    """Fotoğrafı gösterir; yakınlaştırma, kaydırma, kırpma ve maske çizimini yönetir."""
+    duzenlendi = pyqtSignal()   # araç parametreleri değiştirdi
+    gorunum = pyqtSignal()      # yakınlık veya konum değişti
+    nokta_secildi = pyqtSignal(object)  # beyaz ayarı damlalığı ve renk maskesi: kaynak koordinatı
+    leke_cizildi = pyqtSignal(object)   # leke silme vuruşunun noktaları
+    leke_kaldir = pyqtSignal(int)
+
+    def __init__(self):
+        super().__init__()
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMinimumSize(320, 240)
+        self.resim = self.parca = None   # parca: (QImage, (x0, y0, x1, y1)) tam çözünürlüklü bölge
+        self.once = self.parca_once = None  # karşılaştırmada solda duran düzenlenmemiş görüntü ve tam çözünürlüklü bölgesi
+        self.bolme = None                # karşılaştırma çizgisinin yeri, pencere genişliğine oranla
+        self.p = self.kaynak = None      # kaynak: tam boy (w, h)
+        self.oran = None                 # ekran pikseli / fotoğraf pikseli; None = sığdır
+        self.merkez = [0.5, 0.5]
+        self.arac, self.maske, self.kirp_oran = "el", None, None
+        self.firca = {"r": 0.04, "y": 0.5, "sil": False}
+        self.leke_r, self.leke = 0.012, []  # leke fırçası; süren vuruş
+        self.tut = self.son = None
+        self.fare = QPointF(-1, -1)
+
+    # --- koordinatlar ---
+
+    def gorunen_p(self):
+        """Kırpma aracında fotoğrafın tamamı gösterilir."""
+        if self.arac != "kirp":
+            return self.p
+        return {**self.p, "kirp": {**self.p["kirp"], "kutu": islem.TAM_KARE}}
+
+    def _donusum(self):
+        return islem.donusum(*self.kaynak, self.gorunen_p())
+
+    def olcek(self):
+        """Mantıksal ekran pikseli / fotoğraf pikseli."""
+        if self.oran:
+            return self.oran / self.devicePixelRatioF()
+        W, H = self._donusum()[1]
+        return min((self.width() - 24) / W, (self.height() - 24) / H)
+
+    def cerceve(self):
+        W, H = self._donusum()[1]
+        s = self.olcek()
+        for i, (boy, alan) in enumerate(((W * s, self.width()), (H * s, self.height()))):
+            pay = min(0.5, alan / 2 / boy)
+            self.merkez[i] = min(max(self.merkez[i], pay), 1 - pay)
+        return QRectF(self.width() / 2 - self.merkez[0] * W * s, self.height() / 2 - self.merkez[1] * H * s, W * s, H * s)
+
+    def _uv(self, pos):
+        c = self.cerceve()
+        return (pos.x() - c.left()) / c.width(), (pos.y() - c.top()) / c.height()
+
+    def kaynaga(self, pos):
+        M, (W, H) = self._donusum()
+        u, v = self._uv(pos)
+        x, y = islem.tasi(np.linalg.inv(M), u * W - 0.5, v * H - 0.5)
+        L = max(self.kaynak)
+        return [float((x + 0.5) / L), float((y + 0.5) / L)]
+
+    def ekrana(self, n):
+        M, (W, H) = self._donusum()
+        L = max(self.kaynak)
+        x, y = islem.tasi(M, n[0] * L - 0.5, n[1] * L - 0.5)
+        c = self.cerceve()
+        return QPointF(c.left() + (x + 0.5) / W * c.width(), c.top() + (y + 0.5) / H * c.height())
+
+    def _uzunluk(self, r, n):
+        """n noktasında kaynak birimindeki uzunluk -> ekran pikseli (perspektifte yere göre değişir)."""
+        d = self.ekrana([n[0] + r / 2, n[1]]) - self.ekrana([n[0] - r / 2, n[1]])
+        return math.hypot(d.x(), d.y())
+
+    def _bolme_x(self):
+        """Karşılaştırma çizgisinin ekrandaki yeri; çizgi yoksa None."""
+        if self.bolme is None or self.arac == "kirp" or not self.once:
+            return None
+        k = self.cerceve()
+        return min(max(self.bolme * self.width(), k.left()), k.right())
+
+    def gorunen_bolge(self):
+        W, H = self._donusum()[1]
+        c, s = self.cerceve(), self.olcek()
+        x0, y0 = max(0, int(-c.left() / s)), max(0, int(-c.top() / s))
+        return (x0, y0, min(W, math.ceil((self.width() - c.left()) / s)),
+                min(H, math.ceil((self.height() - c.top()) / s)))
+
+    # --- yakınlaştırma ---
+
+    def yakinlas(self, oran, pos=None):
+        if not self.kaynak:
+            return
+        pos = pos or QPointF(self.width() / 2, self.height() / 2)
+        u, v = self._uv(pos)
+        W, H = self._donusum()[1]
+        sigdir = min((self.width() - 24) / W, (self.height() - 24) / H) * self.devicePixelRatioF()
+        self.oran = None if oran is None or oran <= sigdir else min(oran, 8)
+        s = self.olcek()
+        self.merkez = [u - (pos.x() - self.width() / 2) / (W * s), v - (pos.y() - self.height() / 2) / (H * s)]
+        self.parca = None
+        self.update()
+        self.gorunum.emit()
+
+    def simdiki_oran(self):
+        return self.olcek() * self.devicePixelRatioF() if self.kaynak else 1
+
+    def wheelEvent(self, e):
+        if self.kaynak:
+            self.yakinlas(self.simdiki_oran() * 1.25 ** (e.angleDelta().y() / 120), QPointF(e.pos()))
+
+    def resizeEvent(self, e):
+        self.parca = None
+        self.gorunum.emit()
+
+    # --- fare ---
+
+    def _tutamaclar(self):
+        """Seçili maskenin ekrandaki tutamaçları."""
+        m = self.maske
+        if self.arac != "maske" or not m or m["tur"] in ("firca", "renk"):
+            return {}
+        if m["tur"] == "dogrusal":
+            a, b = m["a"], m["b"]
+            return {"a": self.ekrana(a), "b": self.ekrana(b),
+                    "m": self.ekrana([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])}
+        x, y = m["m"]
+        return {"m": self.ekrana([x, y]), "rx": self.ekrana([x + m["rx"], y]), "ry": self.ekrana([x, y + m["ry"]])}
+
+    def _kirp_tut(self, pos):
+        c = self.cerceve()
+        x0, y0, x1, y1 = self.p["kirp"]["kutu"]
+        k = QRectF(c.left() + x0 * c.width(), c.top() + y0 * c.height(), (x1 - x0) * c.width(), (y1 - y0) * c.height())
+        if not k.adjusted(-14, -14, 14, 14).contains(pos):
+            return None
+        yat = 0 if abs(pos.x() - k.left()) < 14 else 2 if abs(pos.x() - k.right()) < 14 else None
+        dik = 1 if abs(pos.y() - k.top()) < 14 else 3 if abs(pos.y() - k.bottom()) < 14 else None
+        if (yat is None and dik is None) or (self.kirp_oran and (yat is None or dik is None)):
+            return ("tasi",) if k.contains(pos) else None
+        return yat, dik
+
+    def mousePressEvent(self, e):
+        if not self.kaynak:
+            return
+        pos = e.localPos()
+        self.son = pos
+        if e.button() == Qt.MiddleButton:
+            self.tut = "el"
+        elif e.button() != Qt.LeftButton:
+            return
+        elif self._bolme_x() is not None and abs(pos.x() - self._bolme_x()) < 14 and (
+                self.arac == "el" or abs(pos.y() - self.height() / 2) < 14):
+            self.tut = "bolme"
+        elif self.arac == "beyaz" or (self.arac == "maske" and self.maske and self.maske["tur"] == "renk"):
+            self.nokta_secildi.emit(self.kaynaga(pos))
+        elif self.arac == "leke" and e.modifiers() & Qt.AltModifier:
+            q = self.kaynaga(pos)
+            uzak = [min(math.dist(q, n) for n in l["n"]) - l["r"] for l in self.p["lekeler"]]
+            if uzak and min(uzak) <= 0:
+                self.leke_kaldir.emit(uzak.index(min(uzak)))
+        elif self.arac == "leke":
+            self.tut, self.leke = "leke", [self.kaynaga(pos)]
+            self.update()
+        elif self.arac == "kirp":
+            self.tut = self._kirp_tut(pos)
+            self.basla = (self._uv(pos), list(self.p["kirp"]["kutu"]))
+        elif self.arac == "maske" and self.maske and self.maske["tur"] == "firca":
+            self.tut = "firca"
+            self.maske["vuruslar"].append({"n": [self.kaynaga(pos)], **self.firca})
+            self.duzenlendi.emit()
+        else:
+            self.tut = next((k for k, q in self._tutamaclar().items() if (q - pos).manhattanLength() < 18), "el")
+
+    def mouseMoveEvent(self, e):
+        pos = self.fare = e.localPos()
+        if not self.kaynak:
+            return
+        if self.tut == "el":
+            d = pos - self.son
+            c = self.cerceve()
+            self.merkez[0] -= d.x() / c.width()
+            self.merkez[1] -= d.y() / c.height()
+            self.son = pos
+            self.gorunum.emit()
+        elif self.tut == "bolme":
+            self.bolme = min(max(pos.x() / self.width(), 0), 1)
+        elif isinstance(self.tut, tuple):
+            self._kirp_surukle(pos)
+            self.duzenlendi.emit()
+        elif self.tut == "leke":
+            q = self.kaynaga(pos)
+            if math.dist(self.leke[-1], q) > self.leke_r * 0.15:
+                self.leke.append(q)
+        elif self.tut == "firca":
+            n, q = self.maske["vuruslar"][-1]["n"], self.kaynaga(pos)
+            if math.dist(n[-1], q) > self.firca["r"] * 0.15:
+                n.append(q)
+                self.duzenlendi.emit()
+        elif self.tut:
+            m, q = self.maske, self.kaynaga(pos)
+            if self.tut in ("a", "b"):
+                m[self.tut] = q
+            elif self.tut in ("rx", "ry"):
+                i = 0 if self.tut == "rx" else 1
+                m[self.tut] = max(0.005, abs(q[i] - m["m"][i]))
+            elif m["tur"] == "dairesel":
+                m["m"] = q
+            else:
+                dx, dy = q[0] - (m["a"][0] + m["b"][0]) / 2, q[1] - (m["a"][1] + m["b"][1]) / 2
+                m["a"], m["b"] = [m["a"][0] + dx, m["a"][1] + dy], [m["b"][0] + dx, m["b"][1] + dy]
+            self.duzenlendi.emit()
+        self.update()
+
+    def _kirp_surukle(self, pos):
+        (u0, v0), k = self.basla
+        u, v = self._uv(pos)
+        kutu = list(k)
+        if self.tut == ("tasi",):
+            du = min(max(u - u0, -k[0]), 1 - k[2])
+            dv = min(max(v - v0, -k[1]), 1 - k[3])
+            kutu = [k[0] + du, k[1] + dv, k[2] + du, k[3] + dv]
+        else:
+            for i, d in ((self.tut[0], u), (self.tut[1], v)):
+                if i is not None:
+                    kutu[i] = min(max(d, k[i - 2] + 0.03), 1) if i > 1 else max(min(d, k[i + 2] - 0.03), 0)
+            if self.kirp_oran:  # karşı köşe sabit, genişlik esas; sığmıyorsa ikisi birden küçülür
+                W, H = self._donusum()[1]
+                o = self.kirp_oran * H / W
+                yat, dik = self.tut
+                sx, sy = kutu[(yat + 2) % 4], kutu[(dik + 2) % 4]
+                gen = min(abs(kutu[2] - kutu[0]), (sy if dik == 1 else 1 - sy) * o)
+                kutu[yat] = sx - gen if yat == 0 else sx + gen
+                kutu[dik] = sy - gen / o if dik == 1 else sy + gen / o
+        self.p["kirp"]["kutu"] = kutu
+
+    def mouseReleaseEvent(self, e):
+        tut, self.tut = self.tut, None
+        if tut == "leke":
+            self.leke_cizildi.emit(self.leke)
+        self.update()
+
+    def mouseDoubleClickEvent(self, e):
+        if self.kaynak and self.arac == "el":
+            self.yakinlas(None if self.oran else 1, e.localPos())
+        else:
+            self.mousePressEvent(e)
+
+    def leaveEvent(self, e):
+        self.fare = QPointF(-1, -1)
+        self.update()
+
+    # --- çizim ---
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.fillRect(self.rect(), QColor(tema.TUVAL))
+        if not self.resim or not self.kaynak:
+            return
+        k = self.cerceve()
+        c.setRenderHint(QPainter.SmoothPixmapTransform, self.simdiki_oran() < 3)
+        bx = self._bolme_x()
+        self._resim_ciz(c, k, self.resim, self.parca)
+        if bx is not None:
+            c.setClipRect(QRectF(0, 0, bx, self.height()))
+            self._resim_ciz(c, k, self.once, self.parca_once)
+            c.setClipping(False)
+        c.setRenderHint(QPainter.Antialiasing)
+        if bx is not None:
+            self._bolme_ciz(c, k, bx)
+        if self.arac == "kirp":
+            self._kirp_ciz(c, k)
+        elif self.arac == "maske" and self.maske and self.maske["tur"] != "renk":
+            self._maske_ciz(c)
+        elif self.arac == "leke":
+            self._leke_ciz(c)
+
+    def _resim_ciz(self, c, k, resim, parca):
+        c.drawImage(k, resim)
+        if parca:
+            im, (x0, y0, x1, y1) = parca
+            s = self.olcek()
+            c.drawImage(QRectF(k.left() + x0 * s, k.top() + y0 * s, (x1 - x0) * s, (y1 - y0) * s), im)
+
+    def _bolme_ciz(self, c, k, x):
+        ust, y = max(0.0, k.top()), self.height() / 2
+        for renk, kalin in ((QColor(0, 0, 0, 120), 3), (QColor(Qt.white), 1)):
+            c.setPen(QPen(renk, kalin))
+            c.drawLine(QPointF(x, ust), QPointF(x, min(self.height(), k.bottom())))
+        c.setBrush(Qt.white)
+        c.drawEllipse(QPointF(x, y), 12, 12)
+        c.setPen(QPen(QColor(tema.VURGU_YAZI), 1.6))
+        for yon in (-1, 1):
+            c.drawPolyline(QPolygonF([QPointF(x + 3 * yon, y - 4), QPointF(x + 7 * yon, y), QPointF(x + 3 * yon, y + 4)]))
+        for ad, r, hiza in (("Öncesi", QRectF(x - 74, ust + 10, 62, 22), 0), ("Sonrası", QRectF(x + 12, ust + 10, 62, 22), 1)):
+            c.setPen(Qt.NoPen)
+            c.setBrush(QColor(0, 0, 0, 150))
+            c.drawRoundedRect(r, 4, 4)
+            c.setPen(Qt.white)
+            c.drawText(r, Qt.AlignCenter, ad)
+        c.setBrush(Qt.NoBrush)
+
+    def _leke_ciz(self, c):
+        for l in self.p["lekeler"]:
+            for n in (l["n"][0], l["n"][-1])[:len(l["n"])]:
+                r = self._uzunluk(l["r"], n)
+                for renk, ek in (("#000000", 1), (tema.VURGU, 0)):
+                    c.setPen(QPen(QColor(renk), 1))
+                    c.drawEllipse(self.ekrana(n), r + ek, r + ek)
+        r = self._uzunluk(self.leke_r, self.leke[-1] if self.tut == "leke" else self.kaynaga(self.fare))
+        if self.tut == "leke":
+            c.setPen(QPen(QColor(255, 255, 255, 110), 2 * r, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            c.drawPolyline(QPolygonF([self.ekrana(n) for n in self.leke] * (2 if len(self.leke) == 1 else 1)))
+        elif self.fare.x() >= 0:
+            for renk, ek in (("#000000", 1), ("#ffffff", 0)):
+                c.setPen(QPen(QColor(renk), 1.3))
+                c.drawEllipse(self.fare, r + ek, r + ek)
+
+    def _kirp_ciz(self, c, k):
+        x0, y0, x1, y1 = self.p["kirp"]["kutu"]
+        r = QRectF(k.left() + x0 * k.width(), k.top() + y0 * k.height(), (x1 - x0) * k.width(), (y1 - y0) * k.height())
+        dis = QPainterPath()
+        dis.addRect(k)
+        ic = QPainterPath()
+        ic.addRect(r)
+        c.fillPath(dis - ic, QColor(0, 0, 0, 153))
+        c.setPen(QPen(QColor(255, 255, 255, 128), 1))
+        for i in (1, 2):
+            c.drawLine(QPointF(r.left() + i * r.width() / 3, r.top()), QPointF(r.left() + i * r.width() / 3, r.bottom()))
+            c.drawLine(QPointF(r.left(), r.top() + i * r.height() / 3), QPointF(r.right(), r.top() + i * r.height() / 3))
+        c.setPen(QPen(Qt.white, 1))
+        c.drawRect(r)
+        for x, sx in ((r.left(), 1), (r.right(), -1)):  # köşe kolları ve kenar tutamaçları
+            for y, sy in ((r.top(), 1), (r.bottom(), -1)):
+                c.fillRect(QRectF(x, y, 20 * sx, 3 * sy).normalized(), Qt.white)
+                c.fillRect(QRectF(x, y, 3 * sx, 20 * sy).normalized(), Qt.white)
+            if not self.kirp_oran:
+                c.fillRect(QRectF(x, r.center().y() - 12, 3 * sx, 24).normalized(), Qt.white)
+        if not self.kirp_oran:
+            for y, sy in ((r.top(), 1), (r.bottom(), -1)):
+                c.fillRect(QRectF(r.center().x() - 12, y, 24, 3 * sy).normalized(), Qt.white)
+
+    def _maske_ciz(self, c):
+        m, t = self.maske, self._tutamaclar()
+        if m["tur"] == "firca":
+            if self.fare.x() >= 0:
+                r = self._uzunluk(self.firca["r"], self.kaynaga(self.fare))
+                for renk, ek in (("#000000", 1), ("#ff6b6b" if self.firca["sil"] else "#ffffff", 0)):
+                    c.setPen(QPen(QColor(renk), 1.3))
+                    c.drawEllipse(self.fare, r + ek, r + ek)
+            return
+        golge, beyaz = QPen(QColor(0, 0, 0, 128), 3), QPen(Qt.white, 1)
+        if m["tur"] == "dogrusal":
+            d = t["b"] - t["a"]
+            boy = math.hypot(d.x(), d.y()) or 1
+            dik = QPointF(-d.y() / boy, d.x() / boy) * 3000
+            for kalem in (golge, beyaz):
+                c.setPen(kalem)
+                for q in t.values():
+                    c.drawLine(q - dik, q + dik)
+        else:
+            def elips(k):
+                c.drawPolyline(QPolygonF([
+                    self.ekrana([m["m"][0] + k * m["rx"] * math.cos(a), m["m"][1] + k * m["ry"] * math.sin(a)])
+                    for a in np.linspace(0, 2 * math.pi, 73)]))
+            for kalem in (golge, beyaz):
+                c.setPen(kalem)
+                elips(1)
+            c.setPen(QPen(QColor(255, 255, 255, 178), 1, Qt.DashLine))
+            elips(1 - m["yumusak"])
+        for ad, q in t.items():
+            if ad == "m":
+                c.setPen(QPen(QColor(tema.VURGU_YAZI), 2))
+                c.setBrush(VURGU)
+                c.drawEllipse(q, 6, 6)
+            else:
+                c.setPen(QPen(Qt.black, 1))
+                c.setBrush(Qt.white)
+                c.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))

@@ -1,0 +1,45 @@
+"""Uygulamayı dist/Tayf/Tayf.exe olarak paketler. Çalıştır: python exe_yap.py"""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from PIL import Image
+from PyQt5.QtGui import QGuiApplication
+
+import arkaplan
+import tema
+
+KOK = Path(__file__).parent
+HEDEF = KOK / "dist" / "Tayf"
+CIKTI = KOK / "build" / "dist" / "Tayf"  # sınamayı geçince HEDEF'in yerine geçer
+GEREKSIZ = ["tkinter", "matplotlib", "scipy", "pandas", "IPython", "numba", "torch", "PySide6", "PyQt6", "pytest", "pygame",
+            "PyQt5.QtWebEngineWidgets", "PyQt5.QtQml", "PyQt5.QtQuick", "PyQt5.QtTest"]
+
+uyg = QGuiApplication([])
+(KOK / "build").mkdir(exist_ok=True)
+tema.uygulama_simgesi().save(str(KOK / "build" / "simge.png"))
+Image.open(KOK / "build" / "simge.png").save(KOK / "build" / "simge.ico", sizes=[(b, b) for b in (16, 24, 32, 48, 64, 128, 256)])
+subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--name", "Tayf", "--log-level", "WARN",
+                "--icon", str(KOK / "build" / "simge.ico"), "--specpath", str(KOK / "build"),
+                "--workpath", str(KOK / "build"), "--distpath", str(CIKTI.parent), "--add-data", f"{arkaplan.MODEL};model",
+                *(a for g in GEREKSIZ for a in ("--exclude-module", g)), str(KOK / "uygulama.py")], check=True)
+for desen in ("opencv_videoio_ffmpeg*.dll", "opengl32sw.dll"):  # video ve yazılımsal OpenGL kullanılmıyor
+    for f in CIKTI.rglob(desen):
+        f.unlink()
+kod = subprocess.run([CIKTI / "Tayf.exe", "--kontrol"], timeout=60).returncode
+boyut = sum(f.stat().st_size for f in CIKTI.rglob("*") if f.is_file()) / 1e6
+if kod:
+    sys.exit(f"BOZUK, kod {kod}: {CIKTI}")
+eski = KOK / "build" / "eski"
+shutil.rmtree(eski, ignore_errors=True)
+try:
+    if b"Tayf" in subprocess.run(["tasklist", "/nh", "/fi", "imagename eq Tayf.exe"], capture_output=True).stdout:
+        raise PermissionError  # klasör adı uygulama açıkken de değişebiliyor; pencere eski sürümde kalırdı
+    if HEDEF.exists():
+        HEDEF.rename(eski)
+except PermissionError:
+    sys.exit(f"Yeni sürüm hazır ama uygulama açık olduğu için yerine konamadı: {CIKTI}\nUygulamayı kapatıp yeniden çalıştır.")
+HEDEF.parent.mkdir(exist_ok=True)
+CIKTI.rename(HEDEF)
+print(f"tamam: {HEDEF / 'Tayf.exe'} ({boyut:.0f} MB)")
