@@ -390,6 +390,20 @@ def test_aktar(d, cek):
     S.pdf_yaz(d / "m.pdf", p._belge())
     v = oku("m.pdf")[0]
     assert v.count(b"/Subtype /Image") >= 1 and (b"/FontFile2" in v or b"/FontFile3" in v)
+    # kırpılı katman PDF'te de kırpılı kalır; tabanı gizliyse o da görünmez, daha alttakine kırpılmaz
+    p.sayfaya_git(2)
+    for k in (kare("#ffffff", 0, 0, 1200), kare("#0000ff", 300, 300, 300), kare("#00ff00", 0, 0, 1200)):
+        p.katman_ekle(k)
+    p.alttakine_kirp()
+    if pymupdf:
+        for taban_gorunur, orta in ((True, (0, 255, 0)), (False, (255, 255, 255))):
+            p.s.katmanlar[-2].gorunur = taban_gorunur
+            p.adim()
+            S.pdf_yaz(d / "k.pdf", p._belge())
+            with pymupdf.open(d / "k.pdf") as x:
+                r = x[2].get_pixmap(dpi=300)
+            assert np.abs(np.array(r.pixel(450, 450)) - orta).max() < 8, (taban_gorunur, r.pixel(450, 450))
+            assert min(r.pixel(900, 900)) > 247
     # pencereden: uzantı seçilen türden gelir, var olan dosyalar sorulur, taşan metin uyarılır
     sorular = []
     eski = QFileDialog.getSaveFileName, QMessageBox.question

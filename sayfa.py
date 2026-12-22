@@ -195,14 +195,14 @@ def pdf_yaz(yol, belge, tasma=False):
         c.save()
         c.scale(kagit.width() * b["dpi"] / 72 / w, kagit.height() * b["dpi"] / 72 / h)
         c.translate(t, t)
-        katmanlar = [k for k in sayfa_katmanlari(belge["ana"], sayfa, i + 1) if k.gorunur]
-        # shortcut: Qt'nin PDF'i karışım modu bilmez; öyle bir katman ve altındakiler belge çözünürlüğünde tek resim olur
-        n = max((j + 1 for j, k in enumerate(katmanlar) if k.ayar or k.stil or k.karisim != "Normal"), default=0)
+        katmanlar = sayfa_katmanlari(belge["ana"], sayfa, i + 1)
+        # shortcut: Qt'nin PDF'i karışım modu ve kırpma bilmez; öyle bir katman ve altındakiler belge çözünürlüğünde tek resim olur
+        n = max((j + 1 for j, k in enumerate(katmanlar) if k.gorunur and (k.ayar or k.stil or k.kirp or k.karisim != "Normal")), default=0)
         if n:
             im = bos(math.ceil(w), math.ceil(h))
             katmanlari_ciz(im, katmanlar[:n], QTransform().translate(t, t))
             c.drawImage(QPointF(-t, -t), im)
-        for k in katmanlar[n:]:
+        for k in (k for k in katmanlar[n:] if k.gorunur):
             k.ciz(c, max(1, 300 / b["dpi"]))
         c.restore()
     c.end()

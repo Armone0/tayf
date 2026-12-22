@@ -270,6 +270,12 @@ def test_secim(cek):
     boya(s, [(300, 300)])
     assert secili(300, 300) and secili(700, 300) and not secili(500, 300)
     cek(st, "11_degnek")
+    st.bitisik.setChecked(True)
+    st._arac("kement")
+    st.renk_araligi()
+    boya(s, [(700, 300)])
+    assert secili(300, 300) and secili(700, 300) and not secili(500, 300)
+    st.git(-1)
     # geri al seçimi de geri alır
     st.git(-1)
     assert not secili(300, 300) and secili(700, 300)
@@ -747,6 +753,282 @@ def test_efekt(d, cek):
     st.close()
 
 
+def test_kirpma(d, cek):
+    """Kırpılan katman yalnız tabanın dolu yerinde görünür; sıra, silme, çoğaltma, birleştirme ve dosya bunu korur."""
+    st = K.Studyo()
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.resize(1280, 820)
+    st.show()
+    s = st.s
+
+    def son(kk=None):
+        return K.dizi(K.birlestir(s.katmanlar if kk is None else kk, s.w, s.h)).astype(int)
+
+    def duz_resim(ad, renk, x=300, y=200, w=600, h=400):
+        im = K.bos(w, h)
+        im.fill(QColor(renk))
+        return K.Katman(ad, x, y, im)
+
+    def durum():
+        return [(k.ad, k.kirp) for k in s.katmanlar]
+    st.resimden_ac(duz_resim("", "#ffffff").im, "x")
+    st.alttakine_kirp()
+    assert durum() == [("Fotoğraf", False)] and st.sira == 0 and not st.e_kirp.isChecked(), "en alttaki kırpılmaz"
+    st.katman_ekle(K.sekil_katmani("daire", "elips", QPointF(200, 100), QPointF(400, 300), 4, True, QColor("#0000ff")))
+    st.katman_ekle(duz_resim("kırmızı", "#ff0000"))
+    st.e_kirp.trigger()
+    a = son()
+    assert a[200, 300].tolist() == [0, 0, 255, 255] and a[200, 100].tolist() == [255] * 4
+    kenar = a[105:295, 195:405]
+    assert (kenar[..., 2] >= 254).all() and np.abs(kenar[..., 0] - kenar[..., 1]).max() <= 1, "kenardan taban rengi sızmamalı"
+    ekrandaki = s.grab().toImage()
+    assert ekrandaki.pixelColor(ekran(s, 300, 200) * s.devicePixelRatioF()).name() == "#ff0000"
+    assert ekrandaki.pixelColor(ekran(s, 100, 200) * s.devicePixelRatioF()).name() == "#ffffff"
+    # yarı saydam taban, karışım, kırpılmış ayar katmanı ve yazı
+    s.katmanlar[1].opaklik = 0.5
+    assert np.abs(son()[200, 300, :3] - (127, 127, 255)).max() <= 1
+    s.katmanlar[1].opaklik, s.katmanlar[2].karisim = 1.0, "Çarp (koyulaştır)"
+    assert son()[200, 300, :3].tolist() == [0, 0, 0] and son()[200, 100, :3].tolist() == [255] * 3
+    s.katmanlar[2].karisim = "Normal"
+    st.ayar_ekle("renk")
+    s.katman().ayar["aciklik"] = -100
+    assert son()[200, 100, :3].tolist() == [0, 0, 0]
+    st.alttakine_kirp()
+    assert son()[200, 300, :3].tolist() == [0, 0, 0] and son()[200, 100, :3].tolist() == [255] * 3
+    assert [k for _, k in durum()] == [False, False, True, True] and st.e_kirp.isChecked()
+    st._oge_degisti(st.liste.item(0))
+    assert s.katman().ad == "Ton ve doygunluk" and st.liste.item(0).toolTip() and not st.liste.item(3).toolTip()
+    st._bekleyeni_yaz()
+    st.yazi_ekle(dict(YAZI, metin="III", renk="#00ff00", boy=300), QPointF(300, 200))
+    assert not s.katman().kirp
+    st.alttakine_kirp()
+    a = son()
+    yesil = (a[..., 1] > 250) & (a[..., 0] < 5)
+    y, x = np.nonzero(yesil)
+    assert len(y) > 500 and (np.hypot(x - 299.5, y - 199.5) < 102).all()
+    # taban gölgeli: gölge dışarıda kalır, kırpılanlar gölgenin üstüne taşmaz; kırpılanın efekti de içeride kalır
+    s.katmanlar[1].stil = K.efekt.stil({"golge": {"ac": True, "uzaklik": 60, "yumusak": 0, "guc": 100}, "kaplama": {"ac": True}})
+    s.katman().stil = K.efekt.stil({"kontur": {"ac": True, "kalinlik": 100, "renk": "#ff00ff"}})
+    a = son()
+    assert a[310, 360, :3].tolist() == [0, 0, 0] and a[60, 300, :3].tolist() == [255] * 3
+    assert a[200, 240, :3].tolist() == [255, 0, 255], "kırpılanın dış çizgisi tabanın içinde ve kaplamasının üstünde"
+    st.adim()
+    cek(st, "50_kirpma")
+    # dosya, eski dosya, SVG, geri alma
+    K.proje_yaz(d / "k.fdk", s.w, s.h, s.katmanlar)
+    kk = K.proje_oku(d / "k.fdk")[2]
+    assert [k.kirp for k in kk] == [False, False, True, True, True] and np.abs(son(kk) - son()).max() <= 1
+    with zipfile.ZipFile(d / "k.fdk") as z:
+        icerik = {n: z.read(n) for n in z.namelist()}
+    b = json.loads(icerik["katmanlar.json"])
+    b["katmanlar"][0]["kirp"], b["katmanlar"][2]["kirp"] = True, "evet"
+    del b["katmanlar"][3]["kirp"]
+    icerik["katmanlar.json"] = json.dumps(b)
+    with zipfile.ZipFile(d / "eski.fdk", "w") as z:
+        for n, v in icerik.items():
+            z.writestr(n, v)
+    assert [k.kirp for k in K.proje_oku(d / "eski.fdk")[2]] == [False, False, False, False, True]
+    try:
+        K.svg([s.katmanlar[0], kk[2]], s.w, s.h)
+        raise AssertionError("kırpma SVG'ye sessizce eksik yazılmamalı")
+    except ValueError as e:
+        assert "kırpılmış" in str(e)
+    st.liste.setCurrentRow(2)
+    st.alttakine_kirp()
+    assert not any(k for _, k in durum()), "serbest kalanın üstündekiler ona kırpılmaz"
+    st.git(-1)
+    assert [k for _, k in durum()] == [False, False, True, True, True]
+    # gizli taban kırpılanları da gizler
+    s.katmanlar[1].gorunur = False
+    assert (son() == 255).all()
+
+    def kur(ad, aktif):
+        """Büyük harf: taban, küçük harf: üstüne kırpılı."""
+        s.katmanlar = [duz_resim(x, "#808080") for x in ad]
+        for k in s.katmanlar:
+            k.kirp = k.ad.islower()
+        s.aktif = ad.index(aktif)
+        st.adim()
+
+    def sira():
+        assert all(k == ad.islower() for ad, k in durum() if ad not in serbest), durum()
+        return "".join(ad for ad, _ in durum()), s.katman().ad
+    serbest = ""
+    for ad, aktif, yon, beklenen in (("ABcdE", "B", 1, "AEBcd"), ("ABcdE", "B", -1, "BcdAE"), ("ABcdE", "E", -1, "AEBcd"),
+                                     ("ABcdE", "A", 1, "BcdAE"), ("ABcdE", "c", 1, "ABdcE"), ("ABcdE", "d", -1, "ABdcE"),
+                                     ("ABcd", "B", 1, "ABcd"), ("ABcd", "d", 1, "ABcd"), ("Abc", "A", -1, "Abc")):
+        kur(ad, aktif)
+        st.sirala(yon)
+        assert sira() == (beklenen, aktif), (ad, aktif, yon, sira())
+    for ad, aktif, yon, beklenen in (("ABcdE", "d", 1, "ABcEd"), ("ABcdE", "c", -1, "AcBdE"), ("Abc", "b", -1, "bAc")):
+        serbest = aktif
+        kur(ad, aktif)
+        st.sirala(yon)
+        assert sira() == (beklenen, aktif) and not s.katman().kirp
+    serbest = "cd"
+    kur("ABcdE", "B")
+    st.sil()
+    assert sira()[0] == "AcdE" and not any(k for _, k in durum())
+    kur("ABcdE", "c")
+    st.cogalt()
+    assert durum()[2:5] == [("c", True), ("c kopya", True), ("d", True)]
+    kur("ABcdE", "B")
+    st.yeni_katman()
+    assert [k for _, k in durum()] == [False, False, True, True, False, False] and s.aktif == 4
+    for aktif in "BE":  # sonucu görüntüyü değiştirecek birleştirme yapılmaz
+        kur("ABcdE", aktif)
+        st.alta_birlestir()
+        assert len(s.katmanlar) == 5
+    # alttakiyle birleştirme görüntüyü değiştirmez
+    s.katmanlar = [duz_resim("A", "#ffffff"), duz_resim("B", "#0000ff", 200, 200, 200, 200), duz_resim("c", "#ff0000", 250, 200, 200, 100),
+                   duz_resim("d", "#00ff00", 300, 250, 100, 200)]
+    s.katmanlar[2].kirp = s.katmanlar[3].kirp = True
+    maske = np.full((400, 600), 255, np.uint8)
+    maske[:, 200:230] = 0
+    s.katmanlar[0].maske = K.maske_resmi(maske)
+    s.katmanlar[1].maske = K.maske_resmi(np.full((200, 200), 255, np.uint8) * (np.arange(200) < 150).astype(np.uint8))
+    s.katmanlar[2].maske = K.maske_resmi(np.full((100, 200), 128, np.uint8))
+    s.katmanlar[1].opaklik, s.katmanlar[1].stil = 0.7, K.efekt.stil({"golge": {"ac": True}, "ic_golge": {"ac": True}})
+    s.aktif = 2
+    st.adim()
+    once = son()
+    for kalan in ([False, False, True], [False, False]):
+        st.alta_birlestir()
+        assert np.abs(son() - once).max() <= 2 and [k for _, k in durum()] == kalan
+        s.aktif = 2 if len(kalan) == 3 else 1
+    # Çizim'den gönderirken tabanı gitmeyen katman başka katmana kırpılmaz
+    c, gelen = Cizim(), []
+    c.gonderildi.connect(lambda w, h, k: gelen.extend(k))
+    sekil = K.sekil_katmani("s", "elips", QPointF(0, 0), QPointF(50, 50), 4, True, QColor("#000000"))
+    kk = [duz_resim("A", "#ffffff"), sekil, sekil.kopya(), sekil.kopya()]
+    kk[1].kirp = kk[3].kirp = True
+    c.belge_ac(600, 400, kk, "y")
+    c.gonder()
+    assert [k.kirp for k in gelen] == [False, False, True]
+    st.kayitli, c.kayitli = st.sira, c.sira
+    st.close()
+    c.close()
+
+
+def test_ic_efekt(cek):
+    """İç gölge ve renk kaplama saydamlığı değiştirmez; pencere 720 piksellik ekrana sığar."""
+    st = K.Studyo()
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.show()
+    s = st.s
+    st.resimden_ac(K.qimage(np.full((400, 600, 3), 255, np.uint8)), "y")
+
+    def son():
+        return K.dizi(K.birlestir(s.katmanlar, s.w, s.h)).astype(int)
+
+    def ayarla():
+        p = K.QApplication.activeModalWidget()
+        p._yaz("ic_golge", "uzaklik", 28.3)
+        p._yaz("ic_golge", "yumusak", 0)
+        p._yaz("ic_golge", "guc", 100)
+        cek(p, "51_ic_efekt_penceresi")
+        boy.append(p.height())
+        p.accept()
+    boy = []
+    K.QTimer.singleShot(200, ayarla)
+    st.efektler()
+    assert boy[0] <= 640, boy
+    a = son()
+    # fotoğraf tuvalin kenarında bitiyor: sol ve üst kenar gölgeli, iç ve sağ alt temiz
+    assert a[200, 10, :3].tolist() == [0] * 3 and a[10, 300, :3].tolist() == [0] * 3
+    assert a[200, 30, :3].tolist() == [255] * 3 and a[395, 595, :3].tolist() == [255] * 3 and (a[..., 3] == 255).all()
+    ekrandaki = s.grab().toImage()
+    assert ekrandaki.pixelColor(ekran(s, 8, 200) * s.devicePixelRatioF()).name() == "#000000"
+    s.katman().olcek = 2  # kenarı tuvalin dışında: gölge içeride görünmemeli
+    assert (son() == 255).all()
+    s.katman().olcek = 1.0
+    # yarı saydam görüntü
+    im = K.bos(600, 400)
+    im.fill(QColor(200, 100, 50, 120))
+    s.katman().im = im
+    s.katman().stil = K.efekt.stil({"kaplama": {"ac": True, "renk": "#00ff00", "guc": 50}, "ic_golge": {"ac": True, "guc": 200}})
+    b = son()
+    assert s.katman().stil["ic_golge"]["guc"] == 100 and (b[..., 3] == 120).all() and (b[..., :3].max(2) <= 120).all()
+    s.katman().stil["ic_golge"]["ac"] = False
+    assert np.abs(son()[300, 500, :3] - (12, 84, 47)).max() <= 1
+    st.kayitli = st.sira
+    st.close()
+
+
+def test_hizli_secim(cek):
+    st = K.Studyo()
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.resize(1280, 820)
+    st.show()
+    s = st.s
+    r = np.random.default_rng(3)
+    y, x = np.mgrid[0:800, 0:1200]
+    rgb = np.dstack([90 + x / 20, 130 + y / 20, np.full_like(x, 120)]).astype(np.float32)
+    sol, sag = (np.hypot((x - m) / 1.4, y - 400) < 150 for m in (300, 850))
+    rgb[sol | sag] = (200, 60, 40)
+    rgb[(sol | sag) & (y > 420)] = (60, 40, 150)  # iki renkli nesne: değnek tek tıkla alamaz
+    st.resimden_ac(K.qimage(np.clip(rgb + r.normal(0, 8, rgb.shape), 0, 255).astype(np.uint8)), "x")
+
+    def uyum(m):
+        return ((s.secim > 127) & m).sum() / ((s.secim > 127) | m).sum()
+    st.e_arac["hizli"].trigger()
+    assert st.boy.isEnabled()
+    st._firca(boy=60)
+    boya(s, [(200, 350), (380, 370), (300, 480)])
+    assert uyum(sol) > 0.97, uyum(sol)
+    boya(s, [(750, 350), (930, 370), (850, 480)], Qt.ShiftModifier)
+    assert uyum(sol | sag) > 0.97
+    cek(st, "52_hizli_secim")
+    boya(s, [(200, 350), (380, 370), (300, 480)], Qt.AltModifier)
+    assert uyum(sag) > 0.95
+    st.git(-1)
+    assert uyum(sol | sag) > 0.97
+    st.secim_yap(None)
+    boya(s, [(850, 330)])  # tek tıklama da seçer
+    assert s.secim is not None and s.secim[330, 850] == 255 and not s.secim[100, 100]
+    boya(s, [(-300, 20), (-310, 20)])  # tuvalin dışı: çökmez
+    assert s.secim is None
+    # düz renk ve bütünüyle saydam tuval: ayıracak bir şey yok, çökmez
+    for im in (K.bos(100, 80), K.qimage(np.full((80, 100, 3), 90, np.uint8))):
+        v = np.zeros((80, 100), np.uint8)
+        v[30:50, 30:60] = 255
+        assert K.hizli_sec(im, v)[40, 40] == 255
+        assert K.hizli_sec(im, np.full((80, 100), 255, np.uint8)).all()
+    # yumuşat, genişlet, daralt
+    m = np.zeros((800, 1200), np.uint8)
+    m[300:500, 400:700] = 255
+    st.secim_yap(m)
+    adim = st.sira
+
+    def pencere(genis, yumusak, tamam):
+        def f():
+            p = K.QApplication.activeModalWidget()
+            p.genis._yeni(genis)
+            p.yumusak._yeni(yumusak)
+            QTest.qWait(300)
+            canli.append(s.secim)
+            if tamam:
+                cek(p, "53_secim_penceresi")
+            p.accept() if tamam else p.reject()
+        K.QTimer.singleShot(100, f)
+        st.secim_duzelt()
+    canli = []
+    pencere(20, 0, False)
+    assert canli[0][400, 385] == 255 and s.secim is m and st.sira == adim
+    pencere(20, 0, True)
+    assert s.secim[400, 380] == 255 and s.secim[400, 379] == 0 and s.secim[400, 719] == 255 and st.sira == adim + 1
+    pencere(-20, 0, True)
+    assert abs(int((s.secim > 127).sum()) - 200 * 300) < 500 and s.secim[400, 400] == 255 and s.secim[400, 399] == 0
+    pencere(0, 20, True)
+    assert 100 < s.secim[400, 400] < 155 and s.secim[400, 550] == 255
+    pencere(-150, 0, True)
+    assert s.secim is None
+    st.git(-1)
+    assert s.secim is not None
+    st.kayitli = st.sira
+    st.close()
+
+
 def test_sivi_kilavuz_kavis(d, cek):
     st = K.Studyo()
     st.setAttribute(Qt.WA_DontShowOnScreen)
@@ -863,8 +1145,12 @@ def test_yenilik(d, cek):
         st.yazi_ekle(dict(YAZI, metin="Tayf"), QPointF(600, 500))
         st.s.katman().stil = K.efekt.stil({"golge": {"ac": True}})
         st.adim()
+
+    def kirp():
+        st.liste.setCurrentRow(1)
+        st.e_kirp.trigger()
     gez(st, {1: lambda: st.ayar_ekle("renk"), 2: lambda: st.ayar_kutulari["doygunluk"]._yeni(-40), 3: efektle,
-             4: lambda: st._arac("sivi")}, 2)
+             4: kirp, 5: lambda: st._arac("sivi")}, 2)
     bekle(lambda: w.cizim and getattr(w.cizim, "acik_egitim", None))
     c = w.cizim
 
@@ -1272,7 +1558,8 @@ if __name__ == "__main__":
         for ad, f in (("leke", lambda: (test_leke(), test_leke_saydam())), ("studyo", lambda: test_studyo(Path(d), cek)),
                       ("secim", lambda: test_secim(cek)), ("dayaniklilik", test_dayaniklilik),
                       ("maske", lambda: test_maske(Path(d), cek)), ("sekil_yazi", lambda: test_sekil_yazi(Path(d), cek)),
-                      ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
+                      ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("kirpma", lambda: test_kirpma(Path(d), cek)),
+                      ("ic_efekt", lambda: test_ic_efekt(cek)), ("hizli", lambda: test_hizli_secim(cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
                       ("dar", lambda: test_dar_pencere(cek)), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek)))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()

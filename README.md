@@ -51,7 +51,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
 - Çevresine göre doldurma, sıvılaştırma, hizalama kılavuzları
 - Çökmeye karşı kendiliğinden yedek
-- Kement, sihirli değnek, dikdörtgen ve elips seçim
+- Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı
 - Şekiller: rengi ve kenarı sonradan değişir
 - Katmanları koruyan proje dosyası (`.fdk`)
@@ -75,7 +75,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.1-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.1-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
+1. **[Tayf-1.2-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.2-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
