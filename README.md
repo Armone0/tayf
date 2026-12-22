@@ -63,7 +63,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.0-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.0-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
+1. **[Tayf-1.0.1-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.0.1-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 

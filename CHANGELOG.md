@@ -2,7 +2,7 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [1.0.1] - 2026-12-22
 
 ### Eklendi
 
@@ -28,4 +28,5 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.0.1]: https://github.com/Armone0/tayf/releases/tag/v1.0.1
 [1.0]: https://github.com/Armone0/tayf/releases/tag/v1.0
