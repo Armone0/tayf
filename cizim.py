@@ -9,18 +9,17 @@ from PyQt5.QtWidgets import QFileDialog
 
 import dosya
 import tema
-from katman import Katman, Studyo, bos, sekil_katmani, svg, taban
+from duzen import DuzenStudyo
+from katman import Katman, bos, sekil_katmani, svg, taban
 
 
-class Cizim(Studyo):
+class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Çizim", 2, "Çizim rengi", True
     gonderildi = pyqtSignal(int, int, list)
 
     def __init__(self):
         super().__init__()
-        self.s.tikla_sec = True
-        self.s.tiklandi.connect(lambda i: self.liste.setCurrentRow(len(self.s.katmanlar) - 1 - i))
         self._renk_yaz(QColor(tema.VURGU))
         self._arac("kalem")
 
@@ -47,6 +46,7 @@ class Cizim(Studyo):
             t = taban(hepsi, i) if x.kirp else None
             if x.gorunur and not x.im and (t is None or hepsi[t].gorunur):
                 k.append(x.kopya())
+                k[-1].kilit, k[-1].grup = False, 0  # stüdyoda bunları açacak menü yok
                 k[-1].kirp = t is not None and not hepsi[t].im  # tabanı gitmeyen, stüdyoda başka katmana kırpılmasın
         if k:
             self.gonderildi.emit(self.s.w, self.s.h, k)

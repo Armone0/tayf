@@ -57,6 +57,14 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "kalem": "M3 17l1.500-6.500L11 4l5 5-6.500 6.500z M3 17l5.500-5.500 M10 3l7 7",
     "sekil": "M3 3h9v9H3z M14.500 7.500A5 5 0 1 1 7.500 14.500",
     "sayfa": "M6 2.500h11v12.500H6z M6 5.500H3v12h11v-2.500 M9 6h5 M9 9h5 M9 12h3",
+    "hiza_sol": "M3 3v14 M6 6h11v3H6z M6 12h6v3H6z",
+    "hiza_orta": "M10 2v16 M4 6h12v3H4z M7 12h6v3H7z",
+    "hiza_sag": "M17 3v14 M3 6h11v3H3z M8 12h6v3H8z",
+    "hiza_ust": "M3 3h14 M6 6v11h3V6z M12 6v6h3V6z",
+    "hiza_dikey": "M2 10h16 M6 4v12h3V4z M12 7v6h3V7z",
+    "hiza_alt": "M3 17h14 M6 3v11h3V3z M12 8v6h3V8z",
+    "dagit_x": "M3 3v14 M17 3v14 M8 6h4v8H8z",
+    "dagit_y": "M3 3h14 M3 17h14 M6 8h8v4H6z",
     "tik": "M4 10.5l4 4 8-9",
 }
 

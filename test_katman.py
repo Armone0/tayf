@@ -616,7 +616,7 @@ def test_svg_ve_tiklama(d, cek):
     assert tikla(170, 170) == "kare" and s.aktif == 1  # gizli şekle tıklanmaz, seçim yerinde kalır
     s.katmanlar[1].gorunur = True
     st = K.Studyo()  # stüdyoda Taşı eskisi gibi seçili katmanı taşır
-    assert not st.s.tikla_sec
+    assert type(st.s) is K.Sahne
     # SVG: delikli, döndürülmüş, yarı saydam şekiller ekrandakiyle aynı görünür
     a, b = (K.yol_kur(K.sekil_katmani("", "elips", QPointF(0, 0), QPointF(n, n), 4, True, renk).vektor).translated(o, o)
             for n, o in ((300, 0), (100, 100)))
@@ -1158,7 +1158,8 @@ def test_yenilik(d, cek):
         k = c.s.katman()
         r = k.boyut()[0] / 2 - 1
         boya(c.s, [(k.x + r * math.cos(0.7), k.y - r * math.sin(0.7))])
-    gez(c, {1: nokta, 2: lambda: c.yazi_ekle(dict(YAZI, metin="Kavis", kavis=40), QPointF(500, 200))}, 3)
+    gez(c, {1: nokta, 2: lambda: c.yazi_ekle(dict(YAZI, metin="Kavis", kavis=40), QPointF(500, 200)),
+            5: c.hepsini_sec}, 3)
     assert not w.acik_egitim and not st.acik_egitim and not c.acik_egitim
     st.kayitli, c.kayitli = st.sira, c.sira
     w.close()

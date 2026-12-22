@@ -16,7 +16,8 @@ from PyQt5.QtWidgets import (QAction, QComboBox, QDialog, QDialogButtonBox, QDoc
 
 import dosya
 import tema
-from katman import HIZALAR, KARISIM, Katman, Sahne, Studyo, YaziPenceresi, birlestir, bos, katmanlari_ciz, proje_bayt, proje_oku
+from duzen import DuzenStudyo, DuzenTuvali
+from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, proje_bayt, proje_oku
 from parcalar import Kaydirici
 
 # ad: (birim, en, boy, dpi). Baskı boyları mm'dir, piksel karşılığı dpi'ye göre bulunur.
@@ -211,8 +212,8 @@ def pdf_yaz(yol, belge, tasma=False):
 
 # ---------- tuval ----------
 
-class SayfaTuvali(Sahne):
-    tikla_sec, en_az = True, 0
+class SayfaTuvali(DuzenTuvali):
+    en_az = 0
 
     def __init__(self):
         super().__init__()
@@ -236,14 +237,14 @@ class SayfaTuvali(Sahne):
             return
         super().mousePressEvent(e)
         k = self.tutulan
-        if self.tut == "boyut" and isinstance(k, Metin) and k.kutulu():
+        if self.tut == "boyut" and not self.toplu and isinstance(k, Metin) and k.kutulu():
             w, h = k.boyut()
             koseler = [k.matris().map(QPointF(x, y)) for x in (0, w) for y in (0, h)]
             self.karsi = max(koseler, key=lambda n: math.hypot(n.x() - q.x(), n.y() - q.y()))
 
     def mouseMoveEvent(self, e):
         k = self.tutulan
-        if not (self.tut == "boyut" and isinstance(k, Metin) and k.kutulu()):
+        if not (self.tut == "boyut" and not self.toplu and isinstance(k, Metin) and k.kutulu()):
             super().mouseMoveEvent(e)
             return
         # Metin kutusunun köşesi yazıyı büyütmez, kutuyu genişletir; karşı köşe yerinde kalır.
@@ -264,7 +265,9 @@ class SayfaTuvali(Sahne):
             c.drawText(self.rect(), Qt.AlignCenter | Qt.TextWordWrap, "Dosya menüsünden yeni belge oluştur ya da bir belge aç.")
             return
         super().paintEvent(e)
-        c, T, b = QPainter(self), self.gorunus(), self.bilgi
+
+    def ust_ciz(self, c, T):
+        b = self.bilgi
         kenar = px(b, b["kenar"])
         if b["tasma"]:
             c.setPen(QPen(QColor("#e5484d"), 1))
@@ -338,14 +341,14 @@ class BelgePenceresi(QDialog):
 
 # ---------- pencere ----------
 
-class Sayfa(Studyo):
+class Sayfa(DuzenStudyo):
     """s.katmanlar açık sayfanın canlı kopyasıdır. sayfalar ve ana'daki katmanlar hiç değişmez, geçmişle paylaşılır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Sayfa", 3, "Çizim rengi", True
     UZANTI, TUR, SAHNE = ".tsf", "Sayfa belgesi (*.tsf)", SayfaTuvali
+    METIN = Metin
 
     def __init__(self):
         super().__init__()
-        self.s.tiklandi.connect(lambda i: self.liste.setCurrentRow(len(self.s.katmanlar) - 1 - i))
         self._renk_yaz(QColor("#222222"))
         self._arac("tasi")
 
@@ -512,7 +515,7 @@ class Sayfa(Studyo):
         self.yer = yer
         s.katmanlar = [k.kopya() for k in (self.ana if yer < 0 else self.sayfalar[yer])]
         s.aktif = len(s.katmanlar) - 1
-        s.kalem = s.nokta = s.tut = s.tutulan = s.sekil = None
+        s.kalem = s.nokta = s.tut = s.tutulan = s.sekil = s.toplu = s.lastik = None
 
     def sayfaya_git(self, yer):
         """yer: sayfa sırası, -1 ana sayfa. Geçiş geri alınacak bir adım sayılmaz."""
@@ -610,6 +613,7 @@ class Sayfa(Studyo):
         if not s.katmanlar:
             s.aktif = -1
         b = s.bilgi = self.bilgi
+        s.birim = (1.0, "px", 20) if b["dpi"] == 96 else (b["dpi"] / 25.4, "mm", 5)  # 96 dpi: ekran için tasarım
         s.altlik = [] if self.yer < 0 else sayfa_katmanlari(self.ana, [], self.yer + 1)
         kenar, t = px(b, b["kenar"]), px(b, b["tasma"])
         s.ek_kilavuz = {"x": [-t, b["w"] + t, *(x for i in sutunlar(b) for x in i)], "y": [-t, b["h"] + t, kenar, b["h"] - kenar]}
@@ -768,7 +772,7 @@ def _katmanla(ad):
     """Sayfa boş olabilir: seçili katman isteyen işler o zaman yalnız uyarır."""
     def f(self, *a):
         if self.s.katman():
-            return getattr(Studyo, ad)(self, *a)
+            return getattr(DuzenStudyo, ad)(self, *a)
         self.statusBar().showMessage("Bu sayfada seçili bir katman yok.", 5000)
     return f
 

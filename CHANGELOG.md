@@ -4,6 +4,23 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [1.7] - 2026-12-22
+
+Çizim ve Sayfa bölümlerinde rahat düzenleme.
+
+### Eklendi
+
+- **Birlikte seçme:** Shift ile tıklama, boş yerden çerçeve çizme, Ctrl+A ya da katman listesi; seçilenler birlikte taşınır, büyür ve döner
+- **Gruplama** (Ctrl+G) ve **kilitleme** (Ctrl+Alt+L); kilitli katman tıklanınca seçilmez, yerinden oynamaz ve silinmez
+- **Hizalama ve aralık eşitleme:** birkaç katman kendi arasında, tek katman sayfaya göre
+- Yeri, boyutu ve açıyı sayıyla girme; ok tuşlarıyla 1, Shift ile 10 piksel kaydırma
+- **Kopyala, kes, yapıştır** (Ctrl+C, Ctrl+X, Ctrl+V): sayfalar, belgeler ve iki bölüm arasında; başka programdan resim ve yazı da yapışır
+- **Izgara** (Ctrl+I) ve **cetvel** (Ctrl+R): Sayfa'da milimetre, Çizim'de piksel; ızgara açıkken taşınan şey çizgilere yapışır
+
+### Değişti
+
+- Şablonların zemini kilitli gelir, yazı seçerken altından kaymaz. Değiştirmek için Katman menüsünden kilidini aç.
+
 ## [1.6] - 2026-12-22
 
 ### Eklendi
@@ -114,6 +131,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.7]: https://github.com/Armone0/tayf/releases/tag/v1.7
 [1.6]: https://github.com/Armone0/tayf/releases/tag/v1.6
 [1.5]: https://github.com/Armone0/tayf/releases/tag/v1.5
 [1.4]: https://github.com/Armone0/tayf/releases/tag/v1.4

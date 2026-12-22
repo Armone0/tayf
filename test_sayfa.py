@@ -509,7 +509,7 @@ def test_gorunus(cek):
         cek(p, f"41_sayfa_{w}")
     p.egitim()
     e = p.acik_egitim
-    for i in range(7):
+    for i in range(len(e.adimlar)):
         e.git(i)
         QTest.qWait(50)
         assert p.rect().contains(e.geometry()), i

@@ -16,7 +16,9 @@ METIN = ("Buraya kendi yazını yaz. Bu metin yalnızca yerini gösterir; çift 
 
 
 def _kutu(ad, x0, y0, x1, y1, renk, tur="dikdortgen", kalinlik=6, dolu=True):
-    return sekil_katmani(ad, tur, QPointF(x0, y0), QPointF(x1, y1), kalinlik, dolu, QColor(renk))
+    k = sekil_katmani(ad, tur, QPointF(x0, y0), QPointF(x1, y1), kalinlik, dolu, QColor(renk))
+    k.kilit = ad in ("Zemin", "Kapak zemini")  # Çizim ve Sayfa'da yazı seçerken altından kaymasın
+    return k
 
 
 def _yazi(metin, x, y, boy, renk, kalin=False, sinif=Katman, **ek):

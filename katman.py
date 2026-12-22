@@ -326,6 +326,8 @@ class Katman:
         self.stil = None   # gölge, dış çizgi, parıltı, kaplama (efekt.stil)
         self.kirp = False  # alttakine kırpılı: yalnız altındaki kırpılmamış katmanın dolu yerinde görünür
         self.bagli = None  # {"yol", "ayar"}: Fotoğraf bölümünden geldi, oradaki ayar değişince yenilenir
+        self.kilit = False  # Çizim ve Sayfa: yerinden oynamaz, silinmez
+        self.grup = 0       # Çizim ve Sayfa: aynı numaralılar birlikte seçilir; 0 grupsuz
         self._kucuk = {}
 
     def kopya(self):
@@ -334,7 +336,7 @@ class Katman:
         k.gorunur, k.opaklik, k.karisim, k.olcek, k.aci = self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci
         k.maske = QImage(self.maske) if self.maske else None
         k.ayar, k.stil, k.bagli = copy.deepcopy((self.ayar, self.stil, self.bagli))
-        k.kirp = self.kirp
+        k.kirp, k.kilit, k.grup = self.kirp, self.kilit, self.grup
         k._kucuk = {n: v for n, v in self._kucuk.items() if n != "yazi"}
         return k
 
@@ -689,7 +691,7 @@ def proje_bayt(w, h, katmanlar):
     tampon, bilgi = io.BytesIO(), []
     with zipfile.ZipFile(tampon, "w") as z:
         for i, k in enumerate(katmanlar):
-            bilgi.append({a: getattr(k, a) for a in ("ad", "x", "y", "yazi", "vektor", "ayar", "stil", "kirp", "bagli", "gorunur", "opaklik", "karisim", "olcek", "aci")})
+            bilgi.append({a: getattr(k, a) for a in ("ad", "x", "y", "yazi", "vektor", "ayar", "stil", "kirp", "kilit", "grup", "bagli", "gorunur", "opaklik", "karisim", "olcek", "aci")})
             if k.im:
                 b = QBuffer()
                 b.open(QBuffer.WriteOnly)
@@ -777,6 +779,7 @@ def proje_oku(yol, sinif=Katman):
                         raise ValueError(f"{i + 1}. katmanın maskesi bozuk")
                     k.maske = maske_resmi(m)
                 k.kirp = i > 0 and b.get("kirp") is True
+                k.kilit, k.grup = b.get("kilit") is True, min(max(int(b.get("grup") or 0), 0), 10 ** 6)
                 k.gorunur, k.opaklik = bool(b["gorunur"]), min(max(float(b["opaklik"]), 0), 1)
                 k.karisim = b["karisim"] if b["karisim"] in KARISIM else "Normal"
                 k.olcek, k.aci = min(max(float(b["olcek"]), 0.01), 100), float(b["aci"]) % 360
@@ -797,8 +800,6 @@ class Sahne(QWidget):
     renk_alindi = pyqtSignal(QColor)
     sekil_cizildi = pyqtSignal(QPointF, QPointF)
     gorunum = pyqtSignal()
-    tiklandi = pyqtSignal(int)      # Taşı aracıyla tıklanan katmanın sırası (yalnız Çizim'de)
-    tikla_sec = False
     en_az = 1                       # belgede kalması gereken katman; Sayfa'da kâğıt katman olmadığı için 0
     ek_kilavuz = {"x": [], "y": []}  # taşırken ayrıca yapışılan çizgiler (sayfa kenarı, sütun)
 
@@ -1221,22 +1222,25 @@ class Sahne(QWidget):
             efekt.it(a, q.x(), q.y(), d.x() / n, d.y() / n, r, self.secim_yerel)
         self.son = p
 
-    def _yapistir(self, k):
-        """Taşınan katmanın kenarını ya da ortasını tuvale ve öteki katmanlara hizalar."""
-        def cizgiler(x):
-            r = x.matris().mapRect(QRectF(0, 0, *x.boyut()))
+    def _yapistir(self, katmanlar):
+        """Birlikte taşınan katmanların kenarını ya da ortasını tuvale ve öteki katmanlara hizalar."""
+        def cizgiler(*tasinan):
+            r = QRectF()
+            for x in tasinan:
+                r = r.united(x.matris().mapRect(QRectF(0, 0, *x.boyut())))
             return {"x": (r.left(), r.center().x(), r.right()), "y": (r.top(), r.center().y(), r.bottom())}
         hedef = {"x": [0, self.w / 2, self.w], "y": [0, self.h / 2, self.h]}
         for e, v in self.ek_kilavuz.items():
             hedef[e] += v
         for x in self.katmanlar:
-            if x is not k and x.gorunur and not x.ayar:
+            if x.gorunur and not x.ayar and not any(x is k for k in katmanlar):
                 for e, v in cizgiler(x).items():
                     hedef[e] += v
-        for e, v in cizgiler(k).items():
+        for e, v in cizgiler(*katmanlar).items():
             fark, yer = min(((h - s, h) for h in hedef[e] for s in v), key=lambda f: abs(f[0]))
             if abs(fark) < 6 / self.olcek():
-                setattr(k, e, getattr(k, e) + fark)
+                for k in katmanlar:
+                    setattr(k, e, getattr(k, e) + fark)
                 self.kilavuz.append((e, yer))
 
     # --- fare ---
@@ -1285,18 +1289,10 @@ class Sahne(QWidget):
                 self._secime_kat(m)
         elif self.arac == "tasi":
             k = self.katman()
-            if not k or k.ayar and not self.tikla_sec:
+            if not k or k.ayar:
                 return
             _, t = self._tutamaclar()
-            tut = next((ad for ad, n in t.items() if any((x - pos).manhattanLength() < 16 for x in n)), "tasi")
-            if self.tikla_sec and tut == "tasi":
-                i = next((i for i in range(len(self.katmanlar) - 1, -1, -1) if (x := self.katmanlar[i]).gorunur
-                          and not (i < self.en_az and x.im) and x.isabet(q, 5 / self.olcek())), None)
-                if i is None:  # boş yerden sürüklemek seçili şekli ya da sayfanın zeminini kaydırmasın
-                    return
-                self.tiklandi.emit(i)
-                k = self.katman()
-            self.tut = tut
+            self.tut = next((ad for ad, n in t.items() if any((x - pos).manhattanLength() < 16 for x in n)), "tasi")
             self.tutulan, self.basla = k, (q, k.x, k.y, k.olcek, k.aci)
         else:
             k = self._boyanabilir()
@@ -1370,7 +1366,7 @@ class Sahne(QWidget):
                 k.x, k.y = x + q.x() - q0.x(), y + q.y() - q0.y()
                 self.kilavuz = []
                 if not e.modifiers() & Qt.ControlModifier:
-                    self._yapistir(k)
+                    self._yapistir([k])
             elif self.tut == "boyut":
                 ilk = math.hypot(q0.x() - x, q0.y() - y) or 1
                 k.olcek = min(max(olcek * math.hypot(q.x() - x, q.y() - y) / ilk, 0.01), 100)
@@ -2449,7 +2445,8 @@ class Studyo(AnaPencere):
         """Seçili şekli altındaki en yakın şekille işler; sonuç alttakinin yerini ve görünüşünü alır."""
         self._bekleyeni_yaz()
         s, ust = self.s, self.s.katman()
-        i = next((i for i in range(s.aktif - 1, -1, -1) if s.katmanlar[i].vektor and s.katmanlar[i].gorunur), None)
+        i = next((i for i in range(s.aktif - 1, -1, -1) if s.katmanlar[i].vektor and s.katmanlar[i].gorunur
+                  and not (self.CIZIM and s.katmanlar[i].kilit)), None)
         if i is None or not ust.gorunur:
             self.statusBar().showMessage("Bunun için üst üste iki görünür şekil gerekir. Üstteki şekli seç.", 6000)
             return

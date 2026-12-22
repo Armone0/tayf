@@ -281,6 +281,8 @@ def sayfa_egitimi(p):
          lambda: p._arac("yazi"), lambda: len(kutular()) > ilk),
         ("Kutuyu ayarla", "Köşesinden çekince yazı büyümez, kutu genişler. Hizalama ve satır aralığı sağda. Köşede <b>kırmızı +</b> "
          "görürsen metin kutuya sığmıyor demektir.", lambda: [p.kutu_panel, s], lambda: p._arac("tasi"), None),
+        ("Birlikte taşı", "<b>Shift</b> ile tıklayarak ya da boş yerden sürükleyerek birkaç şeyi birden seç. Ctrl+G gruplar; hizalama "
+         "düğmeleri ve yeri sayıyla girme burada. Izgara ve cetvel Görünüm menüsünde.", lambda: [p.yer_panel, s], None, None),
         ("Yeni sayfa ekle", "Sayfa listesinin altındaki <b>+</b> düğmesine bas. Yanındakiler sayfayı çoğaltır, siler ve sırasını değiştirir.",
          lambda: [p.sayfa_kap], None, lambda: len(p.sayfalar) > sayfa),
         ("Ana sayfa", "<b>Ana sayfa</b> düğmesine bas. Buraya koyduğun her şey bütün sayfalarda görünür. Sayfa menüsündeki "
@@ -437,7 +439,10 @@ def yenilik_cizim(p):
         ("SVG kaydet", "Dosya menüsündeki <b>SVG olarak kaydet</b>, çizimini web siteleri ve başka çizim programları için verir.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Fotoğrafa koy", "<b>Stüdyoya gönder</b> çizimini fotoğrafın üstüne ekler.", lambda: _menu_yeri(p, "Dosya"), None, None),
-        ("Bir de Sayfa var", "Yeni dördüncü bölüm: birkaç sayfalık broşür, dergi ya da sunum hazırlayıp PDF alırsın. Onun turu kendi "
+        ("Birkaçını birden seç", "<b>Shift</b> ile tıkla, boş yerden sürükle ya da <b>Ctrl+A</b> bas. Seçtiklerin birlikte taşınır, "
+         "hizalanır, gruplanır (Ctrl+G) ve kopyalanır (Ctrl+C).", lambda: [p.yer_panel, s], lambda: p._arac("tasi"),
+         lambda: len(s.secililer()) > 1),
+        ("Bir de Sayfa var", "Dördüncü bölüm: birkaç sayfalık broşür, dergi ya da sunum hazırlayıp PDF alırsın. Onun turu kendi "
          "Yardım menüsünde: <b>Sayfa eğitimi</b>. Tur bitti!", lambda: [p.bolum_dugmeleri[3]], None, None),
     ])
 
