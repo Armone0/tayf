@@ -97,6 +97,7 @@ def test_tikla(d):
     tikla(430, 200)
     assert not w.p["maskeler"], "araç değişince bekleyen tıklama iptal olur"
     w.maske_dugme["Nesneye tıkla"].click()
+    QTest.qWait(700)  # gerçek kullanıcı, ekran netleşip ayar kaydedildikten sonra tıklar
     tikla(430, 200)
     assert len(w.p["maskeler"]) == 1 and not t.nesne_bekle and w.nesne_ipucu.isVisible()
     print(f"  örtüşme {ortusme(maske(0), (200, 40, 40)):.2f}")
