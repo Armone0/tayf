@@ -27,6 +27,7 @@ import dosya
 import efekt
 import islem
 import tema
+import zeka
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici
 
 BICIM = QImage.Format_ARGB32_Premultiplied
@@ -1919,7 +1920,7 @@ class Studyo(AnaPencere):
             E(m, "Yeni katmana kopyala", self.cogalt),
             E(m, "Yeni katmana kes", lambda: self.secimden_katman(True), "Ctrl+Shift+J"),
             E(m, "Fırça rengiyle doldur", self.secim_doldur, "Alt+Backspace"),
-            E(m, "Çevresine göre doldur (nesneyi kaldır)", self.secim_icerik, "Shift+F5")]
+            E(m, "Nesneyi sil, yerini doldur", self.secim_icerik, "Shift+F5")]
         E(m, "Seçili alanı sil (seçim yoksa katmanı)", lambda: self.sil() if self.s.secim is None else self.secim_sil(), "Delete")
 
     # --- belge ---
@@ -2415,7 +2416,7 @@ class Studyo(AnaPencere):
             self.s.update()
 
     def secim_icerik(self):
-        """Seçili alanı çevresindeki dokuyla kapatır."""
+        """Seçili nesneyi siler, yerini çevresine göre doldurur."""
         alan = self._secili_alan()
         if not alan:
             return
@@ -2427,7 +2428,7 @@ class Studyo(AnaPencere):
         if m.all():
             self.statusBar().showMessage("Her yer seçili; çevresinden örnek alınacak yer kalmadı.", 6000)
             return
-        if self._dene("Doldurulamadı", lambda: islem.leke_sil(dizi(k.im), m)):
+        if self._dene("Doldurulamadı", lambda: zeka.nesne_sil(dizi(k.im)[:, :k.im.width()], m)):
             k.bagli = None
             k.degisti()
             self.adim()

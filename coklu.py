@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Birkaç fotoğraftan tek görüntü: kolaj, HDR ve panorama. Arayüzden bağımsız."""
+"""Birkaç fotoğraftan tek görüntü: kolaj, HDR, odak birleştirme ve panorama. Arayüzden bağımsız."""
 import math
 
 import cv2
@@ -58,23 +58,60 @@ def _doldur(im, w, h):
 
 def hdr(resimler):
     """Aynı yerin farklı pozlamalı çekimlerini (uint8/uint16 RGB) hizalar ve tek 16 bit görüntüde toplar."""
+    kareler = _ayni_boy(resimler)
+    ref = sorted(range(len(kareler)), key=lambda i: kareler[i][::8, ::8].mean())[len(kareler) // 2]
+    kareler, ic = _ust_uste(kareler, ref, cv2.MOTION_EUCLIDEAN)
+    c = cv2.createMergeMertens(1, 1, 1).process(kareler)  # OpenCV varsayılanı pozlamayı hesaba katmaz
+    return (np.clip(c[ic], 0, 1) * 65535 + 0.5).astype(np.uint16)
+
+
+def odak(resimler):
+    """Aynı yerin farklı uzaklığa netlenmiş çekimlerinin net yerlerini tek 16 bit görüntüde toplar."""
+    kareler = _ayni_boy(resimler)
+    # Netlik değişince görüş açısı da biraz değişir: hizalama büyütmeyi de kapsar.
+    kareler, ic = _ust_uste(kareler, len(kareler) // 2, cv2.MOTION_AFFINE)
+    kat = max(1, int(math.log2(min(kareler[0].shape[:2]) / 16)))
+    en_iyi, taban = [None] * kat, 0
+    for a in kareler:
+        a = a / 255
+        for i in range(kat):
+            alt = cv2.pyrDown(a)
+            ayrinti = a - cv2.pyrUp(alt, dstsize=a.shape[1::-1])
+            guc = cv2.GaussianBlur((ayrinti ** 2).sum(2), (0, 0), 2)
+            if en_iyi[i] is None:
+                en_iyi[i] = ayrinti, guc
+            else:
+                e, g = en_iyi[i]
+                e[guc > g] = ayrinti[guc > g]
+                np.maximum(g, guc, out=g)
+            a = alt
+        taban = taban + a / len(kareler)
+    for ayrinti, _ in reversed(en_iyi):
+        taban = cv2.pyrUp(taban, dstsize=ayrinti.shape[1::-1]) + ayrinti
+    return (np.clip(taban[ic], 0, 1) * 65535 + 0.5).astype(np.uint16)
+
+
+def _ayni_boy(resimler):
+    """Kareler float32 (0..255), gerekirse belleğe sığacak kadar küçültülmüş."""
     h, w = resimler[0].shape[:2]
     if any(r.shape != resimler[0].shape for r in resimler):
-        raise ValueError("HDR için fotoğraflar aynı boyda ve aynı yönde olmalı.")
+        raise ValueError("Birleştirilecek fotoğraflar aynı boyda ve aynı yönde olmalı.")
     k = min(1, math.sqrt(HDR_PIKSEL / (w * h * len(resimler))))
-    kareler = [np.multiply(islem.kucult(r, round(max(w, h) * k)), 255 / np.iinfo(r.dtype).max, dtype=np.float32) for r in resimler]
+    return [np.multiply(islem.kucult(r, round(max(w, h) * k)), 255 / np.iinfo(r.dtype).max, dtype=np.float32) for r in resimler]
+
+
+def _ust_uste(kareler, ref, hareket):
+    """(ref karesinin üstüne oturtulmuş kareler, hepsinde dolu olan alan)"""
     h, w = kareler[0].shape[:2]
-    ref = sorted(range(len(kareler)), key=lambda i: kareler[i][::8, ::8].mean())[len(kareler) // 2]
     pay = np.zeros(2)
     kose = np.array([[0, w, 0, w], [0, 0, h, h], [1, 1, 1, 1.0]])
     for i, a in enumerate(kareler):
         if i != ref:
-            M = _hizala(kareler[ref], a)
+            M = _hizala(kareler[ref], a, hareket)
             pay = np.maximum(pay, np.abs(M[:2] @ kose - kose[:2]).max(1))
             kareler[i] = cv2.warpAffine(a, M[:2], (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
-    c = cv2.createMergeMertens(1, 1, 1).process(kareler)  # OpenCV varsayılanı pozlamayı hesaba katmaz
     x, y = (int(math.ceil(v)) if v > 0.5 else 0 for v in pay)  # kaymış karelerin boş kalan kenarları
-    return (np.clip(c[y:h - y, x:w - x], 0, 1) * 65535 + 0.5).astype(np.uint16)
+    return kareler, (slice(y, h - y), slice(x, w - x))
 
 
 def _isik_esitle(koyu, parlak):
@@ -83,7 +120,7 @@ def _isik_esitle(koyu, parlak):
     return np.minimum(np.searchsorted(p, k), 255).astype(np.uint8)[koyu]
 
 
-def _hizala(ref, a):
+def _hizala(ref, a, hareket=cv2.MOTION_EUCLIDEAN):
     """ref pikselini a'daki yerine götüren matris. Bulunamazsa ya da kayma akla yatkın değilse birim matris."""
     r, b = (islem.kucult(np.clip(x, 0, 255).astype(np.uint8), 1000)[..., 1] for x in (ref, a))
     # Koyu kare parlak olanın dağılımına getirilir: ikisi de aynı yerde patlar, patlayan alanlar hizayı kaydırmaz.
@@ -97,7 +134,7 @@ def _hizala(ref, a):
             S = np.diag([boy, boy, 1.0])
             T = (np.linalg.inv(S) @ M @ S)[:2].astype(np.float32)
             kucuk = [cv2.resize(x, None, fx=1 / boy, fy=1 / boy, interpolation=cv2.INTER_AREA) for x in (r, b)]
-            _, T = cv2.findTransformECC(*kucuk, T, cv2.MOTION_EUCLIDEAN, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 80, 1e-5), None, 5)
+            _, T = cv2.findTransformECC(*kucuk, T, hareket, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 80, 1e-5), None, 5)
             M = S @ np.vstack([T, [0, 0, 1]]) @ np.linalg.inv(S)
     except cv2.error:
         return np.eye(3)

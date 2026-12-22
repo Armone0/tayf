@@ -4,6 +4,17 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [1.5] - 2026-12-22
+
+### Eklendi
+
+- **Yapay zekâyla büyütme:** açık fotoğrafı 2 ya da 4 kat büyütüp yanına yeni dosya yazar; orijinal değişmez
+- **Netliği birleştirme (odak):** farklı uzaklığa netlenmiş çekimlerden her yeri net tek fotoğraf
+
+### Değişti
+
+- Katman Stüdyosu'nda seçili nesneyi silme (Shift+F5) artık yerini yapay zekâyla dolduruyor; model bilgisayarında çalışır.
+
 ## [1.4] - 2026-12-22
 
 ### Eklendi
@@ -94,6 +105,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.5]: https://github.com/Armone0/tayf/releases/tag/v1.5
 [1.4]: https://github.com/Armone0/tayf/releases/tag/v1.4
 [1.3]: https://github.com/Armone0/tayf/releases/tag/v1.3
 [1.2]: https://github.com/Armone0/tayf/releases/tag/v1.2

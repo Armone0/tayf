@@ -26,7 +26,8 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 - **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik, perspektif, fıçı ve renk saçılması düzeltme
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
-- **Birkaç fotoğrafla:** kolaj, HDR, panorama, ayar kopyalama, toplu dışa aktarma
+- **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
+- **Yapay zekâyla büyütme:** 2 ya da 4 kat, ayrıntıyı tamamlayarak
 - **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
@@ -49,7 +50,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
 - Katmanlar, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
-- Çevresine göre doldurma, sıvılaştırma, hizalama kılavuzları
+- **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
+- Sıvılaştırma, hizalama kılavuzları
 - Çökmeye karşı kendiliğinden yedek
 - Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı
@@ -75,7 +77,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-1.4-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.4-windows.zip)** dosyasını indir. Python gerekmez, arka plan silme modeli içindedir.
+1. **[Tayf-1.5-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-1.5-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
@@ -90,11 +92,12 @@ pip install -r requirements.txt
 python uygulama.py
 ```
 
-Arka plan silmek için modeli (179 MB) bir kez indir. Model olmadan uygulamanın geri kalanı çalışır.
+Arka plan silmek (179 MB) ve nesne silmek (93 MB) için modelleri bir kez indir. Modeller olmadan uygulamanın geri kalanı çalışır; büyütme modeli depodadır.
 
 ```powershell
 mkdir model
 curl.exe -L -o model/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
+curl.exe -L -o model/nesne.onnx https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx
 ```
 
 <details>
@@ -106,10 +109,11 @@ python test_coklu.py
 python test_uygulama.py
 python test_arsiv.py
 python test_sayfa.py
+python test_zeka.py
 python test_katman.py
 ```
 
-Exe için model indirilmiş olmalı:
+Exe için modeller indirilmiş olmalı:
 
 ```powershell
 pip install pyinstaller
@@ -129,8 +133,8 @@ python exe_yap.py
 | `sayfa.py` | Sayfa bölümü: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
-| `coklu.py` | Kolaj, HDR ve panorama |
-| `arkaplan.py` | Arka plan silme |
+| `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
+| `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
 
@@ -143,7 +147,8 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 ## Bilinen sınırlar
 
 - RAW açma var, ama henüz gerçek RAW dosyalarıyla sınanmadı.
-- HDR, panorama ve gökyüzü maskesi yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
+- HDR, odak birleştirme, panorama ve gökyüzü maskesi yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
+- Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer.
 - PSD dosyalarını açmaz.
 
 ## Teşekkürler
@@ -158,6 +163,8 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [rawpy](https://github.com/letmaik/rawpy) / [LibRaw](https://www.libraw.org) | MIT / LGPL-2.1 veya CDDL-1.0 |
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 | [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
+| [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
+| [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](model/buyut-LISANS.txt) |
 
 Ekran görüntülerindeki fotoğraflar: roket (SpaceX, kamu malı), uzay (NASA, Hubble), fincan (Rachel Michetti, CC0), kedi (Stefan van der Walt, CC0).
 

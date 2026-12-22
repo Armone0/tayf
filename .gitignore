@@ -3,5 +3,6 @@ build/
 dist/
 graphify-out/
 model/*.onnx
+!model/buyut.onnx
 # kişisel tasarım notları
 docs/*-tasarim.md

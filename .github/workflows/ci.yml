@@ -21,12 +21,14 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Arka plan modeli (önbellek)
+      - name: Yapay zekâ modelleri (önbellek)
         id: model
         uses: actions/cache@v6
         with:
-          path: model/isnet-general-use.onnx
-          key: isnet-60920e99c454
+          path: |
+            model/isnet-general-use.onnx
+            model/nesne.onnx
+          key: isnet-60920e99c454-lama-7df918ac3921
       - name: Modeli indir ve doğrula
         if: steps.model.outputs.cache-hit != 'true'
         shell: bash
@@ -34,9 +36,12 @@ jobs:
           mkdir -p model
           curl -fsSL --retry 3 -o model/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
           echo "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a *model/isnet-general-use.onnx" | sha256sum -c
+          curl -fsSL --retry 3 -o model/nesne.onnx https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx
+          echo "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2 *model/nesne.onnx" | sha256sum -c
       - run: python test_islem.py
       - run: python test_coklu.py
       - run: python test_uygulama.py
       - run: python test_arsiv.py
       - run: python test_sayfa.py
+      - run: python test_zeka.py
       - run: python -u -X faulthandler test_katman.py  # Qt ve onnxruntime çökerse yeri görünsün

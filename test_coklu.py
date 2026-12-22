@@ -76,6 +76,26 @@ def test_hdr():
     assert coklu.hdr([duzluk, duzluk]).shape == duzluk.shape  # hizalanacak ayrıntı yok: çökmemeli
 
 
+def test_odak():
+    r = np.random.default_rng(5)
+    net = cv2.resize(r.integers(0, 255, (300, 450, 3), np.uint8), (900, 600), interpolation=cv2.INTER_NEAREST)
+    bulanik = cv2.GaussianBlur(net, (0, 0), 6)
+    a, b = net.copy(), net.copy()
+    a[:, 450:], b[:, :450] = bulanik[:, 450:], bulanik[:, :450]
+    s = coklu.odak([a, b])
+    assert s.dtype == np.uint16
+    fark = [np.abs(x.astype(float)[40:-40, 40:-40] - net[40:-40, 40:-40]).mean() for x in (a, b, s / 257)] if s.shape == net.shape else None
+    print("  fark", fark)
+    assert fark and fark[2] < min(fark[:2]) / 4, "iki yarı da net olmalı"
+    M = cv2.getRotationMatrix2D((450, 300), 0.4, 1.015)  # netlik değişince görüntü biraz büyür
+    s = coklu.odak([a, cv2.warpAffine(b, M, (900, 600), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)])
+    keskin = lambda x: cv2.Laplacian(x.astype(np.float32), cv2.CV_32F).std()
+    h, w = s.shape[:2]
+    assert min(keskin(s[60:-60, 60:w // 2 - 40] / 257), keskin(s[60:-60, w // 2 + 40:-60] / 257)) > keskin(net) / 2
+    duz = np.full((300, 400, 3), 128, np.uint8)
+    assert np.abs(coklu.odak([duz, duz]) / 257 - 128).max() < 1
+
+
 def test_panorama():
     r = np.random.default_rng(4)
     sahne = cv2.resize(r.integers(0, 255, (60, 180, 3), np.uint8), (1800, 600), interpolation=cv2.INTER_CUBIC)
@@ -138,6 +158,7 @@ def test_susle(d):
 if __name__ == "__main__":
     test_kolaj()
     test_hdr()
+    test_odak()
     test_panorama()
     with tempfile.TemporaryDirectory() as d:
         test_susle(Path(d))

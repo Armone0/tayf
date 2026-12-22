@@ -12,7 +12,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer
+from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
@@ -24,6 +24,7 @@ import coklu
 import dosya
 import islem
 import tema
+import zeka
 from cizim import Cizim
 from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
@@ -38,7 +39,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-YENILIK = "1.4"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
+YENILIK = "1.5"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "resim": "Resim"}
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
@@ -55,6 +56,8 @@ HAZIR = {
 
 
 class Pencere(AnaPencere):
+    buyudu = pyqtSignal(float)  # büyütmenin biten oranı
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Tayf")
@@ -89,6 +92,8 @@ class Pencere(AnaPencere):
         self.studyo_isci.bitti.connect(self._studyoda_ac)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
+        self.buyuyen, self.buyutme_dur = None, False
+        self.buyudu.connect(lambda o: self.bildir(f"Büyütülüyor: %{o * 100:.0f} · durdurmak için aynı menüye yeniden bas"))
         self.coklu_isci.bitti.connect(self._coklu_bitti)
         self.coklu_isci.hata.connect(self._coklu_hata)
         self.egitim_bekliyor = False
@@ -167,7 +172,11 @@ class Pencere(AnaPencere):
         self.serit.setContextMenuPolicy(Qt.ActionsContextMenu)
         self.serit.addActions([E(m, "Seçili fotoğraflardan kolaj yap...", self.kolaj),
                                E(m, "Seçili fotoğrafları HDR olarak birleştir", self.hdr),
+                               E(m, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
                                E(m, "Seçili fotoğraflardan panorama yap", self.panorama)])
+        y = m.addMenu("Yapay zekâyla büyüt")
+        E(y, "2 kat", lambda: self.buyut(2))
+        E(y, "4 kat", lambda: self.buyut(4))
         m.addSeparator()
         sol = E(m, "Sola döndür", lambda: self._geometri(islem.dondur, -1), "Ctrl+Left")
         sag = E(m, "Sağa döndür", lambda: self._geometri(islem.dondur, 1), "Ctrl+Right")
@@ -222,7 +231,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 1.4</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 1.5</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         t = self.cubuk = self.addToolBar("Araç çubuğu")
@@ -1471,15 +1480,38 @@ class Pencere(AnaPencere):
         self.coklu_isci.ekle(("kolaj", yollar), is_)
 
     def hdr(self):
-        yollar = self._coklu_secili("HDR birleştirme", 7)
+        self._tek_kare("HDR birleştirme", 7, "HDR", coklu.hdr)
+
+    def odak(self):
+        self._tek_kare("Netlik birleştirme", 12, "odak", coklu.odak)
+
+    def _tek_kare(self, baslik, cok, ek, birlestir):
+        yollar = self._coklu_secili(baslik, cok)
         if not yollar:
             return
-        hedef = dosya.bos_ad(yollar[0].with_name(f"{yollar[0].stem}_HDR.tif"))
+        hedef = dosya.bos_ad(yollar[0].with_name(f"{yollar[0].stem}_{ek}.tif"))
 
         def is_():
-            dosya.disa_aktar(None, hedef, coklu.hdr([self._ac_adli(y) for y in yollar]), islem.varsayilan())
+            dosya.disa_aktar(None, hedef, birlestir([self._ac_adli(y) for y in yollar]), islem.varsayilan())
         self.bildir(f"{len(yollar)} fotoğraf birleştiriliyor...")
-        self.coklu_isci.ekle(("hdr", hedef), is_)
+        self.coklu_isci.ekle((ek, hedef), is_)
+
+    def buyut(self, kat):
+        """Açık fotoğrafı ayarları ve kırpmasıyla büyütüp yanına yeni dosya yazar."""
+        if self.buyuyen:
+            if QMessageBox.question(self, "Büyütme sürüyor", "Süren büyütme durdurulsun mu?") == QMessageBox.Yes:
+                self.buyutme_dur = True
+            return
+        self._durdu()
+        yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
+        hedef = dosya.bos_ad(yol.with_name(f"{yol.stem}_{kat}x.jpg"))
+        self.buyuyen, self.buyutme_dur = yol, False
+
+        def is_():
+            b = zeka.buyut(islem.sekiz_bit(islem.isle(im, p)), kat, self.buyudu.emit, lambda: self.buyutme_dur)
+            dosya.disa_aktar(None, hedef, b, islem.varsayilan(), 95)
+        self.bildir("Büyütme hazırlanıyor...")
+        self.coklu_isci.ekle(("buyut", hedef), is_)
 
     def panorama(self):
         yollar = self._coklu_secili("Panorama", 12)
@@ -1504,16 +1536,24 @@ class Pencere(AnaPencere):
     def _coklu_bitti(self, etiket, sonuc):
         tur, veri = etiket
         self.bildirim.hide()
+        kaynak = self.yol
+        if tur == "buyut":
+            kaynak, self.buyuyen = self.buyuyen, None
         if tur == "kolaj":
             self._kolaj_sor(KolajPenceresi(self, sonuc), veri)
             return
-        if self.yol and self.yol.parent == veri.parent:
+        if self.yol and self.yol.parent == veri.parent and self.yol == kaynak:  # büyütme sürerken geçilen fotoğraftan koparma
             self.konum_ac(veri)
-        self.bildir(f"✓ Birleştirildi: {veri.name}", veri)
+        self.bildir(f"✓ {'Büyütüldü' if tur == 'buyut' else 'Birleştirildi'}: {veri.name}", veri)
 
-    def _coklu_hata(self, _, hata):
+    def _coklu_hata(self, etiket, hata):
         self.bildirim.hide()
-        QMessageBox.warning(self, "Birleştirilemedi", hata)
+        if etiket[0] == "buyut":
+            self.buyuyen = None
+            if hata == "Durduruldu":
+                self.bildir("Büyütme durduruldu")
+                return
+        QMessageBox.warning(self, "Büyütülemedi" if etiket[0] == "buyut" else "Birleştirilemedi", hata)
 
     def _kolaj_sor(self, d, yollar):
         if d.exec_() != QDialog.Accepted:
@@ -1724,6 +1764,7 @@ class Pencere(AnaPencere):
                 e.ignore()
                 return
         self._durdu()
+        self.buyutme_dur = True  # dakikalarca beklenmesin
         self.ayar.setValue("pencere", self.saveGeometry())
         self.ayar.sync()
         self.hide()
@@ -1798,6 +1839,7 @@ def kontrol():
     assert coklu.hdr([im, im + 60]).dtype == np.uint16
     a = uygulama()  # referans tutulmazsa Qt hemen kapanır
     assert not a.windowIcon().isNull() and not tema.simge("el").pixmap(20, 20).isNull() and (VERI / "tik.png").exists()
+    assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

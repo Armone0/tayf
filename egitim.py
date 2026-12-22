@@ -358,6 +358,8 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
          "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+        ("Büyütme ve netlik", "<b>Yapay zekâyla büyüt</b> fotoğrafının 2 ya da 4 katını yanına yeni dosya olarak yazar. Yakın çekimde farklı "
+         "yerlere netlediğin kareleri <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Sırada stüdyo", "Bitir'e basınca bu fotoğraf Katman Stüdyosu'na geçer, tur orada sürer.",
          lambda: [p.bolum_dugmeleri[1]], None, None),
     ], bitince)
@@ -395,8 +397,8 @@ def yenilik_studyo(p, ana=None):
          lambda: [p.liste, s], None, lambda: any(k.kirp for k in s.katmanlar)),
         ("Sıvılaştır", "Listeden fotoğraf katmanını seç, <b>Sıvılaştır</b> aracını al (Y) ve sürükle: altındaki yer fareyle birlikte kayar.",
          lambda: [p.arac_cubugu.widgetForAction(p.e_arac["sivi"]), s], None, lambda: s.arac == "sivi"),
-        ("Nesneyi kaldır", "Kement ile istemediğin şeyin çevresini çiz, <b>Shift+F5</b>'e bas. Yeri çevresindeki dokuyla dolar. "
-         "Düzgün zeminde en iyi sonucu verir.", lambda: _menu_yeri(p, "Seçim"), None, None),
+        ("Nesneyi kaldır", "Kement ile istemediğin şeyin çevresini çiz, <b>Shift+F5</b>'e bas. Yerini yapay zekâ çevresine göre "
+         "doldurur; birkaç saniye sürer.", lambda: _menu_yeri(p, "Seçim"), None, None),
         ("Hizalama kılavuzları", "Bir katmanı taşırken ortaya ya da başka katmanın kenarına yaklaşınca pembe çizgi çıkar ve oturur. "
          "<b>Ctrl</b> basılıyken oturmaz.", lambda: [p.arac_cubugu.widgetForAction(p.e_arac["tasi"]), s], lambda: p._arac("tasi"), None),
         ("İşin kaybolmaz", "Kaydetmediğin iş dakikada bir yedeklenir. Bilgisayar kapanırsa Tayf açılışta geri getirmeyi sorar.",

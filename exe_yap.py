@@ -11,6 +11,7 @@ from PyQt5.QtGui import QGuiApplication
 
 import arkaplan
 import tema
+import zeka
 
 KOK = Path(__file__).parent
 HEDEF = KOK / "dist" / "Tayf"
@@ -24,7 +25,7 @@ tema.uygulama_simgesi().save(str(KOK / "build" / "simge.png"))
 Image.open(KOK / "build" / "simge.png").save(KOK / "build" / "simge.ico", sizes=[(b, b) for b in (16, 24, 32, 48, 64, 128, 256)])
 subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--name", "Tayf", "--log-level", "WARN",
                 "--icon", str(KOK / "build" / "simge.ico"), "--specpath", str(KOK / "build"),
-                "--workpath", str(KOK / "build"), "--distpath", str(CIKTI.parent), "--add-data", f"{arkaplan.MODEL};model",
+                "--workpath", str(KOK / "build"), "--distpath", str(CIKTI.parent), *(a for f in (arkaplan.MODEL, zeka.NESNE, zeka.BUYUT, zeka.KLASOR / "buyut-LISANS.txt") for a in ("--add-data", f"{f};model")),
                 *(a for g in GEREKSIZ for a in ("--exclude-module", g)), str(KOK / "uygulama.py")], check=True)
 for desen in ("opencv_videoio_ffmpeg*.dll", "opengl32sw.dll"):  # video ve yazılımsal OpenGL kullanılmıyor
     for f in CIKTI.rglob(desen):
