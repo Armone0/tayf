@@ -25,7 +25,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 - **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske; gökyüzünü ve konuyu kendisi bulur
 - **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik, perspektif, fıçı ve renk saçılması düzeltme
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
-- **Kütüphane:** klasörlerin tek yerde; ada, etikete ve yıldıza göre arama
+- **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, ayar kopyalama, toplu dışa aktarma
 - **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı
 
@@ -104,6 +104,7 @@ curl.exe -L -o model/isnet-general-use.onnx https://github.com/danielgatis/rembg
 python test_islem.py
 python test_coklu.py
 python test_uygulama.py
+python test_arsiv.py
 python test_katman.py
 ```
 
@@ -125,6 +126,7 @@ python exe_yap.py
 | `katman.py`, `efekt.py` | Katman Stüdyosu; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Çizim bölümü, aynı altyapıyı kullanır |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
+| `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR ve panorama |
 | `arkaplan.py` | Arka plan silme |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |

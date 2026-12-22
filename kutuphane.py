@@ -6,8 +6,8 @@ from pathlib import Path
 
 from PyQt5.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QPixmap
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                             QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
+                             QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
 
 import arsiv
 import dosya
@@ -108,7 +108,7 @@ class Kutuphane(QDialog):
         for o, pay in ((self.ara, 1), (self.yildiz, 0), (self.klasor, 0), (self.makine, 0), (ekle, 0), (self.kaldir, 0)):
             ust.addWidget(o, pay)
         for o in (self.koleksiyon, sakla, self.kol_sil, self.sira, self.grupla, None, self.benzer_d, self.etiket_d, self.ad_d, self.ad_geri):
-            alt.addWidget(o) if o else alt.addStretch(1)
+            alt.addWidget(o) if o is not None else alt.addStretch(1)  # boş QComboBox yanlış sayılır
         self.liste = QListWidget()
         self.liste.setViewMode(QListWidget.IconMode)
         self.liste.setMovement(QListWidget.Static)
@@ -256,6 +256,8 @@ class Kutuphane(QDialog):
         else:
             gruplar, basliksiz = [("Birebir aynı" if ayni else "Benzer", [y for y in ys if y in self.kunyeler]) for ayni, ys in self.benzer], False
             gruplar = [g for g in gruplar if len(g[1]) > 1]
+        for o in (self.sira, self.grupla):
+            o.setEnabled(self.benzer is None)
         for ad, yollar in gruplar:
             if not basliksiz:
                 b = QListWidgetItem(tema.simge("klasor"), "")
@@ -492,7 +494,12 @@ class Kutuphane(QDialog):
         """Fotoğrafları ayar dosyalarıyla taşır; sonucu listeye, ana pencereye ve geri alma düğmesine işler."""
         self.nesil += 1  # süren tarama dursun, eski adlı sonucu da gelmesin
         self.kucuk.bosalt()
-        yeni, hata = arsiv.adlandir(plan)
+        # shortcut: arayüz iş bitene kadar bekler (5000 fotoğraf 7 saniye kadar); yarıda başka işlem araya girmesin
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            yeni, hata = arsiv.adlandir(plan)
+        finally:
+            QApplication.restoreOverrideCursor()
         if yeni:
             def cevir(d):
                 return {yeni.get(y, y): v for y, v in d.items()}

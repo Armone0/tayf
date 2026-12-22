@@ -118,7 +118,8 @@ def cekim_oku(yol):
     if tarih:
         satirlar = [s for s in satirlar if _tarih(s) != tarih] + [f"Çekim: {tarih[:16]}"]
     with suppress(OSError):
-        boy += f"{yol.stat().st_size / 1e6:.1f} MB".replace(".", ",")
+        b = yol.stat().st_size
+        boy += f"{b / 1e6:.1f} MB".replace(".", ",") if b >= 1e6 else f"{b / 1e3:.0f} KB"
     return tarih, makine, "\n".join(filter(None, [*satirlar, kisa, boy, gps and f"Konum: {gps}"]))
 
 

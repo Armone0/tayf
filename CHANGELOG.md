@@ -4,6 +4,14 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- Kütüphane: aramayı, yıldızı, klasörü ve makineyi bir adla saklayan **akıllı koleksiyonlar**
+- Kütüphane: ada, çekim tarihine ve yıldıza göre sıralama ve gruplama, makineye göre süzme
+- Kütüphane: **Bilgi** paneli; makine, lens, pozlama, tarih, boyut ve konum, bir de aranabilen başlık ve not
+- Kütüphane: aynı ve benzer fotoğrafları yan yana getirme (hiçbirini silmez)
+- Kütüphane: önizlemeli **toplu adlandırma**; ayarlar fotoğrafla birlikte taşınır, son adlandırma geri alınabilir
+
 ## [1.1] - 2026-12-22
 
 ### Eklendi

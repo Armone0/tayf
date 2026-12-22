@@ -55,7 +55,7 @@ def test_cekim_onbellek(d):
     try:
         s = arsiv.cekimleri_oku(list(k), kayit)
         assert s[a]["tarih"] == "2024-05-17 10:20:30" and s[a]["makine"] == "Canon EOS R5"
-        for parca in ("Canon EOS R5", "RF50mm", "ISO 400 · 50 mm · f/2.8 · 1/200 sn", "Çekim: 2024-05-17 10:20", "160 x 240", "MB", "Konum: 41.00823, -28.97836"):
+        for parca in ("Canon EOS R5", "RF50mm", "ISO 400 · 50 mm · f/2.8 · 1/200 sn", "Çekim: 2024-05-17 10:20", "160 x 240", "KB", "Konum: 41.00823, -28.97836"):
             assert parca in s[a]["bilgi"], (parca, s[a]["bilgi"])
         assert s[b]["makine"] == "Nikon Z6" and s[c]["tarih"] == s[c]["makine"] == "" and s[r]["makine"] == "Canon EOS R5"
         assert len(okunan) == 4
@@ -255,6 +255,7 @@ def test_pencere(d, cek):
         for y in yollar:
             k.ogeler[y].setSelected(True)
     bekle(hazir)
+    assert all(o.parentWidget() is k and o.width() > 60 for o in (k.koleksiyon, k.sira, k.benzer_d))
     assert k.koleksiyonlar == [] and gorunen() == ["acik.jpg", "dag.jpg", "deniz kopya.jpg", "deniz.jpg", "gol.png"]
     # sıralama, gruplama, makine
     k.sira.setCurrentIndex(1)
@@ -288,7 +289,7 @@ def test_pencere(d, cek):
     k._koleksiyon_ac(0)
     # bilgi paneli: başlık ve not ayar dosyasına gider, aranır; bakmak dosya oluşturmaz
     sec(gol)
-    assert k.baslik.isEnabled() and "MB" in k.cekim.text()
+    assert k.baslik.isEnabled() and "KB" in k.cekim.text()
     sec(dag)
     assert "Canon EOS R5" in k.cekim.text() and not dosya.ayar_yolu(gol).exists()
     QTest.keyClicks(k.baslik, "Zirve")

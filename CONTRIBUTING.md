@@ -24,10 +24,11 @@ $env:PYTHONUTF8 = 1
 python test_islem.py      # görüntü işleme
 python test_coklu.py      # kolaj, HDR, çerçeve, filigran
 python test_uygulama.py   # ana pencere
+python test_arsiv.py      # kütüphane: tarama, benzerler, toplu adlandırma
 python test_katman.py     # Katman Stüdyosu ve eğitim
 ```
 
-`test_uygulama.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 ## Kod nasıl yazılıyor?
 
