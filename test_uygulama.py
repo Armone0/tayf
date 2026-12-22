@@ -5,6 +5,7 @@
 Çalıştır: python test_uygulama.py [ekran görüntüsü klasörü]
 """
 import copy
+import faulthandler
 import json
 import sys
 import tempfile
@@ -23,6 +24,7 @@ import islem
 import uygulama
 from test_islem import ornek
 
+faulthandler.dump_traceback_later(600, exit=True)  # takılırsa yeri görünsün
 sys.excepthook = lambda *a: (sys.__excepthook__(*a), __import__("os")._exit(1))
 
 
