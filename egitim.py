@@ -365,10 +365,12 @@ def yenilik_fotograf(p):
          "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Büyütme ve netlik", "<b>Büyüt</b> düğmesi fotoğrafını büyütür ya da aynı boyda temizleyip netleştirir, sonucu yeni dosyaya yazar. Yakın çekimde farklı "
          "yerlere netlediğin kareleri <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+        ("Önizle", "<b>Önizle</b> düğmesi ya da <b>F5</b>, elinde kalacak sonucu tam ekran gösterir. Dört bölümde de var. <b>Esc</b> ile çıkarsın.",
+         lambda: _menu_yeri(p, "Görünüm"), None, None),
         ("Çalışma alanı", "Görünüm menüsündeki <b>Çalışma alanı</b>, işine göre yalnız gereken bölümleri açar: renk, rötuş ya da fotoğraf "
          "seçme. Kendi düzenini de kaydedersin.", lambda: _menu_yeri(p, "Görünüm"), None, None),
         ("Yapay zekâyla birlikte", "<b>Araçlar</b> menüsünde <b>Yapay zekâ bu pencerede çalışabilsin</b>'i işaretlersen, bağladığın yapay zekâ "
-         "uygulaması sen izlerken düzenler. Beğenmezsen Ctrl+Z. İzin her açılışta kapalı gelir.", lambda: _menu_yeri(p, "Araçlar"), None, None),
+         "uygulaması Fotoğraf, Katman Stüdyosu, Çizim ve Sayfa'da sen izlerken çalışır. Beğenmezsen Ctrl+Z. İzin her açılışta kapalı gelir.", lambda: _menu_yeri(p, "Araçlar"), None, None),
         ("Dışa aktarma kuyruğu", "Çok fotoğraf aktarırken <b>Ctrl+Shift+E</b> ile sırayı görür, bekleyenleri tek tek iptal edersin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Sırada stüdyo", "Bitir'e basınca bu fotoğraf Katman Stüdyosu'na geçer, tur orada sürer.",

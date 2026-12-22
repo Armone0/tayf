@@ -31,6 +31,7 @@ from cizim import Cizim
 from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
+from onizle import Onizleme
 from kutuphane import Kutuphane
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, Tuval, klasorde_goster, qresim, resim_simgesi
 from pencereler import DisaAktarPenceresi, KolajPenceresi, KuyrukPenceresi
@@ -214,7 +215,7 @@ class Pencere(AnaPencere):
         m.addSeparator()
         self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
         m.setToolTipsVisible(True)
-        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması açık fotoğrafı ve Sayfa belgeni görür, düzenler. Tayf kapanınca izin de kapanır.")
+        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması dört bölümde açık olan işini görür, düzenler. Tayf kapanınca izin de kapanır.")
         m.addSeparator()
         self.e_kirmizi = E(m, "Maske alanını kırmızı göster", lambda _: self.degisti(), "O", True)
 
@@ -223,12 +224,13 @@ class Pencere(AnaPencere):
         self._hazir_menu_doldur()
 
         m = cubuk.addMenu("&Görünüm")
+        onizle = E(m, "Önizle", self.onizle, "F5")
         self.e_once = E(m, "Öncesini göster", lambda _: self._oncesi(), "Y", True)
         self.e_bolme = E(m, "Öncesi ve sonrası yan yana", lambda _: self._karsilastir(), "K", True)
         self.e_patlama = E(m, "Patlayan yerleri göster (kırmızı: bembeyaz, mavi: simsiyah)", lambda _: self._bastan_ciz(), "P", True)
         m.addSeparator()
         sigdir = E(m, "Ekrana sığdır", lambda: self.tuval.yakinlas(None), "Ctrl+0")
-        yuzde = E(m, "Gerçek boyut (%100)", lambda: self.tuval.yakinlas(1), "Ctrl+1")
+        E(m, "Gerçek boyut (%100)", lambda: self.tuval.yakinlas(1), "Ctrl+1")
         E(m, "Yakınlaş", lambda: self.tuval.yakinlas(self.tuval.simdiki_oran() * 1.25), "Ctrl++")
         E(m, "Uzaklaş", lambda: self.tuval.yakinlas(self.tuval.simdiki_oran() / 1.25), "Ctrl+-")
         m.addSeparator()
@@ -259,7 +261,7 @@ class Pencere(AnaPencere):
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, 0, self.bolume_git)
         for e in (ac, klasor, None, self.e_geri, self.e_ileri,
-                  "bosluk", sigdir, yuzde, self.e_patlama, self.e_once, self.e_bolme, self.buyut_menu.menuAction(), None, aktar):
+                  "bosluk", sigdir, self.e_patlama, self.e_once, self.e_bolme, self.buyut_menu.menuAction(), onizle, None, aktar):
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -269,6 +271,8 @@ class Pencere(AnaPencere):
             else:
                 t.addSeparator()
         self.buyut_menu.menuAction().setIconText("Büyüt")
+        for e in (sigdir, self.e_patlama):  # yalnız simge: çubuk 1300 piksele sığsın
+            e.setPriority(QAction.LowPriority)
         t.widgetForAction(self.buyut_menu.menuAction()).setPopupMode(QToolButton.InstantPopup)
         self.ray = QToolBar("Araçlar", objectName="ray")
         self.ray.setMovable(False)
@@ -279,15 +283,15 @@ class Pencere(AnaPencere):
             self.ray.addAction(e) if e else self.ray.addSeparator()
         for e, ad in ((ac, "ac"), (klasor, "klasor"), (self.e_geri, "geri"), (self.e_ileri, "ileri"), (sol, "sola"),
                       (sag, "saga"), (sigdir, "sigdir"), (self.e_once, "oncesi"), (self.e_bolme, "karsilastir"),
-                      (self.e_patlama, "uyari"), (self.e_studyo, "katmanlar"),
+                      (self.e_patlama, "uyari"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
                       *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items())):
             e.setIcon(tema.simge(ad))
         aktar.setIcon(tema.simge("aktar", tema.VURGU_YAZI))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
         for e, ad in ((ac, "Aç"), (klasor, "Klasör"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"),
-                      (sigdir, "Sığdır"), (yuzde, "%100"), (self.e_once, "Öncesi"), (self.e_bolme, "Yan yana"),
-                      (self.e_patlama, "Patlama"),
+                      (sigdir, "Sığdır"), (self.e_once, "Öncesi"), (self.e_bolme, "Yan yana"),
+                      (self.e_patlama, "Patlama"), (onizle, "Önizle"),
                       (aktar, "Dışa aktar")):
             e.setIconText(ad)
         for e in t.actions() + self.ray.actions():
@@ -1748,6 +1752,10 @@ class Pencere(AnaPencere):
         self.statusBar().showMessage(f"Fotoğraf {ad} için hazırlanıyor...")
         self.studyo_isci.ekle(self.yol, lambda: qimage(islem.sekiz_bit(islem.isle(im, p))))
 
+    def onizle(self):
+        """Fotoğrafı bütün ayarlarıyla, tam boyda işleyip tam ekran gösterir."""
+        self._gonder(False, "önizleme", lambda yol, im: Onizleme(self, yol.name, lambda _: im).exec_())
+
     def _sayfada_ac(self, yol, im):
         self._sayfa_goster()
         c = self.sayfa._cerceve()
@@ -1797,7 +1805,7 @@ class Pencere(AnaPencere):
             QMessageBox.warning(self, "İzin açılamadı", hata)
             return
         self.yapay_bilgi.setVisible(ac)
-        self.bildir("Bağladığın yapay zekâ açık fotoğrafını ve Sayfa belgeni görüp düzenleyebilir. Kapatmak için Araçlar menüsü."
+        self.bildir("Bağladığın yapay zekâ dört bölümde de açık işini görüp düzenleyebilir. Kapatmak için Araçlar menüsü."
                     if ac else "Yapay zekâ artık bu pencereyi göremez.")
         self.bildirim_sure.start()
 

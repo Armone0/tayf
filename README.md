@@ -114,9 +114,9 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ açık fotoğrafını ve Sayfa belgeni görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Sayfa belgesini kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Fotoğraf, Katman Stüdyosu, Çizim ve Sayfa'da açık olan işini görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafı büyütür ya da netleştirir: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Katman Stüdyosu'nda yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Çizim'de serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; stüdyodaki, Çizim'deki ve Sayfa'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
 
-- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen açık fotoğraf ve belge bu klasörlerin dışında olsa da görünür.
+- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen dört bölümde açık olan işin bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
 - Tayf internete bağlanmaz, ama yapay zekânın baktığı resimler kullandığın yapay zekâ hizmetine gider.
 - Tayf'ı güncellemeden önce yapay zekâ uygulamasını kapat; arka planda çalışan Tayf dosyaları kilitler.
@@ -152,6 +152,7 @@ python test_zeka.py
 python test_sistem.py
 python test_yapay.py
 python test_canli.py
+python test_onizle.py
 python test_katman.py
 ```
 
@@ -169,7 +170,7 @@ python exe_yap.py
 | Dosya | İşi |
 |---|---|
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
-| `uygulama.py`, `parcalar.py`, `pencereler.py` | Ana pencere ve parçaları |
+| `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
 | `katman.py`, `efekt.py` | Katman Stüdyosu; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Çizim bölümü, aynı altyapıyı kullanır |
 | `duzen.py` | Çizim ve Sayfa'nın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |

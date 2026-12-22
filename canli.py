@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 from PyQt5.QtCore import QObject
 from PyQt5.QtNetwork import QLocalServer, QLocalSocket
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication, QMenu
 
 import islem
 import yapay
@@ -21,6 +21,7 @@ import zeka
 from egitim import Egitim
 from yapay import Hata
 
+BOLUMLER = {"studyo": "Katman Stüdyosu", "cizim": "Çizim", "sayfa": "Sayfa"}  # Pencere'deki adı: görünen adı
 EN_BUYUK = 5_000_000  # bir isteğin bayt sınırı
 
 
@@ -37,7 +38,7 @@ class Canli(QObject):
     def __init__(self, pencere, veri):
         super().__init__(pencere)
         self.p, self.kanal, self.bolum = pencere, yapay.kanal(veri), "fotograf"  # bolum: en son kullanılan
-        self.adimlar = {"fotograf": [], "sayfa": []}  # yapay zekânın geçmişte bıraktığı adımlar
+        self.adimlar = {b: [] for b in ("fotograf", *BOLUMLER)}  # yapay zekânın geçmişte bıraktığı adımlar
         self.sunucu = QLocalServer(self)
         self.sunucu.setSocketOptions(QLocalServer.UserAccessOption)
         self.sunucu.newConnection.connect(self._baglandi)
@@ -64,8 +65,12 @@ class Canli(QObject):
         self.acik.close()
 
     def _odak(self, _, yeni):
-        if yeni and yeni.window() in (self.p, self.p.sayfa):
-            self.bolum = "fotograf" if yeni.window() is self.p else "sayfa"
+        for b, p in self._pencereler():
+            if yeni and yeni.window() is p:
+                self.bolum = b
+
+    def _pencereler(self):
+        return [("fotograf", self.p), *((b, p) for b in BOLUMLER if (p := getattr(self.p, b)))]
 
     def _baglandi(self):
         s = self.sunucu.nextPendingConnection()
@@ -96,18 +101,20 @@ class Canli(QObject):
     def _bos_mu(self):
         """Kullanıcının işinin ortasına girilmez."""
         w = QApplication.activeModalWidget() or QApplication.activePopupWidget()
-        if w or any(e.isVisible() for p in (self.p, self.p.sayfa) if p for e in p.findChildren(Egitim)):
-            raise Hata("Tayf'ta bir menü, soru ya da eğitim açık. Kullanıcıdan kapatmasını iste.")
+        if w or any(e.isVisible() for _, p in self._pencereler() for e in p.findChildren(Egitim)):
+            ad = w and (w.title() if isinstance(w, QMenu) else w.windowTitle()).replace("&", "")
+            raise Hata(f"Tayf'ta bir menü, soru ya da eğitim açık{f' ({ad})' if ad else ''}. Kullanıcıdan kapatmasını iste.")
         if QApplication.mouseButtons():
             raise Hata("Kullanıcı şu an fareyle çalışıyor. Birazdan yeniden dene.")
 
     # --- ortak ---
 
-    def _sayfa(self):
-        p = self.p.sayfa
+    def _tuval(self, bolum):
+        p = getattr(self.p, bolum)
         if not p or not p.s.w:
-            raise Hata("Sayfa bölümünde açık belge yok. Kullanıcıdan Tayf'ta Sayfa bölümünü açmasını iste.")
-        if p.yer < 0:
+            raise Hata("Katman Stüdyosu boş. Kullanıcıdan Fotoğraf bölümünde Ctrl+L ile fotoğrafı göndermesini ya da stüdyoda yeni tuval açmasını iste." if bolum == "studyo"
+                       else f"{BOLUMLER[bolum]} bölümünde açık belge yok. Kullanıcıdan Tayf'ta {BOLUMLER[bolum]} bölümünü açmasını iste.")
+        if bolum == "sayfa" and p.yer < 0:
             raise Hata("Kullanıcı ana sayfayı düzenliyor. Sıradan bir sayfaya geçmesini iste.")
         return p
 
@@ -149,18 +156,38 @@ class Canli(QObject):
             metin += f"\n{maske}. maskenin yeri kırmızı."
         return yapay.yanit(metin, *once, yapay.izgarali(k, bolge) if izgara else k)
 
-    def _sayfa_yaniti(self, p, bolge=None):
+    def _belge(self, bolum):
+        """Bölümün başlığı, belgesi ve açık sayfası: yapay.belge_yaniti'nin girdisi."""
+        p, ad = self._tuval(bolum), f"Açık {BOLUMLER[bolum]} belgesi"
+        if bolum != "sayfa":
+            return ad, {"bilgi": {"w": p.s.w, "h": p.s.h}, "ana": [], "sayfalar": [p.s.katmanlar], "bolum": bolum}, 1
         b, no = p._belge(), p.yer + 1
         b["sayfalar"] = [*b["sayfalar"][:p.yer], p.s.katmanlar, *b["sayfalar"][no:]]  # daha adım olmamış değişiklik de görünsün
-        y = yapay.belge_yaniti("Açık Sayfa belgesi", b, no, bolge)
-        y[0]["text"] += f"\nsurum: {ozet(y[0]['text'])}"
+        return ad, b, no
+
+    def _tuval_surumu(self, bolum):
+        return ozet(yapay.belge_listesi(*self._belge(bolum)))
+
+    def _tuval_yaniti(self, bolum, bolge=None):
+        y = yapay.belge_yaniti(*self._belge(bolum), bolge)
+        y[0]["text"] += f"\nsurum: {self._tuval_surumu(bolum)}"
         return y
+
+    def _surumun_bolumu(self, surum):
+        for b in BOLUMLER:
+            try:
+                if self._tuval_surumu(b) == surum:
+                    return b
+            except Hata:
+                pass  # bu bölüm kapalı
+        raise Hata("Tuval son bakışından beri değişmiş ya da kapanmış, öğe numaraları kaymış olabilir. Önce pencere_bak ile bak.")
 
     # --- araçlar ---
 
     def bak(self, bolum=None, bolge=None, izgara=False, maske=None, karsilastir=False):
-        if (bolum or self.bolum) == "sayfa":
-            return self._sayfa_yaniti(self._sayfa(), bolge)
+        bolum = bolum or self.bolum
+        if bolum != "fotograf":
+            return self._tuval_yaniti(bolum, bolge)
         return self._foto_yaniti(self._foto(), bolge, izgara, maske, karsilastir)
 
     def _ayni_foto(self, surum):
@@ -190,28 +217,32 @@ class Canli(QObject):
         return self._foto_yaniti(p)
 
     def degistir(self, surum, islemler):
-        p = self._sayfa()
+        bolum = self._surumun_bolumu(surum)
+        p = self._tuval(bolum)
         s = p.s
         if s.kalem or s.tut:
             raise Hata("Kullanıcı şu an çizim yapıyor. Birazdan yeniden dene.")
-        if surum != self._sayfa_yaniti(p)[0]["text"][-8:]:
-            raise Hata("Sayfa son bakışından beri değişmiş, öğe numaraları kaymış olabilir. Önce pencere_bak ile bak.")
         p._bekleyeni_yaz()
         once, L = p.gecmis[p.sira], [k.kopya() for k in s.katmanlar]
-        yapay.islemleri_uygula(p._belge(), L, islemler, True)
+        yapay.islemleri_uygula(self._belge(bolum)[1], L, islemler, bolum != "studyo")  # stüdyoda kilit yok
+        if len(L) < s.en_az:
+            raise Hata("Son katman silinemez. Hiçbir değişiklik yapılmadı.")
+        if bolum == "studyo":
+            for k in L:
+                k.grup = 0  # stüdyoda grubu çözecek menü yok
         s.katmanlar, s.ek, s.aktif = L, [], min(s.aktif, len(L) - 1) if s.aktif >= 0 else len(L) - 1
-        s.nokta = s.tutulan = s.sekil = s.toplu = s.lastik = None
+        s.nokta = s.tutulan = s.sekil = s.toplu = s.lastik = s.maskede = None
         p.adim()
-        self._yazildi("sayfa", p, once)
-        return self._sayfa_yaniti(p)
+        self._yazildi(bolum, p, once)
+        return self._tuval_yaniti(bolum)
 
     def geri_al(self, bolum):
-        p = self._foto() if bolum == "fotograf" else self._sayfa()
+        p = self._foto() if bolum == "fotograf" else self._tuval(bolum)
         p._durdu() if bolum == "fotograf" else p._bekleyeni_yaz()
         if not any(p.gecmis[p.sira] is a for a in self.adimlar[bolum]):
             raise Hata("Son adım senin değil, kullanıcının; onu yalnız kullanıcı geri alır.")
         p._gecmise_git(-1) if bolum == "fotograf" else p.git(-1)
-        return self._foto_yaniti(p) if bolum == "fotograf" else self._sayfa_yaniti(p)
+        return self._foto_yaniti(p) if bolum == "fotograf" else self._tuval_yaniti(bolum)
 
 
 ISLEVLER = {"pencere_bak": Canli.bak, "pencere_duzenle": Canli.duzenle, "pencere_degistir": Canli.degistir, "pencere_geri_al": Canli.geri_al,

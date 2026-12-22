@@ -18,6 +18,7 @@ import dosya
 import tema
 from duzen import DuzenStudyo, DuzenTuvali
 from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
+from onizle import Onizleme
 from parcalar import Kaydirici
 
 # ad: (birim, en, boy, dpi). Baskı boyları mm'dir, piksel karşılığı dpi'ye göre bulunur.
@@ -758,15 +759,24 @@ class Sayfa(DuzenStudyo):
         n = len(self.sayfalar)
         return [yol] if n == 1 else [yol.with_name(f"{yol.stem}-{i:0{len(str(n))}d}{yol.suffix}") for i in range(1, n + 1)]
 
-    def resimleri_yaz(self, yollar):
+    def sayfa_ciktisi(self, i):
+        """i. sayfanın kesilmiş hâli, beyaz kâğıtta."""
         w, h = self.bilgi["w"], self.bilgi["h"]
+        im = bos(w, h)
+        im.fill(Qt.white)
+        c = QPainter(im)
+        c.drawImage(0, 0, birlestir(sayfa_katmanlari(self.ana, self.sayfalar[i], i + 1), w, h))
+        c.end()
+        return im
+
+    def resimleri_yaz(self, yollar):
         for i, yol in enumerate(yollar):
-            im = bos(w, h)
-            im.fill(Qt.white)
-            c = QPainter(im)
-            c.drawImage(0, 0, birlestir(sayfa_katmanlari(self.ana, self.sayfalar[i], i + 1), w, h))
-            c.end()
-            self.resim_yaz(str(yol), im)
+            self.resim_yaz(str(yol), self.sayfa_ciktisi(i))
+
+    def onizle(self):
+        self._bitir()
+        dpi = self.bilgi["dpi"]
+        Onizleme(self, self.ad, self.sayfa_ciktisi, len(self.sayfalar), max(0, self.yer), None if dpi == 96 else dpi).exec_()  # 96: ekran için
 
     def egitim(self):
         from egitim import sayfa_egitimi

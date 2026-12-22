@@ -33,6 +33,7 @@ import eklenti
 import islem
 import tema
 import zeka
+from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici
 
 BICIM = QImage.Format_ARGB32_Premultiplied
@@ -1969,6 +1970,7 @@ class Studyo(AnaPencere):
             E(m, "Fırçayı büyüt", lambda: self._firca(boy=min(600, self.s.boy * 1.2 + 1)), "+")
             E(m, "Fırçayı küçült", lambda: self._firca(boy=max(2, self.s.boy / 1.2 - 1)), "-")
         m = cubuk.addMenu("&Görünüm")
+        onizle = E(m, "Önizle", self.onizle, "F5")
         sigdir = E(m, "Ekrana sığdır", lambda: self.s.yakinlas(None), "Ctrl+0")
         E(m, "Gerçek boyut (%100)", lambda: self.s.yakinlas(1 / self.devicePixelRatioF()), "Ctrl+1")
         m = cubuk.addMenu("&Yardım")
@@ -1983,7 +1985,7 @@ class Studyo(AnaPencere):
         ek = [(self.e_gonder, "Stüdyoya gönder", "katmanlar"), (self.e_svg, "SVG", "kaydet")] if self.BOLUM == 2 else []
         for x in ((ac, "Aç", "ac"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
                   (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk", *ek,
-                  (sigdir, "Sığdır", "sigdir"), (aktar, "Dışa aktar", "aktar")):
+                  (sigdir, "Sığdır", "sigdir"), (onizle, "Önizle", "goz"), (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -2296,6 +2298,11 @@ class Studyo(AnaPencere):
         self.statusBar().showMessage(f"Kaydedildi: {yol}", 8000)
         return True
 
+    def onizle(self):
+        """Çıktının kendisini tam ekran gösterir."""
+        self._bekleyeni_yaz()
+        Onizleme(self, self.ad, lambda _: birlestir(self.s.katmanlar, self.s.w, self.s.h)).exec_()
+
     def disa_aktar(self):
         ilk = Path(self.kaynak or Path.home() / "resim")
         tur = ["JPEG (*.jpg)", "PNG, saydamlık korunur (*.png)"]
@@ -2390,7 +2397,10 @@ class Studyo(AnaPencere):
                     g = k.maske.scaled(sol.size())
                     c.drawImage(ok + sol.width() + 4, 0, QImage(g.constBits(), g.width(), g.height(), g.bytesPerLine(), QImage.Format_Grayscale8))
                 c.end()
-            i = QListWidgetItem(QIcon(r), k.ad)
+            simge = QIcon(r)
+            if k.im:
+                simge.addPixmap(r, QIcon.Selected)  # seçilince maviye boyanmasın
+            i = QListWidgetItem(simge, k.ad)
             if k.kirp:
                 i.setToolTip("Alttakine kırpılı: yalnız onun dolu yerinde görünür")
                 i.setData(Qt.AccessibleDescriptionRole, "Alttakine kırpılı")

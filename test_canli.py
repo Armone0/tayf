@@ -165,12 +165,14 @@ def main(d):
     assert "izin yok" in arac("pencere_degistir", True, surum=v, islemler=[{"is": "sekle_foto", "oge": 0, "yol": str(d / "a.jpg")}])
     assert len(p.gecmis) == n and len(p.s.katmanlar) == 2, "hatalı istek hiçbir şey değiştirmez"
     m = arac("pencere_degistir", surum=v, islemler=[
-        {"is": "degistir", "oge": 0, "x": 300}, {"is": "degistir", "oge": 1, "renk": "#00ff00"},
+        {"is": "degistir", "oge": 0, "x": 300, "en": 700, "yuk": 200}, {"is": "degistir", "oge": 1, "renk": "#00ff00"},
         {"is": "yazi_ekle", "metin": "Merhaba", "x": 300, "y": 1500, "en": 1600, "yuk": 400, "boy": 250}])
     assert len(p.gecmis) == n + 1 and len(p.sayfalar[0]) == 3 and p.s.katmanlar[1].vektor["dolgu"] == "#00ff00"
     if CIKTI:
         QTest.qWait(300)
         p.grab().save(str(CIKTI / "91_canli_sayfa.png"))
+    r = canli.yapay.cerceve(p.s.katmanlar[0])
+    assert max(abs(r.x() - 300), abs(r.y() - 199), abs(r.width() - 700), abs(r.height() - 200)) <= 1.5, "şekil iki yönde ayrı esner"
     assert "değişmiş" in arac("pencere_degistir", True, surum=v, islemler=[{"is": "sil", "oge": 0}])
     assert surum(arac("pencere_bak", bolum="sayfa")) == surum(m), "kimse dokunmadıysa sürüm aynı kalır"
     arac("pencere_geri_al", bolum="sayfa")
@@ -182,6 +184,64 @@ def main(d):
     assert "ana sayfa" in arac("pencere_bak", True, bolum="sayfa")
     p.sayfaya_git(0)
     print("tamam sayfa")
+
+    # Katman Stüdyosu ve Çizim: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
+    assert "stüdyosu boş" in arac("pencere_bak", True, bolum="studyo").lower().replace("i̇", "i")
+    for bolum in ("studyo", "cizim"):
+        ad = {"studyo": "Studyo", "cizim": "Cizim"}[bolum]
+        sinif = getattr(uygulama, ad)
+        goster = sinif.show
+        sinif.show = lambda s, g=goster: (s.setAttribute(Qt.WA_DontShowOnScreen), g(s))
+        getattr(w, f"_{bolum}_goster")()
+        sinif.show = goster
+        q = getattr(w, bolum)
+        q.belge_ac(1000, 800, [K.Katman("Fotoğraf", 500, 400, K.qimage(np.full((800, 1000, 3), (90, 120, 160), np.uint8)))], "deneme")
+        q.yazi_ekle({"metin": "Benim yazım", "font": "Segoe UI", "boy": 60, "renk": "#ffffff", "kalin": True, "italik": False}, QPointF(500, 100))
+        if bolum == "studyo":
+            q.ayar_ekle("isik")
+        n, m = len(q.gecmis), arac("pencere_bak", bolum=bolum)
+        assert "Benim yazım" in m and (bolum == "cizim" or '"tur": "ayar"' in m), m
+        v, taban_ = surum(m), len(q.s.katmanlar)
+        islemler = [{"is": "yazi_ekle", "metin": "Uzunca bir başlık satırı", "x": 100, "y": 300, "en": 400, "yuk": 300, "boy": 80, "renk": "#ffcc00", "hiza": "orta"},
+                    {"is": "sekil_ekle", "x": 50, "y": 650, "en": 200, "yuk": 100, "renk": "#ff0000", "gecis": "#0000ff"},
+                    {"is": "yol_ekle", "d": "M 700 500 L 900 500 V 700 H 700 Z M 750 550 L 750 650 L 850 650 L 850 550 Z", "dolgu": "#00ff00", "katman_adi": "Halka", "opaklik": 100},
+                    {"is": "yol_ekle", "d": "M600,300 C650,200 750,200 800,300 Q 850 400 900,300", "cizgi": "#ffffff", "kalinlik": 8}]
+        if bolum == "studyo":
+            islemler += [{"is": "degistir", "oge": 1, "efekt": {"golge": {"guc": 90}}, "karisim": "Ekran (aç)"}, {"is": "degistir", "oge": 2, "ayar": {"parlaklik": -30}},
+                         {"is": "ayar_ekle", "tur": "renk", "ayar": {"doygunluk": -100}, "oge": 0}]
+        arac("pencere_degistir", surum=v, islemler=islemler)
+        L = q.s.katmanlar
+        assert len(q.gecmis) == n + 1 and len(L) == taban_ + len(islemler) - 2 * (bolum == "studyo")
+        y = next(k for k in L if k.yazi and "Uzunca" in k.yazi["metin"])
+        r = canli.yapay.cerceve(y)
+        assert type(y) is K.Katman and "\n" in y.yazi["metin"] and "en" not in y.yazi and r.x() >= 60 and r.right() <= 540 and abs(r.center().x() - 300) < 2 and abs(r.y() - 300) < 2
+        assert "Halka" in [k.ad for k in L]
+        im = K.birlestir(L, 1000, 800)
+        assert im.pixelColor(720, 520).name() == "#00ff00" and im.pixelColor(800, 600).name() != "#00ff00", "içteki kare deliktir"
+        if bolum == "studyo":
+            assert L[1].ayar["doygunluk"] == -100 and L[1].kirp and L[2].stil["golge"]["guc"] == 90 and L[2].karisim == "Ekran (aç)" and L[3].ayar["parlaklik"] == -30
+            c = im.pixelColor(20, 20)
+            assert max(c.red(), c.green(), c.blue()) - min(c.red(), c.green(), c.blue()) <= 2, "alttaki fotoğraf renksiz"
+        geri = K.proje_oku(__import__("io").BytesIO(K.proje_bayt(1000, 800, L)), q.METIN if bolum == "cizim" else K.Katman)[2]
+        assert canli.yapay.cerceve(next(k for k in geri if k.yazi and "Uzunca" in k.yazi["metin"])) == r, "kaydedip açınca yerinde"
+        if CIKTI:
+            QTest.qWait(300)
+            q.grab().save(str(CIKTI / f"92_canli_{bolum}.png"))
+        assert "değişmiş" in arac("pencere_degistir", True, surum=v, islemler=[{"is": "sil", "oge": 0}])
+        v = surum(arac("pencere_bak"))  # en son bu pencere kullanıldı
+        n = len(q.gecmis)
+        yazi = next(i for i, k in enumerate(L) if k is y)
+        for kotu in ([{"is": "sil", "oge": i} for i in range(len(L)) if not L[i].kirp], [{"is": "yol_ekle", "d": "M 0 0 l 5 5", "dolgu": "#ffffff"}],
+                     [{"is": "yol_ekle", "d": "M 0 0 L 5", "dolgu": "#ffffff"}], [{"is": "yol_ekle", "d": "M 0 0 L 5 5"}], [{"is": "degistir", "oge": yazi, "en": 900}],
+                     [{"is": "degistir", "oge": yazi, "hiza": "sol"}], [{"is": "degistir", "oge": 0, "ayar": {"kontrast": 5}}], [{"is": "degistir", "oge": 0, "renk": "#ffffff"}],
+                     [{"is": "ayar_ekle", "tur": "isik", "ayar": {"ton": 5}}], [{"is": "arka_plan_gizle", "oge": yazi}],
+                     *([[{"is": "degistir", "oge": 0, "karisim": "Fark"}]] if bolum == "cizim" else [[{"is": "degistir", "oge": 1, "x": 5}]])):
+            arac("pencere_degistir", True, surum=v, islemler=kotu)
+        assert len(q.gecmis) == n and len(q.s.katmanlar) == len(L)
+        arac("pencere_geri_al", bolum=bolum)
+        assert len(q.s.katmanlar) == taban_ and "senin değil" in arac("pencere_geri_al", True, bolum=bolum)
+        q.kayitli = q.sira
+        print("tamam", bolum)
 
     w.e_yapay.trigger()
     assert "izin verilmemiş" in arac("pencere_bak", True) and w.yapay_bilgi.isHidden(), "izin kapanınca ulaşılamaz"
