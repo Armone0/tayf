@@ -4,6 +4,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [1.3] - 2026-12-22
+
 ### Eklendi
 
 - Kütüphane: aramayı, yıldızı, klasörü ve makineyi bir adla saklayan **akıllı koleksiyonlar**
@@ -11,6 +13,20 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Kütüphane: **Bilgi** paneli; makine, lens, pozlama, tarih, boyut ve konum, bir de aranabilen başlık ve not
 - Kütüphane: aynı ve benzer fotoğrafları yan yana getirme (hiçbirini silmez)
 - Kütüphane: önizlemeli **toplu adlandırma**; ayarlar fotoğrafla birlikte taşınır, son adlandırma geri alınabilir
+
+## [1.2] - 2026-12-22
+
+### Eklendi
+
+- **Alttakine kırp** (Ctrl+Alt+G): katman yalnız altındakinin dolu yerinde görünür; fotoğrafı yazının ya da şeklin içine koymak, ayar katmanını tek katmana uygulamak için
+- **Hızlı seçim** aracı (Q): nesnenin üstünü kabaca boya, kenarını kendisi bulsun
+- Seçimi yumuşatma, genişletme ve daraltma tek pencerede, canlı önizlemeyle (Shift+F6)
+- Seçim menüsünde **Renk aralığından seç**: tıklanan rengin resimdeki bütün benzerleri
+- İki yeni katman efekti: iç gölge ve renk kaplama
+
+### Değişti
+
+- Efektli yazı ya da şekil resme çevrilince efektleri düzenlenebilir kalır.
 
 ## [1.1] - 2026-12-22
 
@@ -61,6 +77,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[1.3]: https://github.com/Armone0/tayf/releases/tag/v1.3
+[1.2]: https://github.com/Armone0/tayf/releases/tag/v1.2
 [1.1]: https://github.com/Armone0/tayf/releases/tag/v1.1
 [1.0.1]: https://github.com/Armone0/tayf/releases/tag/v1.0.1
 [1.0]: https://github.com/Armone0/tayf/releases/tag/v1.0

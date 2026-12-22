@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import QFileDialog
 
 import dosya
 import tema
-from katman import Katman, Studyo, bos, sekil_katmani, svg
+from katman import Katman, Studyo, bos, sekil_katmani, svg, taban
 
 
 class Cizim(Studyo):
@@ -42,7 +42,12 @@ class Cizim(Studyo):
     def gonder(self):
         self._bekleyeni_yaz()
         self.s.kalem_birak()
-        k = [k.kopya() for k in self.s.katmanlar if k.gorunur and not k.im]
+        k, hepsi = [], self.s.katmanlar
+        for i, x in enumerate(hepsi):
+            t = taban(hepsi, i) if x.kirp else None
+            if x.gorunur and not x.im and (t is None or hepsi[t].gorunur):
+                k.append(x.kopya())
+                k[-1].kirp = t is not None and not hepsi[t].im  # tabanı gitmeyen, stüdyoda başka katmana kırpılmasın
         if k:
             self.gonderildi.emit(self.s.w, self.s.h, k)
         else:
