@@ -10,6 +10,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Değişti
 
+- **Yeni simge:** dört renge ayrılan ışıktan bir T; her renk bir bölüm.
 - **Maskeler bölümü** (Ayzıt): yapay zekânın bulduğu ve elle çizdiğin maskeler ayrı gruplarda. Liste boşken yer kaplamaz, silme düğmesi listenin altında.
 
 ## [2.1] - 2026-12-22

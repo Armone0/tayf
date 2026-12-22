@@ -4,8 +4,8 @@
 import hashlib
 from pathlib import Path
 
-from PyQt5.QtCore import QByteArray, QRectF, Qt
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QLinearGradient, QPainter, QPixmap
+from PyQt5.QtCore import QByteArray, QPointF, QRectF, Qt
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPainterPath, QPixmap
 from PyQt5.QtSvg import QSvgRenderer
 
 import dosya
@@ -98,25 +98,30 @@ def simge(ad, renk=YAZI, secili=VURGU):
     return s
 
 
+LOGO = (VURGU, "#35a66f", "#9ba3a1", "#2e8c94")   # dört bölüm; yeşil ile gri yan yana
+
+
 def uygulama_simgesi(boy=256):
+    """T harfi: ışık çubuğu gövdede dört renge ayrılır."""
     r = QPixmap(boy, boy)
     r.fill(Qt.transparent)
     c = QPainter(r)
     c.setRenderHint(QPainter.Antialiasing)
-    c.scale(boy / 64, boy / 64)
+    c.scale(boy / 256, boy / 256)
     c.setPen(Qt.NoPen)
-    c.setBrush(QColor("#262626"))
-    c.drawRoundedRect(QRectF(2, 2, 60, 60), 13, 13)
-    for y, x, dolu in ((20, 42, True), (32, 24, True), (44, 34, True)):
-        c.setBrush(QColor("#5a5a5a"))
-        c.drawRoundedRect(QRectF(12, y - 1.5, 40, 3), 1.5, 1.5)
-        g = QLinearGradient(12, 0, 52, 0)
-        g.setColorAt(0, QColor(VURGU_BASILI))
-        g.setColorAt(1, QColor(VURGU_UZERI))
-        c.setBrush(g)
-        c.drawRoundedRect(QRectF(12, y - 1.5, x - 12, 3), 1.5, 1.5)
-        c.setBrush(QColor(YAZI))
-        c.drawRoundedRect(QRectF(x - 2.5, y - 6, 5, 12), 1.8, 1.8)
+    c.setBrush(QColor("#1e1d22"))
+    c.drawRoundedRect(QRectF(0, 0, 256, 256), 58, 58)
+    for i, renk in enumerate(LOGO):
+        ust, alt = 92 + 18 * i, 35.5 + 49 * i
+        y = QPainterPath(QPointF(ust, 70))
+        y.lineTo(ust + 18, 70)
+        y.lineTo(ust + 18, 98)
+        y.cubicTo(ust + 18, 152, alt + 38, 152, alt + 38, 212)
+        y.lineTo(alt, 212)
+        y.cubicTo(alt, 152, ust, 152, ust, 98)
+        c.fillPath(y, QColor(renk))
+    c.setBrush(QColor("#f4f1ea"))
+    c.drawRoundedRect(QRectF(36, 44, 184, 38), 19, 19)
     c.end()
     return r
 
