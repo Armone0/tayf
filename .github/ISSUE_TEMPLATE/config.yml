@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Soru sor, fikir paylaş
+    url: https://github.com/Armone0/tayf/discussions
+    about: Hata ya da net bir öneri değilse burası daha uygun.
