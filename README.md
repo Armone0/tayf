@@ -104,6 +104,7 @@ curl.exe -L -o model/isnet-general-use.onnx https://github.com/danielgatis/rembg
 python test_islem.py
 python test_coklu.py
 python test_uygulama.py
+python test_sayfa.py
 python test_katman.py
 ```
 
@@ -124,6 +125,7 @@ python exe_yap.py
 | `uygulama.py`, `parcalar.py`, `pencereler.py` | Ana pencere ve parçaları |
 | `katman.py`, `efekt.py` | Katman Stüdyosu; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Çizim bölümü, aynı altyapıyı kullanır |
+| `sayfa.py` | Sayfa bölümü: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `coklu.py` | Kolaj, HDR ve panorama |
 | `arkaplan.py` | Arka plan silme |

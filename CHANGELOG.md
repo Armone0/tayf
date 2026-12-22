@@ -4,6 +4,16 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- Dördüncü bölüm: **Sayfa**. Birkaç sayfalık belge hazırlama; sayfa ekleme, çoğaltma, silme ve sıralama, hepsi geri alınabilir
+- **Ana sayfa:** oraya konan her şey bütün sayfalarda görünür; `{sayfa}` yazısı her sayfada kendi numarasına döner
+- Metin kutusu: kendisi satır atlar; sola, ortaya, sağa ve iki yana yaslama, satır aralığı, sığmayan metin için uyarı
+- Kenar boşluğu, sütun ve taşma payı kılavuzları; taşınan katman bu çizgilere yapışır
+- A4, A5, kare, 1080 x 1350, 1080 x 1920 ve özel sayfa boyutu, çözünürlük (dpi) seçimi
+- Çok sayfalı PDF (yazı ve şekiller vektör, istenirse taşma payıyla) ve her sayfayı ayrı PNG ya da JPEG kaydetme
+- Sayfa belgesi (`.tsf`) ve çökmeden sonra kurtarma
+
 ## [1.1] - 2026-12-22
 
 ### Eklendi

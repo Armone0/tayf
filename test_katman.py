@@ -22,6 +22,7 @@ import egitim
 import islem
 import katman as K
 from cizim import Cizim
+from sayfa import Sayfa
 import uygulama
 from test_uygulama import bekle, suruk
 
@@ -994,7 +995,7 @@ def test_ortak_proje(d, cek):
 
 
 def test_bolumler(d, cek):
-    """Üç bölüm ayrı: araçlar karışmaz, geçişte iş kaybolmaz, çizim stüdyodaki fotoğrafın üstüne gider."""
+    """Bölümler ayrı: araçlar karışmaz, geçişte iş kaybolmaz, çizim stüdyodaki fotoğrafın üstüne gider."""
     w = uygulama.Pencere()
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.show()
@@ -1002,7 +1003,7 @@ def test_bolumler(d, cek):
     c = w.cizim
     assert c.s.w == 1920 and set(c.e_arac) == set(K.CIZIM_ARACLARI) and c.s.arac == "kalem"
     assert not c.maske_ekle_d.isVisible() and not c.arka_sil_d.isVisible() and not c.boy.isVisible()
-    assert [b.isChecked() for b in c.bolum_dugmeleri] == [False, False, True] and [b.text() for b in c.bolum_dugmeleri][2] == "Çizim"
+    assert [b.isChecked() for b in c.bolum_dugmeleri] == [False, False, True, False] and [b.text() for b in c.bolum_dugmeleri][2] == "Çizim"
     c.gonder()  # boş sayfada gönderecek bir şey yok
     assert w.studyo is None
     c.s.renk = QColor("#0000ff")
@@ -1051,7 +1052,7 @@ def test_bolumler(d, cek):
 
 def test_dar_pencere(cek):
     """Dışa aktar düğmesi dar pencerede de görünür, pencere genişleyince yazılar geri gelir."""
-    for ad, w in (("ana", uygulama.Pencere()), ("studyo", K.Studyo()), ("cizim", Cizim())):
+    for ad, w in (("ana", uygulama.Pencere()), ("studyo", K.Studyo()), ("cizim", Cizim()), ("sayfa", Sayfa())):
         w.setAttribute(Qt.WA_DontShowOnScreen)
         w.setWindowState(Qt.WindowNoState)
         w.show()

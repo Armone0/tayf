@@ -25,6 +25,7 @@ import dosya
 import islem
 import tema
 from cizim import Cizim
+from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
 from kutuphane import Kutuphane
@@ -84,7 +85,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
-        self.cizim = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._studyoda_ac)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
@@ -133,6 +134,7 @@ class Pencere(AnaPencere):
         self.e_studyo = E(m, "Fotoğrafı Katman Stüdyosu'na gönder", self.studyoya_gonder, "Ctrl+L")
         E(m, "Boş Katman Stüdyosu aç", lambda: self._studyo_goster(), foto=False)
         E(m, "Çizim bölümünü aç", lambda: self.bolume_git(2), foto=False)
+        E(m, "Sayfa bölümünü aç", lambda: self.bolume_git(3), foto=False)
         m.addSeparator()
         aktar = self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
@@ -1515,8 +1517,8 @@ class Pencere(AnaPencere):
             self.studyo_gelis = self.yol, self._ayarlar()
 
     def bolume_git(self, i):
-        """Üç penceredeki bölüm düğmeleri buraya gelir."""
-        (self._one_gel, self.studyoya_gec, self._cizim_goster)[i]()
+        """Dört penceredeki bölüm düğmeleri buraya gelir."""
+        (self._one_gel, self.studyoya_gec, self._cizim_goster, self._sayfa_goster)[i]()
 
     def kurtarma_baslat(self):
         """Çökmeye karşı ara kaydı açar; geçen seferden kalan varsa sorup geri getirir."""
@@ -1527,7 +1529,8 @@ class Pencere(AnaPencere):
         if not self.kilit.tryLock(0):
             return  # Tayf zaten açık: onun ara kaydına dokunma
         Studyo.kurtarma, Cizim.kurtarma = d / "studyo.fdk", d / "cizim.fdk"
-        kalan = [s for s in (Studyo, Cizim) if s.kurtarma.exists()]
+        Sayfa.kurtarma = d / "sayfa.tsf"
+        kalan = [s for s in (Studyo, Cizim, Sayfa) if s.kurtarma.exists()]
         if not kalan:
             return
         if QMessageBox.question(self, "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
@@ -1540,9 +1543,12 @@ class Pencere(AnaPencere):
                 if s is Studyo:
                     self._studyo_goster()
                     self.studyo.kurtar()
-                else:
+                elif s is Cizim:
                     self._cizim_goster(False)
                     self.cizim.kurtar()
+                else:
+                    self._sayfa_goster(False)
+                    self.sayfa.kurtar()
             except (OSError, ValueError) as e:
                 QMessageBox.warning(self, "Kurtarılamadı", str(e))
 
@@ -1557,6 +1563,17 @@ class Pencere(AnaPencere):
         self.cizim.activateWindow()
         if bos_sayfa and not self.cizim.s.w:
             self.cizim.bos_sayfa()
+
+    def _sayfa_goster(self, bos_belge=True):
+        if not self.sayfa:
+            self.sayfa = Sayfa()
+            self.sayfa.setWindowState(Qt.WindowMaximized)
+            self.sayfa.bolume_git.connect(self.bolume_git)
+        self.sayfa.show()
+        self.sayfa.raise_()
+        self.sayfa.activateWindow()
+        if bos_belge and not self.sayfa.s.w:
+            self.sayfa.bos_belge()
 
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
@@ -1672,7 +1689,7 @@ class Pencere(AnaPencere):
                 e.ignore()
                 return
             self._aktarmayi_durdur()
-        for p in (self.studyo, self.cizim):
+        for p in (self.studyo, self.cizim, self.sayfa):
             if p and not p.close():
                 e.ignore()
                 return
@@ -1686,7 +1703,7 @@ class Pencere(AnaPencere):
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.coklu_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
-        for p in (self.studyo, self.cizim):
+        for p in (self.studyo, self.cizim, self.sayfa):
             if p and p.kurtar_isci:
                 p.kurtar_isci.kapat()
         if self.kutuphane:
