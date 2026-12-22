@@ -348,6 +348,10 @@ def yenilik_fotograf(p):
         ("Yalnız gökyüzünü değiştir", "Maskenin <b>Pozlama</b> ayarını sola çek: gökyüzü koyulaşır, tepeler aynı kalır.",
          lambda: [p.maske_kaydirici["pozlama"], t], goster(p.maske_kaydirici["pozlama"]),
          lambda: any(m["ayar"]["pozlama"] for m in p.p["maskeler"])),
+        ("Nesneye tıkla", "Yalnız bir nesneyi değiştirmek için <b>Nesneye tıkla</b> düğmesine bas, sonra fotoğrafta o nesneye tıkla. "
+         "Eksik yere yine tıkla, fazlasını <b>Alt</b> + tıkla ile çıkar.", lambda: [p.maske_dugme["Nesneye tıkla"], t],
+         lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_dugme["Nesneye tıkla"]))),
+         lambda: any("noktalar" in m for m in p.p["maskeler"])),
         ("Renk tekerlekleri", "Soldaki teker <b>gölgelerin</b> rengidir. Noktayı maviye doğru sürükle; ortadaki orta tonlar, sağdaki "
          "parlak yerler. Çift tıklama sıfırlar.", lambda: [p.tekerler["golge"], t], ac(p.renk_bolum, p.tekerler["golge"]),
          lambda: any(p.p[f"rb_{b}_d"] for b in p.tekerler)),

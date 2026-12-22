@@ -1140,8 +1140,9 @@ def test_yenilik(d, cek):
             cek(p, f"4{on}_{i}")
             e.ileri.click()
     gez(w, {1: lambda: w.maske_bul("Gökyüzü"), 2: lambda: w.maske_kaydirici["pozlama"]._yeni(-1),
-            3: lambda: QTest.mouseClick(w.tekerler["golge"], Qt.LeftButton, pos=QPoint(50, 60)),
-            5: lambda: w.kaydiricilar["bozulma"]._yeni(20)}, 1)
+            3: lambda: (w.nesne_sec(), w._nesne_tikla((0.5, 0.45), True)),
+            4: lambda: QTest.mouseClick(w.tekerler["golge"], Qt.LeftButton, pos=QPoint(50, 60)),
+            6: lambda: w.kaydiricilar["bozulma"]._yeni(20)}, 1)
     bekle(lambda: w.studyo and getattr(w.studyo, "acik_egitim", None))
     st = w.studyo
 

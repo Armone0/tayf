@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+## [2.2] - 2026-12-22
+
+Tıkladığın nesneyi seçen maske, toparlanmış bir Maskeler bölümü ve yeni bir simge.
+
 ### Eklendi
 
 - **Nesneye tıkla** (Ayzıt, Maskeler): fotoğrafta tıkladığın nesneyi yapay zekâ seçer. Eksik yere yine tıklarsın, fazlasını Alt + tıkla ile çıkarırsın. İnternetsiz çalışır.
@@ -202,6 +206,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.2]: https://github.com/Armone0/tayf/releases/tag/v2.2
 [2.1]: https://github.com/Armone0/tayf/releases/tag/v2.1
 [2.0]: https://github.com/Armone0/tayf/releases/tag/v2.0
 [1.9]: https://github.com/Armone0/tayf/releases/tag/v1.9
