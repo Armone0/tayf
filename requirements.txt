@@ -1,4 +1,5 @@
-PyQt5
+# 5.15.12 ile GitHub testleri açılışta takılıyor ya da kapanıyor; yükseltirsen test_uygulama.py orada da geçmeli
+PyQt5==5.15.11
 numpy>=2
 opencv-python
 pillow
