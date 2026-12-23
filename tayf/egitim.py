@@ -421,7 +421,8 @@ def yenilik_studyo(p, ana=None):
         ("Ayarını ver", "Kaydırıcıları oynat. İstediğin an yeniden değiştirir, gizler ya da silersin. <b>Maske ekle</b> ile "
          "yalnız bir yerde gösterebilirsin.", lambda: [p.ayar_panel, s], None, oynadi),
         ("Katman efektleri", "<b>Yazı</b> aracıyla (T) bir yazı ekle, sonra <b>Efektler</b>'e basıp gölge, dış çizgi ya da parıltı ver.",
-         lambda: [p.efekt_d, s], None, lambda: any(k.stil for k in s.katmanlar)),
+         lambda: [p.arac_dugmesi("yazi") if p.efekt_d.isHidden() else p.efekt_d, s],  # ayar katmanında Efektler gizli
+         None, lambda: any(k.stil for k in s.katmanlar)),
         ("Alttakine kırp", "Listeden <b>Ton ve doygunluk</b> katmanını seç, <b>Ctrl+Alt+G</b>'ye bas: artık yalnız altındaki katmanı "
          "etkiler. Bir fotoğrafı yazının üstüne koyup kırparsan da yalnız harflerin içinde görünür.",
          lambda: [p.liste, s], None, lambda: any(k.kirp for k in s.katmanlar)),
