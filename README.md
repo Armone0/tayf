@@ -31,7 +31,7 @@ Tayf'ın dört bölümü adını Türk mitolojisinden alır:
 <img src="docs/ekran/duzenle.jpg" alt="Düzenleme ekranı: roket fotoğrafının öncesi ve sonrası yan yana" width="100%">
 
 - **Işık ve renk:** pozlama, kontrast, gölgeler, ton eğrisi, renk karışımı, renklendirme, sis giderme, gren azaltma
-- **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur
+- **Bölgesel ayar:** fırça, doğrusal, dairesel, renge ve parlaklığa göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur; maskeler birbirine eklenir, birbirinden çıkarılır
 - **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik, perspektif, fıçı ve renk saçılması düzeltme
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma

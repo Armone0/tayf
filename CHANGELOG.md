@@ -6,6 +6,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Maskeleri birleştirme** (Ayzıt): bir maskeye başka bir yeri ekler, ondan çıkarır ya da yalnız ortak yerlerini bırakırsın. Gökyüzünü seçip ağacı fırçayla çıkarmak gibi.
+- **Parlaklık maskesi** (Ayzıt): yalnız parlak, orta ya da karanlık yerleri seçer; fotoğrafta tıkladığın yerin ışığını da alır.
+- **Maskede daha çok ayar** (Ayzıt): beyazlar, siyahlar, renk tonu, canlılık, doku, sis giderme, keskinlik ve gren azaltma. Maskenin gücünü tek çubukla kısar, maskeyi gizler, çoğaltır, adını değiştirir, tersini ayrı maske yaparsın.
+- **Detay** (Ayzıt): keskinliğin genişliği ve yalnız kenarlara uygulanması, renk greni azaltma, vinyet genişliği, gren boyutu.
+- **Renklendirme** (Ayzıt): bütün fotoğraf için dördüncü teker, her bölgenin parlaklığı ve gölge ile parlak arasındaki denge.
 - **WebP olarak dışa aktarma** (Ayzıt): kalite, en büyük dosya boyutu ve çekim bilgisi JPEG'deki gibi seçilir.
 - **Kolaj** (Ayzıt): 16:9 yatay sayfa boyu. Pencere son kaydettiğin kolajın sayfa boyunu, boşluğunu ve rengini hatırlar.
 

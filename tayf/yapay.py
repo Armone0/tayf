@@ -208,21 +208,24 @@ BENDEN = "YZ "  # yapay zekânın maskeleri bu adla başlar: kullanıcınınkine
 
 
 def maske_adi(m):
-    return m.get("ad") or {"firca": "Fırça", "dogrusal": "Doğrusal", "dairesel": "Dairesel", "renk": "Renk"}.get(m["tur"], "Resim")
+    return m.get("ad") or {"firca": "Fırça", "dogrusal": "Doğrusal", "dairesel": "Dairesel", "renk": "Renk", "parlaklik": "Parlaklık"}.get(m["tur"], "Resim")
 
 
 def maske_alani(im, p, m):
-    """Maskenin görünen karedeki 0..1 yeri."""
+    """Maskenin parçalarıyla birlikte görünen karedeki 0..1 yeri."""
     h, w = im.shape[:2]
     M, boyut = islem.donusum(w, h, p)
-    k = islem.isle(im, {**islem.varsayilan(), **{a: p[a] for a in ("kirp", "lekeler", *(o[0] for o in islem.OBJEKTIF))}}) if m["tur"] == "renk" else None
-    return islem.maske_ciz(m, M, boyut, (w, h), k)
+    grup = islem.maske_grubu(p["maskeler"], m)
+    k = islem.isle(im, {**islem.varsayilan(), **{a: p[a] for a in ("kirp", "lekeler", *(o[0] for o in islem.OBJEKTIF))}}) if any(x["tur"] in islem.GORUNTULU for x in grup) else None
+    return islem.grup_ciz(grup, M, boyut, (w, h), k)
 
 
 def maske_listesi(im, p):
     """Her maskenin yeri ve ayarı: yapay zekâ neyin seçildiğini bilsin."""
     satir, im = [], islem.kucult(im, 400)
     for no, m in enumerate(p["maskeler"], 1):
+        if m["birles"]:  # parça: asıl maskesinin yerine katıldı
+            continue
         a = maske_alani(im, p, m)
         h, w = a.shape
         y, x = np.nonzero(a > 0.5)
@@ -230,7 +233,8 @@ def maske_listesi(im, p):
         satir.append("\nMaske " + json.dumps({
             "no": no, "ad": ad.removeprefix(BENDEN), "kimin": "senin" if ad.startswith(BENDEN) else "kullanıcının", "kapladigi_yuzde": round(float(a.mean()) * 100, 1),
             "kutu": [round(v, 2) for v in (x.min() / w, y.min() / h, (x.max() + 1) / w, (y.max() + 1) / h)] if len(x) else None,
-            "ayar": {k: v for k, v in m["ayar"].items() if v}}, ensure_ascii=False))
+            "ayar": {k: v for k, v in m["ayar"].items() if v},
+            **({"gizli": True} if m["gizli"] else {}), **({"guc_yuzde": round(m["guc"] * 100)} if m["guc"] < 1 else {})}, ensure_ascii=False))
     return "".join(satir)
 
 
@@ -269,7 +273,7 @@ def _maskele(p, eski, im, maskeler, sil):
     for ad in sil:
         if not any(x.get("ad") == BENDEN + ad for x in p["maskeler"]):
             raise Hata(f"Senin {ad} adlı bir masken yok. Kullanıcının maskesini yalnız kullanıcı siler.")
-        p["maskeler"] = [x for x in p["maskeler"] if x.get("ad") != BENDEN + ad]
+        p["maskeler"] = [x for g in islem.maske_gruplari(p["maskeler"]) if g[0].get("ad") != BENDEN + ad for x in g]
     bulunan = {}
     for m, ad in zip(maskeler, adlar):
         yer, onceki = m.get("yer"), next((x for x in p["maskeler"] if x.get("ad") == BENDEN + ad), None)
@@ -294,7 +298,8 @@ def _maskele(p, eski, im, maskeler, sil):
             y = islem.resim_maskesi("", bulunan[ne])
         y["ayar"].update(m["ayar"])
         y.update(ad=BENDEN + ad, ters=(yer == "arka_plan") != m.get("ters", False))
-        p["maskeler"] = [x for x in p["maskeler"] if x is not onceki] + [y]
+        parcalar = islem.maske_grubu(p["maskeler"], onceki)[1:] if onceki else []  # kullanıcının eklediği parçalar kalır
+        p["maskeler"] = [x for g in islem.maske_gruplari(p["maskeler"]) if g[0] is not onceki for x in g] + [y, *parcalar]
 
 
 def _ayarla(im, ayar, otomatik, kirp, maskeler, eski=None, hazir=None, maske_sil=()):
@@ -895,7 +900,7 @@ for ad, (_, s) in ISLEMLER.items():
     s["required"] = ["is", *s["required"]]
 
 OTOMATIK = dogru("Işığı kendisi ayarlasın; ayar içindekiler bunun yerine geçer")
-AYARLAR = {**ayarlar(AYAR), "description": "0 değişiklik yok demek. gren_azalt 50'yi geçince ince ayrıntıyı da siler. parlak, bembeyaz patlamış yere ayrıntı getirmez. Karanlık fotoğrafta golge tek başına az gelir, pozlama ile birlikte kullan. rb_*_t rengin açısı (0 kırmızı, 60 sarı, 120 yeşil, 180 camgöbeği, 240 mavi, 300 macenta), rb_*_d o rengin miktarı. " f"hsl_t renk tonu, hsl_d doygunluk, hsl_p parlaklık; sondaki sayı renk: {RENK_ADLARI}"}
+AYARLAR = {**ayarlar(AYAR), "description": "0 değişiklik yok demek. gren_azalt 50'yi geçince ince ayrıntıyı da siler. parlak, bembeyaz patlamış yere ayrıntı getirmez. Karanlık fotoğrafta golge tek başına az gelir, pozlama ile birlikte kullan. rb_*_t rengin açısı (0 kırmızı, 60 sarı, 120 yeşil, 180 camgöbeği, 240 mavi, 300 macenta), rb_*_d o rengin miktarı, rb_*_p o bölgenin parlaklığı. kes_* yalnız keskinlik, vinyet_gen vinyet, gren_boy gren ile işe yarar. " f"hsl_t renk tonu, hsl_d doygunluk, hsl_p parlaklık; sondaki sayı renk: {RENK_ADLARI}"}
 TEMIZLE = dogru("Çok grenli (gece, yüksek ISO) fotoğrafta büyütmeden önce greni temizle. Küçük yazıyı ve ince dokuyu bozabilir; az grenlide kullanma")
 KATLAR = {"type": "integer", "enum": [1, 2, 4], "description": "1: boyu değişmez, greni temizler ve kenarları netleştirir"}
 KIRP = nesne(sifirla=dogru("Önce var olan kırpmayı ve döndürmeyi kaldır"), kutu={**KUTU4, "description": "Görünen karenin (dönüş ve aynalamadan sonraki) kalacak kısmı: [sol, üst, sağ, alt], 0 ile 1 arası oran"},

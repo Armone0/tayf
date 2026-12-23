@@ -217,12 +217,116 @@ def test_renk_maskesi():
     assert I.temizle(p)["maskeler"][0]["renk"] is None
 
 
+def test_parlaklik_maskesi():
+    rampa = np.repeat(np.arange(256, dtype=np.uint8)[None, :, None], 3, 2).repeat(40, 0)
+    m = {**I.yeni_maske("parlaklik"), "alt": 0.4, "ust": 0.6, "yumusak": 0.2}
+    M, b = I.donusum(256, 40, I.varsayilan())
+    s = I.maske_ciz(m, M, b, (256, 40), rampa.astype(np.float32) / 255)[20]
+    assert s[102:153].min() > 0.98 and s[:70].max() == 0 and s[185:].max() == 0 and 0.1 < s[90] < 0.9
+    assert I.temizle({"maskeler": [{**m, "alt": 0.9, "ust": 0.2}]})["maskeler"][0]["ust"] == 0.9
+
+
+def test_maske_birlestirme():
+    def daire(x, birles="", **k):
+        return {**I.yeni_maske("dairesel", (x, 0.3)), "rx": 0.2, "ry": 0.2, "yumusak": 0.3, "birles": birles, **k}
+    M, b = I.donusum(1200, 800, I.varsayilan())
+
+    def ciz(*g):
+        return I.grup_ciz(list(g), M, b, (1200, 800))
+    a, c = ciz(daire(0.3)), ciz(daire(0.5))
+    sol, orta, sag = (360, 200), (360, 480), (360, 760)  # yalnız a, ortak yer, yalnız c
+    for birles, beklenen in (("ekle", (1, 1, 1)), ("cikar", (1, 0, 0)), ("kesis", (0, 1, 0))):
+        g = [daire(0.3), daire(0.5, birles)]
+        s = ciz(*g)
+        assert np.allclose([s[q] for q in (sol, orta, sag)], beklenen, atol=0.02), birles
+        assert np.abs(ciz(*I.grup_tersi(g)) - (1 - s)).max() < 1e-5, "tersi tam tersi olur: " + birles
+        assert np.array_equal(ciz(g[0], {**g[1], "gizli": True}), a), "gizli parça hesaba girmez"
+    ucu = [daire(0.3), daire(0.5, "cikar"), daire(0.4, "kesis"), daire(0.7, "ekle")]
+    assert np.abs(ciz(*I.grup_tersi(ucu)) - (1 - ciz(*ucu))).max() < 1e-5
+    for bos in (I.yeni_maske("firca"), I.yeni_maske("renk")):
+        assert np.array_equal(ciz(daire(0.3), {**bos, "birles": "kesis"}), a), "çizilmemiş parça maskeyi silmez"
+    assert c[sag] == 1
+
+    # parça kendinden önceki maskenindir; ayarı asıl maske verir, gizleme ve güç bütün gruba işler
+    p = I.varsayilan()
+    p["maskeler"] = [daire(0.3), daire(0.5, "cikar")]
+    p["maskeler"][0]["ayar"]["pozlama"] = 1.0
+    p["maskeler"][1]["ayar"]["pozlama"] = -3.0
+    ham, tam = I.isle(IM, {**p, "maskeler": []}), I.isle(IM, p)
+    assert tam[sol].sum() > ham[sol].sum() + 0.1 and np.allclose(tam[orta], ham[orta], atol=1e-3)
+    p["maskeler"][0]["guc"] = 0.5
+    yarim = I.isle(IM, p)
+    assert ham[sol].sum() < yarim[sol].sum() < tam[sol].sum()
+    assert I.temizle(json.loads(json.dumps(p))) == p
+    p["maskeler"][0]["gizli"] = True
+    assert np.array_equal(I.isle(IM, p), ham)
+
+    # eski dosyada bu anahtarlar yoktur; asıl maskesi okunamayan parça başka maskeye yapışmaz
+    eski = {k: v for k, v in daire(0.3).items() if k not in ("birles", "gizli", "guc")}
+    assert I.temizle({"maskeler": [eski]})["maskeler"] == [daire(0.3)]
+    q = I.temizle({"maskeler": [daire(0.1, "ekle"), eski, {"tur": "gelecekten"}, daire(0.5, "cikar"), daire(0.7), daire(0.2, "ekle")]})
+    assert [m["birles"] for m in q["maskeler"]] == ["", "", "ekle"]
+
+
+def test_maske_ayarlari_genelle_ayni():
+    """Bütün fotoğrafı kaplayan maskedeki ayar, genel ayarla aynı sonucu verir."""
+    tam = {**I.yeni_maske("dairesel"), "rx": 5.0, "ry": 5.0, "yumusak": 0.1}
+    im = np.clip(IM + np.random.default_rng(0).normal(0, 6, IM.shape), 0, 255).astype(np.uint8)
+    f = im.astype(np.float32) / 255
+    for k in ("beyaz", "siyah", "ton", "canlilik", "doku", "sis", "keskinlik", "gren_azalt"):
+        for d in (60, -60) if k not in ("keskinlik", "gren_azalt") else (60,):
+            m = {**tam, "ayar": {**tam["ayar"], k: float(d)}}
+            fark = np.abs(I.isle(im, ayarli(maskeler=[m])) - I.isle(im, ayarli(**{k: d}))).max()
+            assert fark < 0.004, (k, d, fark)
+            assert np.abs(I.isle(im, ayarli(**{k: d})) - f).max() > 0.004, k
+    m = {**tam, "ayar": {**tam["ayar"], "keskinlik": -100.0}}
+    assert cv2.Laplacian(I.isle(im, ayarli(maskeler=[m])), cv2.CV_32F).std() < cv2.Laplacian(f, cv2.CV_32F).std(), "eksi keskinlik yumuşatır"
+
+
+def test_detay_ekleri():
+    n = np.random.default_rng(0).normal(0, 4, (400, 600, 3))
+    im = np.full((400, 600, 3), 90, np.uint8)
+    im[:, 300:] = 170
+    gurultulu = np.clip(im + n, 0, 255).astype(np.uint8)
+    f = gurultulu.astype(np.float32) / 255
+
+    def fark(**k):
+        return np.abs(I.isle(gurultulu, ayarli(**k)) - f)
+    duz, kenar = np.s_[50:350, 50:250], np.s_[50:350, 297:303]
+    a, b = fark(keskinlik=80), fark(keskinlik=80, kes_maske=80)
+    assert b[duz].mean() < 0.15 * a[duz].mean() and b[kenar].mean() > 0.8 * a[kenar].mean(), "düz yerdeki gren keskinleşmez"
+    # renk greni: renk lekesi gider, parlaklık ayrıntısı kalır
+    y, y2 = (cv2.cvtColor(v, cv2.COLOR_RGB2YCrCb)[duz] for v in (f, I.isle(gurultulu, ayarli(renk_gren=80))))
+    assert y2[..., 1].std() < 0.4 * y[..., 1].std() and np.abs(y2[..., 0] - y[..., 0]).max() < 0.004
+    # vinyet genişliği içeri uzanır, köşe aynı kalır; gren boyutu taneyi büyütür
+    v = [I.isle(GRI, ayarli(vinyet=-80, vinyet_gen=g))[..., 0] for g in (-80, 0, 80)]
+    assert v[0][150, 60] > v[1][150, 60] > v[2][150, 60] and abs(v[0][0, 0] - v[2][0, 0]) < 0.02
+    komsu = [np.abs(np.diff(I.isle(np.full((1200, 1600, 3), 128, np.uint8), ayarli(gren=60, gren_boy=g))[..., 0])).mean() for g in (0, 100)]
+    assert komsu[1] < 0.7 * komsu[0]
+
+
+def test_renklendirme_ekleri():
+    rampa = np.repeat(np.arange(256, dtype=np.uint8)[None, :, None], 3, 2).repeat(40, 0)
+    f = rampa[20].astype(np.float32) / 255
+    c = I.isle(rampa, ayarli(rb_genel_t=0, rb_genel_d=50))[20]
+    assert (c[40:200, 0] > c[40:200, 2] + 0.05).all()
+    for b in ("golge", "orta", "parlak", "genel"):
+        for d in (-100, 100):
+            c = I.isle(rampa, ayarli(**{f"rb_{b}_p": d}))[20, :, 0]
+            assert (np.diff(c) >= -1e-4).all() and (c.mean() - f.mean()) * d > 0, (b, d)
+    az, cok = (I.isle(rampa, ayarli(rb_parlak_t=0, rb_parlak_d=80, rb_denge=d))[20, 100] for d in (-80, 80))
+    assert np.ptp(cok) > np.ptp(az) + 0.02
+
+
 HEPSI = dict(pozlama=0.4, kontrast=20, golge=40, parlak=-40, netlik=30, doku=20, keskinlik=40, sis=20,
              gren_azalt=20, vinyet=-30, canlilik=20, hsl_t5=30, rb_golge_t=220, rb_golge_d=20)
 
 
 def test_bolge_tam_ile_ayni():
-    p = ayarli(**HEPSI, gren=20)
+    p = ayarli(**HEPSI, gren=20, kes_yari=60, kes_maske=50, renk_gren=60, vinyet_gen=40, gren_boy=50, rb_genel_p=20, rb_denge=30)
+    m = I.yeni_maske("parlaklik")
+    m["ayar"].update({k[0]: 25.0 for k in I.MASKE_AYAR if k[0] != "pozlama"})
+    p["maskeler"] = [m]
     p["kirp"]["aci"] = 5
     roi = (300, 200, 700, 500)
     assert np.abs(I.isle(IM, p, roi) - I.isle(IM, p)[200:500, 300:700]).max() < 0.01
