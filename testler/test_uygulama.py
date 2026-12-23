@@ -651,6 +651,36 @@ def main(cikti):
         w._gez(1)
         bekle(lambda: w.yol.name == "foto 1.png")
         w.e_en_az[0].trigger()
+        # kopyalar ve geçmiş
+        w._durdu()
+        ilk = copy.deepcopy(w.p)
+        for b in (w.kopya_bolum, w.gecmis_bolum):
+            b.baslik.setChecked(True)
+        w.yeni_kopya()
+        w.kaydiricilar["pozlama"].cubuk.setValue(20)
+        w._durdu()
+        assert w.p["kopya"] == 1 and w.p["pozlama"] == 1 and dosya.ayar_oku(w.yol)[0] == w.p
+        assert [w.gecmis_liste.item(i).text() for i in range(2)] == ["Pozlama +1.00", "Yeni kopya: Kopya 1"] and w.gecmis_liste.currentRow() == 0
+        bekle(lambda: w.kopya_liste.count() == 2 and w.kopya_liste.currentRow() == 1)
+        w._kopya_kiyasla(0)
+        assert w._once_ayar(w.p)["pozlama"] == ilk["pozlama"] and t.bolme == 0.5
+        bekle(lambda: t.once)
+        cek("17_kopyalar")
+        w.panel_alan.verticalScrollBar().setValue(9999)
+        cek("17b_kopyalar")
+        w.e_bolme.trigger()
+        assert w.kiyas is None and w._kopya_eki() == "Kopya 1"
+        w.kopya_liste.itemClicked.emit(w.kopya_liste.item(0))
+        assert w.p["kopya"] == 0 and w.p["pozlama"] == ilk["pozlama"] and w.kaydiricilar["pozlama"].deger() == ilk["pozlama"]
+        assert w.gecmis_liste.item(0).text() == "Açılan: Asıl"
+        w._gecmis_ac(len(w.gecmis) - 2)
+        assert w.p["kopya"] == 1 and w.p["pozlama"] == 1 and w.gecmis_liste.currentRow() == 1
+        w._gecmis_ac(len(w.gecmis) - 4)
+        assert w.p == ilk
+        w._durdu()
+        for b in (w.kopya_bolum, w.gecmis_bolum):
+            b.baslik.setChecked(False)
+
         # bayrak ve renk etiketi: birden çok fotoğrafa verilir, süzülür, yıldıza dokunmaz
         oge("foto 0.jpg").setSelected(True)
         w._isaret_ver("bayrak", -1)

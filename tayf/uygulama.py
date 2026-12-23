@@ -104,12 +104,14 @@ class Pencere(AnaPencere):
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
+        self.kopya_isci, self.kiyas = Isci(self, True), None  # kiyas: Yan yana'nın solunda duran kopyanın sırası, None öncesi
+        self.kopya_isci.bitti.connect(self._kopyalar_geldi)
         self.buyuyen, self.buyutme_dur = None, False
         self.buyudu.connect(lambda o: self.bildir(f"Yapay zekâ işliyor: %{o * 100:.0f} · durdurmak için aynı menüye yeniden bas"))
         self.coklu_isci.bitti.connect(self._coklu_bitti)
         self.coklu_isci.hata.connect(self._coklu_hata)
         self.egitim_bekliyor = False
-        for i in (self.ciz_isci, self.parca_isci, self.studyo_isci, self.hazir_isci):
+        for i in (self.ciz_isci, self.parca_isci, self.studyo_isci, self.hazir_isci, self.kopya_isci):
             i.hata.connect(lambda _, h: self.statusBar().showMessage("Görüntü işlenemedi: " + h, 10000))
 
         self.canli = Canli(self, VERI)
@@ -180,6 +182,9 @@ class Pencere(AnaPencere):
         self.e_yapistir = E(m, "Ayarları yapıştır", self.yapistir, "Ctrl+Shift+V")
         self.e_onceki = E(m, "Önceki fotoğrafın ayarlarını uygula", self.oncekini_uygula, "Ctrl+Alt+V")
         self.e_toplu_geri = E(m, "Toplu yapıştırmayı geri al", self._toplu_geri_al)
+        m.addSeparator()
+        E(m, "Fotoğrafın yeni kopyası", self.yeni_kopya, "Ctrl+Shift+N")
+        E(m, "Geçmişi göster", lambda: self._bolume_kaydir(self.gecmis_bolum))
         m.addSeparator()
         E(m, "Tüm ayarları sıfırla", self.sifirla, "Ctrl+Shift+R")
 
@@ -753,6 +758,42 @@ class Pencere(AnaPencere):
         d.addLayout(s)
         d.addSpacing(4)
         self._ayar_ekle(d, islem.LUT)
+
+        # --- kopyalar ---
+        d = self.kopya_bolum = self._bolum("Kopyalar", lambda p: bool(p["kopyalar"]), False)
+        self.kopya_ipucu = QLabel("Aynı fotoğrafın ikinci bir düzenlemesi.\nFotoğraf dosyası çoğalmaz.", objectName="ipucu")
+        self.kopya_liste = ResimIzgarasi()
+        self.kopya_liste.setStyleSheet("QListWidget { font-size: 11px } QListWidget::item { padding: 2px 0 }")
+        self.kopya_liste.itemClicked.connect(lambda i: self._kopyaya_gec(self.kopya_liste.row(i)))
+        self.kopya_liste.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.kopya_liste.customContextMenuRequested.connect(self._kopya_sag_tik)
+        b, self.kopya_duzen = QPushButton("Yeni kopya"), QPushButton("Düzenle")
+        b.setToolTip("Fotoğrafın şu anki hâlini kopyalar, kopyayı açar (Ctrl+Shift+N)")
+        b.clicked.connect(self.yeni_kopya)
+        km = QMenu(self)
+        km.aboutToShow.connect(lambda: self._kopya_duzen_doldur(km, self.p["kopya"]))
+        self.kopya_duzen.setMenu(km)
+        d.addWidget(self.kopya_ipucu)
+        d.addWidget(self.kopya_liste)
+        self.kopya_liste.hide()
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        s.addWidget(b)
+        s.addWidget(self.kopya_duzen)
+        d.addSpacing(6)
+        d.addLayout(s)
+        d.baslik.toggled.connect(lambda _: self._kopyalari_ciz())
+
+        # --- geçmiş ---
+        d = self.gecmis_bolum = self._bolum("Geçmiş", lambda p: False, False)
+        self.gecmis_liste = QListWidget(objectName="maskeler")
+        self.gecmis_liste.setFixedHeight(190)
+        self.gecmis_liste.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        self.gecmis_liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # liste kendi olayının içinde boşaltılmaz
+        self.gecmis_liste.itemClicked.connect(lambda i: QTimer.singleShot(0, lambda n=i.data(Qt.UserRole): self._gecmis_ac(n)))
+        d.addWidget(self.gecmis_liste)
+        d.baslik.toggled.connect(lambda _: self._gecmis_goster())
         self.panel.addStretch(1)
 
         alan = QScrollArea(widgetResizable=True)
@@ -919,7 +960,7 @@ class Pencere(AnaPencere):
         self.cekim.setVisible(bool(self.cekim.text()))
         self.statusBar().showMessage(uyari, 10000) if uyari else self.statusBar().clearMessage()
         self.tuval.kaynak, self.tuval.resim, self.tuval.oran, self.tuval.merkez = (w, h), None, None, [0.5, 0.5]
-        self.tuval.once = self.once_etiket = None
+        self.tuval.once = self.once_etiket = self.kiyas = None
         self.e_once.setChecked(False)
         self.oran.setCurrentIndex(0)
         self.tuval.kirp_oran = None
@@ -989,6 +1030,7 @@ class Pencere(AnaPencere):
         self._kaydet()
         self._eylemleri_ayarla()
         self._ciz("orta")
+        self._kopyalari_ciz()
 
     def _kaydet(self):
         if self.p == self.kayitli:
@@ -1033,11 +1075,13 @@ class Pencere(AnaPencere):
     def _once_ayar(self, p):
         """Karşılaştırma açıksa sol taraftaki görüntünün ayarları."""
         if self.e_bolme.isChecked() and self.tuval.arac != "kirp":
-            return {**islem.varsayilan(), "kirp": p["kirp"]}
+            sol = islem.varsayilan() if self.kiyas is None else islem.kopyalar(self.p)[self.kiyas]["ayar"]
+            return {**islem.varsayilan(), **sol, "kirp": p["kirp"]}
 
     def _ciz(self, boy):
         im, (p, maske), uyar = self.foto[boy], self._cizilecek(), self.e_patlama.isChecked()
-        once, etiket = self._once_ayar(p), (copy.deepcopy(p["kirp"]), boy)
+        once = self._once_ayar(p)
+        etiket = (copy.deepcopy(once or p["kirp"]), boy)
         if self.once_etiket in (etiket, (etiket[0], "orta")):
             once = None  # kaydırıcılar öncesini değiştirmez, yeniden çizme
 
@@ -1112,6 +1156,7 @@ class Pencere(AnaPencere):
         self.leke_kutu.setVisible(bool(self.p["lekeler"]))
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
+        self._gecmis_goster()
         self.e_yapistir.setEnabled(bool(self.foto and self.pano))
         self.e_onceki.setEnabled(bool(self.foto and self.onceki))
         self.e_toplu_geri.setEnabled(bool(self.toplu_geri))
@@ -1127,6 +1172,111 @@ class Pencere(AnaPencere):
         if 0 <= self.sira + yon < len(self.gecmis):
             self.sira += yon
             self._ayarla(copy.deepcopy(self.gecmis[self.sira]))
+
+    def _gecmis_goster(self):
+        """En yeni adım üstte; geri alınmış adımlar soluk. Bölüm kapalıyken çalışmaz."""
+        if not self.gecmis_bolum.baslik.isChecked():
+            return
+        self.gecmis_liste.clear()
+        for n in reversed(range(len(self.gecmis))):
+            i = QListWidgetItem(islem.fark_adi(self.gecmis[n - 1], self.gecmis[n]) if n else "Buradan başladı")
+            i.setData(Qt.UserRole, n)
+            i.setToolTip(i.text())
+            if n > self.sira:
+                i.setForeground(QColor(tema.SIFIR))
+            self.gecmis_liste.addItem(i)
+            if n == self.sira:
+                self.gecmis_liste.setCurrentItem(i)
+
+    def _gecmis_ac(self, n):
+        if n >= len(self.gecmis):
+            return
+        hedef = self.gecmis[n]
+        self._durdu()  # yazılmamış değişiklik yeni adım olur, sıralar kayabilir
+        yer = next((i for i, p in enumerate(self.gecmis) if p is hedef), None)
+        if yer is not None:
+            self._gecmise_git(yer - self.sira)
+
+    # ================= kopyalar =================
+
+    def _bolume_kaydir(self, bolum):
+        bolum.baslik.setChecked(True)
+        QTimer.singleShot(0, lambda: self.panel_alan.verticalScrollBar().setValue(bolum.baslik.y()))
+
+    def yeni_kopya(self):
+        p = islem.yeni_kopya(self.p)
+        if p is None:
+            self.statusBar().showMessage(f"Bir fotoğrafın en çok {islem.KOPYA_COK} kopyası olur. Önce birini sil.", 8000)
+            return
+        self._kopya_yaz(p)
+        self._bolume_kaydir(self.kopya_bolum)
+        self.statusBar().showMessage(f"{p['kopyalar'][-1]['ad']} açıldı. Yaptığın değişiklikler öteki kopyalara dokunmaz.", 8000)
+
+    def _kopya_yaz(self, p):
+        """Kopya listesini değiştiren her iş geçmişte ayrı bir adımdır."""
+        self._durdu()
+        self.kiyas = None
+        self._ayarla(p)
+        self._durdu()
+
+    def _kopyaya_gec(self, i):
+        if i != self.p["kopya"] and i < len(self.p["kopyalar"]):
+            self._kopya_yaz(islem.kopyaya_gec(self.p, i))
+
+    def _kopya_adlandir(self, i):
+        eski = self.p["kopyalar"][i]["ad"]
+        ad, tamam = QInputDialog.getText(self, "Kopyanın adını değiştir", "Ad:", text=eski)
+        ad = ad.strip()[:40]
+        if tamam and ad and ad != eski:
+            self._kopya_yaz({**self.p, "kopyalar": [{**k, "ad": ad} if n == i else k for n, k in enumerate(self.p["kopyalar"])]})
+
+    def _kopya_kiyasla(self, i):
+        self.e_bolme.setChecked(True)
+        self._karsilastir(i)
+        self.statusBar().showMessage(f"Solda {self.p['kopyalar'][i]['ad']}, sağda açık olan kopya. Kapatmak için Yan yana'ya bas.", 10000)
+
+    def _kopya_sag_tik(self, yer):
+        i = self.kopya_liste.itemAt(yer)
+        if i:
+            m = QMenu(self)
+            m.setAttribute(Qt.WA_DeleteOnClose)
+            self._kopya_duzen_doldur(m, self.kopya_liste.row(i))
+            m.popup(self.kopya_liste.viewport().mapToGlobal(yer))
+
+    def _kopya_duzen_doldur(self, m, i):
+        m.clear()
+        if i < len(self.p["kopyalar"]):
+            m.addAction(self.p["kopyalar"][i]["ad"]).setEnabled(False)
+            if i != self.p["kopya"]:
+                m.addAction("Aç", lambda: self._kopyaya_gec(i))
+            m.addAction("Adını değiştir...", lambda: self._kopya_adlandir(i))
+            m.addAction("Sil", lambda: self._kopya_yaz(islem.kopya_sil(self.p, i)))
+            m.addSeparator()
+            for n, k in enumerate(self.p["kopyalar"]):
+                if n != self.p["kopya"] and i in (n, self.p["kopya"]):
+                    m.addAction(f"{k['ad']} ile yan yana karşılaştır", lambda n=n: self._kopya_kiyasla(n))
+
+    def _kopyalari_ciz(self):
+        """Kopyaların küçük resimleri; bölüm kapalıyken çalışmaz."""
+        var = bool(self.foto and self.p["kopyalar"])
+        self.kopya_ipucu.setVisible(not var)
+        self.kopya_liste.setVisible(var)
+        self.kopya_duzen.setEnabled(var)
+        if var and self.kopya_bolum.baslik.isChecked():
+            im, liste = islem.kucult(self.foto["kucuk"], 240), copy.deepcopy(islem.kopyalar(self.p))
+            self.kopya_isci.ekle((self.yol, self.p["kopya"]), lambda: [
+                (k["ad"], qresim(islem.sekiz_bit(islem.isle(im, {**islem.varsayilan(), **k["ayar"]})))) for k in liste])
+
+    def _kopyalar_geldi(self, etiket, sonuc):
+        if etiket != (self.yol, self.p["kopya"]) or len(sonuc) != len(self.p["kopyalar"]):
+            return
+        self.kopya_liste.clear()
+        for ad, resim in sonuc:
+            i = QListWidgetItem(resim_simgesi(resim), ad)
+            i.setToolTip(ad)
+            self.kopya_liste.addItem(i)
+        self.kopya_liste.boyunu_ayarla(len(sonuc))
+        self.kopya_liste.setCurrentRow(self.p["kopya"])
 
     def _teker(self, b, ton, miktar):
         self.p[f"rb_{b}_t"], self.p[f"rb_{b}_d"] = ton, miktar
@@ -1160,7 +1310,8 @@ class Pencere(AnaPencere):
         self.tuval.bolme = None
         self._bastan_ciz()
 
-    def _karsilastir(self):
+    def _karsilastir(self, kiyas=None):
+        self.kiyas = kiyas
         self.e_once.setChecked(False)
         self.tuval.bolme = 0.5 if self.e_bolme.isChecked() else None
         self._bastan_ciz()
@@ -1898,7 +2049,7 @@ class Pencere(AnaPencere):
                 self.ayar.setValue("aktar_klasor", hedef)
                 self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.exif.isChecked(), sus, en_cok)
             return
-        hedef, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(klasor / f"{self.yol.stem}_duzenli{uz}"), f"*{uz}")
+        hedef, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(klasor / f"{self.yol.stem}_{self._kopya_eki()}{uz}"), f"*{uz}")
         if not hedef:
             return
         hedef = Path(hedef)
@@ -1937,6 +2088,11 @@ class Pencere(AnaPencere):
     def _kuyruk_yenile(self):
         if self.kuyruk_pencere:
             self.kuyruk_pencere.yenile()
+
+    def _kopya_eki(self):
+        """Açık kopya asıl değilse dosya adına kopyanın adı girer: ötekinin üstüne yazılmasın."""
+        ad = self.p["kopyalar"][self.p["kopya"]]["ad"] if self.p["kopya"] else "duzenli"
+        return "".join(c if c.isalnum() or c in " -_" else "_" for c in ad)
 
     def _aktar_iptal(self, satir):
         if self.aktar_isci.cikar(satir["hedef"]):
@@ -2406,10 +2562,10 @@ class Pencere(AnaPencere):
         self.ayar.sync()
         self.hide()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.coklu_isci):
+                  self.hazir_isci, self.kopya_isci, self.coklu_isci):
             i.bosalt()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.coklu_isci, self.aktar_isci):
+                  self.hazir_isci, self.kopya_isci, self.coklu_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
         for p in (self.studyo, self.cizim, self.sayfa):
             if p and p.kurtar_isci:

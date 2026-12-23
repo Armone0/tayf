@@ -159,6 +159,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 
 ## Bilinen sınırlar
 
+- Geçmiş yalnız fotoğraf açıkken durur ve en çok 100 adım tutar; kalıcı olsun istediğin hâl için kopya aç. Dışa aktarma ve şerit, kopyalardan yalnız açık olanı kullanır.
 - Mor ve yeşil saçak giderme yalnız renge ve kenara bakar: parlak göğün önündeki yaprağın ya da mor bir nesnenin kenarı da biraz solabilir.
 - Bayrak ve renk etiketi yalnız Ayzıt şeridinde görünür; Kütüphane bunlara göre süzmez.
 - Fotoğrafın üstünde sürükleyerek renk değiştirme, o rengi fotoğrafın her yerinde değiştirir; yalnız bir yer için renk maskesi kullan.

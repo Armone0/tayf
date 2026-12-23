@@ -72,7 +72,8 @@ DUZ_EGRI = [[0.0, 0.0], [1.0, 1.0]]
 TAM_KARE = [0.0, 0.0, 1.0, 1.0]
 ISARET = {"yildiz": (0, 5), "bayrak": (-1, 1), "renk_etiketi": (0, 5)}  # bayrak: -1 reddedildi, 1 seçildi; renk: ETIKET_RENK sırası
 ETIKET_RENK = [("Kırmızı", "#e5484d"), ("Sarı", "#e8c13a"), ("Yeşil", "#46a758"), ("Mavi", "#3e82f7"), ("Mor", "#9a5cd0")]
-KUNYE = (*ISARET, "etiket", "baslik", "not")  # görüntüyü değiştirmez
+KUNYE = (*ISARET, "etiket", "baslik", "not", "kopyalar", "kopya")  # görüntüyü değiştirmez
+KOPYA_COK = 12  # bir fotoğrafın en çok kopyası, aslı dahil
 YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
 KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
     ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in HSL.values() for k in t]),
@@ -103,7 +104,72 @@ def varsayilan():
     p.update(dict.fromkeys(ISARET, 0))
     p["etiket"], p["baslik"], p["not"] = [], "", ""
     p["lut"] = None  # LUT_KLASOR'deki dosyanın adı
+    p["kopyalar"], p["kopya"] = [], 0  # [{"ad", "ayar"}], açık olanın sırası; açık olanın güncel ayarı p'nin kendisidir
     return p
+
+
+# ---------- sanal kopyalar ve geçmiş ----------
+
+def _gorunum(p):
+    return copy.deepcopy({k: v for k, v in p.items() if k not in KUNYE})
+
+
+def kopyalar(p):
+    """Bütün kopyalar, açık olanın güncel ayarıyla. Kopya yoksa boş."""
+    return [{**k, "ayar": _gorunum(p)} if i == p["kopya"] else k for i, k in enumerate(p["kopyalar"])]
+
+
+def yeni_kopya(p):
+    """Şimdiki hâlin kopyasını ekleyip açar; ilkinde bugünkü hâl "Asıl" olarak kalır. Yer kalmadıysa None."""
+    liste = kopyalar(p) or [{"ad": "Asıl", "ayar": _gorunum(p)}]
+    if len(liste) >= KOPYA_COK:
+        return None
+    adlar = {k["ad"] for k in liste}
+    ad = next(f"Kopya {n}" for n in range(1, KOPYA_COK + 1) if f"Kopya {n}" not in adlar)
+    return {**p, "kopyalar": liste + [{"ad": ad, "ayar": _gorunum(p)}], "kopya": len(liste)}
+
+
+def kopyaya_gec(p, i):
+    liste = kopyalar(p)
+    return {**p, **copy.deepcopy(liste[i]["ayar"]), "kopyalar": liste, "kopya": i}
+
+
+def kopya_sil(p, i):
+    """Açık olan silinirse bir öncekine geçer; tek kopya kalınca liste boşalır."""
+    if i == p["kopya"]:
+        p = kopyaya_gec(p, i - 1 if i else 1)
+    liste = kopyalar(p)
+    del liste[i]
+    return {**p, "kopyalar": liste if len(liste) > 1 else [], "kopya": p["kopya"] - (p["kopya"] > i) if len(liste) > 1 else 0}
+
+
+def fark_adi(a, b):
+    """Geçmişte bir adımın adı: a'dan b'ye ne değişti?"""
+    if a["kopyalar"] != b["kopyalar"] or a["kopya"] != b["kopya"]:
+        fark = len(b["kopyalar"]) - len(a["kopyalar"])
+        if fark < 0:
+            return "Kopya silindi"
+        ad = b["kopyalar"][b["kopya"]]["ad"] if b["kopyalar"] else ""
+        return f"Yeni kopya: {ad}" if fark else f"Açılan: {ad}" if a["kopya"] != b["kopya"] else "Kopyanın adı"
+    degisen = [k for k in b if a[k] != b[k]]
+    gruplar = [ad for ad, k in KOPYA if set(k) & set(degisen)]
+    if not gruplar:
+        adlar = {"yildiz": "Yıldız", "bayrak": "Bayrak", "renk_etiketi": "Renk etiketi"}
+        return adlar.get(degisen[0], "Künye") if degisen else ""
+    if len(gruplar) > 1:
+        return "Birkaç ayar: " + ", ".join(gruplar[:2]) + ("..." if len(gruplar) > 2 else "")
+    if len(degisen) == 1:
+        k = degisen[0]
+        if k in ("maskeler", "lekeler"):
+            ad, fark = {"maskeler": "Maske", "lekeler": "Leke düzeltmesi"}[k], len(b[k]) - len(a[k])
+            return f"{ad} eklendi" if fark > 0 else f"{ad} silindi" if fark < 0 else f"{ad} değişti"
+        tanim = next((t for t in KAYDIRICILAR if t[0] == k), None)
+        if tanim:
+            on = {"t": "Ton, ", "d": "Doygunluk, ", "p": "Parlaklık, "}[k[4]] if k.startswith("hsl_") else (
+                next((f"{ad}, " for bolge, ad in BOLGELER if k.startswith(f"rb_{bolge}_")), ""))
+            deger = f"{b[k]:+.2f}" if tanim[4] < 1 else f"{b[k]:+.0f}"
+            return f"{on}{tanim[1].lower() if on else tanim[1]} {deger if b[k] else 0}"
+    return gruplar[0]
 
 
 def hafiflet(p, g):
@@ -245,6 +311,15 @@ def temizle(d):
     p.update(isaretler(d))
     p["etiket"] = etiketler(d)
     p["baslik"], p["not"] = yazi(d, "baslik"), yazi(d, "not")
+    liste = d.get("kopyalar")
+    for k in liste[:KOPYA_COK] if isinstance(liste, list) else []:
+        if not isinstance(k, dict) or not isinstance(k.get("ayar"), dict):  # biri bozuksa sıra kayar: hiçbiri alınmaz
+            p["kopyalar"] = []
+            break
+        p["kopyalar"].append({"ad": yazi(k, "ad").strip()[:40] or "Kopya", "ayar": _gorunum(temizle({**k["ayar"], "kopyalar": []}))})
+    if len(p["kopyalar"]) < 2:
+        p["kopyalar"] = []
+    p["kopya"] = int(_sayi(d.get("kopya"), 0, max(0, len(p["kopyalar"]) - 1)))
     lekeler = d.get("lekeler")
     for l in lekeler if isinstance(lekeler, list) else []:
         if isinstance(l, dict) and isinstance(l.get("n"), list) and l["n"]:

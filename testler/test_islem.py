@@ -508,6 +508,36 @@ def test_objektif():
     assert np.abs(I.isle(im, q, (100, 40, 300, 160)) - I.isle(im, q)[40:160, 100:300]).max() < 0.01
 
 
+def test_kopyalar():
+    p = ayarli(pozlama=0.5, yildiz=3)
+    a = I.yeni_kopya(p)
+    assert [k["ad"] for k in a["kopyalar"]] == ["Asıl", "Kopya 1"] and a["kopya"] == 1 and p["kopyalar"] == [] and a["yildiz"] == 3
+    a["pozlama"] = 2.0
+    b = I.kopyaya_gec(a, 0)
+    assert b["pozlama"] == 0.5 and I.kopyaya_gec(b, 1)["pozlama"] == 2.0 and I.kopyalar(a)[1]["ayar"]["pozlama"] == 2.0
+    assert I.temizle(json.loads(json.dumps(b))) == b
+    c = I.yeni_kopya(b)
+    assert c["kopyalar"][2]["ad"] == "Kopya 2" and c["kopya"] == 2
+    s = I.kopya_sil(c, 0)
+    assert [k["ad"] for k in s["kopyalar"]] == ["Kopya 1", "Kopya 2"] and s["kopya"] == 1 and s["pozlama"] == 0.5
+    s = I.kopya_sil(I.kopya_sil(c, 2), 0)  # açık olan silinince bir öncekine geçer
+    assert s["kopyalar"] == [] and s["kopya"] == 0 and s["pozlama"] == 2.0
+    while c:
+        son, c = c, I.yeni_kopya(c)
+    assert len(son["kopyalar"]) == I.KOPYA_COK
+    for cop in ("x", [1, 2], [{"ad": "a", "ayar": {}}], [{"ad": "a", "ayar": {}}, {"ad": "b"}]):
+        t = I.temizle({"kopyalar": cop, "kopya": 5})
+        assert t["kopyalar"] == [] and t["kopya"] == 0
+    # geçmiş adımlarının adı
+    bos = ayarli()
+    maske = {**bos, "maskeler": [I.yeni_maske("firca")]}
+    for x, y, ad in ((bos, ayarli(pozlama=0.5), "Pozlama +0.50"), (bos, ayarli(hsl_d5=-20), "Doygunluk, mavi -20"),
+                     (bos, ayarli(rb_golge_p=10), "Gölgeler, parlaklık +10"), (bos, maske, "Maske eklendi"), (maske, bos, "Maske silindi"),
+                     (bos, ayarli(yildiz=2), "Yıldız"), (p, a, "Yeni kopya: Kopya 1"), (a, b, "Açılan: Asıl"), (b, bos, "Kopya silindi"),
+                     (bos, ayarli(kontrast=5, pozlama=1), "Işık"), (bos, ayarli(kontrast=5, sicaklik=1), "Birkaç ayar: Işık, Renk")):
+        assert I.fark_adi(x, y) == ad, (I.fark_adi(x, y), ad)
+
+
 def test_sacak():
     im = np.full((400, 600, 3), 245, np.uint8)
     im[:, 200:400] = 25
