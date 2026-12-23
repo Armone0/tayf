@@ -101,7 +101,7 @@ def test_kunye(d):
     p = islem.temizle({"baslik": "Boğaz", "not": 5, "yildiz": 2})
     assert p["baslik"] == "Boğaz" and p["not"] == "" and {"baslik", "not"} <= set(islem.YEREL)
     y = foto(d / "a.jpg")
-    assert dosya.kunye_oku(y) == {"yildiz": 0, "etiket": [], "baslik": "", "not": ""}
+    assert dosya.kunye_oku(y) == {"yildiz": 0, "bayrak": 0, "renk_etiketi": 0, "etiket": [], "baslik": "", "not": ""}
     dosya.ayar_yolu(y).write_text("[1]")
     assert dosya.ozet_oku(y) == (0, []) and dosya.ayar_yolu(y).exists()
 
@@ -297,7 +297,7 @@ def test_pencere(d, cek):
     QTest.keyClicks(k.baslik, "Zirve")
     k.not_.insertPlainText("Sisli sabah\nüşüdük")
     sec(acik)  # beklemeden başka fotoğrafa geçince de yazılır
-    assert dosya.kunye_oku(dag) == {"yildiz": 4, "etiket": [], "baslik": "Zirve", "not": "Sisli sabah\nüşüdük"} and dosya.ayar_oku(dag)[0]["pozlama"] == 1.5
+    assert dosya.kunye_oku(dag) == {"yildiz": 4, "bayrak": 0, "renk_etiketi": 0, "etiket": [], "baslik": "Zirve", "not": "Sisli sabah\nüşüdük"} and dosya.ayar_oku(dag)[0]["pozlama"] == 1.5
     assert k.baslik.text() == "" and k.not_.toPlainText() == ""
     QTest.keyClicks(k.baslik, "Kapak")
     bekle(lambda: w.p["baslik"] == "Kapak" and dosya.kunye_oku(acik)["baslik"] == "Kapak")

@@ -22,9 +22,16 @@ def qresim(a):
     return QImage(a.tobytes(), w, h, 3 * w, QImage.Format_RGB888).copy()
 
 
-def resim_simgesi(resim):
-    """Listede seçilince de kendi renginde kalan küçük resim (Qt seçiliyi maviye boyar)."""
+def resim_simgesi(resim, renk=None, soluk=False):
+    """Listede seçilince de kendi renginde kalan küçük resim (Qt seçiliyi maviye boyar). renk: altına çekilen etiket şeridi."""
     p = QPixmap.fromImage(resim)
+    if renk or soluk:
+        c = QPainter(p)
+        if soluk:
+            c.fillRect(p.rect(), QColor(0, 0, 0, 170))
+        if renk:
+            c.fillRect(0, p.height() - max(4, p.height() // 12), p.width(), p.height(), QColor(renk))
+        c.end()
     s = QIcon(p)
     s.addPixmap(p, QIcon.Selected)
     return s

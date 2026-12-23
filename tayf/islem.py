@@ -69,7 +69,9 @@ GORUNTULU = ("renk", "parlaklik")    # yeri fotoğrafın kendisine bakılarak bu
 KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + RENKLENDIRME + OBJEKTIF + LUT
 DUZ_EGRI = [[0.0, 0.0], [1.0, 1.0]]
 TAM_KARE = [0.0, 0.0, 1.0, 1.0]
-KUNYE = ("yildiz", "etiket", "baslik", "not")  # görüntüyü değiştirmez
+ISARET = {"yildiz": (0, 5), "bayrak": (-1, 1), "renk_etiketi": (0, 5)}  # bayrak: -1 reddedildi, 1 seçildi; renk: ETIKET_RENK sırası
+ETIKET_RENK = [("Kırmızı", "#e5484d"), ("Sarı", "#e8c13a"), ("Yeşil", "#46a758"), ("Mavi", "#3e82f7"), ("Mor", "#9a5cd0")]
+KUNYE = (*ISARET, "etiket", "baslik", "not")  # görüntüyü değiştirmez
 YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
 KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
     ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in HSL.values() for k in t]),
@@ -96,7 +98,8 @@ def varsayilan():
     p["egri"] = {k: copy.deepcopy(DUZ_EGRI) for k in ("rgb", "r", "g", "b")}
     p["kirp"] = {"don": 0, "yatay": False, "dikey": False, "aci": 0.0, "dikey_p": 0.0, "yatay_p": 0.0,
                  "kutu": list(TAM_KARE)}
-    p["maskeler"], p["lekeler"], p["yildiz"] = [], [], 0
+    p["maskeler"], p["lekeler"] = [], []
+    p.update(dict.fromkeys(ISARET, 0))
     p["etiket"], p["baslik"], p["not"] = [], "", ""
     p["lut"] = None  # LUT_KLASOR'deki dosyanın adı
     return p
@@ -149,6 +152,10 @@ def _nokta(v, yedek=(0.0, 0.0)):
 def etiketler(d):
     e = d.get("etiket")
     return list(dict.fromkeys(x.strip()[:40] for x in e if isinstance(x, str) and x.strip()))[:30] if isinstance(e, list) else []
+
+
+def isaretler(d):
+    return {k: int(_sayi(d.get(k), az, cok)) for k, (az, cok) in ISARET.items()}
 
 
 def yazi(d, k):
@@ -234,7 +241,7 @@ def temizle(d):
             y["yumusak"] = _sayi(m.get("yumusak"), 0, 1, 0.6)
         p["maskeler"].append(y)
         atla = False
-    p["yildiz"] = int(_sayi(d.get("yildiz"), 0, 5))
+    p.update(isaretler(d))
     p["etiket"] = etiketler(d)
     p["baslik"], p["not"] = yazi(d, "baslik"), yazi(d, "not")
     lekeler = d.get("lekeler")

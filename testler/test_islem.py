@@ -736,9 +736,10 @@ def test_cekim():
         assert dosya.cekim(yol, dosya.ac(yol)[1]) == dosya.cekim(yol, b"bozuk") == ("", "")
         # bozuk ayar dosyası: yıldız okurken yerinden oynamaz
         dosya.ayar_yolu(yol).write_text("{bozuk")
-        assert dosya.yildiz_oku(yol) == 0 and dosya.ayar_yolu(yol).exists()
-        dosya.json_yaz(dosya.ayar_yolu(yol), {"yildiz": 9})
-        assert dosya.yildiz_oku(yol) == 5
+        assert dosya.kunye_oku(yol)["yildiz"] == 0 and dosya.ayar_yolu(yol).exists()
+        dosya.json_yaz(dosya.ayar_yolu(yol), {"yildiz": 9, "bayrak": -7, "renk_etiketi": "x"})
+        assert I.isaretler(dosya.kunye_oku(yol)) == {"yildiz": 5, "bayrak": -1, "renk_etiketi": 0}
+        assert dosya.kunye_oku(yol)["yildiz"] == 5
 
 
 def test_raw_kucuk_resimsiz():

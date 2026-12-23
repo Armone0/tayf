@@ -184,24 +184,20 @@ def ayar_oku(yol):
         return islem.varsayilan(), f"Ayar dosyası bozuktu, {yedek.name} olarak yedeklendi."
 
 
-def yildiz_oku(yol):
-    return ozet_oku(yol)[0]
-
-
 def ozet_oku(yol):
-    """Şerit ve kütüphane için (yıldız, etiketler): yalnız okur, bozuk dosyaya dokunmaz."""
+    """Kütüphane için (yıldız, etiketler): yalnız okur, bozuk dosyaya dokunmaz."""
     k = kunye_oku(yol)
     return k["yildiz"], k["etiket"]
 
 
 def kunye_oku(yol):
-    """Yıldız, etiketler, başlık ve not; ozet_oku gibi yalnız okur."""
+    """Yıldız, bayrak, renk, etiketler, başlık ve not; ozet_oku gibi yalnız okur."""
     try:
         d = json.loads(ayar_yolu(yol).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         d = {}
     d = d if isinstance(d, dict) else {}
-    return {"yildiz": int(islem._sayi(d.get("yildiz"), 0, 5)), "etiket": islem.etiketler(d),
+    return {**islem.isaretler(d), "etiket": islem.etiketler(d),
             "baslik": islem.yazi(d, "baslik"), "not": islem.yazi(d, "not")}
 
 
