@@ -9,6 +9,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Bayrak ve renk etiketi** (Ayzıt): S seçildi, X reddedildi, U bayrağı kaldırır; 6-9 renk etiketi verir. Şeritte bayrağa ve renge göre de süzülür (Fotoğraf > Şeritte göster).
 - **Fotoğrafın üstünde sürükleyerek ayar** (Ayzıt, Araçlar menüsü): bir renge basıp yukarı ya da aşağı sürükleyince o rengin tonu, doygunluğu ya da parlaklığı; bir yere basıp sürükleyince o parlaklığın ton eğrisi değişir.
 
+### Değişti
+
+- **Maske listesi** (Ayzıt): her maskenin yanında türünün simgesi var, seçili olan renkli çerçeveyle belli olur. Göze tıklayınca maske gizlenir. Liste, seçili maskenin düğmeleri ve ayarları birbirinden ayrıldı.
+- **Renklendirme** (Ayzıt): renk tekerlerinin adları ile altındaki sekmelerin arası açıldı.
+
 ## [2.3] - 2026-12-23
 
 Birleşen maskeler, otomatik beyaz ayarı, eğikliği kendisi düzelten kırpma ve toparlanmış bir Ayzıt paneli.
