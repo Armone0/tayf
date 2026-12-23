@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.3] - 2026-12-23
+
+Birleşen maskeler, otomatik beyaz ayarı, eğikliği kendisi düzelten kırpma ve toparlanmış bir Ayzıt paneli.
 
 ### Eklendi
 
