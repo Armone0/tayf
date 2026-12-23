@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
@@ -151,6 +152,21 @@ def main(cikti):
         w.maske_fazla.setChecked(False)
         w._gecmise_git(-1)
         w._ayarla({**w.p, "maskeler": kalan})
+
+        # eğikliği kendisi düzeltir: tek adımda geri alınır, çizgi yoksa dokunmaz
+        w._durdu()
+        eski, egik = w.foto["orta"], np.full((1000, 1500, 3), 220, np.uint8)
+        for y in (300, 500, 700):
+            cv2.line(egik, (100, y), (1400, y + 113), (30, 30, 30), 5)  # 5 derece
+        w.foto["orta"], once = egik, copy.deepcopy(w.p)
+        w.duzelt_menu.actions()[0].trigger()
+        assert abs(w.p["kirp"]["aci"] + 5) < 0.3 and w.aci.deger() == w.p["kirp"]["aci"]
+        w._gecmise_git(-1)
+        assert w.p == once
+        w.foto["orta"] = np.full((1000, 1500, 3), 128, np.uint8)
+        w.duzelt("tam")
+        assert w.p == once and "bulunamadı" in w.statusBar().currentMessage()
+        w.foto["orta"] = eski
 
         # yalnız başka ayarla işe yarayan çubuklar o ayar açılınca görünür
         w.panel_alan.widget().show()

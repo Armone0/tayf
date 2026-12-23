@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Eğikliği kendisi düzeltsin** (Ayzıt, Kırpma): ufku, devrilen bina çizgilerini ya da ikisini birden fotoğraftaki düz çizgilere bakarak düzeltir. Güvenilir çizgi yoksa fotoğrafa dokunmaz.
 - **Ayarları seçerek kopyalama** (Ayzıt, Ctrl+Alt+C): yalnız istediğin ayarları alırsın; istersen kırpma, maske ve leke düzeltmeleri de gelir. **Önceki fotoğrafın ayarlarını uygula** (Ctrl+Alt+V), bir önce açık olan fotoğraftakileri tek tuşla verir.
 - **Maskeleri birleştirme** (Ayzıt): bir maskeye başka bir yeri ekler, ondan çıkarır ya da yalnız ortak yerlerini bırakırsın. Gökyüzünü seçip ağacı fırçayla çıkarmak gibi.
 - **Parlaklık maskesi** (Ayzıt): yalnız parlak, orta ya da karanlık yerleri seçer; fotoğrafta tıkladığın yerin ışığını da alır.

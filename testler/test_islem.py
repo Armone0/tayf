@@ -4,6 +4,7 @@
 import copy
 import io
 import json
+import math
 import struct
 import sys
 import tempfile
@@ -326,6 +327,37 @@ def test_kopya_kutulari():
     """Künye dışında her ayar tam bir kutuda durur: yeni eklenen ayar seçerek kopyalamada unutulmasın."""
     k = [a for _, ks in I.KOPYA for a in ks]
     assert len(k) == len(set(k)) and set(k) == set(I.varsayilan()) - set(I.KUNYE)
+
+
+def test_duzelt():
+    """Bilinen eğiklik ve perspektif verilen bina geri düzelir; düz çizgi yoksa dokunulmaz."""
+    rng = np.random.default_rng(0)
+    bina = np.full((1000, 1500, 3), 200, np.uint8)
+    for x in range(200, 1300, 110):
+        for y in range(150, 850, 120):
+            cv2.rectangle(bina, (x, y), (x + 60, y + 70), (60, 70, 90), -1)
+    cv2.line(bina, (0, 900), (1500, 300), (20, 20, 20), 6)  # merdiven gibi gerçekten eğik çizgi sonucu bozmaz
+    bina = np.clip(bina + rng.normal(0, 4, bina.shape), 0, 255).astype(np.uint8)
+    for tur, bozuk in (("ufuk", (5, 0, 0)), ("ufuk", (-9, 0, 0)), ("dikey", (3, 30, 0)), ("dikey", (-2, -40, 0)), ("tam", (-4, -25, 30)), ("tam", (0, 0, 0))):
+        q, p = I.varsayilan(), I.varsayilan()
+        q["kirp"].update(zip(("aci", "dikey_p", "yatay_p"), bozuk))
+        egik = I.isle(bina, q, tur=np.uint8)
+        v = I.duzelt(egik, p["kirp"], tur)
+        assert v == I.duzelt(egik, {**p["kirp"], **v, "kutu": [0.1, 0.1, 0.9, 0.9]}, tur), "şimdiki ayara bağlı değil"
+        p["kirp"].update(v)
+        assert I.temizle(json.loads(json.dumps(p))) == p
+        T = I.donusum(1500, 1000, p)[0] @ I.donusum(1500, 1000, q)[0]
+        for a, b in ((300, 200), (300, 800)), ((1200, 200), (1200, 800)), ((300, 200), (1200, 200)), ((300, 800), (1200, 800)):
+            (x0, y0), (x1, y1) = I.tasi(T, *a), I.tasi(T, *b)
+            sapma = np.degrees(math.atan2(x1 - x0, y1 - y0) if a[0] == b[0] else math.atan2(y1 - y0, x1 - x0))
+            assert abs(sapma) < 0.35, (tur, bozuk, sapma)
+    # yana döndürülmüş fotoğrafta da görünen kareye göre düzeltir
+    p = I.varsayilan()
+    p["kirp"]["don"] = 1
+    q["kirp"].update(aci=5.0, dikey_p=0.0, yatay_p=0.0)
+    assert abs(I.duzelt(I.isle(bina, q, tur=np.uint8), p["kirp"], "ufuk")["aci"] + 5) < 0.3
+    for im in (rng.integers(0, 255, (800, 1200, 3), dtype=np.uint8), GRI):
+        assert all(I.duzelt(im, I.varsayilan()["kirp"], tur) is None for tur in I.DUZELT)
 
 
 def test_bolge_tam_ile_ayni():
