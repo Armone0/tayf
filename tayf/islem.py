@@ -47,6 +47,8 @@ BAGLI = {"kes_yari": "keskinlik", "kes_maske": "keskinlik", "vinyet_gen": "vinye
 RENKLER = [("Kırmızı", 0), ("Turuncu", 30), ("Sarı", 60), ("Yeşil", 120),
            ("Camgöbeği", 180), ("Mavi", 240), ("Mor", 270), ("Macenta", 300)]
 HSL = {tur: [(f"hsl_{tur}{i}", ad, -100, 100, 1) for i, (ad, _) in enumerate(RENKLER)] for tur in "tdp"}
+KALIBRASYON = [("kal_golge", "Gölgenin tonu", -100, 100, 1)] + [k for i, ad in enumerate(("Kırmızı", "Yeşil", "Mavi")) for k in (
+    (f"kal_t{i}", f"{ad}: ton", -100, 100, 1), (f"kal_d{i}", f"{ad}: doygunluk", -100, 100, 1))]
 BOLGELER = [("golge", "Gölgeler"), ("orta", "Orta tonlar"), ("parlak", "Parlak alanlar"), ("genel", "Genel")]
 RENKLENDIRME = [k for b, _ in BOLGELER for k in (
     (f"rb_{b}_t", "Renk", 0, 360, 1), (f"rb_{b}_d", "Miktar", 0, 100, 1), (f"rb_{b}_p", "Parlaklık", -100, 100, 1))
@@ -68,7 +70,7 @@ MASKE_RENK = [k for k in RENKLENDIRME if k[0][-2:] in ("_t", "_d")]  # maskede t
 BIRLES = ("ekle", "cikar", "kesis")  # maskenin parçası: listede kendinden önceki asıl maskeyi değiştirir
 GORUNTULU = ("renk", "parlaklik")    # yeri fotoğrafın kendisine bakılarak bulunan maskeler
 
-KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + RENKLENDIRME + OBJEKTIF + SACAK + LUT
+KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + KALIBRASYON + RENKLENDIRME + OBJEKTIF + SACAK + LUT
 DUZ_EGRI = [[0.0, 0.0], [1.0, 1.0]]
 TAM_KARE = [0.0, 0.0, 1.0, 1.0]
 ISARET = {"yildiz": (0, 5), "bayrak": (-1, 1), "renk_etiketi": (0, 5)}  # bayrak: -1 reddedildi, 1 seçildi; renk: ETIKET_RENK sırası
@@ -78,7 +80,7 @@ CEKIM_ISIGI = {"gun": ("Gün ışığı", 5500), "bulut": ("Bulutlu", 6500), "am
 KOPYA_COK = 12  # bir fotoğrafın en çok kopyası, aslı dahil
 YEREL = ("kirp", "maskeler", "lekeler", "cekim_isigi", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
 KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
-    ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in HSL.values() for k in t]),
+    ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in (*HSL.values(), KALIBRASYON) for k in t]),
     ("Renklendirme", [k[0] for k in RENKLENDIRME]), ("Detay ve efekt", [k[0] for k in DETAY]),
     ("Objektif düzeltme", [k[0] for k in OBJEKTIF + SACAK]), ("LUT", ["lut", "lut_guc"]),
     ("Kırpma ve döndürme", ["kirp"]), ("Maskeler", ["maskeler"]), ("Leke düzeltmeleri", ["lekeler"]),
@@ -510,6 +512,31 @@ def _ham_egri(ters):
 
 
 _HAM_AC, _HAM_KAPA = _ham_egri(True), _ham_egri(False)
+
+
+def _kalibrasyon(p):
+    """Kameranın kırmızı, yeşil ve mavisini kaydıran 3x3 matris (doğrusal ışıkta); griler gri kalır. Ayar yoksa None."""
+    if not any(p[f"kal_{t}{i}"] for t in "td" for i in range(3)):
+        return None
+    ana = np.float32([[[120 * i + 0.3 * p[f"kal_t{i}"], 1, 1] for i in range(3)]])
+    ana[..., 0] %= 360
+    m = cv2.cvtColor(ana, cv2.COLOR_HSV2RGB)[0].astype(np.float64)
+    m = np.where(m > 0, m, 0) ** 2.2
+    for i in range(3):
+        l = m[i].mean()  # göz parlaklığı alınsa yeşil aşırı, mavi belli belirsiz değişirdi
+        m[i] = l + (m[i] - l) * (1 + p[f"kal_d{i}"] / 250)
+    m = m.T
+    return np.float32(m / m.sum(1, keepdims=True))
+
+
+def _kalibre(im, m, golge):
+    if m is not None:
+        c = cv2.transform(_HAM_AC[(np.clip(im, 0, 1) * 65535 + 0.5).astype(np.uint16)], m)
+        im = _HAM_KAPA[(np.sqrt(np.clip(c, 0, 1)) * 65535 + 0.5).astype(np.uint16)]
+    if golge:  # eksi yeşil, artı macenta; yalnız koyularda
+        a = (1 - np.clip(_parlaklik(im), 0, 1)) ** 4 * (0.06 * golge)
+        im = np.clip(im + a[..., None] * np.float32([0.5, -1, 0.5]), 0, 1)
+    return im
 
 
 def _isik_cevir(a, m):
@@ -1245,6 +1272,9 @@ def _isle(kaynak, p, roi):
 
     if p["cilt"]:
         im = _cilt(im, p["cilt"] / 100, olcek)
+    kal = _kalibrasyon(p)
+    if kal is not None or p["kal_golge"]:
+        im = _kalibre(im, kal, p["kal_golge"] / 100)
 
     def var(*adlar):
         return any(p[a] or any(m[1].get(a) for m in maskeler) for a in adlar)
