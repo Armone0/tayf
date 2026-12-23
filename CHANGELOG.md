@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Bayrak ve renk etiketi** (Ayzıt): S seçildi, X reddedildi, U bayrağı kaldırır; 6-9 renk etiketi verir. Şeritte bayrağa ve renge göre de süzülür (Fotoğraf > Şeritte göster).
 - **Fotoğrafın üstünde sürükleyerek ayar** (Ayzıt, Araçlar menüsü): bir renge basıp yukarı ya da aşağı sürükleyince o rengin tonu, doygunluğu ya da parlaklığı; bir yere basıp sürükleyince o parlaklığın ton eğrisi değişir.
 
 ## [2.3] - 2026-12-23

@@ -622,8 +622,8 @@ def main(cikti):
         w.serit.clearSelection()
         w.serit.setCurrentItem(oge("foto 0.jpg"))
         bekle(lambda: w.yol and w.yol.name == "foto 0.jpg" and w.istenen == w.yol)
-        w._yildiz_ver(4)
-        assert w.p["yildiz"] == 4 and dosya.yildiz_oku(w.yol) == 4 and oge("foto 0.jpg").text().startswith("★★★★ ")
+        w._isaret_ver("yildiz", 4)
+        assert w.p["yildiz"] == 4 and dosya.kunye_oku(w.yol)["yildiz"] == 4 and oge("foto 0.jpg").text().startswith("★★★★ ")
         w.sifirla()
         w._durdu()
         assert w.p["yildiz"] == 4
@@ -633,8 +633,8 @@ def main(cikti):
         w._gecmise_git(1)
         w._durdu()
         oge("foto 1.png").setSelected(True)
-        w._yildiz_ver(3)
-        assert dosya.yildiz_oku(d / "foto 1.png") == 3 and w.p["yildiz"] == 3
+        w._isaret_ver("yildiz", 3)
+        assert dosya.kunye_oku(d / "foto 1.png")["yildiz"] == 3 and w.p["yildiz"] == 3
         w.e_en_az[3].trigger()
         w.serit.selectAll()
         assert sorted(y.name for y in w._secili()) == ["foto 0.jpg", "foto 1.png"], "gizlenen fotoğraf toplu işleme girmemeli"
@@ -643,6 +643,30 @@ def main(cikti):
         w._gez(1)
         bekle(lambda: w.yol.name == "foto 1.png")
         w.e_en_az[0].trigger()
+        # bayrak ve renk etiketi: birden çok fotoğrafa verilir, süzülür, yıldıza dokunmaz
+        oge("foto 0.jpg").setSelected(True)
+        w._isaret_ver("bayrak", -1)
+        w._isaret_ver("renk_etiketi", 4)
+        for ad in ("foto 0.jpg", "foto 1.png"):
+            k = dosya.kunye_oku(d / ad)
+            assert (k["yildiz"], k["bayrak"], k["renk_etiketi"]) == (3, -1, 4) and oge(ad).text() == "✕★★★ " + ad
+            c = oge(ad).icon().pixmap(96, 64).toImage()
+            assert c.pixelColor(c.width() // 2, c.height() - 2).name() == islem.ETIKET_RENK[3][1]
+        cek("16b_bayrak")
+        w.serit.clearSelection()
+        w._isaret_ver("bayrak", 1)
+        w._isaret_ver("renk_etiketi", 4)
+        assert w.p["renk_etiketi"] == 0 and w.p["bayrak"] == 1, "aynı renge yeniden basınca kalkmalı"
+
+        def gorunen():
+            return {i.data(Qt.UserRole).name for i in map(w.serit.item, range(w.serit.count())) if not i.isHidden()}
+        hepsi = gorunen()
+        for k, n, beklenen in (("bayrak", 1, {"foto 1.png"}), ("bayrak", 2, hepsi - {"foto 0.jpg"}), ("bayrak", 3, {"foto 0.jpg"}),
+                               ("renk_etiketi", 4, {"foto 0.jpg"}), ("renk_etiketi", 1, set())):
+            w.e_suz[k][n].trigger()
+            assert gorunen() == beklenen, (k, n)
+            w.e_suz[k][0].trigger()
+        assert gorunen() == hepsi
         w._gez(-2 + 1)
         bekle(lambda: w.yol.name == "foto 1.jpg")
         # sayı kutusuna yazarken rakamlar yıldız vermez

@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QKeySequence, QPixmap
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
     QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
@@ -188,10 +188,23 @@ class Pencere(AnaPencere):
         m.addSeparator()
         y = m.addMenu("Yıldız ver")
         for n in range(6):
-            E(y, "★" * n or "Yıldızı kaldır", lambda n=n: self._yildiz_ver(n), str(n))
+            E(y, "★" * n or "Yıldızı kaldır", lambda n=n: self._isaret_ver("yildiz", n), str(n))
+        y = m.addMenu("Bayrak ver")
+        for n, ad, tus in ((1, "Seçildi", "S"), (-1, "Reddedildi", "X"), (0, "Bayrağı kaldır", "U")):
+            E(y, ad, lambda n=n: self._isaret_ver("bayrak", n), tus)
+        y = m.addMenu("Renk etiketi ver")
+        for n, ad in enumerate(["Rengi kaldır"] + [r[0] for r in islem.ETIKET_RENK]):
+            E(y, ad, lambda n=n: self._isaret_ver("renk_etiketi", n), str(n + 5) if 0 < n < 5 else None)
         y, g = m.addMenu("Şeritte göster"), QActionGroup(self)
-        self.e_en_az = [E(y, f"En az {'★' * n}" if n else "Hepsi", lambda _, n=n: self._suz(n), None, True, foto=False, grup=g) for n in range(6)]
-        self.e_en_az[0].setChecked(True)
+        self.e_en_az = [E(y, f"En az {'★' * n}" if n else "Hepsi", lambda _, n=n: self._suz("yildiz", n), None, True, foto=False, grup=g) for n in range(6)]
+        self.e_suz = {}
+        for k, baslik, secenekler in (
+                ("bayrak", "Bayrağa göre", (("Hepsi", None), ("Seçilenler", (1,)), ("Reddedilenler dışında", (0, 1)), ("Reddedilenler", (-1,)))),
+                ("renk_etiketi", "Renge göre", (("Hepsi", None), *((r[0], (n,)) for n, r in enumerate(islem.ETIKET_RENK, 1))))):
+            alt, g = y.addMenu(baslik), QActionGroup(self)
+            self.e_suz[k] = [E(alt, ad, lambda _, k=k, v=v: self._suz(k, v), None, True, foto=False, grup=g) for ad, v in secenekler]
+        for e in (self.e_en_az, *self.e_suz.values()):
+            e[0].setChecked(True)
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
         E(m, "Otomatik beyaz ayarı", self.otomatik_beyaz, "Ctrl+Shift+U")
@@ -367,7 +380,7 @@ class Pencere(AnaPencere):
         self.serit.setFixedHeight(104)
         self.serit_dok = QDockWidget("Fotoğraflar", self, objectName="serit")
         self.serit_dok.setTitleBarWidget(QWidget())
-        self.en_az = 0  # şeritte gösterilen en az yıldız
+        self.suzgec = {"yildiz": 0, "bayrak": None, "renk_etiketi": None}  # en az yıldız; gösterilen bayraklar ve renkler, None hepsi
         self.serit_dok.setWidget(self.serit)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.serit_dok)
 
@@ -783,7 +796,7 @@ class Pencere(AnaPencere):
             if y:
                 i.setData(Qt.UserRole, y)
                 i.setToolTip(y.name)
-                self._yildiz_goster(i, i.data(Qt.UserRole + 1))
+                self._isaret_goster(i, i.data(Qt.UserRole + 1))
                 self.kucuk_isci.ekle(y, lambda y=y: qresim(dosya.kucuk_resim(y)))
 
     def konum_ac(self, yol):
@@ -802,16 +815,18 @@ class Pencere(AnaPencere):
         self.ayar.setValue("son", json.dumps([str(klasor)] + son[:7]))
         self._son_menu_doldur()
         self.kucuk_isci.bosalt()
-        self.e_en_az[0].trigger()
+        for e in (self.e_en_az, *self.e_suz.values()):
+            e[0].trigger()
         self.serit.blockSignals(True)
         self.serit.clear()
-        bos = QPixmap(96, 64)
+        bos = QImage(96, 64, QImage.Format_RGB32)
         bos.fill(QColor(tema.CUBUK))
         for f in liste:
-            i = QListWidgetItem(QIcon(bos), f.name)
+            i = QListWidgetItem(f.name)
             i.setData(Qt.UserRole, f)
+            i.setData(Qt.UserRole + 2, bos)
             i.setToolTip(f.name)
-            self._yildiz_goster(i, dosya.yildiz_oku(f))
+            self._isaret_goster(i, islem.isaretler(dosya.kunye_oku(f)))
             self.serit.addItem(i)
             self.kucuk_isci.ekle(f, lambda f=f: qresim(dosya.kucuk_resim(f)))
         self.serit.setCurrentRow(liste.index(yol) if yol in liste else 0)
@@ -822,7 +837,8 @@ class Pencere(AnaPencere):
     def _kucuk_geldi(self, yol, resim):
         for i in range(self.serit.count()):
             if self.serit.item(i).data(Qt.UserRole) == yol:
-                self.serit.item(i).setIcon(resim_simgesi(resim))
+                self.serit.item(i).setData(Qt.UserRole + 2, resim)
+                self._isaret_goster(self.serit.item(i), self.serit.item(i).data(Qt.UserRole + 1))
                 return
 
     def _ac(self, yol):
@@ -1047,7 +1063,7 @@ class Pencere(AnaPencere):
         for baslik, islev in self.bolumler:
             baslik.isaretle(islev(self.p))
         if self.foto:
-            self._yildiz_yenile(self.yol, self.p["yildiz"])
+            self._isaret_yenile(self.yol, self.p)
         self.leke_hepsi.setEnabled(bool(self.p["lekeler"]))
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
@@ -1104,37 +1120,48 @@ class Pencere(AnaPencere):
         self.tuval.bolme = 0.5 if self.e_bolme.isChecked() else None
         self._bastan_ciz()
 
-    # ================= yıldız =================
+    # ================= yıldız, bayrak, renk etiketi =================
 
-    def _yildiz_goster(self, oge, n):
-        oge.setData(Qt.UserRole + 1, n)
-        oge.setText("★" * n + " " * bool(n) + oge.data(Qt.UserRole).name)
-        oge.setHidden(n < self.en_az)
+    def _isaret_goster(self, oge, isaret):
+        """isaret: islem.ISARET anahtarları. Yıldız ve bayrak adın başına, renk küçük resmin altına gelir."""
+        n, bayrak, renk = (isaret[k] for k in islem.ISARET)
+        oge.setData(Qt.UserRole + 1, isaret)
+        bas = {1: "✓", 0: "", -1: "✕"}[bayrak] + "★" * n
+        oge.setText(bas + " " * bool(bas) + oge.data(Qt.UserRole).name)
+        oge.setIcon(resim_simgesi(oge.data(Qt.UserRole + 2), renk and islem.ETIKET_RENK[renk - 1][1], bayrak < 0))
+        s = self.suzgec
+        oge.setHidden(n < s["yildiz"] or any(s[k] is not None and isaret[k] not in s[k] for k in ("bayrak", "renk_etiketi")))
 
-    def _yildiz_yenile(self, yol, n):
+    def _isaret_yenile(self, yol, p):
         for i in map(self.serit.item, range(self.serit.count())):
-            if i.data(Qt.UserRole) == yol and i.data(Qt.UserRole + 1) != n:
-                self._yildiz_goster(i, n)
+            if i.data(Qt.UserRole) == yol:
+                yeni = {**i.data(Qt.UserRole + 1), **{k: p[k] for k in islem.ISARET if k in p}}
+                if yeni != i.data(Qt.UserRole + 1):
+                    self._isaret_goster(i, yeni)
 
-    def _yildiz_ver(self, n):
-        """Açık fotoğrafa ve şeritte seçili diğerlerine verir."""
+    def _isaret_ver(self, k, n):
+        """Açık fotoğrafa ve şeritte seçili diğerlerine verir. Aynı renge yeniden basmak rengi kaldırır."""
         if self.istenen != self.yol:
             return
+        if k == "renk_etiketi" and n == self.p[k]:
+            n = 0
         diger = [y for y in self._secili() if y != self.yol]
-        self.p["yildiz"] = n
+        self.p[k] = n
         self._durdu()
         if diger:
-            for y in self._topluca_yaz({y: {"yildiz": n} for y in diger}):
-                self._yildiz_yenile(y, n)
-        self.statusBar().showMessage(f"{len(diger) + 1} fotoğraf: {'★' * n or 'yıldız kaldırıldı'}", 5000)
+            for y in self._topluca_yaz({y: {k: n} for y in diger}):
+                self._isaret_yenile(y, {k: n})
+        ad = {"yildiz": "★" * n or "yıldız kaldırıldı", "bayrak": {1: "seçildi", -1: "reddedildi"}.get(n, "bayrak kaldırıldı"),
+              "renk_etiketi": f"{islem.ETIKET_RENK[n - 1][0].lower()} etiket" if n else "renk etiketi kaldırıldı"}[k]
+        self.statusBar().showMessage(f"{len(diger) + 1} fotoğraf: {ad}", 5000)
 
-    def _suz(self, n):
-        self.en_az, gizli = n, 0
+    def _suz(self, k, deger):
+        self.suzgec[k], gizli = deger, 0
         for i in map(self.serit.item, range(self.serit.count())):
-            self._yildiz_goster(i, i.data(Qt.UserRole + 1))
+            self._isaret_goster(i, i.data(Qt.UserRole + 1))
             gizli += i.isHidden()
         if gizli == self.serit.count() > 0:
-            self.statusBar().showMessage("Bu kadar yıldızı olan fotoğraf yok.", 6000)
+            self.statusBar().showMessage("Bu işaretleri taşıyan fotoğraf yok.", 6000)
 
     # ================= ayar işlemleri =================
 
@@ -2289,6 +2316,7 @@ class Pencere(AnaPencere):
             "O: maske alanını göster   Y: öncesini göster   V: el\n"
             "J: leke sil   W: beyaz ayarı damlalığı   Ctrl+U: otomatik ışık   Ctrl+Shift+U: otomatik beyaz ayarı\n"
             "K: öncesi ve sonrası yan yana   P: patlayan yerler   1-5: yıldız ver   0: yıldızı kaldır\n"
+            "S: seçildi   X: reddedildi   U: bayrağı kaldır   6-9: renk etiketi ver, yeniden basınca kaldır\n"
             "Page Up / Page Down: önceki / sonraki fotoğraf\n"
             "Şeritte Ctrl ya da Shift ile tıkla: birkaç fotoğraf seç, sonra yapıştır ya da dışa aktar\n\n"
             "Ayarlar kendiliğinden kaydedilir. Orijinal fotoğraf değişmez."))
