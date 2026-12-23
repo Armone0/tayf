@@ -36,7 +36,7 @@ from katman import Studyo, qimage
 from onizle import Onizleme
 from kutuphane import Kutuphane
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
-from pencereler import DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
+from pencereler import BuyutPenceresi, DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
@@ -217,15 +217,9 @@ class Pencere(AnaPencere):
         self.e_isik = {k: E(y, ad, lambda _, k=k: self._isik_sec(k), None, True, grup=g)
                        for k, ad in ((None, "Çekildiği gibi"), *((k, v[0]) for k, v in islem.CEKIM_ISIGI.items()))}
         m.addMenu(self.duzelt_menu)
-        y = self.buyut_menu = m.addMenu("Yapay zekâyla kaliteyi artır")
-        E(y, "Aynı boyda: greni temizle, netleştir", lambda: self.buyut(1))
-        E(y, "2 kat büyüterek", lambda: self.buyut(2))
-        E(y, "4 kat büyüterek", lambda: self.buyut(4))
-        y.addSeparator()
-        self.e_temizle = y.addAction("Fotoğraf çok grenli: büyütmeden önce temizle")
-        self.e_temizle.setCheckable(True)
-        self.e_temizle.setToolTip("Gece ve yüksek ISO fotoğrafında çok daha temiz sonuç verir. Küçük yazıyı ve ince dokuyu bozabilir.")
-        y.setToolTipsVisible(True)
+        self.e_buyut = E(m, "Yapay zekâyla netleştir ve büyüt...", self.buyut_sor)
+        self.e_buyut.setIconText("Netleştir ve büyüt")
+        self.e_buyut.setToolTip("Yapay zekâ greni temizler, ayrıntıyı netleştirir; istersen fotoğrafı büyütür")
         m.addSeparator()
         y = m.addMenu("Birleştir")
         self.serit.setContextMenuPolicy(Qt.ActionsContextMenu)
@@ -319,7 +313,7 @@ class Pencere(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, 0, self.bolume_git)
-        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.buyut_menu.menuAction(), onizle, None, aktar):  # gerisi menülerde
+        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.e_buyut, onizle, None, aktar):  # gerisi menülerde
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -330,8 +324,6 @@ class Pencere(AnaPencere):
                 t.addSeparator()
         for e in (self.e_geri, self.e_ileri):  # yalnız simge
             e.setPriority(QAction.LowPriority)
-        self.buyut_menu.menuAction().setIconText("Kalite")
-        t.widgetForAction(self.buyut_menu.menuAction()).setPopupMode(QToolButton.InstantPopup)
         self.ray = QToolBar("Araçlar", objectName="ray")
         self.ray.setMovable(False)
         self.ray.setIconSize(QSize(20, 20))
@@ -342,7 +334,7 @@ class Pencere(AnaPencere):
                 self.ray.addAction(e)
         for e, ad in ((ac, "ac"), (klasor, "klasor"), (self.e_geri, "geri"), (self.e_ileri, "ileri"), (sol, "sola"),
                       (sag, "saga"), (sigdir, "sigdir"), (self.e_once, "oncesi"), (self.e_bolme, "karsilastir"),
-                      (self.e_patlama, "uyari"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
+                      (self.e_patlama, "uyari"), (self.e_buyut, "degnek"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
                       *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items() if not k.startswith("ust_"))):
             e.setIcon(tema.simge(ad))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
@@ -2351,7 +2343,16 @@ class Pencere(AnaPencere):
         self.bildir(f"{len(yollar)} fotoğraf birleştiriliyor...")
         self.coklu_isci.ekle((ek, hedef), is_)
 
-    def buyut(self, kat, temizle=None):
+    def buyut_sor(self):
+        if self.buyuyen:
+            self.buyut(1)  # süren iş durdurulsun mu diye sorar
+            return
+        h, w = self.foto["tam"].shape[:2]
+        d = BuyutPenceresi(self, islem.donusum(w, h, self.p)[1])
+        if d.exec_() == QDialog.Accepted:
+            self.buyut(d.kat(), d.temizle.isChecked() and d.temizle.isEnabled())
+
+    def buyut(self, kat, temizle=False):
         """Açık fotoğrafı ayarları ve kırpmasıyla büyütüp (1: aynı boyda netleştirip) yanına yeni dosya yazar."""
         if self.buyuyen:
             if QMessageBox.question(self, "Büyütme sürüyor", "Süren büyütme durdurulsun mu?") == QMessageBox.Yes:
@@ -2361,7 +2362,6 @@ class Pencere(AnaPencere):
         yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
         hedef = dosya.bos_ad(yol.with_name(f"{yol.stem}_{'net' if kat == 1 else f'{kat}x'}.jpg"))
         self.buyuyen, self.buyutme_dur = yol, False
-        temizle = self.e_temizle.isChecked() if temizle is None else temizle
 
         def is_():
             b = zeka.buyut(islem.sekiz_bit(islem.isle(im, p)), kat, self.buyudu.emit, lambda: self.buyutme_dur, temizle)

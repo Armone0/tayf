@@ -241,7 +241,7 @@ def main(cikti):
         # menüler: gruplar, tek kullanılan kısayollar, kısayolla yazı arasındaki boşluk
         menuler = {e.text().replace("&", ""): e.menu() for e in w.menuBar().actions()}
         assert [e.text() for e in menuler["Fotoğraf"].actions() if e.menu()] == [
-            "Değerlendir", "Çekim ışığı (RAW)", "Eğikliği düzelt", "Yapay zekâyla kaliteyi artır", "Birleştir", "Döndür ve çevir"]
+            "Değerlendir", "Çekim ışığı (RAW)", "Eğikliği düzelt", "Birleştir", "Döndür ve çevir"]
         assert w.e_kirmizi in menuler["Görünüm"].actions() and "Yeni maske" in [e.text() for e in menuler["Araçlar"].actions()]
         tuslar = [e.shortcut().toString() for e in w.findChildren(QAction) if not e.shortcut().isEmpty()]
         assert len(tuslar) == len(set(tuslar)) and {"B", "Shift+C", "Ctrl+E", "3", "X", "9", "O"} <= set(tuslar)
