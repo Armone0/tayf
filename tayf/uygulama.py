@@ -193,6 +193,7 @@ class Pencere(AnaPencere):
         self.e_en_az[0].setChecked(True)
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
+        E(m, "Otomatik beyaz ayarı", self.otomatik_beyaz, "Ctrl+Shift+U")
         m.addMenu(self.duzelt_menu)
         m.addSeparator()
         self.serit.setContextMenuPolicy(Qt.ActionsContextMenu)
@@ -1202,6 +1203,13 @@ class Pencere(AnaPencere):
 
     def otomatik(self):
         self._ayarla({**self.p, **islem.otomatik_isik(self.foto["kucuk"], self.p["kirp"])})
+
+    def otomatik_beyaz(self):
+        v = islem.otomatik_beyaz(islem.objektif(self.foto["kucuk"], self.p), self.p["kirp"])
+        if v is None:
+            self.statusBar().showMessage("Işığın rengi okunamadı: fotoğraf siyah beyaz, çok karanlık ya da çok parlak.", 8000)
+            return
+        self._ayarla({**self.p, "sicaklik": v[0], "ton": v[1]})
 
     def _beyaz_sec(self, nokta):
         v = islem.beyaz_ayari(islem.objektif(self.foto["orta"], self.p), nokta)
@@ -2234,7 +2242,7 @@ class Pencere(AnaPencere):
             "Fotoğrafa çift tıkla: %100 ile sığdır arasında geçer\nOrta tuşla sürükle: her araçta gezinir\n\n"
             "R: kırp   B: fırça   G: doğrusal degrade   D: dairesel degrade   C: renk maskesi\n"
             "O: maske alanını göster   Y: öncesini göster   V: el\n"
-            "J: leke sil   W: beyaz ayarı damlalığı   Ctrl+U: otomatik ışık\n"
+            "J: leke sil   W: beyaz ayarı damlalığı   Ctrl+U: otomatik ışık   Ctrl+Shift+U: otomatik beyaz ayarı\n"
             "K: öncesi ve sonrası yan yana   P: patlayan yerler   1-5: yıldız ver   0: yıldızı kaldır\n"
             "Page Up / Page Down: önceki / sonraki fotoğraf\n"
             "Şeritte Ctrl ya da Shift ile tıkla: birkaç fotoğraf seç, sonra yapıştır ya da dışa aktar\n\n"

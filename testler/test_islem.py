@@ -574,6 +574,28 @@ def test_beyaz_ayari():
     assert I.beyaz_ayari(im, (0.99, 0.99)) is None and I.beyaz_ayari(im, (-0.1, 0)) is None
 
 
+def test_otomatik_beyaz():
+    kirp = I.varsayilan()["kirp"]
+    r = np.random.default_rng(5)
+    renk = r.integers(60, 200, (8, 12, 1)) + r.integers(-25, 26, (8, 12, 3)) * (r.random((8, 12, 1)) > 0.3)  # üçte biri gri
+    renk = np.clip(renk, 0, 255).astype(np.uint8)
+    im = cv2.resize(renk, (600, 400), interpolation=cv2.INTER_NEAREST)
+    s0, t0 = I.otomatik_beyaz(im, kirp)
+    assert abs(s0) < 12 and abs(t0) < 12, "nötr ışığa az dokunmalı"
+    for ds, dt in ((40, 0), (-40, 0), (0, 30), (25, -20)):  # ışığı boya, geri getirsin
+        boyali = np.clip(im * np.exp2([0.35 * ds / 100, -0.25 * dt / 100, -0.35 * ds / 100]), 0, 255).astype(np.uint8)
+        s, t = I.otomatik_beyaz(boyali, kirp)
+        assert abs(s - s0 + ds) < 0.5 * abs(ds) + 6 and abs(t - t0 + dt) < 0.5 * abs(dt) + 6, (ds, dt, s, t)
+        p = ayarli(sicaklik=s, ton=t)
+        assert I.temizle(json.loads(json.dumps(p))) == p
+        s16, t16 = I.otomatik_beyaz(boyali.astype(np.uint16) * 257, kirp)
+        assert abs(s16 - s) <= 1 and abs(t16 - t) <= 1
+    for v in (0, 90, 255):
+        assert I.otomatik_beyaz(np.full((40, 60, 3), v, np.uint8), kirp) is None
+    s, t = I.otomatik_beyaz(np.full((40, 60, 3), (230, 120, 20), np.uint8), kirp)
+    assert -60 <= s < 0 and abs(t) <= 40, "tek renk fotoğrafta düzeltme sınırlı kalmalı"
+
+
 def test_otomatik_isik():
     kirp = I.varsayilan()["kirp"]
 
