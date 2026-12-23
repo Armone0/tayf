@@ -117,6 +117,49 @@ def main(cikti):
         QTest.mouseRelease(t, Qt.LeftButton, pos=m + QPoint(40, 40))
         assert len(kalan) == 2 and w.p["maskeler"] == kalan
 
+        # parça: ikinci maskeye eklenir, ayarı asıl maskede durur; güç, gizleme, çoğaltma, silme
+        w.maske_liste.setCurrentRow(1)
+        w.maske_kaydirici["pozlama"]._yeni(-1)
+        w.maske_ekle("dogrusal", "cikar")
+        w.maske_ekle("parlaklik", "kesis")
+        assert [m["birles"] for m in w.p["maskeler"]] == ["", "", "cikar", "kesis"] and w._ana_maske() is w.p["maskeler"][1]
+        w.isik_alt._yeni(100)
+        w.isik_ust._yeni(30)
+        assert (w._maske()["alt"], w._maske()["ust"]) == (0.3, 0.3) and w.isik_alt.deger() == 30
+        QTest.mouseClick(t, Qt.LeftButton, pos=o)
+        assert w._maske()["ust"] - w._maske()["alt"] > 0.05, "tıklanan yerin ışığı seçilir"
+        assert w.maske_kaydirici["pozlama"].deger() == -1 and not w.maske_kaydirici["sis"].isVisible()
+        w.maske_fazla.setChecked(True)
+        w.maske_kaydirici["sis"]._yeni(40)
+        w.maske_guc._yeni(50)
+        assert w.p["maskeler"][1]["ayar"]["sis"] == 40 and w.p["maskeler"][1]["guc"] == 0.5 and not w._maske()["ayar"]["sis"]
+        cek("3_parca")
+        w.e_maske_gizle.trigger()
+        assert w._maske()["gizli"] and "gizli" in w.maske_liste.currentItem().text()
+        w._maske_cogalt()
+        assert len(w.p["maskeler"]) == 7 and w.p["maskeler"][4]["ayar"]["sis"] == 40 and w.maske_liste.currentItem().text().startswith("3. ")
+        w._maske_cogalt(True)
+        assert w._maske()["ters"] and not any(w._maske()["ayar"].values()) and w.p["maskeler"][8]["birles"] == "ekle"
+        w.maske_sil()  # asıl maske parçalarıyla gider
+        w.maske_liste.setCurrentRow(4)
+        w.maske_sil()
+        assert len(w.p["maskeler"]) == 4
+        w.maske_liste.setCurrentRow(3)
+        w.maske_sil()
+        w.maske_sil()
+        assert len(w.p["maskeler"]) == 2 and w.maske_liste.currentRow() == 1
+        w.maske_fazla.setChecked(False)
+        w._gecmise_git(-1)
+        w._ayarla({**w.p, "maskeler": kalan})
+
+        # yalnız başka ayarla işe yarayan çubuklar o ayar açılınca görünür
+        w.panel_alan.widget().show()
+        assert w.kaydiricilar["vinyet_gen"].isHidden()
+        w.kaydiricilar["vinyet"]._yeni(-40)
+        assert not w.kaydiricilar["vinyet_gen"].isHidden()
+        w.kaydiricilar["vinyet"]._yeni(0)
+        assert w.kaydiricilar["vinyet_gen"].isHidden()
+
         # kırpma: oran seç, köşeden sürükle, oran korunsun
         w._arac("kirp")
         w.oran.setCurrentIndex(2)

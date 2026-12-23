@@ -634,7 +634,7 @@ class Tuval(QWidget):
     def _tutamaclar(self):
         """Seçili maskenin ekrandaki tutamaçları."""
         m = self.maske
-        if self.arac != "maske" or not m or m["tur"] in ("firca", "renk", "resim"):
+        if self.arac != "maske" or not m or m["tur"] in ("firca", "resim", *islem.GORUNTULU):
             return {}
         if m["tur"] == "dogrusal":
             a, b = m["a"], m["b"]
@@ -667,7 +667,7 @@ class Tuval(QWidget):
         elif self._bolme_x() is not None and abs(pos.x() - self._bolme_x()) < 14 and (
                 self.arac == "el" or abs(pos.y() - self.height() / 2) < 14):
             self.tut = "bolme"
-        elif self.arac == "beyaz" or (self.arac == "maske" and self.maske and self.maske["tur"] == "renk"):
+        elif self.arac == "beyaz" or (self.arac == "maske" and self.maske and self.maske["tur"] in islem.GORUNTULU):
             self.nokta_secildi.emit(self.kaynaga(pos))
         elif self.arac == "maske" and (self.nesne_bekle or self.maske and "noktalar" in self.maske):
             self.nesne_tiklandi.emit(self.kaynaga(pos), not e.modifiers() & Qt.AltModifier)
@@ -787,7 +787,7 @@ class Tuval(QWidget):
             self._bolme_ciz(c, k, bx)
         if self.arac == "kirp":
             self._kirp_ciz(c, k)
-        elif self.arac == "maske" and self.maske and self.maske["tur"] not in ("renk", "resim"):
+        elif self.arac == "maske" and self.maske and self.maske["tur"] not in ("resim", *islem.GORUNTULU):
             self._maske_ciz(c)
         elif self.arac == "maske" and self.maske and "noktalar" in self.maske:
             for x, y, ekle in self.maske["noktalar"]:
