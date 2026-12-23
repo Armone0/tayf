@@ -186,6 +186,7 @@ class Pencere(AnaPencere):
             E(y, "★" * n or "Yıldızı kaldır", lambda n=n: self._yildiz_ver(n), str(n))
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
+        m.addMenu(self.duzelt_menu)
         m.addSeparator()
         self.serit.setContextMenuPolicy(Qt.ActionsContextMenu)
         self.serit.addActions([E(m, "Seçili fotoğraflardan kolaj yap...", self.kolaj),
@@ -461,6 +462,12 @@ class Pencere(AnaPencere):
         for k, ad in (("dikey_p", "Dikey perspektif"), ("yatay_p", "Yatay perspektif")):
             self.perspektif[k] = o = Kaydirici(ad, -100, 100)
             o.degisti.connect(lambda v, k=k: self._kirp_yaz(k, v))
+        self.duzelt_menu = QMenu("Eğikliği kendisi düzeltsin", self)
+        for tur, ad in (("ufuk", "Ufku düzelt"), ("dikey", "Devrilen dik çizgileri düzelt"), ("tam", "Dik ve yatay çizgileri düzelt")):
+            self._eylem(self.duzelt_menu, ad, lambda tur=tur: self.duzelt(tur))
+        self.duzelt_d = QPushButton("Kendisi düzeltsin")
+        self.duzelt_d.setToolTip("Fotoğraftaki ufuk ve bina gibi düz çizgileri bulup eğikliği ve perspektifi ayarlar")
+        self.duzelt_d.setMenu(self.duzelt_menu)
         bitti, sifir = QPushButton("Bitti"), QPushButton("Kırpmayı sıfırla")
         bitti.clicked.connect(lambda: self._arac("el"))
         sifir.clicked.connect(self._kirp_sifirla)
@@ -472,6 +479,7 @@ class Pencere(AnaPencere):
             s.addWidget(b)
         d.addLayout(s)
         d.addWidget(self.oran)
+        d.addWidget(self.duzelt_d)
         for o in (self.aci, *self.perspektif.values()):
             d.addWidget(o)
         s = QHBoxLayout()
@@ -1443,6 +1451,18 @@ class Pencere(AnaPencere):
     def _kirp_yaz(self, k, v):
         self.p["kirp"][k] = v
         self.degisti()
+
+    def duzelt(self, tur):
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            v = islem.duzelt(islem.objektif(self.foto["orta"], self.p), self.p["kirp"], tur)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if v is None:
+            self.statusBar().showMessage("Bu fotoğrafta güvenilecek kadar düz çizgi bulunamadı. Kırpma bölümündeki çubuklarla elle düzeltebilirsin.", 10000)
+            return
+        self._geometri(lambda p, v: p["kirp"].update(v), v)
+        self.statusBar().showMessage("Düzeltildi. Beğenmezsen Ctrl+Z." if any(v.values()) else "Fotoğraf zaten düz görünüyor.", 8000)
 
     def _kirp_sifirla(self):
         self.p["kirp"].update(aci=0.0, dikey_p=0.0, yatay_p=0.0, kutu=list(islem.TAM_KARE))
