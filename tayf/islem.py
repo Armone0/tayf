@@ -64,6 +64,7 @@ MASKE_AYAR = [ISIK[0], ISIK[1], ISIK[2], ISIK[3], RENK[0], RENK[3], DETAY[1],
 MASKE_TEMEL = len(MASKE_AYAR)  # sonrakiler arayüzde "Daha fazla ayar" altında durur
 MASKE_AYAR += [ISIK[4], ISIK[5], RENK[1], RENK[2], DETAY[0], DETAY[2],
                ("keskinlik", "Keskinlik", -100, 100, 1), ("gren_azalt", "Gren azaltma", 0, 100, 1)]
+MASKE_RENK = [k for k in RENKLENDIRME if k[0][-2:] in ("_t", "_d")]  # maskede tekerler; parlaklığı pozlama, gölge ve parlak verir
 BIRLES = ("ekle", "cikar", "kesis")  # maskenin parçası: listede kendinden önceki asıl maskeyi değiştirir
 GORUNTULU = ("renk", "parlaklik")    # yeri fotoğrafın kendisine bakılarak bulunan maskeler
 
@@ -191,7 +192,8 @@ def hafiflet(p, g):
 def yeni_maske(tur, merkez=(0.5, 0.35)):
     """Konumlar kaynak fotoğrafın uzun kenarına bölünmüş koordinatlardır."""
     x, y = merkez
-    m = {"tur": tur, "ters": False, "birles": "", "gizli": False, "guc": 1.0, "ayar": {k[0]: 0.0 for k in MASKE_AYAR}}
+    m = {"tur": tur, "ters": False, "birles": "", "gizli": False, "guc": 1.0, "ayar": {k[0]: 0.0 for k in MASKE_AYAR + MASKE_RENK},
+         "egri": None}  # düzse None, değilse p["egri"] gibi
     if tur == "firca":
         m["vuruslar"] = []
     elif tur == "renk":
@@ -234,6 +236,18 @@ def yazi(d, k):
     return d[k] if isinstance(d.get(k), str) else ""
 
 
+def _egri_temizle(egri):
+    y = varsayilan()["egri"]
+    for k in y:
+        n = egri.get(k) if isinstance(egri, dict) else None
+        if isinstance(n, list):
+            sozluk = {round(_sayi(q[0], 0, 1), 4): _sayi(q[1], 0, 1)
+                      for q in n if isinstance(q, list) and len(q) == 2}
+            if len(sozluk) >= 2:
+                y[k] = [[x, sozluk[x]] for x in sorted(sozluk)]
+    return y
+
+
 def temizle(d):
     """Dosyadan okunan ayarı bilinen anahtar ve aralıklara indirger."""
     p = varsayilan()
@@ -249,14 +263,7 @@ def temizle(d):
         m = isik.get("m")
         if isinstance(m, list) and len(m) == 3 and all(isinstance(s, list) and len(s) == 3 for s in m):
             p["cekim_isigi"] = {"ad": isik["ad"], "m": [[_sayi(v, -50, 50) for v in s] for s in m]}
-    egri = d.get("egri")
-    for k in p["egri"]:
-        n = egri.get(k) if isinstance(egri, dict) else None
-        if isinstance(n, list):
-            sozluk = {round(_sayi(q[0], 0, 1), 4): _sayi(q[1], 0, 1)
-                      for q in n if isinstance(q, list) and len(q) == 2}
-            if len(sozluk) >= 2:
-                p["egri"][k] = [[x, sozluk[x]] for x in sorted(sozluk)]
+    p["egri"] = _egri_temizle(d.get("egri"))
     k = d.get("kirp")
     if isinstance(k, dict):
         h = p["kirp"]
@@ -291,8 +298,10 @@ def temizle(d):
             if isinstance(m.get("noktalar"), list):  # tıklanan nesne: sonradan yeni tıklamayla düzeltilebilsin
                 y["noktalar"] = [[*_nokta(n[:2]), n[2] is True] for n in m["noktalar"][:200] if isinstance(n, list) and len(n) == 3]
         ayar = m.get("ayar") if isinstance(m.get("ayar"), dict) else {}
-        for a, _, az, cok, _ in MASKE_AYAR:
+        for a, _, az, cok, _ in MASKE_AYAR + MASKE_RENK:
             y["ayar"][a] = _sayi(ayar.get(a), az, cok)
+        egri = _egri_temizle(m.get("egri"))
+        y["egri"] = None if egri == varsayilan()["egri"] else egri
         if m["tur"] == "firca":
             for v in m.get("vuruslar") if isinstance(m.get("vuruslar"), list) else []:
                 if isinstance(v, dict) and isinstance(v.get("n"), list) and v["n"]:
@@ -1064,6 +1073,43 @@ def _tablo(beyaz, siyah, kontrast, egriler):
     return x.astype(np.float32)
 
 
+def _egri_tablolari(egri, beyaz=0, siyah=0, kontrast=0):
+    """Kırmızı, yeşil ve mavinin tablosu; hepsi düzse None."""
+    e = {k: tuple(map(tuple, v)) for k, v in egri.items()}
+    if not (beyaz or siyah or kontrast or any(v != ((0.0, 0.0), (1.0, 1.0)) for v in e.values())):
+        return None
+    return [_tablo(beyaz, siyah, kontrast, (e["rgb"], e[k])) for k in "rgb"]
+
+
+def _tablo_uygula(c, tablo):
+    ix, y = (c * 32767.5 + 0.5).astype(np.int32), np.empty_like(c)
+    for i in range(3):
+        y[..., i] = np.take(tablo[i], ix[..., i], mode="clip")
+    return y
+
+
+def _bolge_hazirla(a):
+    """Renklendirme ayarından: [(bölge, eklenecek renk)], [(bölge, parlaklık)]."""
+    renk, isik = [], [(b, a[f"rb_{b}_p"] / 100 * (0.33 if b == "orta" else 0.6)) for b, _ in BOLGELER if a.get(f"rb_{b}_p")]
+    for b, _ in BOLGELER:
+        if a.get(f"rb_{b}_d"):
+            v = cv2.cvtColor(np.float32([[[a[f"rb_{b}_t"], 1, 1]]]), cv2.COLOR_HSV2RGB)[0, 0]
+            renk.append((b, (v - _parlaklik(v)) * 0.3 * a[f"rb_{b}_d"] / 100))
+    return renk, isik
+
+
+def _bolge_uygula(c, renk, isik, denge=0):
+    l = np.clip(_parlaklik(c), 0, 1)
+    if denge:  # artı: daha çok yer parlak sayılır
+        l = l ** (2 ** (-denge / 100))
+    agirlik = {"golge": (1 - l) ** 2, "orta": 4 * l * (1 - l), "parlak": l * l, "genel": np.ones_like(l)}
+    if isik:
+        c = c * np.exp2(sum(agirlik[ad] * v for ad, v in isik))[..., None]
+    for ad, v in renk:
+        c = c + agirlik[ad][..., None] * v
+    return c
+
+
 def _ton_tablosu(p, tur):
     """Renk tonuna göre 0..360 arası HSL miktarı; nötrse None."""
     v = [p[k[0]] / 100 for k in HSL[tur]]
@@ -1176,8 +1222,11 @@ def _isle(kaynak, p, roi):
     im = np.multiply(kaynak, 1 / np.iinfo(kaynak.dtype).max, dtype=np.float32)
 
     # gren azaltmadan önce: ekrandaki kırmızı gösterimle aynı görüntüye bakar
-    maskeler = [(grup_ciz(g, M, (gw, gh), (w, h), im) * np.float32(g[0]["guc"]), g[0]["ayar"]) for g in maske_gruplari(p["maskeler"])
-                if not g[0]["gizli"] and g[0]["guc"] and any(g[0]["ayar"].values())]
+    maskeler = [(grup_ciz(g, M, (gw, gh), (w, h), im) * np.float32(g[0]["guc"]), g[0]) for g in maske_gruplari(p["maskeler"])
+                if not g[0]["gizli"] and g[0]["guc"] and (g[0]["egri"] or any(g[0]["ayar"].values()))]
+    maske_egri = [(alan, _egri_tablolari(m["egri"])) for alan, m in maskeler if m["egri"]]
+    maskeler = [(alan, m["ayar"]) for alan, m in maskeler]
+    maske_renk = [(alan, r) for alan, ayar in maskeler if (r := _bolge_hazirla(ayar)[0])]
 
     if p["sacak_mor"] or p["sacak_yesil"]:
         im = _sacak(im, p["sacak_mor"] / 100, p["sacak_yesil"] / 100, olcek)
@@ -1203,18 +1252,9 @@ def _isle(kaynak, p, roi):
         k, y, m = cv2.split(im)
         sis = np.clip(_duzle(cv2.min(cv2.min(k, y), m), 25 * olcek, 0.01), 0, 1) * 0.85
 
-    egriler = {k: tuple(map(tuple, v)) for k, v in p["egri"].items()}
-    duz = ((0.0, 0.0), (1.0, 1.0))
-    tablo = None
-    if p["beyaz"] or p["siyah"] or p["kontrast"] or any(e != duz for e in egriler.values()):
-        tablo = [_tablo(p["beyaz"] / 100, p["siyah"] / 100, p["kontrast"] / 100, (egriler["rgb"], egriler[k]))
-                 for k in "rgb"]
+    tablo = _egri_tablolari(p["egri"], p["beyaz"] / 100, p["siyah"] / 100, p["kontrast"] / 100)
     ht, hd, hp = (_ton_tablosu(p, t) for t in "tdp")
-    bolge_renk, bolge_isik = [], [(b, p[f"rb_{b}_p"] / 100 * (0.33 if b == "orta" else 0.6)) for b, _ in BOLGELER if p[f"rb_{b}_p"]]
-    for b, _ in BOLGELER:
-        if p[f"rb_{b}_d"]:
-            v = cv2.cvtColor(np.float32([[[p[f"rb_{b}_t"], 1, 1]]]), cv2.COLOR_HSV2RGB)[0, 0]
-            bolge_renk.append((b, (v - _parlaklik(v)) * 0.3 * p[f"rb_{b}_d"] / 100))
+    bolge_renk, bolge_isik = _bolge_hazirla(p)
     lut = lut_tablosu(p["lut"]) if p["lut_guc"] else None
     cikti = np.empty_like(im)
 
@@ -1266,10 +1306,10 @@ def _isle(kaynak, p, roi):
         if any(m[1].get("kontrast") for m in maskeler):
             c = _kontrast(c, (deger("kontrast") - p["kontrast"] / 100)[..., None]).astype(np.float32)
         if tablo is not None:
-            ix = (c * 32767.5 + 0.5).astype(np.int32)
-            for i in range(3):
-                c[..., i] = np.take(tablo[i], ix[..., i], mode="clip")
+            c = _tablo_uygula(c, tablo)
         np.clip(c, 0, 1, out=c)
+        for alan, t in maske_egri:
+            c += (_tablo_uygula(c, t) - c) * alan[a:b, :, None]
 
         if ht is not None or hd is not None or hp is not None or var("canlilik", "doygunluk"):
             hsv = cv2.cvtColor(c, cv2.COLOR_RGB2HSV)
@@ -1293,14 +1333,9 @@ def _isle(kaynak, p, roi):
                 hsv[..., 0] = (hsv[..., 0] + ayar["ton_kay"]) % 360
                 c = c + (cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB) - c) * alan[a:b, :, None]
         if bolge_renk or bolge_isik:
-            l = np.clip(_parlaklik(c), 0, 1)
-            if p["rb_denge"]:  # artı: daha çok yer parlak sayılır
-                l = l ** (2 ** (-p["rb_denge"] / 100))
-            agirlik = {"golge": (1 - l) ** 2, "orta": 4 * l * (1 - l), "parlak": l * l, "genel": np.ones_like(l)}
-            if bolge_isik:
-                c = c * np.exp2(sum(agirlik[ad] * v for ad, v in bolge_isik))[..., None]
-            for ad, v in bolge_renk:
-                c = c + agirlik[ad][..., None] * v
+            c = _bolge_uygula(c, bolge_renk, bolge_isik, p["rb_denge"])
+        for alan, renk in maske_renk:
+            c = c + (_bolge_uygula(c, renk, []) - c) * alan[a:b, :, None]
         if lut is not None:
             c = np.clip(c, 0, 1)
             c = c + (lut_uygula(c, lut) - c) * (p["lut_guc"] / 100)
