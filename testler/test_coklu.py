@@ -154,6 +154,22 @@ def test_susle(d):
     dosya.disa_aktar(None, d / "s.webp", im, p, 95, en_cok=150_000)
     assert 0.6 * 150_000 < (d / "s.webp").stat().st_size <= 150_000
     print(f"  6 MP, üç sınırlı kayıt {time.perf_counter() - t:.1f} sn; son boyut {Image.open(d / 's.jpg').size}")
+    # keskinleştirme: kenar dikleşir, düz yer ve hafif gren aynı kalır, şerit sınırı iz bırakmaz, renk kaymaz
+    k = np.full((1100, 300, 3), 90, np.uint16) * 257
+    k[:, 150:] = 170 * 257
+    k = cv2.GaussianBlur(k, (0, 0), 1)
+    fark = {}
+    for tur in dosya.KESKIN:
+        s = dosya.keskinlestir(k, tur).astype(int)
+        fark[tur] = np.abs(np.diff(s[0, :, 0])).max()
+        assert s.shape == k.shape and (s[:, :130] == k[:, :130]).all() and np.ptp(s, 0).max() <= 1 and np.ptp(s, 2).max() <= 1
+    assert np.abs(np.diff(k[0, :, 0].astype(int))).max() < fark["ekran"] < fark["baski"]
+    gren = np.clip(np.random.default_rng(2).normal(120, 1.2, (200, 200, 1)), 0, 255).astype(np.uint8).repeat(3, 2)
+    assert dosya.keskinlestir(gren, "baski").std() < gren.std() * 1.5
+    dosya.disa_aktar(None, d / "n.png", im, p, uzun=800)
+    dosya.disa_aktar(None, d / "e.png", im, p, uzun=800, keskin="ekran")
+    n, e = (np.array(Image.open(d / a)) for a in ("n.png", "e.png"))
+    assert n.shape == e.shape and e.std() > n.std()
     (d / "x.jpg").write_bytes(b"")
     assert dosya.bos_ad(d / "x.jpg").name == "x (2).jpg" and dosya.bos_ad(d / "y.jpg").name == "y.jpg"
 

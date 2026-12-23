@@ -2170,7 +2170,8 @@ class Pencere(AnaPencere):
         uz = d.bicim.currentData()
         self.ayar.setValue("bicim", uz)
         self.ayar.setValue("kalite", d.kalite.value())
-        sus, en_cok = d.sus(), round(d.en_cok.value() * 1e6)
+        sus, en_cok, keskin = d.sus(), round(d.en_cok.value() * 1e6), d.keskin.currentData()
+        self.ayar.setValue("keskin", keskin)
         self.ayar.setValue("sus", json.dumps(sus))
         klasor = Path(self.ayar.value("aktar_klasor", str(self.yol.parent)))
         kalite, uzun = d.kalite.value(), d.uzun.currentData()
@@ -2178,7 +2179,7 @@ class Pencere(AnaPencere):
             hedef = QFileDialog.getExistingDirectory(self, f"{len(secili)} fotoğraf nereye kaydedilsin?", str(klasor))
             if hedef:
                 self.ayar.setValue("aktar_klasor", hedef)
-                self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.exif.isChecked(), sus, en_cok)
+                self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.exif.isChecked(), sus, en_cok, keskin)
             return
         hedef, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(klasor / f"{self.yol.stem}_{self._kopya_eki()}{uz}"), f"*{uz}")
         if not hedef:
@@ -2191,9 +2192,9 @@ class Pencere(AnaPencere):
         self.ayar.setValue("aktar_klasor", str(hedef.parent))
         yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
         exif = self.foto["exif"] if d.exif.isChecked() else b""
-        self._aktar_ekle(hedef, lambda: dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif, sus, en_cok))
+        self._aktar_ekle(hedef, lambda: dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif, sus, en_cok, keskin))
 
-    def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, exif_ekle, sus=None, en_cok=0):
+    def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, exif_ekle, sus=None, en_cok=0, keskin=""):
         """Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
         for yol in yollar:
             try:
@@ -2205,7 +2206,7 @@ class Pencere(AnaPencere):
 
             def is_(yol=yol, hedef=hedef, p=p):
                 im, exif = dosya.ac(yol)
-                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif if exif_ekle else b"", sus, en_cok)
+                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif if exif_ekle else b"", sus, en_cok, keskin)
             self._aktar_ekle(hedef, is_)
         self._aktar_goster(klasor)
 

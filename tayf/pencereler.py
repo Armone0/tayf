@@ -83,6 +83,8 @@ class DisaAktarPenceresi(QDialog):
         self.en_cok.setSpecialValueText("Sınır yok")
         self.en_cok.setToolTip("Dosya bu boyuta sığana kadar kaliteyi, yetmezse resmin boyutunu düşürür")
         self.uzun = _secenek((("Orijinal boyut", 0), ("4096 px", 4096), ("2048 px", 2048), ("1920 px", 1920), ("1080 px", 1080)), 0)
+        self.keskin = _secenek((("Yok", ""), ("Ekran için", "ekran"), ("Baskı için", "baski")), ayar.value("keskin", ""))
+        self.keskin.setToolTip("Fotoğraf son boyutuna geldikten sonra kenarları toparlar; küçültürken kaybolan netliği geri verir")
         self.exif = QCheckBox("Çekim bilgilerini ekle (varsa konum dahil)")
         self.exif.setChecked(exif_var or secili > 1)
         self.cerceve = _secenek(dosya.CERCEVELER, s["cerceve"])
@@ -100,7 +102,8 @@ class DisaAktarPenceresi(QDialog):
         f = QFormLayout()
         if secili > 1:
             f.addRow(self.hepsi)
-        for ad, o in (("Biçim", self.bicim), ("Kalite", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun)):
+        for ad, o in (("Biçim", self.bicim), ("Kalite", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun),
+                      ("Keskinleştir", self.keskin)):
             f.addRow(ad, o)
         f.addRow(self.exif)
         f.addRow("Çerçeve", self.cerceve)

@@ -336,8 +336,26 @@ def bos_ad(yol, alinmis=()):
     return hedef
 
 
-def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, en_cok=0):
-    """uzun: çerçeve dahil uzun kenar. en_cok: JPEG ve WebP için bayt sınırı (0: yok)."""
+KESKIN = {"ekran": (0.6, 0.7), "baski": (1.2, 1.1)}  # yarıçap (piksel), güç; mürekkep kâğıtta yayıldığı için baskıda ikisi de büyük
+
+
+def keskinlestir(c, tur):
+    """Küçültmenin yumuşattığı kenarları son boyutta toparlar. Yalnız parlaklığa bakar; çok küçük farklar (gren) büyümez."""
+    r, guc = KESKIN[tur]
+    cok, sonuc = np.iinfo(c.dtype).max, np.empty_like(c)
+    for y in range(0, len(c), 512):
+        ust = max(0, y - 8)
+        f = c[ust:y + 520].astype(np.float32) / cok
+        Y = cv2.cvtColor(f, cv2.COLOR_RGB2GRAY)
+        k = Y - cv2.GaussianBlur(Y, (0, 0), r)
+        a = np.abs(k)
+        f += (guc * k * a / (a + 0.01))[..., None]
+        sonuc[y:y + 512] = (np.clip(f, 0, 1) * cok + 0.5)[y - ust:y - ust + 512]
+    return sonuc
+
+
+def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, en_cok=0, keskin=""):
+    """uzun: çerçeve dahil uzun kenar. en_cok: JPEG ve WebP için bayt sınırı (0: yok). keskin: KESKIN anahtarı ya da boş."""
     hedef = Path(hedef)
     kaynak_mi(kaynak_yol, hedef)
     tur = hedef.suffix.lower()
@@ -346,6 +364,8 @@ def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, 
     if uzun:
         h, w = c.shape[:2]
         c = islem.kucult(c, max(1, round(uzun * max(w, h) / max(_cerceve_boyut(w, h, sus or SUS)))))
+    if keskin:  # çerçeve ve filigrandan önce
+        c = keskinlestir(c, keskin)
     if sus:
         c = susle(c, sus)
     if c.dtype == np.uint16 and not on_alti:
