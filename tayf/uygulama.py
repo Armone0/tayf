@@ -35,7 +35,7 @@ from katman import Studyo, qimage
 from onizle import Onizleme
 from kutuphane import Kutuphane
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, Tuval, klasorde_goster, qresim, resim_simgesi
-from pencereler import DisaAktarPenceresi, KolajPenceresi, KuyrukPenceresi
+from pencereler import DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
@@ -74,7 +74,7 @@ class Pencere(AnaPencere):
         self.gecmis, self.sira, self.kayitli = [], 0, None
         self.nesne_yeri = "", None        # tıklanacak nesne hangi maskeye, nasıl katılacak
         self.nesil = 0                    # her değişiklikte artar; eski sonuçları ayırt eder
-        self.pano = None
+        self.pano = self.onceki = None    # kopyalanan ayarlar; bundan önce açık olan fotoğrafın ayarları
         self.istenen = None
         self.toplu_geri = {}              # {yol: son toplu yapıştırmadan önceki ayar}
         self.aktar = {"toplam": 0, "kalan": 0, "hatalar": [], "hedefler": set()}
@@ -169,7 +169,9 @@ class Pencere(AnaPencere):
         self.e_ileri = E(m, "İleri al", lambda: self._gecmise_git(1), "Ctrl+Y")
         m.addSeparator()
         E(m, "Ayarları kopyala", self.kopyala, "Ctrl+Shift+C")
+        E(m, "Ayarları seçerek kopyala...", self.secerek_kopyala, "Ctrl+Alt+C")
         self.e_yapistir = E(m, "Ayarları yapıştır", self.yapistir, "Ctrl+Shift+V")
+        self.e_onceki = E(m, "Önceki fotoğrafın ayarlarını uygula", self.oncekini_uygula, "Ctrl+Alt+V")
         self.e_toplu_geri = E(m, "Toplu yapıştırmayı geri al", self._toplu_geri_al)
         m.addSeparator()
         E(m, "Tüm ayarları sıfırla", self.sifirla, "Ctrl+Shift+R")
@@ -809,6 +811,8 @@ class Pencere(AnaPencere):
             return
         self._durdu()
         self.foto, p, uyari = sonuc
+        if self.yol and yol != self.yol:
+            self.onceki = self._kopya(self.p)
         if yol != self.yol:  # aynı fotoğraf yeniden açıldıysa yüklenirken yapılan değişiklik kalsın
             self.p = p
         self.yol = yol
@@ -1020,6 +1024,7 @@ class Pencere(AnaPencere):
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self.e_yapistir.setEnabled(bool(self.foto and self.pano))
+        self.e_onceki.setEnabled(bool(self.foto and self.onceki))
         self.e_toplu_geri.setEnabled(bool(self.toplu_geri))
 
     def _ayarla(self, p):
@@ -1105,8 +1110,31 @@ class Pencere(AnaPencere):
 
     # ================= ayar işlemleri =================
 
+    @staticmethod
+    def _kopya(p):
+        return {k: copy.deepcopy(v) for k, v in p.items() if k not in islem.YEREL}
+
+    def secerek_kopyala(self):
+        try:
+            secili = json.loads(self.ayar.value("kopya", ""))
+        except (ValueError, TypeError):
+            secili = None
+        if not isinstance(secili, list):  # ilk açılışta hızlı kopyalamayla aynı
+            secili = [ad for ad, k in islem.KOPYA if not set(k) & set(islem.YEREL)]
+        d = KopyaPenceresi(self, self.p, secili)
+        if d.exec_() != QDialog.Accepted:
+            return
+        self.ayar.setValue("kopya", json.dumps(d.secilen()))
+        self.pano = {k: copy.deepcopy(self.p[k]) for ad, a in islem.KOPYA if ad in d.secilen() for k in a}
+        self._eylemleri_ayarla()
+        self.statusBar().showMessage(f"Kopyalandı: {', '.join(d.secilen())}. Şeritte birkaç fotoğraf seçip yapıştırabilirsin.", 8000)
+
+    def oncekini_uygula(self):
+        self._ayarla({**self.p, **copy.deepcopy(self.onceki)})
+        self.statusBar().showMessage("Önceki fotoğrafın ayarları uygulandı (kırpma, maske ve lekeler hariç).", 8000)
+
     def kopyala(self):
-        self.pano = {k: copy.deepcopy(v) for k, v in self.p.items() if k not in islem.YEREL}
+        self.pano = self._kopya(self.p)
         self._eylemleri_ayarla()
         self.statusBar().showMessage("Ayarlar kopyalandı (kırpma, maske ve lekeler hariç). Şeritte birkaç fotoğraf seçip yapıştırabilirsin.", 8000)
 
@@ -1118,9 +1146,10 @@ class Pencere(AnaPencere):
         if diger and self.istenen != self.yol:
             self.statusBar().showMessage("Fotoğraf açılıyor, birazdan yeniden dene.", 5000)
             return
+        yerel = [ad.lower() for ad, k in islem.KOPYA if set(k) & set(islem.YEREL) & set(self.pano)]
+        uyari = f"Şunlar da değişir: {', '.join(yerel)}." if yerel else "Kırpma, maske ve lekelerine dokunulmaz."
         if diger and QMessageBox.question(self, "Ayarları yapıştır", (
-                f"Ayarlar açık fotoğrafa ve seçili {len(diger)} fotoğrafa daha yapıştırılsın mı?\n"
-                "Kırpma, maske ve lekelerine dokunulmaz.")) != QMessageBox.Yes:
+                f"Ayarlar açık fotoğrafa ve seçili {len(diger)} fotoğrafa daha yapıştırılsın mı?\n{uyari}")) != QMessageBox.Yes:
             return
         self._ayarla({**self.p, **copy.deepcopy(self.pano)})
         if diger:

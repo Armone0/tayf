@@ -322,6 +322,12 @@ HEPSI = dict(pozlama=0.4, kontrast=20, golge=40, parlak=-40, netlik=30, doku=20,
              gren_azalt=20, vinyet=-30, canlilik=20, hsl_t5=30, rb_golge_t=220, rb_golge_d=20)
 
 
+def test_kopya_kutulari():
+    """Künye dışında her ayar tam bir kutuda durur: yeni eklenen ayar seçerek kopyalamada unutulmasın."""
+    k = [a for _, ks in I.KOPYA for a in ks]
+    assert len(k) == len(set(k)) and set(k) == set(I.varsayilan()) - set(I.KUNYE)
+
+
 def test_bolge_tam_ile_ayni():
     p = ayarli(**HEPSI, gren=20, kes_yari=60, kes_maske=50, renk_gren=60, vinyet_gen=40, gren_boy=50, rb_genel_p=20, rb_denge=30)
     m = I.yeni_maske("parlaklik")

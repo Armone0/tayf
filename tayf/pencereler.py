@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Dışa aktarma, dışa aktarma kuyruğu ve kolaj pencereleri."""
+"""Dışa aktarma, dışa aktarma kuyruğu, seçerek kopyalama ve kolaj pencereleri."""
 import json
 import random
 from pathlib import Path
@@ -168,6 +168,47 @@ class DisaAktarPenceresi(QDialog):
             if not Path(self.logo).is_file():
                 return
         super().accept()
+
+
+class KopyaPenceresi(QDialog):
+    """Hangi ayarların kopyalanacağını sorar. Kutular islem.KOPYA'dan gelir."""
+    def __init__(self, ebeveyn, p, secili):
+        """secili: işaretli gelecek kutuların adları."""
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Ayarları seçerek kopyala")
+        bos = islem.varsayilan()
+        self.degisen = [ad for ad, k in islem.KOPYA if any(p[a] != bos[a] for a in k)]
+        self.kutular = {}
+        d = QVBoxLayout(self)
+        d.addWidget(QLabel("Hangi ayarlar kopyalansın?"))
+        for ad, _ in islem.KOPYA:
+            k = self.kutular[ad] = QCheckBox(ad + (" (değişti)" if ad in self.degisen else ""), checked=ad in secili)
+            k.toggled.connect(self._guncelle)
+            d.addWidget(k)
+        s = QHBoxLayout()
+        for ad, adlar in (("Hepsi", list(self.kutular)), ("Yalnız değişenler", self.degisen), ("Hiçbiri", [])):
+            b = QPushButton(ad, autoDefault=False)
+            b.clicked.connect(lambda _, a=adlar: self.isaretle(a))
+            s.addWidget(b)
+        d.addLayout(s)
+        d.addWidget(QLabel("Maske ve lekeler öteki fotoğrafta aynı yere gelir,\noradakilerin yerini alır. Gökyüzü ve Konu yeniden aranmaz.", objectName="ipucu"))
+        k = QDialogButtonBox()
+        self.tamam = k.addButton("Kopyala", QDialogButtonBox.AcceptRole)
+        k.addButton("Vazgeç", QDialogButtonBox.RejectRole)
+        k.accepted.connect(self.accept)
+        k.rejected.connect(self.reject)
+        d.addWidget(k)
+        self._guncelle()
+
+    def isaretle(self, adlar):
+        for ad, k in self.kutular.items():
+            k.setChecked(ad in adlar)
+
+    def secilen(self):
+        return [ad for ad, k in self.kutular.items() if k.isChecked()]
+
+    def _guncelle(self, *_):
+        self.tamam.setEnabled(bool(self.secilen()))
 
 
 class KuyrukPenceresi(QDialog):
