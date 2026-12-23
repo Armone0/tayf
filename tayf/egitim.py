@@ -199,14 +199,14 @@ def ana_egitim(p):
          lambda: [p.maske_kaydirici["pozlama"], t],
          lambda: p.panel_alan.ensureWidgetVisible(p.maske_kaydirici["pozlama"], 0, 120),
          lambda: any(m["ayar"]["pozlama"] for m in p.p["maskeler"])),
-        ("Öncesine bak", "<b>Öncesi</b> düğmesine bas, ilk hâliyle karşılaştır. Bir daha basınca düzenlemen geri gelir.",
-         lambda: [dugme(p.e_once), t], lambda: p._arac("el"), p.e_once.isChecked),
+        ("Öncesiyle karşılaştır", "<b>Yan yana</b> düğmesine bas: solda ilk hâli, sağda düzenlediğin. Ortadaki çizgiyi sürükleyebilirsin.",
+         lambda: [dugme(p.e_bolme), t], lambda: p._arac("el"), p.e_bolme.isChecked),
         ("Tek tıkla görünüm", "<b>Hazır ayarlar</b> menüsünde siyah beyaz, sinematik gibi görünümler var. Kendi ayarını da "
-         "oraya kaydedebilirsin.", lambda: [menu(p.hazir_menu), t], lambda: p.e_once.isChecked() and p.e_once.trigger(), None),
+         "oraya kaydedebilirsin.", lambda: [menu(p.hazir_menu), t], lambda: p.e_bolme.isChecked() and p.e_bolme.trigger(), None),
         ("Ülgen: katmanlar", "Yazı ekleme, seçim, klon damgası ve katmanlar ayrı bölümde. Bu düğme fotoğrafı düzenlenmiş hâliyle "
          "oraya taşır, oradaki <b>Ayzıt</b> düğmesi geri getirir. Logo ve şekil çizmek için yanında <b>Tulpar</b> var.", lambda: [p.bolum_dugmeleri[1], t], None, None),
         ("Kaydet", "Bitince <b>Dışa aktar</b> ile yeni bir dosya oluştur. Ayarların zaten kendiliğinden saklanıyor. "
-         "Bu eğitimi Yardım menüsünden yeniden açabilirsin.", lambda: [dugme(p.e_aktar), t], None, None),
+         "Bu eğitimi Yardım menüsünden yeniden açabilirsin.", lambda: [p.ust_ana, t], None, None),
     ])
 
 
@@ -360,8 +360,17 @@ def yenilik_fotograf(p):
         ("Objektif düzeltme", "Geniş açıda dışa bombe yapan çizgileri <b>Fıçı düzeltme</b> doğrultur. Kenarlarda renkli çizgi "
          "varsa altındaki iki ayar onu siler. Biraz oynat.", lambda: [bozulma, t], ac(p.objektif_bolum, bozulma),
          lambda: p.p["bozulma"] != 0),
+        ("Beyaz ayarı ve eğiklik", "Fotoğraf menüsündeki <b>Otomatik beyaz ayarı</b> ışığın sarısını ya da mavisini giderir. Altındaki <b>Eğikliği "
+         "düzelt</b> ufku ve bina çizgilerini doğrultur.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+        ("Maskeleri birleştir", "Bir maske seçiliyken çıkan <b>Birleştir</b> düğmesi ona yer ekler ya da ondan çıkarır. Gökyüzünü seçip "
+         "ağacı fırçayla çıkarmak gibi.", lambda: [p.maske_dugme["Gökyüzü"], t],
+         lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_dugme["Gökyüzü"]))), None),
+        ("Kopyalar ve geçmiş", "<b>Yeni kopya</b> aynı fotoğrafın ikinci bir düzenlemesini açar, dosya çoğalmaz. Altındaki <b>Geçmiş</b> "
+         "bölümünde tıkladığın adıma dönersin.", lambda: [p.kopya_bolum.baslik, t], ac(p.kopya_bolum, p.kopya_bolum.baslik), None),
+        ("Seç, işaretle, karşılaştır", "<b>S</b> seçildi, <b>X</b> reddedildi der, <b>6-9</b> renk etiketi verir. <b>Shift+K</b> iki "
+         "fotoğrafı yan yana koyar, ikisi birlikte yakınlaşır.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("LUT", "Film renkleri için hazır tablolardır. İnternetten indirdiğin <b>.cube</b> dosyasını buradan seçersin, "
-         "gücünü alttaki çubukla ayarlarsın.", lambda: [p.lut_ad.parentWidget(), t], ac(p.lut_bolum, p.lut_ad), None),
+         "gücünü alttaki çubukla ayarlarsın.", lambda: [p.lut_ad.parentWidget(), t], ac(p.lut_bolum, p.lut_sec_d), None),
         ("Hazır ayarı kıs", "<b>Hazır ayarlar</b> bölümünde birine tıkla, altında çıkan <b>Gücü</b> çubuğuyla hafiflet. Kendi kaydettiklerini "
          "<b>Düzenle</b> düğmesinden günceller, adını değiştirirsin.", lambda: [p.hazir_bolum.baslik], None, None),
         ("Tarifini paylaş", "<b>Hazır ayarlar</b> menüsündeki <b>Paylaşmak için dosyaya kaydet</b>, bütün ayarlarını (LUT dahil) tek "
@@ -370,9 +379,9 @@ def yenilik_fotograf(p):
          "Benzer fotoğrafları yan yana getirebilir, seçtiklerinin adını topluca değiştirebilirsin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
-         "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+         "<b>Fotoğraf > Birleştir</b> menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Kalite ve netlik", "<b>Kalite</b> düğmesi greni temizler ve ayrıntıyı tamamlar; aynı boyda ya da büyüterek. Sonucu yeni dosyaya yazar. Yakın çekimde farklı "
-         "yerlere netlediğin kareleri <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+         "yerlere netlediğin kareleri <b>Birleştir</b> menüsündeki <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Önizle", "<b>Önizle</b> düğmesi ya da <b>F5</b>, elinde kalacak sonucu tam ekran gösterir. Dört bölümde de var. <b>Esc</b> ile çıkarsın.",
          lambda: _menu_yeri(p, "Görünüm"), None, None),
         ("Çalışma alanı", "Görünüm menüsündeki <b>Çalışma alanı</b>, işine göre yalnız gereken bölümleri açar: renk, rötuş ya da fotoğraf "

@@ -1179,7 +1179,7 @@ def test_kutuphane(d, cek):
     for i, y in enumerate((d / "k" / "kedi.jpg", d / "k" / "IŞIK.png", alt / "deniz.jpg")):
         cv2.imwrite(str(d / "g.jpg"), np.full((60, 90, 3), 60 * i + 40, np.uint8))
         y.write_bytes((d / "g.jpg").read_bytes())
-    dosya.json_yaz(dosya.ayar_yolu(alt / "deniz.jpg"), {"yildiz": 4, "etiket": ["yaz", 5, " "], "pozlama": 1.5})
+    dosya.json_yaz(dosya.ayar_yolu(alt / "deniz.jpg"), {"yildiz": 4, "bayrak": 1, "renk_etiketi": 3, "etiket": ["yaz", 5, " "], "pozlama": 1.5})
     w = uygulama.Pencere()
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.show()
@@ -1201,6 +1201,11 @@ def test_kutuphane(d, cek):
     k.yildiz.setCurrentIndex(4)
     assert gorunen() == ["deniz.jpg"]
     k.yildiz.setCurrentIndex(0)
+    for i, beklenen in ((1, ["deniz.jpg"]), (3, []), (2, ["IŞIK.png", "deniz.jpg", "kedi.jpg"]), (6, ["deniz.jpg"]), (4, [])):
+        k.isaret.setCurrentIndex(i)
+        assert gorunen() == beklenen, kutuphane.ISARETLER[i]
+    k.isaret.setCurrentIndex(0)
+    assert k.ogeler[alt / "deniz.jpg"].text() == "✓★★★★ deniz.jpg"
     # etiket: açık fotoğrafa ve diskteki diğerine; öteki ayarlar bozulmaz
     k.etiketle([k.ogeler[d / "k" / "kedi.jpg"], k.ogeler[alt / "deniz.jpg"]], [], ["aile"])
     assert w.p["etiket"] == ["aile"] and dosya.ozet_oku(d / "k" / "kedi.jpg") == (0, ["aile"])
@@ -1553,7 +1558,7 @@ def test_egitim(cek, boy=None):
            6: w.e_arac["kirp"].trigger,
            7: lambda: QTest.mouseClick(w.tuval, Qt.LeftButton, pos=w.tuval.ekrana([980 / 2400, 190 / 2400]).toPoint()),
            8: w.maske_dugme["dairesel"].click,
-           9: lambda: w.maske_kaydirici["pozlama"].cubuk.setValue(20), 10: w.e_once.trigger}
+           9: lambda: w.maske_kaydirici["pozlama"].cubuk.setValue(20), 10: w.e_bolme.trigger}
     for i in range(len(e.adimlar)):
         assert e.i == i
         QTest.qWait(250)

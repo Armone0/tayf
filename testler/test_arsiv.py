@@ -92,8 +92,9 @@ def test_sira_koleksiyon():
     assert arsiv.sirala(d, 1) == [("Mayıs 2024", [C, A]), ("Şubat 2020", [B])]
     assert arsiv.sirala(d, 2) == [("★★★★★", [B, C]), ("Yıldızsız", [A])]
     iyi = {"ad": "Yaz", "ara": "deniz", "yildiz": 3, "klasor": None, "makine": "X"}
-    bozuk = [5, {}, {**iyi, "ad": " "}, {**iyi, "yildiz": 9}, {**iyi, "yildiz": True}, {**iyi, "klasor": 3}, {**iyi, "ara": None}]
-    assert arsiv.koleksiyonlar({"koleksiyonlar": [*bozuk, iyi]}) == [iyi]
+    bozuk = [5, {}, {**iyi, "ad": " "}, {**iyi, "yildiz": 9}, {**iyi, "yildiz": True}, {**iyi, "klasor": 3}, {**iyi, "ara": None}, {**iyi, "isaret": 9}, {**iyi, "isaret": "x"}]
+    assert arsiv.koleksiyonlar({"koleksiyonlar": [*bozuk, iyi]}) == [{**iyi, "isaret": 0}]
+    assert arsiv.koleksiyonlar({"koleksiyonlar": [{**iyi, "isaret": 4}]}) == [{**iyi, "isaret": 4}]
     assert arsiv.koleksiyonlar({}) == arsiv.koleksiyonlar({"koleksiyonlar": 3}) == []
 
 
@@ -101,7 +102,7 @@ def test_kunye(d):
     p = islem.temizle({"baslik": "Boğaz", "not": 5, "yildiz": 2})
     assert p["baslik"] == "Boğaz" and p["not"] == "" and {"baslik", "not"} <= set(islem.YEREL)
     y = foto(d / "a.jpg")
-    assert dosya.kunye_oku(y) == {"yildiz": 0, "etiket": [], "baslik": "", "not": ""}
+    assert dosya.kunye_oku(y) == {"yildiz": 0, "bayrak": 0, "renk_etiketi": 0, "etiket": [], "baslik": "", "not": ""}
     dosya.ayar_yolu(y).write_text("[1]")
     assert dosya.ozet_oku(y) == (0, []) and dosya.ayar_yolu(y).exists()
 
@@ -297,7 +298,7 @@ def test_pencere(d, cek):
     QTest.keyClicks(k.baslik, "Zirve")
     k.not_.insertPlainText("Sisli sabah\nüşüdük")
     sec(acik)  # beklemeden başka fotoğrafa geçince de yazılır
-    assert dosya.kunye_oku(dag) == {"yildiz": 4, "etiket": [], "baslik": "Zirve", "not": "Sisli sabah\nüşüdük"} and dosya.ayar_oku(dag)[0]["pozlama"] == 1.5
+    assert dosya.kunye_oku(dag) == {"yildiz": 4, "bayrak": 0, "renk_etiketi": 0, "etiket": [], "baslik": "Zirve", "not": "Sisli sabah\nüşüdük"} and dosya.ayar_oku(dag)[0]["pozlama"] == 1.5
     assert k.baslik.text() == "" and k.not_.toPlainText() == ""
     QTest.keyClicks(k.baslik, "Kapak")
     bekle(lambda: w.p["baslik"] == "Kapak" and dosya.kunye_oku(acik)["baslik"] == "Kapak")

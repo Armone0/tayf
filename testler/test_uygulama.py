@@ -12,12 +12,13 @@ import tempfile
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt5.QtGui import QMouseEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtWidgets import QAction, QApplication, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import dosya
@@ -117,6 +118,70 @@ def main(cikti):
         QTest.mouseRelease(t, Qt.LeftButton, pos=m + QPoint(40, 40))
         assert len(kalan) == 2 and w.p["maskeler"] == kalan
 
+        # parça: ikinci maskeye eklenir, ayarı asıl maskede durur; güç, gizleme, çoğaltma, silme
+        w.maske_liste.setCurrentRow(1)
+        w.maske_kaydirici["pozlama"]._yeni(-1)
+        w.maske_ekle("dogrusal", "cikar")
+        w.maske_ekle("parlaklik", "kesis")
+        assert [m["birles"] for m in w.p["maskeler"]] == ["", "", "cikar", "kesis"] and w._ana_maske() is w.p["maskeler"][1]
+        w.isik_alt._yeni(100)
+        w.isik_ust._yeni(30)
+        assert (w._maske()["alt"], w._maske()["ust"]) == (0.3, 0.3) and w.isik_alt.deger() == 30
+        QTest.mouseClick(t, Qt.LeftButton, pos=o)
+        assert w._maske()["ust"] - w._maske()["alt"] > 0.05, "tıklanan yerin ışığı seçilir"
+        assert w.maske_kaydirici["pozlama"].deger() == -1 and not w.maske_kaydirici["sis"].isVisible()
+        w.maske_fazla.setChecked(True)
+        w.maske_kaydirici["sis"]._yeni(40)
+        w.maske_guc._yeni(50)
+        assert w.p["maskeler"][1]["ayar"]["sis"] == 40 and w.p["maskeler"][1]["guc"] == 0.5 and not w._maske()["ayar"]["sis"]
+        cek("3_parca")
+        satir = w.maske_liste.currentItem()
+        assert satir.text() == "Ortak yer: Parlaklık" and not satir.icon().isNull() and w.maske_ad.text() == "Seçili: Parlaklık"
+        for gizli in (True, False):  # listedeki göz
+            w.maske_liste.currentItem().setCheckState(Qt.Unchecked if gizli else Qt.Checked)
+            QTest.qWait(50)
+            assert w._maske()["gizli"] == gizli and w.maske_liste.currentRow() == 3
+        w.e_maske_gizle.trigger()
+        assert w._maske()["gizli"] and "gizli" in w.maske_liste.currentItem().text()
+        w._maske_cogalt()
+        assert len(w.p["maskeler"]) == 7 and w.p["maskeler"][4]["ayar"]["sis"] == 40 and w.maske_liste.currentItem().text().startswith("3. ")
+        w._maske_cogalt(True)
+        assert w._maske()["ters"] and not any(w._maske()["ayar"].values()) and w.p["maskeler"][8]["birles"] == "ekle"
+        w.maske_sil()  # asıl maske parçalarıyla gider
+        w.maske_liste.setCurrentRow(4)
+        w.maske_sil()
+        assert len(w.p["maskeler"]) == 4
+        w.maske_liste.setCurrentRow(3)
+        w.maske_sil()
+        w.maske_sil()
+        assert len(w.p["maskeler"]) == 2 and w.maske_liste.currentRow() == 1
+        w.maske_fazla.setChecked(False)
+        w._gecmise_git(-1)
+        w._ayarla({**w.p, "maskeler": kalan})
+
+        # eğikliği kendisi düzeltir: tek adımda geri alınır, çizgi yoksa dokunmaz
+        w._durdu()
+        eski, egik = w.foto["orta"], np.full((1000, 1500, 3), 220, np.uint8)
+        for y in (300, 500, 700):
+            cv2.line(egik, (100, y), (1400, y + 113), (30, 30, 30), 5)  # 5 derece
+        w.foto["orta"], once = egik, copy.deepcopy(w.p)
+        w.duzelt_menu.actions()[0].trigger()
+        assert abs(w.p["kirp"]["aci"] + 5) < 0.3 and w.aci.deger() == w.p["kirp"]["aci"]
+        w._gecmise_git(-1)
+        assert w.p == once
+        w.foto["orta"] = np.full((1000, 1500, 3), 128, np.uint8)
+        w.duzelt("tam")
+        assert w.p == once and "bulunamadı" in w.statusBar().currentMessage()
+        w.foto["orta"] = eski
+
+        # yalnız başka ayarla işe yarayan çubuklar o ayar açılınca görünür
+        w.panel_alan.widget().show()
+        assert w.kaydiricilar["vinyet_gen"].isHidden()
+        w.kaydiricilar["vinyet"]._yeni(-40)
+        assert not w.kaydiricilar["vinyet_gen"].isHidden()
+        w.kaydiricilar["vinyet"]._yeni(0)
+        assert w.kaydiricilar["vinyet_gen"].isHidden()
+
         # kırpma: oran seç, köşeden sürükle, oran korunsun
         w._arac("kirp")
         w.oran.setCurrentIndex(2)
@@ -144,6 +209,23 @@ def main(cikti):
         assert w.p["golge"] != 0, "sıfırlama geri alınabilmeli"
         cek("4a_sifirla")
 
+        # menüler: gruplar, tek kullanılan kısayollar, kısayolla yazı arasındaki boşluk
+        menuler = {e.text().replace("&", ""): e.menu() for e in w.menuBar().actions()}
+        assert [e.text() for e in menuler["Fotoğraf"].actions() if e.menu()] == [
+            "Değerlendir", "Eğikliği düzelt", "Yapay zekâyla kaliteyi artır", "Birleştir", "Döndür ve çevir"]
+        assert w.e_kirmizi in menuler["Görünüm"].actions() and "Yeni maske" in [e.text() for e in menuler["Araçlar"].actions()]
+        tuslar = [e.shortcut().toString() for e in w.findChildren(QAction) if not e.shortcut().isEmpty()]
+        assert len(tuslar) == len(set(tuslar)) and {"B", "Shift+C", "Ctrl+E", "3", "X", "9", "O"} <= set(tuslar)
+        for m in (menuler["Düzen"], menuler["Görünüm"]):
+            dar = m.sizeHint().width()
+            m.aboutToShow.emit()
+            m.aboutToShow.emit()  # her açılışta büyümesin
+            assert 20 <= m.sizeHint().width() - dar <= 30
+        w.e_aktar.setEnabled(False)
+        assert not w.ust_ana.isEnabled()
+        w.e_aktar.setEnabled(True)
+        assert w.ust_ana.isEnabled() and w.ust_ana.text() == "Dışa aktar"
+
         # leke silme: tıkla kapat, alt + tıkla kaldır
         w._kirp_sifirla()
         w.e_arac["leke"].trigger()
@@ -152,12 +234,14 @@ def main(cikti):
         suruk(t, t.ekrana([0.45, 0.3]).toPoint())
         QTest.mouseRelease(t, Qt.LeftButton, pos=t.ekrana([0.45, 0.3]).toPoint())
         assert len(w.p["lekeler"]) == 1 and len(w.p["lekeler"][0]["n"]) == 2 and w.p["lekeler"][0]["k"]
+        bekle(lambda: not w.leke_kutu.isHidden())
         cek("4b_leke")
         assert dosya.ayar_oku(d / "foto 0.jpg")[0]["lekeler"] == w.p["lekeler"]
         QTest.mouseClick(t, Qt.LeftButton, Qt.AltModifier, t.ekrana([0.8, 0.5]).toPoint())
         assert len(w.p["lekeler"]) == 1
         QTest.mouseClick(t, Qt.LeftButton, Qt.AltModifier, t.ekrana(n).toPoint())
         assert not w.p["lekeler"]
+        bekle(lambda: w.leke_kutu.isHidden())
         w._gecmise_git(-1)
         assert len(w.p["lekeler"]) == 1
 
@@ -168,9 +252,39 @@ def main(cikti):
         QTest.mouseClick(t, Qt.LeftButton, pos=nokta)
         v = islem.beyaz_ayari(w.foto["orta"], n)
         assert (w.p["sicaklik"], w.p["ton"]) == v and t.arac == "el", (v, w.p["sicaklik"], w.p["ton"])
+        w.otomatik_beyaz()
+        v = islem.otomatik_beyaz(islem.objektif(w.foto["kucuk"], w.p), w.p["kirp"])
+        assert v and (w.p["sicaklik"], w.p["ton"]) == v and w.kaydiricilar["sicaklik"].cubuk.value() == v[0]
         w.otomatik()
         assert w.kaydiricilar["pozlama"].cubuk.value() == round(w.p["pozlama"] / 0.05)
         assert len(w.p["lekeler"]) == 1 and len(w.p["maskeler"]) == 2
+
+        # fotoğrafın üstünde sürükleyerek renk ve ton eğrisi
+        w._durdu()
+        eski, nokta = copy.deepcopy(w.p), t.ekrana([0.7, 0.4]).toPoint()
+        for k in ("ust_d", "ust_egri"):
+            w.e_arac[k].trigger()
+            assert t.arac == k and (w.egri_bolum if k == "ust_egri" else w.hsl_bolum).baslik.isChecked()
+            w._ustunde([0.7, 0.4], 0.0)
+            is_ = w.ust_is
+            QTest.mouseClick(t, Qt.LeftButton, pos=nokta)
+            assert w.p == eski, "sürüklemeden basmak bir şey değiştirmemeli"
+            QTest.mousePress(t, Qt.LeftButton, pos=nokta)
+            suruk(t, nokta - QPoint(0, 20))
+            suruk(t, nokta - QPoint(0, 40))
+            QTest.mouseRelease(t, Qt.LeftButton, pos=nokta - QPoint(0, 40))
+            if k == "ust_d":
+                i = max(is_, key=is_.get)
+                assert w.p[f"hsl_d{i}"] == 20 and w.kaydiricilar[f"hsl_d{i}"].cubuk.value() == 20 and w.hsl_sekme.currentIndex() == 1
+            else:
+                assert len(w.p["egri"]["rgb"]) == 3 and w.egri.n is w.p["egri"]["rgb"]
+                cek("4b_ustunde")
+            assert islem.temizle(json.loads(json.dumps(w.p))) == w.p
+            w._durdu()
+            w._gecmise_git(-1)
+            assert w.p == eski, "tek geri alma yetmeli"
+        w.e_arac["el"].trigger()
+        assert not w.egri_bolum.baslik.isChecked()
 
         # yakınlaştır: tam çözünürlüklü bölge gelsin
         t.yakinlas(1)
@@ -220,6 +334,53 @@ def main(cikti):
         assert w.p["pozlama"] == 1, "aynı fotoğraf yeniden yüklenirken değişiklik kaybolmamalı"
         w._toplu_geri_al()
         assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once and not w.toplu_geri
+
+        # seçerek kopyala: yalnız işaretli kutular, istenince kırpma ve maske de gider; topluca geri alınır
+        w._ayarla({**w.p, "kontrast": 33.0, "golge": 12.0, "vinyet": -20.0, "maskeler": [islem.yeni_maske("dairesel")]})
+        w.p["kirp"]["kutu"] = [0.1, 0.1, 0.9, 0.9]
+        gercek, acilan = uygulama.KopyaPenceresi.exec_, []
+
+        def sec(*adlar, tamam=True):
+            def exec_(pen):
+                acilan.append((pen.secilen(), pen.degisen))
+                pen.isaretle([])
+                assert not pen.tamam.isEnabled()
+                pen.isaretle(adlar)
+                if cikti:
+                    pen.grab().save(str(cikti / "7_kopya.png"))
+                return uygulama.QDialog.Accepted if tamam else uygulama.QDialog.Rejected
+            uygulama.KopyaPenceresi.exec_ = exec_
+            w.secerek_kopyala()
+        w.pano = None
+        sec("Işık", tamam=False)
+        assert w.pano is None and "Işık" in acilan[0][0] and "Maskeler" not in acilan[0][0] and {"Işık", "Maskeler"} <= set(acilan[0][1])
+        sec("Işık", "Maskeler", "Kırpma ve döndürme")
+        sorular = []
+        QMessageBox.question = lambda *x: sorular.append(x[2]) or QMessageBox.Yes
+        w.yapistir()
+        q = dosya.ayar_oku(d / "foto 1.jpg")[0]
+        assert (q["kontrast"], q["vinyet"], q["kirp"]["kutu"], len(q["maskeler"])) == (33, once["vinyet"], [0.1, 0.1, 0.9, 0.9], 1)
+        assert "maskeler" in sorular[0] and "dokunulmaz" not in sorular[0]
+        w._toplu_geri_al()
+        assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once
+        sec("Işık")
+        assert set(acilan[-1][0]) == {"Işık", "Maskeler", "Kırpma ve döndürme"}, "son seçim hatırlanır"
+        uygulama.KopyaPenceresi.exec_ = gercek
+
+        # önceki fotoğrafın ayarı: kırpma ve maske gelmez, Ctrl+Z geri alır
+        w.serit.setCurrentRow(2)
+        bekle(lambda: w.yol.name == "foto 1.jpg")
+        w.e_onceki.trigger()
+        assert w.p["vinyet"] == -20 and not w.p["maskeler"] and w.p["kirp"] == once["kirp"]
+        w._gecmise_git(-1)
+        assert w.p == once
+        w._durdu()
+        w.serit.setCurrentRow(1)
+        bekle(lambda: w.yol.name == "foto 0.jpg")
+        w._ayarla({**w.p, "maskeler": [], "vinyet": 0.0, "kirp": islem.varsayilan()["kirp"]})
+        w._durdu()
+        w.serit.selectAll()
+        w.serit.item(0).setSelected(False)
         cik = d / "çıktı"
         cik.mkdir()
         (cik / "foto 1_duzenli.jpg").write_bytes(b"eski")
@@ -250,6 +411,13 @@ def main(cikti):
         assert len(list(cik.glob("*.tif"))) <= 2 and not list(cik.glob("*.tmp"))
         pencere = uygulama.DisaAktarPenceresi(w, w.ayar, False, 3)
         assert pencere.hepsi.isChecked() and "3" in pencere.hepsi.text()
+        for uz, acik in ((".webp", True), (".png", False), (".jpg", True)):
+            pencere.bicim.setCurrentIndex(pencere.bicim.findData(uz))
+            assert pencere.bicim.currentData() == uz and pencere.kalite.isEnabled() == pencere.en_cok.isEnabled() == acik, uz
+            if cikti and uz == ".webp":
+                pencere.show()
+                pencere.grab().save(str(cikti / "22_disa_aktar_webp.png"))
+                pencere.hide()
         w.serit.clearSelection()
         w.serit.setCurrentRow(1)
         bekle(lambda: w.istenen == w.yol and t.resim)
@@ -279,6 +447,9 @@ def main(cikti):
         w.hazir_bolum.baslik.setChecked(True)
         bekle(lambda: w.hazir_liste.count() == len(uygulama.HAZIR) + 1 + len(w.hazirlar))
         cek("23_hazir")
+        r = [w.hazir_liste.visualItemRect(w.hazir_liste.item(i)) for i in range(4)]
+        assert r[0].y() == r[2].y() < r[3].y(), "üç sütun"
+        assert abs(r[0].left() - (w.hazir_liste.viewport().width() - r[2].right())) < 6, "iki yanda eşit boşluk"
         w.hazir_liste.itemClicked.emit(w.hazir_liste.item(1))
         assert w.p["doygunluk"] == -100 and w.p["kirp"]["kutu"][0] == 0.1
         w.hazir_liste.itemClicked.emit(w.hazir_liste.item(0))
@@ -361,6 +532,42 @@ def main(cikti):
         w.kolaj()
         bekle(lambda: (cik / "kolaj.png").exists() and not w.aktar["kalan"])
         assert Image.open(cik / "kolaj.png").size == (3000, 3000)
+
+        # 16:9 boy; kaydedilen kolajın seçimleri sonraki açılışta gelir, vazgeçilenler gelmez, bozuk kayıt çökertmez
+        gelen, yeni = [], {"sayfa": "16:9 yatay", "bosluk": 4, "renk": "#204060"}
+
+        def sec(k):
+            gelen.append(k.secimler())
+            k.sayfa.setCurrentIndex(k.sayfa.findData(yeni["sayfa"]))
+            k.bosluk.setValue(yeni["bosluk"])
+            k.renk.ayarla(yeni["renk"])
+            if cikti:
+                k._ciz()
+                k.show()
+                k.grab().save(str(cikti / "25_kolaj_16_9.png"))
+            return k.Accepted
+        uygulama.KolajPenceresi.exec_ = sec
+        varsayilan = {"sayfa": "Kare", "bosluk": 1, "renk": "#ffffff"}
+        kaydet, uygulama.QFileDialog.getSaveFileName = uygulama.QFileDialog.getSaveFileName, lambda *x: ("", "")
+        w.kolaj()
+        bekle(lambda: len(gelen) == 1)
+        uygulama.QFileDialog.getSaveFileName = lambda *x: (str(cik / "genis.png"), "")
+        w.kolaj()
+        bekle(lambda: (cik / "genis.png").exists() and not w.aktar["kalan"])
+        assert gelen == [varsayilan, varsayilan]
+        im = Image.open(cik / "genis.png")
+        assert im.width * 9 == im.height * 16 and im.convert("RGB").getpixel((0, 0)) == (32, 64, 96)
+        uygulama.KolajPenceresi.exec_ = lambda k: gelen.append(k.secimler()) or k.Rejected
+        w.kolaj()
+        bekle(lambda: len(gelen) == 3)
+        assert gelen[-1] == yeni
+        for kotu in ("{", "[]", "null", '{"sayfa": "yok", "bosluk": 99, "renk": "renk"}', '{"sayfa": [], "bosluk": "4", "renk": 5}'):
+            w.ayar.setValue("kolaj", kotu)
+            w.kolaj()
+            bekle(lambda n=len(gelen): len(gelen) > n)
+            assert gelen[-1] == varsayilan, kotu
+        w.ayar.remove("kolaj")
+        uygulama.QFileDialog.getSaveFileName = kaydet
         uyari.clear()
         QMessageBox.warning = lambda *x: uyari.append(x[2])
         w.hdr()  # boyları farklı
@@ -383,7 +590,7 @@ def main(cikti):
         bekle(lambda: w.istenen == w.yol and t.resim)
         w._arac("el")
         w._ayarla({**islem.varsayilan(), "pozlama": -2.0})
-        w.e_bolme.trigger()
+        w.ust_cubuk.widgetForAction(w.e_bolme).click()  # üst çubuktaki düğme
         bekle(lambda: t.once and not w.bekle.isActive())
         QTest.qWait(300)
 
@@ -429,14 +636,19 @@ def main(cikti):
         w._kirp_sifirla()
         assert w.p["kirp"] == islem.varsayilan()["kirp"]
 
-        # yıldız: tuşla, düğmeyle, birden çok fotoğrafa; sıfırlama dokunmaz
+        # HSL: üç sekmenin çubukları ayrı ayrı renkli, yoksa hangisi ne yapıyor anlaşılmıyor
+        for i in range(len(islem.RENKLER)):
+            renkler = [w.kaydiricilar[f"hsl_{tur}{i}"].cubuk.renkler for tur in "tdp"]
+            assert all(renkler) and len({tuple(r) for r in renkler}) == 3
+
+        # yıldız: tuşla, menüden, birden çok fotoğrafa; sıfırlama dokunmaz
         def oge(ad):
             return next(i for i in map(w.serit.item, range(w.serit.count())) if i.data(Qt.UserRole).name == ad)
         w.serit.clearSelection()
         w.serit.setCurrentItem(oge("foto 0.jpg"))
         bekle(lambda: w.yol and w.yol.name == "foto 0.jpg" and w.istenen == w.yol)
-        w.yildizlar[3].click()
-        assert w.p["yildiz"] == 4 and dosya.yildiz_oku(w.yol) == 4 and oge("foto 0.jpg").text().startswith("★★★★ ")
+        w._isaret_ver("yildiz", 4)
+        assert w.p["yildiz"] == 4 and dosya.kunye_oku(w.yol)["yildiz"] == 4 and oge("foto 0.jpg").text().startswith("★★★★ ")
         w.sifirla()
         w._durdu()
         assert w.p["yildiz"] == 4
@@ -446,16 +658,111 @@ def main(cikti):
         w._gecmise_git(1)
         w._durdu()
         oge("foto 1.png").setSelected(True)
-        w._yildiz_ver(3)
-        assert dosya.yildiz_oku(d / "foto 1.png") == 3 and w.p["yildiz"] == 3
-        w.suz.setCurrentIndex(3)
+        w._isaret_ver("yildiz", 3)
+        assert dosya.kunye_oku(d / "foto 1.png")["yildiz"] == 3 and w.p["yildiz"] == 3
+        w.e_en_az[3].trigger()
         w.serit.selectAll()
         assert sorted(y.name for y in w._secili()) == ["foto 0.jpg", "foto 1.png"], "gizlenen fotoğraf toplu işleme girmemeli"
         cek("16_yildiz")
         w.serit.clearSelection()
         w._gez(1)
         bekle(lambda: w.yol.name == "foto 1.png")
-        w.suz.setCurrentIndex(0)
+        w.e_en_az[0].trigger()
+        # iki fotoğrafı karşılaştırma
+        import karsilastir
+        w.serit.clearSelection()
+        exec_ = karsilastir.Karsilastirma.exec_
+        karsilastir.Karsilastirma.exec_ = lambda self: self
+        try:
+            k = w.karsilastir_ac()
+        finally:
+            karsilastir.Karsilastirma.exec_ = exec_
+        k.setAttribute(Qt.WA_DontShowOnScreen)
+        k.setWindowState(Qt.WindowNoState)
+        k.show()
+        adlar = [y.name for y in k.yollar]
+        assert k.yollar[k.sira[0]] == w.yol and k.sira[0] != k.sira[1]
+        while k.yollar[k.sira[1]].name != "foto 0.jpg":
+            k.gez(-1)
+        bekle(lambda: all(g.tam for g in k.gozler))
+        g0, g1 = k.gozler
+        g1.yakinlas(1, QPointF(g1.width() * 0.3, g1.height() * 0.6))
+        assert g0.gorus is g1.gorus and abs(g1._cerceve().width() * g1.devicePixelRatioF() - g1.tam.width()) < 0.01 and g0.gorus["oran"] == 1
+        if cikti:
+            k.grab().save(str(cikti / "18_karsilastir.png"))
+        g1.yakinlas(None, QPointF(0, 0))
+        yildiz = dosya.kunye_oku(d / "foto 0.jpg")["yildiz"]
+        k._isaret_ver("bayrak", 1)  # sağdaki, diskten; soldaki açık fotoğraf
+        k.etkinles(0)
+        k._isaret_ver("bayrak", -1)
+        assert dosya.kunye_oku(d / "foto 0.jpg")["bayrak"] == 1 and dosya.kunye_oku(d / "foto 0.jpg")["yildiz"] == yildiz and w.p["bayrak"] == -1
+        assert k.adlar[1].text().startswith("✓") and k.adlar[0].text().startswith("✕")
+        sag = k.sira[1]
+        k.sola_al()
+        assert k.sira[0] == sag and k.sira[1] != sag
+        while k._komsu(-1) is not None:
+            k.gez(-1)
+        k.gez(-1)
+        assert k.yollar[k.sira[1]].name == adlar[0]
+        bekle(lambda: "açılamadı" in k.gozler[1].yazi)  # bozuk.jpg
+        k.reject()
+        assert not k.resimler and not k.gozler[0].tam
+        w._isaretle([d / "foto 0.jpg", w.yol], "bayrak", 0)
+
+        # kopyalar ve geçmiş
+        w._durdu()
+        ilk = copy.deepcopy(w.p)
+        for b in (w.kopya_bolum, w.gecmis_bolum):
+            b.baslik.setChecked(True)
+        w.yeni_kopya()
+        w.kaydiricilar["pozlama"].cubuk.setValue(20)
+        w._durdu()
+        assert w.p["kopya"] == 1 and w.p["pozlama"] == 1 and dosya.ayar_oku(w.yol)[0] == w.p
+        assert [w.gecmis_liste.item(i).text() for i in range(2)] == ["Pozlama +1.00", "Yeni kopya: Kopya 1"] and w.gecmis_liste.currentRow() == 0
+        bekle(lambda: w.kopya_liste.count() == 2 and w.kopya_liste.currentRow() == 1)
+        w._kopya_kiyasla(0)
+        assert w._once_ayar(w.p)["pozlama"] == ilk["pozlama"] and t.bolme == 0.5
+        bekle(lambda: t.once)
+        cek("17_kopyalar")
+        w.panel_alan.verticalScrollBar().setValue(9999)
+        cek("17b_kopyalar")
+        w.e_bolme.trigger()
+        assert w.kiyas is None and w._kopya_eki() == "Kopya 1"
+        w.kopya_liste.itemClicked.emit(w.kopya_liste.item(0))
+        assert w.p["kopya"] == 0 and w.p["pozlama"] == ilk["pozlama"] and w.kaydiricilar["pozlama"].deger() == ilk["pozlama"]
+        assert w.gecmis_liste.item(0).text() == "Açılan: Asıl"
+        w._gecmis_ac(len(w.gecmis) - 2)
+        assert w.p["kopya"] == 1 and w.p["pozlama"] == 1 and w.gecmis_liste.currentRow() == 1
+        w._gecmis_ac(len(w.gecmis) - 4)
+        assert w.p == ilk
+        w._durdu()
+        for b in (w.kopya_bolum, w.gecmis_bolum):
+            b.baslik.setChecked(False)
+
+        # bayrak ve renk etiketi: birden çok fotoğrafa verilir, süzülür, yıldıza dokunmaz
+        oge("foto 0.jpg").setSelected(True)
+        w._isaret_ver("bayrak", -1)
+        w._isaret_ver("renk_etiketi", 4)
+        for ad in ("foto 0.jpg", "foto 1.png"):
+            k = dosya.kunye_oku(d / ad)
+            assert (k["yildiz"], k["bayrak"], k["renk_etiketi"]) == (3, -1, 4) and oge(ad).text() == "✕★★★ " + ad
+            c = oge(ad).icon().pixmap(96, 64).toImage()
+            assert c.pixelColor(c.width() // 2, c.height() - 2).name() == islem.ETIKET_RENK[3][1]
+        cek("16b_bayrak")
+        w.serit.clearSelection()
+        w._isaret_ver("bayrak", 1)
+        w._isaret_ver("renk_etiketi", 4)
+        assert w.p["renk_etiketi"] == 0 and w.p["bayrak"] == 1, "aynı renge yeniden basınca kalkmalı"
+
+        def gorunen():
+            return {i.data(Qt.UserRole).name for i in map(w.serit.item, range(w.serit.count())) if not i.isHidden()}
+        hepsi = gorunen()
+        for k, n, beklenen in (("bayrak", 1, {"foto 1.png"}), ("bayrak", 2, hepsi - {"foto 0.jpg"}), ("bayrak", 3, {"foto 0.jpg"}),
+                               ("renk_etiketi", 4, {"foto 0.jpg"}), ("renk_etiketi", 1, set())):
+            w.e_suz[k][n].trigger()
+            assert gorunen() == beklenen, (k, n)
+            w.e_suz[k][0].trigger()
+        assert gorunen() == hepsi
         w._gez(-2 + 1)
         bekle(lambda: w.yol.name == "foto 1.jpg")
         # sayı kutusuna yazarken rakamlar yıldız vermez
@@ -484,7 +791,8 @@ def main(cikti):
         from test_islem import cube
         (d / "ters.cube").write_text(cube(lambda v: 1 - v, 9))
         w._lut_al(d / "ters.cube")
-        assert w.p["lut"].startswith("ters-") and w.kaydiricilar["lut_guc"].deger() == 100 and "ters" == w.lut_ad.text()
+        assert w.p["lut"].startswith("ters-") and w.kaydiricilar["lut_guc"].deger() == 100 and w.lut_ad.text() == "Seçili: ters"
+        assert not w.lut_kaldir.isHidden() and w.lut_ipucu.isHidden()
         w._tarif_yaz(d / "benim.tayf")
         (d / "ters.cube").unlink()
         for f in islem.LUT_KLASOR.iterdir():

@@ -31,14 +31,14 @@ Tayf'ın dört bölümü adını Türk mitolojisinden alır:
 <img src="docs/ekran/duzenle.jpg" alt="Düzenleme ekranı: roket fotoğrafının öncesi ve sonrası yan yana" width="100%">
 
 - **Işık ve renk:** pozlama, kontrast, gölgeler, ton eğrisi, renk karışımı, renklendirme, sis giderme, gren azaltma
-- **Bölgesel ayar:** fırça, doğrusal, dairesel ve renge göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur
-- **Onarım:** leke silme, beyaz ayarı damlalığı, otomatik ışık, eğiklik, perspektif, fıçı ve renk saçılması düzeltme
+- **Bölgesel ayar:** fırça, doğrusal, dairesel, renge ve parlaklığa göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur; maskeler birbirine eklenir, birbirinden çıkarılır
+- **Onarım:** leke silme, otomatik ışık ve beyaz ayarı, beyaz ayarı damlalığı, eğiklik ve perspektif (istersen kendisi düzeltir), fıçı ve renk saçılması düzeltme
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla kaliteyi artırma:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
-- **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
+- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
 
@@ -104,7 +104,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-2.2-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-2.2-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
+1. **[Tayf-2.4-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-2.4-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
 
@@ -159,6 +159,11 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 
 ## Bilinen sınırlar
 
+- Geçmiş yalnız fotoğraf açıkken durur ve en çok 100 adım tutar; kalıcı olsun istediğin hâl için kopya aç. Dışa aktarma ve şerit, kopyalardan yalnız açık olanı kullanır.
+- Mor ve yeşil saçak giderme yalnız renge ve kenara bakar: parlak göğün önündeki yaprağın ya da mor bir nesnenin kenarı da biraz solabilir.
+- Fotoğrafın üstünde sürükleyerek renk değiştirme, o rengi fotoğrafın her yerinde değiştirir; yalnız bir yer için renk maskesi kullan.
+- Otomatik beyaz ayarı, tek rengin kapladığı fotoğrafta (yakın çekim çiçek, gün batımı) konunun rengini ışık sanıp biraz soldurabilir.
+- Eğikliği kendisi düzeltirken düz çizgilere bakar: yukarı doğru daralan kule gibi gerçekten eğik yapıları da dikleştirmeye çalışabilir.
 - RAW açma gerçek dosyalarla yalnız bir telefonun üç DNG'sinde sınandı.
 - HDR, odak birleştirme ve panorama yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
 - Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer. Odağı kaçmış fotoğrafı düzeltmez; kumaş gibi çok sık desenleri değiştirebilir.
@@ -168,6 +173,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.
+- WebP'nin bir kenarı en çok 16383 piksel olabilir; daha uzun fotoğrafı WebP olarak kaydetmez, nedenini söyler.
 
 ## Teşekkürler
 

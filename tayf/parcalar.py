@@ -6,10 +6,10 @@ import subprocess
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
+from PyQt5.QtCore import QEvent, QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import (QAction, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSizePolicy, QSlider, QToolButton,
-                             QWidget)
+from PyQt5.QtWidgets import (QAction, QApplication, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
+                             QSlider, QToolButton, QWidget)
 
 import islem
 import tema
@@ -22,9 +22,16 @@ def qresim(a):
     return QImage(a.tobytes(), w, h, 3 * w, QImage.Format_RGB888).copy()
 
 
-def resim_simgesi(resim):
-    """Listede seçilince de kendi renginde kalan küçük resim (Qt seçiliyi maviye boyar)."""
+def resim_simgesi(resim, renk=None, soluk=False):
+    """Listede seçilince de kendi renginde kalan küçük resim (Qt seçiliyi maviye boyar). renk: altına çekilen etiket şeridi."""
     p = QPixmap.fromImage(resim)
+    if renk or soluk:
+        c = QPainter(p)
+        if soluk:
+            c.fillRect(p.rect(), QColor(0, 0, 0, 170))
+        if renk:
+            c.fillRect(0, p.height() - max(4, p.height() // 12), p.width(), p.height(), QColor(renk))
+        c.end()
     s = QIcon(p)
     s.addPixmap(p, QIcon.Selected)
     return s
@@ -76,6 +83,32 @@ class AnaPencere(QMainWindow):
         menu.addAction(e)
         return e
 
+    def _ust_aktar(self, e):
+        """Üst çubuktaki amber düğmenin eylemi. Menüdekinden ayrıdır: koyu simgesi menünün koyu zemininde görünmez."""
+        a = QAction(tema.simge("aktar", tema.VURGU_YAZI), "Dışa aktar", self)
+        a.setToolTip(f"Dışa aktar ({e.shortcut().toString(QKeySequence.NativeText)})")
+        a.triggered.connect(e.trigger)
+        e.changed.connect(lambda: a.setEnabled(e.isEnabled()))
+        e.setIcon(tema.simge("aktar"))
+        return a
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self._menuler_ferah:
+            self._menuler_ferah = True
+            for m in self.findChildren(QMenu):
+                m.aboutToShow.connect(lambda m=m: self._menu_ferahlat(m))
+
+    @staticmethod
+    def _menu_ferahlat(m):
+        """Qt menüyü en uzun yazı kısayola değecek kadar dar açıyor; araya boşluk koyar."""
+        if any(e.shortcut() for e in m.actions()):
+            m.setMinimumWidth(0)
+            QApplication.sendEvent(m, QEvent(QEvent.StyleChange))  # ölçü yeniden hesaplansın
+            m.setMinimumWidth(max(m.actionGeometry(e).width() for e in m.actions()) + 34)  # 10: menünün kenarları; menü iki sütuna bölünebilir
+            QApplication.sendEvent(m, QEvent(QEvent.StyleChange))
+
+    _menuler_ferah = False
     ust_cubuk = ust_ana = None
     _cubuk_genis = 0
 
@@ -113,6 +146,14 @@ class AnaPencere(QMainWindow):
             self.bolum_dugmeleri.append(b)
         cubuk.addWidget(kap)
         cubuk.addSeparator()
+
+
+def ayrac(d, bosluk=10):
+    """Panelde iki işi birbirinden ayıran ince çizgi ve altındaki boşluk."""
+    c = QFrame(objectName="ayrac")
+    c.setFixedHeight(1)
+    d.addWidget(c)
+    d.addSpacing(bosluk)
 
 
 class RenkTekeri(QWidget):
@@ -370,6 +411,30 @@ class Kaydirici(QWidget):
         return self.kutu.value()
 
 
+class ResimIzgarasi(QListWidget):
+    """Küçük resimler üç eşit sütunda; sağda boşluk kalmaz."""
+    SATIR = 84
+
+    def __init__(self):
+        super().__init__()
+        self.setViewMode(QListWidget.IconMode)
+        self.setMovement(QListWidget.Static)
+        self.setResizeMode(QListWidget.Adjust)
+        self.setIconSize(QSize(82, 58))
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.boyunu_ayarla(0)
+
+    def boyunu_ayarla(self, n):
+        """n resim için en çok üç satır. Çubuk "gerekince" olsaydı Qt ona hep yer ayırır, üçüncü sütun alta düşerdi."""
+        satir = -(-n // 3)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn if satir > 3 else Qt.ScrollBarAlwaysOff)
+        self.setFixedHeight(min(3, max(1, satir)) * self.SATIR + 8)
+
+    def resizeEvent(self, e):
+        self.setGridSize(QSize((self.viewport().width() - 1) // 3, self.SATIR))  # tam üçte bir olunca üçüncüsü alta düşüyor
+        super().resizeEvent(e)
+
+
 class Baslik(QToolButton):
     """Panel bölümünün başlığı; bölümde değişiklik varsa sağda amber nokta gösterir."""
 
@@ -519,6 +584,7 @@ class Tuval(QWidget):
     nesne_tiklandi = pyqtSignal(object, bool)  # kaynak koordinatı, False: maskeden çıkar
     leke_cizildi = pyqtSignal(object)   # leke silme vuruşunun noktaları
     leke_kaldir = pyqtSignal(int)
+    ustunde = pyqtSignal(object, float)  # fotoğraf üstünde ayar: basılan yer (sürerken None), yukarı ya da sağa gidilen piksel
 
     def __init__(self):
         super().__init__()
@@ -634,7 +700,7 @@ class Tuval(QWidget):
     def _tutamaclar(self):
         """Seçili maskenin ekrandaki tutamaçları."""
         m = self.maske
-        if self.arac != "maske" or not m or m["tur"] in ("firca", "renk", "resim"):
+        if self.arac != "maske" or not m or m["tur"] in ("firca", "resim", *islem.GORUNTULU):
             return {}
         if m["tur"] == "dogrusal":
             a, b = m["a"], m["b"]
@@ -667,10 +733,13 @@ class Tuval(QWidget):
         elif self._bolme_x() is not None and abs(pos.x() - self._bolme_x()) < 14 and (
                 self.arac == "el" or abs(pos.y() - self.height() / 2) < 14):
             self.tut = "bolme"
-        elif self.arac == "beyaz" or (self.arac == "maske" and self.maske and self.maske["tur"] == "renk"):
+        elif self.arac == "beyaz" or (self.arac == "maske" and self.maske and self.maske["tur"] in islem.GORUNTULU):
             self.nokta_secildi.emit(self.kaynaga(pos))
         elif self.arac == "maske" and (self.nesne_bekle or self.maske and "noktalar" in self.maske):
             self.nesne_tiklandi.emit(self.kaynaga(pos), not e.modifiers() & Qt.AltModifier)
+        elif self.arac.startswith("ust_"):
+            self.tut, self.basla = "ustunde", pos
+            self.ustunde.emit(self.kaynaga(pos), 0.0)
         elif self.arac == "leke" and e.modifiers() & Qt.AltModifier:
             q = self.kaynaga(pos)
             uzak = [min(math.dist(q, n) for n in l["n"]) - l["r"] for l in self.p["lekeler"]]
@@ -705,6 +774,8 @@ class Tuval(QWidget):
         elif isinstance(self.tut, tuple):
             self._kirp_surukle(pos)
             self.duzenlendi.emit()
+        elif self.tut == "ustunde":
+            self.ustunde.emit(None, pos.x() - self.basla.x() + self.basla.y() - pos.y())
         elif self.tut == "leke":
             q = self.kaynaga(pos)
             if math.dist(self.leke[-1], q) > self.leke_r * 0.15:
@@ -787,7 +858,7 @@ class Tuval(QWidget):
             self._bolme_ciz(c, k, bx)
         if self.arac == "kirp":
             self._kirp_ciz(c, k)
-        elif self.arac == "maske" and self.maske and self.maske["tur"] not in ("renk", "resim"):
+        elif self.arac == "maske" and self.maske and self.maske["tur"] not in ("resim", *islem.GORUNTULU):
             self._maske_ciz(c)
         elif self.arac == "maske" and self.maske and "noktalar" in self.maske:
             for x, y, ekle in self.maske["noktalar"]:

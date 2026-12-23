@@ -78,6 +78,16 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     import katman as K
     import tema
     import yapay
+    # yapay zekâ maskesini yenileyince ya da silince kullanıcının parçaları doğru maskede kalır
+    p = islem.varsayilan()
+    parca = {**islem.yeni_maske("dairesel", (0.2, 0.2)), "birles": "cikar", "ad": "benim"}
+    p["maskeler"] = [{**islem.yeni_maske("dogrusal"), "ad": "Kullanıcının"}, {**islem.yeni_maske("dairesel"), "ad": "YZ lamba"}, parca, islem.yeni_maske("firca")]
+    q = yapay._ayarla(im, None, False, None, [{"ad": "lamba", "yer": "elips", "kutu": [0, 0, 1, 1], "ayar": {"sis": 20}}], p)
+    assert [(m.get("ad"), m["birles"]) for m in q["maskeler"]] == [("Kullanıcının", ""), (None, ""), ("YZ lamba", ""), ("benim", "cikar")]
+    alan = yapay.maske_alani(im, q, q["maskeler"][2])
+    assert alan[320, 320] < 0.01 and alan[450, 800] > 0.9
+    assert yapay.maske_listesi(im, q).count("\nMaske") == 3
+    assert len(yapay._ayarla(im, None, False, None, None, p, None, ["lamba"])["maskeler"]) == 2
     yapay.KOKLER[:], coz, cozulen = [is_], Path.resolve, []
     Path.resolve = lambda y, *a: cozulen.append(y) or coz(y, *a)
     for kotu in (r"\\sunucu\paylas\a.jpg", "//sunucu/paylas/a.jpg", r"\\.\C:\a.jpg", r"\\?\UNC\sunucu\a.jpg", r"C:\Windows\a.jpg", "Q:a.jpg", r"\Windows\a.jpg"):

@@ -33,32 +33,53 @@ DETAY = [
     ("netlik", "Netlik", -100, 100, 1),
     ("sis", "Sis giderme", -100, 100, 1),
     ("keskinlik", "Keskinlik", 0, 100, 1),
+    ("kes_yari", "Keskinlik genişliği", -100, 100, 1),
+    ("kes_maske", "Yalnız kenarlar", 0, 100, 1),
     ("gren_azalt", "Gren azaltma", 0, 100, 1),
+    ("renk_gren", "Renk greni azaltma", 0, 100, 1),
     ("cilt", "Cilt yumuşatma", 0, 100, 1),
     ("vinyet", "Vinyet", -100, 100, 1),
+    ("vinyet_gen", "Vinyet genişliği", -100, 100, 1),
     ("gren", "Film greni", 0, 100, 1),
+    ("gren_boy", "Gren boyutu", -100, 100, 1),
 ]
+BAGLI = {"kes_yari": "keskinlik", "kes_maske": "keskinlik", "vinyet_gen": "vinyet", "gren_boy": "gren"}  # öteki 0 iken etkisiz
 RENKLER = [("Kırmızı", 0), ("Turuncu", 30), ("Sarı", 60), ("Yeşil", 120),
            ("Camgöbeği", 180), ("Mavi", 240), ("Mor", 270), ("Macenta", 300)]
 HSL = {tur: [(f"hsl_{tur}{i}", ad, -100, 100, 1) for i, (ad, _) in enumerate(RENKLER)] for tur in "tdp"}
-BOLGELER = [("golge", "Gölgeler"), ("orta", "Orta tonlar"), ("parlak", "Parlak alanlar")]
+BOLGELER = [("golge", "Gölgeler"), ("orta", "Orta tonlar"), ("parlak", "Parlak alanlar"), ("genel", "Genel")]
 RENKLENDIRME = [k for b, _ in BOLGELER for k in (
-    (f"rb_{b}_t", "Renk", 0, 360, 1), (f"rb_{b}_d", "Miktar", 0, 100, 1))]
+    (f"rb_{b}_t", "Renk", 0, 360, 1), (f"rb_{b}_d", "Miktar", 0, 100, 1), (f"rb_{b}_p", "Parlaklık", -100, 100, 1))
+                ] + [("rb_denge", "Denge", -100, 100, 1)]
 OBJEKTIF = [
     ("bozulma", "Fıçı düzeltme", -100, 100, 1),
     ("sac_k", "Kırmızı saçılma", -100, 100, 1),
     ("sac_m", "Mavi saçılma", -100, 100, 1),
 ]
+SACAK = [("sacak_mor", "Mor saçak", 0, 100, 1), ("sacak_yesil", "Yeşil saçak", 0, 100, 1)]
 LUT = [("lut_guc", "LUT gücü", 0, 100, 1)]
 LUT_KLASOR = None  # uygulama açılırken verir
 MASKE_AYAR = [ISIK[0], ISIK[1], ISIK[2], ISIK[3], RENK[0], RENK[3], DETAY[1],
               ("ton_kay", "Rengi kaydır", -180, 180, 1)]  # yalnız maskede
+MASKE_TEMEL = len(MASKE_AYAR)  # sonrakiler arayüzde "Daha fazla ayar" altında durur
+MASKE_AYAR += [ISIK[4], ISIK[5], RENK[1], RENK[2], DETAY[0], DETAY[2],
+               ("keskinlik", "Keskinlik", -100, 100, 1), ("gren_azalt", "Gren azaltma", 0, 100, 1)]
+BIRLES = ("ekle", "cikar", "kesis")  # maskenin parçası: listede kendinden önceki asıl maskeyi değiştirir
+GORUNTULU = ("renk", "parlaklik")    # yeri fotoğrafın kendisine bakılarak bulunan maskeler
 
-KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + RENKLENDIRME + OBJEKTIF + LUT
+KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + RENKLENDIRME + OBJEKTIF + SACAK + LUT
 DUZ_EGRI = [[0.0, 0.0], [1.0, 1.0]]
 TAM_KARE = [0.0, 0.0, 1.0, 1.0]
-KUNYE = ("yildiz", "etiket", "baslik", "not")  # görüntüyü değiştirmez
+ISARET = {"yildiz": (0, 5), "bayrak": (-1, 1), "renk_etiketi": (0, 5)}  # bayrak: -1 reddedildi, 1 seçildi; renk: ETIKET_RENK sırası
+ETIKET_RENK = [("Kırmızı", "#e5484d"), ("Sarı", "#e8c13a"), ("Yeşil", "#46a758"), ("Mavi", "#3e82f7"), ("Mor", "#9a5cd0")]
+KUNYE = (*ISARET, "etiket", "baslik", "not", "kopyalar", "kopya")  # görüntüyü değiştirmez
+KOPYA_COK = 12  # bir fotoğrafın en çok kopyası, aslı dahil
 YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
+KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
+    ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in HSL.values() for k in t]),
+    ("Renklendirme", [k[0] for k in RENKLENDIRME]), ("Detay ve efekt", [k[0] for k in DETAY]),
+    ("Objektif düzeltme", [k[0] for k in OBJEKTIF + SACAK]), ("LUT", ["lut", "lut_guc"]),
+    ("Kırpma ve döndürme", ["kirp"]), ("Maskeler", ["maskeler"]), ("Leke düzeltmeleri", ["lekeler"])]
 TUVAL = 1600  # yarıçaplar bu uzun kenara göre tanımlı; fırça maskesi de bu boyda çizilir
 
 HAZIR = {
@@ -79,10 +100,76 @@ def varsayilan():
     p["egri"] = {k: copy.deepcopy(DUZ_EGRI) for k in ("rgb", "r", "g", "b")}
     p["kirp"] = {"don": 0, "yatay": False, "dikey": False, "aci": 0.0, "dikey_p": 0.0, "yatay_p": 0.0,
                  "kutu": list(TAM_KARE)}
-    p["maskeler"], p["lekeler"], p["yildiz"] = [], [], 0
+    p["maskeler"], p["lekeler"] = [], []
+    p.update(dict.fromkeys(ISARET, 0))
     p["etiket"], p["baslik"], p["not"] = [], "", ""
     p["lut"] = None  # LUT_KLASOR'deki dosyanın adı
+    p["kopyalar"], p["kopya"] = [], 0  # [{"ad", "ayar"}], açık olanın sırası; açık olanın güncel ayarı p'nin kendisidir
     return p
+
+
+# ---------- sanal kopyalar ve geçmiş ----------
+
+def _gorunum(p):
+    return copy.deepcopy({k: v for k, v in p.items() if k not in KUNYE})
+
+
+def kopyalar(p):
+    """Bütün kopyalar, açık olanın güncel ayarıyla. Kopya yoksa boş."""
+    return [{**k, "ayar": _gorunum(p)} if i == p["kopya"] else k for i, k in enumerate(p["kopyalar"])]
+
+
+def yeni_kopya(p):
+    """Şimdiki hâlin kopyasını ekleyip açar; ilkinde bugünkü hâl "Asıl" olarak kalır. Yer kalmadıysa None."""
+    liste = kopyalar(p) or [{"ad": "Asıl", "ayar": _gorunum(p)}]
+    if len(liste) >= KOPYA_COK:
+        return None
+    adlar = {k["ad"] for k in liste}
+    ad = next(f"Kopya {n}" for n in range(1, KOPYA_COK + 1) if f"Kopya {n}" not in adlar)
+    return {**p, "kopyalar": liste + [{"ad": ad, "ayar": _gorunum(p)}], "kopya": len(liste)}
+
+
+def kopyaya_gec(p, i):
+    liste = kopyalar(p)
+    return {**p, **copy.deepcopy(liste[i]["ayar"]), "kopyalar": liste, "kopya": i}
+
+
+def kopya_sil(p, i):
+    """Açık olan silinirse bir öncekine geçer; tek kopya kalınca liste boşalır."""
+    if i == p["kopya"]:
+        p = kopyaya_gec(p, i - 1 if i else 1)
+    liste = kopyalar(p)
+    del liste[i]
+    return {**p, "kopyalar": liste if len(liste) > 1 else [], "kopya": p["kopya"] - (p["kopya"] > i) if len(liste) > 1 else 0}
+
+
+def fark_adi(a, b):
+    """Geçmişte bir adımın adı: a'dan b'ye ne değişti?"""
+    if a["kopyalar"] != b["kopyalar"] or a["kopya"] != b["kopya"]:
+        fark = len(b["kopyalar"]) - len(a["kopyalar"])
+        if fark < 0:
+            return "Kopya silindi"
+        ad = b["kopyalar"][b["kopya"]]["ad"] if b["kopyalar"] else ""
+        return f"Yeni kopya: {ad}" if fark else f"Açılan: {ad}" if a["kopya"] != b["kopya"] else "Kopyanın adı"
+    degisen = [k for k in b if a[k] != b[k]]
+    gruplar = [ad for ad, k in KOPYA if set(k) & set(degisen)]
+    if not gruplar:
+        adlar = {"yildiz": "Yıldız", "bayrak": "Bayrak", "renk_etiketi": "Renk etiketi"}
+        return adlar.get(degisen[0], "Künye") if degisen else ""
+    if len(gruplar) > 1:
+        return "Birkaç ayar: " + ", ".join(gruplar[:2]) + ("..." if len(gruplar) > 2 else "")
+    if len(degisen) == 1:
+        k = degisen[0]
+        if k in ("maskeler", "lekeler"):
+            ad, fark = {"maskeler": "Maske", "lekeler": "Leke düzeltmesi"}[k], len(b[k]) - len(a[k])
+            return f"{ad} eklendi" if fark > 0 else f"{ad} silindi" if fark < 0 else f"{ad} değişti"
+        tanim = next((t for t in KAYDIRICILAR if t[0] == k), None)
+        if tanim:
+            on = {"t": "Ton, ", "d": "Doygunluk, ", "p": "Parlaklık, "}[k[4]] if k.startswith("hsl_") else (
+                next((f"{ad}, " for bolge, ad in BOLGELER if k.startswith(f"rb_{bolge}_")), ""))
+            deger = f"{b[k]:+.2f}" if tanim[4] < 1 else f"{b[k]:+.0f}"
+            return f"{on}{tanim[1].lower() if on else tanim[1]} {deger if b[k] else 0}"
+    return gruplar[0]
 
 
 def hafiflet(p, g):
@@ -99,11 +186,13 @@ def hafiflet(p, g):
 def yeni_maske(tur, merkez=(0.5, 0.35)):
     """Konumlar kaynak fotoğrafın uzun kenarına bölünmüş koordinatlardır."""
     x, y = merkez
-    m = {"tur": tur, "ters": False, "ayar": {k[0]: 0.0 for k in MASKE_AYAR}}
+    m = {"tur": tur, "ters": False, "birles": "", "gizli": False, "guc": 1.0, "ayar": {k[0]: 0.0 for k in MASKE_AYAR}}
     if tur == "firca":
         m["vuruslar"] = []
     elif tur == "renk":
         m.update(renk=None, tolerans=0.3)
+    elif tur == "parlaklik":
+        m.update(alt=0.6, ust=1.0, yumusak=0.4)
     elif tur == "resim":
         m.update(ad="", png="")
     elif tur == "dogrusal":
@@ -130,6 +219,10 @@ def _nokta(v, yedek=(0.0, 0.0)):
 def etiketler(d):
     e = d.get("etiket")
     return list(dict.fromkeys(x.strip()[:40] for x in e if isinstance(x, str) and x.strip()))[:30] if isinstance(e, list) else []
+
+
+def isaretler(d):
+    return {k: int(_sayi(d.get(k), az, cok)) for k, (az, cok) in ISARET.items()}
 
 
 def yazi(d, k):
@@ -166,12 +259,19 @@ def temizle(d):
             kutu = [_sayi(v, 0, 1) for v in kutu]
             if kutu[2] - kutu[0] > 0.01 and kutu[3] - kutu[1] > 0.01:
                 h["kutu"] = kutu
-    maskeler = d.get("maskeler")
+    maskeler, atla = d.get("maskeler"), True
     for m in maskeler if isinstance(maskeler, list) else []:
-        if not isinstance(m, dict) or m.get("tur") not in ("firca", "dogrusal", "dairesel", "renk", "resim"):
+        if not isinstance(m, dict):
+            continue
+        parca = m.get("birles") in BIRLES
+        if parca and atla:  # asıl maskesi okunamadı: parça başka maskeye yapışmasın
+            continue
+        atla = atla or not parca
+        if m.get("tur") not in ("firca", "dogrusal", "dairesel", "renk", "parlaklik", "resim"):
             continue
         y = yeni_maske(m["tur"])
-        y["ters"] = m.get("ters") is True
+        y["ters"], y["gizli"] = m.get("ters") is True, m.get("gizli") is True
+        y["birles"], y["guc"] = m["birles"] if parca else "", _sayi(m.get("guc"), 0, 1, 1.0)
         if isinstance(m.get("ad"), str):
             y["ad"] = m["ad"][:40]
         if m["tur"] == "resim":
@@ -194,6 +294,9 @@ def temizle(d):
             y["tolerans"] = _sayi(m.get("tolerans"), 0, 1, 0.3)
             if isinstance(m.get("renk"), list) and len(m["renk"]) == 3:
                 y["renk"] = [_sayi(v, 0, 1) for v in m["renk"]]
+        elif m["tur"] == "parlaklik":
+            y["alt"], y["ust"], y["yumusak"] = (_sayi(m.get(a), 0, 1, y[a]) for a in ("alt", "ust", "yumusak"))
+            y["ust"] = max(y["alt"], y["ust"])
         elif m["tur"] == "resim":
             pass
         elif m["tur"] == "dogrusal":
@@ -204,9 +307,19 @@ def temizle(d):
                 y[a] = _sayi(m.get(a), 0.005, 5, y[a])
             y["yumusak"] = _sayi(m.get("yumusak"), 0, 1, 0.6)
         p["maskeler"].append(y)
-    p["yildiz"] = int(_sayi(d.get("yildiz"), 0, 5))
+        atla = False
+    p.update(isaretler(d))
     p["etiket"] = etiketler(d)
     p["baslik"], p["not"] = yazi(d, "baslik"), yazi(d, "not")
+    liste = d.get("kopyalar")
+    for k in liste[:KOPYA_COK] if isinstance(liste, list) else []:
+        if not isinstance(k, dict) or not isinstance(k.get("ayar"), dict):  # biri bozuksa sıra kayar: hiçbiri alınmaz
+            p["kopyalar"] = []
+            break
+        p["kopyalar"].append({"ad": yazi(k, "ad").strip()[:40] or "Kopya", "ayar": _gorunum(temizle({**k["ayar"], "kopyalar": []}))})
+    if len(p["kopyalar"]) < 2:
+        p["kopyalar"] = []
+    p["kopya"] = int(_sayi(d.get("kopya"), 0, max(0, len(p["kopyalar"]) - 1)))
     lekeler = d.get("lekeler")
     for l in lekeler if isinstance(lekeler, list) else []:
         if isinstance(l, dict) and isinstance(l.get("n"), list) and l["n"]:
@@ -249,6 +362,13 @@ def tasi(M, x, y):
     """M ile noktayı taşır; perspektifte üçüncü bileşene bölünür."""
     x, y, z = M @ (x, y, 1)
     return x / z, y / z
+
+
+def tasi_hepsi(M, n):
+    """[n, 2] noktaları M ile taşır: (x, y) dizileri."""
+    x, y = n[:, 0], n[:, 1]
+    z = M[2, 0] * x + M[2, 1] * y + M[2, 2]
+    return (M[0, 0] * x + M[0, 1] * y + M[0, 2]) / z, (M[1, 0] * x + M[1, 1] * y + M[1, 2]) / z
 
 
 def _bukul(im, M, boyut, ara, **ek):
@@ -559,6 +679,116 @@ def beyaz_ayari(im, nokta):
     return tuple(float(round(min(max(v, -1), 1) * 100)) for v in (s, t))
 
 
+def otomatik_beyaz(im, kirp):
+    """Işığın rengini fotoğrafın bütününden kestirip gideren (sıcaklık, ton); renk yoksa ya da ışık okunmuyorsa None.
+
+    im: objektif düzeltmesi yapılmış kaynak. Yalnız ona bakar: art arda basınca aynı sonucu verir.
+    """
+    c = isle(kucult(im, 500), {**varsayilan(), "kirp": kirp})
+    if (np.ptp(c, 2) < 0.01).mean() > 0.95:  # siyah beyaz: giderilecek renk yok
+        return None
+    dolu = (c.max(2) < 0.98) & (c.min(2) > 0.03)  # patlamış ve kararmış yer ışığın rengini göstermez
+    if dolu.mean() < 0.05:
+        return None
+    # Kenarlar: tek renk büyük bir yüzey (çim, gök) ışığın rengi sanılmasın.
+    y = cv2.GaussianBlur(c, (0, 0), 1)
+    kenar = np.sqrt(sum(cv2.Sobel(y, cv2.CV_32F, *yon) ** 2 for yon in ((1, 0), (0, 1))))
+    ic = cv2.erode(dolu.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    piksel = np.log2(c[dolu])
+    kestirim = [np.log2((c[dolu] ** 6).mean(0)) / 6]
+    if ic.any() and kenar[ic].max() > 0.01:
+        kestirim.append(np.log2((kenar[ic] ** 6).mean(0)) / 6)
+    isik = np.mean([k - k.mean() for k in kestirim], 0)
+    for _ in range(8):  # bulunan ışıkta griye yakın duran yerlerle inceltilir
+        fark = piksel - isik
+        fark = fark - fark.mean(1, keepdims=True)
+        agir = np.exp(-(fark ** 2).sum(1) / 0.02)
+        if agir.mean() < 0.02:
+            break
+        gri = (piksel * agir[:, None]).sum(0) / agir.sum()
+        isik = gri - gri.mean()
+    r, g, b = isik * 0.8  # tam düzeltme akşam ışığını da silerdi
+    s, t = (b - r) / 0.7, (g - (r + b) / 2) / 0.25
+    # Büyük sapma çoğu zaman ışık değil konunun rengidir (turuncu çiçek, tekir kedi): arttıkça kısılır.
+    return tuple(float(round(az * math.tanh(v / az) * 100)) for v, az in ((s, 0.6), (t, 0.4)))
+
+
+DUZELT = ("ufuk", "dikey", "tam")
+
+
+def _cizgiler(im):
+    """Fotoğraftaki düz çizgilerin uçları [n, 4], kaynak pikselinde."""
+    k = kucult(im, 1000)
+    g = cv2.cvtColor(k if k.dtype == np.uint8 else (k >> 8).astype(np.uint8), cv2.COLOR_RGB2GRAY)
+    s = cv2.createLineSegmentDetector().detect(g)[0]
+    if s is None:
+        return np.zeros((0, 4))
+    s = s.reshape(-1, 4).astype(float)
+    boy = np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1])
+    sira = np.argsort(-boy)[:400]
+    s = s[sira[boy[sira] > 0.03 * max(g.shape)]]
+    return s * (max(im.shape[:2]) / max(g.shape))
+
+
+def duzelt(im, kirp, tur):
+    """Eğik ufku (ufuk), devrilen dik çizgileri (dikey) ya da ikisini birden (tam) düzelten kırpma ayarları; güvenilir çizgi yoksa None.
+
+    im: objektif düzeltmesi yapılmış kaynak. Yalnız fotoğrafa bakar: art arda çağırınca aynı sonucu verir.
+    """
+    s, (h, w) = _cizgiler(im), im.shape[:2]
+    if not len(s):
+        return None
+    bos = {"kirp": {**kirp, "kutu": list(TAM_KARE)}}
+    agir = np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1]) / max(h, w)
+    sinir = 15 if tur == "ufuk" else 25
+
+    def sapma(v, s):
+        """Çizgilerin (açı, dikey, yatay perspektif) = v ile en yakın eksene derece olarak uzaklığı ve dik olup olmadıkları."""
+        bos["kirp"].update(aci=v[0], dikey_p=v[1], yatay_p=v[2])
+        M = donusum(w, h, bos)[0]
+        (x0, y0), (x1, y1) = tasi_hepsi(M, s[:, :2]), tasi_hepsi(M, s[:, 2:])
+        a = np.degrees(np.arctan2(y1 - y0, x1 - x0)) % 180
+        dik = np.abs(a - 90) < 45
+        return np.where(dik, a - 90, (a + 90) % 180 - 90), dik
+
+    # Hangi çizginin yatay ya da dik olması gerektiği baştan seçilir; merdiven, çatı gibi eğikler dışarıda kalır
+    ilk, ilk_dik = sapma((0.0, 0.0, 0.0), s)
+    yakin = np.abs(ilk) < sinir
+
+    def ara(sec, adaylar, serbest):
+        """Seçili çizgileri en çok düzelten v. Kaba adaylardan başlar, serbest ayarları gittikçe küçülen adımlarla oynatır."""
+        c, g, dik = s[sec], agir[sec], ilk_dik[sec]
+
+        def puan(v, genis):
+            if abs(v[0]) > sinir or max(abs(v[1]), abs(v[2])) > 80:
+                return -1e9
+            t, simdi = sapma(v, c)
+            return (g * np.exp(-(t / genis) ** 2) * (simdi == dik)).sum() - 1e-3 * abs(v[0]) - 2e-4 * (abs(v[1]) + abs(v[2]))
+        v, adim, genis = max(adaylar, key=lambda v: puan(v, 1.5)), [1.0, 6.0, 6.0], 1.5
+        while adim[0] > 0.02:
+            en, eski = puan(v, genis), v
+            for i in serbest:
+                for yon in (-1, 1):
+                    q = tuple(x + yon * adim[i] * (j == i) for j, x in enumerate(v))
+                    if (p := puan(q, genis)) > en:
+                        v, en = q, p
+            if v == eski:
+                adim, genis = [a / 2 for a in adim], max(0.4, genis * 0.8)
+        uyan = np.abs(sapma(v, c)[0]) < 0.6
+        guven = g[uyan].sum() >= max(0.35, 0.25 * g.sum()) and uyan.sum() >= (1 if tur == "ufuk" else 3)
+        return v if guven else None
+
+    acilar = np.arange(-sinir, sinir + 1.0)
+    if tur == "ufuk":
+        v = ara(yakin, [(a, 0.0, 0.0) for a in acilar], (0,))
+    else:  # dik çizgiler açıyı ve dikey perspektifi, yatay çizgiler yatay perspektifi belirler
+        v = ara(yakin & ilk_dik, [(a, float(b), 0.0) for a in acilar for b in range(-60, 61, 6)], (0, 1))
+        if v and tur == "tam":
+            son = ara(yakin & ~ilk_dik, [(*v[:2], float(c)) for c in range(-60, 61, 6)], (2,))
+            v = son and ara(yakin, [son], (0, 1, 2)) or v
+    return v and {"aci": round(float(v[0]), 1), "dikey_p": float(round(v[1])), "yatay_p": float(round(v[2]))}
+
+
 def otomatik_isik(im, kirp):
     """Parlaklık dağılımına göre Işık ayarları. Yalnız kaynağa bakar: art arda basınca aynı sonucu verir."""
     Y = cv2.cvtColor(isle(im, {**varsayilan(), "kirp": kirp}), cv2.COLOR_RGB2GRAY)
@@ -638,6 +868,14 @@ def _renk_maskesi(im, m, olcek):
     return s * s * (3 - 2 * s)
 
 
+def _parlaklik_maskesi(im, m, olcek):
+    """Parlaklığı alt ile üst arasında kalan yerler (0..1); kenarı yumusak kadar dışarı doğru azalır."""
+    Y = cv2.cvtColor(cv2.GaussianBlur(np.clip(im, 0, 1), (0, 0), max(0.4, olcek)), cv2.COLOR_RGB2GRAY)
+    f = max(0.5 * m["yumusak"], 0.01)
+    s = np.clip(np.minimum(Y - m["alt"], m["ust"] - Y) / f + 1, 0, 1)
+    return s * s * (3 - 2 * s)
+
+
 def renk_al(im, lekeler, nokta):
     """Tıklanan yerin ortalama rengi (0..1); fotoğrafın dışıysa None."""
     im = lekesiz(im, lekeler)
@@ -648,11 +886,44 @@ def renk_al(im, lekeler, nokta):
     return [float(v) for v in im[max(0, y - 2):y + 3, max(0, x - 2):x + 3].reshape(-1, 3).mean(0) / np.iinfo(im.dtype).max]
 
 
+def renk_paylari(im, p, nokta):
+    """Tıklanan yerin HSL çubuklarındaki payı {sıra: 0..1}, en çok etkileyen 1. Fotoğrafın dışıysa None, renksizse {}.
+
+    im: kaynak. Renge HSL'den hemen önceki hâliyle bakılır; çubuklar da ona göre çalışır.
+    """
+    c = _ara_renk(im, p, nokta, p["egri"])
+    if c is None:
+        return None
+    ton, doy = cv2.cvtColor(np.array([[c]], np.float32), cv2.COLOR_RGB2HSV)[0, 0, :2]
+    if doy < 0.06 or max(c) < 0.03:
+        return {}
+    pay = [float(np.interp(ton, [r[1] for r in RENKLER], np.eye(len(RENKLER))[i], period=360)) for i in range(len(RENKLER))]
+    return {i: v / max(pay) for i, v in enumerate(pay) if v > 0.05}
+
+
+def egri_yeri(im, p, nokta):
+    """Tıklanan yerin ton eğrisindeki yatay konumu (0..1); fotoğrafın dışıysa None."""
+    c = _ara_renk(im, p, nokta, varsayilan()["egri"])
+    return None if c is None else float(_parlaklik(np.array(c)))
+
+
+def _ara_renk(im, p, nokta, egri):
+    """Tıklanan yerin, yalnız ışık ve beyaz ayarı ile verilen eğri uygulanmışken rengi."""
+    h, w = im.shape[:2]
+    x, y = (int(v * max(h, w)) for v in nokta)
+    if not (0 <= x < w and 0 <= y < h):
+        return None
+    q = {**varsayilan(), **{k: p[k] for k in ("sicaklik", "ton", "lekeler", *(a[0] for a in ISIK + OBJEKTIF))}, "egri": egri}
+    return [float(v) for v in isle(im, q, (max(0, x - 2), max(0, y - 2), min(w, x + 3), min(h, y + 3))).reshape(-1, 3).mean(0)]
+
+
 def maske_ciz(m, M, boyut, kaynak_boyut, im=None):
-    """Maskeyi çıktı koordinatlarında 0..1 float32 olarak üretir. im: renk maskesi için aynı bölgenin görüntüsü."""
+    """Tek maskeyi çıktı koordinatlarında 0..1 float32 olarak üretir. im: GORUNTULU maskeler için aynı bölgenin görüntüsü."""
     L = max(kaynak_boyut)
     if m["tur"] == "renk":
         s = _renk_maskesi(im, m, L / TUVAL)
+    elif m["tur"] == "parlaklik":
+        s = _parlaklik_maskesi(im, m, L / TUVAL)
     elif m["tur"] == "resim":
         r = _maske_resmi(m["png"])
         T = M @ _kaydir(-0.5, -0.5) @ np.diag([kaynak_boyut[0] / r.shape[1], kaynak_boyut[1] / r.shape[0], 1.0]) @ _kaydir(0.5, 0.5)
@@ -682,7 +953,50 @@ def maske_ciz(m, M, boyut, kaynak_boyut, im=None):
     return 1 - s if m["ters"] else s
 
 
+def maske_gruplari(maskeler):
+    """[[asıl maske, parçaları...], ...]"""
+    gruplar = []
+    for m in maskeler:
+        if m["birles"] and gruplar:
+            gruplar[-1].append(m)
+        else:
+            gruplar.append([m])
+    return gruplar
+
+
+def maske_grubu(maskeler, m):
+    """m'nin içinde olduğu grup."""
+    return next(g for g in maske_gruplari(maskeler) if any(x is m for x in g))
+
+
+def grup_tersi(grup):
+    """Grubun kapladığı yerin tam tersini kaplayan grup (De Morgan)."""
+    y = copy.deepcopy(grup)
+    y[0]["ters"] = not y[0]["ters"]
+    for m in y[1:]:
+        if m["birles"] == "kesis":
+            m["ters"] = not m["ters"]
+        m["birles"] = "cikar" if m["birles"] == "ekle" else "ekle"
+    return y
+
+
+def grup_ciz(grup, M, boyut, kaynak_boyut, im=None):
+    """Asıl maske ile parçalarının birleşik yeri; maske_ciz gibi."""
+    s = maske_ciz(grup[0], M, boyut, kaynak_boyut, im)
+    for m in grup[1:]:
+        if m["gizli"] or m["tur"] == "firca" and not m["vuruslar"] or m["tur"] == "renk" and m["renk"] is None:
+            continue  # daha çizilmemiş parça maskeyi silmesin
+        t = maske_ciz(m, M, boyut, kaynak_boyut, im)
+        s = s + t - s * t if m["birles"] == "ekle" else s * (1 - t) if m["birles"] == "cikar" else s * t
+    return s
+
+
 # ---------- ton ve renk ----------
+
+def _beyaz_siyah(x, beyaz, siyah):
+    x = x * (1 + 0.25 * beyaz * np.minimum(x, 1.5))
+    return x + 0.15 * siyah * np.clip(1 - x, 0, 1) ** 3
+
 
 def _kontrast(x, k):
     t = np.clip(x, 0, 1)
@@ -707,9 +1021,7 @@ def egri_deger(noktalar, x):
 @lru_cache(maxsize=64)
 def _tablo(beyaz, siyah, kontrast, egriler):
     """0..2 aralığını 0..1'e eşleyen 65536 girişli tablo."""
-    x = np.linspace(0, 2, 65536)
-    x = x * (1 + 0.25 * beyaz * np.minimum(x, 1.5))
-    x = x + 0.15 * siyah * np.clip(1 - x, 0, 1) ** 3
+    x = _beyaz_siyah(np.linspace(0, 2, 65536), beyaz, siyah)
     x = np.clip(_kontrast(x, kontrast), 0, 1)
     for e in egriler:
         if e != ((0.0, 0.0), (1.0, 1.0)):
@@ -773,6 +1085,36 @@ def isle(kaynak, p, roi=None, tur=np.float32):
     return sonuc
 
 
+def _gren_azalt(im, g, renk, olcek):
+    """g: parlaklık ve renk greni, renk: yalnız renk greni; 0..1."""
+    y, cr, cb = cv2.split(cv2.cvtColor(im, cv2.COLOR_RGB2YCrCb))
+    r, eps = (5 + 7 * renk) * olcek, (0.12 * max(g, renk)) ** 2
+    isler = [(cr, r, eps), (cb, r, eps)] + ([(y, 2 * olcek, (0.08 * g) ** 2)] if g else [])
+    cr, cb, *y2 = _havuz.map(lambda a: _duzle(*a), isler)
+    return cv2.cvtColor(cv2.merge([y2[0] if y2 else y, cr, cb]), cv2.COLOR_YCrCb2RGB)
+
+
+def _sacak(im, mor, yesil, olcek):
+    """Çok parlak bir yerin yanındaki koyu kenarda kalan mor ve yeşil şeridin rengini alır; parlaklığa dokunmaz. mor, yesil: 0..1."""
+    Y = _parlaklik(im)
+    cevre = np.ones((2 * max(2, round(4 * olcek)) + 1,) * 2, np.uint8)
+    acik = cv2.dilate(Y, cevre)
+    yer = np.clip((acik - 0.6) / 0.2, 0, 1) * np.clip((acik - cv2.erode(Y, cevre) - 0.25) / 0.2, 0, 1)
+    yer = cv2.GaussianBlur(yer, (0, 0), max(0.5, 0.7 * olcek))
+    ton = cv2.cvtColor(np.clip(im, 0, 1), cv2.COLOR_RGB2HSV)[..., 0]
+    k = sum(guc * np.clip((yari - np.abs(ton - orta)) / 15, 0, 1) for guc, orta, yari in ((mor, 292, 68), (yesil, 125, 60)))
+    return im + (Y[..., None] - im) * (k * yer)[..., None].astype(np.float32)
+
+
+def _kenar_agirligi(Y, guc, olcek):
+    """Keskinleştirme düz yerdeki greni büyütmesin: kenarda 1, düz yerde 0."""
+    g = cv2.GaussianBlur(Y, (0, 0), max(0.5, olcek))
+    e = cv2.magnitude(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)) * (olcek / 8)
+    esik = 0.03 * guc
+    s = np.clip((e - esik / 2) / (esik / 2), 0, 1)
+    return s * s * (3 - 2 * s)
+
+
 def _cilt(im, guc, olcek):
     """Ten rengindeki yerlerin parlaklık pürüzünü giderir; göz, saç ve kenarlar kalır, ince dokunun bir kısmı korunur."""
     # shortcut: teni yalnız renginden tanır, ten rengi duvar ya da kum da yumuşar; ayırmak için yüz bulan bir model gerekir.
@@ -799,14 +1141,16 @@ def _isle(kaynak, p, roi):
     im = np.multiply(kaynak, 1 / np.iinfo(kaynak.dtype).max, dtype=np.float32)
 
     # gren azaltmadan önce: ekrandaki kırmızı gösterimle aynı görüntüye bakar
-    maskeler = [(maske_ciz(m, M, (gw, gh), (w, h), im), m["ayar"]) for m in p["maskeler"] if any(m["ayar"].values())]
+    maskeler = [(grup_ciz(g, M, (gw, gh), (w, h), im) * np.float32(g[0]["guc"]), g[0]["ayar"]) for g in maske_gruplari(p["maskeler"])
+                if not g[0]["gizli"] and g[0]["guc"] and any(g[0]["ayar"].values())]
 
-    if p["gren_azalt"]:
-        g = p["gren_azalt"] / 100
-        ycc = cv2.cvtColor(im, cv2.COLOR_RGB2YCrCb, dst=im)
-        ycc = cv2.merge(list(_havuz.map(_duzle, cv2.split(ycc), [2 * olcek, 5 * olcek, 5 * olcek],
-                                        [(0.08 * g) ** 2, (0.12 * g) ** 2, (0.12 * g) ** 2])))
-        im = cv2.cvtColor(ycc, cv2.COLOR_YCrCb2RGB)
+    if p["sacak_mor"] or p["sacak_yesil"]:
+        im = _sacak(im, p["sacak_mor"] / 100, p["sacak_yesil"] / 100, olcek)
+    if p["gren_azalt"] or p["renk_gren"]:
+        im = _gren_azalt(im, p["gren_azalt"] / 100, p["renk_gren"] / 100, olcek)
+    for alan, ayar in maskeler:
+        if ayar.get("gren_azalt"):
+            im = im + (_gren_azalt(im, ayar["gren_azalt"] / 100, 0, olcek) - im) * alan[..., None]
 
     if p["cilt"]:
         im = _cilt(im, p["cilt"] / 100, olcek)
@@ -816,12 +1160,13 @@ def _isle(kaynak, p, roi):
 
     Y = cv2.cvtColor(im, cv2.COLOR_RGB2GRAY)
     genis = _duzle(Y, 25 * olcek, 0.01) if var("golge", "parlak", "netlik") else None
-    ince = _duzle(Y, 4 * olcek, 0.003) if p["doku"] else None
-    bulanik = cv2.GaussianBlur(Y, (0, 0), max(0.3, 0.6 * olcek)) if p["keskinlik"] else None
+    ince = _duzle(Y, 4 * olcek, 0.003) if var("doku") else None
+    bulanik = cv2.GaussianBlur(Y, (0, 0), max(0.3, 0.6 * olcek * 4 ** (p["kes_yari"] / 100))) if var("keskinlik") else None
+    kenar = _kenar_agirligi(Y, p["kes_maske"] / 100, olcek) if bulanik is not None and p["kes_maske"] else None
     sis = None
-    if p["sis"]:
+    if var("sis"):
         k, y, m = cv2.split(im)
-        sis = np.clip(_duzle(cv2.min(cv2.min(k, y), m), 25 * olcek, 0.01), 0, 1) * (0.85 * p["sis"] / 100)
+        sis = np.clip(_duzle(cv2.min(cv2.min(k, y), m), 25 * olcek, 0.01), 0, 1) * 0.85
 
     egriler = {k: tuple(map(tuple, v)) for k, v in p["egri"].items()}
     duz = ((0.0, 0.0), (1.0, 1.0))
@@ -830,7 +1175,7 @@ def _isle(kaynak, p, roi):
         tablo = [_tablo(p["beyaz"] / 100, p["siyah"] / 100, p["kontrast"] / 100, (egriler["rgb"], egriler[k]))
                  for k in "rgb"]
     ht, hd, hp = (_ton_tablosu(p, t) for t in "tdp")
-    bolge_renk = []
+    bolge_renk, bolge_isik = [], [(b, p[f"rb_{b}_p"] / 100 * (0.33 if b == "orta" else 0.6)) for b, _ in BOLGELER if p[f"rb_{b}_p"]]
     for b, _ in BOLGELER:
         if p[f"rb_{b}_d"]:
             v = cv2.cvtColor(np.float32([[[p[f"rb_{b}_t"], 1, 1]]]), cv2.COLOR_HSV2RGB)[0, 0]
@@ -850,16 +1195,18 @@ def _isle(kaynak, p, roi):
 
         c, y = im[a:b].copy(), Y[a:b]
         if sis is not None:
-            d = sis[a:b, :, None]
+            d = (sis[a:b] * deger("sis"))[..., None]
             c = (c - d) / np.maximum(1 - d, 0.15)
         ek = np.float32(0)
         if var("netlik"):
             g = np.clip(genis[a:b], 0, 1)
             ek = ek + deger("netlik") * 3.2 * (y - g) * g * (1 - g)
         if ince is not None:
-            ek = ek + p["doku"] / 100 * 1.2 * (y - ince[a:b])
+            ek = ek + deger("doku") * 1.2 * (y - ince[a:b])
         if bulanik is not None:
-            ek = ek + p["keskinlik"] / 100 * 2.5 * (y - bulanik[a:b])
+            k = np.asarray(deger("keskinlik"), np.float32)
+            k = np.where(k > 0, 2.5 * k * (1 if kenar is None else kenar[a:b]), np.maximum(k, -1))  # eksi: en çok bulanık hâline iner
+            ek = ek + k * (y - bulanik[a:b])
         if np.ndim(ek):
             c += ek[..., None]
 
@@ -877,8 +1224,10 @@ def _isle(kaynak, p, roi):
             s = np.asarray(deger("sicaklik"), np.float32)
             c[..., 0] *= np.exp2(0.35 * s)
             c[..., 2] *= np.exp2(-0.35 * s)
-            c[..., 1] *= 2 ** (-0.25 * p["ton"] / 100)
+            c[..., 1] *= np.exp2(-0.25 * np.asarray(deger("ton"), np.float32))
 
+        if any(m[1].get("beyaz") or m[1].get("siyah") for m in maskeler):  # genel ayarın payı tabloda
+            c = _beyaz_siyah(c, *(np.asarray(deger(k) - p[k] / 100, np.float32)[..., None] for k in ("beyaz", "siyah"))).astype(np.float32)
         if any(m[1].get("kontrast") for m in maskeler):
             c = _kontrast(c, (deger("kontrast") - p["kontrast"] / 100)[..., None]).astype(np.float32)
         if tablo is not None:
@@ -894,8 +1243,8 @@ def _isle(kaynak, p, roi):
                 hsv[..., 0] = (hsv[..., 0] + 30 * ht[ton]) % 360
                 c = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
             k = np.maximum(1 + np.asarray(deger("doygunluk"), np.float32), 0)
-            if p["canlilik"]:
-                k = k * (1 + p["canlilik"] / 100 * (1 - doy))
+            if var("canlilik"):
+                k = k * (1 + deger("canlilik") * (1 - doy))
             if hd is not None:
                 k = k * (1 + hd[ton])
             l = _parlaklik(c)[..., None]
@@ -908,9 +1257,13 @@ def _isle(kaynak, p, roi):
                 hsv = cv2.cvtColor(c, cv2.COLOR_RGB2HSV)
                 hsv[..., 0] = (hsv[..., 0] + ayar["ton_kay"]) % 360
                 c = c + (cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB) - c) * alan[a:b, :, None]
-        if bolge_renk:
+        if bolge_renk or bolge_isik:
             l = np.clip(_parlaklik(c), 0, 1)
-            agirlik = {"golge": (1 - l) ** 2, "orta": 4 * l * (1 - l), "parlak": l * l}
+            if p["rb_denge"]:  # artı: daha çok yer parlak sayılır
+                l = l ** (2 ** (-p["rb_denge"] / 100))
+            agirlik = {"golge": (1 - l) ** 2, "orta": 4 * l * (1 - l), "parlak": l * l, "genel": np.ones_like(l)}
+            if bolge_isik:
+                c = c * np.exp2(sum(agirlik[ad] * v for ad, v in bolge_isik))[..., None]
             for ad, v in bolge_renk:
                 c = c + agirlik[ad][..., None] * v
         if lut is not None:
@@ -921,9 +1274,10 @@ def _isle(kaynak, p, roi):
             sy = np.arange(Y0 + a, Y0 + b, dtype=np.float32)[:, None] + 0.5
             if p["vinyet"]:
                 r2 = ((sx / W * 2 - 1) ** 2 + (sy / H * 2 - 1) ** 2) / 2
-                c = c * np.exp2(1.4 * p["vinyet"] / 100 * r2 ** 1.5)[..., None]
+                c = c * np.exp2(1.4 * p["vinyet"] / 100 * r2 ** (1.5 * 4 ** (-p["vinyet_gen"] / 100)))[..., None]
             if p["gren"]:
-                mx, my = np.broadcast_arrays(sx * 2 / olcek % 1024, sy * 2 / olcek % 1024)
+                k = 2 / olcek / 3 ** (p["gren_boy"] / 100)
+                mx, my = np.broadcast_arrays(sx * k % 1024, sy * k % 1024)
                 n = cv2.remap(_gurultu(), mx.copy(), my.copy(), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
                 c = c + (n * 0.09 * p["gren"] / 100)[..., None]
         cikti[a:b] = np.clip(c, 0, 1)

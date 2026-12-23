@@ -184,24 +184,20 @@ def ayar_oku(yol):
         return islem.varsayilan(), f"Ayar dosyası bozuktu, {yedek.name} olarak yedeklendi."
 
 
-def yildiz_oku(yol):
-    return ozet_oku(yol)[0]
-
-
 def ozet_oku(yol):
-    """Şerit ve kütüphane için (yıldız, etiketler): yalnız okur, bozuk dosyaya dokunmaz."""
+    """Kütüphane için (yıldız, etiketler): yalnız okur, bozuk dosyaya dokunmaz."""
     k = kunye_oku(yol)
     return k["yildiz"], k["etiket"]
 
 
 def kunye_oku(yol):
-    """Yıldız, etiketler, başlık ve not; ozet_oku gibi yalnız okur."""
+    """Yıldız, bayrak, renk, etiketler, başlık ve not; ozet_oku gibi yalnız okur."""
     try:
         d = json.loads(ayar_yolu(yol).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         d = {}
     d = d if isinstance(d, dict) else {}
-    return {"yildiz": int(islem._sayi(d.get("yildiz"), 0, 5)), "etiket": islem.etiketler(d),
+    return {**islem.isaretler(d), "etiket": islem.etiketler(d),
             "baslik": islem.yazi(d, "baslik"), "not": islem.yazi(d, "not")}
 
 
@@ -282,11 +278,14 @@ def _filigran(c, s):
     return c
 
 
-def _jpeg(c, kalite, en_cok, **ek):
-    """en_cok bayta sığan en yüksek kalite; en düşük kalite de sığmazsa resmi küçültür."""
+def _sikistir(c, tur, kalite, en_cok, **ek):
+    """JPEG ya da WebP. en_cok bayta sığan en yüksek kalite; en düşük kalite de sığmazsa resmi küçültür."""
+    if tur == "WEBP" and max(c.shape) > 16383:
+        raise ValueError("WebP'nin bir kenarı en çok 16383 piksel olabilir. Uzun kenarı küçült ya da başka bir biçim seç.")
+
     def yaz(k):
         t = io.BytesIO()
-        r.save(t, "JPEG", quality=k, subsampling=0 if k >= 90 else 2, icc_profile=SRGB.tobytes(), **ek)
+        r.save(t, tur, quality=k, icc_profile=SRGB.tobytes(), **({"subsampling": 0 if k >= 90 else 2} if tur == "JPEG" else {}), **ek)
         return t.getbuffer()
     while True:
         r = Image.fromarray(c)
@@ -317,7 +316,7 @@ def bos_ad(yol, alinmis=()):
 
 
 def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, en_cok=0):
-    """uzun: çerçeve dahil uzun kenar. en_cok: JPEG için bayt sınırı (0: yok)."""
+    """uzun: çerçeve dahil uzun kenar. en_cok: JPEG ve WebP için bayt sınırı (0: yok)."""
     hedef = Path(hedef)
     kaynak_mi(kaynak_yol, hedef)
     tur = hedef.suffix.lower()
@@ -341,7 +340,10 @@ def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, 
         r = Image.fromarray(c)
         if tur in (".jpg", ".jpeg"):
             ek = {"exif": exif} if 0 < len(exif) < 65000 else {}  # JPEG'de EXIF sınırı 64 KB
-            bayt_yaz(hedef, _jpeg(c, kalite, en_cok, **ek))
+            bayt_yaz(hedef, _sikistir(c, "JPEG", kalite, en_cok, **ek))
+            return
+        elif tur == ".webp":
+            bayt_yaz(hedef, _sikistir(c, "WEBP", kalite, en_cok, **({"exif": exif} if exif else {})))
             return
         elif tur == ".png":
             r.save(tampon, "PNG", icc_profile=SRGB.tobytes(), **({"exif": exif} if exif else {}))

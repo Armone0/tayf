@@ -427,8 +427,7 @@ class Sayfa(DuzenStudyo):
     def _menu_kur(self):
         super()._menu_kur()
         e = {x.text(): x for x in self.findChildren(QAction)}
-        for eski, yeni in (("Yeni tuval...", "Yeni belge..."), ("Fotoğraf aç...", "Belge aç..."), ("Çizim eğitimi", "Sayfa eğitimi"),
-                           ("Resim olarak dışa aktar...", "Dışa aktar (PDF, PNG, JPEG)...")):
+        for eski, yeni in (("Yeni tuval...", "Yeni belge..."), ("Fotoğraf aç...", "Belge aç..."), ("Çizim eğitimi", "Sayfa eğitimi")):
             e[eski].setText(yeni)
             e[eski].setToolTip(f"{yeni.rstrip('.')} ({e[eski].shortcut().toString()})")
         for ad in ("Proje aç...", "Yenilikler turu"):  # ilki Belge aç ile aynı iş, ikincisi bu bölümü gezmiyor
