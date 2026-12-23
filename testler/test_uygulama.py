@@ -733,7 +733,8 @@ def main(cikti):
         from test_islem import cube
         (d / "ters.cube").write_text(cube(lambda v: 1 - v, 9))
         w._lut_al(d / "ters.cube")
-        assert w.p["lut"].startswith("ters-") and w.kaydiricilar["lut_guc"].deger() == 100 and "ters" == w.lut_ad.text()
+        assert w.p["lut"].startswith("ters-") and w.kaydiricilar["lut_guc"].deger() == 100 and w.lut_ad.text() == "Seçili: ters"
+        assert not w.lut_kaldir.isHidden() and w.lut_ipucu.isHidden()
         w._tarif_yaz(d / "benim.tayf")
         (d / "ters.cube").unlink()
         for f in islem.LUT_KLASOR.iterdir():
