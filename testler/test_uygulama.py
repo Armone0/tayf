@@ -250,6 +250,13 @@ def main(cikti):
         assert len(list(cik.glob("*.tif"))) <= 2 and not list(cik.glob("*.tmp"))
         pencere = uygulama.DisaAktarPenceresi(w, w.ayar, False, 3)
         assert pencere.hepsi.isChecked() and "3" in pencere.hepsi.text()
+        for uz, acik in ((".webp", True), (".png", False), (".jpg", True)):
+            pencere.bicim.setCurrentIndex(pencere.bicim.findData(uz))
+            assert pencere.bicim.currentData() == uz and pencere.kalite.isEnabled() == pencere.en_cok.isEnabled() == acik, uz
+            if cikti and uz == ".webp":
+                pencere.show()
+                pencere.grab().save(str(cikti / "22_disa_aktar_webp.png"))
+                pencere.hide()
         w.serit.clearSelection()
         w.serit.setCurrentRow(1)
         bekle(lambda: w.istenen == w.yol and t.resim)

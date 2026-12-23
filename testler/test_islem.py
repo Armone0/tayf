@@ -256,11 +256,23 @@ def test_dosyalar():
         except ValueError:
             pass
         assert yol.read_bytes() == ham
-        for ad in ("a.jpg", "b.png", "ş.tif"):
+        for ad in ("a.jpg", "b.png", "ş.tif", "ğ.webp"):
             dosya.disa_aktar(yol, Path(d) / ad, im, p, uzun=600, exif=exif)
             c, _ = dosya.ac(Path(d) / ad)
             assert c.shape == (400, 600, 3) and c.dtype == (np.uint16 if ad == "ş.tif" else np.uint8), ad
         assert dosya.kucuk_resim(yol).shape[1] == 160
+        # WebP: gerçekten WebP yazılır, çekim bilgisi yalnız istenince girer, sınırı aşan boyut açıkça söylenir
+        e = Image.Exif()
+        e[272] = "Deneme"
+        for exif, makine in ((e.tobytes(), "Deneme"), (b"", None)):
+            dosya.disa_aktar(yol, Path(d) / "c.webp", im, p, exif=exif)
+            with Image.open(Path(d) / "c.webp") as r:
+                assert r.format == "WEBP" and r.getexif().get(272) == makine and r.info.get("icc_profile")
+        try:
+            dosya.disa_aktar(None, Path(d) / "uzun.webp", np.zeros((8, 16384, 3), np.uint8), I.varsayilan())
+            raise SystemExit("WebP sınırı aşıldı")
+        except ValueError as hata:
+            assert "16383" in str(hata) and not (Path(d) / "uzun.webp").exists()
 
 
 def test_seritli_isleme_ayni():

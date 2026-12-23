@@ -38,7 +38,7 @@ Tayf'ın dört bölümü adını Türk mitolojisinden alır:
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla kaliteyi artırma:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
-- **Dışa aktarma:** JPEG, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
+- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
 
@@ -168,6 +168,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.
+- WebP'nin bir kenarı en çok 16383 piksel olabilir; daha uzun fotoğrafı WebP olarak kaydetmez, nedenini söyler.
 
 ## Teşekkürler
 

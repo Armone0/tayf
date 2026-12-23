@@ -74,7 +74,7 @@ class DisaAktarPenceresi(QDialog):
             s = dosya.sus_temizle({})
         self.hepsi = QCheckBox(f"Şeritte seçili {secili} fotoğrafın hepsi")
         self.hepsi.setChecked(secili > 1)
-        self.bicim = _secenek((("JPEG", ".jpg"), ("PNG", ".png"), ("TIFF (16 bit)", ".tif")), ayar.value("bicim", ".jpg"))
+        self.bicim = _secenek((("JPEG", ".jpg"), ("WebP", ".webp"), ("PNG", ".png"), ("TIFF (16 bit)", ".tif")), ayar.value("bicim", ".jpg"))
         self.kalite = _sayi(40, 100, int(ayar.value("kalite", 92)))
         self.en_cok = QDoubleSpinBox()
         self.en_cok.setRange(0, 100)
@@ -100,7 +100,7 @@ class DisaAktarPenceresi(QDialog):
         f = QFormLayout()
         if secili > 1:
             f.addRow(self.hepsi)
-        for ad, o in (("Biçim", self.bicim), ("JPEG kalitesi", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun)):
+        for ad, o in (("Biçim", self.bicim), ("Kalite", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun)):
             f.addRow(ad, o)
         f.addRow(self.exif)
         f.addRow("Çerçeve", self.cerceve)
@@ -144,9 +144,9 @@ class DisaAktarPenceresi(QDialog):
             self._guncelle()
 
     def _guncelle(self, *_):
-        s, jpeg = self.sus(), self.bicim.currentData() == ".jpg"
-        self.kalite.setEnabled(jpeg)
-        self.en_cok.setEnabled(jpeg)
+        s, kayipli = self.sus(), self.bicim.currentData() in (".jpg", ".webp")
+        self.kalite.setEnabled(kayipli)
+        self.en_cok.setEnabled(kayipli)
         self.exif.setEnabled((self.exif_var or self.hepsi.isChecked()) and self.bicim.currentData() != ".tif")
         for o in (self.kenar, self.renk):
             o.setEnabled(s["cerceve"] != "yok")

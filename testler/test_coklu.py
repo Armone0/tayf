@@ -151,7 +151,9 @@ def test_susle(d):
         dosya.disa_aktar(None, d / "s.jpg", im, p, 95, en_cok=sinir)
         boy = (d / "s.jpg").stat().st_size
         assert 0.6 * sinir < boy <= sinir, (sinir, boy)
-    print(f"  6 MP, iki sınırlı kayıt {time.perf_counter() - t:.1f} sn; son boyut {Image.open(d / 's.jpg').size}")
+    dosya.disa_aktar(None, d / "s.webp", im, p, 95, en_cok=150_000)
+    assert 0.6 * 150_000 < (d / "s.webp").stat().st_size <= 150_000
+    print(f"  6 MP, üç sınırlı kayıt {time.perf_counter() - t:.1f} sn; son boyut {Image.open(d / 's.jpg').size}")
     (d / "x.jpg").write_bytes(b"")
     assert dosya.bos_ad(d / "x.jpg").name == "x (2).jpg" and dosya.bos_ad(d / "y.jpg").name == "y.jpg"
 

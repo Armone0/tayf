@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **WebP olarak dışa aktarma** (Ayzıt): kalite, en büyük dosya boyutu ve çekim bilgisi JPEG'deki gibi seçilir.
+
 ## [2.2] - 2026-12-22
 
 Tıkladığın nesneyi seçen maske, toparlanmış bir Maskeler bölümü ve yeni bir simge.
