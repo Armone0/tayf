@@ -270,6 +270,10 @@ class Pencere(AnaPencere):
         self.e_bolme = E(m, "Öncesi ve sonrası yan yana", lambda _: self._karsilastir(), "K", True)
         self.e_patlama = E(m, "Patlayan yerleri göster (kırmızı: bembeyaz, mavi: simsiyah)", lambda _: self._bastan_ciz(), "P", True)
         self.e_kirmizi = E(m, "Maske alanını kırmızı göster", lambda _: self.degisti(), "O", True)
+        self.e_vektor = E(m, "Histogram yerine vektörskop", self._vektor_sec, None, True, foto=False)
+        self.e_vektor.setToolTip("Renklerin hangi tona kaydığını ve ne kadar doygun olduğunu gösterir")
+        self.e_vektor.setChecked(self.ayar.value("vektorskop", False, bool))
+        self.histogram.vektor_yap(self.e_vektor.isChecked())
         m.addSeparator()
         sigdir = E(m, "Ekrana sığdır", lambda: self.tuval.yakinlas(None), "Ctrl+0")
         E(m, "Gerçek boyut (%100)", lambda: self.tuval.yakinlas(1), "Ctrl+1")
@@ -1124,6 +1128,10 @@ class Pencere(AnaPencere):
         self.tuval.update()
         if boy == "orta":
             self._gorunum_degisti()
+
+    def _vektor_sec(self, acik):
+        self.ayar.setValue("vektorskop", acik)
+        self.histogram.vektor_yap(acik)
 
     def _gorunum_degisti(self):
         self.tuval.update()

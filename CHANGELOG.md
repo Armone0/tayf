@@ -9,6 +9,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Maskede ton eğrisi ve renklendirme** (Ayzıt): seçili maskenin ayarlarının altında iki düğme. Yalnız gökyüzünün eğrisini ya da yalnız yüzün rengini değiştirebilirsin.
 - **Dışa aktarırken keskinleştirme** (Ayzıt): ekran ya da baskı için. Fotoğraf küçüldükten sonra kenarları toparlar; seçmezsen dosya eskisi gibi çıkar.
 - **Toz lekelerini göster** (Ayzıt, Leke silme): fotoğraf siyaha döner, gökyüzünde zor görülen toz ve lekeler beyaz nokta olarak belirir; tıklayıp silersin.
+- **Vektörskop** (Ayzıt, Görünüm menüsü): histogramın yerine renk dağılımını gösterir; renk kayması ve ten rengi bir bakışta anlaşılır.
 - **Yumuşak parıltı** (Ayzıt, Detay ve efekt): parlak yerlerin ışığı çevresine yumuşakça taşar; portre, gün batımı ve gece ışıkları için.
 - **Kişi maskesi** (Ayzıt, Maskeler > Kişi): bütün kişiyi ya da yalnız yüzünü, saçını, vücut tenini, kıyafetini kendisi bulur. İnternetsiz çalışır; yapay zekâ bağlantısı da kullanabilir.
 - **Kamera kalibrasyonu** (Ayzıt, Renk karışımı > Kamera): kırmızı, yeşil ve mavinin tonunu ve doygunluğunu kaydırır; bütün renkler birlikte değişir, griler gri kalır.

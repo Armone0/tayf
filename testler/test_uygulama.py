@@ -23,6 +23,7 @@ from PyQt5.QtWidgets import QAction, QApplication, QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import dosya
 import islem
+import parcalar
 import uygulama
 from test_islem import ornek
 
@@ -700,6 +701,22 @@ def main(cikti):
         beyaz = temiz.min(2) >= 254
         assert beyaz.any() and (son[beyaz] == (235, 40, 40)).all() and np.array_equal(son[~beyaz & (temiz.max(2) > 1)], temiz[~beyaz & (temiz.max(2) > 1)])
         w.e_patlama.trigger()
+
+        # vektörskop: renk kendi yönünde, gri merkezde; histogramın yerine geçer ve seçim saklanır
+        def merkez(renk):
+            s = parcalar.vektorskop(np.full((300, 400, 3), renk, np.uint8)).max(2)
+            y, x = np.nonzero(s)
+            assert len(y) == 1
+            return x[0] - 80, 80 - y[0]
+        assert max(map(abs, merkez((128, 128, 128)))) <= 1
+        assert merkez((200, 40, 40))[1] > 25 and merkez((40, 40, 200))[0] > 25 and max(merkez((40, 200, 40))) < -10
+        x, y = merkez((224, 172, 138))
+        assert abs(np.degrees(np.arctan2(y, x)) - 123) < 12, "ten çizgisi"
+        w.e_vektor.trigger()
+        assert w.histogram.height() > 150 and w.histogram.skop is not None and w.ayar.value("vektorskop", False, bool)
+        cek("14_vektorskop")
+        w.e_vektor.trigger()
+        assert w.histogram.height() == 60 and w.histogram.h is not None and not w.ayar.value("vektorskop", False, bool)
 
         # perspektifte ekran <-> fotoğraf koordinatı birbirini tutmalı
         w._ayarla(islem.varsayilan())
