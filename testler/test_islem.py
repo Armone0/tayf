@@ -508,6 +508,28 @@ def test_objektif():
     assert np.abs(I.isle(im, q, (100, 40, 300, 160)) - I.isle(im, q)[40:160, 100:300]).max() < 0.01
 
 
+def test_sacak():
+    im = np.full((400, 600, 3), 245, np.uint8)
+    im[:, 200:400] = 25
+    im[:, 200:202], im[:, 398:400] = (150, 60, 190), (60, 170, 70)  # mor ve yeşil saçak
+    im[300:, :150] = (150, 60, 190)  # büyük mor nesne
+
+    def renk(a, y, x):
+        return float(np.ptp(a[y, x]))
+    once, mor = I.isle(im, ayarli()), I.isle(im, ayarli(sacak_mor=100))
+    assert renk(mor, 100, 200) < 0.2 * renk(once, 100, 200) and renk(mor, 100, 399) > 0.95 * renk(once, 100, 399)
+    pembe = im.copy()
+    pembe[:, 200:202] = (190, 60, 130)
+    assert renk(I.isle(pembe, ayarli(sacak_mor=100)), 100, 200) < 0.2 * renk(I.isle(pembe, ayarli()), 100, 200)
+    yesil = I.isle(im, ayarli(sacak_yesil=100))
+    assert renk(yesil, 100, 399) < 0.2 * renk(once, 100, 399) and renk(yesil, 100, 200) > 0.95 * renk(once, 100, 200)
+    assert np.abs(mor[340:, :100] - once[340:, :100]).max() < 0.01, "nesnenin içi değişmemeli"
+    assert np.abs(I._parlaklik(mor) - I._parlaklik(once)).max() < 0.01
+    p = ayarli(sacak_mor=70, sacak_yesil=40)
+    assert np.abs(I.isle(im, p, (180, 50, 420, 350)) - I.isle(im, p)[50:350, 180:420]).max() < 0.01
+    assert I.temizle(json.loads(json.dumps(p))) == p
+
+
 def test_nokta_rengi():
     im = np.empty((300, 600, 3), np.uint8)
     im[:, :300], im[:, 300:] = (200, 40, 40), (40, 60, 200)

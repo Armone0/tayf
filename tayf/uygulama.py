@@ -721,8 +721,10 @@ class Pencere(AnaPencere):
         self._ayar_ekle(d, islem.RENKLENDIRME[-1:])
         self.kaydiricilar["rb_denge"].setToolTip("Sağa: daha çok yer parlak sayılır. Sola: daha çok yer gölge sayılır")
         self._ayar_ekle(self._bolum("Detay ve efekt", oynadi(islem.DETAY), False), islem.DETAY)
-        self.objektif_bolum = self._bolum("Objektif düzeltme", oynadi(islem.OBJEKTIF), False)
-        self._ayar_ekle(self.objektif_bolum, islem.OBJEKTIF)
+        self.objektif_bolum = self._bolum("Objektif düzeltme", oynadi(islem.OBJEKTIF + islem.SACAK), False)
+        self._ayar_ekle(self.objektif_bolum, islem.OBJEKTIF + islem.SACAK)
+        for k, *_ in islem.SACAK:
+            self.kaydiricilar[k].setToolTip("Parlak gökyüzünün önündeki dal ve çatı gibi kenarlarda kalan renkli şeridi giderir")
         d = self.lut_bolum = self._bolum("LUT (hazır renk tablosu)", lambda p: bool(p["lut"]), False)
         self.lut_ad = QLabel(objectName="ipucu", wordWrap=True)
         d.addWidget(self.lut_ad)

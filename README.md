@@ -159,6 +159,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 
 ## Bilinen sınırlar
 
+- Mor ve yeşil saçak giderme yalnız renge ve kenara bakar: parlak göğün önündeki yaprağın ya da mor bir nesnenin kenarı da biraz solabilir.
 - Bayrak ve renk etiketi yalnız Ayzıt şeridinde görünür; Kütüphane bunlara göre süzmez.
 - Fotoğrafın üstünde sürükleyerek renk değiştirme, o rengi fotoğrafın her yerinde değiştirir; yalnız bir yer için renk maskesi kullan.
 - Otomatik beyaz ayarı, tek rengin kapladığı fotoğrafta (yakın çekim çiçek, gün batımı) konunun rengini ışık sanıp biraz soldurabilir.

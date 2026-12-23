@@ -56,6 +56,7 @@ OBJEKTIF = [
     ("sac_k", "Kırmızı saçılma", -100, 100, 1),
     ("sac_m", "Mavi saçılma", -100, 100, 1),
 ]
+SACAK = [("sacak_mor", "Mor saçak", 0, 100, 1), ("sacak_yesil", "Yeşil saçak", 0, 100, 1)]
 LUT = [("lut_guc", "LUT gücü", 0, 100, 1)]
 LUT_KLASOR = None  # uygulama açılırken verir
 MASKE_AYAR = [ISIK[0], ISIK[1], ISIK[2], ISIK[3], RENK[0], RENK[3], DETAY[1],
@@ -66,7 +67,7 @@ MASKE_AYAR += [ISIK[4], ISIK[5], RENK[1], RENK[2], DETAY[0], DETAY[2],
 BIRLES = ("ekle", "cikar", "kesis")  # maskenin parçası: listede kendinden önceki asıl maskeyi değiştirir
 GORUNTULU = ("renk", "parlaklik")    # yeri fotoğrafın kendisine bakılarak bulunan maskeler
 
-KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + RENKLENDIRME + OBJEKTIF + LUT
+KAYDIRICILAR = ISIK + RENK + DETAY + sum(HSL.values(), []) + RENKLENDIRME + OBJEKTIF + SACAK + LUT
 DUZ_EGRI = [[0.0, 0.0], [1.0, 1.0]]
 TAM_KARE = [0.0, 0.0, 1.0, 1.0]
 ISARET = {"yildiz": (0, 5), "bayrak": (-1, 1), "renk_etiketi": (0, 5)}  # bayrak: -1 reddedildi, 1 seçildi; renk: ETIKET_RENK sırası
@@ -76,7 +77,7 @@ YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kop
 KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
     ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in HSL.values() for k in t]),
     ("Renklendirme", [k[0] for k in RENKLENDIRME]), ("Detay ve efekt", [k[0] for k in DETAY]),
-    ("Objektif düzeltme", [k[0] for k in OBJEKTIF]), ("LUT", ["lut", "lut_guc"]),
+    ("Objektif düzeltme", [k[0] for k in OBJEKTIF + SACAK]), ("LUT", ["lut", "lut_guc"]),
     ("Kırpma ve döndürme", ["kirp"]), ("Maskeler", ["maskeler"]), ("Leke düzeltmeleri", ["lekeler"])]
 TUVAL = 1600  # yarıçaplar bu uzun kenara göre tanımlı; fırça maskesi de bu boyda çizilir
 
@@ -1018,6 +1019,18 @@ def _gren_azalt(im, g, renk, olcek):
     return cv2.cvtColor(cv2.merge([y2[0] if y2 else y, cr, cb]), cv2.COLOR_YCrCb2RGB)
 
 
+def _sacak(im, mor, yesil, olcek):
+    """Çok parlak bir yerin yanındaki koyu kenarda kalan mor ve yeşil şeridin rengini alır; parlaklığa dokunmaz. mor, yesil: 0..1."""
+    Y = _parlaklik(im)
+    cevre = np.ones((2 * max(2, round(4 * olcek)) + 1,) * 2, np.uint8)
+    acik = cv2.dilate(Y, cevre)
+    yer = np.clip((acik - 0.6) / 0.2, 0, 1) * np.clip((acik - cv2.erode(Y, cevre) - 0.25) / 0.2, 0, 1)
+    yer = cv2.GaussianBlur(yer, (0, 0), max(0.5, 0.7 * olcek))
+    ton = cv2.cvtColor(np.clip(im, 0, 1), cv2.COLOR_RGB2HSV)[..., 0]
+    k = sum(guc * np.clip((yari - np.abs(ton - orta)) / 15, 0, 1) for guc, orta, yari in ((mor, 292, 68), (yesil, 125, 60)))
+    return im + (Y[..., None] - im) * (k * yer)[..., None].astype(np.float32)
+
+
 def _kenar_agirligi(Y, guc, olcek):
     """Keskinleştirme düz yerdeki greni büyütmesin: kenarda 1, düz yerde 0."""
     g = cv2.GaussianBlur(Y, (0, 0), max(0.5, olcek))
@@ -1056,6 +1069,8 @@ def _isle(kaynak, p, roi):
     maskeler = [(grup_ciz(g, M, (gw, gh), (w, h), im) * np.float32(g[0]["guc"]), g[0]["ayar"]) for g in maske_gruplari(p["maskeler"])
                 if not g[0]["gizli"] and g[0]["guc"] and any(g[0]["ayar"].values())]
 
+    if p["sacak_mor"] or p["sacak_yesil"]:
+        im = _sacak(im, p["sacak_mor"] / 100, p["sacak_yesil"] / 100, olcek)
     if p["gren_azalt"] or p["renk_gren"]:
         im = _gren_azalt(im, p["gren_azalt"] / 100, p["renk_gren"] / 100, olcek)
     for alan, ayar in maskeler:
