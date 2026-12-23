@@ -8,11 +8,13 @@ from pathlib import Path
 from PyQt5.QtCore import QTimer, Qt
 from PyQt5.QtGui import QColor, QIcon, QPixmap
 from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QSpinBox, QVBoxLayout)
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QRadioButton, QSpinBox,
+                             QVBoxLayout)
 
 import coklu
 import dosya
 import islem
+import zeka
 from parcalar import klasorde_goster, qresim
 
 SAYFALAR = {"Kare": (3000, 3000), "4:5 dikey": (2400, 3000), "3:2 yatay": (3000, 2000), "16:9 yatay": (3200, 1800),
@@ -60,6 +62,50 @@ def _satir(*parcalar):
     for o in parcalar:
         s.addWidget(o)
     return s
+
+
+class BuyutPenceresi(QDialog):
+    """Yapay zekâyla netleştirme ve büyütme: ne yapacağı ve sonucun boyutu başlamadan görünür."""
+
+    def __init__(self, ebeveyn, boyut):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Netleştir ve büyüt")
+        d = QVBoxLayout(self)
+        d.setContentsMargins(20, 18, 20, 16)
+        d.setSpacing(6)
+        d.addWidget(QLabel("Yapay zekâ greni temizler, ayrıntıyı netleştirir."))
+        d.addSpacing(6)
+        d.addWidget(QLabel("Sonuç ne boyda olsun?", objectName="grup"))
+        self.secenek = {}
+        w, h = boyut
+        for kat, ad in ((1, "Aynı boyda kalsın"), (2, "2 kat büyüsün"), (4, "4 kat büyüsün")):
+            sigar = kat == 1 or w * h * kat * kat <= zeka.BUYUK_PIKSEL
+            o = self.secenek[kat] = QRadioButton(ad)
+            o.setEnabled(sigar)
+            s = QHBoxLayout()
+            s.addWidget(o, 1)
+            s.addWidget(QLabel(f"{w * kat} x {h * kat}" if sigar else "Çok büyük olur", objectName="ipucu"))
+            d.addLayout(s)
+        d.addSpacing(8)
+        self.temizle = QCheckBox("Fotoğraf çok grenli, büyütmeden önce temizle")
+        self.temizle.setToolTip("Gece ve yüksek ISO fotoğrafında çok daha temiz sonuç verir. Küçük yazıyı ve ince dokuyu bozabilir.")
+        self.temizle.setEnabled(False)  # aynı boyda zaten temizler
+        self.secenek[1].toggled.connect(self.temizle.setDisabled)
+        self.secenek[1].setChecked(True)
+        d.addWidget(self.temizle)
+        d.addSpacing(8)
+        d.addWidget(QLabel("Sonuç yeni dosya olarak fotoğrafın yanına kaydedilir, aslı değişmez.\n"
+                           "Büyük fotoğrafta birkaç dakika sürebilir.", objectName="ipucu"))
+        d.addSpacing(6)
+        k = QDialogButtonBox()
+        k.addButton("Başlat", QDialogButtonBox.AcceptRole).setObjectName("ana")
+        k.addButton("Vazgeç", QDialogButtonBox.RejectRole)
+        k.accepted.connect(self.accept)
+        k.rejected.connect(self.reject)
+        d.addWidget(k)
+
+    def kat(self):
+        return next(k for k, o in self.secenek.items() if o.isChecked())
 
 
 class DisaAktarPenceresi(QDialog):

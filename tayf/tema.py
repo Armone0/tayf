@@ -161,13 +161,13 @@ def stil(klasor):
     return f"""
 * {{ font-family: 'Segoe UI'; font-size: 12px; }}
 QMainWindow, QDialog, QWidget {{ background: {PANEL}; color: {YAZI}; }}
-QLabel, QCheckBox, QWidget#bosluk {{ background: transparent; }}
+QLabel, QCheckBox, QRadioButton, QWidget#bosluk {{ background: transparent; }}
 QToolTip {{ background: {CUBUK}; color: {YAZI}; border: 1px solid {KENAR}; padding: 4px; }}
 QMenuBar {{ background: {CUBUK}; }} QMenuBar::item {{ padding: 5px 10px; background: transparent; }}
 QMenuBar::item:selected, QMenu::item:selected {{ background: {SECILI}; }}
 QMenu {{ background: {CUBUK}; border: 1px solid {KENAR}; padding: 4px; }}
 QMenu::item {{ padding: 5px 28px 5px 24px; border-radius: 3px; }}
-QMenu::item:disabled, QLabel:disabled, QCheckBox:disabled {{ color: {KAPALI}; }}
+QMenu::item:disabled, QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {KAPALI}; }}
 QMenu::separator {{ height: 1px; background: {CIZGI}; margin: 4px; }}
 QMenu::icon {{ padding-left: 6px; }}
 QToolBar {{ background: {CUBUK}; border: none; border-bottom: 1px solid {GIRDI}; spacing: 2px; padding: 5px 6px; }}
@@ -219,7 +219,9 @@ QCheckBox::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 
 QCheckBox::indicator:checked {{ background: {VURGU}; border-color: {VURGU}; image: url("{k}/tik.png"); }}
 QListWidget::indicator {{ width: 16px; height: 16px; image: url("{k}/gozkapali.png"); }}
 QListWidget::indicator:checked {{ image: url("{k}/goz.png"); }}
-QCheckBox::indicator:focus {{ border-color: {VURGU}; }}
+QCheckBox::indicator:focus, QRadioButton::indicator:focus {{ border-color: {VURGU}; }}
+QRadioButton::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 1px solid {SIFIR}; border-radius: 7px; }}
+QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {VURGU}; }}
 QListWidget {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; outline: 0; }}
 QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 3px; }}
 QListWidget::item:hover {{ background: {CUBUK}; }}
