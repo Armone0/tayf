@@ -164,6 +164,12 @@ def main(cikti):
             w.maske_liste.currentItem().setCheckState(Qt.Unchecked if gizli else Qt.Checked)
             QTest.qWait(50)
             assert w._maske()["gizli"] == gizli and w.maske_liste.currentRow() == 3
+        w.e_kirmizi.setChecked(True)
+        assert w._cizilecek()[1]
+        for satir in (w._ana_maske(), w._maske()):  # asıl maske gizlenince kırmızı kalkar, parça gizlenince kalanı görünür
+            satir["gizli"] = True
+            assert bool(w._cizilecek()[1]) == bool(satir["birles"])
+            satir["gizli"] = False
         w.e_maske_gizle.trigger()
         assert w._maske()["gizli"] and "gizli" in w.maske_liste.currentItem().text()
         w._maske_cogalt()
