@@ -11,7 +11,7 @@ from PyQt5.QtCore import QBuffer, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt
 from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap,
                          QTextLayout, QTextOption, QTransform)
 from PyQt5.QtWidgets import (QAction, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
-                             QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSpinBox,
+                             QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSpinBox,
                              QVBoxLayout, QWidget)
 
 import dosya
@@ -19,7 +19,7 @@ import tema
 from duzen import DuzenStudyo, DuzenTuvali
 from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
 from onizle import Onizleme
-from parcalar import Kaydirici
+from parcalar import Kaydirici, ayrac
 
 # ad: (birim, en, boy, dpi). Baskı boyları mm'dir, piksel karşılığı dpi'ye göre bulunur.
 BOYUTLAR = {"A4 (210 x 297 mm)": ("mm", 210, 297, 300), "A5 (148 x 210 mm)": ("mm", 148, 210, 300),
@@ -363,30 +363,40 @@ class Sayfa(DuzenStudyo):
         self.belgeler, self._resimler = {}, {}  # geçmiş adımı -> belgenin o anki hâli; sayfa sırası -> küçük resim
         super()._panel_kur()
         self.kutu_panel = QWidget()
-        f = QFormLayout(self.kutu_panel)
-        f.setContentsMargins(0, 10, 0, 0)
-        f.addRow(QLabel("Metin kutusu", objectName="altbaslik"))
+        f = QVBoxLayout(self.kutu_panel)
+        f.setContentsMargins(0, 4, 0, 6)
+        f.setSpacing(4)
+        f.addWidget(QLabel("Metin kutusu", objectName="grup"))
+
+        def satir(ad, o):
+            s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
+            e.setFixedWidth(108)  # kaydırıcıların adlarıyla aynı hizada
+            s.setSpacing(4)
+            s.addWidget(e)
+            s.addWidget(o, 1)
+            o.setAccessibleName(ad)
+            f.addLayout(s)
         self.kutu_en, self.kutu_yuk, self.kutu_hiza = QSpinBox(), QSpinBox(), QComboBox()
         for o, ad, alan in ((self.kutu_en, "Genişlik (px)", "en"), (self.kutu_yuk, "Yükseklik (px)", "yuk")):
             o.setRange(0 if alan == "en" else 1, 30000)
             o.setKeyboardTracking(False)
             o.valueChanged.connect(lambda v, a=alan: self._kutu_yaz(**{a: v}))
-            f.addRow(ad, o)
+            satir(ad, o)
         self.kutu_en.setSpecialValueText("Serbest")
         self.kutu_en.setToolTip("Metin bu genişlikte kendisi satır atlar. 0: kutusuz, serbest yazı")
         for a in HIZALAR:
             self.kutu_hiza.addItem(HIZA[a][1], a)
         self.kutu_hiza.activated.connect(lambda _: self._kutu_yaz(hiza=self.kutu_hiza.currentData()))
-        f.addRow("Hizalama", self.kutu_hiza)
+        satir("Hizalama", self.kutu_hiza)
         self.kutu_aralik = Kaydirici("Satır aralığı %", 80, 250, 5, 120, arac=True)
         self.kutu_aralik.degisti.connect(lambda v: self._kutu_yaz(aralik=v))
-        f.addRow(self.kutu_aralik)
-        self.kutu_uydur = QPushButton("Kutuyu metne uydur")
+        f.addWidget(self.kutu_aralik)
+        self.kutu_uydur = QPushButton(tema.simge("sigdir"), "Kutuyu metne uydur")
         self.kutu_uydur.clicked.connect(lambda: self._kutu_yaz(yuk=0))
         self.kutu_tasti = QLabel("Metin kutuya sığmıyor, sonu görünmüyor.", wordWrap=True)
         self.kutu_tasti.setStyleSheet("color: #ff7b7b")
-        f.addRow(self.kutu_uydur)
-        f.addRow(self.kutu_tasti)
+        f.addWidget(self.kutu_uydur)
+        f.addWidget(self.kutu_tasti)
         d = self.secili_ic
         d.insertWidget(d.indexOf(self.vektor_panel), self.kutu_panel)
         self._sayfa_paneli()
@@ -397,27 +407,29 @@ class Sayfa(DuzenStudyo):
         d = QVBoxLayout(self.sayfa_kap)
         d.setContentsMargins(8, 10, 8, 10)
         d.addWidget(QLabel("Sayfalar", objectName="altbaslik"))
-        self.ana_d = QPushButton("Ana sayfa", checkable=True)
+        self.ana_d = QPushButton(tema.simge("katmanlar"), "Ana sayfa", checkable=True)
         self.ana_d.setToolTip("Buraya koyduğun her şey bütün sayfaların altında görünür")
         self.ana_d.clicked.connect(lambda: self.sayfaya_git(-1 if self.yer >= 0 else 0))
         d.addWidget(self.ana_d)
-        self.sayfa_liste = QListWidget()
+        d.addSpacing(4)
+        ayrac(d, 4)
+        self.sayfa_liste = QListWidget(objectName="maskeler")
         self.sayfa_liste.setIconSize(QSize(64, 90))
         self.sayfa_liste.setWordWrap(True)
         self.sayfa_liste.setAccessibleName("Sayfalar")
         self.sayfa_liste.currentRowChanged.connect(lambda i: i >= 0 and self.sayfaya_git(i))
         d.addWidget(self.sayfa_liste, 1)
-        s = QGridLayout()
+        s = QHBoxLayout()
         s.setSpacing(4)
-        for i, (ad, ipucu, islev) in enumerate((
+        for ad, ipucu, islev in (
                 ("yeni", "Yeni sayfa", self.sayfa_ekle), ("kopyala", "Sayfayı çoğalt", self.sayfa_cogalt),
                 ("sil", "Sayfayı sil", self.sayfa_sil), ("yukari", "Sayfayı öne al", lambda: self.sayfa_tasi(-1)),
-                ("asagi", "Sayfayı arkaya al", lambda: self.sayfa_tasi(1)))):
+                ("asagi", "Sayfayı arkaya al", lambda: self.sayfa_tasi(1))):
             b = QPushButton(tema.simge(ad), "")
             b.setToolTip(ipucu)
             b.setAccessibleName(ipucu)
             b.clicked.connect(lambda _, f=islev: f())
-            s.addWidget(b, i // 3, i % 3)
+            s.addWidget(b)
         d.addLayout(s)
         dok = QDockWidget("Sayfalar", self)
         dok.setTitleBarWidget(QWidget())
