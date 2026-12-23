@@ -259,6 +259,21 @@ def main(cikti):
         assert len(w.p["lekeler"]) == 1 and len(w.p["lekeler"][0]["n"]) == 2 and w.p["lekeler"][0]["k"]
         bekle(lambda: not w.leke_kutu.isHidden())
         cek("4b_leke")
+        w.toz.setChecked(True)  # arama görüntüsü: gri, ayar ve dosya değişmez, araçtan çıkınca kapanır
+        ilk = copy.deepcopy(w.p)
+
+        def gri():
+            r = t.resim.toImage() if hasattr(t.resim, "toImage") else t.resim
+            return all((c := r.pixelColor(x, x // 2)).red() == c.green() == c.blue() for x in range(10, 200, 7))
+        bekle(gri)
+        assert w._toz_acik() and w.p == ilk
+        cek("4c_toz")
+        w.e_arac["el"].trigger()
+        bekle(lambda: not gri())
+        w.e_arac["leke"].trigger()
+        bekle(gri)
+        w.toz.setChecked(False)
+        bekle(lambda: not gri())
         assert dosya.ayar_oku(d / "foto 0.jpg")[0]["lekeler"] == w.p["lekeler"]
         QTest.mouseClick(t, Qt.LeftButton, Qt.AltModifier, t.ekrana([0.8, 0.5]).toPoint())
         assert len(w.p["lekeler"]) == 1

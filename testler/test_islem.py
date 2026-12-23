@@ -305,6 +305,16 @@ def test_maskede_egri_ve_renk():
     assert I.temizle({"maskeler": [eski, {**tam, "egri": I.varsayilan()["egri"]}, {**tam, "egri": "x"}]})["maskeler"] == [tam] * 3
 
 
+def test_toz_goster():
+    """Düz göğe konan silik toz görünür, yumuşak geçiş karanlık kalır; bölge ölçekle büyür."""
+    for k in (1, 2):
+        gok = np.linspace(150, 210, 400 * k)[:, None, None].repeat(600 * k, 1).repeat(3, 2)
+        y, x = np.mgrid[0:400 * k, 0:600 * k]
+        toz = np.exp(-((x - 300 * k) ** 2 + (y - 200 * k) ** 2) / (2 * (4 * k) ** 2))[..., None]
+        c = I.toz_goster(np.uint8(np.round(gok - 8 * toz)), k)
+        assert c.shape == gok.shape and c[200 * k, 300 * k, 0] > 60 and c[60 * k:120 * k].max() < 20, k
+
+
 def test_detay_ekleri():
     n = np.random.default_rng(0).normal(0, 4, (400, 600, 3))
     im = np.full((400, 600, 3), 90, np.uint8)
