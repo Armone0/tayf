@@ -529,6 +529,11 @@ class Pencere(AnaPencere):
         self.leke_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 12, arac=True)
         self.leke_boy.degisti.connect(self._leke_boy)
         d.addWidget(self.leke_boy)
+        self.toz = QCheckBox("Toz lekelerini göster")
+        self.toz.setToolTip("Fotoğrafı siyah gösterir; gökyüzünde zor görülen toz ve lekeler beyaz nokta olur. Dosyaya geçmez")
+        self.toz.toggled.connect(lambda _: self._bastan_ciz())
+        d.addSpacing(6)
+        d.addWidget(self.toz)
         d.addSpacing(8)
         ayrac(d)
         d.addWidget(QLabel("Fotoğrafın üstünde", objectName="grup"))
@@ -1060,11 +1065,16 @@ class Pencere(AnaPencere):
         maske = maske and islem.maske_grubu(self.p["maskeler"], maske)
         return copy.deepcopy(p), copy.deepcopy(maske)
 
+    def _toz_acik(self):
+        return self.toz.isChecked() and self.tuval.arac == "leke" and not self.e_once.isChecked()
+
     @staticmethod
-    def _uret(im, p, maske=None, uyar=False, roi=None):
+    def _uret(im, p, maske=None, uyar=False, roi=None, toz=False):
         """(temiz görüntü, ekranda gösterilecek görüntü)"""
         c = islem.isle(im, p, roi)
         temiz = son = islem.sekiz_bit(c)
+        if toz:
+            return temiz, islem.toz_goster(temiz, max(im.shape) / islem.TUVAL)
         if maske:
             h, w = im.shape[:2]
             M, _ = islem.donusum(w, h, p)
@@ -1091,12 +1101,13 @@ class Pencere(AnaPencere):
     def _ciz(self, boy):
         im, (p, maske), uyar = self.foto[boy], self._cizilecek(), self.e_patlama.isChecked()
         once = self._once_ayar(p)
+        toz = self._toz_acik()
         etiket = (copy.deepcopy(once or p["kirp"]), boy)
         if self.once_etiket in (etiket, (etiket[0], "orta")):
             once = None  # kaydırıcılar öncesini değiştirmez, yeniden çizme
 
         def is_():
-            temiz, son = self._uret(im, p, maske, uyar)
+            temiz, son = self._uret(im, p, maske, uyar, toz=toz)
             return temiz, qresim(son), once and (etiket, qresim(self._uret(im, once)[1]))
         self.ciz_isci.ekle((self.yol, self.nesil, boy), is_)
 
@@ -1128,9 +1139,9 @@ class Pencere(AnaPencere):
         roi, (p, maske) = self.tuval.gorunen_bolge(), self._cizilecek()
         if roi[2] <= roi[0] or roi[3] <= roi[1]:
             return
-        once, uyar = self._once_ayar(p), self.e_patlama.isChecked()
+        once, uyar, toz = self._once_ayar(p), self.e_patlama.isChecked(), self._toz_acik()
         self.parca_isci.ekle((self.yol, self.nesil, roi), lambda: (
-            qresim(self._uret(tam, p, maske, uyar, roi)[1]), once and qresim(self._uret(tam, once, roi=roi)[1])))
+            qresim(self._uret(tam, p, maske, uyar, roi, toz)[1]), once and qresim(self._uret(tam, once, roi=roi)[1])))
 
     def _parca_geldi(self, etiket, sonuc):
         yol, nesil, roi = etiket

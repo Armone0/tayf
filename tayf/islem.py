@@ -579,6 +579,13 @@ def lekesiz(kaynak, lekeler):
     return a
 
 
+def toz_goster(im, olcek):
+    """Toz ve leke arama görüntüsü: çevresinden hafifçe koyu ya da açık küçük yerler siyah üstünde beyaz görünür."""
+    Y = cv2.cvtColor(im, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
+    d = np.abs(cv2.GaussianBlur(Y, (0, 0), max(0.5, 1.2 * olcek)) - cv2.GaussianBlur(Y, (0, 0), 10 * olcek))
+    return cv2.cvtColor(sekiz_bit(np.clip((d - 0.006) / 0.025, 0, 1)), cv2.COLOR_GRAY2RGB)
+
+
 def yeni_leke(im, lekeler, noktalar, r):
     """Dokunun nereden alınacağını bir kez, önizlemede seçer: dışa aktarılan da ekranda görülenle aynı yeri kullanır."""
     return {"n": noktalar, "r": r, "k": _leke_uygula(lekesiz(im, lekeler).copy(), noktalar, r, None)}
