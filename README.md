@@ -159,6 +159,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 
 ## Bilinen sınırlar
 
+- Fotoğrafın üstünde sürükleyerek renk değiştirme, o rengi fotoğrafın her yerinde değiştirir; yalnız bir yer için renk maskesi kullan.
 - Otomatik beyaz ayarı, tek rengin kapladığı fotoğrafta (yakın çekim çiçek, gün batımı) konunun rengini ışık sanıp biraz soldurabilir.
 - Eğikliği kendisi düzeltirken düz çizgilere bakar: yukarı doğru daralan kule gibi gerçekten eğik yapıları da dikleştirmeye çalışabilir.
 - RAW açma gerçek dosyalarla yalnız bir telefonun üç DNG'sinde sınandı.

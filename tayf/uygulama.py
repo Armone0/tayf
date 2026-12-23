@@ -113,6 +113,7 @@ class Pencere(AnaPencere):
         self.tuval = Tuval()
         self.tuval.duzenlendi.connect(self._tuval_duzenledi)
         self.tuval.gorunum.connect(self._gorunum_degisti)
+        self.tuval.ustunde.connect(self._ustunde)
         self.tuval.nokta_secildi.connect(lambda n: self._maske_renk_sec(n) if self.tuval.arac == "maske" else self._beyaz_sec(n))
         self.tuval.nesne_tiklandi.connect(self._nesne_tikla)
         self.tuval.leke_cizildi.connect(self._leke_ekle)
@@ -217,6 +218,10 @@ class Pencere(AnaPencere):
             "leke": E(m, "Leke silme", lambda _: self._arac("leke"), "J", True, grup=g),
             "beyaz": E(m, "Beyaz ayarı damlalığı", lambda _: self._arac("beyaz"), "W", True, grup=g),
             "maske": E(m, "Maske", lambda _: self._arac("maske"), "M", True, grup=g)}
+        y = m.addMenu("Fotoğrafın üstünde sürükle")
+        for k, ad in (("ust_t", "Rengin tonunu değiştir"), ("ust_d", "Rengin doygunluğunu değiştir"),
+                      ("ust_p", "Rengin parlaklığını değiştir"), ("ust_egri", "Ton eğrisini değiştir")):
+            self.e_arac[k] = E(y, ad, lambda _, k=k: self._arac(k), None, True, grup=g)
         m.addSeparator()
         E(m, "Yeni fırça maskesi", lambda: self.maske_ekle("firca"), "B")
         E(m, "Yeni doğrusal degrade", lambda: self.maske_ekle("dogrusal"), "G")
@@ -294,12 +299,12 @@ class Pencere(AnaPencere):
         self.ray.setContextMenuPolicy(Qt.PreventContextMenu)
         self.addToolBar(Qt.LeftToolBarArea, self.ray)
         for k, e in self.e_arac.items():
-            if k != "beyaz":  # düğmesi Renk bölümünde
+            if k != "beyaz" and not k.startswith("ust_"):  # beyazın düğmesi Renk bölümünde, ötekiler menüde
                 self.ray.addAction(e)
         for e, ad in ((ac, "ac"), (klasor, "klasor"), (self.e_geri, "geri"), (self.e_ileri, "ileri"), (sol, "sola"),
                       (sag, "saga"), (sigdir, "sigdir"), (self.e_once, "oncesi"), (self.e_bolme, "karsilastir"),
                       (self.e_patlama, "uyari"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
-                      *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items())):
+                      *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items() if not k.startswith("ust_"))):
             e.setIcon(tema.simge(ad))
         aktar.setIcon(tema.simge("aktar", tema.VURGU_YAZI))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
@@ -608,7 +613,7 @@ class Pencere(AnaPencere):
             b.clicked.connect(lambda _, f=islev: f())
             d.addWidget(b)
             self._ayar_ekle(d, tanim)
-        d = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
+        d = self.egri_bolum = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
         s = QHBoxLayout()
         self.kanal = QButtonGroup(self)
         for i, (ad, _) in enumerate(KANALLAR):
@@ -624,7 +629,7 @@ class Pencere(AnaPencere):
         b.clicked.connect(self._egri_sifirla)
         d.addWidget(b)
         d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), [])), False)
-        sekme = QTabWidget()
+        sekme = self.hsl_sekme = QTabWidget()
         for tur, ad in (("t", "Ton"), ("d", "Doygunluk"), ("p", "Parlaklık")):
             w = QWidget()
             y = QVBoxLayout(w)
@@ -1428,16 +1433,56 @@ class Pencere(AnaPencere):
         self.tuval.setCursor(Qt.OpenHandCursor if ad == "el" else Qt.CrossCursor)
         if ad == "beyaz":
             self.statusBar().showMessage("Fotoğrafta gri ya da beyaz olması gereken bir yere tıkla.", 10000)
-        for tur, bolum in (("kirp", self.kirp_bolum), ("leke", self.leke_bolum), ("maske", self.maske_bolum)):
+        if ad == "ust_egri":
+            self.kanal.button(0).setChecked(True)  # basılan yerin parlaklığı bütün kanalların eğrisinde aranır
+            self._egri_goster()
+            self.statusBar().showMessage("Fotoğrafta bir yere bas. Yukarı sürükle: o parlaklıktaki yerler açılır, aşağı: koyulaşır.", 10000)
+        elif ad.startswith("ust_"):
+            self.hsl_sekme.setCurrentIndex("tdp".index(ad[-1]))
+            self.statusBar().showMessage("Fotoğrafta bir renge bas, yukarı ya da aşağı sürükle. O renk her yerde birlikte değişir.", 10000)
+        for tur, bolum in (("kirp", self.kirp_bolum), ("leke", self.leke_bolum), ("maske", self.maske_bolum),
+                           ("ust_egri", self.egri_bolum), *((f"ust_{t}", self.hsl_bolum) for t in "tdp")):
             if ad == tur:
                 bolum.baslik.setChecked(True)
                 QTimer.singleShot(0, lambda b=bolum: self.panel_alan.verticalScrollBar().setValue(b.baslik.y()))
-            elif onceki == tur:
+            elif onceki == tur and not (onceki.startswith("ust_") and ad.startswith("ust_")):
                 bolum.baslik.setChecked(False)
         if ad == "kirp":
             self.tuval.oran = None
         if ad != onceki and self.foto:
             self.degisti()
+
+    def _ustunde(self, nokta, yol):
+        """Fotoğrafın üstünde sürükleme: basınca hangi ayarların değişeceğini bulur, sürükledikçe yazar."""
+        egri = self.tuval.arac == "ust_egri"
+        if nokta:
+            kaynak = self.foto["kucuk"]
+            self.ust_is = islem.egri_yeri(kaynak, self.p, nokta) if egri else islem.renk_paylari(kaynak, self.p, nokta)
+            self.ust_ilk = copy.deepcopy(self.p)
+            if self.ust_is == {}:
+                self.statusBar().showMessage("Burası renksiz. Rengi belli olan bir yere bas.", 8000)
+            return
+        if self.ust_is is None or self.ust_is == {}:
+            return
+        if egri:
+            n = copy.deepcopy(self.ust_ilk["egri"]["rgb"])
+            x = round(min(max(self.ust_is, 0.02), 0.98), 4)
+            i = min(range(len(n)), key=lambda i: abs(n[i][0] - x))
+            if abs(n[i][0] - x) > 0.04 or i in (0, len(n) - 1):  # yakında nokta varsa o taşınır; uçlar yerinde kalır
+                y = float(islem.egri_deger(n, x))
+                i = sum(a < x for a, _ in n)
+                if i in (0, len(n)) or min(x - n[i - 1][0], n[i][0] - x) < 0.01:
+                    return
+                n.insert(i, [x, y])
+            n[i][1] = min(max(n[i][1] + yol / 400, 0.0), 1.0)
+            self.p["egri"]["rgb"] = n
+            self._egri_goster()
+        else:
+            for i, pay in self.ust_is.items():
+                k = f"hsl_{self.tuval.arac[-1]}{i}"
+                self.p[k] = float(min(max(round(self.ust_ilk[k] + yol * pay / 2), -100), 100))
+                self.kaydiricilar[k].yaz(self.p[k])
+        self.degisti()
 
     def _geometri(self, islev, deger):
         islev(self.p, deger)

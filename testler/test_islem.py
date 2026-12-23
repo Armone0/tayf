@@ -574,6 +574,24 @@ def test_beyaz_ayari():
     assert I.beyaz_ayari(im, (0.99, 0.99)) is None and I.beyaz_ayari(im, (-0.1, 0)) is None
 
 
+def test_ustunde():
+    im = np.zeros((80, 120, 3), np.uint8)
+    im[:, :60], im[:, 60:] = (200, 60, 40), (120, 120, 120)
+    p = ayarli()
+    pay = I.renk_paylari(im, p, (0.2, 0.3))
+    assert max(pay.values()) == 1 and set(pay) == {0, 1}, pay  # kırmızı ile turuncu arası
+    assert I.renk_paylari(im, p, (0.8, 0.3)) == {} and I.renk_paylari(im, p, (0.2, 0.9)) is None and I.egri_yeri(im, p, (-0.1, 0)) is None
+    q = ayarli(hsl_t0=80, hsl_d0=-100, vinyet=-50, rb_genel_d=80)  # sonraki adımlar basılan rengi değiştirmez
+    assert I.renk_paylari(im, q, (0.2, 0.3)) == pay
+    assert 5 in I.renk_paylari(np.full((40, 60, 3), (40, 60, 200), np.uint8), p, (0.5, 0.3))
+    # eğrinin o yerine konan nokta basılan yeri değiştirir
+    for q in (ayarli(), ayarli(pozlama=0.7, kontrast=30, golge=20)):
+        x = I.egri_yeri(im, q, (0.8, 0.3))
+        once = I.isle(im, q)[30, 100].mean()
+        q["egri"]["rgb"] = [[0.0, 0.0], [x, once + 0.1], [1.0, 1.0]]
+        assert abs(I.isle(im, q)[30, 100].mean() - once - 0.1) < 0.01
+
+
 def test_otomatik_beyaz():
     kirp = I.varsayilan()["kirp"]
     r = np.random.default_rng(5)

@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Fotoğrafın üstünde sürükleyerek ayar** (Ayzıt, Araçlar menüsü): bir renge basıp yukarı ya da aşağı sürükleyince o rengin tonu, doygunluğu ya da parlaklığı; bir yere basıp sürükleyince o parlaklığın ton eğrisi değişir.
 - **Otomatik beyaz ayarı** (Ayzıt, Ctrl+Shift+U): ışığın sarısını, mavisini ya da yeşilini fotoğrafın bütününe bakarak giderir. Akşam ışığını bütünüyle silmez.
 - **Eğikliği kendisi düzeltsin** (Ayzıt, Kırpma): ufku, devrilen bina çizgilerini ya da ikisini birden fotoğraftaki düz çizgilere bakarak düzeltir. Güvenilir çizgi yoksa fotoğrafa dokunmaz.
 - **Ayarları seçerek kopyalama** (Ayzıt, Ctrl+Alt+C): yalnız istediğin ayarları alırsın; istersen kırpma, maske ve leke düzeltmeleri de gelir. **Önceki fotoğrafın ayarlarını uygula** (Ctrl+Alt+V), bir önce açık olan fotoğraftakileri tek tuşla verir.

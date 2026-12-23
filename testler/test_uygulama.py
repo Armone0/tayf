@@ -234,6 +234,33 @@ def main(cikti):
         assert w.kaydiricilar["pozlama"].cubuk.value() == round(w.p["pozlama"] / 0.05)
         assert len(w.p["lekeler"]) == 1 and len(w.p["maskeler"]) == 2
 
+        # fotoğrafın üstünde sürükleyerek renk ve ton eğrisi
+        w._durdu()
+        eski, nokta = copy.deepcopy(w.p), t.ekrana([0.7, 0.4]).toPoint()
+        for k in ("ust_d", "ust_egri"):
+            w.e_arac[k].trigger()
+            assert t.arac == k and (w.egri_bolum if k == "ust_egri" else w.hsl_bolum).baslik.isChecked()
+            w._ustunde([0.7, 0.4], 0.0)
+            is_ = w.ust_is
+            QTest.mouseClick(t, Qt.LeftButton, pos=nokta)
+            assert w.p == eski, "sürüklemeden basmak bir şey değiştirmemeli"
+            QTest.mousePress(t, Qt.LeftButton, pos=nokta)
+            suruk(t, nokta - QPoint(0, 20))
+            suruk(t, nokta - QPoint(0, 40))
+            QTest.mouseRelease(t, Qt.LeftButton, pos=nokta - QPoint(0, 40))
+            if k == "ust_d":
+                i = max(is_, key=is_.get)
+                assert w.p[f"hsl_d{i}"] == 20 and w.kaydiricilar[f"hsl_d{i}"].cubuk.value() == 20 and w.hsl_sekme.currentIndex() == 1
+            else:
+                assert len(w.p["egri"]["rgb"]) == 3 and w.egri.n is w.p["egri"]["rgb"]
+                cek("4b_ustunde")
+            assert islem.temizle(json.loads(json.dumps(w.p))) == w.p
+            w._durdu()
+            w._gecmise_git(-1)
+            assert w.p == eski, "tek geri alma yetmeli"
+        w.e_arac["el"].trigger()
+        assert not w.egri_bolum.baslik.isChecked()
+
         # yakınlaştır: tam çözünürlüklü bölge gelsin
         t.yakinlas(1)
         bekle(lambda: t.parca)
