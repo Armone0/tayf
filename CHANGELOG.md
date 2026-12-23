@@ -7,6 +7,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **WebP olarak dışa aktarma** (Ayzıt): kalite, en büyük dosya boyutu ve çekim bilgisi JPEG'deki gibi seçilir.
+- **Kolaj** (Ayzıt): 16:9 yatay sayfa boyu. Pencere son kaydettiğin kolajın sayfa boyunu, boşluğunu ve rengini hatırlar.
 
 ## [2.2] - 2026-12-22
 
