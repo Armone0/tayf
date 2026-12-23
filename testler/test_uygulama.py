@@ -516,7 +516,7 @@ def main(cikti):
         bekle(lambda: w.istenen == w.yol and t.resim)
         w._arac("el")
         w._ayarla({**islem.varsayilan(), "pozlama": -2.0})
-        w.e_bolme.trigger()
+        w.ust_cubuk.widgetForAction(w.e_bolme).click()  # üst çubuktaki düğme
         bekle(lambda: t.once and not w.bekle.isActive())
         QTest.qWait(300)
 
@@ -562,13 +562,18 @@ def main(cikti):
         w._kirp_sifirla()
         assert w.p["kirp"] == islem.varsayilan()["kirp"]
 
-        # yıldız: tuşla, düğmeyle, birden çok fotoğrafa; sıfırlama dokunmaz
+        # HSL: üç sekmenin çubukları ayrı ayrı renkli, yoksa hangisi ne yapıyor anlaşılmıyor
+        for i in range(len(islem.RENKLER)):
+            renkler = [w.kaydiricilar[f"hsl_{tur}{i}"].cubuk.renkler for tur in "tdp"]
+            assert all(renkler) and len({tuple(r) for r in renkler}) == 3
+
+        # yıldız: tuşla, menüden, birden çok fotoğrafa; sıfırlama dokunmaz
         def oge(ad):
             return next(i for i in map(w.serit.item, range(w.serit.count())) if i.data(Qt.UserRole).name == ad)
         w.serit.clearSelection()
         w.serit.setCurrentItem(oge("foto 0.jpg"))
         bekle(lambda: w.yol and w.yol.name == "foto 0.jpg" and w.istenen == w.yol)
-        w.yildizlar[3].click()
+        w._yildiz_ver(4)
         assert w.p["yildiz"] == 4 and dosya.yildiz_oku(w.yol) == 4 and oge("foto 0.jpg").text().startswith("★★★★ ")
         w.sifirla()
         w._durdu()
@@ -581,14 +586,14 @@ def main(cikti):
         oge("foto 1.png").setSelected(True)
         w._yildiz_ver(3)
         assert dosya.yildiz_oku(d / "foto 1.png") == 3 and w.p["yildiz"] == 3
-        w.suz.setCurrentIndex(3)
+        w.e_en_az[3].trigger()
         w.serit.selectAll()
         assert sorted(y.name for y in w._secili()) == ["foto 0.jpg", "foto 1.png"], "gizlenen fotoğraf toplu işleme girmemeli"
         cek("16_yildiz")
         w.serit.clearSelection()
         w._gez(1)
         bekle(lambda: w.yol.name == "foto 1.png")
-        w.suz.setCurrentIndex(0)
+        w.e_en_az[0].trigger()
         w._gez(-2 + 1)
         bekle(lambda: w.yol.name == "foto 1.jpg")
         # sayı kutusuna yazarken rakamlar yıldız vermez
