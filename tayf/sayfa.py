@@ -387,7 +387,7 @@ class Sayfa(DuzenStudyo):
         self.kutu_tasti.setStyleSheet("color: #ff7b7b")
         f.addRow(self.kutu_uydur)
         f.addRow(self.kutu_tasti)
-        d = self.panel.layout()
+        d = self.secili_ic
         d.insertWidget(d.indexOf(self.vektor_panel), self.kutu_panel)
         self._sayfa_paneli()
 
