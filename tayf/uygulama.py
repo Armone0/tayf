@@ -1069,6 +1069,8 @@ class Pencere(AnaPencere):
             return {**islem.varsayilan(), "kirp": p["kirp"]}, None
         maske = self._maske() if self.e_kirmizi.isChecked() and self.tuval.arac == "maske" else None
         maske = maske and islem.maske_grubu(self.p["maskeler"], maske)
+        if maske and maske[0]["gizli"]:
+            maske = None  # gizlenen maskenin kırmızısı da görünmez
         return copy.deepcopy(p), copy.deepcopy(maske)
 
     def _toz_acik(self):
