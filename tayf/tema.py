@@ -179,6 +179,7 @@ QToolButton#baslik {{ font-weight: 600; text-align: left; background: {CUBUK}; b
     border-top-color: {CIZGI}; border-radius: 0; padding: 4px 8px; }}
 QToolButton#baslik:hover {{ background: {UZERI}; }} QToolButton#baslik:focus {{ border-color: {VURGU}; }}
 QLabel#altbaslik {{ font-size: 12px; font-weight: 600; }} QLabel#grup {{ font-size: 11px; font-weight: 600; color: {YAZI2}; }}
+QLabel#tus {{ background: {CUBUK}; color: {YAZI}; border: 1px solid {KENAR}; border-radius: 4px; padding: 3px 0; font-size: 11px; }}
 QLabel#ad {{ color: {YAZI2}; }} QLabel#ad[degisti="true"] {{ color: {YAZI}; }}
 QDoubleSpinBox#deger {{ background: transparent; border: 1px solid transparent; color: {YAZI3}; padding: 0 2px; border-radius: 3px; }}
 QDoubleSpinBox#deger[degisti="true"] {{ color: {VURGU}; }}

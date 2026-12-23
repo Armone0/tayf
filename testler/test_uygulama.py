@@ -392,6 +392,9 @@ def main(cikti):
         w.hazir_bolum.baslik.setChecked(True)
         bekle(lambda: w.hazir_liste.count() == len(uygulama.HAZIR) + 1 + len(w.hazirlar))
         cek("23_hazir")
+        r = [w.hazir_liste.visualItemRect(w.hazir_liste.item(i)) for i in range(4)]
+        assert r[0].y() == r[2].y() < r[3].y(), "üç sütun"
+        assert abs(r[0].left() - (w.hazir_liste.viewport().width() - r[2].right())) < 6, "iki yanda eşit boşluk"
         w.hazir_liste.itemClicked.emit(w.hazir_liste.item(1))
         assert w.p["doygunluk"] == -100 and w.p["kirp"]["kutu"][0] == 0.1
         w.hazir_liste.itemClicked.emit(w.hazir_liste.item(0))

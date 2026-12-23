@@ -34,7 +34,7 @@ from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
 from onizle import Onizleme
 from kutuphane import Kutuphane
-from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, Tuval, klasorde_goster, qresim, resim_simgesi
+from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, klasorde_goster, qresim, resim_simgesi
 from pencereler import DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
@@ -281,7 +281,7 @@ class Pencere(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, 0, self.bolume_git)
-        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_once, self.e_bolme, self.buyut_menu.menuAction(), onizle, None, aktar):  # gerisi menülerde
+        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.buyut_menu.menuAction(), onizle, None, aktar):  # gerisi menülerde
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -310,7 +310,7 @@ class Pencere(AnaPencere):
         aktar.setIcon(tema.simge("aktar", tema.VURGU_YAZI))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
-        for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_once, "Öncesi"), (self.e_bolme, "Yan yana"), (onizle, "Önizle"), (aktar, "Dışa aktar")):
+        for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_bolme, "Yan yana"), (onizle, "Önizle"), (aktar, "Dışa aktar")):
             e.setIconText(ad)
         for e in t.actions() + self.ray.actions():
             if e.shortcut():
@@ -404,13 +404,8 @@ class Pencere(AnaPencere):
 
         # --- hazır ayarlar ---
         d = self.hazir_bolum = self._bolum("Hazır ayarlar", lambda p: False, False)
-        self.hazir_liste = QListWidget()
-        self.hazir_liste.setViewMode(QListWidget.IconMode)
-        self.hazir_liste.setMovement(QListWidget.Static)
-        self.hazir_liste.setIconSize(QSize(76, 58))
-        self.hazir_liste.setGridSize(QSize(86, 88))
+        self.hazir_liste = ResimIzgarasi()
         self.hazir_liste.setStyleSheet("QListWidget { font-size: 11px } QListWidget::item { padding: 2px 0 }")
-        self.hazir_liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.hazir_liste.itemClicked.connect(lambda i: self._hazir_uygula(i.data(Qt.UserRole)))
         self.hazir_liste.setContextMenuPolicy(Qt.CustomContextMenu)
         self.hazir_liste.customContextMenuRequested.connect(self._hazir_sag_tik)
@@ -485,13 +480,21 @@ class Pencere(AnaPencere):
         d = self.leke_bolum = self._bolum("Leke silme", lambda p: bool(p["lekeler"]), False)
         self.leke_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 12, arac=True)
         self.leke_boy.degisti.connect(self._leke_boy)
-        b = QPushButton("Bütün düzeltmeleri kaldır")
+        b = self.leke_hepsi = QPushButton("Bütün düzeltmeleri kaldır")
         b.clicked.connect(lambda: self._leke_kaldir(None))
         d.addWidget(self.leke_boy)
-        for ad in ("Lekeye tıkla ya da üstünü boya.", "Alt + tıkla: o düzeltmeyi kaldırır."):
-            d.addSpacing(8)
-            d.addWidget(QLabel(ad, objectName="ad", wordWrap=True))
-        d.addSpacing(12)
+        d.addSpacing(8)
+        for tus, ne in (("Tıkla ya da boya", "Lekeyi siler"), ("Alt + tıkla", "Düzeltmeyi kaldırır")):
+            s = QHBoxLayout()
+            s.setSpacing(10)
+            t = QLabel(tus, objectName="tus")
+            t.setAlignment(Qt.AlignCenter)
+            t.setFixedWidth(108)
+            s.addWidget(t)
+            s.addWidget(QLabel(ne, objectName="ad"), 1)
+            d.addLayout(s)
+            d.addSpacing(6)
+        d.addSpacing(6)
         d.addWidget(b)
 
         # --- maskeler ---
@@ -499,30 +502,36 @@ class Pencere(AnaPencere):
         self.maske_dugme = {}
         for baslik, dugmeler in (
                 ("Yapay zekâ seçsin", (
-                    ("Konu", "konu", "Konu", "Öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
-                    ("Gökyüzü", "gokyuzu", "Gökyüzü", "Gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
-                    ("Nesneye tıkla", "tikla", "Nesne", "Fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec))),
+                    ("Konu", "konu", "Konu", "öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
+                    ("Gökyüzü", "gokyuzu", "Gökyüzü", "gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
+                    ("Nesneye tıkla", "tikla", "Nesne", "fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec))),
                 ("Kendin çiz", tuple(
-                    (tur, sim, ad, f"Yeni maske: {MASKE_AD[tur]}", lambda tur=tur: self.maske_ekle(tur))
-                    for tur, sim, ad in (("firca", "firca", "Fırça"), ("dogrusal", "dogrusal", "Doğrusal"), ("dairesel", "maske", "Dairesel"),
-                                         ("renk", "damlalik", "Renk"), ("parlaklik", "parlaklik", "Parlaklık"))))):
-            d.addWidget(QLabel(baslik, objectName="grup"))
-            d.addSpacing(4)
+                    (tur, sim, ad, ne, lambda tur=tur: self.maske_ekle(tur)) for tur, sim, ad, ne in (
+                        ("firca", "firca", "Fırça", "fareyle boyadığın yeri seçer"),
+                        ("dogrusal", "dogrusal", "Doğrusal", "bir kenardan başlayıp yavaşça azalan alan; gökyüzü ve zemin için"),
+                        ("dairesel", "maske", "Dairesel", "yuvarlak bir alan; yüz gibi tek bir yeri öne çıkarmak için"),
+                        ("renk", "damlalik", "Renk", "fotoğrafta tıkladığın renkteki yerleri seçer"),
+                        ("parlaklik", "parlaklik", "Parlaklık", "yalnız parlak, orta ya da karanlık yerleri seçer"))))):
+            d.addWidget(QLabel(baslik, objectName="grup"), 0, Qt.AlignCenter)
+            d.addSpacing(8)
             s = QGridLayout()
-            s.setSpacing(4)
+            s.setHorizontalSpacing(0)
+            s.setVerticalSpacing(5)
             for i, (k, sim, ad, ipucu, islev) in enumerate(dugmeler):
-                b = self.maske_dugme[k] = QToolButton(objectName="yuvarlak", icon=tema.simge(sim), toolTip=ipucu)
+                b = self.maske_dugme[k] = QToolButton(objectName="yuvarlak", icon=tema.simge(sim), toolTip=f"{ad}: {ipucu}")
                 b.setAccessibleName(ad)
                 b.setIconSize(QSize(18, 18))
                 b.setFixedSize(38, 38)
                 b.clicked.connect(lambda _, f=islev: f())
-                s.addWidget(b, 0, i, Qt.AlignCenter)
-                s.addWidget(QLabel(ad, objectName="ipucu"), 1, i, Qt.AlignCenter)
-            for i in range(5):  # iki satırın düğmeleri alt alta gelsin
-                s.setColumnStretch(i, 1)
-                s.setColumnMinimumWidth(i, 52)
+                i += (5 - len(dugmeler)) // 2  # üç düğme alttaki beşin ortasındakilerin üstüne gelir
+                s.addWidget(b, 0, 2 * i, Qt.AlignCenter)
+                s.addWidget(QLabel(ad, objectName="ipucu"), 1, 2 * i, Qt.AlignCenter)
+            for i in range(5):
+                s.setColumnMinimumWidth(2 * i, 50)
+            for i in range(4):
+                s.setColumnStretch(2 * i + 1, 1)
             d.addLayout(s)
-            d.addSpacing(10)
+            d.addSpacing(14)
         self.maske_liste = QListWidget()
         self.maske_liste.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.maske_liste.currentRowChanged.connect(self._maske_secildi)
@@ -1033,6 +1042,7 @@ class Pencere(AnaPencere):
             baslik.isaretle(islev(self.p))
         if self.foto:
             self._yildiz_yenile(self.yol, self.p["yildiz"])
+        self.leke_hepsi.setEnabled(bool(self.p["lekeler"]))
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self.e_yapistir.setEnabled(bool(self.foto and self.pano))
@@ -1258,7 +1268,7 @@ class Pencere(AnaPencere):
             i.setData(Qt.UserRole, d)
             i.setToolTip(ad)
             self.hazir_liste.addItem(i)
-        self.hazir_liste.setFixedHeight(min(3, -(-len(sonuc) // 3)) * 88 + 8)
+        self.hazir_liste.boyunu_ayarla(len(sonuc))
 
     def _hazir_uygula(self, d, guc=100):
         self.hazir_son = d
