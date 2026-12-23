@@ -14,6 +14,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Maske listesi** (Ayzıt): her maskenin yanında türünün simgesi var, seçili olan renkli çerçeveyle belli olur. Göze tıklayınca maske gizlenir. Liste, seçili maskenin düğmeleri ve ayarları birbirinden ayrıldı.
 - **Renklendirme** (Ayzıt): renk tekerlerinin adları ile altındaki sekmelerin arası açıldı.
+- **Leke silme ve Hazır ayarlar** (Ayzıt): açıklamalar artık düğmeye benzemez, düğmeler simgeli ve ferah. "Bütün düzeltmeleri kaldır" yalnız düzeltme varken görünür.
 
 ## [2.3] - 2026-12-23
 

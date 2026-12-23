@@ -217,12 +217,14 @@ def main(cikti):
         suruk(t, t.ekrana([0.45, 0.3]).toPoint())
         QTest.mouseRelease(t, Qt.LeftButton, pos=t.ekrana([0.45, 0.3]).toPoint())
         assert len(w.p["lekeler"]) == 1 and len(w.p["lekeler"][0]["n"]) == 2 and w.p["lekeler"][0]["k"]
+        bekle(lambda: not w.leke_kutu.isHidden())
         cek("4b_leke")
         assert dosya.ayar_oku(d / "foto 0.jpg")[0]["lekeler"] == w.p["lekeler"]
         QTest.mouseClick(t, Qt.LeftButton, Qt.AltModifier, t.ekrana([0.8, 0.5]).toPoint())
         assert len(w.p["lekeler"]) == 1
         QTest.mouseClick(t, Qt.LeftButton, Qt.AltModifier, t.ekrana(n).toPoint())
         assert not w.p["lekeler"]
+        bekle(lambda: w.leke_kutu.isHidden())
         w._gecmise_git(-1)
         assert len(w.p["lekeler"]) == 1
 

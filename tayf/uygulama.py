@@ -405,6 +405,13 @@ class Pencere(AnaPencere):
         self.bolumler.append((b, islev))
         return d
 
+    @staticmethod
+    def _ayrac(d):
+        c = QFrame(objectName="ayrac")
+        c.setFixedHeight(1)
+        d.addWidget(c)
+        d.addSpacing(10)
+
     def _ayar_ekle(self, d, tanimlar):
         for k, ad, az, cok, adim in tanimlar:
             s = Kaydirici(ad, az, cok, adim, renkler=GOKKUSAGI if k.startswith("rb_") and k.endswith("_t") else CUBUK_RENK.get(k))
@@ -432,20 +439,23 @@ class Pencere(AnaPencere):
         self.hazir_liste.customContextMenuRequested.connect(self._hazir_sag_tik)
         self.hazir_guc, self.hazir_son = Kaydirici("Gücü", 0, 100, 1, 100, arac=True), None
         self.hazir_guc.degisti.connect(lambda v: self._hazir_uygula(self.hazir_son, v))
-        b, self.hazir_duzen = QPushButton("Kaydet..."), QPushButton("Düzenle")
+        b, self.hazir_duzen = QPushButton(tema.simge("kaydet"), "Kaydet..."), QPushButton(tema.simge("kalem"), "Düzenle")
         b.setToolTip("Bu fotoğraftaki ayarları kendi hazır ayarın yapar")
         b.clicked.connect(self._hazir_kaydet)
         m = QMenu(self)
         m.aboutToShow.connect(lambda: self._hazir_duzen_doldur(m))
         self.hazir_duzen.setMenu(m)
         d.addWidget(self.hazir_liste)
+        d.addSpacing(8)
         d.addWidget(self.hazir_guc)
+        d.addSpacing(8)
+        self._ayrac(d)
         s = QHBoxLayout()
         s.setSpacing(4)
-        s.addWidget(b)
-        s.addWidget(self.hazir_duzen)
-        d.addSpacing(6)
+        s.addWidget(b, 1)
+        s.addWidget(self.hazir_duzen, 1)
         d.addLayout(s)
+        d.addSpacing(8)
         d.baslik.toggled.connect(lambda _: self._hazir_ciz())
 
         # --- kırpma ---
@@ -501,22 +511,33 @@ class Pencere(AnaPencere):
         d = self.leke_bolum = self._bolum("Leke silme", lambda p: bool(p["lekeler"]), False)
         self.leke_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 12, arac=True)
         self.leke_boy.degisti.connect(self._leke_boy)
-        b = self.leke_hepsi = QPushButton("Bütün düzeltmeleri kaldır")
-        b.clicked.connect(lambda: self._leke_kaldir(None))
         d.addWidget(self.leke_boy)
         d.addSpacing(8)
-        for tus, ne in (("Tıkla ya da boya", "Lekeyi siler"), ("Alt + tıkla", "Düzeltmeyi kaldırır")):
-            s = QHBoxLayout()
-            s.setSpacing(10)
-            t = QLabel(tus, objectName="tus")
-            t.setAlignment(Qt.AlignCenter)
-            t.setFixedWidth(108)
-            s.addWidget(t)
-            s.addWidget(QLabel(ne, objectName="ad"), 1)
-            d.addLayout(s)
-            d.addSpacing(6)
-        d.addSpacing(6)
-        d.addWidget(b)
+        self._ayrac(d)
+        d.addWidget(QLabel("Fotoğrafın üstünde", objectName="grup"))
+        d.addSpacing(8)
+        s = QGridLayout()
+        s.setHorizontalSpacing(8)
+        s.setVerticalSpacing(8)
+        for i, (sim, hareket, ne) in enumerate((("leke", "Tıkla ya da boya", "Lekeyi siler"), ("geri", "Alt + tıkla", "Düzeltmeyi kaldırır"))):
+            o = QLabel()
+            o.setPixmap(tema.simge(sim, tema.YAZI2).pixmap(QSize(16, 16)))
+            s.addWidget(o, i, 0)
+            s.addWidget(QLabel(hareket), i, 1)
+            s.addWidget(QLabel(ne, objectName="ad"), i, 2)
+        s.setColumnMinimumWidth(1, 100)
+        s.setColumnStretch(2, 1)
+        d.addLayout(s)
+        d.addSpacing(12)
+        self.leke_kutu = QWidget()  # düzeltme yokken kaldırma düğmesi yer kaplamaz
+        d.addWidget(self.leke_kutu)
+        d = QVBoxLayout(self.leke_kutu)
+        d.setContentsMargins(0, 0, 0, 8)
+        d.setSpacing(0)
+        self._ayrac(d)
+        self.leke_hepsi = QPushButton(tema.simge("sil"), "Bütün düzeltmeleri kaldır")
+        self.leke_hepsi.clicked.connect(lambda: self._leke_kaldir(None))
+        d.addWidget(self.leke_hepsi)
 
         # --- maskeler ---
         d = self.maske_bolum = self._bolum("Maskeler", lambda p: bool(p["maskeler"]), False)
@@ -558,13 +579,7 @@ class Pencere(AnaPencere):
         d = QVBoxLayout(self.maske_kutu)
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(0)
-
-        def ayrac():
-            c = QFrame(objectName="ayrac")
-            c.setFixedHeight(1)
-            d.addWidget(c)
-            d.addSpacing(10)
-        ayrac()
+        self._ayrac(d)
         d.addWidget(QLabel("Maskelerin", objectName="grup"))
         d.addSpacing(6)
         self.maske_liste = QListWidget(objectName="maskeler")
@@ -579,7 +594,7 @@ class Pencere(AnaPencere):
         d = QVBoxLayout(self.maske_ayar)
         d.setContentsMargins(0, 14, 0, 0)
         d.setSpacing(0)  # kaydırıcıların arası öbür bölümlerdeki gibi
-        ayrac()
+        self._ayrac(d)
         self.maske_simge, self.maske_ad = QLabel(), QLabel(objectName="altbaslik")
         self.maske_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
         s = QHBoxLayout()
@@ -635,7 +650,7 @@ class Pencere(AnaPencere):
         for o in (self.firca_boy, self.isik_alt, self.isik_ust, self.yumusak, self.tolerans, self.sil_kutu):
             d.addWidget(o)
         d.addSpacing(10)
-        ayrac()
+        self._ayrac(d)
         d.addWidget(QLabel("Seçili yerin ayarı", objectName="grup"))
         d.addSpacing(4)
         self.maske_guc = Kaydirici("Maskenin gücü", 0, 100, 1, 100, arac=True)
@@ -1094,7 +1109,7 @@ class Pencere(AnaPencere):
             baslik.isaretle(islev(self.p))
         if self.foto:
             self._isaret_yenile(self.yol, self.p)
-        self.leke_hepsi.setEnabled(bool(self.p["lekeler"]))
+        self.leke_kutu.setVisible(bool(self.p["lekeler"]))
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self.e_yapistir.setEnabled(bool(self.foto and self.pano))
