@@ -480,14 +480,19 @@ def main(cikti):
                 self.filigran.setCurrentIndex(self.filigran.findData("yazi"))
                 self.yazi.setText("© Deneme")
                 self.en_cok.setValue(0.3)
+                self.keskin.setCurrentIndex(self.keskin.findData("baski"))
                 self.show()
                 if cikti:
                     self.grab().save(str(cikti / "22_disa_aktar.png"))
                 return self.Accepted
         gercek, uygulama.DisaAktarPenceresi = uygulama.DisaAktarPenceresi, Sahte
         uygulama.QFileDialog.getSaveFileName = lambda *x: (str(cik / "suslu.jpg"), "")
+        verilen, asil = [], dosya.disa_aktar
+        dosya.disa_aktar = lambda *a: verilen.append(a[-1]) or asil(*a)
         w.disa_aktar()
         bekle(lambda: not w.aktar["kalan"])
+        dosya.disa_aktar = asil
+        assert verilen == ["baski"] and uygulama.DisaAktarPenceresi(w, w.ayar, False, 1).keskin.currentData() == "baski"
         r = Image.open(cik / "suslu.jpg")
         assert r.width == r.height and (cik / "suslu.jpg").stat().st_size <= 300_000
         uygulama.DisaAktarPenceresi = gercek
