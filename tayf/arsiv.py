@@ -31,16 +31,16 @@ def duz(s):
 # ---------- tarama ve çekim bilgisi ----------
 
 def onbellek_oku(kayit):
-    """{yol: [boyut, değişme, tarih, makine, bilgi]}; bozuksa boş."""
+    """{yol: [boyut, değişme, tarih, makine, bilgi, lens]}; bozuksa boş. Lensi olmayan eski kayıt yeniden okunur."""
     try:
         d = json.loads(kayit.read_text(encoding="utf-8"))
-        return {y: v for y, v in d.items() if isinstance(v, list) and len(v) == 5 and all(isinstance(s, str) for s in v[2:])}
+        return {y: v for y, v in d.items() if isinstance(v, list) and len(v) == 6 and all(isinstance(s, str) for s in v[2:])}
     except (OSError, ValueError, AttributeError):
         return {}
 
 
 def tara(klasorler, kayit):
-    """{yol: künye}; alt klasörler dahil. Çekim bilgisi önbellekte yoksa tarih, makine ve bilgi None kalır."""
+    """{yol: künye}; alt klasörler dahil. Çekim bilgisi önbellekte yoksa tarih, makine, bilgi ve lens None kalır."""
     sonuc, onbellek = {}, onbellek_oku(kayit)
     for k in klasorler:
         for kok, altlar, adlar in os.walk(k):
@@ -55,14 +55,14 @@ def tara(klasorler, kayit):
                     except OSError:
                         continue  # tarama sırasında silindi
                     v = onbellek.get(str(y))
-                    tarih, makine, bilgi = v[2:] if v and v[:2] == [s.st_size, s.st_mtime_ns] else (None,) * 3
-                    sonuc[y] = {**dosya.kunye_oku(y), "tarih": tarih, "makine": makine, "bilgi": bilgi,
+                    tarih, makine, bilgi, lens = v[2:] if v and v[:2] == [s.st_size, s.st_mtime_ns] else (None,) * 4
+                    sonuc[y] = {**dosya.kunye_oku(y), "tarih": tarih, "makine": makine, "bilgi": bilgi, "lens": lens,
                                 "degisme": datetime.fromtimestamp(max(0, s.st_mtime)).isoformat(" ", "seconds")}
     return sonuc
 
 
 def cekimleri_oku(yollar, kayit, dur=lambda: False, ilerle=lambda n, toplam: None):
-    """Önbellekte olmayanların çekim bilgisini okur, önbelleği yazar: {yol: {tarih, makine, bilgi}}. Yarıda kesilirse okunanlar kalır."""
+    """Önbellekte olmayanların çekim bilgisini okur, önbelleği yazar: {yol: {tarih, makine, bilgi, lens}}. Yarıda kesilirse okunanlar kalır."""
     eski, yeni, sonuc = onbellek_oku(kayit), {}, {}
     for n, y in enumerate(yollar):
         try:
@@ -78,7 +78,7 @@ def cekimleri_oku(yollar, kayit, dur=lambda: False, ilerle=lambda n, toplam: Non
                 ilerle(n, len(yollar))
             v = anahtar + list(cekim_oku(y))
         yeni[str(y)] = v
-        sonuc[y] = dict(zip(("tarih", "makine", "bilgi"), v[2:]))
+        sonuc[y] = dict(zip(("tarih", "makine", "bilgi", "lens"), v[2:]))
     if yeni != eski:
         try:
             dosya.json_yaz(kayit, yeni)
@@ -88,9 +88,9 @@ def cekimleri_oku(yollar, kayit, dur=lambda: False, ilerle=lambda n, toplam: Non
 
 
 def cekim_oku(yol):
-    """(çekildiği an "2026-12-22 10:11:12", makine, bilgi metni). Resmi çözmez; TIFF yapılı olmayan RAW dışında yalnız dosyanın başını okur."""
+    """(çekildiği an "2026-12-22 10:11:12", makine, bilgi metni, lens). Resmi çözmez; TIFF yapılı olmayan RAW dışında yalnız dosyanın başını okur."""
     ham, boy, e = b"", "", Image.Exif()
-    tarih = makine = gps = ""
+    tarih = makine = gps = lens = ""
     with suppress(Exception), open(yol, "rb") as f:  # bozuk çekim bilgisi taramayı durdurmasın
         if yol.suffix.lower() in dosya.RAW:
             e.load_from_fp(f)  # shortcut: yalnız TIFF yapılı RAW'larda tarih ve makine çıkar; CR3, RAF, ORF ve RW2 dosya tarihine düşer
@@ -107,6 +107,7 @@ def cekim_oku(yol):
         makine = _temiz(f"{e.get(271, '')} {e.get(272, '')}")
         a = e.get_ifd(0x8769)
         tarih, gps = _tarih(a.get(36867)), _gps(e.get_ifd(0x8825))
+        lens = _temiz(a.get(42036))
         if a and not ham:  # RAW: okunan bilgi JPEG'inki gibi verilir, yoksa rawpy 50 MB'lık dosyanın tamamını okur
             boy = f"{a[40962]} x {a[40963]} · " if a.get(40962) and a.get(40963) else ""
             k = Image.Exif()
@@ -122,7 +123,7 @@ def cekim_oku(yol):
     with suppress(OSError):
         b = yol.stat().st_size
         boy += f"{b / 1e6:.1f} MB".replace(".", ",") if b >= 1e6 else f"{b / 1e3:.0f} KB"
-    return tarih, makine, "\n".join(filter(None, [*satirlar, kisa, boy, gps and f"Konum: {gps}"]))
+    return tarih, makine, "\n".join(filter(None, [*satirlar, kisa, boy, gps and f"Konum: {gps}"])), lens
 
 
 def _temiz(v):
@@ -180,8 +181,8 @@ def koleksiyonlar(d):
     sonuc, liste = {}, d.get("koleksiyonlar")
     for k in liste if isinstance(liste, list) else []:
         if (isinstance(k, dict) and all(isinstance(k.get(a), str) for a in ("ad", "ara")) and k["ad"].strip() and type(k.get("yildiz")) is int
-                and 0 <= k["yildiz"] <= 5 and type(k.get("isaret", 0)) is int and 0 <= k.get("isaret", 0) <= 8 and all(isinstance(k.get(a), (str, type(None))) for a in ("klasor", "makine"))):
-            sonuc[k["ad"]] = {**{a: k.get(a) for a in ("ad", "ara", "yildiz", "klasor", "makine")}, "isaret": k.get("isaret", 0)}  # eskisinde yok
+                and 0 <= k["yildiz"] <= 5 and type(k.get("isaret", 0)) is int and 0 <= k.get("isaret", 0) <= 8 and all(isinstance(k.get(a), (str, type(None))) for a in ("klasor", "makine", "lens"))):
+            sonuc[k["ad"]] = {**{a: k.get(a) for a in ("ad", "ara", "yildiz", "klasor", "makine", "lens")}, "isaret": k.get("isaret", 0)}  # eskisinde yok
     return list(sonuc.values())
 
 
