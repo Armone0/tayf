@@ -1931,7 +1931,7 @@ class Studyo(AnaPencere):
         kaydet = E(m, "Projeyi kaydet", self.proje_kaydet, "Ctrl+S")
         E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
         E(m, "Şablon olarak kaydet...", self.sablon_kaydet)
-        aktar = E(m, "Resim olarak dışa aktar...", self.disa_aktar, "Ctrl+E")
+        aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
             self.e_gonder = E(m, "Şekil ve yazıları Ülgen'e gönder", self.gonder, "Ctrl+L")
@@ -1951,8 +1951,9 @@ class Studyo(AnaPencere):
         self.maske_eylem, self.secim_eylem = [], []
         if self.CIZIM:
             m.addSeparator()
+            y = m.addMenu("Alttaki şekille")
             for ad, f, _ in SEKIL_ISLEM:
-                E(m, f"Alttaki şekille: {ad}", lambda f=f: self.sekil_islem(f))
+                E(y, ad, lambda f=f: self.sekil_islem(f))
         else:
             self.e_kirp = E(m, "Alttakine kırp", lambda _: self.alttakine_kirp(), "Ctrl+Alt+G", True)
             E(m, "Alttakiyle birleştir", self.alta_birlestir, "Ctrl+M")
@@ -2007,6 +2008,7 @@ class Studyo(AnaPencere):
         m = cubuk.addMenu("&Yardım")
         E(m, "Çizim eğitimi" if self.CIZIM else "Katman eğitimi", self.egitim, "F1", foto=False)
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
+        aktar = self._ust_aktar(aktar)
         t = self.addToolBar("Hızlı düğmeler")
         t.setMovable(False)
         t.setIconSize(QSize(16, 16))
@@ -2024,9 +2026,10 @@ class Studyo(AnaPencere):
                 t.addSeparator()
             else:
                 e, ad, r = x
-                e.setIcon(tema.simge(r, tema.VURGU_YAZI) if e is aktar else tema.simge(r))
-                e.setIconText(ad)
-                e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
+                if e is not aktar:  # onunkiler hazır
+                    e.setIcon(tema.simge(r))
+                    e.setIconText(ad)
+                    e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
         for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge
             e.setPriority(QAction.LowPriority)

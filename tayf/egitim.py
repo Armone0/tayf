@@ -206,7 +206,7 @@ def ana_egitim(p):
         ("Ülgen: katmanlar", "Yazı ekleme, seçim, klon damgası ve katmanlar ayrı bölümde. Bu düğme fotoğrafı düzenlenmiş hâliyle "
          "oraya taşır, oradaki <b>Ayzıt</b> düğmesi geri getirir. Logo ve şekil çizmek için yanında <b>Tulpar</b> var.", lambda: [p.bolum_dugmeleri[1], t], None, None),
         ("Kaydet", "Bitince <b>Dışa aktar</b> ile yeni bir dosya oluştur. Ayarların zaten kendiliğinden saklanıyor. "
-         "Bu eğitimi Yardım menüsünden yeniden açabilirsin.", lambda: [dugme(p.e_aktar), t], None, None),
+         "Bu eğitimi Yardım menüsünden yeniden açabilirsin.", lambda: [p.ust_ana, t], None, None),
     ])
 
 
@@ -370,9 +370,9 @@ def yenilik_fotograf(p):
          "Benzer fotoğrafları yan yana getirebilir, seçtiklerinin adını topluca değiştirebilirsin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
-         "Fotoğraf menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+         "<b>Fotoğraf > Birleştir</b> menüsünden <b>panorama</b> yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Kalite ve netlik", "<b>Kalite</b> düğmesi greni temizler ve ayrıntıyı tamamlar; aynı boyda ya da büyüterek. Sonucu yeni dosyaya yazar. Yakın çekimde farklı "
-         "yerlere netlediğin kareleri <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+         "yerlere netlediğin kareleri <b>Birleştir</b> menüsündeki <b>netliği birleştir</b> ile tek fotoğraf yaparsın.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Önizle", "<b>Önizle</b> düğmesi ya da <b>F5</b>, elinde kalacak sonucu tam ekran gösterir. Dört bölümde de var. <b>Esc</b> ile çıkarsın.",
          lambda: _menu_yeri(p, "Görünüm"), None, None),
         ("Çalışma alanı", "Görünüm menüsündeki <b>Çalışma alanı</b>, işine göre yalnız gereken bölümleri açar: renk, rötuş ya da fotoğraf "

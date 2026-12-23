@@ -11,15 +11,20 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Kütüphane** artık bayrağa ve renk etiketine göre de süzer.
 - **Geçmiş** (Ayzıt): yaptığın her adım adıyla listelenir; tıkladığın adıma dönersin.
 - **Mor ve yeşil saçak giderme** (Ayzıt, Objektif düzeltme): parlak gökyüzünün önündeki dal ve çatı kenarlarında kalan renkli şeridi alır.
-- **Bayrak ve renk etiketi** (Ayzıt): S seçildi, X reddedildi, U bayrağı kaldırır; 6-9 renk etiketi verir. Şeritte bayrağa ve renge göre de süzülür (Fotoğraf > Şeritte göster).
+- **Bayrak ve renk etiketi** (Ayzıt): S seçildi, X reddedildi, U bayrağı kaldırır; 6-9 renk etiketi verir. Şeritte bayrağa ve renge göre de süzülür (Görünüm > Şeritte göster).
 - **Fotoğrafın üstünde sürükleyerek ayar** (Ayzıt, Araçlar menüsü): bir renge basıp yukarı ya da aşağı sürükleyince o rengin tonu, doygunluğu ya da parlaklığı; bir yere basıp sürükleyince o parlaklığın ton eğrisi değişir.
 
 ### Değişti
 
+- **Menüler toparlandı:** Ayzıt'ta puan, bayrak ve renk **Fotoğraf > Değerlendir**'de, kolaj, HDR, odak ve panorama **Birleştir**'de, maske işleri **Araçlar > Yeni maske**'de. Şeritte göster ve kırmızı maske Görünüm menüsüne geçti. "Dışa aktar" dört bölümde de aynı adı taşır. Kısayollar değişmedi.
 - **Maske listesi** (Ayzıt): her maskenin yanında türünün simgesi var, seçili olan renkli çerçeveyle belli olur. Göze tıklayınca maske gizlenir. Liste, seçili maskenin düğmeleri ve ayarları birbirinden ayrıldı.
 - **Renklendirme** (Ayzıt): renk tekerlerinin adları ile altındaki sekmelerin arası açıldı.
 - **Leke silme ve Hazır ayarlar** (Ayzıt): açıklamalar artık düğmeye benzemez, düğmeler simgeli ve ferah. "Bütün düzeltmeleri kaldır" yalnız düzeltme varken görünür.
 - **Detay ve efekt, Objektif düzeltme, LUT** (Ayzıt): kaydırıcılar başlıklı gruplara ayrıldı; LUT'un gücü ve Kaldır düğmesi yalnız LUT seçiliyken görünür.
+
+### Düzeltildi
+
+- Menülerde uzun yazılar kısayola yapışmıyor; koyu zeminde görünmeyen "Dışa aktar" simgesi görünüyor.
 
 ## [2.3] - 2026-12-23
 

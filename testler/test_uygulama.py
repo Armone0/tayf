@@ -18,7 +18,7 @@ from PIL import Image
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt5.QtGui import QMouseEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtWidgets import QAction, QApplication, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import dosya
@@ -208,6 +208,23 @@ def main(cikti):
         w._gecmise_git(-1)
         assert w.p["golge"] != 0, "sıfırlama geri alınabilmeli"
         cek("4a_sifirla")
+
+        # menüler: gruplar, tek kullanılan kısayollar, kısayolla yazı arasındaki boşluk
+        menuler = {e.text().replace("&", ""): e.menu() for e in w.menuBar().actions()}
+        assert [e.text() for e in menuler["Fotoğraf"].actions() if e.menu()] == [
+            "Değerlendir", "Eğikliği düzelt", "Yapay zekâyla kaliteyi artır", "Birleştir", "Döndür ve çevir"]
+        assert w.e_kirmizi in menuler["Görünüm"].actions() and "Yeni maske" in [e.text() for e in menuler["Araçlar"].actions()]
+        tuslar = [e.shortcut().toString() for e in w.findChildren(QAction) if not e.shortcut().isEmpty()]
+        assert len(tuslar) == len(set(tuslar)) and {"B", "Shift+C", "Ctrl+E", "3", "X", "9", "O"} <= set(tuslar)
+        for m in (menuler["Düzen"], menuler["Görünüm"]):
+            dar = m.sizeHint().width()
+            m.aboutToShow.emit()
+            m.aboutToShow.emit()  # her açılışta büyümesin
+            assert 20 <= m.sizeHint().width() - dar <= 30
+        w.e_aktar.setEnabled(False)
+        assert not w.ust_ana.isEnabled()
+        w.e_aktar.setEnabled(True)
+        assert w.ust_ana.isEnabled() and w.ust_ana.text() == "Dışa aktar"
 
         # leke silme: tıkla kapat, alt + tıkla kaldır
         w._kirp_sifirla()
