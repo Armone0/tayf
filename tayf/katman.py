@@ -77,6 +77,7 @@ IPUCU = {
 SEKIL_ISLEM = [("Birleştir", "united", "Alttaki şekille tek şekil yapar"),
                ("Çıkar", "subtracted", "Alttaki şekilden bu şekli keser"),
                ("Kesiştir", "intersected", "Yalnızca iki şeklin ortak yerini bırakır")]
+ISLEM_SIMGE = ("birlestir", "cikar", "kesistir")
 KALEM = ("nokta", "giris", "cikis", "yeni", "kalem")  # kalemle süren hareketler
 SEKILLER = {"Ok": "ok", "Çizgi": "cizgi", "Dikdörtgen": "dikdortgen", "Elips": "elips"}
 BELLEK = 1_500_000_000  # geri alma geçmişindeki görüntüler için üst sınır
@@ -1851,8 +1852,10 @@ class Studyo(AnaPencere):
         self.vektor_kalin.degisti.connect(lambda x: self._vektor_yaz(kalinlik=x))
         v.addWidget(self.vektor_kalin)
         s = QHBoxLayout()
-        for ad, f, ipucu in SEKIL_ISLEM:
-            b = QPushButton(ad)
+        s.setSpacing(4)
+        for (ad, f, ipucu), simge in zip(SEKIL_ISLEM, ISLEM_SIMGE):
+            b = QPushButton(tema.simge(simge), ad)
+            b.setStyleSheet("padding: 5px 4px")
             b.setToolTip(ipucu)
             b.clicked.connect(lambda _, f=f: self.sekil_islem(f))
             s.addWidget(b)
@@ -1979,8 +1982,8 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         if self.CIZIM:
             m.addSeparator()
             y = m.addMenu("Alttaki şekille")
-            for ad, f, _ in SEKIL_ISLEM:
-                E(y, ad, lambda f=f: self.sekil_islem(f))
+            for (ad, f, _), simge in zip(SEKIL_ISLEM, ISLEM_SIMGE):
+                E(y, ad, lambda f=f: self.sekil_islem(f)).setIcon(tema.simge(simge))
         else:
             self.e_kirp = E(m, "Alttakine kırp", lambda _: self.alttakine_kirp(), "Ctrl+Alt+G", True)
             E(m, "Alttakiyle birleştir", self.alta_birlestir, "Ctrl+M")
