@@ -7,6 +7,13 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Fotoğrafın üstünde sürükleyerek ayar** (Ayzıt, Araçlar menüsü): bir renge basıp yukarı ya da aşağı sürükleyince o rengin tonu, doygunluğu ya da parlaklığı; bir yere basıp sürükleyince o parlaklığın ton eğrisi değişir.
+
+## [2.3] - 2026-12-23
+
+Birleşen maskeler, otomatik beyaz ayarı, eğikliği kendisi düzelten kırpma ve toparlanmış bir Ayzıt paneli.
+
+### Eklendi
+
 - **Otomatik beyaz ayarı** (Ayzıt, Ctrl+Shift+U): ışığın sarısını, mavisini ya da yeşilini fotoğrafın bütününe bakarak giderir. Akşam ışığını bütünüyle silmez.
 - **Eğikliği kendisi düzeltsin** (Ayzıt, Kırpma): ufku, devrilen bina çizgilerini ya da ikisini birden fotoğraftaki düz çizgilere bakarak düzeltir. Güvenilir çizgi yoksa fotoğrafa dokunmaz.
 - **Ayarları seçerek kopyalama** (Ayzıt, Ctrl+Alt+C): yalnız istediğin ayarları alırsın; istersen kırpma, maske ve leke düzeltmeleri de gelir. **Önceki fotoğrafın ayarlarını uygula** (Ctrl+Alt+V), bir önce açık olan fotoğraftakileri tek tuşla verir.
@@ -17,6 +24,14 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Renklendirme** (Ayzıt): bütün fotoğraf için dördüncü teker, her bölgenin parlaklığı ve gölge ile parlak arasındaki denge.
 - **WebP olarak dışa aktarma** (Ayzıt): kalite, en büyük dosya boyutu ve çekim bilgisi JPEG'deki gibi seçilir.
 - **Kolaj** (Ayzıt): 16:9 yatay sayfa boyu. Pencere son kaydettiğin kolajın sayfa boyunu, boşluğunu ve rengini hatırlar.
+
+### Değişti
+
+- **Yan yana** (Ayzıt): öncesi ve sonrası karşılaştırması üst çubukta **Öncesi** düğmesinin yerini aldı. Kısayolu yine K; Y ile bütün fotoğrafın öncesine bakılır.
+- **Fotoğraf şeridi** (Ayzıt): soldaki yıldız kutusu kalktı, fotoğraflara daha çok yer kaldı. Yıldız 1-5 tuşlarıyla verilir; yıldıza göre süzmek Fotoğraf > Şeritte göster menüsünde.
+- **Sağ panel** (Ayzıt): düğmeler üstlerindeki listeye ve kaydırıcılara yapışmaz, araları eşit; menü açan düğmelerin oku ortada.
+- **Maskeler, Kırpma ve Leke silme** (Ayzıt): maske düğmeleri yuvarlak ve simgeli; kırpmada döndürme ile oran kaydırıcılarla aynı hizada; leke silmede hangi hareketin ne yaptığı ayrı ayrı yazar. Hazır ayarların küçük resimleri üç eşit sütunda.
+- **Renk karışımı ve Renklendirme** (Ayzıt): HSL çubukları rengin neye döneceğini gösterir, her sekme ne yaptığını söyler; seçili sekme dolu renkte, sekmeler ortada.
 
 ## [2.2] - 2026-12-22
 

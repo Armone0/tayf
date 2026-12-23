@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 from PyQt5.QtCore import QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import (QAction, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSizePolicy, QSlider, QToolButton,
+from PyQt5.QtWidgets import (QAction, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QPushButton, QSizePolicy, QSlider, QToolButton,
                              QWidget)
 
 import islem
@@ -368,6 +368,30 @@ class Kaydirici(QWidget):
 
     def deger(self):
         return self.kutu.value()
+
+
+class ResimIzgarasi(QListWidget):
+    """Küçük resimler üç eşit sütunda; sağda boşluk kalmaz."""
+    SATIR = 84
+
+    def __init__(self):
+        super().__init__()
+        self.setViewMode(QListWidget.IconMode)
+        self.setMovement(QListWidget.Static)
+        self.setResizeMode(QListWidget.Adjust)
+        self.setIconSize(QSize(82, 58))
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.boyunu_ayarla(0)
+
+    def boyunu_ayarla(self, n):
+        """n resim için en çok üç satır. Çubuk "gerekince" olsaydı Qt ona hep yer ayırır, üçüncü sütun alta düşerdi."""
+        satir = -(-n // 3)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn if satir > 3 else Qt.ScrollBarAlwaysOff)
+        self.setFixedHeight(min(3, max(1, satir)) * self.SATIR + 8)
+
+    def resizeEvent(self, e):
+        self.setGridSize(QSize((self.viewport().width() - 1) // 3, self.SATIR))  # tam üçte bir olunca üçüncüsü alta düşüyor
+        super().resizeEvent(e)
 
 
 class Baslik(QToolButton):
