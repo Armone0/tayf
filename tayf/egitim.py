@@ -361,7 +361,7 @@ def yenilik_fotograf(p):
          "varsa altındaki iki ayar onu siler. Biraz oynat.", lambda: [bozulma, t], ac(p.objektif_bolum, bozulma),
          lambda: p.p["bozulma"] != 0),
         ("LUT", "Film renkleri için hazır tablolardır. İnternetten indirdiğin <b>.cube</b> dosyasını buradan seçersin, "
-         "gücünü alttaki çubukla ayarlarsın.", lambda: [p.lut_ad.parentWidget(), t], ac(p.lut_bolum, p.lut_ad), None),
+         "gücünü alttaki çubukla ayarlarsın.", lambda: [p.lut_ad.parentWidget(), t], ac(p.lut_bolum, p.lut_sec_d), None),
         ("Hazır ayarı kıs", "<b>Hazır ayarlar</b> bölümünde birine tıkla, altında çıkan <b>Gücü</b> çubuğuyla hafiflet. Kendi kaydettiklerini "
          "<b>Düzenle</b> düğmesinden günceller, adını değiştirirsin.", lambda: [p.hazir_bolum.baslik], None, None),
         ("Tarifini paylaş", "<b>Hazır ayarlar</b> menüsündeki <b>Paylaşmak için dosyaya kaydet</b>, bütün ayarlarını (LUT dahil) tek "

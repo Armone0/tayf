@@ -122,6 +122,14 @@ class AnaPencere(QMainWindow):
         cubuk.addSeparator()
 
 
+def ayrac(d, bosluk=10):
+    """Panelde iki işi birbirinden ayıran ince çizgi ve altındaki boşluk."""
+    c = QFrame(objectName="ayrac")
+    c.setFixedHeight(1)
+    d.addWidget(c)
+    d.addSpacing(bosluk)
+
+
 class RenkTekeri(QWidget):
     """Yön rengi, merkeze uzaklık miktarı verir. Çift tık sıfırlar."""
     degisti = pyqtSignal(float, float)  # ton 0..360, miktar 0..100
