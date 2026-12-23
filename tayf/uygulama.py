@@ -792,7 +792,7 @@ class Pencere(AnaPencere):
         d.addWidget(self.kopya_liste)
         self.kopya_liste.hide()
         d.addSpacing(8)
-        self._ayrac(d)
+        ayrac(d)
         s = QHBoxLayout()
         s.setSpacing(4)
         s.addWidget(b, 1)
