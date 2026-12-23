@@ -56,6 +56,10 @@ for _i, (_, _ton) in enumerate(islem.RENKLER):  # çubuk, sürükleyince rengin 
     CUBUK_RENK[f"hsl_t{_i}"] = [QColor.fromHsv((_ton + f) % 360, 210, 235).name() for f in (-30, -15, 0, 15, 30)]
     CUBUK_RENK[f"hsl_d{_i}"] = [QColor.fromHsv(_ton, d, 215).name() for d in (0, 120, 255)]
     CUBUK_RENK[f"hsl_p{_i}"] = [QColor.fromHsl(_ton, 190, p).name() for p in (25, 120, 220)]
+CUBUK_RENK["kal_golge"] = CUBUK_RENK["ton"]
+for _i in range(3):
+    for _a, _b in (("t", ((-30, 255), (0, 255), (30, 255))), ("d", ((0, 0), (0, 120), (0, 255)))):
+        CUBUK_RENK[f"kal_{_a}{_i}"] = [QColor.fromHsv((120 * _i + f) % 360, d, 225).name() for f, d in _b]
 HAZIR = islem.HAZIR
 
 
@@ -719,15 +723,17 @@ class Pencere(AnaPencere):
             self._ayar_ekle(d, tanim)
         d = self.egri_bolum = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
         self.kanal, self.egri = self._egri_kur(d, self._egri_goster, self.degisti, self._egri_sifirla)
-        d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), [])), False)
+        d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), islem.KALIBRASYON)), False)
         sekme = self.hsl_sekme = QTabWidget()
         for tur, ad, ne in (("t", "Ton", "Rengi yanındaki renge kaydırır."), ("d", "Doygunluk", "Rengi soldurur ya da canlandırır."),
-                            ("p", "Parlaklık", "Rengi koyulaştırır ya da açar.")):
+                            ("p", "Parlaklık", "Rengi koyulaştırır ya da açar."),
+                            ("k", "Kamera", "Bütün renkleri birlikte kaydırır.")):
             w = QWidget()
             y = QVBoxLayout(w)
             y.setContentsMargins(0, 8, 0, 0)
             y.addWidget(QLabel(ne, objectName="ipucu"), 0, Qt.AlignCenter)
-            self._ayar_ekle(y, islem.HSL[tur])
+            self._ayar_ekle(y, islem.HSL.get(tur, islem.KALIBRASYON))
+            y.addStretch(1)
             sekme.addTab(w, ad)
         d.addWidget(sekme)
         self.nokta_renk = QPushButton("Nokta rengi: fotoğraftan bir renk seç")

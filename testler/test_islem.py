@@ -305,6 +305,26 @@ def test_maskede_egri_ve_renk():
     assert I.temizle({"maskeler": [eski, {**tam, "egri": I.varsayilan()["egri"]}, {**tam, "egri": "x"}]})["maskeler"] == [tam] * 3
 
 
+def test_kalibrasyon():
+    """Griler gri kalır; ana renk beklenen yöne döner, doygunluğu artar ya da azalır; gölge tonu parlak yere dokunmaz."""
+    gri = np.arange(0, 256, dtype=np.uint8)[None, :, None].repeat(40, 0).repeat(3, 2)
+    for i in range(3):
+        p = ayarli(**{f"kal_t{i}": 80, f"kal_d{i}": -60, f"kal_d{(i + 1) % 3}": 100})
+        assert np.ptp(I.isle(gri, p), 2).max() < 0.004 and np.abs(I.isle(gri, p)[..., 0] - gri[..., 0] / 255).max() < 0.004
+        im = np.full((40, 40, 3), 70, np.uint8)
+        im[..., i] = 170
+
+        def hsv(**k):
+            return cv2.cvtColor(I.isle(im, ayarli(**k)), cv2.COLOR_RGB2HSV)[20, 20]
+        ham = hsv()
+        for yon in (100, -100):
+            fark = (hsv(**{f"kal_t{i}": yon})[0] - ham[0] + 180) % 360 - 180
+            assert 5 < fark * np.sign(yon) < 60, (i, yon, fark)
+        assert hsv(**{f"kal_d{i}": 100})[1] > ham[1] + 0.03 and hsv(**{f"kal_d{i}": -100})[1] < ham[1] - 0.1, i
+    c = I.isle(gri, ayarli(kal_golge=100)) - gri / 255
+    assert c[20, 30, 1] < -0.02 and c[20, 30, 0] > 0.01 and np.abs(c[20, 200:]).max() < 0.004
+
+
 def test_toz_goster():
     """Düz göğe konan silik toz görünür, yumuşak geçiş karanlık kalır; bölge ölçekle büyür."""
     for k in (1, 2):

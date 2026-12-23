@@ -868,7 +868,7 @@ SAYFA = sayi(1, belgeler.EN_COK, "Sayfa numarası", "integer")
 RENK, YER = metin("#rrggbb"), sayi(-30000, 30000, "piksel, sol üst köşe")
 UZUN = sayi(1, 30000, "piksel")
 OGE = sayi(0, 100000, "Listedeki öğe numarası", "integer")
-AYAR = [k for k in islem.KAYDIRICILAR if k not in islem.LUT]
+AYAR = [k for k in islem.KAYDIRICILAR if k not in islem.LUT + islem.KALIBRASYON]
 RENK_ADLARI = ", ".join(f"{i} {ad}" for i, (ad, _) in enumerate(islem.RENKLER))
 
 YAZI_ALAN = dict(metin=metin(), boy=sayi(1, 5000, "Harf boyu, piksel", "integer"), renk=RENK, kalin=dogru("Kalın"), italik=dogru("İtalik"),
