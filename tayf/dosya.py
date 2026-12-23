@@ -16,6 +16,7 @@ import islem
 RAW = {".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".dng", ".raf", ".rw2", ".orf", ".pef", ".srw"}
 UZANTILAR = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".bmp"} | RAW
 SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+SRGB_XYZ = np.array([[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]])
 
 
 def ac(yol):
@@ -42,6 +43,26 @@ def ac(yol):
             except ImageCms.PyCMSError:
                 pass  # bozuk profil: sRGB say
         return np.array(im.convert("RGB")), exif
+
+
+def isik_matrisi(yol, ad):
+    """RAW'ı islem.CEKIM_ISIGI'ndaki ışığa göre açılmış gibi yapan 3x3 matris; dosyada kamera rengi yoksa None."""
+    import rawpy
+    with open(yol, "rb") as f, rawpy.imread(f) as r:
+        kamera, d65 = (np.array(v[:3], float) for v in (r.camera_whitebalance, r.daylight_whitebalance))
+        P = np.array(r.color_matrix, float)[:3, :3]  # kameradan sRGB'ye
+    if min(*kamera, *d65) <= 0 or abs(np.linalg.det(P)) < 1e-3:
+        return None
+    T = islem.CEKIM_ISIGI[ad][1]
+    if T >= 4000:  # gün ışığı eğrisi (CIE D), altında akkor ışık (Planck)
+        x = -4.6070e9 / T ** 3 + 2.9678e6 / T ** 2 + 99.11 / T + 0.244063
+        y = -3 * x * x + 2.87 * x - 0.275
+    else:
+        x = -0.2661239e9 / T ** 3 - 0.2343589e6 / T ** 2 + 877.6956 / T + 0.179910
+        y = -0.9549476 * x ** 3 - 1.37418593 * x * x + 2.09137015 * x - 0.16748867
+    beyaz = np.linalg.solve(SRGB_XYZ, [x / y, 1, (1 - x - y) / y])
+    kazanc = d65 / (np.linalg.inv(P) @ beyaz) / kamera  # d65: LibRaw'ın D65 için çarpanları
+    return (P @ np.diag(kazanc / kazanc[1]) @ np.linalg.inv(P)).round(5).tolist()
 
 
 def _exif(im):

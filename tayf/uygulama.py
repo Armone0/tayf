@@ -208,6 +208,10 @@ class Pencere(AnaPencere):
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
         E(m, "Otomatik beyaz ayarı", self.otomatik_beyaz, "Ctrl+Shift+U")
+        y, g = m.addMenu("Çekim ışığı (RAW)"), QActionGroup(self)
+        self.isik_menu = y
+        self.e_isik = {k: E(y, ad, lambda _, k=k: self._isik_sec(k), None, True, grup=g)
+                       for k, ad in ((None, "Çekildiği gibi"), *((k, v[0]) for k, v in islem.CEKIM_ISIGI.items()))}
         m.addMenu(self.duzelt_menu)
         y = self.buyut_menu = m.addMenu("Yapay zekâyla kaliteyi artır")
         E(y, "Aynı boyda: greni temizle, netleştir", lambda: self.buyut(1))
@@ -1170,6 +1174,8 @@ class Pencere(AnaPencere):
         if self.foto:
             self._isaret_yenile(self.yol, self.p)
         self.leke_kutu.setVisible(bool(self.p["lekeler"]))
+        self.isik_menu.setEnabled(bool(self.foto) and self.yol.suffix.lower() in dosya.RAW)
+        self.e_isik[self.p["cekim_isigi"] and self.p["cekim_isigi"]["ad"]].setChecked(True)
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self._gecmis_goster()
@@ -1426,12 +1432,12 @@ class Pencere(AnaPencere):
 
     def oncekini_uygula(self):
         self._ayarla({**self.p, **copy.deepcopy(self.onceki)})
-        self.statusBar().showMessage("Önceki fotoğrafın ayarları uygulandı (kırpma, maske ve lekeler hariç).", 8000)
+        self.statusBar().showMessage("Önceki fotoğrafın ayarları uygulandı (kırpma, maske, leke ve çekim ışığı hariç).", 8000)
 
     def kopyala(self):
         self.pano = self._kopya(self.p)
         self._eylemleri_ayarla()
-        self.statusBar().showMessage("Ayarlar kopyalandı (kırpma, maske ve lekeler hariç). Şeritte birkaç fotoğraf seçip yapıştırabilirsin.", 8000)
+        self.statusBar().showMessage("Ayarlar kopyalandı (kırpma, maske, leke ve çekim ışığı hariç). Şeritte birkaç fotoğraf seçip yapıştırabilirsin.", 8000)
 
     def _secili(self):
         return [i.data(Qt.UserRole) for i in map(self.serit.item, range(self.serit.count())) if i.isSelected() and not i.isHidden()]
@@ -1442,11 +1448,11 @@ class Pencere(AnaPencere):
             self.statusBar().showMessage("Fotoğraf açılıyor, birazdan yeniden dene.", 5000)
             return
         yerel = [ad.lower() for ad, k in islem.KOPYA if set(k) & set(islem.YEREL) & set(self.pano)]
-        uyari = f"Şunlar da değişir: {', '.join(yerel)}." if yerel else "Kırpma, maske ve lekelerine dokunulmaz."
+        uyari = f"Şunlar da değişir: {', '.join(yerel)}." if yerel else "Kırpma, maske, leke ve çekim ışığına dokunulmaz."
         if diger and QMessageBox.question(self, "Ayarları yapıştır", (
                 f"Ayarlar açık fotoğrafa ve seçili {len(diger)} fotoğrafa daha yapıştırılsın mı?\n{uyari}")) != QMessageBox.Yes:
             return
-        self._ayarla({**self.p, **copy.deepcopy(self.pano)})
+        self._ayarla({**self.p, **self._isik_uydur(self.yol, copy.deepcopy(self.pano))})
         if diger:
             self.toplu_geri = self._topluca_yaz({y: self.pano for y in diger})
             self._eylemleri_ayarla()
@@ -1464,7 +1470,7 @@ class Pencere(AnaPencere):
         for yol, yeni in ayarlar.items():
             try:
                 p, _ = dosya.ayar_oku(yol)
-                dosya.json_yaz(dosya.ayar_yolu(yol), {**p, **yeni})
+                dosya.json_yaz(dosya.ayar_yolu(yol), {**p, **self._isik_uydur(yol, yeni)})
                 once[yol] = {k: p[k] for k in yeni}
             except OSError as e:
                 hata.append(f"{yol.name}: {e.strerror}")
@@ -1482,6 +1488,26 @@ class Pencere(AnaPencere):
             self.statusBar().showMessage("Işığın rengi okunamadı: fotoğraf siyah beyaz, çok karanlık ya da çok parlak.", 8000)
             return
         self._ayarla({**self.p, "sicaklik": v[0], "ton": v[1]})
+
+    @staticmethod
+    def _isik_uydur(yol, p):
+        """Çekim ışığının matrisini bu dosyanın kamerasına göre yeniden kurar; RAW olmayanda ışık seçilmez."""
+        isik = p.get("cekim_isigi")
+        if not isik:
+            return p
+        try:
+            m = dosya.isik_matrisi(yol, isik["ad"]) if yol.suffix.lower() in dosya.RAW else None
+        except Exception:  # LibRaw'ın kendi hataları: dosya bozuk ya da yerinde değil
+            m = None
+        return {**p, "cekim_isigi": m and {"ad": isik["ad"], "m": m}}
+
+    def _isik_sec(self, ad):
+        yeni = self._isik_uydur(self.yol, {"cekim_isigi": ad and {"ad": ad}})
+        if ad and not yeni["cekim_isigi"]:
+            self.statusBar().showMessage("Bu dosyadan kameranın renk bilgisi okunamadı; ışık seçilemiyor.", 8000)
+            self._eylemleri_ayarla()  # menüdeki işaret eski yerine dönsün
+            return
+        self._ayarla({**self.p, **yeni, "sicaklik": 0.0, "ton": 0.0})
 
     def _beyaz_sec(self, nokta):
         v = islem.beyaz_ayari(islem.objektif(self.foto["orta"], self.p), nokta)
