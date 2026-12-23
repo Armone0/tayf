@@ -142,7 +142,7 @@ pip install -r requirements.txt
 python uygulama.py
 ```
 
-Arka plan silmek (179 MB), nesne silmek (93 MB) ve tıkladığın nesneyi seçmek (45 MB) için modelleri bir kez indir. Modeller olmadan uygulamanın geri kalanı çalışır; büyütme modeli depodadır.
+Arka plan silmek (179 MB), nesne silmek (93 MB) ve tıkladığın nesneyi seçmek (45 MB) için modelleri bir kez indir. Modeller olmadan uygulamanın geri kalanı çalışır; büyütme ve kişi bulma modelleri depodadır.
 
 ```powershell
 curl.exe -L -o tayf/model/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
@@ -167,6 +167,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - RAW açma ve çekim ışığı gerçek dosyalarla yalnız iki telefonun DNG'lerinde sınandı; Gün ışığı ve Bulutlu gece fotoğrafını çok sarartabilir.
 - HDR, odak birleştirme ve panorama yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
 - Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer. Odağı kaçmış fotoğrafı düzeltmez; kumaş gibi çok sık desenleri değiştirebilir.
+- Kişi maskesi fotoğraftaki bütün kişileri birlikte seçer; saç telini tek tek, gözü ve dudağı ayrıca seçemez. Kedi gibi hayvanları da kişi sanabilir.
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video ve ses düzenlemez ([değerlendirme](docs/video-ses.md)).
@@ -192,6 +193,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
 | [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (tıklanan nesneyi bulma modeli, [ONNX kopyası](https://huggingface.co/Acly/MobileSAM) üzerinden) | Apache-2.0 |
+| [MediaPipe Selfie Multiclass](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (kişi bulma modeli, ONNX'e çevrildi) | [Apache-2.0](tayf/model/kisi-LISANS.txt) |
 | [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](tayf/yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](tayf/model/buyut-LISANS.txt) |
 

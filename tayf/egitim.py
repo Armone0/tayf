@@ -341,8 +341,8 @@ def yenilik_fotograf(p):
     Egitim(p, [
         ("Yenilikler turu", "Yeni gelen özellikleri üç bölümde de birlikte deneyelim: Ayzıt (fotoğraf), Ülgen (katmanlar) ve Tulpar (çizim). "
          "Örnek bir fotoğraf açtım, kendi fotoğrafların değişmez.", lambda: [], None, None),
-        ("Gökyüzünü kendisi bulsun", "<b>Gökyüzü</b> düğmesine bas. Bulduğu yer kırmızı görünür. Yanındaki <b>Konu</b> da öne "
-         "çıkan kişiyi ya da nesneyi bulur.", lambda: [p.maske_dugme["Gökyüzü"], t],
+        ("Gökyüzünü kendisi bulsun", "<b>Gökyüzü</b> düğmesine bas. Bulduğu yer kırmızı görünür. Yanındaki <b>Kişi</b> yüzü, "
+         "saçı ya da kıyafeti, <b>Konu</b> öne çıkan nesneyi bulur.", lambda: [p.maske_dugme["Gökyüzü"], t],
          lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_dugme["Gökyüzü"]))),
          lambda: any(m["tur"] == "resim" for m in p.p["maskeler"])),
         ("Yalnız gökyüzünü değiştir", "Maskenin <b>Pozlama</b> ayarını sola çek: gökyüzü koyulaşır, tepeler aynı kalır.",
