@@ -38,6 +38,7 @@ DETAY = [
     ("gren_azalt", "Gren azaltma", 0, 100, 1),
     ("renk_gren", "Renk greni azaltma", 0, 100, 1),
     ("cilt", "Cilt yumuşatma", 0, 100, 1),
+    ("parilti", "Yumuşak parıltı", 0, 100, 1),
     ("vinyet", "Vinyet", -100, 100, 1),
     ("vinyet_gen", "Vinyet genişliği", -100, 100, 1),
     ("gren", "Film greni", 0, 100, 1),
@@ -1240,6 +1241,16 @@ def _cilt(im, guc, olcek):
     return np.clip(im + (ten * fark * (0.85 * guc))[..., None], 0, 1).astype(np.float32)
 
 
+def _parilti(im, guc, olcek):
+    """Parlak yerlerin ışığı çevresine yumuşakça taşar (merceğe takılan yumuşatma süzgeci gibi); ayrıntı altta kalır."""
+    isik = np.clip(cv2.cvtColor(im, cv2.COLOR_RGB2GRAY) * 2 - 0.8, 0, 1)  # 0.4'ten koyusu ışık yaymaz
+    h, w = im.shape[:2]
+    s = min(16, 2 ** int(math.log2(max(1, 4 * olcek))))  # geniş yumuşatma, _duzle'deki gibi küçük kopyada
+    kucuk = cv2.resize(im * isik[..., None], (math.ceil(w / s), math.ceil(h / s)), interpolation=cv2.INTER_AREA)
+    hale = cv2.resize(cv2.GaussianBlur(kucuk, (0, 0), max(0.3, 18 * olcek / s)), (w, h), interpolation=cv2.INTER_LINEAR)
+    return 1 - (1 - np.clip(im, 0, 1)) * (1 - 0.8 * guc * np.clip(hale, 0, 1))
+
+
 def _isle(kaynak, p, roi):
     h, w = kaynak.shape[:2]
     olcek = max(w, h) / TUVAL
@@ -1272,6 +1283,8 @@ def _isle(kaynak, p, roi):
 
     if p["cilt"]:
         im = _cilt(im, p["cilt"] / 100, olcek)
+    if p["parilti"]:
+        im = _parilti(im, p["parilti"] / 100, olcek)
     kal = _kalibrasyon(p)
     if kal is not None or p["kal_golge"]:
         im = _kalibre(im, kal, p["kal_golge"] / 100)

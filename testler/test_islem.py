@@ -305,6 +305,24 @@ def test_maskede_egri_ve_renk():
     assert I.temizle({"maskeler": [eski, {**tam, "egri": I.varsayilan()["egri"]}, {**tam, "egri": "x"}]})["maskeler"] == [tam] * 3
 
 
+def test_parilti():
+    """Işık karanlığa yumuşakça taşar, uzağa ve karanlık fotoğrafa dokunmaz; bölge hesabı ve büyük boy aynı görünür."""
+    def kare(k):
+        im = np.full((800 * k, 1200 * k, 3), 30, np.uint8)
+        im[300 * k:500 * k, 500 * k:700 * k] = 250, 220, 150
+        return im
+    p = ayarli(parilti=100)
+    im = kare(1)
+    a, b = I.isle(im, ayarli()), I.isle(im, p)
+    fark = (b - a).mean(2)
+    assert fark[400, 490] > 0.1 and fark[400, 490] > fark[400, 480] > fark[400, 470] > 0.002 and np.abs(fark[400, :300]).max() < 0.003
+    assert b[400, 490, 0] > b[400, 490, 2] + 0.05, "halenin rengi ışığın rengi"
+    assert b.max() <= 1 and np.abs(I.isle(np.full_like(im, 60), p) - I.isle(np.full_like(im, 60), ayarli())).max() < 0.004
+    assert np.abs(I.isle(im, p, (430, 250, 640, 520)) - b[250:520, 430:640]).max() < 0.01
+    buyuk = cv2.resize(I.isle(kare(4), p), (1200, 800), interpolation=cv2.INTER_AREA)
+    assert np.abs(buyuk - b)[350:450, 440:495].max() < 0.02, "dışa aktarma önizlemeye benzer"
+
+
 def test_kalibrasyon():
     """Griler gri kalır; ana renk beklenen yöne döner, doygunluğu artar ya da azalır; gölge tonu parlak yere dokunmaz."""
     gri = np.arange(0, 256, dtype=np.uint8)[None, :, None].repeat(40, 0).repeat(3, 2)
