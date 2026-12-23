@@ -11,11 +11,14 @@ from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialo
 
 import arsiv
 import dosya
+import islem
 import tema
 from arsiv import duz
 from parcalar import Isci, qresim, resim_simgesi
 
 YOL, RESIM = Qt.UserRole, Qt.UserRole + 1
+ISARETLER = [("Bütün işaretler", None, ()), ("Seçilenler", "bayrak", (1,)), ("Reddedilenler dışında", "bayrak", (0, 1)), ("Reddedilenler", "bayrak", (-1,)),
+             *((f"{ad} etiketliler", "renk_etiketi", (n,)) for n, (ad, _) in enumerate(islem.ETIKET_RENK, 1))]
 
 
 class AdPenceresi(QDialog):
@@ -86,8 +89,10 @@ class Kutuphane(QDialog):
         self.ara = QLineEdit(placeholderText="Ada, klasöre, etikete, başlığa ya da nota göre ara", clearButtonEnabled=True)
         self.yildiz = QComboBox()
         self.yildiz.addItems(["Bütün yıldızlar"] + [f"{'★' * n} ve üstü" for n in range(1, 6)])
+        self.isaret = QComboBox()
+        self.isaret.addItems([i[0] for i in ISARETLER])
         self.klasor, self.makine, self.koleksiyon, self.sira = (QComboBox() for _ in range(4))
-        for k, ad in ((self.klasor, "Klasör"), (self.makine, "Makine"), (self.koleksiyon, "Koleksiyon"), (self.sira, "Sıralama"), (self.yildiz, "Yıldız")):
+        for k, ad in ((self.klasor, "Klasör"), (self.makine, "Makine"), (self.koleksiyon, "Koleksiyon"), (self.sira, "Sıralama"), (self.yildiz, "Yıldız"), (self.isaret, "Bayrak ve renk")):
             k.setAccessibleName(ad)
         self.klasor.setMinimumWidth(160)
         self.makine.setMinimumWidth(140)
@@ -99,13 +104,13 @@ class Kutuphane(QDialog):
         ekle, self.kaldir, self.etiket_d = QPushButton("Klasör ekle..."), QPushButton("Klasörü çıkar"), QPushButton("Etiketle...")
         self.kaldir.setToolTip("Yalnız kütüphaneden çıkarır; dosyalar yerinde kalır")
         sakla, self.kol_sil = QPushButton("Aramayı sakla..."), QPushButton("Koleksiyonu sil")
-        sakla.setToolTip("Şu anki aramayı, yıldızı, klasörü ve makineyi bir adla saklar; listeden seçince uyan fotoğraflar gelir")
+        sakla.setToolTip("Şu anki aramayı, yıldızı, bayrağı, klasörü ve makineyi bir adla saklar; listeden seçince uyan fotoğraflar gelir")
         self.kol_sil.setToolTip("Yalnız saklanan aramayı siler; fotoğraflar yerinde kalır")
         self.benzer_d, self.ad_d, self.ad_geri = QPushButton("Benzerleri bul"), QPushButton("Yeniden adlandır..."), QPushButton("Adlandırmayı geri al")
         self.benzer_d.setToolTip("Ekrandaki fotoğraflar arasında aynı ve benzer olanları yan yana getirir; hiçbirini silmez")
         self.ad_geri.hide()
         ust, alt = QHBoxLayout(), QHBoxLayout()
-        for o, pay in ((self.ara, 1), (self.yildiz, 0), (self.klasor, 0), (self.makine, 0), (ekle, 0), (self.kaldir, 0)):
+        for o, pay in ((self.ara, 1), (self.yildiz, 0), (self.isaret, 0), (self.klasor, 0), (self.makine, 0), (ekle, 0), (self.kaldir, 0)):
             ust.addWidget(o, pay)
         for o in (self.koleksiyon, sakla, self.kol_sil, self.sira, self.grupla, None, self.benzer_d, self.etiket_d, self.ad_d, self.ad_geri):
             alt.addWidget(o) if o is not None else alt.addStretch(1)  # boş QComboBox yanlış sayılır
@@ -133,7 +138,7 @@ class Kutuphane(QDialog):
         self.liste.verticalScrollBar().valueChanged.connect(lambda _: self.bekle.start())
         self.ilerledi.connect(self.bilgi.setText)
         self.ara.textChanged.connect(lambda _: self._suz())
-        for k in (self.yildiz, self.klasor, self.makine):
+        for k in (self.yildiz, self.isaret, self.klasor, self.makine):
             k.currentIndexChanged.connect(lambda _: self._suz())
         self.sira.currentIndexChanged.connect(lambda _: self._diz())
         self.grupla.toggled.connect(lambda _: self._diz())
@@ -216,8 +221,9 @@ class Kutuphane(QDialog):
             return
         if tur == "tara":
             self.yazilani_kaydet()
-            self.kunyeler = sonuc
-            self.resimler = {y: r for y, r in self.resimler.items() if y in sonuc}
+            eski, self.kunyeler = self.kunyeler, sonuc
+            isaret = ("bayrak", "renk_etiketi")  # işareti değişen küçük resim yeniden çizilir
+            self.resimler = {y: r for y, r in self.resimler.items() if y in sonuc and y in eski and all(sonuc[y][a] == eski[y][a] for a in isaret)}
             self._makine_doldur()
             self._diz()
             if any(k["bilgi"] is None for k in sonuc.values()):  # çekim bilgisi yavaş okunur; fotoğraflar beklemeden görünsün
@@ -278,18 +284,20 @@ class Kutuphane(QDialog):
     def _yaz(self, o):
         y = o.data(YOL)
         k = self.kunyeler[y]
-        o.setText("★" * k["yildiz"] + " " * bool(k["yildiz"]) + y.name)
+        bas = {1: "✓", 0: "", -1: "✕"}[k["bayrak"]] + "★" * k["yildiz"]
+        o.setText(bas + " " * bool(bas) + y.name)
         o.setToolTip("\n".join(filter(None, [k["baslik"], str(y), k["etiket"] and f"Etiketler: {', '.join(k['etiket'])}"])))
 
     def _suz(self):
         sozler, en_az, klasor, makine = duz(self.ara.text()).split(), self.yildiz.currentIndex(), self.klasor.currentData(), self.makine.currentData()
         klasor, n = klasor and Path(klasor), 0
+        _, isaret, degerler = ISARETLER[self.isaret.currentIndex()]
         self.liste.blockSignals(True)
         for y, o in self.ogeler.items():
             k = self.kunyeler[y]
             metin = duz(" ".join([y.name, y.parent.name, *k["etiket"], k["baslik"], k["not"]]))
             uygun = (k["yildiz"] >= en_az and all(s in metin for s in sozler) and (klasor is None or klasor in y.parents)
-                     and (makine is None or k["makine"] == makine))
+                     and (makine is None or k["makine"] == makine) and (isaret is None or k[isaret] in degerler))
             o.setHidden(not uygun)
             if not uygun:
                 o.setSelected(False)  # görünmeyen fotoğraf etiketlenmesin
@@ -321,7 +329,8 @@ class Kutuphane(QDialog):
     def _resim_geldi(self, yol, resim):
         o = self.ogeler.get(yol)
         if o:
-            self.resimler[yol] = resim_simgesi(resim)
+            renk = self.kunyeler[yol]["renk_etiketi"]
+            self.resimler[yol] = resim_simgesi(resim, renk and islem.ETIKET_RENK[renk - 1][1], self.kunyeler[yol]["bayrak"] < 0)
             o.setIcon(self.resimler[yol])
             o.setData(RESIM, True)
 
@@ -417,19 +426,20 @@ class Kutuphane(QDialog):
             self.koleksiyon_sakla(ad)
 
     def koleksiyon_sakla(self, ad):
-        yeni = {"ad": ad, "ara": self.ara.text(), "yildiz": self.yildiz.currentIndex(), "klasor": self.klasor.currentData(), "makine": self.makine.currentData()}
+        yeni = {"ad": ad, "ara": self.ara.text(), "yildiz": self.yildiz.currentIndex(), "isaret": self.isaret.currentIndex(), "klasor": self.klasor.currentData(), "makine": self.makine.currentData()}
         self.koleksiyonlar = [k for k in self.koleksiyonlar if k["ad"] != ad] + [yeni]
         self._kaydet()
         self._koleksiyon_doldur(ad)
 
     def _koleksiyon_ac(self, i):
         self.kol_sil.setEnabled(i > 0)
-        k = self.koleksiyonlar[i - 1] if i else {"ara": "", "yildiz": 0, "klasor": None, "makine": None}
+        k = self.koleksiyonlar[i - 1] if i else {"ara": "", "yildiz": 0, "isaret": 0, "klasor": None, "makine": None}
         klasor = self.klasor.findData(k["klasor"]) if k["klasor"] else 0
         self.makine.setCurrentIndex(0)
         self._makine_doldur(k["makine"])
         self.ara.setText(k["ara"])
         self.yildiz.setCurrentIndex(k["yildiz"])
+        self.isaret.setCurrentIndex(k["isaret"])
         self.klasor.setCurrentIndex(max(0, klasor))
         self._suz()
         if klasor < 0:

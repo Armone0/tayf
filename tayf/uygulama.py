@@ -28,6 +28,7 @@ import tema
 import yapay
 import zeka
 from canli import Canli
+from karsilastir import Karsilastirma
 from cizim import Cizim
 from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
@@ -106,6 +107,7 @@ class Pencere(AnaPencere):
         self.hazir_isci.bitti.connect(self._hazir_geldi)
         self.kopya_isci, self.kiyas = Isci(self, True), None  # kiyas: Yan yana'nın solunda duran kopyanın sırası, None öncesi
         self.kopya_isci.bitti.connect(self._kopyalar_geldi)
+        self.kars_isci = Isci(self, False)  # iki fotoğrafı karşılaştırma penceresinin
         self.buyuyen, self.buyutme_dur = None, False
         self.buyudu.connect(lambda o: self.bildir(f"Yapay zekâ işliyor: %{o * 100:.0f} · durdurmak için aynı menüye yeniden bas"))
         self.coklu_isci.bitti.connect(self._coklu_bitti)
@@ -202,6 +204,7 @@ class Pencere(AnaPencere):
         y.addSeparator()
         for n, ad in enumerate(["Rengi kaldır"] + [r[0] for r in islem.ETIKET_RENK]):
             E(y, ad, lambda n=n: self._isaret_ver("renk_etiketi", n), str(n + 5) if 0 < n < 5 else None)
+        E(m, "İki fotoğrafı karşılaştır...", self.karsilastir_ac, "Shift+K")
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
         E(m, "Otomatik beyaz ayarı", self.otomatik_beyaz, "Ctrl+Shift+U")
@@ -778,7 +781,7 @@ class Pencere(AnaPencere):
         self.kopya_liste.itemClicked.connect(lambda i: self._kopyaya_gec(self.kopya_liste.row(i)))
         self.kopya_liste.setContextMenuPolicy(Qt.CustomContextMenu)
         self.kopya_liste.customContextMenuRequested.connect(self._kopya_sag_tik)
-        b, self.kopya_duzen = QPushButton("Yeni kopya"), QPushButton("Düzenle")
+        b, self.kopya_duzen = QPushButton(tema.simge("kopyala"), "Yeni kopya"), QPushButton(tema.simge("kalem"), "Düzenle")
         b.setToolTip("Fotoğrafın şu anki hâlini kopyalar, kopyayı açar (Ctrl+Shift+N)")
         b.clicked.connect(self.yeni_kopya)
         km = QMenu(self)
@@ -787,12 +790,14 @@ class Pencere(AnaPencere):
         d.addWidget(self.kopya_ipucu)
         d.addWidget(self.kopya_liste)
         self.kopya_liste.hide()
+        d.addSpacing(8)
+        ayrac(d)
         s = QHBoxLayout()
         s.setSpacing(4)
-        s.addWidget(b)
-        s.addWidget(self.kopya_duzen)
-        d.addSpacing(6)
+        s.addWidget(b, 1)
+        s.addWidget(self.kopya_duzen, 1)
         d.addLayout(s)
+        d.addSpacing(8)
         d.baslik.toggled.connect(lambda _: self._kopyalari_ciz())
 
         # --- geçmiş ---
@@ -1353,14 +1358,42 @@ class Pencere(AnaPencere):
         if k == "renk_etiketi" and n == self.p[k]:
             n = 0
         diger = [y for y in self._secili() if y != self.yol]
-        self.p[k] = n
-        self._durdu()
-        if diger:
-            for y in self._topluca_yaz({y: {k: n} for y in diger}):
-                self._isaret_yenile(y, {k: n})
+        self._isaretle([self.yol, *diger], k, n)
         ad = {"yildiz": "★" * n or "yıldız kaldırıldı", "bayrak": {1: "seçildi", -1: "reddedildi"}.get(n, "bayrak kaldırıldı"),
               "renk_etiketi": f"{islem.ETIKET_RENK[n - 1][0].lower()} etiket" if n else "renk etiketi kaldırıldı"}[k]
         self.statusBar().showMessage(f"{len(diger) + 1} fotoğraf: {ad}", 5000)
+
+    def _isaretle(self, yollar, k, n):
+        if self.yol in yollar:
+            self.p[k] = n
+            self._durdu()
+        diger = [y for y in yollar if y != self.yol]
+        if diger:
+            for y in self._topluca_yaz({y: {k: n} for y in diger}):
+                self._isaret_yenile(y, {k: n})
+
+    def karsilastir_ac(self):
+        """Şeritte seçili fotoğraflar arasında; seçili yoksa şeritte görünenler arasında."""
+        if self.istenen != self.yol:
+            return
+        gorunen = [i.data(Qt.UserRole) for i in map(self.serit.item, range(self.serit.count())) if not i.isHidden()]
+        yollar = self._secili()
+        if len(yollar) < 2:
+            yollar = gorunen
+        if len(yollar) < 2 or self.yol not in yollar:
+            self.statusBar().showMessage("Karşılaştırmak için şeritte en az iki fotoğraf görünmeli, biri de açık olan olmalı.", 8000)
+            return
+        self._durdu()
+        yol, tam, acik = self.yol, self.foto["tam"], copy.deepcopy(self.p)
+
+        def uret(y):
+            im, p = (tam, acik) if y == yol else (dosya.ac(y)[0], dosya.ayar_oku(y)[0])
+            son = islem.isle(im, p, tur=np.uint8)
+            return qresim(son), qresim(islem.kucult(son, 1600))
+        sol = yollar.index(self.yol)
+        return Karsilastirma(self, self.kars_isci, yollar, sol, sol + 1 if sol + 1 < len(yollar) else sol - 1, uret,
+                             lambda y: self.p if y == self.yol else islem.isaretler(dosya.kunye_oku(y)),
+                             lambda y, k, n: self._isaretle([y], k, n)).exec_()
 
     def _suz(self, k, deger):
         self.suzgec[k], gizli = deger, 0
@@ -2552,6 +2585,7 @@ class Pencere(AnaPencere):
             "J: leke sil   W: beyaz ayarı damlalığı   Ctrl+U: otomatik ışık   Ctrl+Shift+U: otomatik beyaz ayarı\n"
             "K: öncesi ve sonrası yan yana   P: patlayan yerler   1-5: yıldız ver   0: yıldızı kaldır\n"
             "S: seçildi   X: reddedildi   U: bayrağı kaldır   6-9: renk etiketi ver, yeniden basınca kaldır\n"
+            "Shift+K: iki fotoğrafı karşılaştır\n"
             "Page Up / Page Down: önceki / sonraki fotoğraf\n"
             "Şeritte Ctrl ya da Shift ile tıkla: birkaç fotoğraf seç, sonra yapıştır ya da dışa aktar\n\n"
             "Ayarlar kendiliğinden kaydedilir. Orijinal fotoğraf değişmez."))
@@ -2577,10 +2611,10 @@ class Pencere(AnaPencere):
         self.ayar.sync()
         self.hide()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.coklu_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci):
             i.bosalt()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.coklu_isci, self.aktar_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
         for p in (self.studyo, self.cizim, self.sayfa):
             if p and p.kurtar_isci:

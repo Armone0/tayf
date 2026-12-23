@@ -668,6 +668,47 @@ def main(cikti):
         w._gez(1)
         bekle(lambda: w.yol.name == "foto 1.png")
         w.e_en_az[0].trigger()
+        # iki fotoğrafı karşılaştırma
+        import karsilastir
+        w.serit.clearSelection()
+        exec_ = karsilastir.Karsilastirma.exec_
+        karsilastir.Karsilastirma.exec_ = lambda self: self
+        try:
+            k = w.karsilastir_ac()
+        finally:
+            karsilastir.Karsilastirma.exec_ = exec_
+        k.setAttribute(Qt.WA_DontShowOnScreen)
+        k.setWindowState(Qt.WindowNoState)
+        k.show()
+        adlar = [y.name for y in k.yollar]
+        assert k.yollar[k.sira[0]] == w.yol and k.sira[0] != k.sira[1]
+        while k.yollar[k.sira[1]].name != "foto 0.jpg":
+            k.gez(-1)
+        bekle(lambda: all(g.tam for g in k.gozler))
+        g0, g1 = k.gozler
+        g1.yakinlas(1, QPointF(g1.width() * 0.3, g1.height() * 0.6))
+        assert g0.gorus is g1.gorus and abs(g1._cerceve().width() * g1.devicePixelRatioF() - g1.tam.width()) < 0.01 and g0.gorus["oran"] == 1
+        if cikti:
+            k.grab().save(str(cikti / "18_karsilastir.png"))
+        g1.yakinlas(None, QPointF(0, 0))
+        yildiz = dosya.kunye_oku(d / "foto 0.jpg")["yildiz"]
+        k._isaret_ver("bayrak", 1)  # sağdaki, diskten; soldaki açık fotoğraf
+        k.etkinles(0)
+        k._isaret_ver("bayrak", -1)
+        assert dosya.kunye_oku(d / "foto 0.jpg")["bayrak"] == 1 and dosya.kunye_oku(d / "foto 0.jpg")["yildiz"] == yildiz and w.p["bayrak"] == -1
+        assert k.adlar[1].text().startswith("✓") and k.adlar[0].text().startswith("✕")
+        sag = k.sira[1]
+        k.sola_al()
+        assert k.sira[0] == sag and k.sira[1] != sag
+        while k._komsu(-1) is not None:
+            k.gez(-1)
+        k.gez(-1)
+        assert k.yollar[k.sira[1]].name == adlar[0]
+        bekle(lambda: "açılamadı" in k.gozler[1].yazi)  # bozuk.jpg
+        k.reject()
+        assert not k.resimler and not k.gozler[0].tam
+        w._isaretle([d / "foto 0.jpg", w.yol], "bayrak", 0)
+
         # kopyalar ve geçmiş
         w._durdu()
         ilk = copy.deepcopy(w.p)
