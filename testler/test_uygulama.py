@@ -135,6 +135,12 @@ def main(cikti):
         w.maske_guc._yeni(50)
         assert w.p["maskeler"][1]["ayar"]["sis"] == 40 and w.p["maskeler"][1]["guc"] == 0.5 and not w._maske()["ayar"]["sis"]
         cek("3_parca")
+        satir = w.maske_liste.currentItem()
+        assert satir.text() == "Ortak yer: Parlaklık" and not satir.icon().isNull() and w.maske_ad.text() == "Seçili: Parlaklık"
+        for gizli in (True, False):  # listedeki göz
+            w.maske_liste.currentItem().setCheckState(Qt.Unchecked if gizli else Qt.Checked)
+            QTest.qWait(50)
+            assert w._maske()["gizli"] == gizli and w.maske_liste.currentRow() == 3
         w.e_maske_gizle.trigger()
         assert w._maske()["gizli"] and "gizli" in w.maske_liste.currentItem().text()
         w._maske_cogalt()

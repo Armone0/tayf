@@ -16,7 +16,7 @@ from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqt
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
-    QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QFileDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
     QPushButton, QScrollArea, QSizePolicy, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import arkaplan
@@ -45,6 +45,8 @@ ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
 YENILIK = "2.2"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
+MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
+PARCA_LISTE = {"ekle": "Eklenen", "cikar": "Çıkarılan", "kesis": "Ortak yer"}
 PARCA_AD = {"ekle": ("+", "Maskeye ekle"), "cikar": ("−", "Maskeden çıkar"), "kesis": ("∩", "Yalnız ortak yer kalsın")}
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
@@ -538,35 +540,57 @@ class Pencere(AnaPencere):
                 s.setColumnStretch(2 * i + 1, 1)
             d.addLayout(s)
             d.addSpacing(14)
-        self.maske_liste = QListWidget()
+        self.maske_kutu = QWidget()  # maske yokken liste ve ayraçları yer kaplamaz
+        d.addWidget(self.maske_kutu)
+        d = QVBoxLayout(self.maske_kutu)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(0)
+
+        def ayrac():
+            c = QFrame(objectName="ayrac")
+            c.setFixedHeight(1)
+            d.addWidget(c)
+            d.addSpacing(10)
+        ayrac()
+        d.addWidget(QLabel("Maskelerin", objectName="grup"))
+        d.addSpacing(6)
+        self.maske_liste = QListWidget(objectName="maskeler")
+        self.maske_liste.setIconSize(QSize(34, 16))
+        self.maske_liste.itemChanged.connect(self._maske_goz)
         self.maske_liste.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        self.maske_liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.maske_liste.currentRowChanged.connect(self._maske_secildi)
         d.addWidget(self.maske_liste)
         self.maske_ayar = QWidget()
         d.addWidget(self.maske_ayar)
         d = QVBoxLayout(self.maske_ayar)
-        d.setContentsMargins(0, 8, 0, 0)
+        d.setContentsMargins(0, 14, 0, 0)
         d.setSpacing(0)  # kaydırıcıların arası öbür bölümlerdeki gibi
-        self.ters_kutu = QCheckBox("Tersini seç")
+        ayrac()
+        self.maske_simge, self.maske_ad = QLabel(), QLabel(objectName="altbaslik")
+        self.maske_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
+        s = QHBoxLayout()
+        s.setSpacing(8)
+        s.addWidget(self.maske_simge)
+        s.addWidget(self.maske_ad, 1)
+        d.addLayout(s)
+        d.addSpacing(8)
+        self.ters_kutu = QPushButton(tema.simge("ters"), "Tersini seç", checkable=True)
         self.ters_kutu.setToolTip("Maskenin içi yerine dışı ayarlanır")
         self.ters_kutu.clicked.connect(self._ters_yaz)
-        b = self.maske_sil_d = QPushButton("Maskeyi sil")
-        b.clicked.connect(self.maske_sil)
-        s = QHBoxLayout()
-        s.addWidget(self.ters_kutu, 1)
-        s.addWidget(b)
-        d.addLayout(s)
-        birlestir, diger = QPushButton("Birleştir"), QPushButton("Diğer")
+        self.maske_sil_d = QPushButton(tema.simge("sil"), "Maskeyi sil")
+        self.maske_sil_d.clicked.connect(self.maske_sil)
+        birlestir, diger = QPushButton(tema.simge("birlestir"), "Birleştir"), QPushButton(tema.simge("diger"), "Diğer")
         birlestir.setToolTip("Bu maskeye başka bir yer ekler, ondan çıkarır ya da ikisinin ortak yerini bırakır")
         bm = QMenu(self)
         for birles, (isaret, ad) in PARCA_AD.items():
             y = bm.addMenu(f"{isaret}  {ad}")
             for tur in ("firca", "dogrusal", "dairesel", "renk", "parlaklik"):
-                y.addAction(MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
+                y.addAction(tema.simge(MASKE_SIMGE[tur]), MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
             y.addSeparator()
-            for bul in ("Konu", "Gökyüzü"):
-                y.addAction(bul, lambda bul=bul, birles=birles: self.maske_bul(bul, birles))
-            y.addAction("Nesneye tıkla", lambda birles=birles: self.nesne_sec(birles))
+            for bul, sim in (("Konu", "konu"), ("Gökyüzü", "gokyuzu")):
+                y.addAction(tema.simge(sim), bul, lambda bul=bul, birles=birles: self.maske_bul(bul, birles))
+            y.addAction(tema.simge("tikla"), "Nesneye tıkla", lambda birles=birles: self.nesne_sec(birles))
         birlestir.setMenu(bm)
         dm = QMenu(self)
         self.e_maske_gizle = dm.addAction("Gizle", self._maske_gizle)
@@ -575,13 +599,13 @@ class Pencere(AnaPencere):
         dm.addAction("Çoğalt", self._maske_cogalt)
         dm.addAction("Tersini ayrı maske yap", lambda: self._maske_cogalt(True))
         diger.setMenu(dm)
-        s = QHBoxLayout()
+        s = QGridLayout()
         s.setSpacing(4)
-        s.addWidget(birlestir)
-        s.addWidget(diger)
-        d.addSpacing(6)
+        for i, b in enumerate((birlestir, self.ters_kutu, diger, self.maske_sil_d)):
+            s.addWidget(b, i // 2, i % 2)
+            s.setColumnStretch(i % 2, 1)
         d.addLayout(s)
-        d.addSpacing(6)
+        d.addSpacing(8)
         self.nesne_ipucu = QLabel("Tıkla: ekle. Alt + tıkla: çıkar.", objectName="ad")
         d.addWidget(self.nesne_ipucu)
         self.firca_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 20, arac=True)
@@ -598,6 +622,7 @@ class Pencere(AnaPencere):
         for o in (self.firca_boy, self.isik_alt, self.isik_ust, self.yumusak, self.tolerans, self.sil_kutu):
             d.addWidget(o)
         d.addSpacing(10)
+        ayrac()
         d.addWidget(QLabel("Seçili yerin ayarı", objectName="grup"))
         d.addSpacing(4)
         self.maske_guc = Kaydirici("Maskenin gücü", 0, 100, 1, 100, arac=True)
@@ -662,11 +687,14 @@ class Pencere(AnaPencere):
             t = self.tekerler[b] = RenkTekeri(ad)
             t.degisti.connect(lambda ton, miktar, b=b: self._teker(b, ton, miktar))
             y = QVBoxLayout()
+            y.setSpacing(4)
             y.addWidget(t, 0, Qt.AlignCenter)
             y.addWidget(QLabel(ad, objectName="ipucu"), 0, Qt.AlignCenter)
             if b == "genel":  # üçü yan yana sığıyor
                 d.addLayout(s)
+                d.addSpacing(12)
                 d.addLayout(y)
+                d.addSpacing(14)
             else:
                 s.addLayout(y)
         sekme = QTabWidget()
@@ -1577,14 +1605,24 @@ class Pencere(AnaPencere):
         no = 0
         for m in self.p["maskeler"]:
             no += not m["birles"]
-            bas = f"      {PARCA_AD[m['birles']][0]}  " if m["birles"] else f"{no}. "
-            self.maske_liste.addItem(bas + (m.get("ad") or MASKE_AD[m["tur"]]) + " (gizli)" * m["gizli"])
+            bas = f"{PARCA_LISTE[m['birles']]}: " if m["birles"] else f"{no}. "
+            i = QListWidgetItem(tema.maske_simgesi(self._maske_simgesi(m), bool(m["birles"])), bas + (m.get("ad") or MASKE_AD[m["tur"]]) + " (gizli)" * m["gizli"])
+            i.setFlags(i.flags() | Qt.ItemIsUserCheckable)
+            i.setCheckState(Qt.Unchecked if m["gizli"] else Qt.Checked)  # göz: tıklayınca gizlenir
+            i.setToolTip("Göze tıkla: gizle ya da göster")
+            self.maske_liste.addItem(i)
         n = len(self.p["maskeler"])
-        self.maske_liste.setVisible(n > 0)
+        self.maske_kutu.setVisible(n > 0)
         self.maske_liste.setFixedHeight(min(n, 5) * max(self.maske_liste.sizeHintForRow(0), 20) + 4)
         self.maske_liste.setCurrentRow(min(max(sec, 0), n - 1))
         self.maske_liste.blockSignals(False)
         self._maske_goster()
+
+    @staticmethod
+    def _maske_simgesi(m):
+        if m["tur"] != "resim":
+            return MASKE_SIMGE[m["tur"]]
+        return "tikla" if "noktalar" in m else {"Konu": "konu", "Gökyüzü": "gokyuzu"}.get(m.get("ad", "").split(" ")[0], "otomatik")
 
     def _maske_goster(self):
         m = self._maske()
@@ -1600,6 +1638,8 @@ class Pencere(AnaPencere):
             for o, k in ((self.isik_alt, "alt"), (self.isik_ust, "ust")):
                 o.setVisible(m["tur"] == "parlaklik")
                 o.yaz(m.get(k, 0) * 100)
+            self.maske_simge.setPixmap(tema.simge(self._maske_simgesi(m), tema.VURGU).pixmap(QSize(16, 16)))
+            self.maske_ad.setText("Seçili: " + (m.get("ad") or MASKE_AD[m["tur"]]))
             self.maske_sil_d.setText("Parçayı sil" if m["birles"] else "Maskeyi sil")
             self.e_maske_gizle.setChecked(m["gizli"])
             self.tolerans.setVisible(m["tur"] == "renk")
@@ -1650,7 +1690,7 @@ class Pencere(AnaPencere):
         self.e_kirmizi.setChecked(True)
         self._arac("maske")
         self.degisti()
-        self.statusBar().showMessage("Kırmızı yerler seçildi. Sağdan ayar ver; tersini istersen Tersini seç'i işaretle.", 10000)
+        self.statusBar().showMessage("Kırmızı yerler seçildi. Sağdan ayar ver; tersini istersen Tersini seç'e bas.", 10000)
 
     def _maske_girdi(self):
         """Yapay zekânın bakacağı görüntü: ışık ve renk ayarları uygulanmamış uint8 RGB."""
@@ -1732,6 +1772,13 @@ class Pencere(AnaPencere):
             n = 1 if m["birles"] else len(islem.maske_grubu(self.p["maskeler"], m))
             del self.p["maskeler"][i:i + n]
             self._maske_listele(i)
+            self.degisti()
+
+    def _maske_goz(self, oge):
+        i, gizli = self.maske_liste.row(oge), oge.checkState() == Qt.Unchecked
+        if self.p["maskeler"][i]["gizli"] != gizli:
+            self.p["maskeler"][i]["gizli"] = gizli
+            QTimer.singleShot(0, lambda: self._maske_listele(self.maske_liste.currentRow()))  # liste kendi olayının içinde boşaltılmaz
             self.degisti()
 
     def _maske_gizle(self):

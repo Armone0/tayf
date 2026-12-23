@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 
 from PyQt5.QtCore import QByteArray, QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPainterPath, QPixmap
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PyQt5.QtSvg import QSvgRenderer
 
 import dosya
@@ -35,6 +35,10 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "dogrusal": "M3 3h14v14H3z M3 7h14 M3 10h14 M3 12h14",
     "parlaklik": "M10 6.800a3.200 3.200 0 1 0 0 6.400a3.200 3.200 0 1 0 0-6.400z M10 2v1.800 M10 16.200V18 M2 10h1.800 M16.200 10H18 M4.300 4.300l1.300 1.300 "
                  "M14.400 14.400l1.300 1.300 M4.300 15.700l1.300-1.300 M14.400 5.600l1.300-1.300",
+    "otomatik": "M3 17L11.5 8.500 M14 2.500v4 M12 4.500h4 M17 8.500v3 M15.500 10h3",
+    "ters": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 2.500v15 M12.500 5v10 M15 7v6",
+    "birlestir": "M7.500 4a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M12.500 6a5 5 0 1 0 0 10a5 5 0 1 0 0-10z",
+    "diger": "M4 9.200a.8.8 0 1 0 0 1.600a.8.8 0 1 0 0-1.600z M10 9.200a.8.8 0 1 0 0 1.600a.8.8 0 1 0 0-1.600z M16 9.200a.8.8 0 1 0 0 1.600a.8.8 0 1 0 0-1.600z",
     "sola": "M4 8a6.5 6.5 0 1 1-.3 4 M3.5 3.5V8H8",
     "saga": "M16 8a6.5 6.5 0 1 0 .3 4 M16.5 3.5V8H12",
     "sigdir": "M3 7V3h4 M13 3h4v4 M17 13v4h-4 M7 17H3v-4",
@@ -101,6 +105,23 @@ def simge(ad, renk=YAZI, secili=VURGU):
         s.addPixmap(_ciz(ad, secili, boy), QIcon.Normal, QIcon.On)
         s.addPixmap(_ciz(ad, KAPALI, boy), QIcon.Disabled, QIcon.Off)
         s.addPixmap(_ciz(ad, KAPALI, boy), QIcon.Disabled, QIcon.On)
+    return s
+
+
+def maske_simgesi(ad, parca=False):
+    """Maske listesindeki simge: seçili satırda amber; parça, bağlı olduğu maskenin altında içeriden başlar."""
+    s = QIcon()
+    for kip, renk in ((QIcon.Normal, YAZI2), (QIcon.Selected, VURGU)):
+        for oran in (1, 2):
+            p = QPixmap((34 if parca else 16) * oran, 16 * oran)
+            p.fill(Qt.transparent)
+            c = QPainter(p)
+            if parca:
+                c.setPen(QPen(QColor(SIFIR), oran))
+                c.drawPolyline(QPointF(7 * oran, 0), QPointF(7 * oran, 8 * oran), QPointF(14 * oran, 8 * oran))
+            c.drawPixmap(p.width() - 16 * oran, 0, _ciz(ad, renk, 16 * oran))
+            c.end()
+            s.addPixmap(p, kip)
     return s
 
 
@@ -204,6 +225,9 @@ QListWidget {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4p
 QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 3px; }}
 QListWidget::item:hover {{ background: {CUBUK}; }}
 QListWidget::item:selected {{ background: {SECILI}; color: {YAZI}; border-left: 2px solid {VURGU}; }}
+QListWidget#maskeler::item {{ padding: 6px; }}
+QListWidget#maskeler::item:selected {{ background: #46391f; border: 1px solid {VURGU}; color: {YAZI}; }}
+QFrame#ayrac {{ background: {KENAR}; border: none; }}
 QListWidget#serit {{ background: {PANEL}; border: none; border-top: 1px solid {CIZGI}; border-radius: 0; }}
 QListWidget#serit::item {{ padding: 3px; border-radius: 4px; }}
 QListWidget#serit::item:selected {{ border: 1px solid {VURGU}; }}
