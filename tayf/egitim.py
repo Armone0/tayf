@@ -236,7 +236,7 @@ def studyo_egitimi(p):
          lambda: [dugme("yazi"), s], None, lambda: sum(bool(k.yazi) for k in s.katmanlar) > baslangic["yazi"]),
         ("Taşı ve boyutlandır", "<b>Taşı</b> aracıyla (V) sürükle. Köşelerden büyür, üstteki yuvarlaktan döner.",
          lambda: [s, dugme("tasi")], lambda: p._arac("tasi"), None),
-        ("Katman paneli", "Kutucuk katmanı gizler. <b>Opaklık</b> ve karışım listesi, katmanın alttakilerle nasıl "
+        ("Katman paneli", "Göz katmanı gizler. <b>Opaklık</b> ve karışım listesi, katmanın alttakilerle nasıl "
          "birleşeceğini belirler.", lambda: [p.panel, s], None, None),
         ("İki tür kayıt", "<b>Projeyi kaydet</b> katmanları saklar, sonra devam edersin. <b>Dışa aktar</b> paylaşılacak "
          "JPEG ya da PNG'yi üretir. İkisi de Dosya menüsünde.", lambda: [], None, None),

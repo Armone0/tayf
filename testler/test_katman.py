@@ -673,9 +673,10 @@ def test_efekt(d, cek):
     def son():
         return K.dizi(K.birlestir(s.katmanlar, s.w, s.h)).astype(int)
     duz = son()
+    assert [b.text() for b in st.katman_dugme if not b.isHidden()] == ["Maske ekle", "Arka planı sil", "Efektler..."]
     for tur in K.efekt.AYARLAR:  # ışık, renk ve kanal başlangıçta hiçbir şeyi değiştirmez
         st.ayar_ekle(tur)
-        assert st.ayar_panel.isVisible() and not st.karisim.isEnabled()
+        assert st.ayar_panel.isVisible() and not st.karisim.isVisible() and st.secili_ad.text() == f"Seçili: {s.katman().ad}"
         assert tur == "gradyan" or np.abs(son() - duz).max() <= 3, tur
         s.grab()
         st.git(-1)
