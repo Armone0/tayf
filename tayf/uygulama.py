@@ -1736,7 +1736,7 @@ class Pencere(AnaPencere):
         if tur == "buyut":
             kaynak, self.buyuyen = self.buyuyen, None
         if tur == "kolaj":
-            self._kolaj_sor(KolajPenceresi(self, sonuc), veri)
+            self._kolaj_sor(KolajPenceresi(self, self.ayar, sonuc), veri)
             return
         if self.yol and self.yol.parent == veri.parent and self.yol == kaynak:  # büyütme sürerken geçilen fotoğraftan koparma
             self.konum_ac(veri)
@@ -1758,6 +1758,7 @@ class Pencere(AnaPencere):
         hedef, _ = QFileDialog.getSaveFileName(self, "Kolajı kaydet", str(dosya.bos_ad(ilk)), "JPEG (*.jpg);;PNG (*.png)")
         if not hedef:
             return
+        self.ayar.setValue("kolaj", json.dumps(d.secimler()))
         hedef = Path(hedef)
         im = d.uret(d.resimler)
 

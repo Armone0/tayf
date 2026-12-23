@@ -368,6 +368,42 @@ def main(cikti):
         w.kolaj()
         bekle(lambda: (cik / "kolaj.png").exists() and not w.aktar["kalan"])
         assert Image.open(cik / "kolaj.png").size == (3000, 3000)
+
+        # 16:9 boy; kaydedilen kolajın seçimleri sonraki açılışta gelir, vazgeçilenler gelmez, bozuk kayıt çökertmez
+        gelen, yeni = [], {"sayfa": "16:9 yatay", "bosluk": 4, "renk": "#204060"}
+
+        def sec(k):
+            gelen.append(k.secimler())
+            k.sayfa.setCurrentIndex(k.sayfa.findData(yeni["sayfa"]))
+            k.bosluk.setValue(yeni["bosluk"])
+            k.renk.ayarla(yeni["renk"])
+            if cikti:
+                k._ciz()
+                k.show()
+                k.grab().save(str(cikti / "25_kolaj_16_9.png"))
+            return k.Accepted
+        uygulama.KolajPenceresi.exec_ = sec
+        varsayilan = {"sayfa": "Kare", "bosluk": 1, "renk": "#ffffff"}
+        kaydet, uygulama.QFileDialog.getSaveFileName = uygulama.QFileDialog.getSaveFileName, lambda *x: ("", "")
+        w.kolaj()
+        bekle(lambda: len(gelen) == 1)
+        uygulama.QFileDialog.getSaveFileName = lambda *x: (str(cik / "genis.png"), "")
+        w.kolaj()
+        bekle(lambda: (cik / "genis.png").exists() and not w.aktar["kalan"])
+        assert gelen == [varsayilan, varsayilan]
+        im = Image.open(cik / "genis.png")
+        assert im.width * 9 == im.height * 16 and im.convert("RGB").getpixel((0, 0)) == (32, 64, 96)
+        uygulama.KolajPenceresi.exec_ = lambda k: gelen.append(k.secimler()) or k.Rejected
+        w.kolaj()
+        bekle(lambda: len(gelen) == 3)
+        assert gelen[-1] == yeni
+        for kotu in ("{", "[]", "null", '{"sayfa": "yok", "bosluk": 99, "renk": "renk"}', '{"sayfa": [], "bosluk": "4", "renk": 5}'):
+            w.ayar.setValue("kolaj", kotu)
+            w.kolaj()
+            bekle(lambda n=len(gelen): len(gelen) > n)
+            assert gelen[-1] == varsayilan, kotu
+        w.ayar.remove("kolaj")
+        uygulama.QFileDialog.getSaveFileName = kaydet
         uyari.clear()
         QMessageBox.warning = lambda *x: uyari.append(x[2])
         w.hdr()  # boyları farklı

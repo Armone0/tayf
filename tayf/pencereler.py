@@ -15,8 +15,8 @@ import dosya
 import islem
 from parcalar import klasorde_goster, qresim
 
-SAYFALAR = {"Kare": (3000, 3000), "4:5 dikey": (2400, 3000), "3:2 yatay": (3000, 2000), "9:16 hikâye": (1688, 3000),
-            "A4 dikey": (2480, 3508)}
+SAYFALAR = {"Kare": (3000, 3000), "4:5 dikey": (2400, 3000), "3:2 yatay": (3000, 2000), "16:9 yatay": (3200, 1800),
+            "9:16 hikâye": (1688, 3000), "A4 dikey": (2480, 3508)}
 
 
 def _secenek(liste, secili):
@@ -230,19 +230,33 @@ class KuyrukPenceresi(QDialog):
         self.yenile()
 
 
+def _kolaj_ayari(ayar):
+    """Son kolajın seçimleri; bozuk ya da eksik olanın yerine varsayılanı gelir."""
+    try:
+        d = json.loads(ayar.value("kolaj", "{}"))
+    except (ValueError, TypeError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    sayfa, bosluk, renk = d.get("sayfa"), d.get("bosluk"), d.get("renk")
+    return {"sayfa": sayfa if isinstance(sayfa, str) and sayfa in SAYFALAR else "Kare",
+            "bosluk": bosluk if type(bosluk) is int and 0 <= bosluk <= 10 else 1,
+            "renk": renk if isinstance(renk, str) and QColor(renk).isValid() else "#ffffff"}
+
+
 class KolajPenceresi(QDialog):
-    def __init__(self, ebeveyn, resimler):
+    def __init__(self, ebeveyn, ayar, resimler):
         super().__init__(ebeveyn)
         self.setWindowTitle(f"Kolaj: {len(resimler)} fotoğraf")
+        s = _kolaj_ayari(ayar)
         self.resimler = resimler
         self.kucukler = [islem.kucult(r, 500) for r in resimler]
         self.sira = list(range(len(resimler)))
         self.ciz = QTimer(self, singleShot=True, interval=30, timeout=self._ciz)
-        self.sayfa = _secenek(((ad, ad) for ad in SAYFALAR), "Kare")
+        self.sayfa = _secenek(((ad, ad) for ad in SAYFALAR), s["sayfa"])
         self.sayfa.currentIndexChanged.connect(self.ciz.start)
-        self.bosluk = _sayi(0, 10, 1, " %")
+        self.bosluk = _sayi(0, 10, s["bosluk"], " %")
         self.bosluk.valueChanged.connect(self.ciz.start)
-        self.renk = RenkDugmesi("Boşluk rengi", "#ffffff", self.ciz.start)
+        self.renk = RenkDugmesi("Boşluk rengi", s["renk"], self.ciz.start)
         karistir = QPushButton("Yerlerini karıştır")
         karistir.clicked.connect(self._karistir)
         f = QFormLayout()
@@ -262,6 +276,9 @@ class KolajPenceresi(QDialog):
         d.addLayout(f)
         d.addWidget(self.onizleme)
         self._ciz()
+
+    def secimler(self):
+        return {"sayfa": self.sayfa.currentData(), "bosluk": self.bosluk.value(), "renk": self.renk.renk}
 
     def _karistir(self):
         random.shuffle(self.sira)
