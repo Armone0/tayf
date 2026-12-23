@@ -16,7 +16,7 @@ from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqt
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
-    QFileDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
     QPushButton, QScrollArea, QSizePolicy, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import arkaplan
@@ -34,7 +34,7 @@ from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
 from onizle import Onizleme
 from kutuphane import Kutuphane
-from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, klasorde_goster, qresim, resim_simgesi
+from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
 from pencereler import DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
@@ -405,19 +405,25 @@ class Pencere(AnaPencere):
         self.bolumler.append((b, islev))
         return d
 
-    @staticmethod
-    def _ayrac(d):
-        c = QFrame(objectName="ayrac")
-        c.setFixedHeight(1)
-        d.addWidget(c)
-        d.addSpacing(10)
-
     def _ayar_ekle(self, d, tanimlar):
         for k, ad, az, cok, adim in tanimlar:
             s = Kaydirici(ad, az, cok, adim, renkler=GOKKUSAGI if k.startswith("rb_") and k.endswith("_t") else CUBUK_RENK.get(k))
             s.degisti.connect(lambda v, k=k: self._yaz(k, v))
             self.kaydiricilar[k] = s
             d.addWidget(s)
+
+    def _gruplar(self, d, *gruplar):
+        """(başlık, kaydırıcılar) çiftleri; aralarına çizgi girer."""
+        for i, (ad, tanimlar) in enumerate(gruplar):
+            if i:
+                d.addSpacing(8)
+                ayrac(d)
+            else:
+                d.addSpacing(4)
+            d.addWidget(QLabel(ad, objectName="grup"))
+            d.addSpacing(4)
+            self._ayar_ekle(d, tanimlar)
+        d.addSpacing(6)
 
     def _panel_kur(self):
         ic = QWidget()
@@ -449,7 +455,7 @@ class Pencere(AnaPencere):
         d.addSpacing(8)
         d.addWidget(self.hazir_guc)
         d.addSpacing(8)
-        self._ayrac(d)
+        ayrac(d)
         s = QHBoxLayout()
         s.setSpacing(4)
         s.addWidget(b, 1)
@@ -513,7 +519,7 @@ class Pencere(AnaPencere):
         self.leke_boy.degisti.connect(self._leke_boy)
         d.addWidget(self.leke_boy)
         d.addSpacing(8)
-        self._ayrac(d)
+        ayrac(d)
         d.addWidget(QLabel("Fotoğrafın üstünde", objectName="grup"))
         d.addSpacing(8)
         s = QGridLayout()
@@ -534,7 +540,7 @@ class Pencere(AnaPencere):
         d = QVBoxLayout(self.leke_kutu)
         d.setContentsMargins(0, 0, 0, 8)
         d.setSpacing(0)
-        self._ayrac(d)
+        ayrac(d)
         self.leke_hepsi = QPushButton(tema.simge("sil"), "Bütün düzeltmeleri kaldır")
         self.leke_hepsi.clicked.connect(lambda: self._leke_kaldir(None))
         d.addWidget(self.leke_hepsi)
@@ -579,7 +585,7 @@ class Pencere(AnaPencere):
         d = QVBoxLayout(self.maske_kutu)
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(0)
-        self._ayrac(d)
+        ayrac(d)
         d.addWidget(QLabel("Maskelerin", objectName="grup"))
         d.addSpacing(6)
         self.maske_liste = QListWidget(objectName="maskeler")
@@ -594,7 +600,7 @@ class Pencere(AnaPencere):
         d = QVBoxLayout(self.maske_ayar)
         d.setContentsMargins(0, 14, 0, 0)
         d.setSpacing(0)  # kaydırıcıların arası öbür bölümlerdeki gibi
-        self._ayrac(d)
+        ayrac(d)
         self.maske_simge, self.maske_ad = QLabel(), QLabel(objectName="altbaslik")
         self.maske_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
         s = QHBoxLayout()
@@ -650,7 +656,7 @@ class Pencere(AnaPencere):
         for o in (self.firca_boy, self.isik_alt, self.isik_ust, self.yumusak, self.tolerans, self.sil_kutu):
             d.addWidget(o)
         d.addSpacing(10)
-        self._ayrac(d)
+        ayrac(d)
         d.addWidget(QLabel("Seçili yerin ayarı", objectName="grup"))
         d.addSpacing(4)
         self.maske_guc = Kaydirici("Maskenin gücü", 0, 100, 1, 100, arac=True)
@@ -735,23 +741,29 @@ class Pencere(AnaPencere):
         d.addWidget(sekme)
         self._ayar_ekle(d, islem.RENKLENDIRME[-1:])
         self.kaydiricilar["rb_denge"].setToolTip("Sağa: daha çok yer parlak sayılır. Sola: daha çok yer gölge sayılır")
-        self._ayar_ekle(self._bolum("Detay ve efekt", oynadi(islem.DETAY), False), islem.DETAY)
+        self._gruplar(self._bolum("Detay ve efekt", oynadi(islem.DETAY), False), ("Belirginlik", islem.DETAY[:3]),
+                      ("Keskinlik", islem.DETAY[3:6]), ("Pürüz giderme", islem.DETAY[6:9]), ("Efekt", islem.DETAY[9:]))
         self.objektif_bolum = self._bolum("Objektif düzeltme", oynadi(islem.OBJEKTIF + islem.SACAK), False)
-        self._ayar_ekle(self.objektif_bolum, islem.OBJEKTIF + islem.SACAK)
+        self._gruplar(self.objektif_bolum, ("Eğilen çizgiler", islem.OBJEKTIF[:1]),
+                      ("Kenardaki renk saçılması", islem.OBJEKTIF[1:] + islem.SACAK))
         for k, *_ in islem.SACAK:
             self.kaydiricilar[k].setToolTip("Parlak gökyüzünün önündeki dal ve çatı gibi kenarlarda kalan renkli şeridi giderir")
         d = self.lut_bolum = self._bolum("LUT (hazır renk tablosu)", lambda p: bool(p["lut"]), False)
-        self.lut_ad = QLabel(objectName="ipucu", wordWrap=True)
+        d.addSpacing(4)
+        self.lut_ad = QLabel(objectName="altbaslik")
+        self.lut_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.lut_ipucu = QLabel(objectName="ipucu", wordWrap=True)
         d.addWidget(self.lut_ad)
+        d.addWidget(self.lut_ipucu)
+        self.lut_sec_d, self.lut_kaldir = QPushButton(tema.simge("ac"), ""), QPushButton(tema.simge("sil"), "Kaldır")
         s = QHBoxLayout()
         s.setSpacing(4)
-        self.lut_kaldir = QPushButton("Kaldır")
-        for b, islev in ((QPushButton(".cube dosyası seç..."), self.lut_sec), (self.lut_kaldir, lambda: self._lut_yaz(None))):
+        for b, islev in ((self.lut_sec_d, self.lut_sec), (self.lut_kaldir, lambda: self._lut_yaz(None))):
             b.clicked.connect(lambda _, f=islev: f())
-            s.addWidget(b)
-        d.addSpacing(6)
+            s.addWidget(b, 1)
+        d.addSpacing(8)
         d.addLayout(s)
-        d.addSpacing(4)
+        d.addSpacing(8)
         self._ayar_ekle(d, islem.LUT)
         self.panel.addStretch(1)
 
@@ -1419,10 +1431,14 @@ class Pencere(AnaPencere):
 
     def _lut_goster(self):
         ad = self.p["lut"]
-        self.lut_kaldir.setEnabled(bool(ad))
-        self.kaydiricilar["lut_guc"].setEnabled(bool(ad))
-        self.lut_ad.setText("Film ve sinema renkleri için hazır tablolar. İnternetten .cube dosyası indirip buradan seç." if not ad else
-                            ad[:-14] if islem.lut_tablosu(ad) is not None else f"{ad[:-14]}: dosyası bulunamadı, fotoğraf LUT'suz gösteriliyor.")
+        for o in (self.lut_ad, self.lut_kaldir, self.kaydiricilar["lut_guc"]):
+            o.setVisible(bool(ad))
+        self.lut_sec_d.setText("Başkasını seç..." if ad else ".cube dosyası seç...")
+        self.lut_ad.setText("Seçili: " + ad[:-14] if ad else "")
+        yok = bool(ad) and islem.lut_tablosu(ad) is None
+        self.lut_ipucu.setVisible(yok or not ad)
+        self.lut_ipucu.setText("Dosyası bulunamadı, fotoğraf LUT'suz gösteriliyor." if yok else
+                               "Film ve sinema renkleri için hazır tablolar. İnternetten .cube dosyası indirip buradan seç.")
 
     def tarif_kaydet(self):
         """Şu anki ayarları (LUT'u da içinde) başkasına verilebilecek tek dosya yapar."""
