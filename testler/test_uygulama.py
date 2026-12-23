@@ -212,7 +212,7 @@ def main(cikti):
         # menüler: gruplar, tek kullanılan kısayollar, kısayolla yazı arasındaki boşluk
         menuler = {e.text().replace("&", ""): e.menu() for e in w.menuBar().actions()}
         assert [e.text() for e in menuler["Fotoğraf"].actions() if e.menu()] == [
-            "Değerlendir", "Eğikliği düzelt", "Yapay zekâyla kaliteyi artır", "Birleştir", "Döndür ve çevir"]
+            "Değerlendir", "Çekim ışığı (RAW)", "Eğikliği düzelt", "Yapay zekâyla kaliteyi artır", "Birleştir", "Döndür ve çevir"]
         assert w.e_kirmizi in menuler["Görünüm"].actions() and "Yeni maske" in [e.text() for e in menuler["Araçlar"].actions()]
         tuslar = [e.shortcut().toString() for e in w.findChildren(QAction) if not e.shortcut().isEmpty()]
         assert len(tuslar) == len(set(tuslar)) and {"B", "Shift+C", "Ctrl+E", "3", "X", "9", "O"} <= set(tuslar)
@@ -365,6 +365,34 @@ def main(cikti):
         assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once
         sec("Işık")
         assert set(acilan[-1][0]) == {"Işık", "Maskeler", "Kırpma ve döndürme"}, "son seçim hatırlanır"
+        # çekim ışığı: yalnız RAW'da açılır; yapıştırılınca matris her dosyanın kendi kamerasına göre kurulur
+        assert not w.isik_menu.isEnabled()
+        raw, matris = dosya.RAW, dosya.isik_matrisi
+        try:
+            dosya.RAW = {".jpg"}
+            dosya.isik_matrisi = lambda y, ad: [[2.0, 0, 0], [0, 1.0, 0], [0, 0, 0.5 if y == w.yol else 0.7]]
+            w._eylemleri_ayarla()
+            assert w.isik_menu.isEnabled() and w.e_isik[None].isChecked()
+            w._ayarla({**w.p, "sicaklik": 20.0})
+            w._durdu()
+            w.e_isik["gun"].trigger()
+            assert w.p["cekim_isigi"]["m"][2][2] == 0.5 and w.p["sicaklik"] == 0 and w.e_isik["gun"].isChecked()
+            w._durdu()
+            assert w.gecmis_liste.count() == 0 or w.gecmis_liste.item(0).text() == "Çekim ışığı: Gün ışığı"
+            sec("Çekim ışığı (yalnız RAW)")
+            w.yapistir()
+            assert dosya.ayar_oku(d / "foto 1.jpg")[0]["cekim_isigi"] == {"ad": "gun", "m": [[2, 0, 0], [0, 1, 0], [0, 0, 0.7]]}
+            w._toplu_geri_al()
+            assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once and w.p["cekim_isigi"]["m"][2][2] == 0.5
+            dosya.isik_matrisi = lambda y, ad: None  # renk bilgisi olmayan dosya: ayar ve menüdeki işaret değişmez
+            w.e_isik["ampul"].trigger()
+            assert w.p["cekim_isigi"]["ad"] == "gun" and w.e_isik["gun"].isChecked()
+            w.e_isik[None].trigger()
+            assert w.p["cekim_isigi"] is None
+        finally:
+            dosya.RAW, dosya.isik_matrisi = raw, matris
+        w._ayarla({**w.p})
+        assert not w.isik_menu.isEnabled()
         uygulama.KopyaPenceresi.exec_ = gercek
 
         # önceki fotoğrafın ayarı: kırpma ve maske gelmez, Ctrl+Z geri alır

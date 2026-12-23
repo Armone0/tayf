@@ -817,6 +817,51 @@ def test_raw_kucuk_resimsiz():
         rawpy.imread = gercek
 
 
+def test_cekim_isigi():
+    """Matris, RAW'ın o ışığın çarpanlarıyla açılmış hâlini verir; patlamış yer beyaz, kaynak olduğu gibi kalır."""
+    import rawpy
+    P = np.array([[1.6, -0.7, 0.1], [-0.2, 1.4, -0.2], [0.0, -0.8, 1.8]])
+    kamera, d65 = np.array([1.0, 1.0, 3.1]), np.array([2.0, 1.0, 1.7])
+
+    class Raw:
+        __enter__ = lambda s: s
+        __exit__ = lambda s, *a: None
+        camera_whitebalance, daylight_whitebalance = [*kamera, 0], [*d65, 0]
+        color_matrix = np.c_[P, np.zeros(3)]
+
+    def ac(ham, carpan):
+        d = np.clip((ham * carpan) @ P.T, 0, 1)
+        return (np.where(d < 0.018, d * 4.5, 1.099 * d ** 0.45 - 0.099) * 65535 + 0.5).astype(np.uint16)
+    gercek, rawpy.imread = rawpy.imread, lambda f: Raw()
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "a.dng"
+            yol.write_bytes(b"x")
+            M = {ad: dosya.isik_matrisi(yol, ad) for ad in I.CEKIM_ISIGI}
+            Raw.camera_whitebalance = [0, 0, 0, 0]
+            assert dosya.isik_matrisi(yol, "gun") is None
+    finally:
+        rawpy.imread = gercek
+    carpan = {ad: np.diag(np.linalg.inv(P) @ np.array(m) @ P) * kamera for ad, m in M.items()}
+    assert np.allclose(carpan["bulut"], d65, rtol=0.03)  # 6500 K, LibRaw'ın D65'iyle aynı ışık
+    kb = {ad: c[0] / c[2] for ad, c in carpan.items()}
+    assert kb["ampul"] < kb["gun"] < kb["bulut"]  # soğuk ışık fotoğrafı ısıtır
+    ham = np.random.default_rng(3).uniform(0.09, 0.11, (300, 40, 3)) / [1.4, 1, 2.2]
+    im = ac(ham, kamera)
+    for ad, m in M.items():
+        p = {**I.varsayilan(), "cekim_isigi": {"ad": ad, "m": m}}
+        assert I.temizle(p) == p
+        once = im.copy()
+        a, b = I.objektif(im, p).astype(int), ac(ham, carpan[ad]).astype(int)
+        icte = (im.min(2) > 0) & (b.min(2) > 0)
+        assert icte.mean() > 0.5 and np.abs(a - b)[icte].max() < 120, (ad, icte.mean(), np.abs(a - b)[icte].max())
+        assert (im == once).all() and (I.objektif(np.full_like(im, 65535), p) == 65535).all()
+        assert I.objektif(im, {**p, "bozulma": 20.0}).shape == im.shape
+        assert I.fark_adi(I.varsayilan(), p) == f"Çekim ışığı: {I.CEKIM_ISIGI[ad][0]}"
+    for bozuk in ("gun", {"ad": "yok", "m": M["gun"]}, {"ad": "gun", "m": [[1, 2]]}, {"ad": ["gun"], "m": M["gun"]}, {"ad": "gun"}):
+        assert I.temizle({"cekim_isigi": bozuk})["cekim_isigi"] is None
+
+
 def hiz():
     p = ayarli(**HEPSI)
     p["maskeler"] = [I.yeni_maske("dairesel")]

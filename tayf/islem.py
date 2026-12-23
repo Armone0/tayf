@@ -73,13 +73,15 @@ TAM_KARE = [0.0, 0.0, 1.0, 1.0]
 ISARET = {"yildiz": (0, 5), "bayrak": (-1, 1), "renk_etiketi": (0, 5)}  # bayrak: -1 reddedildi, 1 seçildi; renk: ETIKET_RENK sırası
 ETIKET_RENK = [("Kırmızı", "#e5484d"), ("Sarı", "#e8c13a"), ("Yeşil", "#46a758"), ("Mavi", "#3e82f7"), ("Mor", "#9a5cd0")]
 KUNYE = (*ISARET, "etiket", "baslik", "not", "kopyalar", "kopya")  # görüntüyü değiştirmez
+CEKIM_ISIGI = {"gun": ("Gün ışığı", 5500), "bulut": ("Bulutlu", 6500), "ampul": ("Ampul", 2850)}  # adı, Kelvin; yalnız RAW
 KOPYA_COK = 12  # bir fotoğrafın en çok kopyası, aslı dahil
-YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
+YEREL = ("kirp", "maskeler", "lekeler", "cekim_isigi", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
 KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
     ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in HSL.values() for k in t]),
     ("Renklendirme", [k[0] for k in RENKLENDIRME]), ("Detay ve efekt", [k[0] for k in DETAY]),
     ("Objektif düzeltme", [k[0] for k in OBJEKTIF + SACAK]), ("LUT", ["lut", "lut_guc"]),
-    ("Kırpma ve döndürme", ["kirp"]), ("Maskeler", ["maskeler"]), ("Leke düzeltmeleri", ["lekeler"])]
+    ("Kırpma ve döndürme", ["kirp"]), ("Maskeler", ["maskeler"]), ("Leke düzeltmeleri", ["lekeler"]),
+    ("Çekim ışığı (yalnız RAW)", ["cekim_isigi"])]
 TUVAL = 1600  # yarıçaplar bu uzun kenara göre tanımlı; fırça maskesi de bu boyda çizilir
 
 HAZIR = {
@@ -104,6 +106,7 @@ def varsayilan():
     p.update(dict.fromkeys(ISARET, 0))
     p["etiket"], p["baslik"], p["not"] = [], "", ""
     p["lut"] = None  # LUT_KLASOR'deki dosyanın adı
+    p["cekim_isigi"] = None  # {"ad": CEKIM_ISIGI anahtarı, "m": 3x3}: matris o dosyanın kamerasına göredir (dosya.isik_matrisi)
     p["kopyalar"], p["kopya"] = [], 0  # [{"ad", "ayar"}], açık olanın sırası; açık olanın güncel ayarı p'nin kendisidir
     return p
 
@@ -158,6 +161,8 @@ def fark_adi(a, b):
         return adlar.get(degisen[0], "Künye") if degisen else ""
     if len(gruplar) > 1:
         return "Birkaç ayar: " + ", ".join(gruplar[:2]) + ("..." if len(gruplar) > 2 else "")
+    if "cekim_isigi" in degisen and set(degisen) <= {"cekim_isigi", "sicaklik", "ton"}:
+        return f"Çekim ışığı: {CEKIM_ISIGI[b['cekim_isigi']['ad']][0] if b['cekim_isigi'] else 'çekildiği gibi'}"
     if len(degisen) == 1:
         k = degisen[0]
         if k in ("maskeler", "lekeler"):
@@ -239,6 +244,11 @@ def temizle(d):
     lut = d.get("lut")
     if isinstance(lut, str) and lut.endswith(".cube") and not set(lut) & set('/\\:'):
         p["lut"] = lut
+    isik = d.get("cekim_isigi")
+    if isinstance(isik, dict) and isinstance(isik.get("ad"), str) and isik["ad"] in CEKIM_ISIGI:
+        m = isik.get("m")
+        if isinstance(m, list) and len(m) == 3 and all(isinstance(s, list) and len(s) == 3 for s in m):
+            p["cekim_isigi"] = {"ad": isik["ad"], "m": [[_sayi(v, -50, 50) for v in s] for s in m]}
     egri = d.get("egri")
     for k in p["egri"]:
         n = egri.get(k) if isinstance(egri, dict) else None
@@ -481,10 +491,33 @@ def _leke_uygula(a, noktalar, r, k):
 _objektif_onbellek = []  # [(kaynağa zayıf başvuru, ayar, düzeltilmiş görüntü)]
 
 
+def _ham_egri(ters):
+    """LibRaw'ın RAW açarken kullandığı ton eğrisi (BT.709); tersinin girişi kareköktür: koyularda basamak kalmasın."""
+    x = np.linspace(0, 1, 65536)
+    if ters:
+        return np.where(x < 0.081, x / 4.5, ((x + 0.099) / 1.099) ** (1 / 0.45)).astype(np.float32)
+    x = x * x
+    return np.where(x < 0.018, x * 4.5, 1.099 * x ** 0.45 - 0.099).astype(np.float32)
+
+
+_HAM_AC, _HAM_KAPA = _ham_egri(True), _ham_egri(False)
+
+
+def _isik_cevir(a, m):
+    """RAW'ı kameranın seçtiği ışıkla değil başka bir ışıkla açılmış gibi yapar."""
+    cok = np.iinfo(a.dtype).max
+    c = _HAM_AC[a.astype(np.uint16) * (65535 // cok)]
+    beyaz = np.clip((c.min(2, keepdims=True) - 0.8) / 0.2, 0, 1)  # patlamış yer boyanmasın, beyaz kalsın
+    d = np.clip(cv2.transform(c, m), 0, 1)
+    return _HAM_KAPA[(np.sqrt(d + (1 - d) * beyaz) * 65535 + 0.5).astype(np.uint16)] * cok + 0.5
+
+
 def objektif(kaynak, p):
-    """Objektifin eğdiği çizgileri ve kenarlardaki renk saçılmasını düzeltir; diğer bütün işler bunun üstünde yapılır."""
+    """Çekim ışığını uygular, objektifin eğdiği çizgileri ve kenarlardaki renk saçılmasını düzeltir; diğer bütün işler bunun üstünde yapılır."""
     global _objektif_onbellek
-    k, r, b = anahtar = tuple(p[a[0]] / 100 for a in OBJEKTIF)
+    k, r, b = ayar = tuple(p[a[0]] / 100 for a in OBJEKTIF)
+    isik = p["cekim_isigi"] and tuple(map(tuple, p["cekim_isigi"]["m"]))
+    anahtar = (*ayar, isik)
     if not any(anahtar):
         return kaynak
     canli = [x for x in _objektif_onbellek if x[0]() is not None]
@@ -503,10 +536,12 @@ def objektif(kaynak, p):
         def al(im, s):
             return cv2.remap(im, x * z * s + (w / 2 - 0.5), y * z * s + (h / 2 - 0.5), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         s = a[y0:y0 + 256]
-        s[:] = al(kaynak, 1)
+        s[:] = al(kaynak, 1) if any(ayar) else kaynak[y0:y0 + 256]
         for i, v in ((0, r), (2, b)):
             if v:
                 s[..., i] = al(kanallar[i], 1 + 0.004 * v)
+        if isik:
+            s[:] = _isik_cevir(s, np.float32(isik))
     kanallar = {i: kaynak[..., i].copy() for i, v in ((0, r), (2, b)) if v}
     list(_havuz.map(serit, range(0, h, 256)))
     _objektif_onbellek = [x for x in canli if x[0]() is not kaynak] + [(weakref.ref(kaynak), anahtar, a)]
