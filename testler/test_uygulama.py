@@ -263,6 +263,53 @@ def main(cikti):
         assert w.p["pozlama"] == 1, "aynı fotoğraf yeniden yüklenirken değişiklik kaybolmamalı"
         w._toplu_geri_al()
         assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once and not w.toplu_geri
+
+        # seçerek kopyala: yalnız işaretli kutular, istenince kırpma ve maske de gider; topluca geri alınır
+        w._ayarla({**w.p, "kontrast": 33.0, "golge": 12.0, "vinyet": -20.0, "maskeler": [islem.yeni_maske("dairesel")]})
+        w.p["kirp"]["kutu"] = [0.1, 0.1, 0.9, 0.9]
+        gercek, acilan = uygulama.KopyaPenceresi.exec_, []
+
+        def sec(*adlar, tamam=True):
+            def exec_(pen):
+                acilan.append((pen.secilen(), pen.degisen))
+                pen.isaretle([])
+                assert not pen.tamam.isEnabled()
+                pen.isaretle(adlar)
+                if cikti:
+                    pen.grab().save(str(cikti / "7_kopya.png"))
+                return uygulama.QDialog.Accepted if tamam else uygulama.QDialog.Rejected
+            uygulama.KopyaPenceresi.exec_ = exec_
+            w.secerek_kopyala()
+        w.pano = None
+        sec("Işık", tamam=False)
+        assert w.pano is None and "Işık" in acilan[0][0] and "Maskeler" not in acilan[0][0] and {"Işık", "Maskeler"} <= set(acilan[0][1])
+        sec("Işık", "Maskeler", "Kırpma ve döndürme")
+        sorular = []
+        QMessageBox.question = lambda *x: sorular.append(x[2]) or QMessageBox.Yes
+        w.yapistir()
+        q = dosya.ayar_oku(d / "foto 1.jpg")[0]
+        assert (q["kontrast"], q["vinyet"], q["kirp"]["kutu"], len(q["maskeler"])) == (33, once["vinyet"], [0.1, 0.1, 0.9, 0.9], 1)
+        assert "maskeler" in sorular[0] and "dokunulmaz" not in sorular[0]
+        w._toplu_geri_al()
+        assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once
+        sec("Işık")
+        assert set(acilan[-1][0]) == {"Işık", "Maskeler", "Kırpma ve döndürme"}, "son seçim hatırlanır"
+        uygulama.KopyaPenceresi.exec_ = gercek
+
+        # önceki fotoğrafın ayarı: kırpma ve maske gelmez, Ctrl+Z geri alır
+        w.serit.setCurrentRow(2)
+        bekle(lambda: w.yol.name == "foto 1.jpg")
+        w.e_onceki.trigger()
+        assert w.p["vinyet"] == -20 and not w.p["maskeler"] and w.p["kirp"] == once["kirp"]
+        w._gecmise_git(-1)
+        assert w.p == once
+        w._durdu()
+        w.serit.setCurrentRow(1)
+        bekle(lambda: w.yol.name == "foto 0.jpg")
+        w._ayarla({**w.p, "maskeler": [], "vinyet": 0.0, "kirp": islem.varsayilan()["kirp"]})
+        w._durdu()
+        w.serit.selectAll()
+        w.serit.item(0).setSelected(False)
         cik = d / "çıktı"
         cik.mkdir()
         (cik / "foto 1_duzenli.jpg").write_bytes(b"eski")

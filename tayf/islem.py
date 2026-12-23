@@ -71,6 +71,11 @@ DUZ_EGRI = [[0.0, 0.0], [1.0, 1.0]]
 TAM_KARE = [0.0, 0.0, 1.0, 1.0]
 KUNYE = ("yildiz", "etiket", "baslik", "not")  # görüntüyü değiştirmez
 YEREL = ("kirp", "maskeler", "lekeler", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
+KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
+    ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in HSL.values() for k in t]),
+    ("Renklendirme", [k[0] for k in RENKLENDIRME]), ("Detay ve efekt", [k[0] for k in DETAY]),
+    ("Objektif düzeltme", [k[0] for k in OBJEKTIF]), ("LUT", ["lut", "lut_guc"]),
+    ("Kırpma ve döndürme", ["kirp"]), ("Maskeler", ["maskeler"]), ("Leke düzeltmeleri", ["lekeler"])]
 TUVAL = 1600  # yarıçaplar bu uzun kenara göre tanımlı; fırça maskesi de bu boyda çizilir
 
 HAZIR = {
