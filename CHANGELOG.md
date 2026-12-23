@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.4] - 2026-12-24
+
+Ayzıt'ta kopyalar, geçmiş ve iki fotoğrafı karşılaştırma; bayraklar, renk etiketleri ve toparlanmış menüler.
 
 ### Eklendi
 
@@ -253,6 +255,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.4]: https://github.com/Armone0/tayf/releases/tag/v2.4
 [2.2]: https://github.com/Armone0/tayf/releases/tag/v2.2
 [2.1]: https://github.com/Armone0/tayf/releases/tag/v2.1
 [2.0]: https://github.com/Armone0/tayf/releases/tag/v2.0
