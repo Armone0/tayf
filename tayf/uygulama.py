@@ -256,6 +256,7 @@ class Pencere(AnaPencere):
         for tur, tus in (("firca", "B"), ("dogrusal", "G"), ("dairesel", "D"), ("renk", "C"), ("parlaklik", "Shift+C")):
             E(y, MASKE_AD[tur], lambda tur=tur: self.maske_ekle(tur), tus).setIcon(tema.simge(MASKE_SIMGE[tur]))
         y.addSeparator()
+        self._kisi_ekle(y.addMenu(tema.simge("kisi"), "Kişiyi seç"))
         for ad, sim, islev in (("Gökyüzünü seç", "gokyuzu", lambda: self.maske_bul("Gökyüzü")), ("Konuyu seç", "konu", lambda: self.maske_bul("Konu")),
                                ("Nesneye tıklayarak seç", "tikla", self.nesne_sec)):
             E(y, ad, islev).setIcon(tema.simge(sim))
@@ -571,6 +572,7 @@ class Pencere(AnaPencere):
         for baslik, dugmeler in (
                 ("Yapay zekâ seçsin", (
                     ("Konu", "konu", "Konu", "öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
+                    ("Kişi", "kisi", "Kişi", "fotoğraftaki kişiyi ya da yalnız yüzünü, saçını, tenini, kıyafetini bulur", self._kisi_menusu),
                     ("Gökyüzü", "gokyuzu", "Gökyüzü", "gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
                     ("Nesneye tıkla", "tikla", "Nesne", "fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec))),
                 ("Kendin çiz", tuple(
@@ -591,12 +593,11 @@ class Pencere(AnaPencere):
                 b.setIconSize(QSize(18, 18))
                 b.setFixedSize(38, 38)
                 b.clicked.connect(lambda _, f=islev: f())
-                i += (5 - len(dugmeler)) // 2  # üç düğme alttaki beşin ortasındakilerin üstüne gelir
                 s.addWidget(b, 0, 2 * i, Qt.AlignCenter)
                 s.addWidget(QLabel(ad, objectName="ipucu"), 1, 2 * i, Qt.AlignCenter)
-            for i in range(5):
+            for i in range(len(dugmeler)):
                 s.setColumnMinimumWidth(2 * i, 50)
-            for i in range(4):
+            for i in range(len(dugmeler) - 1):
                 s.setColumnStretch(2 * i + 1, 1)
             d.addLayout(s)
             d.addSpacing(14)
@@ -642,6 +643,7 @@ class Pencere(AnaPencere):
             for tur in ("firca", "dogrusal", "dairesel", "renk", "parlaklik"):
                 y.addAction(tema.simge(MASKE_SIMGE[tur]), MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
             y.addSeparator()
+            self._kisi_ekle(y.addMenu(tema.simge("kisi"), "Kişi"), birles)
             for bul, sim in (("Konu", "konu"), ("Gökyüzü", "gokyuzu")):
                 y.addAction(tema.simge(sim), bul, lambda bul=bul, birles=birles: self.maske_bul(bul, birles))
             y.addAction(tema.simge("tikla"), "Nesneye tıkla", lambda birles=birles: self.nesne_sec(birles))
@@ -1935,7 +1937,7 @@ class Pencere(AnaPencere):
     def _maske_simgesi(m):
         if m["tur"] != "resim":
             return MASKE_SIMGE[m["tur"]]
-        return "tikla" if "noktalar" in m else {"Konu": "konu", "Gökyüzü": "gokyuzu"}.get(m.get("ad", "").split(" ")[0], "otomatik")
+        return "tikla" if "noktalar" in m else {"Konu": "konu", "Gökyüzü": "gokyuzu", **{ad.split(" ")[0]: "kisi" for ad in arkaplan.KISI_YERI}}.get(m.get("ad", "").split(" ")[0], "otomatik")
 
     def _maske_goster(self):
         m = self._maske()
@@ -1993,12 +1995,24 @@ class Pencere(AnaPencere):
         elif tur == "parlaklik":
             self.statusBar().showMessage("Parlak yerler seçildi. Fotoğrafta bir yere tıkla ya da En koyu ve En açık ile aralığı değiştir.", 15000)
 
+    def _kisi_ekle(self, menu, birles=""):
+        for yer in arkaplan.KISI_YERI:
+            menu.addAction(yer, lambda yer=yer: self.maske_bul(yer, birles))
+
+    def _kisi_menusu(self):
+        m = QMenu(self)
+        m.setAttribute(Qt.WA_DeleteOnClose)
+        self._kisi_ekle(m)
+        b = self.maske_dugme["Kişi"]
+        m.popup(b.mapToGlobal(b.rect().bottomLeft()))
+
     def maske_bul(self, ad, birles=""):
-        """Gökyüzünü ya da konuyu bulup maske yapar."""
+        """Gökyüzünü, konuyu ya da kişinin bir yerini bulup maske yapar."""
         self.statusBar().showMessage(f"{ad} aranıyor...")
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            m = (islem.gokyuzu_bul if ad == "Gökyüzü" else arkaplan.konu_maskesi)(self._maske_girdi())
+            im = self._maske_girdi()
+            m = arkaplan.kisi_maskesi(im, ad) if ad in arkaplan.KISI_YERI else (islem.gokyuzu_bul if ad == "Gökyüzü" else arkaplan.konu_maskesi)(im)
         except Exception as e:  # model dosyası eksik ya da bellek yetmedi
             QMessageBox.warning(self, "Maske yapılamadı", str(e))
             return
@@ -2794,6 +2808,7 @@ def kontrol():
     import canli
     import yapay
     assert len(yapay.ARACLAR) == 18 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert arkaplan.kisi_maskesi(im, "Yüz") is None
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

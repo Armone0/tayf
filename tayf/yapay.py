@@ -265,6 +265,7 @@ def _bolge_maskesi(m, im, p):
     return islem.resim_maskesi("", cv2.GaussianBlur(s, (0, 0), 0.7 + 40 * m.get("yumusak", 0.05)))
 
 
+KISI = {"kisi": "Bütün kişi", "yuz": "Yüz", "sac": "Saç", "ten": "Vücut teni", "kiyafet": "Kıyafet"}  # maske yeri: arkaplan.KISI_YERI adı
 GEREKEN = {"elips": ("kutu",), "gecis": ("bas", "son"), "cokgen": ("noktalar",)}
 
 
@@ -291,12 +292,12 @@ def _maskele(p, eski, im, maskeler, sil):
         if yer in GEREKEN:
             y = _bolge_maskesi(m, im, eski)
         else:
-            ne = "gokyuzu" if yer == "gokyuzu" else "konu"
+            ne = yer if yer in ("gokyuzu", *KISI) else "konu"
             if ne not in bulunan:
                 k = islem.lekesiz(islem.objektif(islem.kucult(im, islem.TUVAL), p), p["lekeler"])
-                bulunan[ne] = islem.gokyuzu_bul(k) if ne == "gokyuzu" else arkaplan.konu_maskesi(sekizlik(k))
+                bulunan[ne] = islem.gokyuzu_bul(k) if ne == "gokyuzu" else arkaplan.kisi_maskesi(sekizlik(k), KISI[ne]) if ne in KISI else arkaplan.konu_maskesi(sekizlik(k))
             if bulunan[ne] is None:
-                raise Hata(f"Bu fotoğrafta {'gökyüzü' if ne == 'gokyuzu' else 'belirgin bir konu'} bulunamadı. Yerini kendin ver: elips, gecis ya da cokgen.")
+                raise Hata(f"Bu fotoğrafta {'gökyüzü' if ne == 'gokyuzu' else KISI[ne].lower() if ne in KISI else 'belirgin bir konu'} bulunamadı. Yerini kendin ver: elips, gecis ya da cokgen.")
             y = islem.resim_maskesi("", bulunan[ne])
         y["ayar"].update(m["ayar"])
         y.update(ad=BENDEN + ad, ters=(yer == "arka_plan") != m.get("ters", False))
@@ -915,8 +916,8 @@ KIRP = nesne(sifirla=dogru("Önce var olan kırpmayı ve döndürmeyi kaldır"),
 NOKTA = {"type": "array", "items": sayi(0, 1), "minItems": 2, "maxItems": 2, "description": "[x, y] oranı"}
 MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgeye ayar. Konumlar fotoğrafın son gördüğün karesine göre 0 ile 1 arası oran; önce izgara ile bak.",
             "items": nesne(("ayar",), ad=metin("Maskenin adı, boşsa yer. Var olan adla yeni yer verirsen o maske yenilenir; yer vermezsen yalnız ayarı değişir", maxLength=30),
-                           yer=metin("konu, arka_plan ve gokyuzu kendisi bulunur. elips: kutu içindeki yuvarlak, ışık ve yüz için. gecis: bas noktasında tam, son noktasında biten, "
-                                     "zemin ve ufuk için. cokgen: noktaların içi, bayrak ve bina için", enum=["konu", "arka_plan", "gokyuzu", *GEREKEN]),
+                           yer=metin("konu, arka_plan, gokyuzu ve kişinin yerleri (kisi: bütünü, yuz, sac, ten: yüz dışı, kiyafet) kendisi bulunur. elips: kutu içindeki yuvarlak, ışık ve yüz için. gecis: bas noktasında tam, son noktasında biten, "
+                                     "zemin ve ufuk için. cokgen: noktaların içi, bayrak ve bina için", enum=["konu", "arka_plan", "gokyuzu", *KISI, *GEREKEN]),
                            kutu=KUTU4, bas=NOKTA, son=NOKTA, noktalar={"type": "array", "items": NOKTA, "minItems": 3, "maxItems": 60},
                            yumusak=sayi(0, 1, "Kenar yumuşaklığı; elips ve cokgen için"), ters=dogru("Bölgenin dışına uygula"), ayar=ayarlar(islem.MASKE_AYAR))}
 HAZIR = metin("Hazır görünüm: ayarları sıfırlayıp bununla başlar, ayar içindekiler üstüne gelir", enum=list(islem.HAZIR))

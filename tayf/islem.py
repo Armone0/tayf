@@ -715,7 +715,7 @@ def gokyuzu_bul(im):
     if (m == cv2.GC_FGD).any() and (m != cv2.GC_FGD).any():
         cv2.grabCut(cv2.cvtColor(im, cv2.COLOR_RGB2BGR), m, None, np.zeros((1, 65)), np.zeros((1, 65)), 3, cv2.GC_INIT_WITH_MASK)
     s = np.isin(m, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8) * 255
-    return _kenara_uydur(cv2.GaussianBlur(s, (0, 0), 1), gri)
+    return kenara_uydur(cv2.GaussianBlur(s, (0, 0), 1), gri)
 
 
 def _gece_gogu(im):
@@ -732,9 +732,9 @@ def _gece_gogu(im):
     return aday if 0.03 < aday.mean() < 0.95 and np.median(im.max(2)[aday]) < 90 else None
 
 
-def _kenara_uydur(m, gri):
+def kenara_uydur(m, gri, pencere=61):
     """Maskenin kenarını fotoğrafın kenarına oturtur: çatıda keskin kalır, ışık halesinde yavaşça azalır (guided filter)."""
-    m, g, k = m.astype(np.float32) / 255, np.sqrt(gri / 255), (61, 61)
+    m, g, k = m.astype(np.float32) / 255, np.sqrt(gri / 255), (pencere, pencere)
     om, og = cv2.blur(m, k), cv2.blur(g, k)
     a = (cv2.blur(m * g, k) - om * og) / (cv2.blur(g * g, k) - og * og + 1e-4)
     s = cv2.blur(a, k) * g + cv2.blur(om - a * og, k)

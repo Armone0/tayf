@@ -12,6 +12,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import arkaplan
 import islem
 import uygulama
 import zeka
@@ -75,6 +76,52 @@ def ortusme(m, renk):
     a = nesneler()
     g, b = (np.abs(a.astype(int) - renk).sum(2) < 60), cv2.resize(m, (600, 900)) > 127
     return (g & b).sum() / (g | b).sum()
+
+
+def test_kisi():
+    """Bulunan yer fotoğrafta doğru yere, doğru sınıfla oturur; büyük karede küçük kalan kişiye yakından bakılır.
+
+    Gerçek insan fotoğrafı depoya konmasın diye sınıfı renkten okuyan sahte model kullanılır; asıl modelin yalnız yüklendiği sınanır.
+    """
+    import onnxruntime
+    assert arkaplan.kisi_maskesi(np.full((300, 400, 3), 90, np.uint8), "Yüz") is None
+    renk = np.uint8([(120, 160, 190), (60, 35, 20), (205, 120, 90), (240, 190, 170), (40, 60, 140), (230, 220, 40)])  # sınıf sırasıyla
+    kareler = []
+
+    class Sahte:
+        def __init__(self, *a, **k):
+            pass
+
+        def get_inputs(self):
+            return [type("G", (), {"name": "x"})]
+
+        def run(self, _, girdi):
+            x = girdi["x"]
+            assert x.shape == (1, 256, 256, 3) and x.dtype == np.float32 and 0 <= x.min() and x.max() <= 1
+            kareler.append((x[0].argmax(2) != 2).mean())
+            return [-40 * np.abs(x[..., None, :] - np.float32(renk) / 255).sum(-1)]
+    kisi = np.full((600, 500, 3), renk[0], np.uint8)
+    yerler = {"Saç": (1, 60, 180), "Yüz": (3, 180, 300), "Vücut teni": (2, 300, 360), "Kıyafet": (4, 360, 560)}
+    for sinif, y0, y1 in yerler.values():
+        kisi[y0:y1, 100:400] = renk[sinif]
+    kisi[450:500, 200:300] = renk[5]  # takı: yalnız bütün kişide
+    genis = np.full((1200, 2000, 3), renk[0], np.uint8)
+    genis[600:, 700:1200] = kisi
+    asil, onnxruntime.InferenceSession = onnxruntime.InferenceSession, Sahte
+    try:
+        for im, x0, y0 in ((kisi, 0, 0), (genis, 700, 600)):
+            kareler.clear()
+            m = {yer: arkaplan.kisi_maskesi(im, yer) for yer in arkaplan.KISI_YERI}
+            assert all(a.shape == im.shape[:2] and a.dtype == np.uint8 for a in m.values())
+            for yer, (_, ust, alt) in yerler.items():
+                orta = y0 + (ust + alt) // 2, x0 + 150
+                assert m[yer][orta] > 240 and m["Bütün kişi"][orta] > 240, (yer, im.shape)
+                assert all(m[b][orta] < 15 for b in yerler if b != yer) and m[yer][y0 + 20, x0 + 20] < 15, (yer, im.shape)
+            assert m["Kıyafet"][y0 + 475, x0 + 250] < 60 < 240 < m["Bütün kişi"][y0 + 475, x0 + 250]
+        assert len(kareler) == 10 and kareler[1] > 3 * kareler[0], "küçük kişiye ikinci kez yakından bakılır"
+        assert arkaplan.kisi_maskesi(np.where(genis == renk[3], renk[0], genis).astype(np.uint8), "Yüz") is None, "aranan yer yoksa None"
+    finally:
+        onnxruntime.InferenceSession = asil
 
 
 def test_tikla(d):
@@ -196,6 +243,8 @@ if __name__ == "__main__":
         if all(f.exists() for f in zeka.TIKLA):
             test_tikla(Path(d))
             print("tamam tikla")
+        test_kisi()
+        print("tamam kisi")
         test_buyut()
         print("tamam buyut")
         test_pencere(Path(d))

@@ -894,6 +894,23 @@ def main(cikti):
         QTest.mouseClick(t, Qt.LeftButton, pos=t.rect().center())
         w.maske_sil()
 
+        # kişi: düğme yerleri listeler, seçilen yer kendi adıyla maske olur
+        bulan, bilgi, istenen = uygulama.arkaplan.kisi_maskesi, QMessageBox.information, []
+        uygulama.arkaplan.kisi_maskesi = lambda im, yer: istenen.append(yer) or (None if yer == "Saç" else np.full(im.shape[:2], 200, np.uint8))
+        QMessageBox.information = lambda *x: istenen.append(x[2])
+        w.maske_dugme["Kişi"].click()
+        menu = QApplication.activePopupWidget()
+        assert [e.text() for e in menu.actions()] == list(uygulama.arkaplan.KISI_YERI)
+        menu.actions()[1].trigger()
+        menu.close()
+        assert istenen == ["Yüz"] and w.p["maskeler"][-1]["ad"] == "Yüz" and w._maske_simgesi(w.p["maskeler"][-1]) == "kisi"
+        w.maske_bul("Kıyafet", "cikar")
+        assert w.p["maskeler"][-1]["birles"] == "cikar"
+        n = len(w.p["maskeler"])
+        w.maske_bul("Saç")
+        assert "saç bulunamadı" in istenen[-1] and len(w.p["maskeler"]) == n
+        uygulama.arkaplan.kisi_maskesi, QMessageBox.information = bulan, bilgi
+
         # açılamayan dosya uygulamayı kapatmaz
         uyarilar = []
         QMessageBox.warning = lambda *x: uyarilar.append(x[2])
