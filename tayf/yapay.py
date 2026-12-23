@@ -24,6 +24,7 @@ from PyQt5.QtGui import QColor, QFontDatabase, QGuiApplication, QPainterPath, QT
 from PyQt5.QtNetwork import QLocalSocket
 
 import arkaplan
+import bilgi
 import dosya
 import efekt
 import ikon
@@ -48,6 +49,7 @@ Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge ko
 pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
 Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan.
 Her bölümün çalışma rehberi o bölüme ilk baktığında yanıta eklenir; işi ona göre yap. Rehber artık önünde değilse rehber aracıyla yeniden oku.
+Fotoğraf düzenlemeden önce rehber aracının konu alanıyla o tür fotoğrafın bilgisini de oku (portre, manzara, yemek, eski_foto gibi).
 Orijinal dosyalar değişmez; ad doluysa sonuç "ad (2)" olarak kaydedilir, gerçek yol yanıtta yazar."""
 
 
@@ -827,7 +829,11 @@ def arac_bolumu(ad):
     return "sayfa" if ad.startswith("belge_") else "fotograf" if ad.startswith("foto_") else None
 
 
-def rehber_oku(bolum):
+def rehber_oku(bolum, konu=None):
+    if konu:
+        if bolum != "fotograf":
+            raise Hata("konu yalnız fotograf bölümünde var.")
+        return yanit(rehber.rehber(bolum, konu))
     VERILEN.add(bolum)
     return yanit(rehber.rehber(bolum))
 
@@ -920,7 +926,9 @@ BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa"])
 
 # ad: (işlev, yalnız okur mu, açıklama, girdi)
 ARACLAR = {
-    "rehber": (rehber_oku, True, "Bölümün çalışma rehberi: hangi sırayla bakılır, iyi başlangıç değerleri, bitirmeden önce neler denetlenir. Bölüme ilk bakışta kendiliğinden gelir; yalnız artık önünde değilse çağır.", nesne(("bolum",), bolum=BOLUM)),
+    "rehber": (rehber_oku, True, "Bölümün çalışma rehberi: hangi sırayla bakılır, iyi başlangıç değerleri, bitirmeden önce neler denetlenir. Bölüme ilk bakışta kendiliğinden gelir; yalnız artık önünde değilse çağır. "
+               "konu verirsen o tür fotoğrafın nasıl düzenleneceğini kaynaklarıyla anlatır: fotoğrafı düzenlemeden önce uyan konuyu oku.",
+               nesne(("bolum",), bolum=BOLUM, konu=metin(f"Yalnız fotograf bölümünde. {bilgi.LISTE}", enum=list(bilgi.KONULAR)))),
     "klasor_listele": (klasor_listele, True, "İzinli klasörlerdeki fotoğrafları, belgeleri (.tsf) ve alt klasörleri listeler.", nesne(klasor=metin("Boşsa izinli klasörler"))),
     "foto_bak": (foto_bak, True, "Fotoğrafı gösterir. bolge ile bir yerine yakınlaş, izgara ile konum oranlarını üstüne yazdır.",
                  nesne(("yol",), yol=FOTO, bolge=KUTU4, izgara=dogru("Oranlı ızgara çiz"))),
