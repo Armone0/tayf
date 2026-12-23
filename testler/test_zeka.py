@@ -7,15 +7,16 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QTimer, Qt
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtWidgets import QApplication, QLabel, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import arkaplan
 import islem
 import uygulama
 import zeka
+from pencereler import BuyutPenceresi
 from test_uygulama import bekle
 
 
@@ -216,7 +217,18 @@ def test_pencere(d):
     w.konum_ac(f)
     bekle(lambda: w.foto and w.yol == f)
     w.p["kirp"]["kutu"] = [0.0, 0.0, 0.5, 0.5]
-    w.buyut(2)
+    b = BuyutPenceresi(w, (5000, 3000))
+    assert b.kat() == 1 and not b.temizle.isEnabled() and b.secenek[2].isEnabled() and not b.secenek[4].isEnabled()
+
+    def sec():
+        p = a.activeModalWidget()
+        assert "800 x 600" in [e.text() for e in p.findChildren(QLabel)]  # kırpılmış hâlin iki katı
+        p.secenek[2].setChecked(True)
+        assert p.temizle.isEnabled()
+        p.accept()
+    a = QApplication.instance()
+    QTimer.singleShot(200, sec)
+    w.e_buyut.trigger()
     bekle(lambda: w.yol == d / "a_2x.jpg", 60)
     with Image.open(d / "a_2x.jpg") as im:
         assert im.size == (800, 600), im.size  # kırpılmış 400 x 300'ün iki katı
