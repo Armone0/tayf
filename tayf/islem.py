@@ -596,6 +596,40 @@ def beyaz_ayari(im, nokta):
     return tuple(float(round(min(max(v, -1), 1) * 100)) for v in (s, t))
 
 
+def otomatik_beyaz(im, kirp):
+    """Işığın rengini fotoğrafın bütününden kestirip gideren (sıcaklık, ton); renk yoksa ya da ışık okunmuyorsa None.
+
+    im: objektif düzeltmesi yapılmış kaynak. Yalnız ona bakar: art arda basınca aynı sonucu verir.
+    """
+    c = isle(kucult(im, 500), {**varsayilan(), "kirp": kirp})
+    if (np.ptp(c, 2) < 0.01).mean() > 0.95:  # siyah beyaz: giderilecek renk yok
+        return None
+    dolu = (c.max(2) < 0.98) & (c.min(2) > 0.03)  # patlamış ve kararmış yer ışığın rengini göstermez
+    if dolu.mean() < 0.05:
+        return None
+    # Kenarlar: tek renk büyük bir yüzey (çim, gök) ışığın rengi sanılmasın.
+    y = cv2.GaussianBlur(c, (0, 0), 1)
+    kenar = np.sqrt(sum(cv2.Sobel(y, cv2.CV_32F, *yon) ** 2 for yon in ((1, 0), (0, 1))))
+    ic = cv2.erode(dolu.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    piksel = np.log2(c[dolu])
+    kestirim = [np.log2((c[dolu] ** 6).mean(0)) / 6]
+    if ic.any() and kenar[ic].max() > 0.01:
+        kestirim.append(np.log2((kenar[ic] ** 6).mean(0)) / 6)
+    isik = np.mean([k - k.mean() for k in kestirim], 0)
+    for _ in range(8):  # bulunan ışıkta griye yakın duran yerlerle inceltilir
+        fark = piksel - isik
+        fark = fark - fark.mean(1, keepdims=True)
+        agir = np.exp(-(fark ** 2).sum(1) / 0.02)
+        if agir.mean() < 0.02:
+            break
+        gri = (piksel * agir[:, None]).sum(0) / agir.sum()
+        isik = gri - gri.mean()
+    r, g, b = isik * 0.8  # tam düzeltme akşam ışığını da silerdi
+    s, t = (b - r) / 0.7, (g - (r + b) / 2) / 0.25
+    # Büyük sapma çoğu zaman ışık değil konunun rengidir (turuncu çiçek, tekir kedi): arttıkça kısılır.
+    return tuple(float(round(az * math.tanh(v / az) * 100)) for v, az in ((s, 0.6), (t, 0.4)))
+
+
 DUZELT = ("ufuk", "dikey", "tam")
 
 

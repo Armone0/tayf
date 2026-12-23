@@ -227,6 +227,9 @@ def main(cikti):
         QTest.mouseClick(t, Qt.LeftButton, pos=nokta)
         v = islem.beyaz_ayari(w.foto["orta"], n)
         assert (w.p["sicaklik"], w.p["ton"]) == v and t.arac == "el", (v, w.p["sicaklik"], w.p["ton"])
+        w.otomatik_beyaz()
+        v = islem.otomatik_beyaz(islem.objektif(w.foto["kucuk"], w.p), w.p["kirp"])
+        assert v and (w.p["sicaklik"], w.p["ton"]) == v and w.kaydiricilar["sicaklik"].cubuk.value() == v[0]
         w.otomatik()
         assert w.kaydiricilar["pozlama"].cubuk.value() == round(w.p["pozlama"] / 0.05)
         assert len(w.p["lekeler"]) == 1 and len(w.p["maskeler"]) == 2
