@@ -48,7 +48,7 @@ Birleşen maskeler, otomatik beyaz ayarı, eğikliği kendisi düzelten kırpma 
 ### Değişti
 
 - **Yan yana** (Ayzıt): öncesi ve sonrası karşılaştırması üst çubukta **Öncesi** düğmesinin yerini aldı. Kısayolu yine K; Y ile bütün fotoğrafın öncesine bakılır.
-- **Fotoğraf şeridi** (Ayzıt): soldaki yıldız kutusu kalktı, fotoğraflara daha çok yer kaldı. Yıldız 1-5 tuşlarıyla verilir; yıldıza göre süzmek Fotoğraf > Şeritte göster menüsünde.
+- **Fotoğraf şeridi** (Ayzıt): soldaki yıldız kutusu kalktı, fotoğraflara daha çok yer kaldı. Yıldız 1-5 tuşlarıyla verilir; yıldıza göre süzmek Görünüm > Şeritte göster menüsünde.
 - **Sağ panel** (Ayzıt): düğmeler üstlerindeki listeye ve kaydırıcılara yapışmaz, araları eşit; menü açan düğmelerin oku ortada.
 - **Maskeler, Kırpma ve Leke silme** (Ayzıt): maske düğmeleri yuvarlak ve simgeli; kırpmada döndürme ile oran kaydırıcılarla aynı hizada; leke silmede hangi hareketin ne yaptığı ayrı ayrı yazar. Hazır ayarların küçük resimleri üç eşit sütunda.
 - **Renk karışımı ve Renklendirme** (Ayzıt): HSL çubukları rengin neye döneceğini gösterir, her sekme ne yaptığını söyler; seçili sekme dolu renkte, sekmeler ortada.

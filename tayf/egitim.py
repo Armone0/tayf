@@ -360,8 +360,8 @@ def yenilik_fotograf(p):
         ("Objektif düzeltme", "Geniş açıda dışa bombe yapan çizgileri <b>Fıçı düzeltme</b> doğrultur. Kenarlarda renkli çizgi "
          "varsa altındaki iki ayar onu siler. Biraz oynat.", lambda: [bozulma, t], ac(p.objektif_bolum, bozulma),
          lambda: p.p["bozulma"] != 0),
-        ("Beyaz ayarı ve eğiklik", "Araçlar menüsündeki <b>Otomatik beyaz ayarı</b> ışığın sarısını ya da mavisini giderir. <b>Eğikliği kendisi "
-         "düzeltsin</b> ufku ve bina çizgilerini doğrultur.", lambda: _menu_yeri(p, "Araçlar"), None, None),
+        ("Beyaz ayarı ve eğiklik", "Fotoğraf menüsündeki <b>Otomatik beyaz ayarı</b> ışığın sarısını ya da mavisini giderir. Altındaki <b>Eğikliği "
+         "düzelt</b> ufku ve bina çizgilerini doğrultur.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("Maskeleri birleştir", "Bir maske seçiliyken çıkan <b>Birleştir</b> düğmesi ona yer ekler ya da ondan çıkarır. Gökyüzünü seçip "
          "ağacı fırçayla çıkarmak gibi.", lambda: [p.maske_dugme["Gökyüzü"], t],
          lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_dugme["Gökyüzü"]))), None),
