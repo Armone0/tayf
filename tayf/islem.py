@@ -281,6 +281,13 @@ def tasi(M, x, y):
     return x / z, y / z
 
 
+def tasi_hepsi(M, n):
+    """[n, 2] noktaları M ile taşır: (x, y) dizileri."""
+    x, y = n[:, 0], n[:, 1]
+    z = M[2, 0] * x + M[2, 1] * y + M[2, 2]
+    return (M[0, 0] * x + M[0, 1] * y + M[0, 2]) / z, (M[1, 0] * x + M[1, 1] * y + M[1, 2]) / z
+
+
 def _bukul(im, M, boyut, ara, **ek):
     if M[2, 0] or M[2, 1]:
         return cv2.warpPerspective(im, M, boyut, flags=ara, **ek)
@@ -587,6 +594,82 @@ def beyaz_ayari(im, nokta):
     # _isle'deki çarpanların tersi: r*2^(0.35s) = b*2^(-0.35s) = g*2^(-0.25t)
     s, t = math.log2(b / r) / 0.7, math.log2(g / math.sqrt(r * b)) / 0.25
     return tuple(float(round(min(max(v, -1), 1) * 100)) for v in (s, t))
+
+
+DUZELT = ("ufuk", "dikey", "tam")
+
+
+def _cizgiler(im):
+    """Fotoğraftaki düz çizgilerin uçları [n, 4], kaynak pikselinde."""
+    k = kucult(im, 1000)
+    g = cv2.cvtColor(k if k.dtype == np.uint8 else (k >> 8).astype(np.uint8), cv2.COLOR_RGB2GRAY)
+    s = cv2.createLineSegmentDetector().detect(g)[0]
+    if s is None:
+        return np.zeros((0, 4))
+    s = s.reshape(-1, 4).astype(float)
+    boy = np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1])
+    sira = np.argsort(-boy)[:400]
+    s = s[sira[boy[sira] > 0.03 * max(g.shape)]]
+    return s * (max(im.shape[:2]) / max(g.shape))
+
+
+def duzelt(im, kirp, tur):
+    """Eğik ufku (ufuk), devrilen dik çizgileri (dikey) ya da ikisini birden (tam) düzelten kırpma ayarları; güvenilir çizgi yoksa None.
+
+    im: objektif düzeltmesi yapılmış kaynak. Yalnız fotoğrafa bakar: art arda çağırınca aynı sonucu verir.
+    """
+    s, (h, w) = _cizgiler(im), im.shape[:2]
+    if not len(s):
+        return None
+    bos = {"kirp": {**kirp, "kutu": list(TAM_KARE)}}
+    agir = np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1]) / max(h, w)
+    sinir = 15 if tur == "ufuk" else 25
+
+    def sapma(v, s):
+        """Çizgilerin (açı, dikey, yatay perspektif) = v ile en yakın eksene derece olarak uzaklığı ve dik olup olmadıkları."""
+        bos["kirp"].update(aci=v[0], dikey_p=v[1], yatay_p=v[2])
+        M = donusum(w, h, bos)[0]
+        (x0, y0), (x1, y1) = tasi_hepsi(M, s[:, :2]), tasi_hepsi(M, s[:, 2:])
+        a = np.degrees(np.arctan2(y1 - y0, x1 - x0)) % 180
+        dik = np.abs(a - 90) < 45
+        return np.where(dik, a - 90, (a + 90) % 180 - 90), dik
+
+    # Hangi çizginin yatay ya da dik olması gerektiği baştan seçilir; merdiven, çatı gibi eğikler dışarıda kalır
+    ilk, ilk_dik = sapma((0.0, 0.0, 0.0), s)
+    yakin = np.abs(ilk) < sinir
+
+    def ara(sec, adaylar, serbest):
+        """Seçili çizgileri en çok düzelten v. Kaba adaylardan başlar, serbest ayarları gittikçe küçülen adımlarla oynatır."""
+        c, g, dik = s[sec], agir[sec], ilk_dik[sec]
+
+        def puan(v, genis):
+            if abs(v[0]) > sinir or max(abs(v[1]), abs(v[2])) > 80:
+                return -1e9
+            t, simdi = sapma(v, c)
+            return (g * np.exp(-(t / genis) ** 2) * (simdi == dik)).sum() - 1e-3 * abs(v[0]) - 2e-4 * (abs(v[1]) + abs(v[2]))
+        v, adim, genis = max(adaylar, key=lambda v: puan(v, 1.5)), [1.0, 6.0, 6.0], 1.5
+        while adim[0] > 0.02:
+            en, eski = puan(v, genis), v
+            for i in serbest:
+                for yon in (-1, 1):
+                    q = tuple(x + yon * adim[i] * (j == i) for j, x in enumerate(v))
+                    if (p := puan(q, genis)) > en:
+                        v, en = q, p
+            if v == eski:
+                adim, genis = [a / 2 for a in adim], max(0.4, genis * 0.8)
+        uyan = np.abs(sapma(v, c)[0]) < 0.6
+        guven = g[uyan].sum() >= max(0.35, 0.25 * g.sum()) and uyan.sum() >= (1 if tur == "ufuk" else 3)
+        return v if guven else None
+
+    acilar = np.arange(-sinir, sinir + 1.0)
+    if tur == "ufuk":
+        v = ara(yakin, [(a, 0.0, 0.0) for a in acilar], (0,))
+    else:  # dik çizgiler açıyı ve dikey perspektifi, yatay çizgiler yatay perspektifi belirler
+        v = ara(yakin & ilk_dik, [(a, float(b), 0.0) for a in acilar for b in range(-60, 61, 6)], (0, 1))
+        if v and tur == "tam":
+            son = ara(yakin & ~ilk_dik, [(*v[:2], float(c)) for c in range(-60, 61, 6)], (2,))
+            v = son and ara(yakin, [son], (0, 1, 2)) or v
+    return v and {"aci": round(float(v[0]), 1), "dikey_p": float(round(v[1])), "yatay_p": float(round(v[2]))}
 
 
 def otomatik_isik(im, kirp):
