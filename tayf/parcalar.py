@@ -6,10 +6,10 @@ import subprocess
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
+from PyQt5.QtCore import QEvent, QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import (QAction, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QPushButton, QSizePolicy, QSlider, QToolButton,
-                             QWidget)
+from PyQt5.QtWidgets import (QAction, QApplication, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
+                             QSlider, QToolButton, QWidget)
 
 import islem
 import tema
@@ -83,6 +83,32 @@ class AnaPencere(QMainWindow):
         menu.addAction(e)
         return e
 
+    def _ust_aktar(self, e):
+        """Üst çubuktaki amber düğmenin eylemi. Menüdekinden ayrıdır: koyu simgesi menünün koyu zemininde görünmez."""
+        a = QAction(tema.simge("aktar", tema.VURGU_YAZI), "Dışa aktar", self)
+        a.setToolTip(f"Dışa aktar ({e.shortcut().toString(QKeySequence.NativeText)})")
+        a.triggered.connect(e.trigger)
+        e.changed.connect(lambda: a.setEnabled(e.isEnabled()))
+        e.setIcon(tema.simge("aktar"))
+        return a
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self._menuler_ferah:
+            self._menuler_ferah = True
+            for m in self.findChildren(QMenu):
+                m.aboutToShow.connect(lambda m=m: self._menu_ferahlat(m))
+
+    @staticmethod
+    def _menu_ferahlat(m):
+        """Qt menüyü en uzun yazı kısayola değecek kadar dar açıyor; araya boşluk koyar."""
+        if any(e.shortcut() for e in m.actions()):
+            m.setMinimumWidth(0)
+            QApplication.sendEvent(m, QEvent(QEvent.StyleChange))  # ölçü yeniden hesaplansın
+            m.setMinimumWidth(max(m.actionGeometry(e).width() for e in m.actions()) + 34)  # 10: menünün kenarları; menü iki sütuna bölünebilir
+            QApplication.sendEvent(m, QEvent(QEvent.StyleChange))
+
+    _menuler_ferah = False
     ust_cubuk = ust_ana = None
     _cubuk_genis = 0
 

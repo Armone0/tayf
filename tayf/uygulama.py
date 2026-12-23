@@ -165,7 +165,7 @@ class Pencere(AnaPencere):
         E(m, "Tulpar'ı aç (çizim)", lambda: self.bolume_git(2), foto=False)
         E(m, "Ulukayın'ı aç (sayfalar)", lambda: self.bolume_git(3), foto=False)
         m.addSeparator()
-        aktar = self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
         self.e_durdur.setEnabled(False)
         E(m, "Dışa aktarma kuyruğu...", self.kuyruk_ac, "Ctrl+Shift+E", foto=False)
@@ -193,35 +193,19 @@ class Pencere(AnaPencere):
         E(m, "Sonraki fotoğraf", lambda: self._gez(1), "PgDown")
         E(m, "Şeritteki bütün fotoğrafları seç", self.serit.selectAll, "Ctrl+A")
         m.addSeparator()
-        y = m.addMenu("Yıldız ver")
+        y = m.addMenu("Değerlendir")
         for n in range(6):
             E(y, "★" * n or "Yıldızı kaldır", lambda n=n: self._isaret_ver("yildiz", n), str(n))
-        y = m.addMenu("Bayrak ver")
+        y.addSeparator()
         for n, ad, tus in ((1, "Seçildi", "S"), (-1, "Reddedildi", "X"), (0, "Bayrağı kaldır", "U")):
             E(y, ad, lambda n=n: self._isaret_ver("bayrak", n), tus)
-        y = m.addMenu("Renk etiketi ver")
+        y.addSeparator()
         for n, ad in enumerate(["Rengi kaldır"] + [r[0] for r in islem.ETIKET_RENK]):
             E(y, ad, lambda n=n: self._isaret_ver("renk_etiketi", n), str(n + 5) if 0 < n < 5 else None)
-        y, g = m.addMenu("Şeritte göster"), QActionGroup(self)
-        self.e_en_az = [E(y, f"En az {'★' * n}" if n else "Hepsi", lambda _, n=n: self._suz("yildiz", n), None, True, foto=False, grup=g) for n in range(6)]
-        self.e_suz = {}
-        for k, baslik, secenekler in (
-                ("bayrak", "Bayrağa göre", (("Hepsi", None), ("Seçilenler", (1,)), ("Reddedilenler dışında", (0, 1)), ("Reddedilenler", (-1,)))),
-                ("renk_etiketi", "Renge göre", (("Hepsi", None), *((r[0], (n,)) for n, r in enumerate(islem.ETIKET_RENK, 1))))):
-            alt, g = y.addMenu(baslik), QActionGroup(self)
-            self.e_suz[k] = [E(alt, ad, lambda _, k=k, v=v: self._suz(k, v), None, True, foto=False, grup=g) for ad, v in secenekler]
-        for e in (self.e_en_az, *self.e_suz.values()):
-            e[0].setChecked(True)
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
         E(m, "Otomatik beyaz ayarı", self.otomatik_beyaz, "Ctrl+Shift+U")
         m.addMenu(self.duzelt_menu)
-        m.addSeparator()
-        self.serit.setContextMenuPolicy(Qt.ActionsContextMenu)
-        self.serit.addActions([E(m, "Seçili fotoğraflardan kolaj yap...", self.kolaj),
-                               E(m, "Seçili fotoğrafları HDR olarak birleştir", self.hdr),
-                               E(m, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
-                               E(m, "Seçili fotoğraflardan panorama yap", self.panorama)])
         y = self.buyut_menu = m.addMenu("Yapay zekâyla kaliteyi artır")
         E(y, "Aynı boyda: greni temizle, netleştir", lambda: self.buyut(1))
         E(y, "2 kat büyüterek", lambda: self.buyut(2))
@@ -232,10 +216,17 @@ class Pencere(AnaPencere):
         self.e_temizle.setToolTip("Gece ve yüksek ISO fotoğrafında çok daha temiz sonuç verir. Küçük yazıyı ve ince dokuyu bozabilir.")
         y.setToolTipsVisible(True)
         m.addSeparator()
-        sol = E(m, "Sola döndür", lambda: self._geometri(islem.dondur, -1), "Ctrl+Left")
-        sag = E(m, "Sağa döndür", lambda: self._geometri(islem.dondur, 1), "Ctrl+Right")
-        E(m, "Yatay çevir", lambda: self._geometri(islem.cevir, "yatay"))
-        E(m, "Dikey çevir", lambda: self._geometri(islem.cevir, "dikey"))
+        y = m.addMenu("Birleştir")
+        self.serit.setContextMenuPolicy(Qt.ActionsContextMenu)
+        self.serit.addActions([E(y, "Seçili fotoğraflardan kolaj yap...", self.kolaj),
+                               E(y, "Seçili fotoğrafları HDR olarak birleştir", self.hdr),
+                               E(y, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
+                               E(y, "Seçili fotoğraflardan panorama yap", self.panorama)])
+        y = m.addMenu("Döndür ve çevir")
+        sol = E(y, "Sola döndür", lambda: self._geometri(islem.dondur, -1), "Ctrl+Left")
+        sag = E(y, "Sağa döndür", lambda: self._geometri(islem.dondur, 1), "Ctrl+Right")
+        E(y, "Yatay çevir", lambda: self._geometri(islem.cevir, "yatay"))
+        E(y, "Dikey çevir", lambda: self._geometri(islem.cevir, "dikey"))
 
         m = cubuk.addMenu("&Araçlar")
         g = QActionGroup(self)
@@ -250,21 +241,18 @@ class Pencere(AnaPencere):
                       ("ust_p", "Rengin parlaklığını değiştir"), ("ust_egri", "Ton eğrisini değiştir")):
             self.e_arac[k] = E(y, ad, lambda _, k=k: self._arac(k), None, True, grup=g)
         m.addSeparator()
-        E(m, "Yeni fırça maskesi", lambda: self.maske_ekle("firca"), "B")
-        E(m, "Yeni doğrusal degrade", lambda: self.maske_ekle("dogrusal"), "G")
-        E(m, "Yeni dairesel degrade", lambda: self.maske_ekle("dairesel"), "D")
-        E(m, "Yeni renk maskesi", lambda: self.maske_ekle("renk"), "C")
-        E(m, "Yeni parlaklık maskesi", lambda: self.maske_ekle("parlaklik"), "Shift+C")
-        E(m, "Gökyüzünü seç", lambda: self.maske_bul("Gökyüzü"))
-        E(m, "Konuyu seç", lambda: self.maske_bul("Konu"))
-        E(m, "Nesneye tıklayarak seç", self.nesne_sec)
+        y = m.addMenu("Yeni maske")
+        for tur, tus in (("firca", "B"), ("dogrusal", "G"), ("dairesel", "D"), ("renk", "C"), ("parlaklik", "Shift+C")):
+            E(y, MASKE_AD[tur], lambda tur=tur: self.maske_ekle(tur), tus).setIcon(tema.simge(MASKE_SIMGE[tur]))
+        y.addSeparator()
+        for ad, sim, islev in (("Gökyüzünü seç", "gokyuzu", lambda: self.maske_bul("Gökyüzü")), ("Konuyu seç", "konu", lambda: self.maske_bul("Konu")),
+                               ("Nesneye tıklayarak seç", "tikla", self.nesne_sec)):
+            E(y, ad, islev).setIcon(tema.simge(sim))
         E(m, "Seçili maskeyi sil", self.maske_sil, "Delete")
         m.addSeparator()
         self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
         m.setToolTipsVisible(True)
         self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması dört bölümde açık olan işini görür, düzenler. Tayf kapanınca izin de kapanır.")
-        m.addSeparator()
-        self.e_kirmizi = E(m, "Maske alanını kırmızı göster", lambda _: self.degisti(), "O", True)
 
         self.hazir_menu = cubuk.addMenu("&Hazır ayarlar")
         self.hazir_menu.aboutToShow.connect(self._hazir_menu_doldur)
@@ -275,6 +263,7 @@ class Pencere(AnaPencere):
         self.e_once = E(m, "Öncesini göster", lambda _: self._oncesi(), "Y", True)
         self.e_bolme = E(m, "Öncesi ve sonrası yan yana", lambda _: self._karsilastir(), "K", True)
         self.e_patlama = E(m, "Patlayan yerleri göster (kırmızı: bembeyaz, mavi: simsiyah)", lambda _: self._bastan_ciz(), "P", True)
+        self.e_kirmizi = E(m, "Maske alanını kırmızı göster", lambda _: self.degisti(), "O", True)
         m.addSeparator()
         sigdir = E(m, "Ekrana sığdır", lambda: self.tuval.yakinlas(None), "Ctrl+0")
         E(m, "Gerçek boyut (%100)", lambda: self.tuval.yakinlas(1), "Ctrl+1")
@@ -285,6 +274,16 @@ class Pencere(AnaPencere):
             e = dok.toggleViewAction()
             e.setShortcut(tus)
             m.addAction(e)
+        y, g = m.addMenu("Şeritte göster"), QActionGroup(self)
+        self.e_en_az = [E(y, f"En az {'★' * n}" if n else "Hepsi", lambda _, n=n: self._suz("yildiz", n), None, True, foto=False, grup=g) for n in range(6)]
+        self.e_suz = {}
+        for k, baslik, secenekler in (
+                ("bayrak", "Bayrağa göre", (("Hepsi", None), ("Seçilenler", (1,)), ("Reddedilenler dışında", (0, 1)), ("Reddedilenler", (-1,)))),
+                ("renk_etiketi", "Renge göre", (("Hepsi", None), *((r[0], (n,)) for n, r in enumerate(islem.ETIKET_RENK, 1))))):
+            alt, g = y.addMenu(baslik), QActionGroup(self)
+            self.e_suz[k] = [E(alt, ad, lambda _, k=k, v=v: self._suz(k, v), None, True, foto=False, grup=g) for ad, v in secenekler]
+        for e in (self.e_en_az, *self.e_suz.values()):
+            e[0].setChecked(True)
         self.alan_menu = m.addMenu("Çalışma alanı")
         self.alan_menu.aboutToShow.connect(self._alan_menu_doldur)
         b = m.addMenu("Arayüz boyutu")
@@ -301,6 +300,7 @@ class Pencere(AnaPencere):
             self, "Tayf", "<b>Tayf 2.3</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
+        aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
         t = self.cubuk = self.addToolBar("Araç çubuğu")
         t.setMovable(False)
         t.setIconSize(QSize(16, 16))
@@ -333,10 +333,9 @@ class Pencere(AnaPencere):
                       (self.e_patlama, "uyari"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
                       *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items() if not k.startswith("ust_"))):
             e.setIcon(tema.simge(ad))
-        aktar.setIcon(tema.simge("aktar", tema.VURGU_YAZI))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
-        for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_bolme, "Yan yana"), (onizle, "Önizle"), (aktar, "Dışa aktar")):
+        for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_bolme, "Yan yana"), (onizle, "Önizle")):
             e.setIconText(ad)
         for e in t.actions() + self.ray.actions():
             if e.shortcut():
@@ -481,7 +480,7 @@ class Pencere(AnaPencere):
         for k, ad in (("dikey_p", "Dikey perspektif"), ("yatay_p", "Yatay perspektif")):
             self.perspektif[k] = o = Kaydirici(ad, -100, 100)
             o.degisti.connect(lambda v, k=k: self._kirp_yaz(k, v))
-        self.duzelt_menu = QMenu("Eğikliği kendisi düzeltsin", self)
+        self.duzelt_menu = QMenu("Eğikliği düzelt", self)
         for tur, ad in (("ufuk", "Ufku düzelt"), ("dikey", "Devrilen dik çizgileri düzelt"), ("tam", "Dik ve yatay çizgileri düzelt")):
             self._eylem(self.duzelt_menu, ad, lambda tur=tur: self.duzelt(tur))
         self.duzelt_d = QPushButton("Kendisi düzeltsin")
@@ -1492,7 +1491,7 @@ class Pencere(AnaPencere):
         m.addSeparator()
         m.addAction("Şu anki ayarları kaydet...", self._hazir_kaydet).setEnabled(bool(self.foto))
         m.addAction("Paylaşmak için dosyaya kaydet...", self.tarif_kaydet).setEnabled(bool(self.foto))
-        m.addAction("Dosyadan tarif ekle...", self.tarif_ac)
+        m.addAction("Dosyadan ekle...", self.tarif_ac)
         if self.hazirlar:
             s = m.addMenu("Kayıtlı ayarı sil")
             for ad in self.hazirlar:
