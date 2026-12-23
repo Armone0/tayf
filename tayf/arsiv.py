@@ -180,8 +180,8 @@ def koleksiyonlar(d):
     sonuc, liste = {}, d.get("koleksiyonlar")
     for k in liste if isinstance(liste, list) else []:
         if (isinstance(k, dict) and all(isinstance(k.get(a), str) for a in ("ad", "ara")) and k["ad"].strip() and type(k.get("yildiz")) is int
-                and 0 <= k["yildiz"] <= 5 and all(isinstance(k.get(a), (str, type(None))) for a in ("klasor", "makine"))):
-            sonuc[k["ad"]] = {a: k.get(a) for a in ("ad", "ara", "yildiz", "klasor", "makine")}
+                and 0 <= k["yildiz"] <= 5 and type(k.get("isaret", 0)) is int and 0 <= k.get("isaret", 0) <= 8 and all(isinstance(k.get(a), (str, type(None))) for a in ("klasor", "makine"))):
+            sonuc[k["ad"]] = {**{a: k.get(a) for a in ("ad", "ara", "yildiz", "klasor", "makine")}, "isaret": k.get("isaret", 0)}  # eskisinde yok
     return list(sonuc.values())
 
 

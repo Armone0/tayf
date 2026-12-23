@@ -7,6 +7,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Kopyalar** (Ayzıt, Ctrl+Shift+N): aynı fotoğrafın birkaç düzenlemesini yan yana tutar; fotoğraf dosyası çoğalmaz. Küçük resmine tıklayınca kopya açılır, iki kopya yan yana karşılaştırılır.
+- **İki fotoğrafı karşılaştırma** (Ayzıt, Shift+K): benzer çekimler yan yana durur, ikisi birlikte yakınlaşır; beğendiğini seçer, ötekini reddedersin.
+- **Kütüphane** artık bayrağa ve renk etiketine göre de süzer.
 - **Geçmiş** (Ayzıt): yaptığın her adım adıyla listelenir; tıkladığın adıma dönersin.
 - **Mor ve yeşil saçak giderme** (Ayzıt, Objektif düzeltme): parlak gökyüzünün önündeki dal ve çatı kenarlarında kalan renkli şeridi alır.
 - **Bayrak ve renk etiketi** (Ayzıt): S seçildi, X reddedildi, U bayrağı kaldırır; 6-9 renk etiketi verir. Şeritte bayrağa ve renge göre de süzülür (Fotoğraf > Şeritte göster).

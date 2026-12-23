@@ -161,7 +161,6 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 
 - Geçmiş yalnız fotoğraf açıkken durur ve en çok 100 adım tutar; kalıcı olsun istediğin hâl için kopya aç. Dışa aktarma ve şerit, kopyalardan yalnız açık olanı kullanır.
 - Mor ve yeşil saçak giderme yalnız renge ve kenara bakar: parlak göğün önündeki yaprağın ya da mor bir nesnenin kenarı da biraz solabilir.
-- Bayrak ve renk etiketi yalnız Ayzıt şeridinde görünür; Kütüphane bunlara göre süzmez.
 - Fotoğrafın üstünde sürükleyerek renk değiştirme, o rengi fotoğrafın her yerinde değiştirir; yalnız bir yer için renk maskesi kullan.
 - Otomatik beyaz ayarı, tek rengin kapladığı fotoğrafta (yakın çekim çiçek, gün batımı) konunun rengini ışık sanıp biraz soldurabilir.
 - Eğikliği kendisi düzeltirken düz çizgilere bakar: yukarı doğru daralan kule gibi gerçekten eğik yapıları da dikleştirmeye çalışabilir.

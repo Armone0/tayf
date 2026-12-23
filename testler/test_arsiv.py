@@ -92,8 +92,9 @@ def test_sira_koleksiyon():
     assert arsiv.sirala(d, 1) == [("Mayıs 2024", [C, A]), ("Şubat 2020", [B])]
     assert arsiv.sirala(d, 2) == [("★★★★★", [B, C]), ("Yıldızsız", [A])]
     iyi = {"ad": "Yaz", "ara": "deniz", "yildiz": 3, "klasor": None, "makine": "X"}
-    bozuk = [5, {}, {**iyi, "ad": " "}, {**iyi, "yildiz": 9}, {**iyi, "yildiz": True}, {**iyi, "klasor": 3}, {**iyi, "ara": None}]
-    assert arsiv.koleksiyonlar({"koleksiyonlar": [*bozuk, iyi]}) == [iyi]
+    bozuk = [5, {}, {**iyi, "ad": " "}, {**iyi, "yildiz": 9}, {**iyi, "yildiz": True}, {**iyi, "klasor": 3}, {**iyi, "ara": None}, {**iyi, "isaret": 9}, {**iyi, "isaret": "x"}]
+    assert arsiv.koleksiyonlar({"koleksiyonlar": [*bozuk, iyi]}) == [{**iyi, "isaret": 0}]
+    assert arsiv.koleksiyonlar({"koleksiyonlar": [{**iyi, "isaret": 4}]}) == [{**iyi, "isaret": 4}]
     assert arsiv.koleksiyonlar({}) == arsiv.koleksiyonlar({"koleksiyonlar": 3}) == []
 
 
