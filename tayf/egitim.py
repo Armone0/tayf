@@ -360,6 +360,15 @@ def yenilik_fotograf(p):
         ("Objektif düzeltme", "Geniş açıda dışa bombe yapan çizgileri <b>Fıçı düzeltme</b> doğrultur. Kenarlarda renkli çizgi "
          "varsa altındaki iki ayar onu siler. Biraz oynat.", lambda: [bozulma, t], ac(p.objektif_bolum, bozulma),
          lambda: p.p["bozulma"] != 0),
+        ("Beyaz ayarı ve eğiklik", "Fotoğraf menüsündeki <b>Otomatik beyaz ayarı</b> ışığın sarısını ya da mavisini giderir. Altındaki <b>Eğikliği "
+         "düzelt</b> ufku ve bina çizgilerini doğrultur.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
+        ("Maskeleri birleştir", "Bir maske seçiliyken çıkan <b>Birleştir</b> düğmesi ona yer ekler ya da ondan çıkarır. Gökyüzünü seçip "
+         "ağacı fırçayla çıkarmak gibi.", lambda: [p.maske_dugme["Gökyüzü"], t],
+         lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_dugme["Gökyüzü"]))), None),
+        ("Kopyalar ve geçmiş", "<b>Yeni kopya</b> aynı fotoğrafın ikinci bir düzenlemesini açar, dosya çoğalmaz. Altındaki <b>Geçmiş</b> "
+         "bölümünde tıkladığın adıma dönersin.", lambda: [p.kopya_bolum.baslik, t], ac(p.kopya_bolum, p.kopya_bolum.baslik), None),
+        ("Seç, işaretle, karşılaştır", "<b>S</b> seçildi, <b>X</b> reddedildi der, <b>6-9</b> renk etiketi verir. <b>Shift+K</b> iki "
+         "fotoğrafı yan yana koyar, ikisi birlikte yakınlaşır.", lambda: _menu_yeri(p, "Fotoğraf"), None, None),
         ("LUT", "Film renkleri için hazır tablolardır. İnternetten indirdiğin <b>.cube</b> dosyasını buradan seçersin, "
          "gücünü alttaki çubukla ayarlarsın.", lambda: [p.lut_ad.parentWidget(), t], ac(p.lut_bolum, p.lut_sec_d), None),
         ("Hazır ayarı kıs", "<b>Hazır ayarlar</b> bölümünde birine tıkla, altında çıkan <b>Gücü</b> çubuğuyla hafiflet. Kendi kaydettiklerini "
