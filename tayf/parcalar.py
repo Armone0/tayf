@@ -543,6 +543,7 @@ class Tuval(QWidget):
     nesne_tiklandi = pyqtSignal(object, bool)  # kaynak koordinatı, False: maskeden çıkar
     leke_cizildi = pyqtSignal(object)   # leke silme vuruşunun noktaları
     leke_kaldir = pyqtSignal(int)
+    ustunde = pyqtSignal(object, float)  # fotoğraf üstünde ayar: basılan yer (sürerken None), yukarı ya da sağa gidilen piksel
 
     def __init__(self):
         super().__init__()
@@ -695,6 +696,9 @@ class Tuval(QWidget):
             self.nokta_secildi.emit(self.kaynaga(pos))
         elif self.arac == "maske" and (self.nesne_bekle or self.maske and "noktalar" in self.maske):
             self.nesne_tiklandi.emit(self.kaynaga(pos), not e.modifiers() & Qt.AltModifier)
+        elif self.arac.startswith("ust_"):
+            self.tut, self.basla = "ustunde", pos
+            self.ustunde.emit(self.kaynaga(pos), 0.0)
         elif self.arac == "leke" and e.modifiers() & Qt.AltModifier:
             q = self.kaynaga(pos)
             uzak = [min(math.dist(q, n) for n in l["n"]) - l["r"] for l in self.p["lekeler"]]
@@ -729,6 +733,8 @@ class Tuval(QWidget):
         elif isinstance(self.tut, tuple):
             self._kirp_surukle(pos)
             self.duzenlendi.emit()
+        elif self.tut == "ustunde":
+            self.ustunde.emit(None, pos.x() - self.basla.x() + self.basla.y() - pos.y())
         elif self.tut == "leke":
             q = self.kaynaga(pos)
             if math.dist(self.leke[-1], q) > self.leke_r * 0.15:

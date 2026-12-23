@@ -803,6 +803,37 @@ def renk_al(im, lekeler, nokta):
     return [float(v) for v in im[max(0, y - 2):y + 3, max(0, x - 2):x + 3].reshape(-1, 3).mean(0) / np.iinfo(im.dtype).max]
 
 
+def renk_paylari(im, p, nokta):
+    """Tıklanan yerin HSL çubuklarındaki payı {sıra: 0..1}, en çok etkileyen 1. Fotoğrafın dışıysa None, renksizse {}.
+
+    im: kaynak. Renge HSL'den hemen önceki hâliyle bakılır; çubuklar da ona göre çalışır.
+    """
+    c = _ara_renk(im, p, nokta, p["egri"])
+    if c is None:
+        return None
+    ton, doy = cv2.cvtColor(np.array([[c]], np.float32), cv2.COLOR_RGB2HSV)[0, 0, :2]
+    if doy < 0.06 or max(c) < 0.03:
+        return {}
+    pay = [float(np.interp(ton, [r[1] for r in RENKLER], np.eye(len(RENKLER))[i], period=360)) for i in range(len(RENKLER))]
+    return {i: v / max(pay) for i, v in enumerate(pay) if v > 0.05}
+
+
+def egri_yeri(im, p, nokta):
+    """Tıklanan yerin ton eğrisindeki yatay konumu (0..1); fotoğrafın dışıysa None."""
+    c = _ara_renk(im, p, nokta, varsayilan()["egri"])
+    return None if c is None else float(_parlaklik(np.array(c)))
+
+
+def _ara_renk(im, p, nokta, egri):
+    """Tıklanan yerin, yalnız ışık ve beyaz ayarı ile verilen eğri uygulanmışken rengi."""
+    h, w = im.shape[:2]
+    x, y = (int(v * max(h, w)) for v in nokta)
+    if not (0 <= x < w and 0 <= y < h):
+        return None
+    q = {**varsayilan(), **{k: p[k] for k in ("sicaklik", "ton", "lekeler", *(a[0] for a in ISIK + OBJEKTIF))}, "egri": egri}
+    return [float(v) for v in isle(im, q, (max(0, x - 2), max(0, y - 2), min(w, x + 3), min(h, y + 3))).reshape(-1, 3).mean(0)]
+
+
 def maske_ciz(m, M, boyut, kaynak_boyut, im=None):
     """Tek maskeyi çıktı koordinatlarında 0..1 float32 olarak üretir. im: GORUNTULU maskeler için aynı bölgenin görüntüsü."""
     L = max(kaynak_boyut)
