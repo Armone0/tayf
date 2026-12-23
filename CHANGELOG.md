@@ -7,6 +7,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **RAW için çekim ışığı** (Ayzıt, Fotoğraf menüsü): Gün ışığı, Bulutlu ve Ampul. Fotoğraf o ışığa göre yeniden açılmış gibi olur; "Çekildiği gibi" kameranın seçimine döner.
+- **Yapay zekâ için fotoğraf düzenleme bilgisi** (MCP): 15 konuda, kaynaklarıyla: ışık, renk, portre, manzara, gün batımı, yemek, ürün, mekân, hayvan, sokak, siyah beyaz, eski fotoğraf, kırpma, detay, görünüm. Yapay zekâ düzenlemeden önce fotoğrafın türüne uyanı okur; sorunu nasıl tanıyacağını, hangi ayarı ne kadar vereceğini ve nerede duracağını bilir.
 
 ## [2.4] - 2026-12-24
 

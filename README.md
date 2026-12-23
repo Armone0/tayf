@@ -112,7 +112,7 @@ Elle kurmak istersen:
 
 ## Yapay zekâyla kullanma (MCP)
 
-Claude gibi MCP destekleyen uygulamalar Tayf'ı arka planda kullanabilir: fotoğrafa bakar, ışığını ve rengini ayarlar, arka planını ya da istemediğin bir nesneyi siler, büyütür, şablon doldurur, PDF yapar. Her adımda sonucu resim olarak görür ve beğenmezse düzeltir. Tayf'ın penceresi açılmaz.
+Claude gibi MCP destekleyen uygulamalar Tayf'ı arka planda kullanabilir: fotoğrafa bakar, ışığını ve rengini ayarlar, arka planını ya da istemediğin bir nesneyi siler, büyütür, şablon doldurur, PDF yapar. Her adımda sonucu resim olarak görür ve beğenmezse düzeltir. Portre, manzara, yemek, eski fotoğraf gibi 15 konuda, kaynaklı bir düzenleme bilgisi de Tayf'ın içindedir; yapay zekâ düzenlemeden önce fotoğrafa uyanı okur. Tayf'ın penceresi açılmaz.
 
 Claude Code için (yolları kendine göre değiştir):
 

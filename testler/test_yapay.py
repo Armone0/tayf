@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -74,6 +75,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     assert subprocess.run([*KOMUT, "--mcp"], capture_output=True).returncode == 2, "klasörsüz başlamaz"
     from PyQt5.QtGui import QGuiApplication
     uyg = QGuiApplication([])
+    import bilgi
     import islem
     import katman as K
     import tema
@@ -126,6 +128,16 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
 
     r = [c.iste("tools/call", name=ad, arguments=g)["result"]["content"] for ad, g in (("foto_bak", {"yol": "foto.jpg"}), ("foto_bak", {"yol": "foto.jpg"}), ("rehber", {"bolum": "cizim"}))]
     assert ["REHBERİ" in x[-1].get("text", "") for x in r] == [True, False, True] and "TULPAR" in r[2][0]["text"], "rehber bölüme ilk bakışta kendiliğinden gelir"
+    m = c.arac("rehber", bolum="fotograf", konu="portre")[0]
+    assert m.startswith("KONU: portre") and "Kaynaklar: " in m and "https://" in m
+    assert "yalnız fotograf" in c.arac("rehber", True, bolum="cizim", konu="portre")[0]
+    c.arac("rehber", True, bolum="fotograf", konu="yok")
+    assert all(ad in yapay.rehber.rehber("fotograf") for ad in bilgi.KONULAR), "ana rehber bütün konuları tanıtır"
+    # bilgi yalnız araçların gerçekten sunduğu ayarları anlatır; ayar adı değişirse burada görünür
+    var = {*yapay.ARACLAR, *yapay.AYARLAR["properties"], *(k[0] for k in islem.MASKE_AYAR), *bilgi.KONULAR, "arka_plan", "uzun_kenar"}
+    for ad in bilgi.KONULAR:
+        for s in re.findall(r"\b[a-z]+(?:_[a-z0-9*]+)+", re.sub(r"https?://\S+", "", bilgi.konu(ad))):
+            assert s in var or "*" in s and any(re.fullmatch(s.replace("*", ".+"), str(v)) for v in var), (ad, s)
     m, a = c.arac("foto_bak", yol="foto.jpg")
     assert "1600 x 900" in m and a.shape == (576, 1024, 3)
     assert c.arac("foto_bak", yol="foto.jpg", bolge=[0.8, 0.6, 0.9, 0.8], izgara=True)[1].shape == (768, 683, 3)
