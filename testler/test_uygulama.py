@@ -134,7 +134,30 @@ def main(cikti):
         w.maske_kaydirici["sis"]._yeni(40)
         w.maske_guc._yeni(50)
         assert w.p["maskeler"][1]["ayar"]["sis"] == 40 and w.p["maskeler"][1]["guc"] == 0.5 and not w._maske()["ayar"]["sis"]
+        # maskede eğri ve renklendirme: asıl maskeye yazılır, düğmedeki nokta ayarı gösterir, sıfırlanınca iz kalmaz
+        egri_d, renk_d = (w.maske_ek[a][0] for a in ("Ton eğrisi", "Renklendirme"))
+        assert not w.maske_egri.isVisible() and not w.maske_teker["genel"].isVisible()
+        egri_d.click()
+        renk_d.click()
+        assert w.maske_egri.isVisible() and w.maske_teker["genel"].isVisible()
+        genel = copy.deepcopy(w.p["egri"])
+        QTest.mouseClick(w.maske_egri, Qt.LeftButton, pos=QPoint(w.maske_egri.width() // 2, w.maske_egri.height() // 4))
+        egri = w._ana_maske()["egri"]
+        assert len(egri["rgb"]) == 3 and egri["rgb"][1][1] > 0.7 and w.p["egri"] == genel and egri_d.text().endswith("●")
+        w._maske_goster()
+        assert w.maske_egri.n == egri["rgb"]
+        QTest.mouseClick(w.maske_teker["golge"], Qt.LeftButton, pos=QPoint(60, 42))
+        assert w._ana_maske()["ayar"]["rb_golge_d"] > 0 and renk_d.text().endswith("●") and not w.p["rb_golge_d"]
         cek("3_parca")
+        w._maske_cogalt(True)
+        assert w._maske()["egri"] is None and egri_d.text() == "Ton eğrisi" and renk_d.text() == "Renklendirme"
+        w.maske_sil()
+        w.maske_liste.setCurrentRow(3)
+        w._maske_egri_sifirla()
+        QTest.mouseDClick(w.maske_teker["golge"], Qt.LeftButton)
+        assert w._ana_maske()["egri"] is None and not w._ana_maske()["ayar"]["rb_golge_d"] and egri_d.text() == "Ton eğrisi"
+        egri_d.click()
+        renk_d.click()
         satir = w.maske_liste.currentItem()
         assert satir.text() == "Ortak yer: Parlaklık" and not satir.icon().isNull() and w.maske_ad.text() == "Seçili: Parlaklık"
         for gizli in (True, False):  # listedeki göz

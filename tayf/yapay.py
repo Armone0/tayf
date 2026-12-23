@@ -236,7 +236,7 @@ def maske_listesi(im, p):
             "no": no, "ad": ad.removeprefix(BENDEN), "kimin": "senin" if ad.startswith(BENDEN) else "kullanıcının", "kapladigi_yuzde": round(float(a.mean()) * 100, 1),
             "kutu": [round(v, 2) for v in (x.min() / w, y.min() / h, (x.max() + 1) / w, (y.max() + 1) / h)] if len(x) else None,
             "ayar": {k: v for k, v in m["ayar"].items() if v},
-            **({"gizli": True} if m["gizli"] else {}), **({"guc_yuzde": round(m["guc"] * 100)} if m["guc"] < 1 else {})}, ensure_ascii=False))
+            **({"ton_egrisi": True} if m["egri"] else {}), **({"gizli": True} if m["gizli"] else {}), **({"guc_yuzde": round(m["guc"] * 100)} if m["guc"] < 1 else {})}, ensure_ascii=False))
     return "".join(satir)
 
 

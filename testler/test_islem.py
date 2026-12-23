@@ -284,6 +284,27 @@ def test_maske_ayarlari_genelle_ayni():
     assert cv2.Laplacian(I.isle(im, ayarli(maskeler=[m])), cv2.CV_32F).std() < cv2.Laplacian(f, cv2.CV_32F).std(), "eksi keskinlik yumuşatır"
 
 
+def test_maskede_egri_ve_renk():
+    """Eğri ve renklendirme maskede de geneldekiyle aynı sonucu verir; maskenin dışına ve düz maskeye dokunmaz."""
+    tam = {**I.yeni_maske("dairesel"), "rx": 5.0, "ry": 5.0, "yumusak": 0.1}
+    egri = {**I.varsayilan()["egri"], "rgb": [[0.0, 0.1], [0.5, 0.6], [1.0, 0.9]], "b": [[0.0, 0.0], [0.4, 0.6], [1.0, 1.0]]}
+    renk = {"rb_golge_t": 220.0, "rb_golge_d": 60.0, "rb_parlak_t": 40.0, "rb_parlak_d": 50.0}
+    ham = I.isle(IM, I.varsayilan())
+    for maske, genel in (({"egri": egri}, {"egri": egri}), ({"ayar": {**tam["ayar"], **renk}}, renk)):
+        p, q = ayarli(maskeler=[{**tam, **maske}]), ayarli(**genel)
+        assert np.abs(I.isle(IM, p) - I.isle(IM, q)).max() < 0.004 and np.abs(I.isle(IM, q) - ham).max() > 0.05
+        assert I.temizle(p) == p
+        kucuk = {**I.yeni_maske("dairesel", (0.2, 0.2)), "rx": 0.08, "ry": 0.08, **maske}
+        c = np.abs(I.isle(IM, ayarli(maskeler=[kucuk])) - ham).max(2)
+        assert c.max() > 0.02 and c[:, c.shape[1] // 2:].max() < 0.004, "maskenin dışı değişmez"
+        yari = I.isle(IM, ayarli(maskeler=[{**tam, **maske, "guc": 0.5}]))
+        son = I.isle(IM, q)
+        icte = (son.min(2) > 0) & (son.max(2) < 1)  # sınıra dayanan yerde yarısı tam ortası değildir
+        assert icte.mean() > 0.3 and np.abs(yari - (ham + son) / 2)[icte].max() < 0.006, "maskenin gücü"
+    eski = {k: v for k, v in tam.items() if k != "egri"}  # eski dosya
+    assert I.temizle({"maskeler": [eski, {**tam, "egri": I.varsayilan()["egri"]}, {**tam, "egri": "x"}]})["maskeler"] == [tam] * 3
+
+
 def test_detay_ekleri():
     n = np.random.default_rng(0).normal(0, 4, (400, 600, 3))
     im = np.full((400, 600, 3), 90, np.uint8)

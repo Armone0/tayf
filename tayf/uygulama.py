@@ -686,6 +686,23 @@ class Pencere(AnaPencere):
             o.degisti.connect(lambda v, k=k: self._maske_yaz(k, v))
             self.maske_kaydirici[k] = o
             d.addWidget(o)
+        d.addSpacing(6)
+        s, self.maske_ek = QHBoxLayout(), {}
+        s.setSpacing(4)
+        d.addLayout(s)
+        for ad in ("Ton eğrisi", "Renklendirme"):
+            b, w = QPushButton(ad, checkable=True), QWidget()
+            b.setToolTip(f"{ad}: yalnız seçili yerde. Yanındaki nokta, ayar verildiğini gösterir")
+            b.toggled.connect(w.setVisible)
+            w.hide()
+            y = QVBoxLayout(w)
+            y.setContentsMargins(0, 8, 0, 0)
+            s.addWidget(b, 1)
+            d.addWidget(w)
+            self.maske_ek[ad] = b, y
+        self.maske_kanal, self.maske_egri = self._egri_kur(self.maske_ek["Ton eğrisi"][1], self._maske_egri_goster,
+                                                           self._maske_egri_yaz, self._maske_egri_sifirla)
+        self.maske_teker = self._teker_kur(self.maske_ek["Renklendirme"][1], self._maske_teker_yaz)
 
         # --- genel ayarlar ---
         for ad, tanim, dugme, islev in (("Işık", islem.ISIK, "Otomatik", self.otomatik),
@@ -696,20 +713,7 @@ class Pencere(AnaPencere):
             d.addWidget(b)
             self._ayar_ekle(d, tanim)
         d = self.egri_bolum = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
-        s = QHBoxLayout()
-        self.kanal = QButtonGroup(self)
-        for i, (ad, _) in enumerate(KANALLAR):
-            b = QPushButton(ad, checkable=True, checked=i == 0)
-            self.kanal.addButton(b, i)
-            s.addWidget(b)
-        self.kanal.idClicked.connect(lambda _: self._egri_goster())
-        d.addLayout(s)
-        self.egri = Egri()
-        self.egri.degisti.connect(self.degisti)
-        d.addWidget(self.egri)
-        b = QPushButton("Bu kanalı sıfırla")
-        b.clicked.connect(self._egri_sifirla)
-        d.addWidget(b)
+        self.kanal, self.egri = self._egri_kur(d, self._egri_goster, self.degisti, self._egri_sifirla)
         d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), [])), False)
         sekme = self.hsl_sekme = QTabWidget()
         for tur, ad, ne in (("t", "Ton", "Rengi yanındaki renge kaydırır."), ("d", "Doygunluk", "Rengi soldurur ya da canlandırır."),
@@ -727,21 +731,7 @@ class Pencere(AnaPencere):
         d.addSpacing(6)
         d.addWidget(self.nokta_renk)
         d = self.renk_bolum = self._bolum("Renklendirme", oynadi(islem.RENKLENDIRME), False)
-        s, self.tekerler = QHBoxLayout(), {}
-        for b, ad in islem.BOLGELER:
-            t = self.tekerler[b] = RenkTekeri(ad)
-            t.degisti.connect(lambda ton, miktar, b=b: self._teker(b, ton, miktar))
-            y = QVBoxLayout()
-            y.setSpacing(4)
-            y.addWidget(t, 0, Qt.AlignCenter)
-            y.addWidget(QLabel(ad, objectName="ipucu"), 0, Qt.AlignCenter)
-            if b == "genel":  # üçü yan yana sığıyor
-                d.addLayout(s)
-                d.addSpacing(12)
-                d.addLayout(y)
-                d.addSpacing(14)
-            else:
-                s.addLayout(y)
+        self.tekerler = self._teker_kur(d, self._teker)
         sekme = QTabWidget()
         for i, ad in enumerate(("Gölge", "Orta", "Parlak", "Genel")):
             w = QWidget()
@@ -1299,6 +1289,41 @@ class Pencere(AnaPencere):
             self.kopya_liste.addItem(i)
         self.kopya_liste.boyunu_ayarla(len(sonuc))
         self.kopya_liste.setCurrentRow(self.p["kopya"])
+
+    def _egri_kur(self, d, goster, degisti, sifirla):
+        """Kanal düğmeleri, eğri ve sıfırlama; (düğme grubu, eğri) döndürür."""
+        s, kanal, egri = QHBoxLayout(), QButtonGroup(self), Egri()
+        for i, (ad, _) in enumerate(KANALLAR):
+            b = QPushButton(ad, checkable=True, checked=i == 0)
+            kanal.addButton(b, i)
+            s.addWidget(b)
+        kanal.idClicked.connect(lambda _: goster())
+        d.addLayout(s)
+        egri.degisti.connect(degisti)
+        d.addWidget(egri)
+        b = QPushButton("Bu kanalı sıfırla")
+        b.clicked.connect(sifirla)
+        d.addWidget(b)
+        return kanal, egri
+
+    @staticmethod
+    def _teker_kur(d, yaz):
+        s, tekerler = QHBoxLayout(), {}
+        for b, ad in islem.BOLGELER:
+            t = tekerler[b] = RenkTekeri(ad)
+            t.degisti.connect(lambda ton, miktar, b=b: yaz(b, ton, miktar))
+            y = QVBoxLayout()
+            y.setSpacing(4)
+            y.addWidget(t, 0, Qt.AlignCenter)
+            y.addWidget(QLabel(ad, objectName="ipucu"), 0, Qt.AlignCenter)
+            if b == "genel":  # üçü yan yana sığıyor
+                d.addLayout(s)
+                d.addSpacing(12)
+                d.addLayout(y)
+                d.addSpacing(14)
+            else:
+                s.addLayout(y)
+        return tekerler
 
     def _teker(self, b, ton, miktar):
         self.p[f"rb_{b}_t"], self.p[f"rb_{b}_d"] = ton, miktar
@@ -1921,7 +1946,16 @@ class Pencere(AnaPencere):
             for i, (k, s) in enumerate(self.maske_kaydirici.items()):
                 s.yaz(ana["ayar"][k])
                 s.setVisible(i < islem.MASKE_TEMEL or self.maske_fazla.isChecked() or bool(ana["ayar"][k]))
+            self._maske_egri_goster()
+            for b, t in self.maske_teker.items():
+                t.yaz(ana["ayar"][f"rb_{b}_t"], ana["ayar"][f"rb_{b}_d"])
+            self._maske_ek_goster()
         self.tuval.update()
+
+    def _maske_ek_goster(self):
+        ana = self._ana_maske()
+        for ad, var in (("Ton eğrisi", ana["egri"]), ("Renklendirme", any(ana["ayar"][f"rb_{b}_d"] for b in self.maske_teker))):
+            self.maske_ek[ad][0].setText(ad + (" ●" if var else ""))
 
     def _maske_secildi(self, _):
         self._maske_goster()
@@ -2070,7 +2104,7 @@ class Pencere(AnaPencere):
         ad = (grup[0].get("ad") or MASKE_AD[grup[0]["tur"]]).removeprefix(yapay.BENDEN)  # kopya kullanıcınındır
         yeni[0]["ad"] = (ad + (" tersi" if ters else " kopyası"))[:40]
         if ters:
-            yeni[0]["ayar"] = islem.yeni_maske("firca")["ayar"]
+            yeni[0].update({k: islem.yeni_maske("firca")[k] for k in ("ayar", "egri")})
         self._maske_koy(yeni)
         self.e_kirmizi.setChecked(ters)
         self.degisti()
@@ -2083,6 +2117,29 @@ class Pencere(AnaPencere):
     def _maske_yaz(self, k, v):
         self._ana_maske()["ayar"][k] = v
         self.e_kirmizi.setChecked(False)
+        self.degisti()
+
+    def _maske_egri_goster(self):
+        k = KANALLAR[self.maske_kanal.checkedId()][1]
+        self.maske_noktalar = copy.deepcopy(self._ana_maske()["egri"]) or islem.varsayilan()["egri"]
+        self.maske_egri.ayarla(self.maske_noktalar[k], k)
+
+    def _maske_egri_yaz(self):
+        self._ana_maske()["egri"] = None if self.maske_noktalar == islem.varsayilan()["egri"] else copy.deepcopy(self.maske_noktalar)
+        self.e_kirmizi.setChecked(False)
+        self._maske_ek_goster()
+        self.degisti()
+
+    def _maske_egri_sifirla(self):
+        k = KANALLAR[self.maske_kanal.checkedId()][1]
+        self.maske_noktalar[k] = copy.deepcopy(islem.DUZ_EGRI)
+        self.maske_egri.ayarla(self.maske_noktalar[k], k)
+        self._maske_egri_yaz()
+
+    def _maske_teker_yaz(self, b, ton, miktar):
+        self._ana_maske()["ayar"].update({f"rb_{b}_t": ton, f"rb_{b}_d": miktar})
+        self.e_kirmizi.setChecked(False)
+        self._maske_ek_goster()
         self.degisti()
 
     def _yumusak_yaz(self, v):
