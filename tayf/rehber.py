@@ -3,7 +3,9 @@
 """Yapay zekânın her bölümde uyduğu çalışma rehberi (yapay.py verir).
 
 Fotoğraf kuralları Tayf'taki denemelerden ve şu kaynaklardan derlendi: RawPedia (gren), darktable kılavuzu (işlem sırası), Adobe (gece greni),
-Zoner (kar), Digital Photography School (portre), Fstoppers ve Great Big Photography World (gece)."""
+Zoner (kar), Digital Photography School (portre), Fstoppers ve Great Big Photography World (gece).
+Fotoğrafın türüne göre ayrıntılı bilgi bilgi.py'dedir."""
+from bilgi import LISTE, konu
 
 ORTAK = """Kullanıcının sözü bu rehberden önce gelir. Sayılar başlangıçtır, reçete değil.
 Bitirince kısa yaz: ne değişti, ne düzeltilemedi, nasıl geri alınır. İstenmeyen şeyi değiştirme."""
@@ -22,7 +24,9 @@ _TASARIM_SON = """Bitirmeden bak, sorunluysa göstermeden düzelt: taşan ya da 
 yazım yanlışı, küçültünce kaybolan başlık. Şüpheli yere bolge ile yakından bak."""
 
 METIN = {
-    "fotograf": """AYZIT (fotoğraf) REHBERİ
+    "fotograf": f"""AYZIT (fotoğraf) REHBERİ
+KONU BİLGİSİ: ilk bakıştan sonra, düzenlemeden önce rehber aracıyla (bolum fotograf, konu ...) bu fotoğrafa uyan bir, en çok iki konuyu oku. Kar ve gece aşağıdadır. Konular: {LISTE}.
+PLAN: her ayardan önce üç şeyi bil: fotoğrafta gördüğün sorun, onu çözen ayar, beklediğin sonuç. Sorunu gösteremediğin ayarı verme. Önce ışığı ver ve sonuca bak, sonra rengi, sonra maskeleri; hepsini bir çağrıda yığma.
 ÖNCE BAK. Konu ne, ışık nereden geliyor, en çok ne rahatsız ediyor? Konuya bolge ile gerçek pikselde bak; odak kaçmış ya da çekim titrekse baştan söyle, keskinlik bunu düzeltmez.
 Bembeyaz olmuş yere parlak ayrıntı getirmez. Akşam lambası ve gün batımının rengi havadır, nötre çekme.
 SIRA: kırpma ve ufuk > pozlama (konuya göre) > parlak, golge, beyaz, siyah > sicaklik, ton, canlilik, hsl_* > maskeler (her birinin tek işi, işine göre adı) > gren_azalt, keskinlik, doku, netlik > istenirse rb_* ve vinyet.
@@ -67,5 +71,5 @@ Bitirmeden iki kez bak: bütününe ve bolge ile uç noktalara. Açık kalan yol
 }
 
 
-def rehber(bolum):
-    return f"{METIN[bolum]}\n{ORTAK}"
+def rehber(bolum, ad=None):
+    return konu(ad) if ad else f"{METIN[bolum]}\n{ORTAK}"

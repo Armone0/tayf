@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Yapay zekâ için fotoğraf düzenleme bilgisi** (MCP): 15 konuda, kaynaklarıyla: ışık, renk, portre, manzara, gün batımı, yemek, ürün, mekân, hayvan, sokak, siyah beyaz, eski fotoğraf, kırpma, detay, görünüm. Yapay zekâ düzenlemeden önce fotoğrafın türüne uyanı okur; sorunu nasıl tanıyacağını, hangi ayarı ne kadar vereceğini ve nerede duracağını bilir.
+
 ## [2.4] - 2026-12-24
 
 Ayzıt'ta kopyalar, geçmiş ve iki fotoğrafı karşılaştırma; bayraklar, renk etiketleri ve toparlanmış menüler.
