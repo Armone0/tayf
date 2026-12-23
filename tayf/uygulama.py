@@ -34,7 +34,7 @@ from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, qimage
 from onizle import Onizleme
 from kutuphane import Kutuphane
-from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, Tuval, klasorde_goster, qresim, resim_simgesi
+from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, klasorde_goster, qresim, resim_simgesi
 from pencereler import DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
@@ -49,6 +49,10 @@ PARCA_AD = {"ekle": ("+", "Maskeye ekle"), "cikar": ("−", "Maskeden çıkar"),
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
               "doygunluk": ["#777", "#a66", "#f33"], "canlilik": ["#777", "#a66", "#f33"]}
+for _i, (_, _ton) in enumerate(islem.RENKLER):  # çubuk, sürükleyince rengin neye döneceğini gösterir
+    CUBUK_RENK[f"hsl_t{_i}"] = [QColor.fromHsv((_ton + f) % 360, 210, 235).name() for f in (-30, -15, 0, 15, 30)]
+    CUBUK_RENK[f"hsl_d{_i}"] = [QColor.fromHsv(_ton, d, 215).name() for d in (0, 120, 255)]
+    CUBUK_RENK[f"hsl_p{_i}"] = [QColor.fromHsl(_ton, 190, p).name() for p in (25, 120, 220)]
 HAZIR = islem.HAZIR
 
 
@@ -184,6 +188,9 @@ class Pencere(AnaPencere):
         y = m.addMenu("Yıldız ver")
         for n in range(6):
             E(y, "★" * n or "Yıldızı kaldır", lambda n=n: self._yildiz_ver(n), str(n))
+        y, g = m.addMenu("Şeritte göster"), QActionGroup(self)
+        self.e_en_az = [E(y, f"En az {'★' * n}" if n else "Hepsi", lambda _, n=n: self._suz(n), None, True, foto=False, grup=g) for n in range(6)]
+        self.e_en_az[0].setChecked(True)
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
         E(m, "Otomatik beyaz ayarı", self.otomatik_beyaz, "Ctrl+Shift+U")
@@ -275,7 +282,7 @@ class Pencere(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.bolum_gecisi(t, 0, self.bolume_git)
-        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_once, self.buyut_menu.menuAction(), onizle, None, aktar):  # gerisi menülerde
+        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.buyut_menu.menuAction(), onizle, None, aktar):  # gerisi menülerde
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -304,12 +311,11 @@ class Pencere(AnaPencere):
         aktar.setIcon(tema.simge("aktar", tema.VURGU_YAZI))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
-        for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_once, "Öncesi"), (onizle, "Önizle"), (aktar, "Dışa aktar")):
+        for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_bolme, "Yan yana"), (onizle, "Önizle"), (aktar, "Dışa aktar")):
             e.setIconText(ad)
         for e in t.actions() + self.ray.actions():
             if e.shortcut():
                 e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
-        self.e_once.setToolTip(self.e_once.toolTip() + "\nYan yana görmek için K")
 
     def _bos_kur(self):
         """Fotoğraf yokken tuvalde duran karşılama alanı."""
@@ -356,33 +362,8 @@ class Pencere(AnaPencere):
         self.serit.setFixedHeight(104)
         self.serit_dok = QDockWidget("Fotoğraflar", self, objectName="serit")
         self.serit_dok.setTitleBarWidget(QWidget())
-        self.suz = QComboBox()
-        self.suz.addItems(["Hepsini göster"] + [f"En az {'★' * n}" for n in range(1, 6)])
-        self.suz.setAccessibleName("Şeritte gösterilecek en az yıldız")
-        self.suz.currentIndexChanged.connect(self._suz)
-        s = QHBoxLayout()
-        s.setSpacing(0)
-        self.yildizlar = []
-        for n in range(1, 6):
-            b = QToolButton(objectName="yildiz", text="★", toolTip=f"{n} yıldız ver ({n}); aynısına yeniden bas: kaldır")
-            b.setAccessibleName(f"{n} yıldız")
-            b.setFixedSize(24, 26)
-            b.clicked.connect(lambda _, n=n: self._yildiz_ver(0 if n == self.p["yildiz"] else n))
-            self.yildizlar.append(b)
-            s.addWidget(b)
-        sol, kap = QVBoxLayout(), QWidget()
-        sol.setContentsMargins(8, 8, 4, 8)
-        sol.addWidget(QLabel("Yıldız", objectName="grup"))
-        sol.addLayout(s)
-        sol.addWidget(self.suz)
-        sol.addStretch(1)
-        d = QHBoxLayout(kap)
-        d.setContentsMargins(0, 0, 0, 0)
-        d.setSpacing(0)
-        kap.setFixedHeight(104)
-        d.addLayout(sol)
-        d.addWidget(self.serit, 1)
-        self.serit_dok.setWidget(kap)
+        self.en_az = 0  # şeritte gösterilen en az yıldız
+        self.serit_dok.setWidget(self.serit)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.serit_dok)
 
     def _bolum(self, ad, islev, acik=True):
@@ -424,13 +405,8 @@ class Pencere(AnaPencere):
 
         # --- hazır ayarlar ---
         d = self.hazir_bolum = self._bolum("Hazır ayarlar", lambda p: False, False)
-        self.hazir_liste = QListWidget()
-        self.hazir_liste.setViewMode(QListWidget.IconMode)
-        self.hazir_liste.setMovement(QListWidget.Static)
-        self.hazir_liste.setIconSize(QSize(76, 58))
-        self.hazir_liste.setGridSize(QSize(86, 88))
+        self.hazir_liste = ResimIzgarasi()
         self.hazir_liste.setStyleSheet("QListWidget { font-size: 11px } QListWidget::item { padding: 2px 0 }")
-        self.hazir_liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.hazir_liste.itemClicked.connect(lambda i: self._hazir_uygula(i.data(Qt.UserRole)))
         self.hazir_liste.setContextMenuPolicy(Qt.CustomContextMenu)
         self.hazir_liste.customContextMenuRequested.connect(self._hazir_sag_tik)
@@ -448,6 +424,7 @@ class Pencere(AnaPencere):
         s.setSpacing(4)
         s.addWidget(b)
         s.addWidget(self.hazir_duzen)
+        d.addSpacing(6)
         d.addLayout(s)
         d.baslik.toggled.connect(lambda _: self._hazir_ciz())
 
@@ -469,64 +446,93 @@ class Pencere(AnaPencere):
         self.duzelt_d = QPushButton("Kendisi düzeltsin")
         self.duzelt_d.setToolTip("Fotoğraftaki ufuk ve bina gibi düz çizgileri bulup eğikliği ve perspektifi ayarlar")
         self.duzelt_d.setMenu(self.duzelt_menu)
-        bitti, sifir = QPushButton("Bitti"), QPushButton("Kırpmayı sıfırla")
+        bitti, sifir = QPushButton("Bitti", objectName="ana"), QPushButton("Sıfırla", toolTip="Kırpmayı, ufuk düzeltmeyi ve perspektifi sıfırlar")
         bitti.clicked.connect(lambda: self._arac("el"))
         sifir.clicked.connect(self._kirp_sifirla)
-        s = QHBoxLayout()
-        s.setSpacing(4)
+        dondur = QHBoxLayout()
+        dondur.setSpacing(4)
         for ad, ipucu, yon in (("sola", "Sola döndür", -1), ("saga", "Sağa döndür", 1)):
-            b = QPushButton(tema.simge(ad), ipucu)
+            b = QPushButton(tema.simge(ad), "", toolTip=ipucu)
+            b.setAccessibleName(ipucu)
             b.clicked.connect(lambda _, yon=yon: self._geometri(islem.dondur, yon))
-            s.addWidget(b)
-        d.addLayout(s)
-        d.addWidget(self.oran)
-        d.addWidget(self.duzelt_d)
+            dondur.addWidget(b)
+        oran, egiklik = QHBoxLayout(), QHBoxLayout()
+        oran.addWidget(self.oran)
+        egiklik.addWidget(self.duzelt_d)
+        for ad, y in (("Döndür", dondur), ("Oran", oran), ("Eğiklik", egiklik)):  # etiketler kaydırıcılarınkiyle aynı hizada
+            s, o = QHBoxLayout(), QLabel(ad, objectName="ad")
+            o.setFixedWidth(108)
+            s.setSpacing(4)
+            s.addWidget(o)
+            s.addLayout(y, 1)
+            d.addLayout(s)
+            d.addSpacing(6)
         for o in (self.aci, *self.perspektif.values()):
             d.addWidget(o)
+            d.addSpacing(6)
         s = QHBoxLayout()
-        s.addWidget(bitti)
+        s.setSpacing(4)
         s.addWidget(sifir)
+        s.addWidget(bitti)
+        d.addSpacing(6)
         d.addLayout(s)
 
         # --- leke silme ---
         d = self.leke_bolum = self._bolum("Leke silme", lambda p: bool(p["lekeler"]), False)
         self.leke_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 12, arac=True)
         self.leke_boy.degisti.connect(self._leke_boy)
-        o = QLabel("Lekeye tıkla ya da üstünü boya.\nAlt + tıkla: o düzeltmeyi kaldırır.", objectName="ipucu")
-        b = QPushButton("Bütün düzeltmeleri kaldır")
+        b = self.leke_hepsi = QPushButton("Bütün düzeltmeleri kaldır")
         b.clicked.connect(lambda: self._leke_kaldir(None))
-        for x in (self.leke_boy, o, b):
-            d.addWidget(x)
+        d.addWidget(self.leke_boy)
+        d.addSpacing(8)
+        for tus, ne in (("Tıkla ya da boya", "Lekeyi siler"), ("Alt + tıkla", "Düzeltmeyi kaldırır")):
+            s = QHBoxLayout()
+            s.setSpacing(10)
+            t = QLabel(tus, objectName="tus")
+            t.setAlignment(Qt.AlignCenter)
+            t.setFixedWidth(108)
+            s.addWidget(t)
+            s.addWidget(QLabel(ne, objectName="ad"), 1)
+            d.addLayout(s)
+            d.addSpacing(6)
+        d.addSpacing(6)
+        d.addWidget(b)
 
         # --- maskeler ---
         d = self.maske_bolum = self._bolum("Maskeler", lambda p: bool(p["maskeler"]), False)
         self.maske_dugme = {}
-        d.addWidget(QLabel("Yapay zekâ seçsin", objectName="grup"))
-        s = QHBoxLayout()
-        s.setSpacing(4)
-        for ad, ipucu, islev in (
-                ("Konu", "Öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
-                ("Gökyüzü", "Gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
-                ("Nesneye tıkla", "Fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec)):
-            b = self.maske_dugme[ad] = QPushButton(ad)
-            b.setStyleSheet("padding: 5px 2px")
-            b.setToolTip(ipucu)
-            b.clicked.connect(lambda _, f=islev: f())
-            s.addWidget(b)
-        d.addLayout(s)
-        d.addSpacing(6)
-        d.addWidget(QLabel("Kendin çiz", objectName="grup"))
-        s = QGridLayout()
-        s.setSpacing(4)
-        for i, (tur, ad) in enumerate((("firca", "Fırça"), ("dogrusal", "Doğrusal"), ("dairesel", "Dairesel"), ("renk", "Renk"), ("parlaklik", "Parlaklık"))):
-            b = QPushButton(ad)
-            b.setStyleSheet("padding: 5px 2px")
-            b.setToolTip(f"Yeni maske: {MASKE_AD[tur]}")
-            b.clicked.connect(lambda _, tur=tur: self.maske_ekle(tur))
-            self.maske_dugme[tur] = b
-            s.addWidget(b, i // 3, i % 3)
-        d.addLayout(s)
-        d.addSpacing(6)
+        for baslik, dugmeler in (
+                ("Yapay zekâ seçsin", (
+                    ("Konu", "konu", "Konu", "öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
+                    ("Gökyüzü", "gokyuzu", "Gökyüzü", "gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
+                    ("Nesneye tıkla", "tikla", "Nesne", "fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec))),
+                ("Kendin çiz", tuple(
+                    (tur, sim, ad, ne, lambda tur=tur: self.maske_ekle(tur)) for tur, sim, ad, ne in (
+                        ("firca", "firca", "Fırça", "fareyle boyadığın yeri seçer"),
+                        ("dogrusal", "dogrusal", "Doğrusal", "bir kenardan başlayıp yavaşça azalan alan; gökyüzü ve zemin için"),
+                        ("dairesel", "maske", "Dairesel", "yuvarlak bir alan; yüz gibi tek bir yeri öne çıkarmak için"),
+                        ("renk", "damlalik", "Renk", "fotoğrafta tıkladığın renkteki yerleri seçer"),
+                        ("parlaklik", "parlaklik", "Parlaklık", "yalnız parlak, orta ya da karanlık yerleri seçer"))))):
+            d.addWidget(QLabel(baslik, objectName="grup"), 0, Qt.AlignCenter)
+            d.addSpacing(8)
+            s = QGridLayout()
+            s.setHorizontalSpacing(0)
+            s.setVerticalSpacing(5)
+            for i, (k, sim, ad, ipucu, islev) in enumerate(dugmeler):
+                b = self.maske_dugme[k] = QToolButton(objectName="yuvarlak", icon=tema.simge(sim), toolTip=f"{ad}: {ipucu}")
+                b.setAccessibleName(ad)
+                b.setIconSize(QSize(18, 18))
+                b.setFixedSize(38, 38)
+                b.clicked.connect(lambda _, f=islev: f())
+                i += (5 - len(dugmeler)) // 2  # üç düğme alttaki beşin ortasındakilerin üstüne gelir
+                s.addWidget(b, 0, 2 * i, Qt.AlignCenter)
+                s.addWidget(QLabel(ad, objectName="ipucu"), 1, 2 * i, Qt.AlignCenter)
+            for i in range(5):
+                s.setColumnMinimumWidth(2 * i, 50)
+            for i in range(4):
+                s.setColumnStretch(2 * i + 1, 1)
+            d.addLayout(s)
+            d.addSpacing(14)
         self.maske_liste = QListWidget()
         self.maske_liste.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.maske_liste.currentRowChanged.connect(self._maske_secildi)
@@ -534,7 +540,8 @@ class Pencere(AnaPencere):
         self.maske_ayar = QWidget()
         d.addWidget(self.maske_ayar)
         d = QVBoxLayout(self.maske_ayar)
-        d.setContentsMargins(0, 4, 0, 0)
+        d.setContentsMargins(0, 8, 0, 0)
+        d.setSpacing(0)  # kaydırıcıların arası öbür bölümlerdeki gibi
         self.ters_kutu = QCheckBox("Tersini seç")
         self.ters_kutu.setToolTip("Maskenin içi yerine dışı ayarlanır")
         self.ters_kutu.clicked.connect(self._ters_yaz)
@@ -567,7 +574,9 @@ class Pencere(AnaPencere):
         s.setSpacing(4)
         s.addWidget(birlestir)
         s.addWidget(diger)
+        d.addSpacing(6)
         d.addLayout(s)
+        d.addSpacing(6)
         self.nesne_ipucu = QLabel("Tıkla: ekle. Alt + tıkla: çıkar.", objectName="ad")
         d.addWidget(self.nesne_ipucu)
         self.firca_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 20, arac=True)
@@ -583,8 +592,9 @@ class Pencere(AnaPencere):
         self.isik_ust.degisti.connect(lambda v: self._isik_yaz("ust", v))
         for o in (self.firca_boy, self.isik_alt, self.isik_ust, self.yumusak, self.tolerans, self.sil_kutu):
             d.addWidget(o)
-        d.addSpacing(6)
+        d.addSpacing(10)
         d.addWidget(QLabel("Seçili yerin ayarı", objectName="grup"))
+        d.addSpacing(4)
         self.maske_guc = Kaydirici("Maskenin gücü", 0, 100, 1, 100, arac=True)
         self.maske_guc.setToolTip("Aşağıdaki ayarların hepsini birden hafifletir")
         self.maske_guc.degisti.connect(self._maske_guc_yaz)
@@ -594,7 +604,9 @@ class Pencere(AnaPencere):
         self.maske_fazla.toggled.connect(lambda _: self._maske_goster())
         for i, (k, ad, az, cok, adim) in enumerate(islem.MASKE_AYAR):
             if i == islem.MASKE_TEMEL:
+                d.addSpacing(6)
                 d.addWidget(self.maske_fazla)
+                d.addSpacing(4)
             o = Kaydirici(ad, az, cok, adim, renkler=CUBUK_RENK.get(k))
             o.degisti.connect(lambda v, k=k: self._maske_yaz(k, v))
             self.maske_kaydirici[k] = o
@@ -625,16 +637,19 @@ class Pencere(AnaPencere):
         d.addWidget(b)
         d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), [])), False)
         sekme = QTabWidget()
-        for tur, ad in (("t", "Ton"), ("d", "Doygunluk"), ("p", "Parlaklık")):
+        for tur, ad, ne in (("t", "Ton", "Rengi yanındaki renge kaydırır."), ("d", "Doygunluk", "Rengi soldurur ya da canlandırır."),
+                            ("p", "Parlaklık", "Rengi koyulaştırır ya da açar.")):
             w = QWidget()
             y = QVBoxLayout(w)
-            y.setContentsMargins(0, 6, 0, 0)
+            y.setContentsMargins(0, 8, 0, 0)
+            y.addWidget(QLabel(ne, objectName="ipucu"), 0, Qt.AlignCenter)
             self._ayar_ekle(y, islem.HSL[tur])
             sekme.addTab(w, ad)
         d.addWidget(sekme)
         self.nokta_renk = QPushButton("Nokta rengi: fotoğraftan bir renk seç")
         self.nokta_renk.setToolTip("Yalnız tıkladığın rengi değiştirirsin: tonunu kaydır, doygunluğunu ve parlaklığını ayarla")
         self.nokta_renk.clicked.connect(lambda: self.maske_ekle("renk"))
+        d.addSpacing(6)
         d.addWidget(self.nokta_renk)
         d = self.renk_bolum = self._bolum("Renklendirme", oynadi(islem.RENKLENDIRME), False)
         s, self.tekerler = QHBoxLayout(), {}
@@ -666,11 +681,14 @@ class Pencere(AnaPencere):
         self.lut_ad = QLabel(objectName="ipucu", wordWrap=True)
         d.addWidget(self.lut_ad)
         s = QHBoxLayout()
+        s.setSpacing(4)
         self.lut_kaldir = QPushButton("Kaldır")
         for b, islev in ((QPushButton(".cube dosyası seç..."), self.lut_sec), (self.lut_kaldir, lambda: self._lut_yaz(None))):
             b.clicked.connect(lambda _, f=islev: f())
             s.addWidget(b)
+        d.addSpacing(6)
         d.addLayout(s)
+        d.addSpacing(4)
         self._ayar_ekle(d, islem.LUT)
         self.panel.addStretch(1)
 
@@ -779,7 +797,7 @@ class Pencere(AnaPencere):
         self.ayar.setValue("son", json.dumps([str(klasor)] + son[:7]))
         self._son_menu_doldur()
         self.kucuk_isci.bosalt()
-        self.suz.setCurrentIndex(0)
+        self.e_en_az[0].trigger()
         self.serit.blockSignals(True)
         self.serit.clear()
         bos = QPixmap(96, 64)
@@ -1025,11 +1043,7 @@ class Pencere(AnaPencere):
             baslik.isaretle(islev(self.p))
         if self.foto:
             self._yildiz_yenile(self.yol, self.p["yildiz"])
-        for n, b in enumerate(self.yildizlar, 1):
-            b.setEnabled(bool(self.foto))
-            b.setProperty("dolu", n <= self.p["yildiz"])
-            b.style().unpolish(b)
-            b.style().polish(b)
+        self.leke_hepsi.setEnabled(bool(self.p["lekeler"]))
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self.e_yapistir.setEnabled(bool(self.foto and self.pano))
@@ -1090,7 +1104,7 @@ class Pencere(AnaPencere):
     def _yildiz_goster(self, oge, n):
         oge.setData(Qt.UserRole + 1, n)
         oge.setText("★" * n + " " * bool(n) + oge.data(Qt.UserRole).name)
-        oge.setHidden(n < self.suz.currentIndex())
+        oge.setHidden(n < self.en_az)
 
     def _yildiz_yenile(self, yol, n):
         for i in map(self.serit.item, range(self.serit.count())):
@@ -1109,8 +1123,8 @@ class Pencere(AnaPencere):
                 self._yildiz_yenile(y, n)
         self.statusBar().showMessage(f"{len(diger) + 1} fotoğraf: {'★' * n or 'yıldız kaldırıldı'}", 5000)
 
-    def _suz(self, _):
-        gizli = 0
+    def _suz(self, n):
+        self.en_az, gizli = n, 0
         for i in map(self.serit.item, range(self.serit.count())):
             self._yildiz_goster(i, i.data(Qt.UserRole + 1))
             gizli += i.isHidden()
@@ -1262,7 +1276,7 @@ class Pencere(AnaPencere):
             i.setData(Qt.UserRole, d)
             i.setToolTip(ad)
             self.hazir_liste.addItem(i)
-        self.hazir_liste.setFixedHeight(min(3, -(-len(sonuc) // 3)) * 88 + 8)
+        self.hazir_liste.boyunu_ayarla(len(sonuc))
 
     def _hazir_uygula(self, d, guc=100):
         self.hazir_son = d

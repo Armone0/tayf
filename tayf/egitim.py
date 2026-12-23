@@ -199,10 +199,10 @@ def ana_egitim(p):
          lambda: [p.maske_kaydirici["pozlama"], t],
          lambda: p.panel_alan.ensureWidgetVisible(p.maske_kaydirici["pozlama"], 0, 120),
          lambda: any(m["ayar"]["pozlama"] for m in p.p["maskeler"])),
-        ("Öncesine bak", "<b>Öncesi</b> düğmesine bas, ilk hâliyle karşılaştır. Bir daha basınca düzenlemen geri gelir.",
-         lambda: [dugme(p.e_once), t], lambda: p._arac("el"), p.e_once.isChecked),
+        ("Öncesiyle karşılaştır", "<b>Yan yana</b> düğmesine bas: solda ilk hâli, sağda düzenlediğin. Ortadaki çizgiyi sürükleyebilirsin.",
+         lambda: [dugme(p.e_bolme), t], lambda: p._arac("el"), p.e_bolme.isChecked),
         ("Tek tıkla görünüm", "<b>Hazır ayarlar</b> menüsünde siyah beyaz, sinematik gibi görünümler var. Kendi ayarını da "
-         "oraya kaydedebilirsin.", lambda: [menu(p.hazir_menu), t], lambda: p.e_once.isChecked() and p.e_once.trigger(), None),
+         "oraya kaydedebilirsin.", lambda: [menu(p.hazir_menu), t], lambda: p.e_bolme.isChecked() and p.e_bolme.trigger(), None),
         ("Ülgen: katmanlar", "Yazı ekleme, seçim, klon damgası ve katmanlar ayrı bölümde. Bu düğme fotoğrafı düzenlenmiş hâliyle "
          "oraya taşır, oradaki <b>Ayzıt</b> düğmesi geri getirir. Logo ve şekil çizmek için yanında <b>Tulpar</b> var.", lambda: [p.bolum_dugmeleri[1], t], None, None),
         ("Kaydet", "Bitince <b>Dışa aktar</b> ile yeni bir dosya oluştur. Ayarların zaten kendiliğinden saklanıyor. "

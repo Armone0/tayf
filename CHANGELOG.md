@@ -17,6 +17,14 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **WebP olarak dışa aktarma** (Ayzıt): kalite, en büyük dosya boyutu ve çekim bilgisi JPEG'deki gibi seçilir.
 - **Kolaj** (Ayzıt): 16:9 yatay sayfa boyu. Pencere son kaydettiğin kolajın sayfa boyunu, boşluğunu ve rengini hatırlar.
 
+### Değişti
+
+- **Yan yana** (Ayzıt): öncesi ve sonrası karşılaştırması üst çubukta **Öncesi** düğmesinin yerini aldı. Kısayolu yine K; Y ile bütün fotoğrafın öncesine bakılır.
+- **Fotoğraf şeridi** (Ayzıt): soldaki yıldız kutusu kalktı, fotoğraflara daha çok yer kaldı. Yıldız 1-5 tuşlarıyla verilir; yıldıza göre süzmek Fotoğraf > Şeritte göster menüsünde.
+- **Sağ panel** (Ayzıt): düğmeler üstlerindeki listeye ve kaydırıcılara yapışmaz, araları eşit; menü açan düğmelerin oku ortada.
+- **Maskeler, Kırpma ve Leke silme** (Ayzıt): maske düğmeleri yuvarlak ve simgeli; kırpmada döndürme ile oran kaydırıcılarla aynı hizada; leke silmede hangi hareketin ne yaptığı ayrı ayrı yazar. Hazır ayarların küçük resimleri üç eşit sütunda.
+- **Renk karışımı ve Renklendirme** (Ayzıt): HSL çubukları rengin neye döneceğini gösterir, her sekme ne yaptığını söyler; seçili sekme dolu renkte, sekmeler ortada.
+
 ## [2.2] - 2026-12-22
 
 Tıkladığın nesneyi seçen maske, toparlanmış bir Maskeler bölümü ve yeni bir simge.

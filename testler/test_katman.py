@@ -1553,7 +1553,7 @@ def test_egitim(cek, boy=None):
            6: w.e_arac["kirp"].trigger,
            7: lambda: QTest.mouseClick(w.tuval, Qt.LeftButton, pos=w.tuval.ekrana([980 / 2400, 190 / 2400]).toPoint()),
            8: w.maske_dugme["dairesel"].click,
-           9: lambda: w.maske_kaydirici["pozlama"].cubuk.setValue(20), 10: w.e_once.trigger}
+           9: lambda: w.maske_kaydirici["pozlama"].cubuk.setValue(20), 10: w.e_bolme.trigger}
     for i in range(len(e.adimlar)):
         assert e.i == i
         QTest.qWait(250)
