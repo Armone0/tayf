@@ -2,7 +2,7 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [2.11.1] - 2026-12-25
+## [2.12] - 2026-12-25
 
 Korkut gerçek seslerle çalışıyor: ses klipleri, mikrofon kaydı ve dalga düzenleyici geldi.
 
@@ -17,8 +17,13 @@ Korkut gerçek seslerle çalışıyor: ses klipleri, mikrofon kaydı ve dalga d�
 
 ### Değişti
 
-- **Korkut, piyano:** tuşlar koyu ekrana uygun griye çekildi, alttaki güç çubukları yuvarlak uçlu ve daha kolay tutulur, kanalın rengi adının yanında.
 - **Korkut, hız:** ağır projede ses daha uzun önceden hazırlanır. Ses çalmazken ses işlemi hesap yapmaz.
+
+## [2.11.1] - 2026-12-25
+
+### Değişti
+
+- **Korkut, piyano:** tuşlar koyu ekrana uygun griye çekildi, alttaki güç çubukları yuvarlak uçlu ve daha kolay tutulur, kanalın rengi adının yanında.
 
 ### Düzeltildi
 
