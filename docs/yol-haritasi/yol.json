@@ -1,6 +1,6 @@
 {"guncelleme":"2026-12-25","simdi":"menu","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
-  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Beyaz tahta", "arayuz": "Arayüz"}},
+  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen, Akana", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Akana", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
   {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "video": "Video", "hareket": "Hareket"}}
@@ -152,7 +152,7 @@
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
   {"id": "pikselkalan", "ad": "Piksel çizimde oyun çıktısı", "m": "piksel", "d": "plan", "bekler": ["pikselanim"], "not": "Sprite tablosu, karo modu, fotoğrafı piksel çizime çevirme."},
-  {"id": "tahtamodul", "ad": "Yeni modül: beyaz tahta", "m": "tahta", "d": "plan", "ilgili": ["cizim", "anadal"], "not": "Sonsuz tuval, elle çizilmiş görünüm, kutular ve bağlanan oklar, yazı, PNG ve SVG. Ana menüde Tulpar'ın altında olacak."},
+  {"id": "tahtamodul", "ad": "Yeni modül: beyaz tahta", "m": "tahta", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Akana. Sonsuz tahta, elle çizilmiş görünüm, şekillere bağlanan oklar, yazı, kalem, PNG ve SVG. Ana menüde Çizim dalında.", "pr": 71},
   {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
 ]},

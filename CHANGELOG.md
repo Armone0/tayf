@@ -2,6 +2,32 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Korkut, menüler:** Araçlar menüsü simgeli bir panel oldu, çizim araçları ve kanal ekleme menüsü simge aldı. Bütün modüllerde menülerin köşeleri yuvarlak.
+
+## [2.10] - 2026-12-25
+
+Yeni modül: beyaz tahta için Akana. Korkut'a otomasyon ve MIDI klavye geldi.
+
+### Eklendi
+
+- **Yeni modül, Akana (beyaz tahta):** ucu olmayan tahtada elle çizilmiş gibi duran kutu, eşkenar dörtgen, elips, ok, çizgi, kalem ve yazı. Oklar şekillere bağlanır ve onları izler; şekle ya da oka çift tıklayınca içine yazılır. PNG ve SVG verir, `.excalidraw` dosyalarını açar, çizimi öbür modüllere gönderir. Ana menüde Çizim dalında.
+- **Korkut, otomasyon:** kanal, mikser ve efekt ayarları şarkı boyunca kendiliğinden değişir. Ayara sağ tıkla, eğriyi Otomasyon sekmesinde çiz ya da kayıt açıkken çalarken ayarı oynat. Eğri desende ya da düzende ayrı parça olarak durur.
+- **Korkut, denetçiler:** dalga, tepe izleyici, zarf, formül ve X-Y alanı bir ya da birkaç ayarı birden oynatır.
+- **Korkut, MIDI klavye:** takılı klavye kendiliğinden bulunur; vuruş gücü ve pedal çalışır, düğmeleri istediğin ayara bağlanır.
+
+### Değişti
+
+- **Korkut, hizalama:** menü düğmelerinde ok yazıya binmiyor; sağ paneldeki kutular aynı biçimde ve aynı kenarda; çizme araçları tek parça, seçili olan belli. Üst satır ferahladı, desen kutuları sekmelerin yanına indi.
+- Korkut'ta durunca, yankılar sönünce ses işlemi seyrek uyanır.
+
+### Düzeltildi
+
+- **Korkut, Dışa aktar:** Enter artık pencereyi kapatmıyor, kayıt yerini soruyor.
+
 ## [2.9] - 2026-12-25
 
 Korkut hızlandı; piyano, ritim, ölçü ve düzen araçları geldi.
@@ -17,16 +43,11 @@ Korkut hızlandı; piyano, ritim, ölçü ve düzen araçları geldi.
 - **Korkut, ölçüler:** 3/4, 5/8, 7/8, 9/8 ve öbürleri. Şarkının ölçüsü ayrı, her desenin kendi ölçüsü ayrı seçilebilir; cetvel, ızgara, konum ve metronom ona uyar. Hazır usuller kendi ölçüsüyle gelir.
 - **Korkut, düzen araçları:** parçayı böl, sustur, yeri değişmeden içini kaydır, ayrı desene çevir. Bölüm adları, şarkının ortasında tempo değişimi ve yavaş geçiş, izlere renk, şarkının tamamını gösteren küçük harita ve aynı desenlerle birkaç ayrı düzen.
 - **Korkut, yerleşim:** düzen alta, ayarlar sola alınabilir ya da gizlenebilir; yerleşimler adıyla kaydedilir.
-- **Korkut, otomasyon:** kanal, mikser ve efekt ayarları şarkı boyunca kendiliğinden değişir. Ayara sağ tıkla, eğriyi Otomasyon sekmesinde çiz ya da kayıt açıkken çalarken ayarı oynat. Eğri desende ya da düzende ayrı parça olarak durur.
-- **Korkut, denetçiler:** dalga, tepe izleyici, zarf, formül ve X-Y alanı bir ya da birkaç ayarı birden oynatır.
-- **Korkut, hizalama:** menü düğmelerinde ok yazıya binmiyor; sağ paneldeki kutular aynı biçimde ve aynı kenarda; çizme araçları tek parça, seçili olan belli. Üst satır ferahladı, desen kutuları sekmelerin yanına indi. Araçlar menüsü simgeli bir panel oldu, çizim araçları simgeyle duruyor; bütün menülerin köşeleri yuvarlak.
-- **Korkut, Dışa aktar:** Enter artık pencereyi kapatmıyor, kayıt yerini soruyor.
-- **Korkut, MIDI klavye:** takılı klavye kendiliğinden bulunur; vuruş gücü ve pedal çalışır, düğmeleri istediğin ayara bağlanır.
 - **Korkut, kanallar arası bağlar:** kesme grubu (kapalı zil açık zili susturur), katman (bir kanalın notaları başka kanallarda da çalar), kanala ayrı salınım payı ve kanal grupları.
 
 ### Değişti
 
-- **Korkut hızlandı:** ses artık pencereden ayrı bir işlemde üretiliyor; çalarken nota eklemek, efekt denemek ya da ayar sürüklemek sesi bekletmiyor. Çalarken ekranda yalnız çizgi, ışıklar ve göstergeler yeniden çiziliyor. Koro, Flanger ve Fazer iki kattan hızlı, sesleri aynı. Durunca, yankılar sönünce ses işlemi seyrek uyanır.
+- **Korkut hızlandı:** ses artık pencereden ayrı bir işlemde üretiliyor; çalarken nota eklemek, efekt denemek ya da ayar sürüklemek sesi bekletmiyor. Çalarken ekranda yalnız çizgi, ışıklar ve göstergeler yeniden çiziliyor. Koro, Flanger ve Fazer iki kattan hızlı, sesleri aynı. Durunca, yankılar sönünce işlemci boşta kalıyor.
 
 ## [2.8.1] - 2026-12-25
 

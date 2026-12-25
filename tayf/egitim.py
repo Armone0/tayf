@@ -410,6 +410,37 @@ def piksel_egitimi(p):
     ])
 
 
+def tahta_egitimi(p):
+    """Boş tahtada ya da açık işin üstünde yapılır; her adım geri alınabilir."""
+    if not p.b:
+        p.yeni()
+    ilk = {}
+
+    def say(f):
+        return sum(map(f, p.b.ogeler))
+
+    def basla(arac, f):
+        def g():
+            p._arac(arac)
+            ilk["n"] = say(f)
+        return g
+
+    def adim(baslik, metin, arac, f):
+        return (baslik, metin, lambda: [p.s, p.arac_cubugu.widgetForAction(p.e_arac[arac])], basla(arac, f), lambda: say(f) > ilk["n"])
+    Egitim(p, [
+        ("Akana: beyaz tahta", "Burası ucu bucağı olmayan bir tahta. Akış şeması, kroki, fikir haritası: kâğıda çizer gibi.", lambda: [], None, None),
+        adim("Kutu çiz", "Tahtada sürükle. Bir tane daha istersen <b>R</b> tuşuna bas.", "kutu", lambda o: o.tur in ("kutu", "baklava", "elips")),
+        adim("Bir şekil daha", "Biraz uzağına bir elips çiz; birazdan okla bağlayacağız.", "elips", lambda o: o.tur in ("kutu", "baklava", "elips")),
+        adim("Okla bağla", "Bir şeklin üstünden ötekine sürükle. Kenarları parlayınca bırak: ok ikisine bağlanır, şekli taşısan da kopmaz.", "ok",
+             lambda o: bool(o.bas and o.son)),
+        adim("İçine yaz", "Şeklin üstüne çift tıkla, yaz, sonra boş bir yere tıkla. Oka da böyle yazılır.", "sec", lambda o: bool(o.metin)),
+        ("Görünümünü değiştir", "Bir öğe seçiliyken sağda rengi, dolgusu ve el titremesi çıkar. Hiçbir şey seçili değilken tahtanın rengini değiştirirsin.",
+         lambda: [p.panel], None, None),
+        ("Gezin", "Tekerlek yakınlaştırır. Boşluk tuşuna basılı tutup sürüklersen tahta kayar. <b>Ctrl+0</b> her şeyi ekrana sığdırır.", lambda: [p.s], None, None),
+        ("Paylaş", "<b>Dışa aktar</b> PNG ve SVG yapar, <b>Gönder</b> çizimi öbür modüllere taşır. Hepsi bu!", lambda: [p.ust_ana], None, None),
+    ])
+
+
 def tasarim_egitimi(p):
     """Açık tasarımın üstünde yapılır; her adım geri alınabilir."""
     if not p.s.w:
@@ -542,7 +573,7 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
-        ("Yeni modüller", "<b>Ana menü</b>'de hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
+        ("Yeni modüller", "<b>Ana menü</b>'de beyaz tahta için <b>Akana</b>, hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
          lambda: [p.menu_d], None, None),
         ("Sırada Ülgen", "Bitir'e basınca bu fotoğraf Ülgen'e geçer, tur orada sürer.",
          lambda: [], None, None),
