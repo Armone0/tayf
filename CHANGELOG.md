@@ -9,6 +9,7 @@ Yeni modül: hazır tasarımlar için Umay.
 ### Eklendi
 
 - **Umay, tasarım modülü:** ana menünün “Görsel” dalında, Ayzıt'ın altında. Hazır şablonlar, öğeler, yazı takımları, renk paletleri ve zeminler; gönderiyi hikâyeye ya da afişe uyarlama; sayfa şeridi. PNG, JPEG ve PDF verir, projesi `.tds` dosyasıdır. Ayzıt'tan, Ülgen'den ve Mergen'den tasarıma görsel gider.
+- **Umay'a içe aktarma:** PowerPoint ve PDF dosyaları yazısı, görseli ve şekilleri düzenlenebilir tasarım olarak açılır. Eksik ya da farklı gelenler listelenir, liste kopyalanır.
 
 ## [2.7.1] - 2026-12-25
 
