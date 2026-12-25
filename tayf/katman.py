@@ -1728,6 +1728,8 @@ def renk_simgesi(renk):
 class Studyo(AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
     bolume_git = pyqtSignal(int)
+    resim_gonderildi = pyqtSignal(str, QImage, str)  # GONDER'deki hedef, işin tek resmi, adı
+    GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Tulpar'daki çizime", "cizim", "kalem"))
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
     VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
@@ -1736,6 +1738,7 @@ class Studyo(AnaPencere):
     def __init__(self):
         super().__init__()
         self.kurtar_isci = self.kurtarilan = None
+        self.e_gonderler = {}
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
@@ -1965,7 +1968,14 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
-            self.e_gonder = E(m, "Şekil ve yazıları Ülgen'e gönder", self.gonder, "Ctrl+L")
+        g = self._gonder_menusu(m)
+        if self.BOLUM == 2:
+            self.e_gonder = E(g, "Şekil ve yazılar Ülgen'e", self.gonder, "Ctrl+L")
+            E(g, "Şekil ve yazılar Ulukayın'daki sayfaya", lambda: self.gonder(True)).setIcon(tema.simge("sayfa"))
+            self.e_gonder.setIcon(tema.simge("katmanlar"))
+        for ad, hedef, r in self.GONDER:
+            self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self._resim_gonder(h))
+            self.e_gonderler[hedef].setIcon(tema.simge(r))
         m.addSeparator()
         E(m, "Kapat ve ana menüye dön", self.belgeyi_kapat, "Ctrl+W", foto=False)
         E(m, "Çıkış", self.close, "Ctrl+Q", foto=False)
@@ -2049,13 +2059,15 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         self.menu_dugmesi(t, self.bolume_git.emit)
         for x in ((ac, "Aç", "ac"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
                   (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk",
-                  (onizle, "Önizle", "goz"), (aktar, "Dışa aktar", "aktar")):
+                  (onizle, "Önizle", "goz"), "gonder", (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
                 t.addWidget(b)
             elif x is None:
                 t.addSeparator()
+            elif x == "gonder":
+                self._gonder_dugmesi(t)
             else:
                 e, ad, r = x
                 if e is not aktar:  # onunkiler hazır
@@ -2155,6 +2167,25 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         k = Katman("Fotoğraf", w / 2, h / 2, im)
         k.bagli = ayar and {"yol": str(kaynak), "ayar": ayar}
         self.belge_ac(w, h, [k], ad, kaynak)
+
+    def _tek_resim(self):
+        """Başka modüle giden resim; gönderilemiyorsa None."""
+        return birlestir(self.s.katmanlar, self.s.w, self.s.h)
+
+    def _resim_gonder(self, hedef):
+        self._bekleyeni_yaz()
+        self.s.kalem_birak()
+        im = []
+        if self._dene("Gönderilemedi", lambda: im.append(self._tek_resim())) and im[0]:
+            self.resim_gonderildi.emit(hedef, im[0], Path(self.ad).stem)
+
+    def resim_koy(self, im, ad, bagli=None):
+        """Resmi tuvale sığdırıp ortaya yeni katman olarak koyar."""
+        k = Katman(ad, self.s.w / 2, self.s.h / 2, im)
+        k.bagli = bagli
+        k.olcek = min(1, self.s.w * 0.8 / im.width(), self.s.h * 0.8 / im.height())
+        self.katman_ekle(k)
+        self._arac("tasi")
 
     def cizim_al(self, w, h, katmanlar):
         """Çizim bölümünden gelen şekil ve yazıları, tuvale sığdırıp ortalayarak en üste ekler."""
@@ -2857,10 +2888,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
             if not self.s.w:
                 self.resimden_ac(im, Path(yol).name, yol)
                 return
-            k = Katman(Path(yol).stem, self.s.w / 2, self.s.h / 2, im)
-            k.olcek = min(1, self.s.w * 0.8 / im.width(), self.s.h * 0.8 / im.height())
-            self.katman_ekle(k)
-            self._arac("tasi")
+            self.resim_koy(im, Path(yol).stem)
         self._dene("Eklenemedi", ekle)
 
     # --- seçim işlemleri ---

@@ -133,12 +133,27 @@ class AnaPencere(QMainWindow):
         c.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if genis else Qt.ToolButtonIconOnly)
         self.ust_ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
+    def _gonder_menusu(self, dosya_menu):
+        """Açık işi öbür modüllere yollayan menü; üst çubuktaki Gönder düğmesi de bunu açar."""
+        self.gonder_menu = dosya_menu.addMenu(tema.simge("gonder"), "Gönder")
+        self.foto_araclari.append(self.gonder_menu.menuAction())
+        return self.gonder_menu
+
+    def _gonder_dugmesi(self, cubuk):
+        e = self.gonder_menu.menuAction()
+        e.setToolTip("Açık işi başka bir modüle gönder")
+        cubuk.addAction(e)
+        self.gonder_d = cubuk.widgetForAction(e)
+        self.gonder_d.setPopupMode(QToolButton.InstantPopup)
+        for x in self.gonder_menu.actions():
+            x.setShortcutVisibleInContextMenu(True)
+
     def menu_dugmesi(self, cubuk, git):
         """Çubuğun başına ana menü düğmesini koyar; git(-1) çağrılır."""
-        self.menu_d = QToolButton(text="Ana menü", icon=tema.simge("menu"), toolTip="Öbür modüller (Ctrl+Home). Açık işin yerinde kalır.")
-        self.menu_d.setShortcut("Ctrl+Home")
-        self.menu_d.clicked.connect(lambda: git(-1))
-        cubuk.addWidget(self.menu_d)
+        e = QAction(tema.simge("menu"), "Ana menü", self, shortcut="Ctrl+Home", toolTip="Öbür modüller (Ctrl+Home). Açık işin yerinde kalır.")
+        e.triggered.connect(lambda: git(-1))
+        cubuk.addAction(e)
+        self.menu_d = cubuk.widgetForAction(e)
         cubuk.addSeparator()
 
 

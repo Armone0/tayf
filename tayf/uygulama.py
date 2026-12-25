@@ -12,8 +12,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPixmap
+from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
     QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
@@ -166,8 +166,14 @@ class Pencere(AnaPencere):
         self.son_menu = m.addMenu("Son klasörler")
         self._son_menu_doldur()
         m.addSeparator()
-        self.e_studyo = E(m, "Fotoğrafı Ülgen'e gönder (katmanlar)", self.studyoya_gonder, "Ctrl+L")
-        E(m, "Fotoğrafı Ulukayın'a gönder (sayfalar)", self.sayfaya_gonder, "Ctrl+Shift+L")
+        g = self._gonder_menusu(m)
+        self.e_studyo = E(g, "Ülgen'e, yeni tuval olarak", self.studyoya_gonder, "Ctrl+L")
+        self.e_katmana = E(g, "Ülgen'deki işe katman olarak", self.studyoya_ekle)
+        e_sayfa = E(g, "Ulukayın'daki sayfaya", self.sayfaya_gonder, "Ctrl+Shift+L")
+        e_cizim = E(g, "Tulpar'daki çizime", self.cizime_gonder)
+        for e, ad in ((self.e_katmana, "yeni"), (e_sayfa, "sayfa"), (e_cizim, "kalem")):
+            e.setIcon(tema.simge(ad))
+        g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
         self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
@@ -315,11 +321,13 @@ class Pencere(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.menu_dugmesi(t, self.bolume_git)
-        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.e_buyut, onizle, None, aktar):  # gerisi menülerde
+        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.e_buyut, onizle, "gonder", None, aktar):  # gerisi menülerde
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
                 t.addWidget(b)
+            elif e == "gonder":
+                self._gonder_dugmesi(t)
             elif e:
                 t.addAction(e)
             else:
@@ -2472,6 +2480,10 @@ class Pencere(AnaPencere):
             p.bolume_git.connect(self.bolume_git)
             if i == 2:
                 p.gonderildi.connect(self._cizim_geldi)
+                p.sayfaya_gonderildi.connect(self._cizim_sayfaya)
+            p.resim_gonderildi.connect(self._resim_geldi)
+            if i == 3:
+                p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
             p.arac_menu.addSeparator()
             p.arac_menu.addAction(self.e_yapay)
             p.arac_menu.setToolTipsVisible(True)
@@ -2575,6 +2587,61 @@ class Pencere(AnaPencere):
             self.studyo.resimden_ac(qimage(im), "Yeni tuval")
             self.studyo.cizim_al(w, h, katmanlar)
 
+    def _cizim_sayfaya(self, w, h, katmanlar):
+        self._sayfa_goster()
+        if self.sayfa._dene("Eklenemedi", lambda: self.sayfa.cizim_al(w, h, katmanlar)):
+            self._geldi(self.sayfa, "Çizim sayfaya eklendi.")
+
+    def _ulgen_dolu(self):
+        return bool(self.studyo and self.studyo.s.w)
+
+    @staticmethod
+    def _geldi(p, metin):
+        p.bildir(metin)
+        p.bildirim_sure.start()
+
+    def _resim_geldi(self, hedef, im, ad):
+        """Ülgen'den ya da Ulukayın'dan tek resim olarak gelen iş."""
+        if hedef == "foto":
+            self._ulgenden_foto(im, ad)
+        elif hedef in ("sayfa", "cizim"):
+            self._resmi_koy(hedef, im, ad)
+        else:
+            self._goster(self._modul(1))
+            if hedef == "katman" and self._ulgen_dolu():
+                self.studyo.resim_koy(im, ad)
+                self._geldi(self.studyo, "Sayfa yeni katman olarak eklendi.")
+            elif self.studyo.birakilabilir():
+                self.studyo.resimden_ac(im, ad)
+
+    def _ulgenden_foto(self, im, ad):
+        """Ülgen'deki işi yeni bir dosya olarak yazıp açar; var olan hiçbir dosyanın üstüne yazılmaz."""
+        st = self.studyo
+        yer = next((Path(y).parent for y in (st.kaynak, st.proje) if y and Path(y).parent.is_dir()),
+                   Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation) or Path.home()))
+        yol = dosya.bos_ad(yer / f"{ad}_ulgen.png")
+        zemin = QImage(im.size(), im.format())
+        zemin.fill(Qt.white)
+        c = QPainter(zemin)
+        c.drawImage(0, 0, im)
+        c.end()
+        if st._dene("Gönderilemedi", lambda: st.resim_yaz(str(yol), zemin)):
+            self._goster(self)
+            self.konum_ac(yol)
+            self.bildir(f"Ülgen'deki iş yeni fotoğraf oldu: {yol.name}", yol)
+
+    def _resmi_koy(self, hedef, im, ad):
+        """Resmi Ulukayın'da ya da Tulpar'da seçili şeklin içine, şekil seçili değilse ortaya koyar."""
+        if hedef == "sayfa":
+            self._sayfa_goster()
+        else:
+            self._cizim_goster()
+        p = self.sayfa if hedef == "sayfa" else self.cizim
+        c = p._cerceve()
+        if p._dene("Eklenemedi", lambda: p.foto_koy(im, ad, c)):
+            self._geldi(p, f'Seçili "{c.ad}" şeklinin içine kondu. Geri almak için Ctrl+Z.' if c else
+                        "Sayfaya eklendi." if hedef == "sayfa" else "Çizime eklendi.")
+
     def _ayarlar(self):
         return copy.deepcopy({k: v for k, v in self.p.items() if k not in islem.KUNYE})
 
@@ -2597,7 +2664,21 @@ class Pencere(AnaPencere):
 
     def sayfaya_gonder(self):
         """Düzenlenmiş fotoğraf Sayfa'da seçili şeklin içine oturur; şekil seçili değilse sayfanın ortasına gelir."""
-        self._gonder(False, "Ulukayın", self._sayfada_ac)
+        self._gonder(False, "Ulukayın", lambda yol, im: self._resmi_koy("sayfa", im, yol.stem))
+
+    def cizime_gonder(self):
+        self._gonder(False, "Tulpar", lambda yol, im: self._resmi_koy("cizim", im, yol.stem))
+
+    def studyoya_ekle(self):
+        """Fotoğraf Ülgen'de açık olan işe katman olarak eklenir; Ayzıt'taki ayarlarına bağlı kalır."""
+        self._gonder(False, "Ülgen", self._studyoya_kat)
+
+    def _studyoya_kat(self, yol, im):
+        if not self._ulgen_dolu():
+            return self._studyoda_ac(yol, im)
+        self._goster(self.studyo)
+        self.studyo.resim_koy(im, yol.stem, {"yol": str(yol), "ayar": self.gonderilen[1]})
+        self._geldi(self.studyo, "Fotoğraf yeni katman olarak eklendi. Ayzıt'taki ayarı değişirse yenilenir.")
 
     def _gonder(self, tazele, ad, varis):
         self._durdu()
@@ -2613,12 +2694,6 @@ class Pencere(AnaPencere):
         self._durdu()
         im, p = self.foto["tam"], copy.deepcopy(self.p)
         Onizleme(self, self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))).exec_()
-
-    def _sayfada_ac(self, yol, im):
-        self._sayfa_goster()
-        c = self.sayfa._cerceve()
-        if self.sayfa._dene("Eklenemedi", lambda: self.sayfa.foto_koy(im, yol.stem, c)):
-            self.sayfa.bildir(f'Fotoğraf seçili "{c.ad}" şeklinin içine kondu. Geri almak için Ctrl+Z.' if c else "Fotoğraf sayfaya eklendi.")
 
     def _gonderilen_geldi(self, yol, im):
         self.statusBar().clearMessage()

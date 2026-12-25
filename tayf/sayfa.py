@@ -352,6 +352,7 @@ class Sayfa(DuzenStudyo):
     AD, BOLUM, RENK_ADI, CIZIM = "Ulukayın", 3, "Çizim rengi", True
     UZANTI, TUR, SAHNE = ".tsf", "Sayfa belgesi (*.tsf)", SayfaTuvali
     METIN = Metin
+    GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"))
 
     def __init__(self):
         super().__init__()
@@ -804,6 +805,23 @@ class Sayfa(DuzenStudyo):
     def resim_yollari(self, yol):
         n = len(self.sayfalar)
         return [yol] if n == 1 else [yol.with_name(f"{yol.stem}-{i:0{len(str(n))}d}{yol.suffix}") for i in range(1, n + 1)]
+
+    def _tek_resim(self):
+        self._bitir()
+        self._yenile()
+        if self.yer < 0:
+            self.bildir("Ana sayfa gönderilmez. Önce göndereceğin sayfaya geç.")
+            self.bildirim_sure.start()
+            return None
+        return self.sayfa_ciktisi(self.yer)
+
+    def cizim_al(self, w, h, katmanlar):
+        """Tulpar'dan gelen şekil ve yazılar tek grup olarak ortaya gelir; sayfadan büyükse küçülür."""
+        o = min(1, self.s.w / w, self.s.h / h)
+        for k in katmanlar:
+            k.x, k.y, k.olcek = self.s.w / 2 + (k.x - w / 2) * o, self.s.h / 2 + (k.y - h / 2) * o, k.olcek * o
+            k.grup = int(len(katmanlar) > 1)
+        self._pano_ekle(proje_bayt(self.s.w, self.s.h, katmanlar))
 
     def sayfa_ciktisi(self, i):
         """i. sayfanın kesilmiş hâli, beyaz kâğıtta."""
