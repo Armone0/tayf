@@ -4,6 +4,7 @@
 
 Notalar çalgıdan bütün olarak bir kez alınır ve saklanır; parça üretirken yalnız toplanır. Ses aygıtına yazan iş parçacığı da buradadır.
 """
+import random
 import threading
 import time
 from bisect import bisect_left
@@ -60,7 +61,9 @@ class Plan:
         for k in v["kanallar"]:
             a = dict(k["ayar"])
             g = 0.0 if k["sessiz"] or solo and not k["solo"] else kazanc(k["duzey"])
-            self.kanal[k["id"]] = (k["tur"], a, (k["tur"], tuple(a.items()), id(ornekler.get(a.get("ses")))), g * ses.yay(1, k["pan"] / 100), k["iz"], k["perde"], k["kes"])
+            self.kanal[k["id"]] = (k["tur"], a, (k["tur"], tuple(a.items()), id(ornekler.get(a.get("ses")))), g * ses.yay(1, k["pan"] / 100), k["iz"], k["perde"],
+                                   frozenset(x["id"] for x in v["kanallar"] if (k["kes"] if x is k else k.get("kesgrup") and k["kesgrup"] == x.get("kesgrup"))))
+        self.katman = {k["id"]: k["katman"] for k in v["kanallar"] if k.get("katman")}
         if eski:
             self.olay, self.yer, self.son = eski.olay, eski.yer, eski.son
         else:
@@ -131,7 +134,7 @@ class Motor:
         self.yuk = 0.0
         t = np.arange(1800) / HIZ
         self.tik_sesi = [(np.sin(2 * np.pi * f * t) * np.exp(-t * 160) * 0.35).astype(np.float32) for f in (1600, 1050)]
-        self.tiklar = []
+        self.tiklar, self.zar = [], random.Random()
 
     # --- arayüzden çağrılır ---
 
@@ -167,11 +170,13 @@ class Motor:
 
     def bas(self, kanal, perde, guc=100, tut=CANLI_TUT):
         p = self.plan
-        if p and kanal in p.kanal:
-            self.istek.append(("bas", kanal, perde, guc, p.nota(self.depo, kanal, perde, tut)))
+        for k in (kanal, *p.katman.get(kanal, ())) if p else ():
+            if k in p.kanal:
+                self.istek.append(("bas", k, perde, guc, p.nota(self.depo, k, perde, tut)))
 
     def birak(self, kanal, perde):
-        self.istek.append(("birak", kanal, perde))
+        for k in (kanal, *self.plan.katman.get(kanal, ())) if self.plan else ():
+            self.istek.append(("birak", k, perde))
 
     # --- ses iş parçacığında ---
 
@@ -215,7 +220,7 @@ class Motor:
         _, _, _, _, _, _, kes = p.kanal[kanal]
         if kes:
             for s in self.sesler:
-                if s.kanal == kanal and s.i >= 0:
+                if s.kanal in kes and s.i > 0:  # birlikte başlayanlar birbirini kesmez
                     self._sustur(s, n, 220)
         self.sesler.append(Ses(x, -n, kanal, perde, (guc / 100) ** 1.5 * ses.yay(1, pan / 100), canli))
 
@@ -229,10 +234,10 @@ class Motor:
         for _ in range(64):  # döngü çok kısaysa sonsuza kadar dönmesin
             son = min(self.tik + kalan, d[1] if d else 1e18)
             for i in range(bisect_left(p.yer, self.tik), len(p.yer)):
-                b, u, kanal, perde, guc, pan = p.olay[i]
+                b, u, kanal, perde, guc, pan, atla = p.olay[i]
                 if b >= son:
                     break
-                if kanal in p.kanal and p.kanal[kanal][3].any():
+                if kanal in p.kanal and p.kanal[kanal][3].any() and not (atla and self.zar.random() * 100 < atla):
                     n = min(int(n0 + (b - self.tik) / hiz), BLOK - 1)
                     self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul))
             if self.metronom:
@@ -336,7 +341,7 @@ def dok(v, ornekler, sarki=True, desen=None, depo=None, ilerle=None, izler=None)
     """Projeyi baştan sona sese çevirir: (2, n). Sonunda yankılar sönene kadar, en çok 12 saniye bekler.
     ilerle(oran) False dönerse durur ve None verir. izler: yalnız bu mikser izi duyulsun."""
     m = Motor()
-    m.depo = depo or m.depo
+    m.depo, m.zar = depo or m.depo, random.Random(1)  # aynı şarkı hep aynı dosyayı versin
     v = {**v, "dongu": None}
     if izler is not None:
         v["mikser"] = [{**x, "solo": i == izler, "sessiz": x["sessiz"] and i != izler} for i, x in enumerate(v["mikser"])]
@@ -384,7 +389,7 @@ class Hazirlayici(threading.Thread):
             hiz = p.v["tempo"] * PPQ / 60 / HIZ
             i = bisect_left(p.yer, self.m.tik)  # önce sırası yakın olanlar
             gorulen = set()
-            for b, u, kanal, perde, _, _ in p.olay[i:] + p.olay[:i]:
+            for b, u, kanal, perde, *_ in p.olay[i:] + p.olay[:i]:
                 if self.uyan.is_set() or self.kapan:
                     break  # proje değişti: yeni hâliyle baştan
                 if kanal in p.kanal and (kanal, perde, u) not in gorulen:

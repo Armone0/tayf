@@ -10,6 +10,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, fırça, bıçak ve susturma:** Alt+1'den Alt+4'e. Fırça sürükledikçe nota yazar, bıçak notayı böler, susturma notayı silmeden kapatır.
 - **Korkut, nota başına yön ve ince perde:** piyanonun altındaki şeridin adına tıklayınca Güç, Yön ve İnce arasında değişir; sağ tık ilk değere döner.
 - **Korkut, Gamda kal:** yeni ve taşınan notalar seçili gamın seslerine oturur. F8'e ritimle basınca tempo bulunur.
+- **Korkut, hazır ritimler ve usuller:** Kanallar'daki Ritimler menüsünde 10 Batı ritmi ve 13 usul (düyek, aksak, curcuna, devr-i hindî...). Desen doluysa yeni desene yazılır.
+- **Korkut, adım değerleri:** Alt ile sürükleyince adımın gücü, yönü, perdesi ya da çalma olasılığı değişir. Adımlar sağa sola kaydırılır, Öklid ritmi vuruşları eşit aralıkla dağıtır.
+- **Korkut, kanallar arası bağlar:** kesme grubu (kapalı zil açık zili susturur), katman (bir kanalın notaları başka kanallarda da çalar), kanala ayrı salınım payı ve kanal grupları.
 
 ### Değişti
 

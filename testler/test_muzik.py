@@ -74,6 +74,53 @@ def raf(w):
     assert w.k_ad.text() == "Piyano" and w.piyano.notalar() == []
 
 
+def ritim(w):
+    """Adım değerleri, gruplar, katman, Öklid, kaydırma, hazır ritim."""
+    r, desen, n0 = w.raf, w.desen_no, len(w.v["kanallar"])
+
+    def yer(kanal, adim):
+        return QPoint(int(r.SOL + (adim + 0.5) * r.adim), int(r.UST + (kanal + 0.5) * r.SATIR))
+    w.kanal_sec(1)
+    n = w.desen()["nota"]["1"]
+    for ad, i in (("Olasılık", 7), ("Yön", 4), ("Perde", 2)):
+        r.deger = ad
+        once = beste.nota_al(n[0], i)
+        suruk(r, yer(0, n[0][0] // ADIM), yer(0, n[0][0] // ADIM) + QPoint(0, 30), tus=Qt.AltModifier)
+        assert beste.nota_al(n[0], i) != once and r.adimli(n), ad
+    assert n[0][7] == 30 and n[0][2] == 52, n[0]
+    cek(w, "ritim")
+    r.deger = "Güç"
+    ilk = [x[0] for x in n]
+    w.adim_kaydir(1)
+    assert [x[0] for x in w.desen()["nota"]["1"]] == [(x + ADIM) % OLCU for x in ilk]
+    w.gruba_koy(w.v["kanallar"][1], "Zil")
+    assert w.r_grup.isVisible() and w.r_grup.count() == 2
+    w._grup_goster(1)
+    assert [k["id"] for k in r.kanallar()] == [2]
+    QTest.mouseClick(r, Qt.LeftButton, pos=QPoint(15, r.UST + r.SATIR // 2))
+    assert w.v["kanallar"][1]["sessiz"] and not w.v["kanallar"][0]["sessiz"], "süzülmüş rafta doğru kanal"
+    w.v["kanallar"][1]["sessiz"] = False
+    w.gruba_koy(w.v["kanallar"][1], "")
+    assert r.grup is None and len(r.kanallar()) == n0
+    w.katman_degistir(w.kanal(), 3)
+    assert w.kanal()["katman"] == [3] and w.k_katman.text() == "Kapalı zil"
+    w.katman_degistir(w.kanal(), 3)
+    eski = muzik.AracPenceresi.exec_
+    try:
+        muzik.AracPenceresi.exec_ = lambda x: x.accept()
+        w.arac_ac(muzik.besteci.OKLID, 0)
+    finally:
+        muzik.AracPenceresi.exec_ = eski
+    assert len(w.desen()["nota"]["1"]) == 5 and w.sekme.currentIndex() == 0
+    sira = w.sira
+    w.ritim_koy("Usul", "Aksak (9/8)")
+    assert w.desen()["uzun"] == 18 * ADIM and w.desen_no != desen and len(w.v["kanallar"]) == n0 + 2 and w.sira == sira + 1
+    cek(w, "usul")
+    w.gecmise_git(-1)
+    assert len(w.v["kanallar"]) == n0 and w.desen_no == desen
+    w.kanal_sec(6)
+
+
 def piyano(w):
     w.piyano_ac(6)
     p = w.piyano
@@ -380,7 +427,7 @@ def main(d):
     w.yeni()
     QTest.qWait(100)
     assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
-    for f in (raf, piyano, araclar, duzen, mikser, calma):
+    for f in (raf, ritim, piyano, araclar, duzen, mikser, calma):
         f(w)
         print("tamam", f.__name__)
     dosyalar(w, d)

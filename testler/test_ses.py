@@ -238,7 +238,7 @@ def besteleme(d):
     # ince perde ve susturma
     v = bir_vurus()
     v["desenler"][0]["nota"] = {"6": [[0, PPQ, 69, 100, 0, 50], [PPQ, PPQ, 60, 100, 0, 0, 1]]}
-    assert beste.desen_olaylari(v, v["desenler"][0]) == [(0, PPQ, 6, 69.5, 100, 0)]
+    assert beste.desen_olaylari(v, v["desenler"][0]) == [(0, PPQ, 6, 69.5, 100, 0, 0)]
     x = dok(v).mean(0)[2000:18000]
     f = np.argmax(np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 18))) * HIZ / (1 << 18)
     assert abs(1200 * np.log2(f / (440 * 2 ** (0.5 / 12)))) < 12, f
@@ -248,8 +248,61 @@ def besteleme(d):
     assert beste.ac(d / "yeni.tmz")[0]["surum"] == 2 and beste.ac(d / "yeni.tmz")[0]["desenler"] == v["desenler"]
     beste.kaydet(bir_vurus(), {}, d / "eski.tmz")
     assert beste.ac(d / "eski.tmz")[0]["surum"] == 1, "yeni özellik kullanılmayan projeyi eski Tayf da açar"
-    v["desenler"][0]["nota"]["6"][0].append(7)
+    v["desenler"][0]["nota"]["6"][1][6] = 2
     hata(lambda: beste.denetle(v))
+
+
+def ritim(d):
+    """Olasılık, kanala ayrı salınım, kesme grubu, katman, Öklid, hazır ritimler ve usuller."""
+    v = beste.bos()
+    v["salinim"] = 60
+    v["kanallar"][0].update(salinim=0, katman=[2])
+    v["desenler"][0]["nota"] = {"1": [[ADIM, 0, 60, 100, 0]], "3": [[ADIM, 0, 60, 100, 0, 0, 0, 40]]}
+    o = sorted(beste.desen_olaylari(v, v["desenler"][0]), key=lambda x: x[2])
+    assert [(x[0], x[2], x[6]) for x in o] == [(ADIM, 1, 0), (ADIM, 2, 0), (ADIM + ADIM * 0.4, 3, 40)], o
+    beste.kaydet(v, {}, d / "r.tmz")
+    assert beste.ac(d / "r.tmz")[0]["kanallar"][0]["katman"] == [2]
+    beste.kanal_sil(v, 2)
+    assert v["kanallar"][0]["katman"] == []
+    # olasılık: yarı yarıya atlanan 400 nota
+    v = beste.bos()
+    v["mikser"][0]["efekt"] = []
+    v["desenler"][0].update(uzun=400 * ADIM, nota={"1": [[i * ADIM, 0, 60, 100, 0, 0, 0, 50] for i in range(400)]})
+    m, basladi = motor.Motor(), []
+    m._baslat = lambda *a, **k: basladi.append(a)
+    m.yukle(v, False, 1, {})
+    m.plan.dongu = None
+    m.cal(0)
+    while not m.bitti:
+        m.uret()
+    assert 140 < len(basladi) < 260, len(basladi)
+    a = motor.dok({**v, "desenler": [{**v["desenler"][0], "uzun": OLCU}]}, {}, False, 1)
+    assert np.array_equal(a, motor.dok({**v, "desenler": [{**v["desenler"][0], "uzun": OLCU}]}, {}, False, 1)), "dışa aktarma her seferinde aynı"
+    # kesme grubu: kapalı zil açık zili susturur, birlikte başlayanlar susturmaz
+    v = beste.bos()
+    v["mikser"][0]["efekt"] = []
+    acik = beste.kanal_ekle(v, *calgi.hazir("Açık zil"), "Açık zil")
+    v["desenler"][0]["nota"] = {str(acik["id"]): [[0, 0, 60, 100, 0]], "3": [[ADIM, 0, 60, 1, 0]]}
+
+    def kuyruk():
+        x = dok(v)
+        return np.abs(x[:, int(0.2 * HIZ):int(0.3 * HIZ)]).max()
+    ilk = kuyruk()
+    acik["kesgrup"] = v["kanallar"][2]["kesgrup"] = 3
+    assert ilk > 0.005 and kuyruk() < ilk * 0.05, (ilk, kuyruk())
+    # adım araçları
+    o = {"uzun": OLCU, "bas": 0, "kok": 0, "gam": None}
+    assert "".join("x" if any(n[0] == i * ADIM for n in besteci.uygula(besteci.OKLID, [], {"vurus": 3, "adim": 8}, o)) else "." for i in range(8)) in ("x..x..x.", "x..x.x..", "x.x..x..")
+    assert len(besteci.uygula(besteci.OKLID, [], {"vurus": 5}, o)) == 5
+    assert [n[0] for n in besteci.kaydir([[0, 0, 60, 100, 0], [15 * ADIM, 0, 60, 100, 0]], 1, OLCU)] == [ADIM, 0]
+    for grup, l in besteci.RITIMLER.items():
+        for ad in l:
+            assert len({len(x) for x in l[ad].values()}) == 1, ad
+            uzun, sesler = besteci.ritim(grup, ad)
+            assert uzun >= 8 * ADIM and all(calgi.hazir(s)[0] == "davul" or s.startswith("Darbuka") for s in sesler)
+    for ad, (zaman, vurus) in besteci.USULLER.items():
+        pay, payda = map(int, ad[ad.index("(") + 1:-1].split("/"))
+        assert zaman * payda == 16 and sum(int(x[1:]) for x in vurus.split()) == pay, ad
 
 
 def calma():
@@ -362,7 +415,7 @@ def ayri_islem():
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, ritim, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()
