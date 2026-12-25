@@ -1,8 +1,11 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Ana menü: modül seçme, tek pencere, açık işlerin kartları, dosyayla açılış, kapanış. Çalıştır: python testler/test_menu.py [görüntü klasörü]"""
+import json
+import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -11,7 +14,7 @@ import numpy as np
 from PyQt5.QtCore import QPointF, Qt
 from PyQt5.QtGui import QColor
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import katman as K
@@ -124,6 +127,8 @@ def main(d):
     print("tamam gönder")
     projeler(d)
     print("tamam projeler")
+    ekran(d)
+    print("tamam ekran")
     del uyg
 
 
@@ -150,6 +155,54 @@ def projeler(d):
     c.proje_yukle(str(d / "eski.fdk"))
     assert c.ad == "eski.fdk"
     w.close()
+
+
+# Ayrı süreç, ekranı durmadan çeker: arkadaki eflatunun ve beyazın payını, başlık çubuğunun parlaklığını yazar.
+CEKIM = """
+import json, sys, time
+from pathlib import Path
+from PIL import Image, ImageGrab
+import numpy as np
+cikti, dur, kareler = Path(sys.argv[1]), Path(sys.argv[2]), []
+while not dur.exists():
+    im = ImageGrab.grab()
+    a = np.asarray(im.convert("RGB")).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    k = [time.time(), float(((r > 180) & (g < 90) & (b > 180)).mean()), float((a.min(2) > 235).mean()), float(np.median(a[8:20, 300:600]))]
+    kareler.append(k)
+    cikti.write_text(json.dumps(kareler))
+"""
+
+
+def ekran(d):
+    """Yalnız Windows'ta: modül değişirken arkadaki masaüstü ya da boş beyaz pencere görünmez, başlık çubuğu koyudur."""
+    if QApplication.platformName() != "windows":
+        return
+    arka = QWidget()
+    arka.setStyleSheet("background: #ff00ff")
+    arka.showFullScreen()
+    w = uygulama.Pencere()
+    w.setWindowState(Qt.WindowMaximized)
+    w.menu_goster()
+    QTest.qWait(1500)
+    cikti, dur, anlar = d / "kareler.json", d / "dur", []
+    cekim = subprocess.Popen([sys.executable, "-c", CEKIM, str(cikti), str(dur)])
+    bekle(lambda: cikti.exists())
+    for i in (0, -1, 1, -1, 2, -1, 0, -1, 1, 2, -1, 0, -1):
+        anlar.append((i, time.time()))
+        w.bolume_git(i)
+        QTest.qWait(700)
+    dur.touch()
+    cekim.wait(30)
+    kareler = json.loads(cikti.read_text())
+    arka.close()
+    w.close()
+    print(len(kareler), "kare; başlık", {round(k[3]) for k in kareler})
+    for (i, t), (_, son) in zip(anlar, [*anlar[1:], (0, 1e12)]):
+        k = [x for x in kareler if t <= x[0] < son]
+        print(i, len(k), "kare; arka plan en çok %.3f, beyaz en çok %.3f" % (max(x[1] for x in k), max(x[2] for x in k)))
+    assert max(k[1] for k in kareler) < 0.02, "modül değişirken arkadaki masaüstü göründü"
+    assert max(k[3] for k in kareler) < 90, "başlık çubuğu koyu değil"
 
 
 def eylem(p, bas):
