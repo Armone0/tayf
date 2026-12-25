@@ -1322,8 +1322,8 @@ class TahtaPenceresi(AnaPencere):
 
     def yapistir(self):
         m, p = QApplication.clipboard().mimeData(), self._bakilan()
-        if m.hasFormat(PANO):
-            self._dene("Yapıştırılamadı", lambda: self._ortala(T.oku(bytes(m.data(PANO))).ogeler, p))
+        if m.hasFormat(PANO):  # Windows panodaki verinin sonuna sıfır baytları ekleyebilir
+            self._dene("Yapıştırılamadı", lambda: self._ortala(T.oku(bytes(m.data(PANO)).rstrip(b"\0")).ogeler, p))
         elif m.hasImage():
             t = QBuffer()
             t.open(QBuffer.WriteOnly)

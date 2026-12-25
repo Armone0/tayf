@@ -204,6 +204,12 @@ def ac():
     return w, p, p.s
 
 
+def beklenmeyen_uyari(_, baslik, metin, *a):
+    """Uyarı penceresi testi bekletir; onun yerine hemen düşsün."""
+    print(f"beklenmeyen uyarı: {baslik}: {metin}", flush=True)
+    os._exit(1)
+
+
 def kapat(w, p):
     p.kayitli = p.b
     w.close()
@@ -483,12 +489,13 @@ if __name__ == "__main__":
     gecici = Path(tempfile.mkdtemp())
     uygulama.VERI = gecici / "veri"  # kullanıcının gerçek ayarlarına dokunma
     a = uygulama.uygulama()
+    QMessageBox.warning = beklenmeyen_uyari
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if cikti:
         cikti.mkdir(parents=True, exist_ok=True)
     for ad, f in list(globals().items()):
         if ad.startswith("test_") and callable(f):
             f(gecici) if f.__code__.co_argcount else f()
-            print("tamam", ad)
+            print("tamam", ad, flush=True)
     if cikti:
         ekranlar(cikti)
