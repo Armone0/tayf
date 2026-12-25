@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><title>Tayf yol haritası</title>
-<meta name="claude:search" content="Tayf uygulamasının animasyonlu yol haritası. Beyaz bir ışık çubuğu renkli kollara ayrılır; her kol bir modüldür ve sürümler, fazlar boyunca aşağı akar. Biten, yapılan, gelecek ve karar bekleyen işler dallarda durur; bir işe dokununca bağlı olduğu işler ışıklanır. Koyu zemin, zaman çizelgesi, roadmap, git grafiği görünümü.">
+<meta name="claude:search" content="Tayf uygulamasının animasyonlu yol haritası. Beyaz bir ışık çubuğu renkli kollara ayrılır; her kol bir daldır, içinde modüller vardır ve sürümler, fazlar boyunca aşağı akar. Biten, yapılan, gelecek ve karar bekleyen işler dallarda durur; bir işe dokununca bağlı olduğu işler ışıklanır. Koyu zemin, zaman çizelgesi, roadmap, git grafiği görünümü.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#1c1c1c;--pan:#262626;--cizgi:#3a3a3a;--ink:#ececec;--ink2:#b9b9b9;--isik:#f4f1ea;
---ayzit:#e8a33d;--ulgen:#35a66f;--ortak:#f4f1ea;--tulpar:#9ba3a1;--ulukayin:#3a9fa8}
+:root{color-scheme:dark;--bg:#1c1c1c;--pan:#262626;--cizgi:#3a3a3a;--ink:#ececec;--ink2:#b9b9b9;--isik:#f4f1ea;--simdi:#e8a33d}
 *{box-sizing:border-box;min-width:0}
 html{overflow-x:clip}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
@@ -21,7 +20,7 @@ nav>div{max-width:1240px;margin:auto;padding:8px 16px;display:flex;gap:8px;align
 #seritler{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;position:relative}
 #seritler button{flex:none;height:44px;padding:0 12px;border-radius:22px;color:var(--ink2);white-space:nowrap;font-weight:500}
 #seritler button[aria-current=true]{background:#3a3a3a;color:var(--ink)}
-#seritler button.simdi{color:var(--ayzit)}
+#seritler button.simdi{color:var(--simdi)}
 #harita{position:relative;max-width:1240px;margin:auto;padding:0 16px 40px}
 #cizim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
 #tepe,.faz{display:grid;grid-template-columns:200px repeat(5,minmax(0,1fr));column-gap:14px}
@@ -35,7 +34,7 @@ nav>div{max-width:1240px;margin:auto;padding:8px 16px;display:flex;gap:8px;align
 .faz h2 span{display:block;font-size:18px;line-height:1.25;margin-top:6px}
 .bas{position:relative;z-index:2}.bas p{margin:8px 0 0;font-size:14px;color:var(--ink2)}
 .hucre{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;padding-inline-start:46px;padding-top:2px}
-.hucre h3{display:none}
+.hucre h3{margin:2px 0 -2px 4px;font-size:14px;line-height:1.3;font-weight:600;color:var(--r)}.hucre .is+h3{margin-top:12px}
 .is{display:block;min-height:44px;padding:5px 6px 5px 4px;border-radius:8px;font-size:15px;line-height:1.28;transition:opacity .4s}
 .is:hover{background:#ffffff12}
 .is.plan,.is.bekliyor,.is.ertelendi{color:#c9c9c9}.is.simdi{font-weight:600}
@@ -62,14 +61,13 @@ footer{max-width:1240px;margin:auto;padding:22px 16px 90px;color:var(--ink2);fon
 #tepe div{flex:none;padding:4px 9px;font-size:14px}#tepe small{display:none!important}
 .faz{display:block;padding:26px 0 16px 104px}
 .hucre{padding:14px 0 0 0}.hucre:empty{display:none}
-.hucre h3{display:block;margin:0 0 0 4px;font-size:14px;font-weight:600;color:var(--r)}
 }
 @media(max-width:999px) and (min-width:640px){.hucre{display:grid;grid-template-columns:1fr}.is{font-size:16px}}
 @media(max-width:420px){#tepe div{padding:4px 7px;font-size:13px}#sayac button{padding:0 11px;gap:6px}#oynat{padding:0 14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><h1>Tayf yol haritası</h1>
-<p id="ozet">Her renk bir modül, her dal bir iş. Bir işe dokununca neye bağlı olduğu ışıklanır.</p>
+<p id="ozet">Her renk bir dal, her uç bir iş. Bir işe dokununca neye bağlı olduğu ışıklanır.</p>
 <div id="sayac" role="group" aria-label="Duruma göre süz"></div><div id="yeni" hidden></div></header>
 <nav aria-label="Fazlar"><div><button id="oynat">Baştan oynat</button><div id="seritler"></div></div></nav>
 <main id="harita"><svg id="cizim" aria-hidden="true"></svg><div id="tepe"></div><div id="fazlar"><p id="hata">Yol haritası yükleniyor.</p></div></main>
@@ -78,23 +76,23 @@ footer{max-width:1240px;margin:auto;padding:22px 16px 90px;color:var(--ink2);fon
 <script>
 {
 const $=i=>document.getElementById(i),kac=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const M=[['ayzit','Ayzıt','Fotoğraf'],['ulgen','Ülgen','Katmanlar'],['ortak','Ortak','Bütün Tayf'],['tulpar','Tulpar','Çizim'],['ulukayin','Ulukayın','Sayfalar']];
 const D={bitti:'Bitti',simdi:'Yapılıyor',plan:'Gelecek',bekliyor:'Kurulum bekliyor',karar:'Karar bekliyor',ertelendi:'Şimdilik ertelendi'};
 const S=[['bitti','bitti'],['simdi','yapılıyor'],['plan','gelecek'],['karar','beklemede']];
 const sinif=d=>d==='bekliyor'||d==='ertelendi'?'karar':d, az=matchMedia('(prefers-reduced-motion:reduce)').matches, svg=$('cizim');
-const el={},is={},fazi={};let V,acilan=[],yer={},sec=null,suz=null,isik=1e9,kare=0,oyun=false,kollar=[],boy=0,simdiY=0,parca=[];
-const renk=m=>`var(--${m})`;
+const el={},is={},fazi={};let V,M=[],MK={},acilan=[],yer={},sec=null,suz=null,isik=1e9,kare=0,oyun=false,kollar=[],boy=0,simdiY=0,parca=[];
+const kol=i=>MK[is[i].m],renk=k=>M.find(m=>m[0]===k)[3];
 const isaret=(d,r,x,y)=>d==='bitti'?`<circle cx="${x}" cy="${y}" r="7" fill="${r}"/><path d="M${x-3} ${y}l2.300 2.300 4-4.500" fill="none" stroke="#1c1c1c" stroke-width="2"/>`
  :d==='simdi'?`<circle class="nabiz" cx="${x}" cy="${y}" r="8" fill="none" stroke="${r}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="8" fill="#1c1c1c" stroke="${r}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="3.500" fill="${r}"/>`
  :d==='plan'?`<circle cx="${x}" cy="${y}" r="6" fill="#1c1c1c" stroke="${r}" stroke-width="2"/>`
  :`<path d="M${x} ${y-9}l9 9-9 9-9-9z" fill="#1c1c1c" stroke="${r}" stroke-width="2"/><path d="M${x} ${y-4}v4.500M${x} ${y+3}v1.500" stroke="${r}" stroke-width="2"/>`;
 
 function kur(v){V=v;
+ M=v.kollar.map(k=>[k.id,k.ad,k.alt,/^#[0-9a-f]{6}$/i.test(k.renk)?k.renk:'#f4f1ea',k.moduller]);for(const k of M)for(const m in k[4])MK[m]=k[0];
  for(const f of v.fazlar)for(const i of f.isler){is[i.id]=i;fazi[i.id]=f}
  for(const i of Object.values(is))for(const [k,t] of [['bekler','acar'],['ilgili','devam']])for(const b of i[k]||[])if(is[b])(is[b][t]=is[b][t]||[]).push(i.id);
- $('tepe').innerHTML='<span></span>'.repeat(innerWidth>999?1:0)+M.map(([m,a,t])=>`<div data-m="${m}" style="background:${renk(m)}">${a}<small>${t}</small></div>`).join('');
+ $('tepe').innerHTML='<span></span>'.repeat(innerWidth>999?1:0)+M.map(([m,a,t])=>`<div data-m="${m}" style="background:${renk(m)}">${kac(a)}<small>${kac(t)}</small></div>`).join('');
  $('fazlar').innerHTML=v.fazlar.map(f=>`<section class="faz${f.id===v.simdi?' simdi':''}" id="${kac(f.id)}"><div class="bas"><h2>${kac(f.no)}<span>${kac(f.ad)}</span></h2>${f.tarih?`<p>${kac(f.tarih)}</p>`:''}<p>${kac(f.ozet)}</p></div>`
-  +M.map(([m,a])=>{const l=f.isler.filter(i=>i.m===m);return `<div class="hucre" data-m="${m}" style="--r:${renk(m)}">${l.length?`<h3>${a}</h3>`:''}${l.map(i=>`<button class="is ${kac(i.d)}" data-i="${kac(i.id)}" aria-label="${kac(i.ad)}, ${a}, ${D[i.d]||''}">${kac(i.ad)}${i.d!=='bitti'&&i.d!=='plan'?`<em>${D[i.d]||''}</em>`:''}</button>`).join('')}</div>`}).join('')+'</section>').join('');
+  +M.map(([m,,,,mo])=> `<div class="hucre" data-m="${m}" style="--r:${renk(m)}">${Object.entries(mo).map(([k,a])=>{const l=f.isler.filter(i=>i.m===k);return l.length?`<h3>${kac(a)}</h3>`+l.map(i=>`<button class="is ${kac(i.d)}" data-i="${kac(i.id)}" aria-label="${kac(i.ad)}, ${kac(a)}, ${D[i.d]||''}">${kac(i.ad)}${i.d!=='bitti'&&i.d!=='plan'?`<em>${D[i.d]||''}</em>`:''}</button>`).join(''):''}).join('')}</div>`).join('')+'</section>').join('');
  document.querySelectorAll('.hucre').forEach(h=>{if(!h.children.length)h.textContent=''});
  document.querySelectorAll('.is').forEach(b=>el[b.dataset.i]=b);
  $('seritler').innerHTML=v.fazlar.map(f=>`<button data-f="${kac(f.id)}" class="${f.id===v.simdi?'simdi':''}">${kac(f.no)}</button>`).join('');
@@ -114,14 +112,14 @@ function ciz(){if(!V)return;const h=$('harita'),R=h.getBoundingClientRect(),dar=
  boy=R.height;const ilk=at(document.querySelector('.hucre')),K={},son={};
  const pill=[...$('tepe').querySelectorAll('div')].map(at),sirala=document.querySelectorAll('.faz')[0].querySelectorAll('.hucre');
  M.forEach(([m],i)=>K[m]=dar?24+i*13:at(sirala[i]).x+10);
- yer={};for(const i in el){const p=at(el[i]),m=is[i].m;yer[i]={x:dar?101:K[m]+26,y:p.y+Math.min(p.h/2,22),m};son[m]=Math.max(son[m]||0,yer[i].y)}
+ yer={};for(const i in el){const p=at(el[i]),m=kol(i);yer[i]={x:dar?101:K[m]+26,y:p.y+Math.min(p.h/2,22),m};son[m]=Math.max(son[m]||0,yer[i].y)}
  const sf=at($(V.simdi));simdiY=sf.y+sf.h-24;
  // tepe: ışık çubuğu kollara ayrılır
- const e=dar?22:34,cx=dar?W/2:(K.ayzit+K.ulukayin)/2,by=34,cw=e*5+(dar?50:96),bh=dar?24:32;let o='',a='',ka='';kollar=[];
+ const e=dar?22:34,cx=dar?W/2:(K[M[0][0]]+K[M[4][0]])/2,by=34,cw=e*5+(dar?50:96),bh=dar?24:32;let o='',a='',ka='';kollar=[];
  M.forEach(([m],i)=>{const u=cx+(i-2)*e,p=pill[i],px=dar?p.x+p.w/2:K[m]+5,y0=by+bh-4,y1=p.y+(dar?4:20),k=K[m],kal=dar?7:10,uc=dar?22:30;
   const L=[],G=[];for(let j=0;j<=40;j++){const t=j/40,q=1-t,x=q*q*q*u+3*q*q*t*u+3*q*t*t*px+t*t*t*px,dy=(y1-y0),y=q*q*q*y0+3*q*q*t*(y0+dy*.55)+3*q*t*t*(y0+dy*.45)+t*t*t*y1,vx=6*q*t*(px-u),vy=3*q*q*dy*.55+6*q*t*(-dy*.1)+3*t*t*dy*.55,n=Math.hypot(vx,vy)||1,g=(e+(uc-e)*t)/2;L.push(`${x+vy/n*g} ${y-vx/n*g}`);G.unshift(`${x-vy/n*g} ${y+vx/n*g}`)}
   o+=`<path d="M${L.concat(G).join('L')}Z" fill="${renk(m)}"/>`;
-  const alt=p.y+p.h-2,ay=dar?alt+58:alt,s=Math.max(ay,Math.min(simdiY,boy)),bas=dar?`M${px} ${alt}C${px} ${alt+36} ${k} ${alt+22} ${k} ${ay}`:`M${k} ${alt-20}`;
+  const alt=p.y+p.h-2,ay=dar?alt+58:alt,var_=Object.keys(is).some(i=>kol(i)===m&&(is[i].d==='bitti'||is[i].d==='simdi')),s=var_?Math.max(ay,Math.min(simdiY,boy)):ay,bas=dar?`M${px} ${alt}C${px} ${alt+36} ${k} ${alt+22} ${k} ${ay}`:`M${k} ${alt-20}`;
   o+=`<path d="${bas}V${s}" fill="none" stroke="${renk(m)}" stroke-width="${kal}" stroke-linejoin="round"/>`;
   if(son[m]>s)o+=`<path d="M${k} ${s}V${son[m]-22}" fill="none" stroke="${renk(m)}" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/>`;
   kollar.push({m,d:`M${u} ${y0}C${u} ${y0+(y1-y0)*.55} ${px} ${y0+(y1-y0)*.45} ${px} ${y1}L${dar?px:k} ${alt}${dar?`C${px} ${alt+36} ${k} ${alt+22} ${k} ${ay}`:''}V${s}`})});
@@ -163,8 +161,8 @@ function vurgula(){const h=$('harita'),bag=new Set;h.classList.toggle('odak',!!s
  svg.querySelectorAll('.dal').forEach(g=>g.setAttribute('opacity',(sec&&!icinde(g.dataset.i))||(suz&&sinif(is[g.dataset.i].d)!==suz)?.25:1))}
 function suzgec(d){suz=d;$('harita').classList.toggle('suz',!!d);for(const i in el)el[i].classList.toggle('disi',!!d&&sinif(is[i].d)!==d);document.querySelectorAll('#sayac button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===d));vurgula()}
 function kapat(){const e=sec;sec=null;$('ayrinti').classList.remove('acik');vurgula();return e}
-function ac(i,git){dur();if(suz)suzgec(null);sec=i;const x=is[i],a=M.find(m=>m[0]===x.m),f=fazi[i],gr=(b,l)=>l?.length?`<div><strong>${b}</strong>${l.map(k=>`<button data-git="${kac(k)}" style="--r:${renk(is[k].m)}">${kac(is[k].ad)}</button>`).join('')}</div>`:'';
- $('ayrinti').innerHTML=`<button id="kapat" aria-label="Kapat">×</button><h2>${kac(x.ad)}</h2><p>${D[x.d]||''}. ${a[1]}, ${kac(f.no==='Şimdi'||f.no==='Karar'?f.ad:f.no+' '+f.ad)}.</p>${x.not?`<p>${kac(x.not)}</p>`:''}${x.onay?`<p>Onay gerekiyor: ${kac(x.onay)}.</p>`:''}${x.pr?`<a href="https://github.com/Armone0/tayf/pull/${+x.pr}" target="_blank" rel="noopener">GitHub'da PR ${+x.pr}</a>`:''}<div class="baglar">${gr('Önce bunlar bitmeli',x.bekler)}${gr('Bu iş bunların önünü açar',x.acar)}${gr('Bunun üstüne kuruluyor',x.ilgili)}${gr('Devamı',x.devam)}</div>`;
+function ac(i,git){dur();if(suz)suzgec(null);sec=i;const x=is[i],a=M.find(m=>m[0]===kol(i)),mo=a[4][x.m],f=fazi[i],gr=(b,l)=>l?.length?`<div><strong>${b}</strong>${l.map(k=>`<button data-git="${kac(k)}" style="--r:${renk(kol(k))}">${kac(is[k].ad)}</button>`).join('')}</div>`:'';
+ $('ayrinti').innerHTML=`<button id="kapat" aria-label="Kapat">×</button><h2>${kac(x.ad)}</h2><p>${D[x.d]||''}. ${kac(mo===a[1]?mo:a[1]+' dalı, '+mo)}, ${kac(f.no==='Şimdi'||f.no==='Karar'?f.ad:f.no+' '+f.ad)}.</p>${x.not?`<p>${kac(x.not)}</p>`:''}${x.onay?`<p>Onay gerekiyor: ${kac(x.onay)}.</p>`:''}${x.pr?`<a href="https://github.com/Armone0/tayf/pull/${+x.pr}" target="_blank" rel="noopener">GitHub'da PR ${+x.pr}</a>`:''}<div class="baglar">${gr('Önce bunlar bitmeli',x.bekler)}${gr('Bu iş bunların önünü açar',x.acar)}${gr('Bunun üstüne kuruluyor',x.ilgili)}${gr('Devamı',x.devam)}</div>`;
  $('ayrinti').classList.add('acik');vurgula();if(git){const y=el[i].getBoundingClientRect().top+scrollY-innerHeight*.25;scrollTo({top:y,behavior:az?'auto':'smooth'})}}
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(!e.target.closest('#ayrinti')&&sec)kapat();return}
  if(b.id==='oynat')oynat();else if(b.id==='kapat'){const i=kapat();el[i]?.focus({preventScroll:true})}else if(b.dataset.git)ac(b.dataset.git,true);else if(b.dataset.i)b.dataset.i===sec?kapat():ac(b.dataset.i);
