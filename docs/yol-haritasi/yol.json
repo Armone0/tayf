@@ -79,7 +79,6 @@
   {"id": "lensprofil", "ad": "Hazır lens profilleri", "m": "ayzit", "d": "ertelendi", "ilgili": ["kalibrasyon"], "onay": "profil verisi ve lisansı"},
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
   {"id": "sesmodul", "ad": "Yeni modül: ses ve video", "m": "sesvideo", "d": "karar", "ilgili": ["anadal"], "not": "Ana menüde dalı var, içinde ne olacağı kararlaşmadı."},
-  {"id": "tasarimmodul", "ad": "Yeni modül: kolay tasarım", "m": "tasarim", "d": "karar", "ilgili": ["anadal"], "not": "Hazır tasarımları seçip değiştirerek çalışma. Ana menüde Ayzıt'ın altında taslak kartı var; adı ve sırası belli değil."},
   {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
 ]},
 {"id":"faz2","no":"Faz 2","ad":"Mockup ve toplu iş","tarih":"","ozet":"Tasarımı telefona, kupaya, tişörte oturtma ve çok fotoğrafı tek seferde işleme.","isler":[
