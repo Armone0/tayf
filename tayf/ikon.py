@@ -74,8 +74,12 @@ def _parca(tanim):
 
 
 def yol(ad):
+    return tanimdan(IKONLAR[ad])
+
+
+def tanimdan(tanim):
     sonuc = QPainterPath()
-    for t in IKONLAR[ad].split(";"):
+    for t in tanim.split(";"):
         p = _parca(t[1:])
         sonuc = sonuc.united(p) if t[0] == "+" else sonuc.subtracted(p)
     return sonuc
