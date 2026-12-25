@@ -30,6 +30,7 @@ import islem
 import tema
 import yapay
 import zeka
+from belge_pdf import PdfPenceresi
 from canli import Canli
 from karsilastir import Karsilastirma
 from cizim import Cizim
@@ -49,7 +50,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4}  # proje dosyası -> modülünü bulan işlev
+PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5}  # proje dosyası -> modülünü bulan işlev
 YENILIK = "2.5"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
@@ -112,7 +113,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
         self.menu, self.kapandi = None, False
-        self.cizim = self.sayfa = self.muzik = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.muzik = self.pdf = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
@@ -175,7 +176,8 @@ class Pencere(AnaPencere):
         self.e_katmana = E(g, "Ülgen'deki işe katman olarak", self.studyoya_ekle)
         e_sayfa = E(g, "Ulukayın'daki sayfaya", self.sayfaya_gonder, "Ctrl+Shift+L")
         e_cizim = E(g, "Tulpar'daki çizime", self.cizime_gonder)
-        for e, ad in ((self.e_katmana, "yeni"), (e_sayfa, "sayfa"), (e_cizim, "kalem")):
+        e_pdf = E(g, "Bitig'deki PDF'e, yeni sayfa olarak", self.pdfe_gonder)
+        for e, ad in ((self.e_katmana, "yeni"), (e_sayfa, "sayfa"), (e_cizim, "kalem"), (e_pdf, "metin_duzenle")):
             e.setIcon(tema.simge(ad))
         g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
@@ -2452,7 +2454,7 @@ class Pencere(AnaPencere):
 
     def _moduller(self):
         """Pencereler, menu.MODULLER sırasıyla; daha açılmayan None."""
-        return self, self.studyo, self.cizim, self.sayfa, self.muzik
+        return self, self.studyo, self.cizim, self.sayfa, self.muzik, self.pdf
 
     def ekrandaki(self):
         """Görünen pencere: ana menü ya da modüllerden biri."""
@@ -2484,8 +2486,8 @@ class Pencere(AnaPencere):
         self.canli.one_geldi(p)
 
     def _modul(self, i):
-        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik penceresi; ilk istenişte kurulur."""
-        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik))[i - 1]
+        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF penceresi; ilk istenişte kurulur."""
+        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik), ("pdf", PdfPenceresi))[i - 1]
         p = getattr(self, ad)
         if not p:
             p = sinif()
@@ -2498,6 +2500,9 @@ class Pencere(AnaPencere):
                 p.gonderildi.connect(self._cizim_geldi)
                 p.sayfaya_gonderildi.connect(self._cizim_sayfaya)
             p.resim_gonderildi.connect(self._resim_geldi)
+            if i == 5:  # yapay zekâ araçları PDF'i bilmez
+                p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar) and self._ulgen_dolu()))
+                return p
             if i == 3:
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
             p.arac_menu.addSeparator()
@@ -2516,7 +2521,7 @@ class Pencere(AnaPencere):
 
     def bolume_git(self, i):
         """Modüllerdeki geçişler buraya gelir; -1 ana menüdür."""
-        (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self._muzik_goster, self.menu_goster)[i]()
+        (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self._muzik_goster, self._pdf_goster, self.menu_goster)[i]()
 
     def menu_goster(self):
         if not self.menu:
@@ -2596,6 +2601,9 @@ class Pencere(AnaPencere):
             self.ayar.setValue("ornek_sarki", 1)
             self.muzik.ornek_ac() if ilk else self.muzik.yeni()
 
+    def _pdf_goster(self):
+        self._goster(self._modul(5))  # boşken kendi başlangıç düğmeleri var
+
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
         st = self.studyo
@@ -2625,9 +2633,11 @@ class Pencere(AnaPencere):
         p.bildirim_sure.start()
 
     def _resim_geldi(self, hedef, im, ad):
-        """Ülgen'den ya da Ulukayın'dan tek resim olarak gelen iş."""
+        """Ülgen'den, Ulukayın'dan ya da Bitig'den tek resim olarak gelen iş."""
         if hedef == "foto":
-            self._ulgenden_foto(im, ad)
+            self._yeni_foto(im, ad)
+        elif hedef == "pdf":
+            self._pdfe_koy(im, ad)
         elif hedef in ("sayfa", "cizim"):
             self._resmi_koy(hedef, im, ad)
         else:
@@ -2638,12 +2648,12 @@ class Pencere(AnaPencere):
             elif self.studyo.birakilabilir():
                 self.studyo.resimden_ac(im, ad)
 
-    def _ulgenden_foto(self, im, ad):
-        """Ülgen'deki işi yeni bir dosya olarak yazıp açar; var olan hiçbir dosyanın üstüne yazılmaz."""
-        st = self.studyo
-        yer = next((Path(y).parent for y in (st.kaynak, st.proje) if y and Path(y).parent.is_dir()),
+    def _yeni_foto(self, im, ad):
+        """Ülgen'deki işi ya da Bitig'deki sayfayı yeni bir dosya olarak yazıp açar; var olan hiçbir dosyanın üstüne yazılmaz."""
+        st = self.ekrandaki()
+        yer = next((Path(y).parent for y in ((*st.kaynak_yollar, st.proje) if st is self.pdf else (st.kaynak, st.proje)) if y and Path(y).parent.is_dir()),
                    Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation) or Path.home()))
-        yol = dosya.bos_ad(yer / f"{ad}_ulgen.png")
+        yol = dosya.bos_ad(yer / f"{ad}{'' if st is self.pdf else '_ulgen'}.png")
         zemin = QImage(im.size(), im.format())
         zemin.fill(Qt.white)
         c = QPainter(zemin)
@@ -2652,7 +2662,7 @@ class Pencere(AnaPencere):
         if st._dene("Gönderilemedi", lambda: st.resim_yaz(str(yol), zemin)):
             self._goster(self)
             self.konum_ac(yol)
-            self.bildir(f"Ülgen'deki iş yeni fotoğraf oldu: {yol.name}", yol)
+            self.bildir(f"{st.AD}'{'deki sayfa' if st is self.pdf else 'deki iş'} yeni fotoğraf oldu: {yol.name}", yol)
 
     def _resmi_koy(self, hedef, im, ad):
         """Resmi Ulukayın'da ya da Tulpar'da seçili şeklin içine, şekil seçili değilse ortaya koyar."""
@@ -2665,6 +2675,11 @@ class Pencere(AnaPencere):
         if p._dene("Eklenemedi", lambda: p.foto_koy(im, ad, c)):
             self._geldi(p, f'Seçili "{c.ad}" şeklinin içine kondu. Geri almak için Ctrl+Z.' if c else
                         "Sayfaya eklendi." if hedef == "sayfa" else "Çizime eklendi.")
+
+    def _pdfe_koy(self, im, ad):
+        self._pdf_goster()
+        if self.pdf._dene("Eklenemedi", lambda: self.pdf.resim_al(im, ad)):
+            self._geldi(self.pdf, "Yeni sayfa olarak eklendi.")
 
     def _ayarlar(self):
         return copy.deepcopy({k: v for k, v in self.p.items() if k not in islem.KUNYE})
@@ -2692,6 +2707,9 @@ class Pencere(AnaPencere):
 
     def cizime_gonder(self):
         self._gonder(False, "Tulpar", lambda yol, im: self._resmi_koy("cizim", im, yol.stem))
+
+    def pdfe_gonder(self):
+        self._gonder(False, "Bitig", lambda yol, im: self._pdfe_koy(im, yol.stem))
 
     def studyoya_ekle(self):
         """Fotoğraf Ülgen'de açık olan işe katman olarak eklenir; Ayzıt'taki ayarlarına bağlı kalır."""
@@ -2910,8 +2928,8 @@ class Pencere(AnaPencere):
         for p in (self.menu, *moduller, self):
             if p:
                 p.hide()
-        if self.muzik:
-            self.muzik.bitir()
+        for p in filter(None, (self.muzik, self.pdf)):
+            p.bitir()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci):
             i.bosalt()
@@ -3004,6 +3022,10 @@ def kontrol():
     ses.yaz(VERI / "kontrol.mp3", np.full((2, 9000), 0.1, np.float32), "MP3, 192 kbit/sn")
     assert ses.oku(VERI / "kontrol.mp3").shape[1] > 8000 and x.dtype == np.float32
     (VERI / "kontrol.mp3").unlink()
+    import pdf
+    b = pdf.yaz([pdf.Sayfa(None, 0, *pdf.A4, ekler=(pdf.yazi_olc(pdf.ek("yazi", 60, 60, metin="Tayf", font="Poppins", punto=20, kalin=False, italik=False,
+                                                                 renk="#000000", hiza="sol", genis=0)),))])
+    assert "Tayf" in pdf.Kaynak(b).harfler(0)[0]  # PDFium kitaplığı pakette
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

@@ -338,6 +338,35 @@ def muzik_egitimi(p):
     ])
 
 
+def pdf_egitimi(p):
+    """Belge yoksa küçük bir örnekle yapılır; açık belgede yapılan her adım geri alınabilir."""
+    if not p.sayfalar:
+        p.ornek_ac()
+
+    def say(f):
+        return sum(bool(f(e)) for s in p.sayfalar for e in s.ekler)
+    silinen, vurgu, resim = sum(len(s.silinen) for s in p.sayfalar), say(lambda e: e["tur"] == "vurgu"), say(lambda e: e["tur"] in ("resim", "kalem"))
+
+    def dugme(k):
+        return p.arac_grubu.get(k) or p.arac_cubugu.widgetForAction(p.e_arac[k])
+    Egitim(p, [
+        ("Bitig: PDF", "Burada PDF'in yazısını değiştirir, sayfalarını düzenler, imzalarsın. Açtığın dosya değişmez, kaydedince yenisi oluşur.",
+         lambda: [], None, None),
+        ("Yazıyı değiştir", "<b>Yazıyı değiştir</b> aracı seçili. Sayfadaki bir satıra tıkla, yeni metni sağdaki kutuya yaz.",
+         lambda: [p.s, dugme("duzenle"), p.panel], lambda: p._arac("duzenle"), lambda: sum(len(s.silinen) for s in p.sayfalar) > silinen),
+        ("Vurgula", "Yazının üstünde sürükle, fosforlu kalem gibi boyanır. Düğmenin okunda altını ve üstünü çizme de var.",
+         lambda: [p.s, dugme("vurgu")], lambda: p._arac("vurgu"), lambda: say(lambda e: e["tur"] == "vurgu") > vurgu),
+        ("İmzala", "<b>I</b> tuşuna ya da soldaki imza düğmesine bas: fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını seç.",
+         lambda: [p.s, p.arac_cubugu], lambda: p._arac("tasi"), lambda: say(lambda e: e["tur"] in ("resim", "kalem")) > resim),
+        ("Gizli bilgiyi karart", "Karartılan yer yalnız örtülmez: kaydedince altındaki yazı dosyadan silinir. O sayfa resme dönüşür.",
+         lambda: [dugme("karart")], None, None),
+        ("Sayfaları düzenle", "Sayfaları sürükleyip sırala. Alttaki düğmeler sayfa ekler, çoğaltır, döndürür ve siler. <b>+</b> başka bir PDF'i de ekler.",
+         lambda: [p.sayfa_kap], None, None),
+        ("Kaydet ya da böl", "<b>Dışa aktar</b> PDF'i böler, küçültür ya da sayfaları resim yapar. <b>Kaydet</b> düzenlenmiş kopyayı yazar. Hepsi bu!",
+         lambda: [p.ust_ana], None, None),
+    ])
+
+
 def _menu_yeri(p, ad):
     c = p.menuBar()
     e = next((e for e in c.actions() if e.text().replace("&", "") == ad), None)
