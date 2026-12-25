@@ -14,6 +14,7 @@ import numpy as np
 from PyQt5.QtCore import QCoreApplication
 
 import beste
+import besteci
 import calgi
 import motor
 import ses
@@ -209,6 +210,48 @@ def midi(d):
     assert "MIDI değil" in hata(lambda: beste.midi_oku(d / "c.mid"))
 
 
+def besteleme(d):
+    """Piyano araçları; notadaki ince perde ve susturma."""
+    o = {"uzun": OLCU, "bas": 0, "kok": 9, "gam": (0, 2, 3, 5, 7, 8, 10)}  # la minör
+    tek, akor = [[0, OLCU, 57, 100, 0]], [[0, OLCU, p, 100, 0] for p in (57, 60, 64)]
+
+    def u(ad, l, **a):
+        ilk = json.dumps(l)
+        c = besteci.uygula(ad, l, a, o)
+        assert json.dumps(l) == ilk, f"{ad} verilen notayı değiştirdi"
+        v = beste.bos()
+        v["desenler"][0]["nota"] = {"6": c}
+        beste.denetle(v)
+        return c
+    for ad, (_, tanim, bostan) in besteci.ARACLAR.items():  # her seçenek geçerli nota üretir
+        for t in tanim:
+            for x in t[2] if isinstance(t[2], tuple) else t[2:4]:
+                u(ad, akor, **{t[0]: x})
+        assert bool(u(ad, [])) == bostan
+        assert u(ad, akor) == u(ad, akor), "aynı ayar aynı sonucu verir"
+    assert [n[2] for n in u("Akor kur", tek)] == [57, 60, 64] and [n[2] for n in u("Akor kur", tek, tur="Majör 7", cevir=1)] == [61, 64, 68, 69]
+    assert [n[2] for n in u("Arpej", akor, hiz="1/4", yon="Yukarı aşağı")] == [57, 60, 64, 60]
+    assert [n[0] for n in u("Strum", akor, sure=10, yon="Tizden pese")] == [0, 5, 10] and {n[0] + n[1] for n in u("Strum", akor)} == {OLCU}
+    assert len(u("Doğra", tek, aralik="1/4")) == 4 and besteci.birlestir(u("Doğra", tek, aralik="1/4", doluluk=100)) == tek
+    assert u("Oturt", [[ADIM + 5, ADIM, 60, 100, 0]])[0][0] == ADIM and u("Aralığa sığdır", [[0, 9, 30, 100, 0]])[0][2] == 54
+    assert {(n[2] - 9) % 12 for n in u("Ezgi üret", [], atla=100)} <= set(o["gam"]) and besteci.gama([[0, 9, 58, 100, 0]], o=o)[0][2] == 57
+    # ince perde ve susturma
+    v = bir_vurus()
+    v["desenler"][0]["nota"] = {"6": [[0, PPQ, 69, 100, 0, 50], [PPQ, PPQ, 60, 100, 0, 0, 1]]}
+    assert beste.desen_olaylari(v, v["desenler"][0]) == [(0, PPQ, 6, 69.5, 100, 0)]
+    x = dok(v).mean(0)[2000:18000]
+    f = np.argmax(np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 18))) * HIZ / (1 << 18)
+    assert abs(1200 * np.log2(f / (440 * 2 ** (0.5 / 12)))) < 12, f
+    beste.midi_yaz(d / "ince.mid", v, False, v["desenler"][0])
+    assert len(beste.midi_oku(d / "ince.mid")[1][0][2]) == 1
+    beste.kaydet(v, {}, d / "yeni.tmz")
+    assert beste.ac(d / "yeni.tmz")[0]["surum"] == 2 and beste.ac(d / "yeni.tmz")[0]["desenler"] == v["desenler"]
+    beste.kaydet(bir_vurus(), {}, d / "eski.tmz")
+    assert beste.ac(d / "eski.tmz")[0]["surum"] == 1, "yeni özellik kullanılmayan projeyi eski Tayf da açar"
+    v["desenler"][0]["nota"]["6"][0].append(7)
+    hata(lambda: beste.denetle(v))
+
+
 def calma():
     """İş parçacıkları: aygıt olsa da olmasa da gerçek zamanda ilerler, döngüde başa döner."""
     v = bir_vurus()
@@ -319,7 +362,7 @@ def ayri_islem():
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

@@ -3,7 +3,8 @@
 """Müzik projesi: kanallar, desenler, şarkı düzeni ve mikser. Dosyaya yazma, okuma, MIDI. Arayüzü bilmez.
 
 Proje düz bir sözlüktür (v); geri alma onun kopyalarını saklar. Zaman birimi vuruş: bir dörtlük PPQ vuruş, bir adım ADIM vuruştur.
-Nota: [başlangıç, uzunluk, perde, güç 1-127, pan -100..100]; uzunluk 0 ise adım dizicinin adımıdır.
+Nota: [başlangıç, uzunluk, perde, güç 1-127, pan -100..100, ince perde -100..100 sent, susturulmuş 0/1]; son ikisi yoksa 0'dır.
+Uzunluk 0 ise adım dizicinin adımıdır.
 """
 import io
 import json
@@ -19,7 +20,7 @@ import ses
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 1, ".tmz"
+SURUM, UZANTI = 2, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 10
 
@@ -35,7 +36,7 @@ def iz(ad):
 
 def bos():
     """Dört davul, bir bas ve bir piyano kanalı olan boş proje. 0. iz ana çıkıştır."""
-    v = {"surum": SURUM, "tempo": 120, "salinim": 0, "sayac": 6, "gam": [0, "Yok"],
+    v = {"surum": 1, "tempo": 120, "salinim": 0, "sayac": 6, "gam": [0, "Yok"],
          "kanallar": [], "desenler": [{"id": 1, "ad": "Desen 1", "renk": RENKLER[0], "uzun": OLCU, "nota": {}}],
          "izler": [{"ad": f"İz {i + 1}", "sessiz": False} for i in range(PARCA_IZI)], "parcalar": [], "dongu": None,
          "mikser": [iz("Ana çıkış")] + [iz(f"İz {i}") for i in range(1, IZ_SAYISI + 1)]}
@@ -91,6 +92,17 @@ def ornek():
 
 
 # --- düzenleme yardımcıları ---
+
+def nota_al(n, i):
+    """Notanın i. değeri; sonradan eklenen değerler eski notalarda yoktur."""
+    return n[i] if i < len(n) else 0
+
+
+def nota_yaz(n, i, x):
+    if x or i < len(n):
+        n.extend([0] * (i + 1 - len(n)))
+        n[i] = x
+
 
 def yeni_no(v):
     v["sayac"] += 1
@@ -184,7 +196,8 @@ def _salla(t, s):
 
 def desen_olaylari(v, d):
     """Desenin notaları: (başlangıç, uzunluk, kanal no, perde, güç, pan)."""
-    return [(_salla(n[0], v["salinim"]), n[1] or ADIM, int(k), n[2], n[3], n[4]) for k, l in d["nota"].items() for n in l if n[0] < d["uzun"]]
+    return [(_salla(n[0], v["salinim"]), n[1] or ADIM, int(k), n[2] + nota_al(n, 5) / 100 if nota_al(n, 5) else n[2], n[3], n[4])
+            for k, l in d["nota"].items() for n in l if n[0] < d["uzun"] and not nota_al(n, 6)]
 
 
 def sarki_olaylari(v):
@@ -210,7 +223,8 @@ def kaydet(v, ornekler, yol):
     b = io.BytesIO()
     kullanilan = {k["ayar"].get("ses") for k in v["kanallar"] if k["tur"] == "ornek"}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("beste.json", json.dumps(v, ensure_ascii=False))
+        yeni = any(len(n) > 5 for d in v["desenler"] for l in d["nota"].values() for n in l)  # eski Tayf bu notaları okuyamaz, "daha yeni" desin
+        z.writestr("beste.json", json.dumps({**v, "surum": 2 if yeni else 1}, ensure_ascii=False))
         for ad, x in ornekler.items():
             if ad in kullanilan:
                 z.writestr(f"ses/{ad}.wav", ses.wav_bayt(x, 32), zipfile.ZIP_STORED)
@@ -251,8 +265,10 @@ def denetle(v):
     for d in v["desenler"]:
         _sayi(d["uzun"], ADIM, OLCU * 256)
         for l in d["nota"].values():
-            for b, u, p, g, y in l:
-                _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
+            for b, u, p, g, y, *ek in l:
+                if len(ek) > 2 or len(ek) == 2 and ek[1] not in (0, 1):
+                    raise ValueError(ek)
+                _sayi(ek[0] if ek else 0, -100, 100), _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
     for p in v["parcalar"]:
         _sayi(p["bas"], 0, 1e8), _sayi(p["uzun"], 1, 1e8), _sayi(p["ofset"], 0, 1e8), _sayi(p["iz"], 0, len(v["izler"]) - 1)
     for i, m in enumerate(v["mikser"]):
@@ -301,7 +317,7 @@ def midi_yaz(yol, v, sarki=True, desen=None):
         s = []
         for b, u, no, p, g, _ in olay:
             if no == k["id"]:
-                p = davul.get(k["ayar"]["tur"], 60) if k["tur"] == "davul" else min(127, max(0, p + k["perde"]))
+                p = davul.get(k["ayar"]["tur"], 60) if k["tur"] == "davul" else min(127, max(0, round(p) + k["perde"]))
                 s += [(round(b), 1, p, g), (max(round(b + u), round(b) + 1), 0, p, 0)]
         if not s:
             continue

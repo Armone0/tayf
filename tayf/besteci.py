@@ -1,0 +1,324 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Piyano araçları: akor, arpej, strum, doğrama, insanlaştırma, ezgi üretme... Arayüzü bilmez.
+
+Her araç (notalar, ayar, ortam) alır, yeni nota listesi döndürür; verilen notaları değiştirmez. Nota biçimi beste.py'dedir.
+ortam: {"uzun": desenin uzunluğu, "bas": yazılacak yer, "kok": 0-11, "gam": gamın aralıkları ya da None}
+Ayar tanımları calgi.AYARLAR biçimindedir.
+"""
+import math
+import random
+
+from beste import ADIM, OLCU, PPQ
+
+AKORLAR = {"Majör": (0, 4, 7), "Minör": (0, 3, 7), "Eksik": (0, 3, 6), "Artık": (0, 4, 8), "Sus2": (0, 2, 7), "Sus4": (0, 5, 7), "Beşli": (0, 7), "6": (0, 4, 7, 9), "Minör 6": (0, 3, 7, 9),
+           "7": (0, 4, 7, 10), "Majör 7": (0, 4, 7, 11), "Minör 7": (0, 3, 7, 10), "Yarı eksik 7": (0, 3, 6, 10), "9": (0, 4, 7, 10, 14), "Majör 9": (0, 4, 7, 11, 14), "Minör 9": (0, 3, 7, 10, 14)}
+YURUYUS = {"I V vi IV (pop)": (0, 4, 5, 3), "vi IV I V": (5, 3, 0, 4), "I vi IV V": (0, 5, 3, 4), "ii V I": (1, 4, 0, 0), "I IV V I": (0, 3, 4, 0), "i VII VI V (Endülüs)": (0, 6, 5, 4),
+           "i VI III VII": (0, 5, 2, 6), "i iv v i": (0, 3, 4, 0), "Kanon": (0, 4, 5, 2, 3, 0, 3, 4), "12 ölçü blues": (0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4)}
+ARALIK = {"1/32": ADIM // 2, "1/16 üçleme": PPQ // 6, "1/16": ADIM, "1/8 üçleme": PPQ // 3, "1/8": 2 * ADIM, "1/4": PPQ, "1/2": 2 * PPQ}
+MAJOR = (0, 2, 4, 5, 7, 9, 11)
+
+
+def _nota(b, u, p, g=100, y=0, *kalan):
+    return [int(round(max(b, 0))), max(1, int(round(u))), min(max(int(p), 0), 127), min(max(int(round(g)), 1), 127), min(max(int(round(y)), -100), 100), *kalan]
+
+
+def _uz(n):
+    return n[1] or ADIM
+
+
+def _kopya(l):
+    return [list(n) for n in l]
+
+
+def gruplar(l):
+    """Aynı anda başlayan notalar: akorlar, zaman sırasıyla; içindekiler pesten tize."""
+    c = {}
+    for n in sorted(l, key=lambda n: (n[0], n[2])):
+        c.setdefault(n[0], []).append(n)
+    return list(c.values())
+
+
+def gama_oturt(p, o):
+    """Perdeye en yakın gam sesi; eşitse alttaki."""
+    if not o["gam"]:
+        return p
+    return next((q for d in range(7) for q in (p - d, p + d) if (q - o["kok"]) % 12 in o["gam"] and 0 <= q <= 127), p)
+
+
+def basamak(i, o, oktav=5):
+    """Gamın i. sesi (0 = kök), istenen oktavdan sayarak."""
+    g = o["gam"] or MAJOR
+    return 12 * oktav + o["kok"] + 12 * (i // len(g)) + g[i % len(g)]
+
+
+def _ustunu_doldur(akor, kac, cevir):
+    """Akoru istenen ses sayısına tamamlar, çevirir."""
+    c = sorted(akor)
+    c = [c[i % len(c)] + 12 * (i // len(c)) for i in range(kac)] if kac > len(c) else c[:kac]
+    for _ in range(cevir):
+        c = sorted([*c[1:], c[0] + 12])
+    return c
+
+
+# --- araçlar ---
+
+def akor(l, a, o):
+    """Her notanın üstüne akor kurar."""
+    c = []
+    for n in l:
+        if a["tur"] == "Gamdan üçlü" or a["tur"] == "Gamdan yedili":
+            g = o["gam"] or MAJOR
+            kok = gama_oturt(n[2], {**o, "gam": g})
+            i = g.index((kok - o["kok"]) % 12)
+            sesler = [basamak(i + 2 * k, {**o, "gam": g}, 0) - basamak(i, {**o, "gam": g}, 0) for k in range(4 if "yedili" in a["tur"] else 3)]
+        else:
+            kok, sesler = n[2], AKORLAR[a["tur"]]
+        for p in _ustunu_doldur(sesler, max(a["ses"], 1) if a["ses"] else len(sesler), a["cevir"]):
+            if kok + p <= 127:
+                c.append(_nota(n[0], _uz(n), kok + p, n[3], n[4], *n[5:]))
+    return c
+
+
+def yuruyus(l, a, o):
+    """Gamın akorlarından ilerleyiş yazar; var olan notalar kalır."""
+    c, u = _kopya(l), {"Yarım ölçü": OLCU // 2, "1 ölçü": OLCU, "2 ölçü": 2 * OLCU}[a["uzun"]]
+    onceki = None
+    for k, d in enumerate(YURUYUS[a["yol"]] * a["tekrar"]):
+        s = [basamak(d + 2 * i, o, a["oktav"]) for i in range(4 if a["tur"] == "Yedili" else 3)]
+        if a["yakin"] == "Evet" and onceki:  # öncekine en az oynayan çevrim
+            s = min(([*s[i:], *(x + 12 for x in s[:i])] if not alt else [*(x - 12 for x in s[i:]), *s[:i]] for i in range(len(s)) for alt in (0, 1)),
+                    key=lambda c: abs(sum(c) / len(c) - onceki))
+        onceki = sum(s) / len(s)
+        c += [_nota(o["bas"] + k * u, u, p, 90) for p in s]
+        if a["bas"] == "Evet":
+            c.append(_nota(o["bas"] + k * u, u, basamak(d, o, a["oktav"] - 2), 95))
+    return c
+
+
+def arpej(l, a, o):
+    """Akorların seslerini sırayla çalar."""
+    c, adim, z = [], ARALIK[a["hiz"]], random.Random(a["tohum"])
+    for g in gruplar(l):
+        s = [(n[2] + 12 * k, n) for k in range(a["oktav"]) for n in g if n[2] + 12 * k <= 127]
+        if a["yon"] == "Dıştan içe":
+            s = [s[k] for i in range((len(s) + 1) // 2) for k in dict.fromkeys((i, len(s) - 1 - i))]
+        else:
+            s = {"Aşağı": s[::-1], "Yukarı aşağı": s + s[-2:0:-1], "Aşağı yukarı": s[::-1] + s[1:-1]}.get(a["yon"], s)
+        b, uz = g[0][0], max(_uz(n) for n in g)
+        for i in range(max(1, int(uz / adim + 0.999))):
+            if i * adim >= uz:
+                break
+            p, n = z.choice(s) if a["yon"] == "Rastgele" else s[i % len(s)]
+            c.append(_nota(b + i * adim, min(adim, uz - i * adim) * a["doluluk"] / 100, p, n[3] * (1 if i % 4 == 0 else 1 - a["vurgu"] / 200), n[4], *n[5:]))
+    return c
+
+
+def strum(l, a, o):
+    """Akorun seslerini kısa arayla başlatır; tezene ya da pena gibi."""
+    c = []
+    for i, g in enumerate(gruplar(l)):
+        asagi = a["yon"] == "Tizden pese" or a["yon"] == "Bir öyle bir böyle" and i % 2
+        n_ = len(g)
+        for k, n in enumerate(g[::-1] if asagi else g):
+            kay = min(a["sure"] * k / max(n_ - 1, 1), _uz(n) - 1)
+            c.append(_nota(n[0] + kay, _uz(n) - kay, n[2], n[3] * (1 - a["azal"] / 100 * k / max(n_ - 1, 1)), n[4], *n[5:]))
+    return c
+
+
+def dogra(l, a, o):
+    """Uzun notaları eşit parçalara böler."""
+    c, g = [], ARALIK[a["aralik"]]
+    for n in l:
+        t, son = n[0], n[0] + _uz(n)
+        while t < son:
+            v = min(son, (t // g + 1) * g if a["izgara"] == "Evet" else t + g)
+            c.append(_nota(t, (v - t) * a["doluluk"] / 100, n[2], n[3], n[4], *n[5:]))
+            t = v
+    return c
+
+
+def birlestir(l, a=None, o=None):
+    """Aynı perdede bitişik ya da üst üste binen notaları tek nota yapar."""
+    c = {}
+    for n in sorted(_kopya(l), key=lambda n: n[0]):
+        s = c.setdefault(n[2], [])
+        if s and n[0] <= s[-1][0] + _uz(s[-1]) + 1:
+            s[-1][1] = max(_uz(s[-1]), n[0] + _uz(n) - s[-1][0])
+        else:
+            s.append(n)
+    return sorted(n for s in c.values() for n in s)
+
+
+def flam(l, a, o):
+    """Vuruşun önüne (ya da arkasına) küçük vuruşlar ekler."""
+    c = _kopya(l)
+    for n in l:
+        for k in range(1, a["kac"] + 1):
+            t = n[0] + (-k if a["yer"] == "Önce" else k) * a["ara"]
+            if t >= 0:
+                c.append(_nota(t, a["ara"], n[2], n[3] * (a["guc"] / 100) ** k, n[4], *n[5:]))
+    return sorted(c)
+
+
+def insan(l, a, o):
+    """Zamanı, gücü, uzunluğu, yönü ve perdeyi biraz oynatır."""
+    z, c = random.Random(a["tohum"]), []
+    for n in l:
+        r = [z.gauss(0, 0.5) for _ in range(5)]
+        ince = (n[5] if len(n) > 5 else 0) + r[4] * a["ince"]
+        c.append([*_nota(n[0] + r[0] * a["zaman"], _uz(n) * (1 + r[1] * a["uzunluk"] / 100) if n[1] else 1, n[2], n[3] + r[2] * a["guc"], n[4] + r[3] * a["yon"]),
+                  round(min(max(ince, -100), 100)), n[6] if len(n) > 6 else 0])
+        if not n[1]:
+            c[-1][1] = 0
+    return c
+
+
+def ezgi(l, a, o):
+    """Gamdan rastgele ezgi yazar: motif kurar, çeşitleyerek tekrarlar. Var olan notalar kalır."""
+    z, c = random.Random(a["tohum"]), _kopya(l)
+    ritimler = {"Sakin": ((4, 4, 8), (8, 8), (6, 2, 8), (4, 4, 4, 4)), "Orta": ((4, 2, 2, 4, 4), (3, 3, 2, 4, 4), (2, 2, 4, 6, 2), (6, 2, 4, 4)),
+                "Hareketli": ((2, 2, 2, 2, 4, 2, 2), (3, 3, 2, 2, 2, 4), (1, 1, 2, 2, 2, 2, 2, 4), (2, 1, 1, 4, 2, 2, 4))}[a["ritim"]]
+
+    def motif(i):
+        m = []
+        for u in z.choice(ritimler):
+            m.append((u, None if z.random() < a["sus"] / 100 else i))
+            i += z.choice((-2, -1, -1, 1, 1, 2)) if z.random() > a["atla"] / 100 else z.choice((-5, -4, 3, 4, 5))
+            i = max(-a["genis"] // 2, min(a["genis"], i))
+        return m
+    ana = [motif(z.choice((0, 2, 4))), motif(z.choice((0, 2, 4)))]
+    for olcu in range(a["olcu"]):
+        m = ana[olcu % 2] if olcu % 4 < 3 else motif(z.choice((0, 2, 4)))
+        if olcu % 4 == 2:
+            m = [(u, i if i is None else i + z.choice((0, 0, 1, -1))) for u, i in m]
+        t = o["bas"] + olcu * OLCU
+        for j, (u, i) in enumerate(m):
+            if olcu == a["olcu"] - 1 and j == len(m) - 1:
+                i = 0  # kararda biter
+            if i is not None:
+                c.append(_nota(t, u * ADIM * 0.95, basamak(i, o, a["oktav"]), 104 if t % PPQ == 0 else 86))
+            t += u * ADIM
+    return c
+
+
+def oturt(l, a, o):
+    """Başlangıcı (ve istenirse bitişi) ızgaraya çeker."""
+    c, g = [], ARALIK[a["aralik"]]
+    for n in _kopya(l):
+        def cek(t):
+            i = round(t / g)
+            return t + (i * g + (g * a["salla"] / 150 if i % 2 else 0) - t) * a["guc"] / 100
+        son = n[0] + _uz(n)
+        n[0] = int(round(cek(n[0])))
+        if n[1]:
+            n[1] = max(1, int(round(cek(son))) - n[0]) if a["uzunluk"] == "Bitişi de oturt" and cek(son) > n[0] else max(1, son - n[0]) if a["uzunluk"] == "Bitişi yerinde bırak" else n[1]
+        c.append(n)
+    return c
+
+
+def bicim(l, a, o):
+    """Notaların kapladığı süreyi değiştirir: kesik ya da bağlı çalış."""
+    c, sira = [], sorted({n[0] for n in l} | {o["uzun"]})
+    for n in _kopya(l):
+        ara = next((t for t in sira if t > n[0]), n[0] + _uz(n)) - n[0]
+        n[1] = max(1, int((ara if a["olcut"] == "Sonraki notaya kadar" else _uz(n)) * a["oran"] / 100))
+        c.append(n)
+    return c
+
+
+def aynala(l, a, o):
+    """Zamanda ya da perdede ters çevirir."""
+    c = _kopya(l)
+    if not c:
+        return c
+    if a["yon"] != "Yalnız perde":
+        b, s = min(n[0] for n in c), max(n[0] + _uz(n) for n in c)
+        for n in c:
+            n[0] = b + s - n[0] - _uz(n)
+    if a["yon"] != "Yalnız zaman":
+        t = min(n[2] for n in c) + max(n[2] for n in c)
+        for n in c:
+            n[2] = gama_oturt(t - n[2], o)
+    return c
+
+
+def sinirla(l, a, o):
+    """Aralığın dışındaki notaları oktav oktav içeri alır."""
+    c, alt, ust = _kopya(l), min(a["alt"], a["ust"] - 11), max(a["ust"], a["alt"] + 11)
+    for n in c:
+        while n[2] < alt:
+            n[2] += 12
+        while n[2] > ust:
+            n[2] -= 12
+    return c
+
+
+def guc(l, a, o):
+    """Güçleri ölçekler ya da baştan sona yükseltir, dalgalandırır."""
+    c = _kopya(l)
+    if not c:
+        return c
+    b, s = min(n[0] for n in c), max(n[0] for n in c)
+    for n in c:
+        t = (n[0] - b) / max(s - b, 1)
+        k = {"Düz": 0, "Yüksel": t * 2 - 1, "Alçal": 1 - t * 2, "Dalga": math.sin(2 * math.pi * (n[0] - b) / (a["periyot"] * PPQ))}[a["egri"]]
+        n[3] = int(min(max(64 + (n[3] - 64) * a["oran"] / 100 + a["ekle"] + k * a["derin"], 1), 127))
+    return c
+
+
+def gama(l, a=None, o=None):
+    """Gamın dışındaki notaları en yakın gam sesine çeker."""
+    c = _kopya(l)
+    for n in c:
+        n[2] = gama_oturt(n[2], o)
+    return c
+
+
+def seyrelt(l, a, o):
+    """Notaları rastgele kaldırır ya da ritmini bozar."""
+    z, c = random.Random(a["tohum"]), []
+    for n in _kopya(l):
+        if z.random() * 100 < a["sil"]:
+            continue
+        if z.random() * 100 < a["oktav"]:
+            n[2] = min(127, max(0, n[2] + z.choice((-12, 12))))
+        c.append(n)
+        if z.random() * 100 < a["bol"] and _uz(n) >= ADIM:
+            u = _uz(n) // 2
+            n[1] = u
+            c.append([n[0] + u, u, *n[2:]])
+    return c
+
+
+_TOHUM = ("tohum", "Çeşit", 1, 99, 1)
+_HIZ = tuple(ARALIK)
+# ad: (işlev, ayarlar, notasız da çalışır mı)
+ARACLAR = {
+    "Akor kur": (akor, [("tur", "Akor", ("Gamdan üçlü", "Gamdan yedili", *AKORLAR), "Gamdan üçlü"), ("cevir", "Çevrim", 0, 3, 0), ("ses", "Ses sayısı (0: akorun kendisi)", 0, 6, 0)], False),
+    "Akor ilerleyişi": (yuruyus, [("yol", "İlerleyiş", tuple(YURUYUS), "I V vi IV (pop)"), ("uzun", "Akor süresi", ("Yarım ölçü", "1 ölçü", "2 ölçü"), "1 ölçü"), ("tur", "Akorlar", ("Üçlü", "Yedili"), "Üçlü"),
+                                  ("yakin", "Yakın çevrim", ("Evet", "Hayır"), "Evet"), ("bas", "Bas sesi", ("Hayır", "Evet"), "Hayır"), ("oktav", "Oktav", 3, 7, 5), ("tekrar", "Tekrar", 1, 4, 1)], True),
+    "Ezgi üret": (ezgi, [("ritim", "Ritim", ("Sakin", "Orta", "Hareketli"), "Orta"), ("olcu", "Ölçü", 1, 16, 4), ("oktav", "Oktav", 3, 7, 6), ("genis", "Genişlik (basamak)", 3, 14, 7), ("atla", "Atlama", 0, 100, 15),
+                         ("sus", "Es", 0, 60, 10), _TOHUM], True),
+    "Arpej": (arpej, [("yon", "Sıra", ("Yukarı", "Aşağı", "Yukarı aşağı", "Aşağı yukarı", "Dıştan içe", "Rastgele"), "Yukarı"), ("hiz", "Hız", _HIZ, "1/16"), ("oktav", "Oktav sayısı", 1, 4, 1),
+                      ("doluluk", "Nota boyu (%)", 10, 100, 90), ("vurgu", "Vurgu", 0, 100, 30), _TOHUM], False),
+    "Strum": (strum, [("yon", "Yön", ("Pesten tize", "Tizden pese", "Bir öyle bir böyle"), "Pesten tize"), ("sure", "Süre", 1, 48, 12), ("azal", "Güç azalması (%)", 0, 90, 15)], False),
+    "Doğra": (dogra, [("aralik", "Parça", _HIZ, "1/16"), ("izgara", "Izgaraya göre", ("Evet", "Hayır"), "Evet"), ("doluluk", "Nota boyu (%)", 10, 100, 95)], False),
+    "Flam": (flam, [("yer", "Yer", ("Önce", "Sonra"), "Önce"), ("kac", "Ek vuruş", 1, 6, 1), ("ara", "Aralık", 1, 24, 5), ("guc", "Ek vuruşun gücü (%)", 10, 100, 60)], False),
+    "İnsanlaştır": (insan, [("zaman", "Zaman", 0, 24, 4), ("guc", "Güç", 0, 60, 14), ("uzunluk", "Uzunluk (%)", 0, 60, 8), ("yon", "Yön", 0, 100, 0), ("ince", "Perde (sent)", 0, 50, 0), _TOHUM], False),
+    "Oturt": (oturt, [("aralik", "Izgara", _HIZ, "1/16"), ("guc", "Kuvvet (%)", 0, 100, 100), ("salla", "Salınım (%)", 0, 100, 0), ("uzunluk", "Uzunluk", ("Koru", "Bitişi yerinde bırak", "Bitişi de oturt"), "Koru")], False),
+    "Kesik ya da bağlı": (bicim, [("olcut", "Neye göre", ("Notanın kendisi", "Sonraki notaya kadar"), "Sonraki notaya kadar"), ("oran", "Oran (%)", 5, 200, 50)], False),
+    "Ters çevir": (aynala, [("yon", "Yön", ("Yalnız zaman", "Yalnız perde", "İkisi"), "Yalnız zaman")], False),
+    "Aralığa sığdır": (sinirla, [("alt", "En pes (60: Do5)", 0, 115, 48), ("ust", "En tiz", 12, 127, 72)], False),
+    "Gücü biçimle": (guc, [("oran", "Fark (%)", 0, 200, 100), ("ekle", "Ekle", -100, 100, 0), ("egri", "Eğri", ("Düz", "Yüksel", "Alçal", "Dalga"), "Düz"), ("derin", "Eğri derinliği", 0, 63, 30), ("periyot", "Dalga boyu (vuruş)", 1, 32, 4)], False),
+    "Rastgele boz": (seyrelt, [("sil", "Nota sil (%)", 0, 90, 20), ("oktav", "Oktav atlat (%)", 0, 90, 10), ("bol", "İkiye böl (%)", 0, 90, 15), _TOHUM], False),
+}
+
+
+def ilk_ayar(ad):
+    return {t[0]: t[-1] for t in ARACLAR[ad][1]}
+
+
+def uygula(ad, notalar, ayar, ortam):
+    c = ARACLAR[ad][0](notalar, {**ilk_ayar(ad), **ayar}, ortam)
+    return [n for n in c if n[0] < 1e7]
