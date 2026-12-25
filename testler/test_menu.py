@@ -3,6 +3,7 @@
 """Ana menü: modül seçme, tek pencere, açık işlerin kartları, dosyayla açılış, kapanış. Çalıştır: python testler/test_menu.py [görüntü klasörü]"""
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 import cv2
@@ -121,7 +122,34 @@ def main(d):
     print("tamam menü")
     gonder(d, yol, im)
     print("tamam gönder")
+    projeler(d)
+    print("tamam projeler")
     del uyg
+
+
+def projeler(d):
+    """.fdk kaydedildiği modülde açılır; modülü yazmayan eski dosya Ülgen'de, Tulpar'dan istenirse Tulpar'da."""
+    w = uygulama.Pencere()
+    w._cizim_goster()
+    c = w.cizim
+    c.katman_ekle(kare())
+    c._yazici(c.s.w, c.s.h, c.s.katmanlar)(str(d / "logo.fdk"))
+    c.kayitli = c.sira
+    w.menu_goster()
+    w.dosya_ac(d / "logo.fdk")
+    assert gorunen(w) == ["tulpar"] and c.ad == "logo.fdk" and c.proje and c.s.katman().vektor and w.studyo is None
+    with zipfile.ZipFile(d / "logo.fdk") as z, zipfile.ZipFile(d / "eski.fdk", "w") as y:
+        for ad in z.namelist():
+            v = z.read(ad)
+            y.writestr(ad, v.replace(b'"modul": 2, ', b"") if ad == "katmanlar.json" else v)
+    w.dosya_ac(d / "eski.fdk")
+    st = w.studyo
+    assert gorunen(w) == ["ulgen"] and st.ad == "eski.fdk" and len(st.s.katmanlar) == 2
+    st._yazici(st.s.w, st.s.h, st.s.katmanlar)(str(d / "ulgen.fdk"))
+    assert K.proje_modulu(d / "ulgen.fdk") == 1 and K.proje_modulu(d / "eski.fdk") == 1 and K.proje_modulu(d / "deneme.png") == 1
+    c.proje_yukle(str(d / "eski.fdk"))
+    assert c.ad == "eski.fdk"
+    w.close()
 
 
 def eylem(p, bas):

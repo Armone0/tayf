@@ -740,7 +740,8 @@ def svg(katmanlar, w, h):
 
 # ---------- proje dosyası (.fdk) ----------
 
-def proje_bayt(w, h, katmanlar):
+def proje_bayt(w, h, katmanlar, modul=1):
+    """modul: 1 Ülgen, 2 Tulpar; dosya açılırken doğru modüle gitsin diye yazılır."""
     tampon, bilgi = io.BytesIO(), []
     with zipfile.ZipFile(tampon, "w") as z:
         for i, k in enumerate(katmanlar):
@@ -754,12 +755,21 @@ def proje_bayt(w, h, katmanlar):
             if k.maske:
                 bilgi[-1]["maske"] = True
                 z.writestr(f"{i}m.png", cv2.imencode(".png", dizi(k.maske)[:, :k.maske.width()])[1].tobytes())
-        z.writestr("katmanlar.json", json.dumps({"w": w, "h": h, "katmanlar": bilgi}, ensure_ascii=False))
+        z.writestr("katmanlar.json", json.dumps({"w": w, "h": h, "modul": modul, "katmanlar": bilgi}, ensure_ascii=False))
     return tampon.getvalue()
 
 
-def proje_yaz(yol, w, h, katmanlar):
-    dosya.bayt_yaz(yol, proje_bayt(w, h, katmanlar))
+def proje_yaz(yol, w, h, katmanlar, modul=1):
+    dosya.bayt_yaz(yol, proje_bayt(w, h, katmanlar, modul))
+
+
+def proje_modulu(yol):
+    """.fdk dosyasını kaydeden modül. Bilgi yoksa (eski dosya) ya da dosya bozuksa Ülgen: hatayı orada açılış gösterir."""
+    try:
+        with zipfile.ZipFile(yol) as z:
+            return 2 if json.loads(z.read("katmanlar.json")).get("modul") == 2 else 1
+    except (OSError, zipfile.BadZipFile, KeyError, ValueError, AttributeError):
+        return 1
 
 
 HIZALAR = ("sol", "orta", "sag", "iki")
@@ -2109,7 +2119,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
 
     def _yazici(self, w, h, katmanlar):
         """Belgeyi verilen dosyaya yazan işlev; ara kayıtta iş parçacığında çalışır."""
-        return lambda yol: proje_yaz(yol, w, h, katmanlar)
+        return lambda yol: proje_yaz(yol, w, h, katmanlar, self.BOLUM)
 
     def _projeyi_ac(self, yol, ad, proje=None):
         self.belge_ac(*proje_oku(yol), ad, None, proje)

@@ -7,6 +7,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Ana menü:** Tayf açılınca ne yapmak istediğini sorar, yalnız seçtiğin modül açılır. Açık işi olan modülün kartında küçük bir nokta durur; üstüne gelince işin adı ve kaydedilip kaydedilmediği yazar. Modüller dört dalda durur: görsel (Ülgen, Ayzıt), çizim (Tulpar), yazı (Ulukayın), ses ve video. Sıradaki modüller kendi dalında “Yakında” diye görünür. Fotoğrafı ya da projeyi menüye sürükleyince doğru modülde açılır.
+- **Tulpar projesi** artık hangi modülde yapıldığını saklar; menüye sürükleyince ya da dosyadan açınca Tulpar'da açılır. Eski `.fdk` dosyaları Ülgen'de açılır, Tulpar'ın Proje aç komutu onları da açmaya devam eder.
 - **Gönder** düğmesi, her modülde: açık işi öbür modüle taşır. Ayzıt'taki fotoğraf Ülgen'e yeni tuval ya da açık işe katman, Ulukayın'a ya da Tulpar'a resim olarak gider; Ülgen'deki iş Ayzıt'ta yeni bir fotoğraf dosyası olur; Tulpar'daki şekil ve yazılar Ulukayın'da da düzenlenebilir kalır; Ulukayın'ın açık sayfası Ülgen'e resim olarak gider. Ctrl+L ve Ctrl+Shift+L aynı.
 - **Maskede ton eğrisi ve renklendirme** (Ayzıt): seçili maskenin ayarlarının altında iki düğme. Yalnız gökyüzünün eğrisini ya da yalnız yüzün rengini değiştirebilirsin.
 - **Dışa aktarırken keskinleştirme** (Ayzıt): ekran ya da baskı için. Fotoğraf küçüldükten sonra kenarları toparlar; seçmezsen dosya eskisi gibi çıkar.
