@@ -49,7 +49,7 @@ def raf(w):
     r = w.raf
 
     def yer(kanal, adim):
-        return QPoint(int(r.SOL + (adim + 0.5) * r.adim), int(r.UST + (kanal + 0.5) * r.SATIR))
+        return QPoint(int(r.ax(adim) + r.adim / 2), int(r.UST + (kanal + 0.5) * r.SATIR))
     for a in (0, 4, 8, 12):
         QTest.mouseClick(r, Qt.LeftButton, pos=yer(0, a))
     n = w.desen()["nota"]["1"]
@@ -84,7 +84,7 @@ def ritim(w):
     r, desen, n0 = w.raf, w.desen_no, len(w.v["kanallar"])
 
     def yer(kanal, adim):
-        return QPoint(int(r.SOL + (adim + 0.5) * r.adim), int(r.UST + (kanal + 0.5) * r.SATIR))
+        return QPoint(int(r.ax(adim) + r.adim / 2), int(r.UST + (kanal + 0.5) * r.SATIR))
     w.kanal_sec(1)
     n = w.desen()["nota"]["1"]
     for ad, i in (("Olasılık", 7), ("Yön", 4), ("Perde", 2)):

@@ -128,6 +128,17 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "duraklat": "M7 4v12 M13 4v12",
     "basa": "M5 4v12 M15.500 4.500L8 10l7.500 5.500z",
     "kayit": "M10 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
+    "makas": "M5.500 11.500a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M5.500 3.900a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M7.400 7.500L17 14.500 M7.400 12.500L17 5.500",
+    "bayrak": "M5 17.500V3 M5 3.500h10.500l-2.500 3.500 2.500 3.500H5",
+    "miknatis": "M4 3h4v7a2 2 0 0 0 4 0V3h4v7a6 6 0 0 1-12 0z M4 6.500h4 M12 6.500h4",
+    "adimlar": "M2.500 4h4v4h-4z M8 4h4v4H8z M13.500 4h4v4h-4z M2.500 12h4v4h-4z M8 12h4v4H8z M13.500 12h4v4h-4z",
+    "faderler": "M4.500 3v14 M10 3v14 M15.500 3v14 M2.500 12h4 M8 6.500h4 M13.500 10h4",
+    "egri": "M3 15c4 0 4-9 7.500-9S13.500 12 17 12 M3 15h.01 M10.500 6h.01 M17 12h.01",
+    "topuz": "M10 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 1 0 0-13z M10 10.500L13.500 6.500",
+    "dongu": "M5 6.500h8.500a3 3 0 0 1 3 3v1 M15 13.500H6.500a3 3 0 0 1-3-3v-1 M7.500 4L5 6.500 7.500 9 M12.500 11l2.500 2.500-2.500 2.500",
+    "zaman": "M2.500 4h7v3h-7z M7 8.500h7v3H7z M12 13h5.500v3H12z",
+    "ney": "M3.500 16.500l12-12 1.500 1.500-12 12z M8 12h.01 M10 10h.01 M12 8h.01 M14.500 3.500l2 2",
+    "dalga": "M2.500 10c1.700-7 3.500-7 5 0s3.300 7 5 0 3.300-7 5 0",
     "kitap": "M10 5C8 3.500 5.500 3.500 3 4v11.500c2.500-.5 5-.5 7 1 2-1.500 4.500-1.500 7-1V4c-2.500-.5-5-.5-7 1z M10 5v11.500",
     "bicak": "M4 16L15.500 4.500c1.500 3-.5 7-5 8.500L9 11.500 M4 16l2.500-2.500",
     "sustur": "M3 8h3l4-3.500v11L6 12H3z M13 8l4 4 M17 8l-4 4",
@@ -270,7 +281,7 @@ QToolButton[karo="true"]:hover, QToolButton[karo="true"]:focus {{ background: {S
 QPushButton[dilim="ilk"] {{ border-top-right-radius: 0; border-bottom-right-radius: 0; }}
 QPushButton[dilim="orta"] {{ border-radius: 0; border-left: none; }}
 QPushButton[dilim="son"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }}
-QPushButton[dilim]:checked {{ background: {VURGU}; border-color: {VURGU}; color: {VURGU_YAZI}; }}
+QPushButton[dilim]:checked {{ background: #343434; color: {VURGU}; border-color: {KENAR}; border-bottom: 2px solid {VURGU}; padding-bottom: 3px; }}
 QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }}
 QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
@@ -319,6 +330,15 @@ QListWidget#serit::item:selected {{ border: 1px solid {VURGU}; }}
 QTabBar::tab {{ background: {CUBUK}; color: {YAZI2}; padding: 5px 10px; border-bottom: 2px solid transparent; }}
 QTabBar::tab:hover {{ background: {UZERI}; color: {YAZI}; }}
 QTabBar::tab:selected {{ background: {VURGU}; color: {VURGU_YAZI}; border-bottom-color: {VURGU}; }}
+QTabWidget#konsol QTabBar::tab {{ padding: 5px 12px; }}
+QTabWidget#konsol QTabBar::tab:selected {{ background: #343434; color: {VURGU}; }}
+QWidget#kapsul {{ background: #181818; border: 1px solid #333333; border-radius: 6px; }}
+QWidget#kapsul QToolButton {{ padding: 4px 6px; }} QWidget#kapsul QPushButton {{ border: none; background: transparent; padding: 4px 6px; }}
+QWidget#kapsul QPushButton:hover {{ background: {UZERI}; }} QWidget#kapsul QAbstractSpinBox {{ border-color: #333333; background: #101010; }}
+QLabel#lcd {{ background: #0f120f; border: 1px solid #333333; border-radius: 4px; color: {VURGU}; font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace; font-size: 15px; font-weight: 600; }}
+QWidget#kart {{ background: #272727; border: 1px solid #333333; border-radius: 8px; }}
+QLabel#kartbaslik {{ color: {YAZI3}; font-size: 10px; font-weight: 600; }}
+QPushButton#calgi {{ text-align: left; padding-left: 8px; }}
 QTabWidget::pane {{ border: none; }} QTabWidget::tab-bar {{ alignment: center; }}
 QScrollBar:vertical {{ width: 6px; background: transparent; }} QScrollBar:horizontal {{ height: 6px; background: transparent; }}
 QScrollBar::handle {{ background: {RAY}; border-radius: 3px; min-height: 24px; min-width: 24px; }}

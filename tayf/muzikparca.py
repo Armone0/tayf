@@ -111,7 +111,7 @@ class Resimli(QWidget):
 
 class KanalRafi(Resimli):
     """Kanallar ve adım dizici. Pencere (P) projeyi ve değiştirme işlevlerini verir."""
-    SATIR, SOL, UST = 34, 262, 20
+    SATIR, SOL, UST, ARA = 34, 262, 20, 4  # ARA: vuruşların arasındaki ek boşluk
     DEGER = {"Güç": (3, 1, 127), "Yön": (4, -100, 100), "Perde": (2, 36, 84), "Olasılık": (7, 1, 100)}  # adımda gösterilen: notadaki yeri, en az, en çok
 
     def __init__(self, P):
@@ -140,14 +140,21 @@ class KanalRafi(Resimli):
     def olc(self):
         self.setMinimumHeight(self.UST + len(self.kanallar()) * self.SATIR + 14)
         n = self.P.desen()["uzun"] // ADIM
-        self.adim = max(13, min(34, (self.width() - self.SOL - 14) / n))
-        sig = int((self.width() - self.SOL - 14) / self.adim)
+        self.vurus = max(1, self.P.olcu(False)[0] // ADIM)
+        yer, ara = self.width() - self.SOL - 14, self.ARA / self.vurus  # aranın adıma düşen payı
+        self.adim = max(13, min(34, yer / n - ara))
+        sig = int(yer / (self.adim + ara))
         self.kay.setRange(0, max(0, n - sig))
         self.kay.setPageStep(sig)
         self.kay.setSingleStep(4)
         self.kay.setVisible(n > sig)
         self.kay.setGeometry(self.SOL, self.UST + len(self.kanallar()) * self.SATIR + 4, self.width() - self.SOL - 14, 6)
         self.update()
+
+    def ax(self, a):
+        """a. adımın sol kenarı."""
+        bas = self.kay.value()
+        return self.SOL + (a - bas) * self.adim + (a // self.vurus - bas // self.vurus) * self.ARA
 
     def resizeEvent(self, e):
         self.olc()
@@ -164,7 +171,8 @@ class KanalRafi(Resimli):
         for ad, a, b in (("led", 6, 24), ("pan", 26, 52), ("duzey", 52, 78), ("iz", 80, 106), ("ad", 110, 230), ("piyano", 232, 256)):
             if a <= p.x() < b:
                 return i, ad, None
-        a = int((p.x() - self.SOL) // self.adim) + self.kay.value()
+        a = self.kay.value() + int((p.x() - self.SOL) // (self.adim + self.ARA / self.vurus))
+        a = next((x for x in range(a + 1, a - 2, -1) if self.ax(x) <= p.x()), a)
         return (i, "adim", a) if p.x() >= self.SOL and 0 <= a < self.P.desen()["uzun"] // ADIM else (i, None, None)
 
     def yurut(self, vuran, adim):
@@ -177,7 +185,7 @@ class KanalRafi(Resimli):
         if adim != self.calinan:
             for a in (adim, self.calinan):
                 if a is not None:
-                    self.kipirda(QRect(int(self.SOL + (a - self.kay.value()) * self.adim) - 1, self.UST, int(self.adim) + 3, self.height()))
+                    self.kipirda(QRect(int(self.ax(a)) - 1, self.UST, int(self.adim) + 3, self.height()))
             self.calinan = adim
 
     def _solo(self):
@@ -206,9 +214,9 @@ class KanalRafi(Resimli):
                     c.setRenderHint(QPainter.Antialiasing)
                     c.setPen(Qt.NoPen)
                     c.setBrush(QColor(255, 255, 255, 70 if any(x[0] // ADIM == tik for x in notalar) else 36))
-                    c.drawRoundedRect(QRectF(self.SOL + (tik - bas) * w + 1, y + 5, w - 2, self.SATIR - 10), 3, 3)
+                    c.drawRoundedRect(QRectF(self.ax(tik) + 1, y + 5, w - 2, self.SATIR - 10), 3, 3)
                 else:
-                    c.fillRect(QRectF(self.SOL + (tik - bas) * w, y + 4, w, self.SATIR - 8), QColor(255, 255, 255, 26))
+                    c.fillRect(QRectF(self.ax(tik), y + 4, w, self.SATIR - 8), QColor(255, 255, 255, 26))
 
     def ciz(self, c):
         c.fillRect(self.rect(), QColor(tema.PANEL))
@@ -218,7 +226,7 @@ class KanalRafi(Resimli):
         vurus, olcu = (max(1, x // ADIM) for x in self.P.olcu(False))
         for a in range(bas, son):
             if a % olcu % vurus == 0:
-                _yaz(c, QRectF(self.SOL + (a - bas) * w, 2, w * vurus, 16), f"{a // olcu + 1}" if a % olcu == 0 else f"{a // olcu + 1}.{a % olcu // vurus + 1}", 10, tema.YAZI2 if a % olcu == 0 else tema.YAZI3)
+                _yaz(c, QRectF(self.ax(a) + 1, 2, w * vurus, 16), f"{a // olcu + 1}" if a % olcu == 0 else f"{a // olcu + 1}.{a % olcu // vurus + 1}", 10, tema.YAZI2 if a % olcu == 0 else tema.YAZI3)
         solo = self._solo()
         for i, k in enumerate(self.kanallar()):
             y = self.UST + i * self.SATIR
@@ -248,17 +256,17 @@ class KanalRafi(Resimli):
             c.drawPixmap(QRectF(236, y + 9, 16, 16), self.P.simgeler["piyano"], QRectF(self.P.simgeler["piyano"].rect()))
             notalar = d["nota"].get(str(k["id"]), [])
             if not self.adimli(notalar):
-                r = QRectF(self.SOL, y + 4, min(n - bas, son - bas) * w - 2, self.SATIR - 8)
+                r = QRectF(self.SOL, y + 4, self.ax(son) - self.SOL - 2, self.SATIR - 8)
                 c.fillRect(r, QColor(tema.GIRDI))
                 c.save()
                 c.setClipRect(r)
-                mini_notalar(c, QRectF(self.SOL - bas * w, y + 6, n * w, self.SATIR - 12), [x for x in notalar if x[0] < d["uzun"]], d["uzun"], k["renk"] if acik else tema.SIFIR)
+                mini_notalar(c, QRectF(self.ax(0), y + 6, self.ax(n) - self.ax(0), self.SATIR - 12), [x for x in notalar if x[0] < d["uzun"]], d["uzun"], k["renk"] if acik else tema.SIFIR)
                 c.restore()
                 continue
             dolu = {x[0] // ADIM: x for x in notalar}
             c.setRenderHint(QPainter.Antialiasing)
             for a in range(bas, son):
-                r = QRectF(self.SOL + (a - bas) * w + 1, y + 5, w - 2, self.SATIR - 10)
+                r = QRectF(self.ax(a) + 1, y + 5, w - 2, self.SATIR - 10)
                 x = dolu.get(a)
                 c.setPen(Qt.NoPen)
                 c.setBrush(QColor("#3a3a3a" if a % olcu // vurus % 2 == 0 else "#2f2f2f"))
@@ -268,7 +276,10 @@ class KanalRafi(Resimli):
                     g = 0.25 + 0.75 * (self.adim_degeri(x) - az) / (cok - az)
                     c.setBrush(QColor(k["renk"] if acik and not nota_al(x, 6) else tema.SIFIR))
                     c.setOpacity(1 - nota_al(x, 7) / 160)  # az çalan adım soluk
-                    c.drawRoundedRect(QRectF(r.x(), r.bottom() - r.height() * g, r.width(), r.height() * g), 3, 3)
+                    ust = r.bottom() - r.height() * g
+                    c.drawRoundedRect(QRectF(r.x(), ust, r.width(), r.height() * g), 3, 3)
+                    c.fillRect(QRectF(r.x() + 2, ust, r.width() - 4, 1), QColor(255, 255, 255, 120))  # pedin ışık alan üst kenarı
+                    c.fillRect(QRectF(r.x() + 2, r.bottom() - 1, r.width() - 4, 1), QColor(0, 0, 0, 60))
                     c.setOpacity(1)
             c.setRenderHint(QPainter.Antialiasing, False)
 
@@ -1336,14 +1347,22 @@ class DalgaGoster(QWidget):
     def paintEvent(self, _):
         c = QPainter(self)
         c.setRenderHint(QPainter.Antialiasing)
+        c.setPen(QPen(QColor("#333333"), 1))
+        c.setBrush(QColor("#151515"))
+        c.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         c.setPen(Qt.NoPen)
-        c.setBrush(QColor(tema.GIRDI))
-        c.drawRoundedRect(QRectF(self.rect()), 4, 4)
+        o, w = self.height() / 2, self.width() - 8
+        for i in range(1, 8):  # osiloskop ızgarası
+            c.fillRect(QRectF(4 + w * i / 8, 4, 1, self.height() - 8), QColor(255, 255, 255, 9))
         if self.x is not None:
-            o, w = self.height() / 2, self.width() - 8
             ust = [QPointF(4 + i / (len(self.x) - 1) * w, o - max(v, 0.01) * (o - 4)) for i, v in enumerate(self.x.tolist())]
-            c.setBrush(QColor(self.renk))
+            g = QLinearGradient(0, 4, 0, self.height() - 4)
+            for yer, a in ((0, 90), (0.5, 255), (1, 90)):
+                g.setColorAt(yer, _saydam(self.renk, a))
+            c.setBrush(g)
+            c.setPen(QPen(_saydam(self.renk, 200), 1))
             c.drawPolygon(QPolygonF(ust + [QPointF(p.x(), 2 * o - p.y()) for p in reversed(ust)]))
+        c.fillRect(QRectF(4, o, w, 1), QColor(255, 255, 255, 38))
 
 
 class EkolayzerEgrisi(QWidget):

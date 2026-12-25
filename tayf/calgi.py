@@ -457,3 +457,8 @@ HAZIR = {
 
 def hazir(ad):
     return next(h[ad] for h in HAZIR.values() if ad in h)
+
+
+def hazir_adi(tur, ayar):
+    """Ayarları hiç değişmemiş hazır sesin adı, yoksa boş."""
+    return next((ad for h in HAZIR.values() for ad, (t, a) in h.items() if t == tur and {**varsayilan(t), **a} == ayar), "")
