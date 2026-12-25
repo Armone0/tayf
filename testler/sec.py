@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Değişen dosyalara bağlı testleri seçer ve yan yana çalışacak gruplara böler. Bağları koddaki import satırlarından okur.
+"""Değişen modülün testlerini seçer ve yan yana çalışacak gruplara böler. Bağları koddaki import satırlarından okur.
 
 Çalıştır: python testler/sec.py canli   (o daldan beri değişenler)
           python testler/sec.py hepsi
@@ -25,14 +25,26 @@ GRUPLAR = [
     ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py"],
 ]
 
+# Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
+# yoksa bir modül değişince hepsinin testi çalışırdı. Ana pencere aynı zamanda Ayzıt'tır: test_uygulama.py
+# onun kullandıklarını da dener, şu ayrı modüller dışında. Buraya yazılmayan modülde fazladan test çalışır, eksik değil.
+MODULLER = {"katman", "cizim", "sayfa", "sablon", "yapay", "canli", "muzik", "beste", "motor", "ses", "pdf", "belge_pdf"}
+# Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
+KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen"}
+
 
 def belge(yol):
     """Hiçbir testin okumadığı dosyalar."""
-    return yol.startswith("docs/") or yol.endswith(".md") or yol in ("LICENSE", ".gitignore")
+    return yol.startswith("docs/") or yol.endswith(".md") or yol in ("LICENSE", ".gitignore", "install.ps1", "baslat.bat", "exe_yap.py")
+
+
+def duzen(yol):
+    """Test düzeninin kendisi: uygulamayı değiştirmez, düzen çalışıyor mu diye tek kısa test yeter."""
+    return yol.startswith(".github/") or yol == "testler/sec.py"
 
 
 def baglar():
-    """Her test dosyasının, dolaylı olanlar dahil, kullandığı kod dosyaları."""
+    """Her test dosyasının denediği kod dosyaları: kendi modülü ve onun kullandığı ortak dosyalar."""
     dosyalar = {f.stem: f for k in ("tayf", "testler") for f in (KOK / k).glob("*.py")}
     dogrudan = {}
     for ad, f in dosyalar.items():
@@ -44,11 +56,15 @@ def baglar():
                 s.add(n.module)
             elif isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.endswith(".py"):
                 s.add(n.value[:-3])  # ayrı işlem olarak başlatılan program: KOK / "uygulama.py"
-        s.intersection_update(dosyalar)
+        # başka bir testten yalnız yardımcı işlev alınır, o testin modülü denenmez
+        s.intersection_update(a for a in dosyalar if not a.startswith("test_"))
+    ana = dogrudan["uygulama"]
     sonuc = {}
     for ad in dosyalar:
         if ad.startswith("test_"):
-            gorulen, sira = {ad}, [ad]
+            dogrudan["uygulama"] = ana - MODULLER if ad == "test_uygulama" else set()
+            ilk = dogrudan[ad] - ({"uygulama"} if ad in KENDI_PENCERESI else set())
+            gorulen, sira = {ad} | ilk, list(ilk)
             while sira:
                 yeni = dogrudan[sira.pop()] - gorulen
                 gorulen |= yeni
@@ -65,6 +81,9 @@ def sec(degisen):
     secilen = set()
     for yol in degisen:
         if belge(yol):
+            continue
+        if duzen(yol):
+            secilen.add("test_islem.py")
             continue
         bagli = {t for t, d in bag.items() if yol in d}
         if not bagli:
