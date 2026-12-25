@@ -106,6 +106,7 @@ class Gecis(QWidget):
         p.installEventFilter(self)
         self.show()
         self.raise_()
+        self.repaint()  # pencerenin repaint'i yeni açılan örtüyü çizmiyor, modül bir an boş görünüyordu
         self.bas = QTimer(self, singleShot=True, interval=0, timeout=self._basla)  # modül boş belgesini kursun, sonra görüntüsü alınsın
         self.bas.start()
 
