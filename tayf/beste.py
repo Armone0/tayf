@@ -151,7 +151,89 @@ def desen_ekle(v, kopya=None):
 def desen_sil(v, no):
     if len(v["desenler"]) > 1:
         v["desenler"] = [d for d in v["desenler"] if d["id"] != no]
-        v["parcalar"] = [p for p in v["parcalar"] if p["desen"] != no]
+        for x in (v, *v.get("duzenler", ())):
+            x["parcalar"] = [p for p in x.get("parcalar", ()) if p["desen"] != no]
+
+
+def parca_bol(p, t):
+    """Parçayı t vuruşunda ikiye böler, sağda kalanı (no'suz) döndürür; t içinde değilse None."""
+    n = t - p["bas"]
+    if 0 < n < p["uzun"]:
+        yeni = {**p, "bas": t, "uzun": p["uzun"] - n, "ofset": p["ofset"] + n}
+        p["uzun"] = n
+        return yeni
+
+
+def parca_ayir(v, p):
+    """Parçaya desenin kendi kopyasını verir; artık öbür parçaları değiştirmeden düzenlenir."""
+    d = desen_ekle(v, bul(v["desenler"], p["desen"]))
+    p["desen"] = d["id"]
+    return d
+
+
+def olcu(v, d=None):
+    """(bir vuruşun, bir ölçünün boyu): desenin kendi ölçüsü yoksa şarkınınki. 7/8'de vuruş sekizliktir."""
+    pay, payda = d and d.get("olcu") or v.get("olcu") or (4, 4)
+    return OLCU // payda, pay * OLCU // payda
+
+
+def tempo(v, t):
+    """Şarkının t vuruşundaki temposu. v["tempolar"]: [[vuruş, tempo, geçiş]]; geçiş 1 ise tempo o değere yavaş yavaş varır."""
+    b0, x0 = 0, v["tempo"]
+    for b, x, gecis in v.get("tempolar", ()):
+        if t < b:
+            return x0 + (x - x0) * (t - b0) / (b - b0) if gecis else x0
+        b0, x0 = b, x
+    return x0
+
+
+def saniye(v, t):
+    """Şarkının başından t vuruşuna kadar geçen süre."""
+    s, b0, x0 = 0.0, 0, v["tempo"]
+    for b, x, gecis in [*v.get("tempolar", ()), [t, None, 0]]:
+        son = min(b, t)
+        if son > b0:
+            x1 = tempo(v, son) if gecis else x0
+            s += (son - b0) / PPQ * 60 * (np.log(x1 / x0) / (x1 - x0) if abs(x1 - x0) > 1e-6 else 1 / x0)
+        if b >= t:
+            break
+        b0, x0 = b, x
+    return float(s)
+
+
+# --- düzenler: aynı desenlerle birkaç ayrı şarkı dizilişi ---
+
+DUZEN = {"parcalar": [], "izler": None, "dongu": None, "isaretler": [], "tempolar": []}
+
+
+def _duzen_al(v):
+    return json.loads(json.dumps({a: v.get(a, x) for a, x in DUZEN.items()}))
+
+
+def duzen_sec(v, i):
+    """i. düzeni açar. Açık düzen projenin kendisinde durur, öbürleri v["duzenler"]de bekler."""
+    l = v.setdefault("duzenler", [{"ad": "Düzen 1"}])
+    l[v.get("duzen", 0)].update(_duzen_al(v))
+    v.update(json.loads(json.dumps({a: l[i][a] for a in DUZEN})), duzen=i)
+
+
+def duzen_ekle(v, kopya=False):
+    l = v.setdefault("duzenler", [{"ad": "Düzen 1"}])
+    y = {**_duzen_al(v), "ad": f"Düzen {len(l) + 1}"}
+    if not kopya:
+        y.update({a: x for a, x in _duzen_al({}).items() if a != "izler"})
+    l.append(y)
+    duzen_sec(v, len(l) - 1)
+
+
+def duzen_sil(v):
+    """Açık düzeni siler; sonuncusu silinmez."""
+    l, i = v.get("duzenler", []), v.get("duzen", 0)
+    if len(l) > 1:
+        yeni = i - 1 if i else 1
+        duzen_sec(v, yeni)
+        del l[i]
+        v["duzen"] = max(0, i - 1)
 
 
 def bul(liste, no):
@@ -161,7 +243,8 @@ def bul(liste, no):
 def sarki_sonu(v):
     """Son parçanın bittiği vuruş, ölçüye yuvarlanmış."""
     son = max((p["bas"] + p["uzun"] for p in v["parcalar"]), default=0)
-    return -(-son // OLCU) * OLCU
+    o = olcu(v)[1]
+    return -(-son // o) * o
 
 
 def baglar(v, i):
@@ -261,6 +344,29 @@ def _sayi(x, az, cok):
     return x
 
 
+def _olcu_denetle(x):
+    if x.get("olcu"):
+        pay, payda = x["olcu"]
+        if payda not in (2, 4, 8, 16) or type(pay) is not int:
+            raise ValueError(x["olcu"])
+        _sayi(pay, 1, 32)
+
+
+def _duzen_denetle(x):
+    if not x["izler"]:
+        raise ValueError("iz yok")
+    for p in x["parcalar"]:
+        _sayi(p["bas"], 0, 1e8), _sayi(p["uzun"], 1, 1e8), _sayi(p["ofset"], 0, 1e8), _sayi(p["iz"], 0, len(x["izler"]) - 1)
+    for t, ad in x.get("isaretler", ()):
+        _sayi(t, 0, 1e8), ad[:0]
+    for t, b, g in x.get("tempolar", ()):
+        _sayi(t, 1, 1e8), _sayi(b, 20, 400), _sayi(g, 0, 1)
+    if x.get("tempolar"):
+        x["tempolar"].sort()
+    if x["dongu"]:
+        _sayi(x["dongu"][0], 0, 1e8), _sayi(x["dongu"][1], x["dongu"][0] + 1, 1e8)
+
+
 def denetle(v):
     """Dosyadan gelen projeyi doğrular; motorun güvenebileceği hâle getirir. Yanlışsa hata verir."""
     if v["surum"] > SURUM:
@@ -278,15 +384,22 @@ def denetle(v):
         if k.get("katman"):
             k["katman"] = [x for x in k["katman"] if x != k["id"] and bul(v["kanallar"], x)]
         k.update(grup=str(k["grup"])[:30]) if "grup" in k else None
+    _olcu_denetle(v)
     for d in v["desenler"]:
+        _olcu_denetle(d)
         _sayi(d["uzun"], ADIM, OLCU * 256)
         for l in d["nota"].values():
             for b, u, p, g, y, *ek in l:
                 if len(ek) > 3 or len(ek) > 1 and ek[1] not in (0, 1):
                     raise ValueError(ek)
                 _sayi(ek[2] if len(ek) > 2 else 0, 0, 99), _sayi(ek[0] if ek else 0, -100, 100), _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
-    for p in v["parcalar"]:
-        _sayi(p["bas"], 0, 1e8), _sayi(p["uzun"], 1, 1e8), _sayi(p["ofset"], 0, 1e8), _sayi(p["iz"], 0, len(v["izler"]) - 1)
+    _duzen_denetle(v)
+    if v.get("duzenler"):
+        _sayi(v["duzen"], 0, len(v["duzenler"]) - 1)
+        for i, x in enumerate(v["duzenler"]):
+            x["ad"] = str(x["ad"])[:40]
+            if i != v["duzen"]:
+                _duzen_denetle(x)
     for i, m in enumerate(v["mikser"]):
         _sayi(m["duzey"], 0, 125), _sayi(m["pan"], -100, 100), _sayi(m["cikis"], 0, n - 1)
         for h, g in m["gonder"]:
@@ -295,8 +408,6 @@ def denetle(v):
         for e in m["efekt"]:
             _sayi(e["yan"], 0, n - 1)
             e["ayar"] = _sinirla(e["ayar"], sesefekt.EFEKTLER[e["tur"]].AYARLAR)
-    if v["dongu"]:
-        _sayi(v["dongu"][0], 0, 1e8), _sayi(v["dongu"][1], v["dongu"][0] + 1, 1e8)
     sira(v)
     return v
 
@@ -327,7 +438,17 @@ def _degisken(n):
 def midi_yaz(yol, v, sarki=True, desen=None):
     """Notaları standart MIDI dosyasına yazar; her kanal ayrı izdir. Davul kanalları 10. MIDI kanalına gider."""
     olay = sarki_olaylari(v) if sarki else desen_olaylari(v, desen)
-    izler = [b"\x00\xff\x51\x03" + round(6e7 / v["tempo"]).to_bytes(3, "big") + b"\x00\xff\x2f\x00"]
+    pay, payda = (desen or {}).get("olcu") or v.get("olcu") or (4, 4)
+    bas, son = b"\x00\xff\x58\x04" + bytes([pay, payda.bit_length() - 1, 24, 8]), 0
+    degisim = {0: v["tempo"]}
+    for i, (t, x, gecis) in enumerate(v.get("tempolar", ()) if sarki else ()):  # MIDI'de geçiş yok: vuruş vuruş yazılır
+        once = v["tempolar"][i - 1][0] if i else 0
+        degisim.update({y: tempo(v, y) for y in range(once + PPQ, t, PPQ)} if gecis else {})
+        degisim[t] = x
+    for t, x in sorted(degisim.items()):
+        bas += _degisken(t - son) + b"\xff\x51\x03" + round(6e7 / x).to_bytes(3, "big")
+        son = t
+    izler = [bas + b"\x00\xff\x2f\x00"]
     davul = {"Kick": 36, "Trampet": 38, "Alkış": 39, "Kapalı zil": 42, "Açık zil": 46, "Tom": 45, "Kenar": 37, "Çıngırak": 56, "Zil (ride)": 51, "Çarpma zili": 49, "Marakas": 70}
     for i, k in enumerate(v["kanallar"]):
         s = []
