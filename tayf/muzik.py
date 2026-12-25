@@ -25,6 +25,7 @@ import seshizmet
 import tema
 from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
+from muzikmakam import Makamli
 from muzikoto import Otomasyonlu
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni
 from parcalar import AnaPencere, Isci, Kaydirici, ayrac
@@ -238,6 +239,7 @@ ARAC_KAROLARI = (
     ("Zaman", (("Oturt", "Oturt", "oturt"), ("İnsanlaştır", "İnsanlaştır", "kisi"), ("Kesik ya da bağlı", "Kesik, bağlı", "kesik"), ("Bitişikleri birleştir", "Birleştir", "bitistir"))),
     ("Perde ve güç", (("Ters çevir", "Ters çevir", "takas"), ("Aralığa sığdır", "Aralık", "aralik"), ("Gamın dışındakileri gama çek", "Gama çek", "gam"), ("Gücü biçimle", "Güç", "guc"),
                       ("Rastgele boz", "Rastgele", "zar"))),
+    ("Türk müziği", (("Makam ezgisi", "Makam ezgisi", "nota"), ("Tezene vuruşu", "Tezene", "tel"), ("Süsle", "Süsle", "imza"), ("Koma seslerine çek", "Komala", "aralik"), ("Makamlar", "Makamlar", "kitap"))),
 )
 HAZIR_SIMGE = {"Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum"}
 
@@ -282,7 +284,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -296,6 +298,7 @@ class Muzik(Otomasyonlu, AnaPencere):
         self.kanal_no, self.desen_no, self.iz_no, self.efekt_no = self.v["kanallar"][0]["id"], 1, 0, None
         self.sarki, self.konumlar, self.tik, self.caliyor = False, {False: 0.0, True: 0.0}, 0.0, False
         self.oktav, self.basili, self.kayitta, self.pano = 0, {}, False, None
+        self._makamlarim = None  # saklananlar, ilk istenişte okunur
         self.aktar_dur, self.arac_ayar, self.vurulan = False, {}, []
         self.motor = seshizmet.SesMotoru(self)
         self.motor.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
@@ -414,6 +417,7 @@ class Muzik(Otomasyonlu, AnaPencere):
         for ad, a in (("Her adım", 1), ("İki adımda bir", 2), ("Dört adımda bir (vuruş)", 4), ("Sekiz adımda bir", 8), ("Vuruş araları", -4)):
             m.addAction(ad, lambda a=a: self.kanal_doldur(a))
         m.addAction("Öklid ritmi...", lambda: self.arac_ac(besteci.OKLID, 0))
+        m.addAction(f"{besteci.VELVELE}...", lambda: self.arac_ac(besteci.VELVELE, 0))
         m.addSeparator()
         for ad, n, tus in (("Bir adım sola kaydır", -1, "Ctrl+Shift+Left"), ("Bir adım sağa kaydır", 1, "Ctrl+Shift+Right")):
             a = m.addAction(ad, lambda n=n: self.adim_kaydir(n))
@@ -425,12 +429,9 @@ class Muzik(Otomasyonlu, AnaPencere):
         doldur.setToolTip("Seçili kanalın adımlarını doldur")
         ritimler = QPushButton("Ritimler")
         m = QMenu(ritimler)
-        for grup, l in besteci.RITIMLER.items():
-            a = m.addMenu(grup)
-            for ad in l:
-                a.addAction(ad, lambda grup=grup, ad=ad: self.ritim_koy(grup, ad))
+        m.aboutToShow.connect(lambda m=m: self._ritim_menusu(m))
         ritimler.setMenu(m)
-        ritimler.setToolTip("Hazır ritimler ve usuller. Desen doluysa yeni desene yazılır.")
+        ritimler.setToolTip("Hazır ritimler, usuller ve kendi ritimlerin. Desen doluysa yeni desene yazılır.")
         self.r_grup, self.r_deger = QComboBox(), QComboBox()
         self.r_grup.setToolTip("Yalnız bu gruptaki kanalları göster. Kanalı gruba koymak için adına sağ tıkla.")
         self.r_grup.setAccessibleName("Kanal grubu")
@@ -446,12 +447,16 @@ class Muzik(Otomasyonlu, AnaPencere):
 
         self.p_kanal, self.kok, self.gam = QLabel(objectName="altbaslik"), QComboBox(), QComboBox()
         self.kok.addItems(NOTA_AD)
-        self.gam.addItems(GAMLAR)
+        self.gam.setMaxVisibleItems(20)
         self.kok.setAccessibleName("Gamın kök sesi")
         self.gam.setAccessibleName("Gam")
         for o in (self.kok, self.gam):
-            o.setToolTip("Seçilen gamın sesleri açık renkte görünür")
-            o.activated.connect(lambda _: self._gam_yaz())
+            o.setToolTip("Seçilen gamın ya da makamın sesleri açık renkte görünür")
+        self.kok.activated.connect(lambda _: self._gam_yaz())
+        self.gam.activated[str].connect(self.makam_sec)
+        self.koma_k = QCheckBox("Koma")
+        self.koma_k.setToolTip("Yeni notalar makamın gerçek perdesine yazılır; kapalıyken piyanonun on iki perdesi kullanılır")
+        self.koma_k.toggled.connect(self._koma_yaz)
         self.gama_yapis = QCheckBox("Gamda kal")
         self.gama_yapis.setToolTip("Yeni ve taşınan notalar en yakın gam sesine oturur")
         self.gama_yapis.toggled.connect(lambda x: setattr(self.piyano, "gama_yapis", x))
@@ -468,7 +473,7 @@ class Muzik(Otomasyonlu, AnaPencere):
             self.arac_g.addButton(b)
         self.sekme = QTabWidget()
         self.sekme.addTab(alan(serit(kanal_ekle, doldur, ritimler, self.r_grup, None, QLabel("Alt ile sürükle:", objectName="ipucu"), self.r_deger), self.raf_kay), "Kanallar")
-        self.sekme.addTab(alan(serit(self.p_kanal, dilimler(self.arac_d.values()), cizgi(), araclar, None, "Gam", self.kok, self.gam, self.gama_yapis, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
+        self.sekme.addTab(alan(serit(self.p_kanal, dilimler(self.arac_d.values()), cizgi(), araclar, None, "Gam", self.kok, self.gam, self.koma_k, self.gama_yapis, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
         mk = QScrollArea(widgetResizable=True)
         mk.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         mk.setFrameShape(QScrollArea.NoFrame)
@@ -874,15 +879,17 @@ class Muzik(Otomasyonlu, AnaPencere):
             if i:
                 m.addSeparator()
             for ad, _, simge in l:
-                m.addAction(tema.simge(simge), ad + ("..." if ad in besteci.ARACLAR else ""), lambda ad=ad: self.arac_calistir(ad))
+                m.addAction(tema.simge(simge), ad + ("..." if ad in besteci.ARACLAR or ad == "Makamlar" else ""), lambda ad=ad: self.arac_calistir(ad))
         return m
 
     def arac_calistir(self, ad):
         """Ayarı olan aracın penceresini açar, olmayanı hemen uygular."""
         if ad in besteci.ARACLAR:
             self.arac_ac(ad)
+        elif ad == "Makamlar":
+            self.makam_penceresi()
         else:
-            self.arac_uygula({"Bitişikleri birleştir": besteci.birlestir, "Gamın dışındakileri gama çek": besteci.gama}[ad])
+            self.arac_uygula({"Koma seslerine çek": besteci.komala, "Bitişikleri birleştir": besteci.birlestir, "Gamın dışındakileri gama çek": besteci.gama}[ad])
 
     @staticmethod
     def _renk_menusu(m, islev):
@@ -993,8 +1000,7 @@ class Muzik(Otomasyonlu, AnaPencere):
             o.blockSignals(True)
             o.setValue(x)
             o.blockSignals(False)
-        self.kok.setCurrentIndex(self.v["gam"][0])
-        self.gam.setCurrentText(self.v["gam"][1])
+        self._gamlari_doldur()
         self._desenleri_goster()
         self._gruplari_goster()
         self._duzen_goster()
@@ -1176,20 +1182,21 @@ class Muzik(Otomasyonlu, AnaPencere):
             super().keyReleaseEvent(e)
 
     def nota_bas(self, p, guc=100):
-        self.motor.bas(self.kanal_no, p, guc)
+        ses_p = p + self.ince(p) / 100 if self.ince(p) else p
+        self.motor.bas(self.kanal_no, ses_p, guc)
         nota = None
         if self.kayitta and self.caliyor and not self.sarki:
             g, d = self.izgara(self.piyano), self.desen()
             davul = self.kanal()["tur"] == "davul"
             t = self.motor.tik
-            nota = [int(round(t / g) * g) % d["uzun"], 0 if davul and g % ADIM == 0 else g, p, guc, 0]
+            nota = self.nota(int(round(t / g) * g) % d["uzun"], 0 if davul and g % ADIM == 0 else g, p, guc)
             d["nota"].setdefault(str(self.kanal_no), []).append(nota)
             self.degisti(sonra=True)
-        self.basili[p] = self.kanal_no, nota
+        self.basili[p] = self.kanal_no, nota, ses_p
 
     def nota_birak(self, p):
-        kanal, nota = self.basili.pop(p)
-        self.motor.birak(kanal, p)
+        kanal, nota, ses_p = self.basili.pop(p)
+        self.motor.birak(kanal, ses_p)
         if nota:
             if nota[1]:
                 g, uzun = self.izgara(self.piyano), self.desen()["uzun"]
@@ -1217,11 +1224,6 @@ class Muzik(Otomasyonlu, AnaPencere):
         if self.v[ad] != x:
             self.v[ad] = x
             self.degisti(notalar=ad == "salinim", bekle=True)
-
-    def _gam_yaz(self):
-        self.v["gam"] = [self.kok.currentIndex(), self.gam.currentText()]
-        self.degisti(notalar=False)
-        self.piyano.setFocus()
 
     def _desenleri_goster(self):
         self.desen_sec_k.clear()
@@ -1512,24 +1514,6 @@ class Muzik(Otomasyonlu, AnaPencere):
             l[:] = besteci.kaydir(l, n, self.desen()["uzun"])
             self.degisti()
 
-    def ritim_koy(self, grup, ad):
-        """Hazır ritmi açık desene, o doluysa yeni desene yazar; eksik sesleri kanal olarak ekler."""
-        uzun, sesler = besteci.ritim(grup, ad)
-        d = self.desen()
-        if any(d["nota"].values()):
-            d = beste.desen_ekle(self.v)
-            self.desen_no = d["id"]
-        d.update(ad=ad, uzun=uzun)
-        d.pop("olcu", None)
-        if "(" in ad:
-            d["olcu"] = [int(x) for x in ad[ad.index("(") + 1:-1].split("/")]
-        for s, l in sesler.items():
-            k = next((k for k in self.v["kanallar"] if k["ad"] == s), None) or beste.kanal_ekle(self.v, *calgi.hazir(s), s)
-            d["nota"][str(k["id"])] = l
-        self.piyano.secim = []
-        self.degisti()
-        self._her_seyi_goster()
-
     def _kanal_adi(self):
         k, ad = self.kanal(), self.k_ad.text().strip()[:40]
         if ad and k["id"] and ad != k["ad"]:
@@ -1675,9 +1659,6 @@ class Muzik(Otomasyonlu, AnaPencere):
         for n in p.secim or p.notalar():
             n[0] = int(round(n[0] / g) * g)
         self.degisti()
-
-    def gam_ortami(self):
-        return {"kok": self.v["gam"][0], "gam": GAMLAR.get(self.v["gam"][1])}
 
     def arac_sec(self, ad):
         self.piyano.arac = ad

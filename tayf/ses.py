@@ -149,7 +149,12 @@ def hizlandir(x, oran, n=None):
     """Sesi `oran` hızında okur (2 = bir oktav tiz, yarı süre). Dört noktalı eğriyle ara değer bulur."""
     m = x.shape[-1]
     n = int((m - 1) / oran) + 1 if n is None else n
-    t = np.arange(n) * oran
+    return yerden(x, np.arange(n) * oran)
+
+
+def yerden(x, t):
+    """Sesin t (örnek, kesirli olabilir) yerlerindeki değerleri."""
+    m = x.shape[-1]
     i = t.astype(np.int64)
     f = (t - i).astype(np.float32)
     y = np.concatenate([x[..., :1], x, np.zeros(x.shape[:-1] + (3,), np.float32)], -1)

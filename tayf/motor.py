@@ -100,13 +100,16 @@ class Plan:
             acik = set(n)
         return {i for i in acik if not M[i]["sessiz"]}
 
-    def nota(self, depo, kanal, perde, tut, son=None, bekleme=False):
+    def nota(self, depo, kanal, perde, tut, son=None, bekleme=False, bicem=(), hiz=1):
         """Notanın sesi; saklanmamışsa hesaplanır. son: {(kanal, perde): en son çalınanın anahtarı}.
         bekleme: yenisi arka planda hazırlanıyorsa aynı tuşun önceki sesiyle yetin."""
         tur, a, anahtar, _, _, kay, _ = self.kanal[kanal]
         perde = min(max(perde + kay, 0), 127)
         tut = 0 if tur in calgi.KISA or tur == "ornek" and a["tam"] == "Hayır" and a["don"] == "Hayır" else max(256, round(tut / 256) * 256)
-        k = anahtar, perde, tut
+        if bicem:
+            vurus, fark, kay = bicem
+            bicem = vurus, fark, round(kay / hiz / 256) * 256  # süre vuruştan örneğe
+        k = anahtar, perde, tut, bicem
         x = depo.al(k)
         if x is None and bekleme:
             x = depo.al(son.get((kanal, perde)))
@@ -115,7 +118,7 @@ class Plan:
         if son is not None:
             son[kanal, perde] = k
         if x is None:
-            x = calgi.uret(tur, a, perde, tut, self.ornekler)
+            x = calgi.uret(tur, a, perde, tut, self.ornekler, bicem)
             depo.koy(k, x)
         return x
 
@@ -249,12 +252,12 @@ class Motor:
         for _ in range(64):  # döngü çok kısaysa sonsuza kadar dönmesin
             son = min(self.tik + kalan, d[1] if d else 1e18)
             for i in range(bisect_left(p.yer, self.tik), len(p.yer)):
-                b, u, kanal, perde, guc, pan, atla = p.olay[i]
+                b, u, kanal, perde, guc, pan, atla, bicem = p.olay[i]
                 if b >= son:
                     break
                 if kanal in p.kanal and (p.kanal[kanal][3].any() or kanal in p.kazanc) and not (atla and self.zar.random() * 100 < atla):
                     n = min(int(n0 + (b - self.tik) / hiz), BLOK - 1)
-                    self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul))
+                    self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul, bicem, hiz))
             if self.metronom:
                 vurus, olcu = p.olcu
                 for v in range(int(np.ceil(self.tik / vurus)), int(np.ceil(son / vurus))):
@@ -420,15 +423,15 @@ class Hazirlayici(threading.Thread):
                 continue
             i = bisect_left(p.yer, self.m.tik)  # önce sırası yakın olanlar
             gorulen = set()
-            for b, u, kanal, perde, *_ in p.olay[i:] + p.olay[:i]:
+            for b, u, kanal, perde, *_, bicem in p.olay[i:] + p.olay[:i]:
                 if self.uyan.is_set() or self.kapan:
                     break  # proje değişti: yeni hâliyle baştan
-                if kanal in p.kanal and (kanal, perde, u) not in gorulen:
-                    gorulen.add((kanal, perde, u))
+                if kanal in p.kanal and (kanal, perde, u, bicem) not in gorulen:
+                    gorulen.add((kanal, perde, u, bicem))
                     if self.m.depo.boy > SAKLA * 0.9:
                         break
                     try:
-                        p.nota(self.m.depo, kanal, perde, u / p.hiz(b))
+                        p.nota(self.m.depo, kanal, perde, u / p.hiz(b), bicem=bicem, hiz=p.hiz(b))
                     except Exception:  # noqa: BLE001  aynı hata çalarken görünür
                         break
                     time.sleep(0.001)

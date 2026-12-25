@@ -4,7 +4,18 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+Korkut'a Türk müziği geldi: makamlar, bağlama ve ney.
+
+### Eklendi
+
+- **Korkut, makamlar:** 23 makam karar, güçlü ve yedeniyle piyanoda işaretli; makamın dışında kalan nota kırmızı çerçeveli. Koma açıkken notalar gerçek perdesine yazılır. Makam ezgisi aracı seyre uygun ezgi yazar, Makamlar penceresinde kendi makamını kurabilirsin.
+- **Korkut, bağlama:** altı akort düzeni, tezene yönü ve sertliği, tarama, şelpe, bam teli ve boş tellerin demi. Cura, divan sazı ve şelpe bağlama hazır seslerde.
+- **Korkut, ney:** Mansur, Kız, Şah ve öbür boylar; nefes yoğunluğu, hava sesi, geç başlayan vibrato ve bitişik notalarda kesintisiz geçiş.
+- **Korkut, kayan notalar:** nota öncekinden süzülerek gelebilir (piyanonun altındaki şeritte Kayma). Tezene ve Süsle araçları vuruş yönü, çarpma ve kayma ekler.
+- **Korkut, ritim kitaplığı:** kendi desenini Ritimler menüsüne ekle, her projede kullan. Ritmi doldur aracı ara vuruş ekler ya da eksiltir.
+
 ### Değişti
+
 
 - **Korkut, menüler:** Araçlar menüsü simgeli bir panel oldu, çizim araçları ve kanal ekleme menüsü simge aldı. Bütün modüllerde menülerin köşeleri yuvarlak.
 

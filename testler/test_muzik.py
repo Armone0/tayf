@@ -17,7 +17,9 @@ from PyQt5.QtWidgets import QMenu, QMessageBox, QToolButton
 import beste
 import besteci
 import gecis
+import makam
 import muzik
+import muzikmakam
 import ses
 import uygulama
 from beste import ADIM, OLCU, PPQ
@@ -170,6 +172,51 @@ def piyano(w):
     w._gam_yaz()
     assert w.v["gam"][1] == "Hicaz"
     cek(w, "piyano")
+
+
+def makamlar(w):
+    """Makam seçimi, koma, işaretler, makam penceresi, kendi makamın, kendi ritmin."""
+    w.piyano_ac(6)
+    w.desen()["nota"].clear()
+    w.makam_sec("Uşşak makamı")
+    assert w.v["gam"] == [9, "Uşşak makamı"] and w.koma_k.isVisible() and w.ince(71) == -19
+    n = w.piyano.yeni(0, 127 - 71)
+    assert n[5] == -19
+    w.piyano.koy(n, 0, 24, 127 - 72)
+    assert beste.nota_al(n, 5) == makam.ince(w.makam(), 9, 72)
+    w.koma_k.setChecked(False)
+    assert len(w.piyano.yeni(96, 127 - 71)) == 5
+    w.koma_k.setChecked(True)
+    w.piyano.yeni(192, 127 - 73)[8:] = []  # makam dışı nota: kırmızı çerçeve
+    n = w.piyano.yeni(288, 127 - 74)
+    beste.nota_yaz(n, 8, 24)
+    beste.nota_yaz(n, 9, 2)
+    cek(w, "makam")
+    p = muzikmakam.MakamPenceresi(w)
+    p.show()
+    assert "Dügâh" in p.bilgi.text()
+    p.araliklar.setText("9 9 9")
+    p.ad.setText("Deneme")
+    p.sakla()
+    assert "53" in p.uyari.text() and not w.makamlarim()
+    p._cesni()
+    p.sakla()
+    assert p.liste.currentText() == "Deneme makamı"
+    cek(p, "makam-penceresi")
+    p.kullan()
+    assert w.gam.currentText() == "Deneme makamı" and w.v["makamlar"][0]["ad"] == "Deneme" and w.gam_ortami()["gam"] == (0, 1, 4, 5, 7, 8, 10)
+    w._makamlarim = None
+    assert w.makamlarim()[0]["ad"] == "Deneme", "ayarlarda durur"
+    w.makam_sil("Deneme")
+    assert w.gam.currentText() == "Yok" and not w.makamlarim() and not w.koma_k.isVisible()
+    k, once = str(w.v["kanallar"][0]["id"]), len(w.v["desenler"])
+    w.desen()["nota"][k] = [[0, 0, 60, 100, 0], [48, 0, 60, 80, 0]]
+    w.ritim_sakla(ad="Benim ritmim")
+    w.ritmimi_koy(w._sakli("ritimler")[0])
+    assert len(w.v["desenler"]) == once + 1 and w.desen()["ad"] == "Benim ritmim" and [n[0] for n in w.desen()["nota"][k]] == [0, 48]
+    m = QMenu(w)
+    w._ritim_menusu(m)
+    assert next(a.menu() for a in m.actions() if a.text() == "Benim ritimlerim").actions()[0].text() == "Benim ritmim"
 
 
 def araclar(w):
@@ -621,6 +668,9 @@ def main(d):
         print("tamam", f.__name__)
     dosyalar(w, d)
     print("tamam dosyalar")
+    w.yeni()
+    makamlar(w)
+    print("tamam makamlar")
     w.kayitli = w.gecmis[w.sira]
     w.close()
     assert not w.motor.acik

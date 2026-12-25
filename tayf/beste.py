@@ -4,7 +4,7 @@
 
 Proje düz bir sözlüktür (v); geri alma onun kopyalarını saklar. Zaman birimi vuruş: bir dörtlük PPQ vuruş, bir adım ADIM vuruştur.
 Nota: [başlangıç, uzunluk, perde, güç 1-127, pan -100..100, ince perde -100..100 sent, susturulmuş 0/1,
-atlanma olasılığı 0-99]; son üçü yoksa 0'dır.
+atlanma olasılığı 0-99, kayma süresi (vuruş; önceki notadan süzülerek gelir), VURUSLAR'daki yeri]; son beşi yoksa 0'dır.
 Uzunluk 0 ise adım dizicinin adımıdır.
 """
 import io
@@ -17,14 +17,16 @@ import numpy as np
 
 import calgi
 import dosya
+import makam
 import otomasyon
 import ses
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 2, ".tmz"
+SURUM, UZANTI = 3, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 10
+VURUSLAR = ("Kendiliğinden", "Aşağı", "Yukarı", "Bağlı", "Tarama", "Parmak")  # notanın 9. değeri
 KES_GRUBU = 8  # kesme grubu sayısı; aynı gruptaki kanallar birbirini susturur
 
 
@@ -283,16 +285,32 @@ def _salla(t, s):
     return t + ADIM * min(s, 140) / 100 * 2 / 3 if s and t % (2 * ADIM) == ADIM else t
 
 
+def _bicem(n, onceki, tur):
+    """Notanın çalınışı: (vuruş, önceki notanın perde farkı, kayma süresi) ya da (). Neyde öncekine bitişik nota da bağlıdır."""
+    vurus, kay, fark = nota_al(n, 9) if tur in calgi.BICEMLI else 0, nota_al(n, 8), 0
+    if onceki and (kay or tur == "ney" and onceki[0] + (onceki[1] or ADIM) >= n[0] - 6):
+        fark = round(onceki[2] + nota_al(onceki, 5) / 100 - n[2] - nota_al(n, 5) / 100, 2)
+    if tur == "baglama" and not vurus:  # el kendiliğinden vuruşta aşağı, arada yukarı gider
+        vurus = 1 + round(n[0] / ADIM) % 2
+    return (vurus, fark, kay if fark else 0) if vurus or fark else ()
+
+
 def desen_olaylari(v, d):
-    """Desenin notaları: (başlangıç, uzunluk, kanal no, perde, güç, pan, atlanma olasılığı). Kanalın notaları katmanındaki kanallarda da çalar."""
+    """Desenin notaları: (başlangıç, uzunluk, kanal no, perde, güç, pan, atlanma olasılığı, çalınış). Kanalın notaları katmanındaki kanallarda da çalar.
+    Çalınış, yalnız kayan notada ve vuruş biçimini bilen çalgıda doludur."""
     c, kanallar = [], {str(k["id"]): k for k in v["kanallar"]}
     for no, l in d["nota"].items():
         k = kanallar.get(no, {})
         s = v["salinim"] * k.get("salinim", 100) / 100
-        for n in l:
+        hedef = [(h, kanallar.get(str(h), {}).get("tur")) for h in (int(no), *k.get("katman", ()))]
+        bicemli, onceki, simdi = any(tur in calgi.BICEMLI for _, tur in hedef), None, None
+        for n in sorted(l, key=lambda n: n[0]) if bicemli or any(len(n) > 8 for n in l) else l:
             if n[0] < d["uzun"] and not nota_al(n, 6):
                 o = n[2] + nota_al(n, 5) / 100 if nota_al(n, 5) else n[2], n[3], n[4], nota_al(n, 7)
-                c += [(_salla(n[0], s), n[1] or ADIM, h, *o) for h in (int(no), *k.get("katman", ()))]
+                if simdi and simdi[0] < n[0]:
+                    onceki = simdi
+                simdi, bic = n, bicemli or nota_al(n, 8)
+                c += [(_salla(n[0], s), n[1] or ADIM, h, *o, _bicem(n, onceki, tur) if bic else ()) for h, tur in hedef]
     return c
 
 
@@ -319,8 +337,9 @@ def kaydet(v, ornekler, yol):
     b = io.BytesIO()
     kullanilan = {k["ayar"].get("ses") for k in v["kanallar"] if k["tur"] == "ornek"}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
-        yeni = any(len(n) > 5 for d in v["desenler"] for l in d["nota"].values() for n in l)  # eski Tayf bu notaları okuyamaz, "daha yeni" desin
-        z.writestr("beste.json", json.dumps({**v, "surum": 2 if yeni else 1}, ensure_ascii=False))
+        boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
+        surum = 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
             if ad in kullanilan:
                 z.writestr(f"ses/{ad}.wav", ses.wav_bayt(x, 32), zipfile.ZIP_STORED)
@@ -391,9 +410,11 @@ def denetle(v):
         _sayi(d["uzun"], ADIM, OLCU * 256)
         for l in d["nota"].values():
             for b, u, p, g, y, *ek in l:
-                if len(ek) > 3 or len(ek) > 1 and ek[1] not in (0, 1):
+                if len(ek) > 5 or len(ek) > 4 and ek[4] not in range(len(VURUSLAR)) or len(ek) > 1 and ek[1] not in (0, 1):
                     raise ValueError(ek)
-                _sayi(ek[2] if len(ek) > 2 else 0, 0, 99), _sayi(ek[0] if ek else 0, -100, 100), _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
+                _sayi(ek[3] if len(ek) > 3 else 0, 0, OLCU), _sayi(ek[2] if len(ek) > 2 else 0, 0, 99), _sayi(ek[0] if ek else 0, -100, 100), _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
+    if "makamlar" in v:
+        v["makamlar"] = [makam.denetle(m) for m in v["makamlar"]][:100]
     otomasyon.denetle(v)
     _duzen_denetle(v)
     if v.get("duzenler"):
