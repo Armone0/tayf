@@ -86,6 +86,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "hiza_alt": "M3 17h14 M6 3v11h3V3z M12 8v6h3V8z",
     "dagit_x": "M3 3v14 M17 3v14 M8 6h4v8H8z",
     "dagit_y": "M3 3h14 M3 17h14 M6 8h8v4H6z",
+    "menu": "M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z",
     "tik": "M4 10.5l4 4 8-9",
 }
 
@@ -182,8 +183,6 @@ QToolButton:hover {{ background: {UZERI}; }}
 QToolButton:checked {{ background: {SECILI}; border-color: {KENAR}; }}
 QToolButton:focus {{ border-color: {VURGU}; }} QToolButton:disabled {{ color: {KAPALI}; }}
 QToolBar#ray QToolButton {{ padding: 7px; }}
-QFrame#bolumler {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 5px; }}
-QToolButton#bolum:checked {{ background: {SECILI}; border-color: {VURGU}; color: {YAZI}; font-weight: 600; }}
 QToolBar#ray QToolButton:checked {{ border: 1px solid transparent; border-left: 2px solid {VURGU}; }}
 QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4px; padding: 5px 10px; }}
 QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik.png"); width: 12px; height: 12px;
@@ -193,6 +192,7 @@ QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: 
 QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
 QPushButton:focus {{ border-color: {VURGU}; }}
 QPushButton:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }}
 QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
 QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}

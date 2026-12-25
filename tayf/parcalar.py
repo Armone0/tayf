@@ -50,7 +50,7 @@ class AnaPencere(QMainWindow):
         self.bildirim = QFrame(self, objectName="egitim")
         self.bildirim.yazi = QLabel(objectName="altbaslik")
         self.bildirim.goster = QPushButton("Klasörde göster")
-        self.bildirim.goster.clicked.connect(lambda: klasorde_goster(self.bildirim.yol))
+        self.bildirim.goster.clicked.connect(self._bildirim_dugmesi)
         d = QHBoxLayout(self.bildirim)
         d.setContentsMargins(16, 10, 16, 10)
         d.setSpacing(14)
@@ -59,17 +59,26 @@ class AnaPencere(QMainWindow):
         self.bildirim.hide()
         self.bildirim_sure = QTimer(self, singleShot=True, interval=8000, timeout=self.bildirim.hide)
 
-    def bildir(self, metin, yol=None):
-        """Çalışma alanının üstünde bildirim. yol verilirse iş bitmiştir: klasör düğmesi çıkar, bildirim bir süre sonra kapanır."""
+    def _bildirim_dugmesi(self):
+        if self.bildirim.islev:
+            self.bildirim.hide()
+            self.bildirim.islev()
+        else:
+            klasorde_goster(self.bildirim.yol)
+
+    def bildir(self, metin, yol=None, dugme=None):
+        """Çalışma alanının üstünde bildirim. yol verilirse iş bitmiştir: klasör düğmesi çıkar, bildirim bir süre sonra kapanır.
+        dugme: klasör düğmesinin yerine (yazı, işlev)."""
         b, m = self.bildirim, self.centralWidget().geometry()
-        b.yol = yol
+        b.yol, b.islev = yol, dugme and dugme[1]
+        b.goster.setText(dugme[0] if dugme else "Klasörde göster")
         b.yazi.setText(b.yazi.fontMetrics().elidedText(metin, Qt.ElideMiddle, max(120, m.width() - 220)))
-        b.goster.setVisible(yol is not None)
+        b.goster.setVisible(bool(yol or dugme))
         b.adjustSize()
         b.move(m.center().x() - b.width() // 2, m.top() + 16)
         b.show()
         b.raise_()
-        self.bildirim_sure.stop() if yol is None else self.bildirim_sure.start()
+        self.bildirim_sure.start() if yol or dugme else self.bildirim_sure.stop()
 
     def _eylem(self, menu, ad, islev, kisayol=None, secmeli=False, foto=True, grup=None):
         e = QAction(ad, self, checkable=secmeli)
@@ -122,29 +131,14 @@ class AnaPencere(QMainWindow):
             self._cubuk_genis = c.sizeHint().width()
         genis = self.width() >= self._cubuk_genis
         c.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if genis else Qt.ToolButtonIconOnly)
-        for b in self.bolum_dugmeleri:
-            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if genis or b.isChecked() else Qt.ToolButtonIconOnly)
         self.ust_ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
-    def bolum_gecisi(self, cubuk, burasi, git):
-        """Çubuğun başına bölüm geçişini koyar. Bölümler: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa. git(bölüm) çağrılır."""
-        self.bolum_dugmeleri = []
-        kap = QFrame(objectName="bolumler")
-        s = QHBoxLayout(kap)
-        s.setContentsMargins(2, 2, 2, 2)
-        s.setSpacing(2)
-        for i, (ad, simge, ipucu) in enumerate((
-                ("Ayzıt", "ayarlar", "Fotoğraf. Adını güzellik tanrıçasından alır.\nIşık, renk, kırpma ve maskeler"),
-                ("Ülgen", "katmanlar", "Katmanlar. Adını kat kat göğün yaratıcısından alır.\nBirkaç resmi birleştirme, maske, boyama, yazı ve arka plan silme"),
-                ("Tulpar", "kalem", "Çizim. Adını kanatlı attan alır.\nLogo, ikon ve şekil çizimi: noktaları her zaman düzenlenebilir"),
-                ("Ulukayın", "sayfa", "Sayfalar. Adını yapraklı dünya ağacından alır.\nBirkaç sayfalık belge: broşür, dergi, sunum; PDF olarak dışa aktarılır"))):
-            b = QToolButton(objectName="bolum", text=ad, icon=tema.simge(simge), toolTip=ipucu, checkable=True, checked=i == burasi)
-            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-            b.setIconSize(QSize(16, 16))
-            b.clicked.connect(lambda _, b=b, i=i: (b.setChecked(i == burasi), i != burasi and git(i)))
-            s.addWidget(b)
-            self.bolum_dugmeleri.append(b)
-        cubuk.addWidget(kap)
+    def menu_dugmesi(self, cubuk, git):
+        """Çubuğun başına ana menü düğmesini koyar; git(-1) çağrılır."""
+        self.menu_d = QToolButton(text="Ana menü", icon=tema.simge("menu"), toolTip="Öbür modüller (Ctrl+Home). Açık işin yerinde kalır.")
+        self.menu_d.setShortcut("Ctrl+Home")
+        self.menu_d.clicked.connect(lambda: git(-1))
+        cubuk.addWidget(self.menu_d)
         cubuk.addSeparator()
 
 

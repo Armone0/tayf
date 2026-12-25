@@ -1232,7 +1232,7 @@ def test_ortak_proje(d, cek):
     cv2.imwrite(str(yol), np.full((300, 400, 3), 90, np.uint8))
     w.konum_ac(yol)
     bekle(lambda: w.foto and w.yol == yol)
-    w.bolum_dugmeleri[1].click()
+    w.studyoya_gonder()
     bekle(lambda: w.studyo and w.studyo.s.w)
     st = w.studyo
     s = st.s
@@ -1240,11 +1240,11 @@ def test_ortak_proje(d, cek):
     st.yazi_ekle(dict(YAZI, metin="A"), QPointF(100, 100))
     yazi, once = s.katmanlar[1], s.katmanlar[0].im.pixelColor(300, 200).red()
     w.p["pozlama"] = 1.0
-    w.bolum_dugmeleri[1].click()
+    w.bolume_git(1)
     bekle(lambda: s.katmanlar[0].im.pixelColor(300, 200).red() > once + 20)
     assert len(s.katmanlar) == 2 and s.katmanlar[1] is yazi and s.katmanlar[0].maske and st.sira != st.kayitli
     adim = st.sira
-    w.bolum_dugmeleri[1].click()  # değişiklik yoksa yeniden hesaplanmaz
+    w.bolume_git(1)  # değişiklik yoksa yeniden hesaplanmaz
     QTest.qWait(300)
     assert st.sira == adim
     # proje dosyasında bağ korunur
@@ -1252,13 +1252,13 @@ def test_ortak_proje(d, cek):
     st.belge_ac(*K.proje_oku(d / "o.fdk"), "o.fdk", None, str(d / "o.fdk"))
     assert s.katmanlar[0].bagli["ayar"] == w._ayarlar()
     w.p["pozlama"] = -1.0
-    w.bolum_dugmeleri[1].click()
+    w.bolume_git(1)
     bekle(lambda: s.katmanlar[0].im.pixelColor(300, 200).red() < once - 10)
     assert st.sira == st.kayitli  # yalnız fotoğraf yenilendiyse kaydedilmemiş iş sayılmaz
     # kırpma değişti, maske uymuyor: iş bozulmaz
     im = s.katmanlar[0].im
     w.p["kirp"]["kutu"] = [0, 0, 0.5, 1]
-    w.bolum_dugmeleri[1].click()
+    w.bolume_git(1)
     bekle(lambda: "maskesi" in st.bildirim.yazi.text() or "Kırpma" in st.bildirim.yazi.text())
     assert s.katmanlar[0].im is im
     st.kayitli = st.sira
@@ -1275,7 +1275,7 @@ def test_ortak_proje(d, cek):
         assert K.Studyo.kurtarma is None, "ikinci açılan Tayf ilkinin ara kaydına dokunmamalı"
         ikinci.close()
         K.Studyo.kurtarma = eski
-        w._studyo_goster()
+        w.bolume_git(1)
         st = w.studyo
         st.resimden_ac(K.qimage(np.full((100, 100, 3), 50, np.uint8)), "k")
         st.kurtarma_yaz()
@@ -1298,11 +1298,11 @@ def test_bolumler(d, cek):
     w = uygulama.Pencere()
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.show()
-    w.bolum_dugmeleri[2].click()
+    w.bolume_git(2)
     c = w.cizim
     assert c.s.w == 1920 and set(c.e_arac) == set(K.CIZIM_ARACLARI) and c.s.arac == "kalem"
     assert not c.maske_ekle_d.isVisible() and not c.arka_sil_d.isVisible() and not c.boy.isVisible()
-    assert [b.isChecked() for b in c.bolum_dugmeleri] == [False, False, True, False] and [b.text() for b in c.bolum_dugmeleri][2] == "Tulpar"
+    assert c.isVisible() and not w.isVisible(), "ekranda yalnız seçilen modül durur"
     c.gonder()  # boş sayfada gönderecek bir şey yok
     assert w.studyo is None
     c.s.renk = QColor("#0000ff")
@@ -1331,8 +1331,11 @@ def test_bolumler(d, cek):
     st.git(-1)
     assert len(st.s.katmanlar) == 2
     once, cizim = list(st.s.katmanlar), list(c.s.katmanlar)
-    for p, i in ((st, 2), (c, 0), (w, 1), (st, 0), (w, 2)):
-        p.bolum_dugmeleri[i].click()
+    for i in (2, 0, 1, 0, 2):
+        w.bolume_git(-1)
+        assert w.menu.isVisible() and not any(p.isVisible() for p in (w, st, c))
+        w.menu.kartlar[i].click()
+        assert [p.isVisible() for p in (w.menu, w, st, c)] == [False, i == 0, i == 1, i == 2]
     assert all(a is b for a, b in zip(once + cizim, st.s.katmanlar + c.s.katmanlar))
     c.egitim()
     e = c.acik_egitim
@@ -1590,25 +1593,23 @@ def test_egitim(cek, boy=None):
     while st.acik_egitim:
         e.ileri.click()
     # bölüm geçişi: stüdyodaki iş yerinde kalır, sorusuz döner
-    st.show()
-    st.bolum_dugmeleri[0].click()
-    assert st.bolum_dugmeleri[0].text() == "Ayzıt" and not st.bolum_dugmeleri[0].isChecked()
+    st.menu_d.click()
+    assert w.menu.isVisible() and not st.isVisible()
     once, adim = st.s.katmanlar[0], st.sira
     assert st.sira != st.kayitli
     st.bildirim.hide()
-    w.bolum_dugmeleri[1].click()
+    w.bolume_git(1)
     QTest.qWait(400)
-    assert st.s.katmanlar[0] is once and st.sira == adim and st.bildirim.isHidden() and not w.bolum_dugmeleri[1].isChecked()
+    assert st.s.katmanlar[0] is once and st.sira == adim and st.bildirim.isHidden()
     w.p["pozlama"] = 1.0
-    w.bolum_dugmeleri[1].click()
+    w.bolume_git(1)
     assert st.s.katmanlar[0] is once and "sonradan değişti" in st.bildirim.yazi.text()
-    st.kayitli = st.sira  # stüdyoda kaydedilmemiş iş yokken yeni hâli kendiliğinden gelir
-    w.p["pozlama"] = 0.5
-    w.bolum_dugmeleri[1].click()
-    bekle(lambda: st.s.katmanlar[0] is not once)
-    # başka fotoğrafa geçince o gönderilir
-    once, w.yol = st.s.katmanlar[0], w.yol.with_name("baska.jpg")
-    w.bolum_dugmeleri[1].click()
+    # Ayzıt'ta başka fotoğraf açıkken Ülgen kendi işiyle açılır; yeni fotoğraf ancak gönderilince gelir
+    st.kayitli, w.yol = st.sira, w.yol.with_name("baska.jpg")
+    w.bolume_git(1)
+    QTest.qWait(400)
+    assert st.s.katmanlar[0] is once
+    w.studyoya_gonder()
     bekle(lambda: st.s.katmanlar[0] is not once)
     assert st.kaynak == w.yol
     st.kayitli = st.sira

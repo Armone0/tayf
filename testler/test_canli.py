@@ -155,7 +155,7 @@ def main(d):
     goster = uygulama.Sayfa.show
     uygulama.Sayfa.show = lambda s: (s.setAttribute(Qt.WA_DontShowOnScreen), goster(s))
     w._sayfa_goster()
-    uygulama.Sayfa.show = goster
+    del uygulama.Sayfa.show
     p = w.sayfa
     p.katman_ekle(K.sekil_katmani("Çerçeve", "dikdortgen", QPointF(200, 200), QPointF(1200, 1200), 6, True, QColor("#336699")))
     p.katman_ekle(K.sekil_katmani("Kilitli", "elips", QPointF(1500, 200), QPointF(2200, 900), 6, True, QColor("#993333")))
@@ -186,6 +186,12 @@ def main(d):
     p.sayfaya_git(-1)
     assert "ana sayfa" in arac("pencere_bak", True, bolum="sayfa")
     p.sayfaya_git(0)
+    v = surum(arac("pencere_bak", bolum="sayfa"))
+    w.menu_goster()
+    assert surum(arac("pencere_bak")) == v, "ana menüdeyken en son modüle bakılabilir"
+    assert "ana menüsünden Ulukayın" in arac("pencere_degistir", True, surum=v, islemler=[{"is": "sil", "oge": 0}]), "görünmeyen iş değiştirilmez"
+    assert "ana menüsünden Ayzıt" in arac("pencere_duzenle", True, surum=canli.foto_surumu(w), ayar={"pozlama": 1})
+    w.bolume_git(3)
     print("tamam sayfa")
 
     # Ülgen ve Tulpar: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
@@ -195,8 +201,8 @@ def main(d):
         sinif = getattr(uygulama, ad)
         goster = sinif.show
         sinif.show = lambda s, g=goster: (s.setAttribute(Qt.WA_DontShowOnScreen), g(s))
-        getattr(w, f"_{bolum}_goster")()
-        sinif.show = goster
+        w.bolume_git(("studyo", "cizim").index(bolum) + 1)
+        del sinif.show
         q = getattr(w, bolum)
         q.belge_ac(1000, 800, [K.Katman("Fotoğraf", 500, 400, K.qimage(np.full((800, 1000, 3), (90, 120, 160), np.uint8)))], "deneme")
         q.yazi_ekle({"metin": "Benim yazım", "font": "Segoe UI", "boy": 60, "renk": "#ffffff", "kalin": True, "italik": False}, QPointF(500, 100))

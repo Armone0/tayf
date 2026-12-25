@@ -11,15 +11,15 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
 ![Lisans](https://img.shields.io/badge/lisans-GPL--3.0-E8A33D)
 
-<img src="docs/screenshots/demo.gif" alt="Tayf'ın dört bölümü: ışık ayarı, arka plan silme, logo çizimi ve sayfa tasarımı" width="100%">
+<img src="docs/screenshots/demo.gif" alt="Tayf'ın dört modülü: ışık ayarı, arka plan silme, logo çizimi ve sayfa tasarımı" width="100%">
 
 </div>
 
 ## Neler yapıyor?
 
-Tayf'ın dört bölümü adını Türk mitolojisinden alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Dört modül adını Türk mitolojisinden alır:
 
-| Bölüm | Ne işe yarar | Adı nereden |
+| Modül | Ne işe yarar | Adı nereden |
 |---|---|---|
 | **Ayzıt** | Fotoğraf: ışık, renk, onarım | Güzellik tanrıçası |
 | **Ülgen** | Katmanlar: fotoğraf birleştirme, afiş | Kat kat göğün en üstünde oturan yaratıcı |
@@ -106,7 +106,7 @@ Elle kurmak istersen:
 
 1. **[Tayf-2.4-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-2.4-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
-3. `Tayf.exe`'yi çalıştır. İlk açılışta kısa bir eğitim gelir.
+3. `Tayf.exe`'yi çalıştır. Bir modülü ilk açtığında kısa bir eğitim önerir.
 
 > Windows "bilgisayarınızı korudu" uyarısı gösterebilir, çünkü uygulama dijital olarak imzalı değil. Devam etmek istersen **Ek bilgi > Yine de çalıştır**. İçin rahat etmezse aşağıdaki gibi kaynaktan çalıştırabilirsin.
 
@@ -126,9 +126,9 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar ve Ulukayın'da açık olan işini görür, sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafın kalitesini artırır: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Ülgen'de yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Tulpar'da serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Ülgen, Tulpar ve Ulukayın'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar ve Ulukayın'da açık olan işini görür, ekrandakini sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafın kalitesini artırır: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Ülgen'de yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Tulpar'da serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Ülgen, Tulpar ve Ulukayın'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
 
-- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen dört bölümde açık olan işin bu klasörlerin dışında olsa da görünür.
+- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen dört modülde açık olan işin bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
 - Tayf internete bağlanmaz, ama yapay zekânın baktığı resimler kullandığın yapay zekâ hizmetine gider.
 - Tayf'ı güncellemeden önce yapay zekâ uygulamasını kapat; arka planda çalışan Tayf dosyaları kilitler.
