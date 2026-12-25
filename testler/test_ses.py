@@ -16,6 +16,7 @@ from PyQt5.QtCore import QCoreApplication
 import beste
 import besteci
 import calgi
+import makam
 import motor
 import otomasyon
 import ses
@@ -173,7 +174,7 @@ def projeler(d):
     o = {"kayıt ş": sinus(300, 5000), "kullanılmayan": sinus(100, 5000)}
     beste.kaydet(v, o, d / "a.tmz")
     v2, o2 = beste.ac(d / "a.tmz")
-    assert v2 == json.loads(json.dumps(v)) and list(o2) == ["kayıt ş"] and np.array_equal(o2["kayıt ş"], o["kayıt ş"])
+    assert v2 == {**json.loads(json.dumps(v)), "surum": 3} and list(o2) == ["kayıt ş"] and np.array_equal(o2["kayıt ş"], o["kayıt ş"])
     assert k["ayar"]["temel"] == 60
     (d / "b.tmz").write_bytes(b"bozuk")
     assert "bozuk" in hata(lambda: beste.ac(d / "b.tmz"))
@@ -239,7 +240,7 @@ def besteleme(d):
     # ince perde ve susturma
     v = bir_vurus()
     v["desenler"][0]["nota"] = {"6": [[0, PPQ, 69, 100, 0, 50], [PPQ, PPQ, 60, 100, 0, 0, 1]]}
-    assert beste.desen_olaylari(v, v["desenler"][0]) == [(0, PPQ, 6, 69.5, 100, 0, 0)]
+    assert beste.desen_olaylari(v, v["desenler"][0]) == [(0, PPQ, 6, 69.5, 100, 0, 0, ())]
     x = dok(v).mean(0)[2000:18000]
     f = np.argmax(np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 18))) * HIZ / (1 << 18)
     assert abs(1200 * np.log2(f / (440 * 2 ** (0.5 / 12)))) < 12, f
@@ -539,9 +540,72 @@ def ayri_islem():
     assert s.yerel.c.isFinished() and len(hatalar) == 1
 
 
+def turk_muzigi(d):
+    """Makamlar, koma, seyir, bağlama ve ney, kayan notalar, dosya."""
+    for ad in makam.liste():
+        m = makam.bul(ad)
+        assert sum(m["aralik"]) == 53 and len(set(m["gam"])) == len(m["gam"]) == len(m["sent"]) and max(map(abs, m["sent"])) < 50, ad
+        for t in range(1, 9):
+            o = {"uzun": OLCU, "bas": 0, "kok": m["durak"], "gam": m["gam"], "makam": m, "koma": True, "olcu": 336}
+            l = besteci.uygula("Makam ezgisi", [], {"tohum": t}, o)
+            assert (l[-1][2] - m["durak"]) % 12 == 0 and all((n[2] - m["durak"]) % 12 in m["gam"] for n in l), "kararda biter, dışına çıkmaz"
+            assert all(beste.nota_al(n, 5) == makam.ince(m, m["durak"], n[2]) for n in l) and max(n[0] + n[1] for n in l) <= 4 * 336
+    r = makam.bul("Rast makamı")
+    assert r["gam"] == (0, 2, 4, 5, 7, 9, 11) and r["sent"][2] == -15 and makam.gorev(r, 7, 62) == "Güçlü" and makam.bul("Hicaz") is None
+    k = makam.yeni("Benim", "Hicaz dörtlüsü", "Buselik beşlisi", 4, "İnici")
+    assert makam.bul("Benim makamı", [k])["guclu"] == 3
+    for y in ({"aralik": [9] * 5}, {"guclu": 9}, {"ad": ""}, {"seyir": "Yok"}):
+        try:
+            makam.denetle({**k, **y})
+        except ValueError:
+            continue
+        raise AssertionError(y)
+    o = {"uzun": OLCU, "bas": 0, "kok": 9, "gam": (0, 2, 3, 5, 7, 9, 10), "makam": makam.bul("Hüseyni makamı"), "koma": True, "olcu": OLCU}
+    assert besteci.komala([[0, 24, 71, 100, 0]], o=o)[0][5] == -19 and besteci.komala([[0, 24, 71, 100, 0, 30]], o={**o, "makam": None})[0][5] == 0
+    l = [[i * PPQ, PPQ, 69 + i, 100, 0] for i in range(4)]
+    assert [n[9] for n in besteci.uygula("Tezene vuruşu", l, {"yon": "Aşağı aşağı yukarı", "tara": 0}, o)] == [1, 1, 2, 1]
+    s = besteci.uygula("Süsle", l, {"carp": 100}, o)
+    assert len(s) == 8 and s[-1][9] == 3 and s[-1][0] + s[-1][1] == 4 * PPQ
+    s = besteci.uygula("Süsle", l, {"carp": 0, "kay": 100}, o)
+    assert [beste.nota_al(n, 8) for n in s] == [0, 20, 20, 20]
+    s = besteci.uygula(besteci.VELVELE, [[0, 0, 60, 100, 0]], {"yogun": 100}, o)
+    assert len(s) > 8 and s[0][3] == 100 and all(n[3] < 70 for n in s[1:])
+
+    def perde(x, a, b):
+        y = x[0][a:b] * np.hanning(b - a)
+        f = np.abs(np.fft.rfft(y, 1 << 17))
+        i = int(300 / HIZ * (1 << 17))
+        return (i + np.argmax(f[i:4 * i])) * HIZ / (1 << 17)
+    for tur in ("baglama", "ney"):
+        x = calgi.uret(tur, {"vib": 0} if tur == "ney" else {}, 69, HIZ)
+        assert abs(perde(x, 12000, 40000) / 440 - 1) < 0.004 and 0.2 < np.abs(x).max() < 1.2, tur
+    for v in range(6):
+        assert np.isfinite(calgi.uret("baglama", {}, 69, 8000, None, (v, 0, 0))).all()
+    for ad in calgi.DUZENLER:
+        assert np.abs(calgi.uret("baglama", {"duzen": ad}, 30, 8000)).max() > 0.05  # en pes telin altı da çalar
+    for tur in ("sentez", "ney"):  # iki yarım ses alttan süzülerek gelir
+        x = calgi.uret(tur, {"o2duz": 0} if tur == "sentez" else {"vib": 0, "tutun": 0}, 69, HIZ, None, (0, -2, HIZ // 2))
+        assert perde(x, 300, 5000) < 410 and abs(perde(x, HIZ * 6 // 10, HIZ) - 440) < 4, tur
+
+    v = beste.bos()
+    k = beste.kanal_ekle(v, "ney", {}, "Ney")
+    b = beste.kanal_ekle(v, "baglama", {}, "Bağlama")
+    n = [[0, PPQ, 69, 100, 0], [PPQ, PPQ, 71, 100, 0, -19], [3 * PPQ, ADIM, 69, 100, 0]]
+    v["desenler"][0]["nota"] = {str(k["id"]): n, str(b["id"]): [[0, ADIM, 69, 100, 0], [ADIM, ADIM, 69, 100, 0], [2 * ADIM, ADIM, 71, 100, 0, 0, 0, 0, 12, 4]], "6": [[0, 24, 60, 100, 0], [24, 24, 62, 100, 0, 0, 0, 0, 12]]}
+    o = sorted(beste.desen_olaylari(v, v["desenler"][0]))
+    assert [x[7] for x in o if x[2] == k["id"]] == [(), (0, -1.81, 0), ()], "bitişik nota bağlanır, ayrı olan bağlanmaz"
+    assert [x[7] for x in o if x[2] == b["id"]] == [(1, 0, 0), (2, 0, 0), (4, -2, 12)] and [x[7] for x in o if x[2] == 6] == [(), (0, -2, 12)]
+    v["makamlar"] = [makam.yeni("Benim", "Hicaz dörtlüsü", "Buselik beşlisi", 4, "İnici")]
+    beste.kaydet(v, {}, d / "t.tmz")
+    v2, _ = beste.ac(d / "t.tmz")
+    assert v2["surum"] == 3 and v2["desenler"] == v["desenler"] and v2["makamlar"] == v["makamlar"]
+    x = motor.dok(v, {}, False, 1)
+    assert np.isfinite(x).all() and np.abs(x).max() > 0.05
+
+
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

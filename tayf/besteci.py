@@ -3,13 +3,15 @@
 """Piyano araçları: akor, arpej, strum, doğrama, insanlaştırma, ezgi üretme... Arayüzü bilmez.
 
 Her araç (notalar, ayar, ortam) alır, yeni nota listesi döndürür; verilen notaları değiştirmez. Nota biçimi beste.py'dedir.
-ortam: {"uzun": desenin uzunluğu, "bas": yazılacak yer, "kok": 0-11, "gam": gamın aralıkları ya da None}
+ortam: {"uzun": desenin uzunluğu, "bas": yazılacak yer, "kok": 0-11, "gam": gamın aralıkları ya da None};
+makam seçiliyse ayrıca "makam" (makam.bul), "koma" (gerçek perdeler) ve "olcu" (ölçünün boyu).
 Ayar tanımları calgi.AYARLAR biçimindedir.
 """
 import math
 import random
 
-from beste import ADIM, OLCU, PPQ
+import makam
+from beste import ADIM, OLCU, PPQ, nota_yaz
 
 AKORLAR = {"Majör": (0, 4, 7), "Minör": (0, 3, 7), "Eksik": (0, 3, 6), "Artık": (0, 4, 8), "Sus2": (0, 2, 7), "Sus4": (0, 5, 7), "Beşli": (0, 7), "6": (0, 4, 7, 9), "Minör 6": (0, 3, 7, 9),
            "7": (0, 4, 7, 10), "Majör 7": (0, 4, 7, 11), "Minör 7": (0, 3, 7, 10), "Yarı eksik 7": (0, 3, 6, 10), "9": (0, 4, 7, 10, 14), "Majör 9": (0, 4, 7, 11, 14), "Minör 9": (0, 3, 7, 10, 14)}
@@ -21,6 +23,13 @@ MAJOR = (0, 2, 4, 5, 7, 9, 11)
 
 def _nota(b, u, p, g=100, y=0, *kalan):
     return [int(round(max(b, 0))), max(1, int(round(u))), min(max(int(p), 0), 127), min(max(int(round(g)), 1), 127), min(max(int(round(y)), -100), 100), *kalan]
+
+
+def _ince(p, o):
+    """Makamın koma farkı; koma sesleri kapalıysa ya da makam seçili değilse boş."""
+    m = o.get("makam")
+    x = makam.ince(m, o["kok"], p) if m and o.get("koma") else 0
+    return (x,) if x else ()
 
 
 def _uz(n):
@@ -168,7 +177,7 @@ def insan(l, a, o):
         r = [z.gauss(0, 0.5) for _ in range(5)]
         ince = (n[5] if len(n) > 5 else 0) + r[4] * a["ince"]
         c.append([*_nota(n[0] + r[0] * a["zaman"], _uz(n) * (1 + r[1] * a["uzunluk"] / 100) if n[1] else 1, n[2], n[3] + r[2] * a["guc"], n[4] + r[3] * a["yon"]),
-                  round(min(max(ince, -100), 100)), n[6] if len(n) > 6 else 0])
+                  round(min(max(ince, -100), 100)), *(n[6:] or [0])])
         if not n[1]:
             c[-1][1] = 0
     return c
@@ -197,9 +206,97 @@ def ezgi(l, a, o):
             if olcu == a["olcu"] - 1 and j == len(m) - 1:
                 i = 0  # kararda biter
             if i is not None:
-                c.append(_nota(t, u * ADIM * 0.95, basamak(i, o, a["oktav"]), 104 if t % PPQ == 0 else 86))
+                p = basamak(i, o, a["oktav"])
+                c.append(_nota(t, u * ADIM * 0.95, p, 104 if t % PPQ == 0 else 86, 0, *_ince(p, o)))
             t += u * ADIM
     return c
+
+
+def seyir(l, a, o):
+    """Makamın seyrine göre ezgi: nereden başlayacağını, nerede kalacağını makam söyler; hep kararda biter. Var olan notalar kalır."""
+    m, z, c = o.get("makam"), random.Random(a["tohum"]), _kopya(l)
+    n, guclu, yol = (len(m["gam"]), m["guclu"], m["seyir"]) if m else (len(o["gam"] or MAJOR), 4, "Çıkıcı")
+    olcu = o.get("olcu", OLCU)
+    # her cümlenin gideceği ses: çıkıcı makam karar yöresinden, inici makam tiz karardan, çıkıcı-inici güçlüden açılır
+    ilk, duraklar = {"Çıkıcı": (0, (0, guclu, guclu, n)), "İnici": (n, (n, n, guclu, guclu)), "Çıkıcı-inici": (guclu, (guclu, guclu, n, guclu))}[yol]
+    i, ol = ilk, a["olcu"]
+    for k in range(ol):
+        son = k == ol - 1
+        hedef = 0 if son else duraklar[k * 4 // ol]
+        ritim, kalan = [], olcu // ADIM
+        while kalan:
+            u = min(kalan, z.choice({"Sakin": (4, 4, 6, 8), "Orta": (2, 2, 4, 4, 3), "Hareketli": (1, 2, 2, 2, 3)}[a["ritim"]]))
+            ritim.append(u)
+            kalan -= u
+        if len(ritim) > 1:  # cümle sonu dinlensin
+            ritim.append(ritim.pop(ritim.index(max(ritim))))
+        t = o["bas"] + k * olcu
+        for j, u in enumerate(ritim):
+            sonda = len(ritim) - 1 - j
+            if not sonda:
+                i = hedef
+            elif sonda == 1 and son and z.random() * 100 < a["yeden"]:
+                i = -1  # karardan önce yeden
+            elif j or k:
+                fark = hedef - i
+                i += (fark > 0) - (fark < 0) if abs(fark) >= sonda else z.choice((-1, -1, 1, 1, 2 if yol == "Çıkıcı" else -2, 0))
+                i = max(-1, min(n + 2, i))
+            p = basamak(i, o, a["oktav"])
+            c.append(_nota(t, u * ADIM * 0.97, p, 104 if not j else 88 + z.randrange(8), 0, *_ince(p, o)))
+            t += u * ADIM
+    return c
+
+
+def komala(l, a=None, o=None):
+    """Makamın seslerini gerçek perdelerine çeker; makam seçili değilse notaları on iki perdeye geri alır."""
+    c = _kopya(l)
+    for n in c:
+        x = makam.ince(o["makam"], o["kok"], n[2]) if o.get("makam") else 0
+        nota_yaz(n, 5, x)
+    return c
+
+
+def tezene(l, a, o):
+    """Tellere vuruş yönü yazar; uzun notaları tarar."""
+    c, sira = _kopya(l), 0
+    kalip = {"Bir aşağı bir yukarı": (1, 2), "Hep aşağı": (1,), "Aşağı aşağı yukarı": (1, 1, 2), "Aşağı yukarı yukarı": (1, 2, 2), "Parmakla (şelpe)": (5,)}.get(a["yon"])
+    for g in gruplar(c):
+        y = kalip[sira % len(kalip)] if kalip else 1 if round(g[0][0] / ADIM) % 2 == 0 else 2
+        sira += 1
+        for n in g:
+            nota_yaz(n, 9, 4 if a["tara"] and _uz(n) >= a["tara"] * ADIM else y)
+    return c
+
+
+def susle(l, a, o):
+    """Çarpma ve kayma ekler: çarpma, notanın önüne komşu sesten kısacık bir ses koyar; kayma, önceki notadan süzülerek gelir."""
+    z, c, onceki = random.Random(a["tohum"]), [], None
+    for g in gruplar(_kopya(l)):
+        n = g[-1]
+        if len(g) == 1 and _uz(n) >= 2 * a["sure"]:
+            if z.random() * 100 < a["carp"]:
+                q = next((q for d in range(1, 5) for q in ((n[2] + d,) if a["yon"] == "Üst ses" else (n[2] - d,)) if not o["gam"] or (q - o["kok"]) % 12 in o["gam"]), n[2])
+                c.append(_nota(n[0], a["sure"], q, n[3] * 0.85, n[4], *_ince(q, o)))
+                n[0], n[1] = n[0] + a["sure"], _uz(n) - a["sure"]
+                nota_yaz(n, 9, 3)  # süsten sonra yeniden vurulmaz
+            elif onceki and 0 < abs(n[2] - onceki[2]) <= 5 and z.random() * 100 < a["kay"]:
+                nota_yaz(n, 8, min(a["kaysure"], int(_uz(n)) // 2))
+        c += g
+        onceki = n
+    return sorted(c)
+
+
+def velvele(l, a, o):
+    """Ritmin aralarını doldurur: asıl vuruşlar kalır, boş adımlara hafif vuruşlar girer."""
+    z, c = random.Random(a["tohum"]), _kopya(l)
+    dolu = {round(n[0] / ADIM) for n in l}
+    for i in range(o["uzun"] // ADIM):
+        yakin = i - 1 in dolu or i + 1 in dolu
+        if i not in dolu and z.random() * 100 < a["yogun"] * (1.2 if yakin else 0.7):
+            c.append([i * ADIM, 0, l[0][2], max(1, min(127, round(a["guc"] + z.uniform(-12, 12)))), 0])
+        elif i in dolu and z.random() * 100 < a["bol"]:
+            c.append([i * ADIM + ADIM // 2, 0, l[0][2], max(1, round(a["guc"] * 0.8)), 0])
+    return [n for n in sorted(c) if not (z.random() * 100 < a["sil"] and n[0] % PPQ)]
 
 
 def oturt(l, a, o):
@@ -271,7 +368,11 @@ def gama(l, a=None, o=None):
     """Gamın dışındaki notaları en yakın gam sesine çeker."""
     c = _kopya(l)
     for n in c:
-        n[2] = gama_oturt(n[2], o)
+        p = gama_oturt(n[2], o)
+        if p != n[2]:
+            n[2] = p
+            if _ince(p, o) or len(n) > 5:
+                nota_yaz(n, 5, (_ince(p, o) or (0,))[0])
     return c
 
 
@@ -300,6 +401,10 @@ ARACLAR = {
                                   ("yakin", "Yakın çevrim", ("Evet", "Hayır"), "Evet"), ("bas", "Bas sesi", ("Hayır", "Evet"), "Hayır"), ("oktav", "Oktav", 3, 7, 5), ("tekrar", "Tekrar", 1, 4, 1)], True),
     "Ezgi üret": (ezgi, [("ritim", "Ritim", ("Sakin", "Orta", "Hareketli"), "Orta"), ("olcu", "Ölçü", 1, 16, 4), ("oktav", "Oktav", 3, 7, 6), ("genis", "Genişlik (basamak)", 3, 14, 7), ("atla", "Atlama", 0, 100, 15),
                          ("sus", "Es", 0, 60, 10), _TOHUM], True),
+    "Makam ezgisi": (seyir, [("ritim", "Ritim", ("Sakin", "Orta", "Hareketli"), "Orta"), ("olcu", "Ölçü", 1, 16, 4), ("oktav", "Oktav", 3, 7, 5), ("yeden", "Yedenle karar (%)", 0, 100, 60), _TOHUM], True),
+    "Tezene vuruşu": (tezene, [("yon", "Vuruş", ("Vuruşa göre", "Bir aşağı bir yukarı", "Hep aşağı", "Aşağı aşağı yukarı", "Aşağı yukarı yukarı", "Parmakla (şelpe)"), "Vuruşa göre"),
+                               ("tara", "Şu kadar adımdan uzunu tara (0: tarama)", 0, 32, 0)], False),
+    "Süsle": (susle, [("carp", "Çarpma (%)", 0, 100, 35), ("yon", "Çarpma sesi", ("Üst ses", "Alt ses"), "Üst ses"), ("sure", "Çarpma süresi", 3, 24, 8), ("kay", "Kayma (%)", 0, 100, 25), ("kaysure", "Kayma süresi", 4, 96, 20), _TOHUM], False),
     "Arpej": (arpej, [("yon", "Sıra", ("Yukarı", "Aşağı", "Yukarı aşağı", "Aşağı yukarı", "Dıştan içe", "Rastgele"), "Yukarı"), ("hiz", "Hız", _HIZ, "1/16"), ("oktav", "Oktav sayısı", 1, 4, 1),
                       ("doluluk", "Nota boyu (%)", 10, 100, 90), ("vurgu", "Vurgu", 0, 100, 30), _TOHUM], False),
     "Strum": (strum, [("yon", "Yön", ("Pesten tize", "Tizden pese", "Bir öyle bir böyle"), "Pesten tize"), ("sure", "Süre", 1, 48, 12), ("azal", "Güç azalması (%)", 0, 90, 15)], False),
@@ -327,8 +432,9 @@ def kaydir(l, adim, uzun):
     return [[(n[0] + adim * ADIM) % uzun, *n[1:]] if n[0] < uzun else list(n) for n in l]
 
 
-OKLID = "Öklid ritmi"
-ADIM_ARACLARI = {OKLID: (oklid, [("vurus", "Vuruş", 1, 32, 5), ("adim", "Adım", 2, 32, 16), ("kay", "Kaydır", 0, 31, 0), ("guc", "Ara vuruşların gücü", 1, 127, 90)], True)}
+OKLID, VELVELE = "Öklid ritmi", "Ritmi doldur"
+ADIM_ARACLARI = {OKLID: (oklid, [("vurus", "Vuruş", 1, 32, 5), ("adim", "Adım", 2, 32, 16), ("kay", "Kaydır", 0, 31, 0), ("guc", "Ara vuruşların gücü", 1, 127, 90)], True),
+                 VELVELE: (velvele, [("yogun", "Yoğunluk (%)", 0, 100, 35), ("guc", "Ara vuruşların gücü", 1, 127, 55), ("bol", "İkiye böl (%)", 0, 100, 0), ("sil", "Vuruş eksilt (%)", 0, 90, 0), _TOHUM], False)}
 
 
 def tanim(ad):
