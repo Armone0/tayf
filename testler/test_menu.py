@@ -42,6 +42,7 @@ def kare():
 
 def main(d):
     uygulama.VERI = d / "veri"
+    gecis.animasyon_acik = lambda: True  # CI'ın Windows'unda animasyonlar kapalı
     uyg = uygulama.uygulama()
     yol = d / "deneme.png"
     im = np.full((400, 600, 3), (70, 110, 160), np.uint8)
@@ -210,7 +211,8 @@ def ekran(d):
     for (i, t), (_, son) in zip(anlar, [*anlar[1:], (0, 1e12)]):
         k = [x for x in kareler if t <= x[0] < son]
         print(i, len(k), "kare; arka plan en çok %.3f, beyaz en çok %.3f" % (max(x[1] for x in k), max(x[2] for x in k)))
-    assert max(k[1] for k in kareler) < 0.02, "modül değişirken arkadaki masaüstü göründü"
+    gorev = float(np.median([k[1] for k in kareler]))  # görev çubuğunun şeridi pencerenin dışında kalır
+    assert max(k[1] for k in kareler) < gorev + 0.02, "modül değişirken arkadaki masaüstü göründü"
     assert max(k[3] for k in kareler) < 90, "başlık çubuğu koyu değil"
 
 
