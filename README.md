@@ -26,6 +26,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Ayzıt** | Fotoğraf: ışık, renk, onarım | Güzellik tanrıçası |
 | **Ülgen** | Katmanlar: fotoğraf birleştirme, afiş | Kat kat göğün en üstünde oturan yaratıcı |
 | **Tulpar** | Vektör çizim: logo, ikon | Kanatlı at |
+| **Mergen** | Piksel çizim: oyun karakteri, simge | Okunu şaşırmayan bilge nişancı |
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
 | **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
@@ -84,6 +85,17 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
 - SVG, PNG ve JPEG olarak kaydetme
 - Şekilleri ve yazıları Ülgen'deki fotoğrafın üstüne (Ctrl+L) ya da Ulukayın'daki sayfaya gönderme
+
+### Mergen: piksel çizim
+
+<img src="docs/ekran/piksel.jpg" alt="Mergen: ortada ızgaralı tuvalde piksel piksel çizilmiş baykuş, sağda palet, fırça ayarları ve katmanlar" width="100%">
+
+- **Çizim:** kalem, silgi, doldurma, çizgi, dikdörtgen ve elips; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
+- **Ayna:** yarısını çiz, öbür yarısı kendisi çıkar
+- **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, çevir, kopyala, başka uygulamadan resim yapıştır
+- **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç
+- **Katmanlar:** sırala, gizle, birleştir, saydamlaştır; dış çizgi ekle, bir rengi her yerde değiştir
+- **PNG:** gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
 
 ### Ulukayın: sayfalar
 
@@ -202,6 +214,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
+- Mergen daha ilk aşamasında: animasyon, GIF ve oyunlar için sprite tablosu yok. Tuval en çok 1024 x 1024 piksel; hareketli GIF'in yalnız ilk karesini açar.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.

@@ -43,6 +43,7 @@ from menu import MODULLER, AnaMenu
 from muzik import Muzik
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
 from pencereler import BuyutPenceresi, DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
+from pikselciz import PikselPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
@@ -50,7 +51,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5}  # proje dosyası -> modülünü bulan işlev
+PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6}  # proje dosyası -> modülünü bulan işlev
 YENILIK = "2.6"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
@@ -113,7 +114,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
         self.menu, self.kapandi = None, False
-        self.cizim = self.sayfa = self.muzik = self.pdf = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
@@ -2454,7 +2455,7 @@ class Pencere(AnaPencere):
 
     def _moduller(self):
         """Pencereler, menu.MODULLER sırasıyla; daha açılmayan None."""
-        return self, self.studyo, self.cizim, self.sayfa, self.muzik, self.pdf
+        return self, self.studyo, self.cizim, self.sayfa, self.muzik, self.pdf, self.piksel
 
     def ekrandaki(self):
         """Görünen pencere: ana menü ya da modüllerden biri."""
@@ -2486,8 +2487,8 @@ class Pencere(AnaPencere):
         self.canli.one_geldi(p)
 
     def _modul(self, i):
-        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF penceresi; ilk istenişte kurulur."""
-        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik), ("pdf", PdfPenceresi))[i - 1]
+        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel penceresi; ilk istenişte kurulur."""
+        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik), ("pdf", PdfPenceresi), ("piksel", PikselPenceresi))[i - 1]
         p = getattr(self, ad)
         if not p:
             p = sinif()
@@ -2500,8 +2501,8 @@ class Pencere(AnaPencere):
                 p.gonderildi.connect(self._cizim_geldi)
                 p.sayfaya_gonderildi.connect(self._cizim_sayfaya)
             p.resim_gonderildi.connect(self._resim_geldi)
-            if i == 5:  # yapay zekâ araçları PDF'i bilmez
-                p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar) and self._ulgen_dolu()))
+            if i in (5, 6):  # yapay zekâ araçları PDF'i ve piksel çizimini bilmez
+                p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar if i == 5 else p.b) and self._ulgen_dolu()))
                 return p
             if i == 3:
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
@@ -2521,7 +2522,8 @@ class Pencere(AnaPencere):
 
     def bolume_git(self, i):
         """Modüllerdeki geçişler buraya gelir; -1 ana menüdür."""
-        (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self._muzik_goster, self._pdf_goster, self.menu_goster)[i]()
+        (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self._muzik_goster, self._pdf_goster, self._piksel_goster,
+         self.menu_goster)[i]()
 
     def menu_goster(self):
         if not self.menu:
@@ -2568,8 +2570,8 @@ class Pencere(AnaPencere):
         if not self.kilit.tryLock(0):
             return  # Tayf zaten açık: onun ara kaydına dokunma
         Studyo.kurtarma, Cizim.kurtarma = d / "studyo.fdk", d / "cizim.fdk"
-        Sayfa.kurtarma, Muzik.kurtarma = d / "sayfa.tsf", d / "muzik.tmz"
-        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik) if s.kurtarma.exists()]
+        Sayfa.kurtarma, Muzik.kurtarma, PikselPenceresi.kurtarma = d / "sayfa.tsf", d / "muzik.tmz", d / "piksel.tpx"
+        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik, PikselPenceresi) if s.kurtarma.exists()]
         if not kalan:
             return
         if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
@@ -2604,6 +2606,11 @@ class Pencere(AnaPencere):
     def _pdf_goster(self):
         self._goster(self._modul(5))  # boşken kendi başlangıç düğmeleri var
 
+    def _piksel_goster(self):
+        self._goster(self._modul(6))
+        if not self.piksel.b:
+            self.piksel.yeni()
+
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
         st = self.studyo
@@ -2633,7 +2640,7 @@ class Pencere(AnaPencere):
         p.bildirim_sure.start()
 
     def _resim_geldi(self, hedef, im, ad):
-        """Ülgen'den, Ulukayın'dan ya da Bitig'den tek resim olarak gelen iş."""
+        """Ülgen'den, Ulukayın'dan, Bitig'den ya da Mergen'den tek resim olarak gelen iş."""
         if hedef == "foto":
             self._yeni_foto(im, ad)
         elif hedef == "pdf":
@@ -2644,16 +2651,16 @@ class Pencere(AnaPencere):
             self._goster(self._modul(1))
             if hedef == "katman" and self._ulgen_dolu():
                 self.studyo.resim_koy(im, ad)
-                self._geldi(self.studyo, "Sayfa yeni katman olarak eklendi.")
+                self._geldi(self.studyo, "Yeni katman olarak eklendi.")
             elif self.studyo.birakilabilir():
                 self.studyo.resimden_ac(im, ad)
 
     def _yeni_foto(self, im, ad):
-        """Ülgen'deki işi ya da Bitig'deki sayfayı yeni bir dosya olarak yazıp açar; var olan hiçbir dosyanın üstüne yazılmaz."""
+        """Ülgen'deki ya da Mergen'deki işi ya da Bitig'deki sayfayı yeni bir dosya olarak yazıp açar; var olan hiçbir dosyanın üstüne yazılmaz."""
         st = self.ekrandaki()
         yer = next((Path(y).parent for y in ((*st.kaynak_yollar, st.proje) if st is self.pdf else (st.kaynak, st.proje)) if y and Path(y).parent.is_dir()),
                    Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation) or Path.home()))
-        yol = dosya.bos_ad(yer / f"{ad}{'' if st is self.pdf else '_ulgen'}.png")
+        yol = dosya.bos_ad(yer / f"{ad}{'' if st is self.pdf else '_piksel' if st is self.piksel else '_ulgen'}.png")
         zemin = QImage(im.size(), im.format())
         zemin.fill(Qt.white)
         c = QPainter(zemin)

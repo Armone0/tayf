@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Mergen, piksel çizim modülü:** ana menünün “Çizim” dalında, Tulpar'ın altında. Izgaralı tuvalde kalem, doldurma, şekiller, ayna çizimi, seçme ve taşıma, paletler, katmanlar. PNG'yi bulanmadan büyüterek verir; projesi `.tpx` dosyasıdır. Çizim, Gönder menüsünden öbür modüllere gider.
+
 ## [2.6] - 2026-12-25
 
 İki yeni modül: müzik için Korkut, PDF için Bitig.

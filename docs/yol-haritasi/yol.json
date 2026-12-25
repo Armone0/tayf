@@ -1,6 +1,6 @@
 {"guncelleme":"2026-12-25","simdi":"menu","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Tasarım", "mockup": "Mockup"}},
-  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Piksel", "arayuz": "Arayüz"}},
+  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
   {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "hareket": "Hareket"}}
@@ -82,8 +82,8 @@
   {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53},
   {"id": "yayin26", "ad": "2.6'yı yayınlama", "m": "ortak", "d": "bitti", "pr": 55}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Piksel çizim modülü","tarih":"","ozet":"Tulpar'ın altına yeni bir modül yapılıyor. Sırada Tasarım modülü var.","isler":[
-  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "simdi", "ilgili": ["cizim", "anadal"], "not": "Ana menüde Tulpar'ın altında olacak. Izgaralı tuval, palet, katmanlar, kare kare animasyon, GIF ve oyunlar için sprite tablosu. Adı henüz belli değil."}
+{"id":"menu","no":"Şimdi","ad":"Piksel çizim modülü","tarih":"","ozet":"Tulpar'ın altında yeni bir modül açıldı. Sırada Tasarım modülü var.","isler":[
+  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -129,6 +129,7 @@
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
+  {"id": "pikselkalan", "ad": "Piksel çizimde animasyon ve oyun çıktısı", "m": "piksel", "d": "plan", "bekler": ["pikselmodul"], "not": "Kare kare animasyon ve GIF, sprite tablosu, karo modu, fotoğrafı piksel çizime çevirme."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Bu fazın bir kısmı öne alındı; bayraklar, süzme ve kamera kalibrasyonu bitti.","isler":[
