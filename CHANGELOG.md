@@ -2,7 +2,7 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmamış]
+## [2.8] - 2026-12-25
 
 Yeni modül: hazır tasarımlar için Umay.
 
