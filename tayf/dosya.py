@@ -16,6 +16,7 @@ import islem
 RAW = {".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".dng", ".raf", ".rw2", ".orf", ".pef", ".srw"}
 UZANTILAR = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".bmp"} | RAW
 SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+SRGB_XYZ = np.array([[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]])
 
 
 def ac(yol):
@@ -42,6 +43,26 @@ def ac(yol):
             except ImageCms.PyCMSError:
                 pass  # bozuk profil: sRGB say
         return np.array(im.convert("RGB")), exif
+
+
+def isik_matrisi(yol, ad):
+    """RAW'ı islem.CEKIM_ISIGI'ndaki ışığa göre açılmış gibi yapan 3x3 matris; dosyada kamera rengi yoksa None."""
+    import rawpy
+    with open(yol, "rb") as f, rawpy.imread(f) as r:
+        kamera, d65 = (np.array(v[:3], float) for v in (r.camera_whitebalance, r.daylight_whitebalance))
+        P = np.array(r.color_matrix, float)[:3, :3]  # kameradan sRGB'ye
+    if min(*kamera, *d65) <= 0 or abs(np.linalg.det(P)) < 1e-3:
+        return None
+    T = islem.CEKIM_ISIGI[ad][1]
+    if T >= 4000:  # gün ışığı eğrisi (CIE D), altında akkor ışık (Planck)
+        x = -4.6070e9 / T ** 3 + 2.9678e6 / T ** 2 + 99.11 / T + 0.244063
+        y = -3 * x * x + 2.87 * x - 0.275
+    else:
+        x = -0.2661239e9 / T ** 3 - 0.2343589e6 / T ** 2 + 877.6956 / T + 0.179910
+        y = -0.9549476 * x ** 3 - 1.37418593 * x * x + 2.09137015 * x - 0.16748867
+    beyaz = np.linalg.solve(SRGB_XYZ, [x / y, 1, (1 - x - y) / y])
+    kazanc = d65 / (np.linalg.inv(P) @ beyaz) / kamera  # d65: LibRaw'ın D65 için çarpanları
+    return (P @ np.diag(kazanc / kazanc[1]) @ np.linalg.inv(P)).round(5).tolist()
 
 
 def _exif(im):
@@ -315,8 +336,26 @@ def bos_ad(yol, alinmis=()):
     return hedef
 
 
-def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, en_cok=0):
-    """uzun: çerçeve dahil uzun kenar. en_cok: JPEG ve WebP için bayt sınırı (0: yok)."""
+KESKIN = {"ekran": (0.6, 0.7), "baski": (1.2, 1.1)}  # yarıçap (piksel), güç; mürekkep kâğıtta yayıldığı için baskıda ikisi de büyük
+
+
+def keskinlestir(c, tur):
+    """Küçültmenin yumuşattığı kenarları son boyutta toparlar. Yalnız parlaklığa bakar; çok küçük farklar (gren) büyümez."""
+    r, guc = KESKIN[tur]
+    cok, sonuc = np.iinfo(c.dtype).max, np.empty_like(c)
+    for y in range(0, len(c), 512):
+        ust = max(0, y - 8)
+        f = c[ust:y + 520].astype(np.float32) / cok
+        Y = cv2.cvtColor(f, cv2.COLOR_RGB2GRAY)
+        k = Y - cv2.GaussianBlur(Y, (0, 0), r)
+        a = np.abs(k)
+        f += (guc * k * a / (a + 0.01))[..., None]
+        sonuc[y:y + 512] = (np.clip(f, 0, 1) * cok + 0.5)[y - ust:y - ust + 512]
+    return sonuc
+
+
+def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, en_cok=0, keskin=""):
+    """uzun: çerçeve dahil uzun kenar. en_cok: JPEG ve WebP için bayt sınırı (0: yok). keskin: KESKIN anahtarı ya da boş."""
     hedef = Path(hedef)
     kaynak_mi(kaynak_yol, hedef)
     tur = hedef.suffix.lower()
@@ -325,6 +364,8 @@ def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, 
     if uzun:
         h, w = c.shape[:2]
         c = islem.kucult(c, max(1, round(uzun * max(w, h) / max(_cerceve_boyut(w, h, sus or SUS)))))
+    if keskin:  # çerçeve ve filigrandan önce
+        c = keskinlestir(c, keskin)
     if sus:
         c = susle(c, sus)
     if c.dtype == np.uint16 and not on_alti:

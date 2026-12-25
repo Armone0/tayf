@@ -8,11 +8,13 @@ from pathlib import Path
 from PyQt5.QtCore import QTimer, Qt
 from PyQt5.QtGui import QColor, QIcon, QPixmap
 from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QSpinBox, QVBoxLayout)
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QRadioButton, QSpinBox,
+                             QVBoxLayout)
 
 import coklu
 import dosya
 import islem
+import zeka
 from parcalar import klasorde_goster, qresim
 
 SAYFALAR = {"Kare": (3000, 3000), "4:5 dikey": (2400, 3000), "3:2 yatay": (3000, 2000), "16:9 yatay": (3200, 1800),
@@ -62,6 +64,50 @@ def _satir(*parcalar):
     return s
 
 
+class BuyutPenceresi(QDialog):
+    """Yapay zekâyla netleştirme ve büyütme: ne yapacağı ve sonucun boyutu başlamadan görünür."""
+
+    def __init__(self, ebeveyn, boyut):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Netleştir ve büyüt")
+        d = QVBoxLayout(self)
+        d.setContentsMargins(20, 18, 20, 16)
+        d.setSpacing(6)
+        d.addWidget(QLabel("Yapay zekâ greni temizler, ayrıntıyı netleştirir."))
+        d.addSpacing(6)
+        d.addWidget(QLabel("Sonuç ne boyda olsun?", objectName="grup"))
+        self.secenek = {}
+        w, h = boyut
+        for kat, ad in ((1, "Aynı boyda kalsın"), (2, "2 kat büyüsün"), (4, "4 kat büyüsün")):
+            sigar = kat == 1 or w * h * kat * kat <= zeka.BUYUK_PIKSEL
+            o = self.secenek[kat] = QRadioButton(ad)
+            o.setEnabled(sigar)
+            s = QHBoxLayout()
+            s.addWidget(o, 1)
+            s.addWidget(QLabel(f"{w * kat} x {h * kat}" if sigar else "Çok büyük olur", objectName="ipucu"))
+            d.addLayout(s)
+        d.addSpacing(8)
+        self.temizle = QCheckBox("Fotoğraf çok grenli, büyütmeden önce temizle")
+        self.temizle.setToolTip("Gece ve yüksek ISO fotoğrafında çok daha temiz sonuç verir. Küçük yazıyı ve ince dokuyu bozabilir.")
+        self.temizle.setEnabled(False)  # aynı boyda zaten temizler
+        self.secenek[1].toggled.connect(self.temizle.setDisabled)
+        self.secenek[1].setChecked(True)
+        d.addWidget(self.temizle)
+        d.addSpacing(8)
+        d.addWidget(QLabel("Sonuç yeni dosya olarak fotoğrafın yanına kaydedilir, aslı değişmez.\n"
+                           "Büyük fotoğrafta birkaç dakika sürebilir.", objectName="ipucu"))
+        d.addSpacing(6)
+        k = QDialogButtonBox()
+        k.addButton("Başlat", QDialogButtonBox.AcceptRole).setObjectName("ana")
+        k.addButton("Vazgeç", QDialogButtonBox.RejectRole)
+        k.accepted.connect(self.accept)
+        k.rejected.connect(self.reject)
+        d.addWidget(k)
+
+    def kat(self):
+        return next(k for k, o in self.secenek.items() if o.isChecked())
+
+
 class DisaAktarPenceresi(QDialog):
     def __init__(self, ebeveyn, ayar, exif_var, secili, resim=None):
         """resim: düzenlenmiş fotoğrafın küçük hâli; çerçeve ve filigran onun üstünde gösterilir."""
@@ -83,6 +129,8 @@ class DisaAktarPenceresi(QDialog):
         self.en_cok.setSpecialValueText("Sınır yok")
         self.en_cok.setToolTip("Dosya bu boyuta sığana kadar kaliteyi, yetmezse resmin boyutunu düşürür")
         self.uzun = _secenek((("Orijinal boyut", 0), ("4096 px", 4096), ("2048 px", 2048), ("1920 px", 1920), ("1080 px", 1080)), 0)
+        self.keskin = _secenek((("Yok", ""), ("Ekran için", "ekran"), ("Baskı için", "baski")), ayar.value("keskin", ""))
+        self.keskin.setToolTip("Fotoğraf son boyutuna geldikten sonra kenarları toparlar; küçültürken kaybolan netliği geri verir")
         self.exif = QCheckBox("Çekim bilgilerini ekle (varsa konum dahil)")
         self.exif.setChecked(exif_var or secili > 1)
         self.cerceve = _secenek(dosya.CERCEVELER, s["cerceve"])
@@ -100,7 +148,8 @@ class DisaAktarPenceresi(QDialog):
         f = QFormLayout()
         if secili > 1:
             f.addRow(self.hepsi)
-        for ad, o in (("Biçim", self.bicim), ("Kalite", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun)):
+        for ad, o in (("Biçim", self.bicim), ("Kalite", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun),
+                      ("Keskinleştir", self.keskin)):
             f.addRow(ad, o)
         f.addRow(self.exif)
         f.addRow("Çerçeve", self.cerceve)

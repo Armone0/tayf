@@ -284,6 +284,75 @@ def test_maske_ayarlari_genelle_ayni():
     assert cv2.Laplacian(I.isle(im, ayarli(maskeler=[m])), cv2.CV_32F).std() < cv2.Laplacian(f, cv2.CV_32F).std(), "eksi keskinlik yumuşatır"
 
 
+def test_maskede_egri_ve_renk():
+    """Eğri ve renklendirme maskede de geneldekiyle aynı sonucu verir; maskenin dışına ve düz maskeye dokunmaz."""
+    tam = {**I.yeni_maske("dairesel"), "rx": 5.0, "ry": 5.0, "yumusak": 0.1}
+    egri = {**I.varsayilan()["egri"], "rgb": [[0.0, 0.1], [0.5, 0.6], [1.0, 0.9]], "b": [[0.0, 0.0], [0.4, 0.6], [1.0, 1.0]]}
+    renk = {"rb_golge_t": 220.0, "rb_golge_d": 60.0, "rb_parlak_t": 40.0, "rb_parlak_d": 50.0}
+    ham = I.isle(IM, I.varsayilan())
+    for maske, genel in (({"egri": egri}, {"egri": egri}), ({"ayar": {**tam["ayar"], **renk}}, renk)):
+        p, q = ayarli(maskeler=[{**tam, **maske}]), ayarli(**genel)
+        assert np.abs(I.isle(IM, p) - I.isle(IM, q)).max() < 0.004 and np.abs(I.isle(IM, q) - ham).max() > 0.05
+        assert I.temizle(p) == p
+        kucuk = {**I.yeni_maske("dairesel", (0.2, 0.2)), "rx": 0.08, "ry": 0.08, **maske}
+        c = np.abs(I.isle(IM, ayarli(maskeler=[kucuk])) - ham).max(2)
+        assert c.max() > 0.02 and c[:, c.shape[1] // 2:].max() < 0.004, "maskenin dışı değişmez"
+        yari = I.isle(IM, ayarli(maskeler=[{**tam, **maske, "guc": 0.5}]))
+        son = I.isle(IM, q)
+        icte = (son.min(2) > 0) & (son.max(2) < 1)  # sınıra dayanan yerde yarısı tam ortası değildir
+        assert icte.mean() > 0.3 and np.abs(yari - (ham + son) / 2)[icte].max() < 0.006, "maskenin gücü"
+    eski = {k: v for k, v in tam.items() if k != "egri"}  # eski dosya
+    assert I.temizle({"maskeler": [eski, {**tam, "egri": I.varsayilan()["egri"]}, {**tam, "egri": "x"}]})["maskeler"] == [tam] * 3
+
+
+def test_parilti():
+    """Işık karanlığa yumuşakça taşar, uzağa ve karanlık fotoğrafa dokunmaz; bölge hesabı ve büyük boy aynı görünür."""
+    def kare(k):
+        im = np.full((800 * k, 1200 * k, 3), 30, np.uint8)
+        im[300 * k:500 * k, 500 * k:700 * k] = 250, 220, 150
+        return im
+    p = ayarli(parilti=100)
+    im = kare(1)
+    a, b = I.isle(im, ayarli()), I.isle(im, p)
+    fark = (b - a).mean(2)
+    assert fark[400, 490] > 0.1 and fark[400, 490] > fark[400, 480] > fark[400, 470] > 0.002 and np.abs(fark[400, :300]).max() < 0.003
+    assert b[400, 490, 0] > b[400, 490, 2] + 0.05, "halenin rengi ışığın rengi"
+    assert b.max() <= 1 and np.abs(I.isle(np.full_like(im, 60), p) - I.isle(np.full_like(im, 60), ayarli())).max() < 0.004
+    assert np.abs(I.isle(im, p, (430, 250, 640, 520)) - b[250:520, 430:640]).max() < 0.01
+    buyuk = cv2.resize(I.isle(kare(4), p), (1200, 800), interpolation=cv2.INTER_AREA)
+    assert np.abs(buyuk - b)[350:450, 440:495].max() < 0.02, "dışa aktarma önizlemeye benzer"
+
+
+def test_kalibrasyon():
+    """Griler gri kalır; ana renk beklenen yöne döner, doygunluğu artar ya da azalır; gölge tonu parlak yere dokunmaz."""
+    gri = np.arange(0, 256, dtype=np.uint8)[None, :, None].repeat(40, 0).repeat(3, 2)
+    for i in range(3):
+        p = ayarli(**{f"kal_t{i}": 80, f"kal_d{i}": -60, f"kal_d{(i + 1) % 3}": 100})
+        assert np.ptp(I.isle(gri, p), 2).max() < 0.004 and np.abs(I.isle(gri, p)[..., 0] - gri[..., 0] / 255).max() < 0.004
+        im = np.full((40, 40, 3), 70, np.uint8)
+        im[..., i] = 170
+
+        def hsv(**k):
+            return cv2.cvtColor(I.isle(im, ayarli(**k)), cv2.COLOR_RGB2HSV)[20, 20]
+        ham = hsv()
+        for yon in (100, -100):
+            fark = (hsv(**{f"kal_t{i}": yon})[0] - ham[0] + 180) % 360 - 180
+            assert 5 < fark * np.sign(yon) < 60, (i, yon, fark)
+        assert hsv(**{f"kal_d{i}": 100})[1] > ham[1] + 0.03 and hsv(**{f"kal_d{i}": -100})[1] < ham[1] - 0.1, i
+    c = I.isle(gri, ayarli(kal_golge=100)) - gri / 255
+    assert c[20, 30, 1] < -0.02 and c[20, 30, 0] > 0.01 and np.abs(c[20, 200:]).max() < 0.004
+
+
+def test_toz_goster():
+    """Düz göğe konan silik toz görünür, yumuşak geçiş karanlık kalır; bölge ölçekle büyür."""
+    for k in (1, 2):
+        gok = np.linspace(150, 210, 400 * k)[:, None, None].repeat(600 * k, 1).repeat(3, 2)
+        y, x = np.mgrid[0:400 * k, 0:600 * k]
+        toz = np.exp(-((x - 300 * k) ** 2 + (y - 200 * k) ** 2) / (2 * (4 * k) ** 2))[..., None]
+        c = I.toz_goster(np.uint8(np.round(gok - 8 * toz)), k)
+        assert c.shape == gok.shape and c[200 * k, 300 * k, 0] > 60 and c[60 * k:120 * k].max() < 20, k
+
+
 def test_detay_ekleri():
     n = np.random.default_rng(0).normal(0, 4, (400, 600, 3))
     im = np.full((400, 600, 3), 90, np.uint8)
@@ -815,6 +884,51 @@ def test_raw_kucuk_resimsiz():
             assert dosya.kucuk_resim(yol).shape == (160, 107, 3)
     finally:
         rawpy.imread = gercek
+
+
+def test_cekim_isigi():
+    """Matris, RAW'ın o ışığın çarpanlarıyla açılmış hâlini verir; patlamış yer beyaz, kaynak olduğu gibi kalır."""
+    import rawpy
+    P = np.array([[1.6, -0.7, 0.1], [-0.2, 1.4, -0.2], [0.0, -0.8, 1.8]])
+    kamera, d65 = np.array([1.0, 1.0, 3.1]), np.array([2.0, 1.0, 1.7])
+
+    class Raw:
+        __enter__ = lambda s: s
+        __exit__ = lambda s, *a: None
+        camera_whitebalance, daylight_whitebalance = [*kamera, 0], [*d65, 0]
+        color_matrix = np.c_[P, np.zeros(3)]
+
+    def ac(ham, carpan):
+        d = np.clip((ham * carpan) @ P.T, 0, 1)
+        return (np.where(d < 0.018, d * 4.5, 1.099 * d ** 0.45 - 0.099) * 65535 + 0.5).astype(np.uint16)
+    gercek, rawpy.imread = rawpy.imread, lambda f: Raw()
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "a.dng"
+            yol.write_bytes(b"x")
+            M = {ad: dosya.isik_matrisi(yol, ad) for ad in I.CEKIM_ISIGI}
+            Raw.camera_whitebalance = [0, 0, 0, 0]
+            assert dosya.isik_matrisi(yol, "gun") is None
+    finally:
+        rawpy.imread = gercek
+    carpan = {ad: np.diag(np.linalg.inv(P) @ np.array(m) @ P) * kamera for ad, m in M.items()}
+    assert np.allclose(carpan["bulut"], d65, rtol=0.03)  # 6500 K, LibRaw'ın D65'iyle aynı ışık
+    kb = {ad: c[0] / c[2] for ad, c in carpan.items()}
+    assert kb["ampul"] < kb["gun"] < kb["bulut"]  # soğuk ışık fotoğrafı ısıtır
+    ham = np.random.default_rng(3).uniform(0.09, 0.11, (300, 40, 3)) / [1.4, 1, 2.2]
+    im = ac(ham, kamera)
+    for ad, m in M.items():
+        p = {**I.varsayilan(), "cekim_isigi": {"ad": ad, "m": m}}
+        assert I.temizle(p) == p
+        once = im.copy()
+        a, b = I.objektif(im, p).astype(int), ac(ham, carpan[ad]).astype(int)
+        icte = (im.min(2) > 0) & (b.min(2) > 0)
+        assert icte.mean() > 0.5 and np.abs(a - b)[icte].max() < 120, (ad, icte.mean(), np.abs(a - b)[icte].max())
+        assert (im == once).all() and (I.objektif(np.full_like(im, 65535), p) == 65535).all()
+        assert I.objektif(im, {**p, "bozulma": 20.0}).shape == im.shape
+        assert I.fark_adi(I.varsayilan(), p) == f"Çekim ışığı: {I.CEKIM_ISIGI[ad][0]}"
+    for bozuk in ("gun", {"ad": "yok", "m": M["gun"]}, {"ad": "gun", "m": [[1, 2]]}, {"ad": ["gun"], "m": M["gun"]}, {"ad": "gun"}):
+        assert I.temizle({"cekim_isigi": bozuk})["cekim_isigi"] is None
 
 
 def hiz():

@@ -25,7 +25,7 @@ python testler/test_islem.py                                    # tek dosya
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 ## Hangi dosya ne yapıyor?
 
@@ -35,6 +35,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 |---|---|
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
 | `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
+| `menu.py` | Ana menü: modül seçme ve açık işlerin kartları |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
@@ -46,6 +47,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
 | `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
+| `bilgi.py` | Yapay zekânın okuduğu, konu konu ve kaynaklı fotoğraf düzenleme bilgisi |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
 
@@ -74,5 +76,6 @@ python exe_yap.py
 - `main` üzerinden kısa adlı bir dal aç: `webp-kaydetme`, `kolaj-16-9` gibi.
 - Her commit tek bir işi anlatsın.
 - PR açmadan önce dört test dosyasını da çalıştır. Görünen değişikliklere ekran görüntüsü ekle.
+- Yol haritasındaki bir iş başlarsa ya da biterse aynı PR'da `docs/yol-haritasi/yol.json` içindeki durumunu (`d`) da güncelle: `simdi`, `bitti`.
 
 Katkın GPL-3.0 ile yayınlanır.

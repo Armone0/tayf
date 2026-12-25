@@ -31,10 +31,10 @@ def foto(yol, tohum=0, exif=b"", boy=(240, 160), kalite=92):
     return yol
 
 
-def exif(tarih="2024:05:17 10:20:30", makine=("Canon", "EOS R5"), yon=1):
+def exif(tarih="2024:05:17 10:20:30", makine=("Canon", "EOS R5"), yon=1, lens="RF50mm"):
     e = Image.Exif()
     e[271], e[272], e[274] = *makine, yon
-    e.get_ifd(0x8769).update({34855: 400, 37386: 50.0, 33437: 2.8, 33434: 1 / 200, 42036: "RF50mm", 36867: tarih})
+    e.get_ifd(0x8769).update({34855: 400, 37386: 50.0, 33437: 2.8, 33434: 1 / 200, 42036: lens, 36867: tarih})
     e.get_ifd(0x8825).update({1: "N", 2: (41.0, 0.0, 29.628), 3: "W", 4: (28.0, 58.0, 42.096)})
     return e.tobytes()
 
@@ -59,6 +59,7 @@ def test_cekim_onbellek(d):
         for parca in ("Canon EOS R5", "RF50mm", "ISO 400 · 50 mm · f/2.8 · 1/200 sn", "Çekim: 2024-05-17 10:20", "160 x 240", "KB", "Konum: 41.00823, -28.97836"):
             assert parca in s[a]["bilgi"], (parca, s[a]["bilgi"])
         assert s[b]["makine"] == "Nikon Z6" and s[c]["tarih"] == s[c]["makine"] == "" and s[r]["makine"] == "Canon EOS R5"
+        assert s[a]["lens"] == s[r]["lens"] == "RF50mm" and s[c]["lens"] == "" and all(x["lens"] is None for x in k.values())
         assert "ISO 400 · 50 mm" in s[r]["bilgi"] and "RF50mm" in s[r]["bilgi"] and s[r]["tarih"] == s[a]["tarih"], s[r]
         assert len(okunan) == 4
         # ikinci tarama hiçbir fotoğrafı açmaz; yalnız değişen yeniden okunur
@@ -76,6 +77,9 @@ def test_cekim_onbellek(d):
         assert len(arsiv.cekimleri_oku(list(k), kayit, lambda: len(okunan) >= n + 2)) == 2 and len(arsiv.onbellek_oku(kayit)) == 2
     finally:
         arsiv.cekim_oku = gercek
+    eski = {str(a): [a.stat().st_size, a.stat().st_mtime_ns, "", "Canon EOS R5", "eski"]}  # lens eklenmeden önceki kayıt
+    kayit.write_text(json.dumps(eski), encoding="utf-8")
+    assert arsiv.tara([str(d)], kayit)[a]["bilgi"] is None and arsiv.cekimleri_oku([a], kayit)[a]["lens"] == "RF50mm"
     for bozuk in ("[]", "{", '{"a": 3, "b": [1, 2, 3, 4, 5]}'):
         kayit.write_text(bozuk)
         assert arsiv.onbellek_oku(kayit) == {}
@@ -91,10 +95,11 @@ def test_sira_koleksiyon():
     assert arsiv.sirala(d, 0) == [("A", [B]), ("B", [A]), ("I", [C])]
     assert arsiv.sirala(d, 1) == [("Mayıs 2024", [C, A]), ("Şubat 2020", [B])]
     assert arsiv.sirala(d, 2) == [("★★★★★", [B, C]), ("Yıldızsız", [A])]
-    iyi = {"ad": "Yaz", "ara": "deniz", "yildiz": 3, "klasor": None, "makine": "X"}
-    bozuk = [5, {}, {**iyi, "ad": " "}, {**iyi, "yildiz": 9}, {**iyi, "yildiz": True}, {**iyi, "klasor": 3}, {**iyi, "ara": None}, {**iyi, "isaret": 9}, {**iyi, "isaret": "x"}]
+    iyi = {"ad": "Yaz", "ara": "deniz", "yildiz": 3, "klasor": None, "makine": "X", "lens": None}
+    bozuk = [5, {}, {**iyi, "ad": " "}, {**iyi, "yildiz": 9}, {**iyi, "yildiz": True}, {**iyi, "klasor": 3}, {**iyi, "lens": 3}, {**iyi, "ara": None}, {**iyi, "isaret": 9}, {**iyi, "isaret": "x"}]
     assert arsiv.koleksiyonlar({"koleksiyonlar": [*bozuk, iyi]}) == [{**iyi, "isaret": 0}]
     assert arsiv.koleksiyonlar({"koleksiyonlar": [{**iyi, "isaret": 4}]}) == [{**iyi, "isaret": 4}]
+    assert arsiv.koleksiyonlar({"koleksiyonlar": [{a: v for a, v in iyi.items() if a != "lens"}]}) == [{**iyi, "isaret": 0}], "eski kayıt"
     assert arsiv.koleksiyonlar({}) == arsiv.koleksiyonlar({"koleksiyonlar": 3}) == []
 
 
@@ -234,7 +239,7 @@ def test_pencere(d, cek):
     deniz = foto(f / "Tatil" / "deniz.jpg", 1, exif("2024:05:17 10:20:30", ("Nikon", "Z6")))
     kopya = f / "deniz kopya.jpg"
     kopya.write_bytes(deniz.read_bytes())
-    dag, gol = foto(f / "dag.jpg", 2, exif("2024:05:20 09:00:00")), foto(f / "gol.png", 3)
+    dag, gol = foto(f / "dag.jpg", 2, exif("2024:05:20 09:00:00", lens="Canon RF 100-500mm F4.5-7.1 L IS USM")), foto(f / "gol.png", 3)
     dosya.json_yaz(dosya.ayar_yolu(dag), {"yildiz": 4, "pozlama": 1.5})
     ham = {y: y.read_bytes() for y in (acik, deniz, kopya, dag, gol)}
     uygulama.VERI.mkdir(exist_ok=True)
@@ -272,6 +277,22 @@ def test_pencere(d, cek):
     k.makine.setCurrentIndex(k.makine.findData("Nikon Z6"))
     assert gorunen() == ["deniz kopya.jpg", "deniz.jpg"] and [b.isHidden() for b, _, _ in k.basliklar] == [True, True, False] and not k._secili()
     # koleksiyon: saklanır, sıfırlanır, geri gelir, yeniden açılışta durur
+    # lens: makineyle birlikte süzer, birden çok lens varken görünür, saklanan aramaya girer
+    assert not k.lens.isHidden() and [k.lens.itemText(i) for i in range(k.lens.count())] == ["Bütün lensler", "Canon RF 100-500mm F4.5-7.1 L IS USM", "RF50mm"]
+    k.lens.setCurrentIndex(1)
+    assert gorunen() == [] and k.lens.toolTip() == k.lens.currentText()
+    k.makine.setCurrentIndex(0)
+    assert gorunen() == ["dag.jpg"]
+    cek(k, "arsiv_1b_lens")
+    k.koleksiyon_sakla("Uzaktan")
+    k._koleksiyon_ac(0)
+    assert len(gorunen()) == 5 and k.lens.currentIndex() == 0
+    k._koleksiyon_ac(1)
+    assert gorunen() == ["dag.jpg"]
+    k.koleksiyon.setCurrentIndex(1)
+    k._koleksiyon_sil()
+    k._koleksiyon_ac(0)
+    k.makine.setCurrentIndex(k.makine.findData("Nikon Z6"))
     k.ara.setText("tatil")
     k.koleksiyon_sakla("Tatilim")
     k._koleksiyon_ac(0)
@@ -376,7 +397,7 @@ def test_pencere(d, cek):
     # stüdyodaki bağlı fotoğrafın adı da değişmez
     w.konum_ac(dag)
     bekle(lambda: w.yol == dag)
-    w.bolum_dugmeleri[1].click()
+    w.studyoya_gonder()
     bekle(lambda: w.studyo and w.studyo.s.w)
     w.konum_ac(acik)
     bekle(lambda: w.yol == acik)

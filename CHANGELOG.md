@@ -2,6 +2,37 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.5] - 2026-12-25
+
+Açılışta modül seçilen ana menü, işi modüller arasında taşıyan Gönder düğmesi; Ayzıt'ta kişi maskesi, kamera kalibrasyonu ve yumuşak parıltı.
+
+### Eklendi
+
+- **Ana menü:** Tayf açılınca ne yapmak istediğini sorar, yalnız seçtiğin modül açılır. Açık işi olan modülün kartında küçük bir nokta durur; üstüne gelince işin adı ve kaydedilip kaydedilmediği yazar. Modüller dört dalda durur: görsel (Ülgen, Ayzıt), çizim (Tulpar), yazı (Ulukayın), ses ve video. Sıradaki modüller kendi dalında “Yakında” diye görünür. Fotoğrafı ya da projeyi menüye sürükleyince doğru modülde açılır.
+- **Tulpar projesi** artık hangi modülde yapıldığını saklar; menüye sürükleyince ya da dosyadan açınca Tulpar'da açılır. Eski `.fdk` dosyaları Ülgen'de açılır, Tulpar'ın Proje aç komutu onları da açmaya devam eder.
+- **Gönder** düğmesi, her modülde: açık işi öbür modüle taşır. Ayzıt'taki fotoğraf Ülgen'e yeni tuval ya da açık işe katman, Ulukayın'a ya da Tulpar'a resim olarak gider; Ülgen'deki iş Ayzıt'ta yeni bir fotoğraf dosyası olur; Tulpar'daki şekil ve yazılar Ulukayın'da da düzenlenebilir kalır; Ulukayın'ın açık sayfası Ülgen'e resim olarak gider. Ctrl+L ve Ctrl+Shift+L aynı.
+- **Maskede ton eğrisi ve renklendirme** (Ayzıt): seçili maskenin ayarlarının altında iki düğme. Yalnız gökyüzünün eğrisini ya da yalnız yüzün rengini değiştirebilirsin.
+- **Dışa aktarırken keskinleştirme** (Ayzıt): ekran ya da baskı için. Fotoğraf küçüldükten sonra kenarları toparlar; seçmezsen dosya eskisi gibi çıkar.
+- **Toz lekelerini göster** (Ayzıt, Leke silme): fotoğraf siyaha döner, gökyüzünde zor görülen toz ve lekeler beyaz nokta olarak belirir; tıklayıp silersin.
+- **Kütüphane** artık lense göre de süzer; seçim, saklanan aramaya da girer. İlk açılışta çekim bilgileri bir kez yeniden okunur.
+- **Vektörskop** (Ayzıt, Görünüm menüsü): histogramın yerine renk dağılımını gösterir; renk kayması ve ten rengi bir bakışta anlaşılır.
+- **Yumuşak parıltı** (Ayzıt, Detay ve efekt): parlak yerlerin ışığı çevresine yumuşakça taşar; portre, gün batımı ve gece ışıkları için.
+- **Kişi maskesi** (Ayzıt, Maskeler > Kişi): bütün kişiyi ya da yalnız yüzünü, saçını, vücut tenini, kıyafetini kendisi bulur. İnternetsiz çalışır; yapay zekâ bağlantısı da kullanabilir.
+- **Kamera kalibrasyonu** (Ayzıt, Renk karışımı > Kamera): kırmızı, yeşil ve mavinin tonunu ve doygunluğunu kaydırır; bütün renkler birlikte değişir, griler gri kalır.
+- **RAW için çekim ışığı** (Ayzıt, Fotoğraf menüsü): Gün ışığı, Bulutlu ve Ampul. Fotoğraf o ışığa göre yeniden açılmış gibi olur; "Çekildiği gibi" kameranın seçimine döner.
+- **Yapay zekâ için fotoğraf düzenleme bilgisi** (MCP): 15 konuda, kaynaklarıyla: ışık, renk, portre, manzara, gün batımı, yemek, ürün, mekân, hayvan, sokak, siyah beyaz, eski fotoğraf, kırpma, detay, görünüm. Yapay zekâ düzenlemeden önce fotoğrafın türüne uyanı okur; sorunu nasıl tanıyacağını, hangi ayarı ne kadar vereceğini ve nerede duracağını bilir.
+
+### Değişti
+
+- **Modüller tek pencerede:** üstteki dört modül sekmesi kalktı, yerine sol üstte Ana menü düğmesi (Ctrl+Home) geldi. Modül değiştirince işin açık kalır; Tayf'ı kapatırken kaydedilmemiş olanlar sorulur.
+- **Eğitim** her modülü ilk açtığında önerilir, kendiliğinden başlamaz.
+- **Yapay zekâ** (açık pencerede) yalnız ekrandaki modülü değiştirir; öbürlerinde açık olan işe bakabilir.
+- **Netleştir ve büyüt** (Ayzıt): Kalite menüsünün yerini aldı. Küçük bir pencere sonucun boyutunu gösterir; Başlat deyince çalışır.
+
+### Düzeltildi
+
+- **Gizlenen maske** (Ayzıt): maskeyi gizleyince fotoğraftaki kırmızı gösterimi de kalkar.
+
 ## [2.4] - 2026-12-24
 
 Ayzıt'ta kopyalar, geçmiş ve iki fotoğrafı karşılaştırma; bayraklar, renk etiketleri ve toparlanmış menüler.
@@ -23,6 +54,9 @@ Ayzıt'ta kopyalar, geçmiş ve iki fotoğrafı karşılaştırma; bayraklar, re
 - **Renklendirme** (Ayzıt): renk tekerlerinin adları ile altındaki sekmelerin arası açıldı.
 - **Leke silme ve Hazır ayarlar** (Ayzıt): açıklamalar artık düğmeye benzemez, düğmeler simgeli ve ferah. "Bütün düzeltmeleri kaldır" yalnız düzeltme varken görünür.
 - **Detay ve efekt, Objektif düzeltme, LUT** (Ayzıt): kaydırıcılar başlıklı gruplara ayrıldı; LUT'un gücü ve Kaldır düğmesi yalnız LUT seçiliyken görünür.
+- **Ülgen'in sağ paneli:** açık olan araç ve seçili katman simgeli başlıkla görünür, çizgilerle ayrılır; seçili katman listede renkli çerçeveyle belli olur, düğmeler simgeli.
+- **Tulpar'ın sağ paneli:** Ülgen'le aynı düzende; Birleştir, Çıkar ve Kesiştir düğmeleri ne yaptığını gösteren simgelerle.
+- **Ulukayın'ın panelleri:** metin kutusu ayarları öbür bölümlerle aynı hizada, açık sayfa listede renkli çerçeveyle belli olur.
 
 ### Düzeltildi
 
@@ -255,6 +289,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.5]: https://github.com/Armone0/tayf/releases/tag/v2.5
 [2.4]: https://github.com/Armone0/tayf/releases/tag/v2.4
 [2.2]: https://github.com/Armone0/tayf/releases/tag/v2.2
 [2.1]: https://github.com/Armone0/tayf/releases/tag/v2.1

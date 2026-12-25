@@ -50,7 +50,7 @@ class AnaPencere(QMainWindow):
         self.bildirim = QFrame(self, objectName="egitim")
         self.bildirim.yazi = QLabel(objectName="altbaslik")
         self.bildirim.goster = QPushButton("Klasörde göster")
-        self.bildirim.goster.clicked.connect(lambda: klasorde_goster(self.bildirim.yol))
+        self.bildirim.goster.clicked.connect(self._bildirim_dugmesi)
         d = QHBoxLayout(self.bildirim)
         d.setContentsMargins(16, 10, 16, 10)
         d.setSpacing(14)
@@ -59,17 +59,26 @@ class AnaPencere(QMainWindow):
         self.bildirim.hide()
         self.bildirim_sure = QTimer(self, singleShot=True, interval=8000, timeout=self.bildirim.hide)
 
-    def bildir(self, metin, yol=None):
-        """Çalışma alanının üstünde bildirim. yol verilirse iş bitmiştir: klasör düğmesi çıkar, bildirim bir süre sonra kapanır."""
+    def _bildirim_dugmesi(self):
+        if self.bildirim.islev:
+            self.bildirim.hide()
+            self.bildirim.islev()
+        else:
+            klasorde_goster(self.bildirim.yol)
+
+    def bildir(self, metin, yol=None, dugme=None):
+        """Çalışma alanının üstünde bildirim. yol verilirse iş bitmiştir: klasör düğmesi çıkar, bildirim bir süre sonra kapanır.
+        dugme: klasör düğmesinin yerine (yazı, işlev)."""
         b, m = self.bildirim, self.centralWidget().geometry()
-        b.yol = yol
+        b.yol, b.islev = yol, dugme and dugme[1]
+        b.goster.setText(dugme[0] if dugme else "Klasörde göster")
         b.yazi.setText(b.yazi.fontMetrics().elidedText(metin, Qt.ElideMiddle, max(120, m.width() - 220)))
-        b.goster.setVisible(yol is not None)
+        b.goster.setVisible(bool(yol or dugme))
         b.adjustSize()
         b.move(m.center().x() - b.width() // 2, m.top() + 16)
         b.show()
         b.raise_()
-        self.bildirim_sure.stop() if yol is None else self.bildirim_sure.start()
+        self.bildirim_sure.start() if yol or dugme else self.bildirim_sure.stop()
 
     def _eylem(self, menu, ad, islev, kisayol=None, secmeli=False, foto=True, grup=None):
         e = QAction(ad, self, checkable=secmeli)
@@ -122,29 +131,29 @@ class AnaPencere(QMainWindow):
             self._cubuk_genis = c.sizeHint().width()
         genis = self.width() >= self._cubuk_genis
         c.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if genis else Qt.ToolButtonIconOnly)
-        for b in self.bolum_dugmeleri:
-            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if genis or b.isChecked() else Qt.ToolButtonIconOnly)
         self.ust_ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
-    def bolum_gecisi(self, cubuk, burasi, git):
-        """Çubuğun başına bölüm geçişini koyar. Bölümler: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa. git(bölüm) çağrılır."""
-        self.bolum_dugmeleri = []
-        kap = QFrame(objectName="bolumler")
-        s = QHBoxLayout(kap)
-        s.setContentsMargins(2, 2, 2, 2)
-        s.setSpacing(2)
-        for i, (ad, simge, ipucu) in enumerate((
-                ("Ayzıt", "ayarlar", "Fotoğraf. Adını güzellik tanrıçasından alır.\nIşık, renk, kırpma ve maskeler"),
-                ("Ülgen", "katmanlar", "Katmanlar. Adını kat kat göğün yaratıcısından alır.\nBirkaç resmi birleştirme, maske, boyama, yazı ve arka plan silme"),
-                ("Tulpar", "kalem", "Çizim. Adını kanatlı attan alır.\nLogo, ikon ve şekil çizimi: noktaları her zaman düzenlenebilir"),
-                ("Ulukayın", "sayfa", "Sayfalar. Adını yapraklı dünya ağacından alır.\nBirkaç sayfalık belge: broşür, dergi, sunum; PDF olarak dışa aktarılır"))):
-            b = QToolButton(objectName="bolum", text=ad, icon=tema.simge(simge), toolTip=ipucu, checkable=True, checked=i == burasi)
-            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-            b.setIconSize(QSize(16, 16))
-            b.clicked.connect(lambda _, b=b, i=i: (b.setChecked(i == burasi), i != burasi and git(i)))
-            s.addWidget(b)
-            self.bolum_dugmeleri.append(b)
-        cubuk.addWidget(kap)
+    def _gonder_menusu(self, dosya_menu):
+        """Açık işi öbür modüllere yollayan menü; üst çubuktaki Gönder düğmesi de bunu açar."""
+        self.gonder_menu = dosya_menu.addMenu(tema.simge("gonder"), "Gönder")
+        self.foto_araclari.append(self.gonder_menu.menuAction())
+        return self.gonder_menu
+
+    def _gonder_dugmesi(self, cubuk):
+        e = self.gonder_menu.menuAction()
+        e.setToolTip("Açık işi başka bir modüle gönder")
+        cubuk.addAction(e)
+        self.gonder_d = cubuk.widgetForAction(e)
+        self.gonder_d.setPopupMode(QToolButton.InstantPopup)
+        for x in self.gonder_menu.actions():
+            x.setShortcutVisibleInContextMenu(True)
+
+    def menu_dugmesi(self, cubuk, git):
+        """Çubuğun başına ana menü düğmesini koyar; git(-1) çağrılır."""
+        e = QAction(tema.simge("menu"), "Ana menü", self, shortcut="Ctrl+Home", toolTip="Öbür modüller (Ctrl+Home). Açık işin yerinde kalır.")
+        e.triggered.connect(lambda: git(-1))
+        cubuk.addAction(e)
+        self.menu_d = cubuk.widgetForAction(e)
         cubuk.addSeparator()
 
 
@@ -462,15 +471,39 @@ class Baslik(QToolButton):
             c.drawEllipse(QRectF(self.width() - 18, 11, 6, 6))
 
 
+def vektorskop(im, boy=160):
+    """Fotoğraftaki renklerin dağılımı (boy x boy RGB): merkez gri, kenara doğru doygun; yön rengin tonu, parlaklık ne kadar çok olduğu."""
+    kucuk = im[::max(1, im.shape[0] // 400), ::max(1, im.shape[1] // 400)]
+    _, cr, cb = cv2.split(cv2.cvtColor(np.ascontiguousarray(kucuk), cv2.COLOR_RGB2YCrCb))
+    h = cv2.calcHist([255 - cr, cb], [0, 1], None, [boy, boy], [0, 256, 0, 256])  # kırmızı yukarıda, mavi sağda
+    guc = np.clip(np.log1p(h * (40000 / cr.size)) / np.log(200), 0, 1)
+    y, x = np.mgrid[0:boy, 0:boy].astype(np.float32) * (256 / boy) + 128 / boy
+    renk = cv2.cvtColor(np.dstack([np.full_like(x, 150), 255 - y, x]).astype(np.uint8), cv2.COLOR_YCrCb2RGB)
+    return (renk * (np.where(guc > 0, 0.25 + 0.75 * guc, 0)[..., None])).astype(np.uint8)
+
+
 class Histogram(QWidget):
+    """Üstteki dağılım: histogram ya da vektörskop."""
+    ANA_RENK = [(r, *cv2.cvtColor(np.uint8([[r]]), cv2.COLOR_RGB2YCrCb)[0, 0, 1:].tolist()) for r in (
+        (210, 0, 0), (210, 210, 0), (0, 210, 0), (0, 210, 210), (0, 0, 210), (210, 0, 210))]
+
     def __init__(self):
         super().__init__()
-        self.setFixedHeight(60)
-        self.h = None
+        self.h = self.im = self.skop = None
+        self.vektor_yap(False)
+
+    def vektor_yap(self, acik):
+        self.vektor = acik
+        self.setFixedHeight(190 if acik else 60)
+        self.setToolTip("Merkez gri, kenar doygun renk. Düz çizgi: insan teni hangi tende olursa olsun bu yönde toplanır." if acik else "")
+        self.goster(self.im)
 
     def goster(self, im):
+        self.im = im
         if im is None:
-            self.h = None
+            self.h = self.skop = None
+        elif self.vektor:
+            self.skop = qresim(vektorskop(im))
         else:
             h = np.array([cv2.calcHist([im], [i], None, [128], [0, 256]).ravel() for i in range(3)])
             self.h = np.minimum(h / max(np.percentile(h, 98) * 1.15, 1), 1)
@@ -480,6 +513,8 @@ class Histogram(QWidget):
         c = QPainter(self)
         c.setRenderHint(QPainter.Antialiasing)
         c.fillRect(self.rect(), QColor(tema.GIRDI))
+        if self.vektor:
+            return self._vektor_ciz(c)
         if self.h is None:
             return
         c.setCompositionMode(QPainter.CompositionMode_Screen)
@@ -489,6 +524,28 @@ class Histogram(QWidget):
             n = [QPointF(0, H)] + [QPointF(i * W / 127, H - y * (H - 4)) for i, y in enumerate(v)] + [QPointF(W, H)]
             c.setBrush(QColor(r))
             c.drawPolygon(QPolygonF(n))
+
+    def _vektor_ciz(self, c):
+        # Doygun renkler merkezden en çok 112 uzaklıkta: kare o kadarını gösterir
+        r = self.height() / 2 - 6
+        o, b = QPointF(self.width() / 2, self.height() / 2), r / 118
+        if self.skop is not None:
+            daire = QPainterPath()
+            daire.addEllipse(o, r, r)
+            c.setRenderHint(QPainter.SmoothPixmapTransform)
+            c.setClipPath(daire)
+            c.drawImage(QRectF(o.x() - 128 * b, o.y() - 128 * b, 256 * b, 256 * b), self.skop)
+            c.setClipping(False)
+        c.setBrush(Qt.NoBrush)
+        c.setPen(QPen(QColor(tema.SIFIR), 1))
+        c.drawEllipse(o, r, r)
+        c.drawEllipse(o, r / 2, r / 2)
+        ten = math.radians(123)
+        c.drawLine(o, o + QPointF(math.cos(ten), -math.sin(ten)) * r)
+        c.setPen(Qt.NoPen)
+        for renk, cr, cb in self.ANA_RENK:
+            c.setBrush(QColor(*renk))
+            c.drawEllipse(o + QPointF(cb - 128, 128 - cr) * b, 3, 3)
 
 
 class Egri(QWidget):

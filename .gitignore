@@ -4,5 +4,6 @@ dist/
 graphify-out/
 tayf/model/*.onnx
 !tayf/model/buyut.onnx
+!tayf/model/kisi.onnx
 # kişisel tasarım notları
 docs/*-tasarim.md

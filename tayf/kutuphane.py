@@ -91,12 +91,17 @@ class Kutuphane(QDialog):
         self.yildiz.addItems(["Bütün yıldızlar"] + [f"{'★' * n} ve üstü" for n in range(1, 6)])
         self.isaret = QComboBox()
         self.isaret.addItems([i[0] for i in ISARETLER])
-        self.klasor, self.makine, self.koleksiyon, self.sira = (QComboBox() for _ in range(4))
-        for k, ad in ((self.klasor, "Klasör"), (self.makine, "Makine"), (self.koleksiyon, "Koleksiyon"), (self.sira, "Sıralama"), (self.yildiz, "Yıldız"), (self.isaret, "Bayrak ve renk")):
+        self.klasor, self.makine, self.lens, self.koleksiyon, self.sira = (QComboBox() for _ in range(5))
+        for k, ad in ((self.klasor, "Klasör"), (self.makine, "Makine"), (self.lens, "Lens"), (self.koleksiyon, "Koleksiyon"), (self.sira, "Sıralama"), (self.yildiz, "Yıldız"), (self.isaret, "Bayrak ve renk")):
             k.setAccessibleName(ad)
-        self.klasor.setMinimumWidth(160)
+        self.klasor.setMinimumWidth(140)
         self.makine.setMinimumWidth(140)
         self.makine.addItem("Bütün makineler", None)
+        self.lens.addItem("Bütün lensler", None)
+        self.lens.setFixedWidth(130)  # lens adları uzun; tamamı ipucunda ve açılan listede
+        self.lens.view().setTextElideMode(Qt.ElideNone)
+        self.lens.currentTextChanged.connect(self.lens.setToolTip)
+        self.lens.hide()  # seçilecek lens bulununca görünür
         self.koleksiyon.setMinimumWidth(170)
         self.sira.addItems([s[0] for s in arsiv.SIRALAR])
         self.grupla = QCheckBox("Grupla")
@@ -104,13 +109,13 @@ class Kutuphane(QDialog):
         ekle, self.kaldir, self.etiket_d = QPushButton("Klasör ekle..."), QPushButton("Klasörü çıkar"), QPushButton("Etiketle...")
         self.kaldir.setToolTip("Yalnız kütüphaneden çıkarır; dosyalar yerinde kalır")
         sakla, self.kol_sil = QPushButton("Aramayı sakla..."), QPushButton("Koleksiyonu sil")
-        sakla.setToolTip("Şu anki aramayı, yıldızı, bayrağı, klasörü ve makineyi bir adla saklar; listeden seçince uyan fotoğraflar gelir")
+        sakla.setToolTip("Şu anki aramayı, yıldızı, bayrağı, klasörü, makineyi ve lensi bir adla saklar; listeden seçince uyan fotoğraflar gelir")
         self.kol_sil.setToolTip("Yalnız saklanan aramayı siler; fotoğraflar yerinde kalır")
         self.benzer_d, self.ad_d, self.ad_geri = QPushButton("Benzerleri bul"), QPushButton("Yeniden adlandır..."), QPushButton("Adlandırmayı geri al")
         self.benzer_d.setToolTip("Ekrandaki fotoğraflar arasında aynı ve benzer olanları yan yana getirir; hiçbirini silmez")
         self.ad_geri.hide()
         ust, alt = QHBoxLayout(), QHBoxLayout()
-        for o, pay in ((self.ara, 1), (self.yildiz, 0), (self.isaret, 0), (self.klasor, 0), (self.makine, 0), (ekle, 0), (self.kaldir, 0)):
+        for o, pay in ((self.ara, 1), (self.yildiz, 0), (self.isaret, 0), (self.klasor, 0), (self.makine, 0), (self.lens, 0), (ekle, 0), (self.kaldir, 0)):
             ust.addWidget(o, pay)
         for o in (self.koleksiyon, sakla, self.kol_sil, self.sira, self.grupla, None, self.benzer_d, self.etiket_d, self.ad_d, self.ad_geri):
             alt.addWidget(o) if o is not None else alt.addStretch(1)  # boş QComboBox yanlış sayılır
@@ -138,7 +143,7 @@ class Kutuphane(QDialog):
         self.liste.verticalScrollBar().valueChanged.connect(lambda _: self.bekle.start())
         self.ilerledi.connect(self.bilgi.setText)
         self.ara.textChanged.connect(lambda _: self._suz())
-        for k in (self.yildiz, self.isaret, self.klasor, self.makine):
+        for k in (self.yildiz, self.isaret, self.klasor, self.makine, self.lens):
             k.currentIndexChanged.connect(lambda _: self._suz())
         self.sira.currentIndexChanged.connect(lambda _: self._diz())
         self.grupla.toggled.connect(lambda _: self._diz())
@@ -224,7 +229,7 @@ class Kutuphane(QDialog):
             eski, self.kunyeler = self.kunyeler, sonuc
             isaret = ("bayrak", "renk_etiketi")  # işareti değişen küçük resim yeniden çizilir
             self.resimler = {y: r for y, r in self.resimler.items() if y in sonuc and y in eski and all(sonuc[y][a] == eski[y][a] for a in isaret)}
-            self._makine_doldur()
+            self._cekim_doldur()
             self._diz()
             if any(k["bilgi"] is None for k in sonuc.values()):  # çekim bilgisi yavaş okunur; fotoğraflar beklemeden görünsün
                 yollar = list(sonuc)
@@ -233,20 +238,24 @@ class Kutuphane(QDialog):
             return
         for y, k in sonuc.items():
             self.kunyeler[y].update(k)
-        self._makine_doldur()
+        self._cekim_doldur()
         self._diz() if self.sira.currentIndex() == 1 else self._suz()
         self._panel_goster()
 
-    def _makine_doldur(self, ek=None):
-        """ek: listede olmasa da seçilecek makine (koleksiyondan)."""
-        secili = ek or self.makine.currentData()
-        self.makine.blockSignals(True)
-        self.makine.clear()
-        self.makine.addItem("Bütün makineler", None)
-        for m in sorted({k["makine"] for k in self.kunyeler.values() if k["makine"]} | ({secili} if secili else set())):
-            self.makine.addItem(m, m)
-        self.makine.setCurrentIndex(max(0, self.makine.findData(secili)))
-        self.makine.blockSignals(False)
+    def _cekim_doldur(self, **ek):
+        """Makine ve lens listeleri. ek: listede olmasa da seçilecek makine ya da lens (koleksiyondan)."""
+        for ad, kutu in (("makine", self.makine), ("lens", self.lens)):
+            secili, hepsi = ek.get(ad) or kutu.currentData(), kutu.itemText(0)
+            kutu.blockSignals(True)
+            kutu.clear()
+            kutu.addItem(hepsi, None)
+            for m in sorted({k[ad] for k in self.kunyeler.values() if k[ad]} | ({secili} if secili else set())):
+                kutu.addItem(m, m)
+            kutu.setCurrentIndex(max(0, kutu.findData(secili)))
+            kutu.blockSignals(False)
+        self.lens.setToolTip(self.lens.currentText())
+        self.lens.view().setMinimumWidth(self.lens.view().sizeHintForColumn(0) + 24)
+        self.lens.setVisible(self.lens.count() > 2 or self.lens.currentIndex() > 0)
 
     # ---------- liste ----------
 
@@ -290,14 +299,14 @@ class Kutuphane(QDialog):
 
     def _suz(self):
         sozler, en_az, klasor, makine = duz(self.ara.text()).split(), self.yildiz.currentIndex(), self.klasor.currentData(), self.makine.currentData()
-        klasor, n = klasor and Path(klasor), 0
+        klasor, lens, n = klasor and Path(klasor), self.lens.currentData(), 0
         _, isaret, degerler = ISARETLER[self.isaret.currentIndex()]
         self.liste.blockSignals(True)
         for y, o in self.ogeler.items():
             k = self.kunyeler[y]
             metin = duz(" ".join([y.name, y.parent.name, *k["etiket"], k["baslik"], k["not"]]))
             uygun = (k["yildiz"] >= en_az and all(s in metin for s in sozler) and (klasor is None or klasor in y.parents)
-                     and (makine is None or k["makine"] == makine) and (isaret is None or k[isaret] in degerler))
+                     and (makine is None or k["makine"] == makine) and (lens is None or k["lens"] == lens) and (isaret is None or k[isaret] in degerler))
             o.setHidden(not uygun)
             if not uygun:
                 o.setSelected(False)  # görünmeyen fotoğraf etiketlenmesin
@@ -426,17 +435,18 @@ class Kutuphane(QDialog):
             self.koleksiyon_sakla(ad)
 
     def koleksiyon_sakla(self, ad):
-        yeni = {"ad": ad, "ara": self.ara.text(), "yildiz": self.yildiz.currentIndex(), "isaret": self.isaret.currentIndex(), "klasor": self.klasor.currentData(), "makine": self.makine.currentData()}
+        yeni = {"ad": ad, "ara": self.ara.text(), "yildiz": self.yildiz.currentIndex(), "isaret": self.isaret.currentIndex(), "klasor": self.klasor.currentData(), "makine": self.makine.currentData(), "lens": self.lens.currentData()}
         self.koleksiyonlar = [k for k in self.koleksiyonlar if k["ad"] != ad] + [yeni]
         self._kaydet()
         self._koleksiyon_doldur(ad)
 
     def _koleksiyon_ac(self, i):
         self.kol_sil.setEnabled(i > 0)
-        k = self.koleksiyonlar[i - 1] if i else {"ara": "", "yildiz": 0, "isaret": 0, "klasor": None, "makine": None}
+        k = self.koleksiyonlar[i - 1] if i else {"ara": "", "yildiz": 0, "isaret": 0, "klasor": None, "makine": None, "lens": None}
         klasor = self.klasor.findData(k["klasor"]) if k["klasor"] else 0
         self.makine.setCurrentIndex(0)
-        self._makine_doldur(k["makine"])
+        self.lens.setCurrentIndex(0)
+        self._cekim_doldur(makine=k["makine"], lens=k["lens"])
         self.ara.setText(k["ara"])
         self.yildiz.setCurrentIndex(k["yildiz"])
         self.isaret.setCurrentIndex(k["isaret"])

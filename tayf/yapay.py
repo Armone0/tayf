@@ -24,6 +24,7 @@ from PyQt5.QtGui import QColor, QFontDatabase, QGuiApplication, QPainterPath, QT
 from PyQt5.QtNetwork import QLocalSocket
 
 import arkaplan
+import bilgi
 import dosya
 import efekt
 import ikon
@@ -46,8 +47,9 @@ ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme, katman, çizim ve sa
 Önce klasor_listele ile dosyaları gör. Düzenlemeden önce foto_bak ile fotoğrafa bak; her araç sonucu resim olarak döndürür, bakıp gerekirse düzelt.
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
 pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
-Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan.
+Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan. Ekranda tek bölüm durur: öbürlerinde açık işe bakabilirsin ama yalnız ekrandakini değiştirebilirsin; kullanıcı bölümü ana menüden (Ctrl+Home) seçer.
 Her bölümün çalışma rehberi o bölüme ilk baktığında yanıta eklenir; işi ona göre yap. Rehber artık önünde değilse rehber aracıyla yeniden oku.
+Fotoğraf düzenlemeden önce rehber aracının konu alanıyla o tür fotoğrafın bilgisini de oku (portre, manzara, yemek, eski_foto gibi).
 Orijinal dosyalar değişmez; ad doluysa sonuç "ad (2)" olarak kaydedilir, gerçek yol yanıtta yazar."""
 
 
@@ -234,7 +236,7 @@ def maske_listesi(im, p):
             "no": no, "ad": ad.removeprefix(BENDEN), "kimin": "senin" if ad.startswith(BENDEN) else "kullanıcının", "kapladigi_yuzde": round(float(a.mean()) * 100, 1),
             "kutu": [round(v, 2) for v in (x.min() / w, y.min() / h, (x.max() + 1) / w, (y.max() + 1) / h)] if len(x) else None,
             "ayar": {k: v for k, v in m["ayar"].items() if v},
-            **({"gizli": True} if m["gizli"] else {}), **({"guc_yuzde": round(m["guc"] * 100)} if m["guc"] < 1 else {})}, ensure_ascii=False))
+            **({"ton_egrisi": True} if m["egri"] else {}), **({"gizli": True} if m["gizli"] else {}), **({"guc_yuzde": round(m["guc"] * 100)} if m["guc"] < 1 else {})}, ensure_ascii=False))
     return "".join(satir)
 
 
@@ -263,6 +265,7 @@ def _bolge_maskesi(m, im, p):
     return islem.resim_maskesi("", cv2.GaussianBlur(s, (0, 0), 0.7 + 40 * m.get("yumusak", 0.05)))
 
 
+KISI = {"kisi": "Bütün kişi", "yuz": "Yüz", "sac": "Saç", "ten": "Vücut teni", "kiyafet": "Kıyafet"}  # maske yeri: arkaplan.KISI_YERI adı
 GEREKEN = {"elips": ("kutu",), "gecis": ("bas", "son"), "cokgen": ("noktalar",)}
 
 
@@ -289,12 +292,12 @@ def _maskele(p, eski, im, maskeler, sil):
         if yer in GEREKEN:
             y = _bolge_maskesi(m, im, eski)
         else:
-            ne = "gokyuzu" if yer == "gokyuzu" else "konu"
+            ne = yer if yer in ("gokyuzu", *KISI) else "konu"
             if ne not in bulunan:
                 k = islem.lekesiz(islem.objektif(islem.kucult(im, islem.TUVAL), p), p["lekeler"])
-                bulunan[ne] = islem.gokyuzu_bul(k) if ne == "gokyuzu" else arkaplan.konu_maskesi(sekizlik(k))
+                bulunan[ne] = islem.gokyuzu_bul(k) if ne == "gokyuzu" else arkaplan.kisi_maskesi(sekizlik(k), KISI[ne]) if ne in KISI else arkaplan.konu_maskesi(sekizlik(k))
             if bulunan[ne] is None:
-                raise Hata(f"Bu fotoğrafta {'gökyüzü' if ne == 'gokyuzu' else 'belirgin bir konu'} bulunamadı. Yerini kendin ver: elips, gecis ya da cokgen.")
+                raise Hata(f"Bu fotoğrafta {'gökyüzü' if ne == 'gokyuzu' else KISI[ne].lower() if ne in KISI else 'belirgin bir konu'} bulunamadı. Yerini kendin ver: elips, gecis ya da cokgen.")
             y = islem.resim_maskesi("", bulunan[ne])
         y["ayar"].update(m["ayar"])
         y.update(ad=BENDEN + ad, ters=(yer == "arka_plan") != m.get("ters", False))
@@ -827,7 +830,11 @@ def arac_bolumu(ad):
     return "sayfa" if ad.startswith("belge_") else "fotograf" if ad.startswith("foto_") else None
 
 
-def rehber_oku(bolum):
+def rehber_oku(bolum, konu=None):
+    if konu:
+        if bolum != "fotograf":
+            raise Hata("konu yalnız fotograf bölümünde var.")
+        return yanit(rehber.rehber(bolum, konu))
     VERILEN.add(bolum)
     return yanit(rehber.rehber(bolum))
 
@@ -862,7 +869,7 @@ SAYFA = sayi(1, belgeler.EN_COK, "Sayfa numarası", "integer")
 RENK, YER = metin("#rrggbb"), sayi(-30000, 30000, "piksel, sol üst köşe")
 UZUN = sayi(1, 30000, "piksel")
 OGE = sayi(0, 100000, "Listedeki öğe numarası", "integer")
-AYAR = [k for k in islem.KAYDIRICILAR if k not in islem.LUT]
+AYAR = [k for k in islem.KAYDIRICILAR if k not in islem.LUT + islem.KALIBRASYON]
 RENK_ADLARI = ", ".join(f"{i} {ad}" for i, (ad, _) in enumerate(islem.RENKLER))
 
 YAZI_ALAN = dict(metin=metin(), boy=sayi(1, 5000, "Harf boyu, piksel", "integer"), renk=RENK, kalin=dogru("Kalın"), italik=dogru("İtalik"),
@@ -909,8 +916,8 @@ KIRP = nesne(sifirla=dogru("Önce var olan kırpmayı ve döndürmeyi kaldır"),
 NOKTA = {"type": "array", "items": sayi(0, 1), "minItems": 2, "maxItems": 2, "description": "[x, y] oranı"}
 MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgeye ayar. Konumlar fotoğrafın son gördüğün karesine göre 0 ile 1 arası oran; önce izgara ile bak.",
             "items": nesne(("ayar",), ad=metin("Maskenin adı, boşsa yer. Var olan adla yeni yer verirsen o maske yenilenir; yer vermezsen yalnız ayarı değişir", maxLength=30),
-                           yer=metin("konu, arka_plan ve gokyuzu kendisi bulunur. elips: kutu içindeki yuvarlak, ışık ve yüz için. gecis: bas noktasında tam, son noktasında biten, "
-                                     "zemin ve ufuk için. cokgen: noktaların içi, bayrak ve bina için", enum=["konu", "arka_plan", "gokyuzu", *GEREKEN]),
+                           yer=metin("konu, arka_plan, gokyuzu ve kişinin yerleri (kisi: bütünü, yuz, sac, ten: yüz dışı, kiyafet) kendisi bulunur. elips: kutu içindeki yuvarlak, ışık ve yüz için. gecis: bas noktasında tam, son noktasında biten, "
+                                     "zemin ve ufuk için. cokgen: noktaların içi, bayrak ve bina için", enum=["konu", "arka_plan", "gokyuzu", *KISI, *GEREKEN]),
                            kutu=KUTU4, bas=NOKTA, son=NOKTA, noktalar={"type": "array", "items": NOKTA, "minItems": 3, "maxItems": 60},
                            yumusak=sayi(0, 1, "Kenar yumuşaklığı; elips ve cokgen için"), ters=dogru("Bölgenin dışına uygula"), ayar=ayarlar(islem.MASKE_AYAR))}
 HAZIR = metin("Hazır görünüm: ayarları sıfırlayıp bununla başlar, ayar içindekiler üstüne gelir", enum=list(islem.HAZIR))
@@ -920,7 +927,9 @@ BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa"])
 
 # ad: (işlev, yalnız okur mu, açıklama, girdi)
 ARACLAR = {
-    "rehber": (rehber_oku, True, "Bölümün çalışma rehberi: hangi sırayla bakılır, iyi başlangıç değerleri, bitirmeden önce neler denetlenir. Bölüme ilk bakışta kendiliğinden gelir; yalnız artık önünde değilse çağır.", nesne(("bolum",), bolum=BOLUM)),
+    "rehber": (rehber_oku, True, "Bölümün çalışma rehberi: hangi sırayla bakılır, iyi başlangıç değerleri, bitirmeden önce neler denetlenir. Bölüme ilk bakışta kendiliğinden gelir; yalnız artık önünde değilse çağır. "
+               "konu verirsen o tür fotoğrafın nasıl düzenleneceğini kaynaklarıyla anlatır: fotoğrafı düzenlemeden önce uyan konuyu oku.",
+               nesne(("bolum",), bolum=BOLUM, konu=metin(f"Yalnız fotograf bölümünde. {bilgi.LISTE}", enum=list(bilgi.KONULAR)))),
     "klasor_listele": (klasor_listele, True, "İzinli klasörlerdeki fotoğrafları, belgeleri (.tsf) ve alt klasörleri listeler.", nesne(klasor=metin("Boşsa izinli klasörler"))),
     "foto_bak": (foto_bak, True, "Fotoğrafı gösterir. bolge ile bir yerine yakınlaş, izgara ile konum oranlarını üstüne yazdır.",
                  nesne(("yol",), yol=FOTO, bolge=KUTU4, izgara=dogru("Oranlı ızgara çiz"))),

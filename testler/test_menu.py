@@ -1,0 +1,232 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Ana menü: modül seçme, tek pencere, açık işlerin kartları, dosyayla açılış, kapanış. Çalıştır: python testler/test_menu.py [görüntü klasörü]"""
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PyQt5.QtCore import QPointF, Qt
+from PyQt5.QtGui import QColor
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QMessageBox
+
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import katman as K
+import uygulama
+from menu import DALLAR, MODULLER
+from test_uygulama import bekle
+
+CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+
+def cek(w, ad):
+    if CIKTI:
+        QTest.qWait(300)
+        w.grab().save(str(CIKTI / f"{ad}.png"))
+
+
+def gorunen(w):
+    return [ad for ad, p in (("menu", w.menu), ("ayzit", w), ("ulgen", w.studyo), ("tulpar", w.cizim), ("ulukayin", w.sayfa)) if p and p.isVisible()]
+
+
+def kare():
+    return K.sekil_katmani("Kare", "dikdortgen", QPointF(300, 300), QPointF(900, 800), 6, True, QColor("#e8a33d"))
+
+
+def main(d):
+    uygulama.VERI = d / "veri"
+    uyg = uygulama.uygulama()
+    yol = d / "deneme.png"
+    im = np.full((400, 600, 3), (70, 110, 160), np.uint8)
+    im[120:300, 200:420] = (60, 180, 230)
+    cv2.imwrite(str(yol), im)
+    w = uygulama.Pencere()
+    w.menu_goster()
+    m = w.menu
+    assert gorunen(w) == ["menu"] and w.studyo is w.cizim is w.sayfa is None, "seçilmeyen modül açılmaz"
+    assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
+    for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
+        m.resize(en, boy)
+        for isler in ([None] * 4, [{"ad": "uzun bir dosya adı " * 5, "durum": "Kaydedilmedi", "uyari": True}] * 4):
+            m.isler(isler)
+            QTest.qWait(30)
+            r = [d[0] for d in m.yerler]
+            assert all(m.kartlar[k].geometry() == y for (_, dal), yerler in zip(DALLAR, m.yerler) for k, y in zip(dal, yerler) if isinstance(k, int))
+            assert min(k.height() for k in m.kartlar) >= 80 and r[0].bottom() + 2 * (r[0].height() + 16) < m.alt.y(), (en, boy)  # üç satır sığar
+            assert all(m.rect().contains(x) and not x.intersects(m.alt.geometry()) for x in r), (en, boy)
+            assert all(a.right() < b.left() for a, b in zip(r, r[1:])) and m.ust > 50, (en, boy)
+            cek(m, f"menu_{en}_{'dolu' if isler[0] else 'bos'}")
+    m.isler([None] * 4)
+    # dallar: Ayzıt, Ülgen'in altında ve onun renginde; her modül bir kez
+    assert sorted(k for _, dal in DALLAR for k in dal if isinstance(k, int)) == [0, 1, 2, 3]
+    a, u = m.kartlar[0], m.kartlar[1]
+    assert a.x() == u.x() and a.y() > u.geometry().bottom() and a.renk == u.renk and u.ust and not a.ust
+    QTest.mouseClick(m, Qt.LeftButton, pos=m.yerler[3][0].center())
+    assert gorunen(w) == ["menu"], "yapılmamış modül tıklanmaz"
+    # klavye: Sekme soldan sağa gezer, Enter seçer
+    u.setFocus()
+    QTest.keyClick(u, Qt.Key_Tab)
+    assert a.hasFocus() or not m.isActiveWindow()
+    m.kartlar[3].setFocus()
+    QTest.keyClick(m.kartlar[3], Qt.Key_Return)
+    s = w.sayfa
+    assert gorunen(w) == ["ulukayin"] and s.s.w and w.studyo is w.cizim is None
+    assert not s.bildirim.isHidden() and s.bildirim.goster.text() == "Eğitimi başlat", "ilk girişte eğitim önerilir"
+    s.bildirim.goster.click()
+    assert s.acik_egitim and s.bildirim.isHidden()
+    s.acik_egitim.kapat()
+    s.katman_ekle(kare())
+    s.menu_d.click()
+    assert gorunen(w) == ["menu"] and m.kartlar[3].is_["durum"] == "Kaydedilmedi" and "Kaydedilmedi" in m.kartlar[3].toolTip() and not any(k.hasFocus() for k in m.kartlar)
+    m.kartlar[3].click()
+    assert gorunen(w) == ["ulukayin"] and s.bildirim.isHidden(), "eğitim bir kez önerilir"
+    # boş Ülgen, Ayzıt'ta fotoğraf açıkken de boş gelir
+    m.birakildi.emit(yol)
+    bekle(lambda: w.foto and w.tuval.resim)
+    assert gorunen(w) == ["ayzit"] and w.windowTitle() == "deneme.png - Ayzıt"
+    w.bolume_git(-1)
+    assert m.kartlar[0].is_["ad"] == "deneme.png" and not m.kartlar[0].is_["uyari"]
+    cek(m, "menu_isler")
+    m.kartlar[1].click()
+    QTest.qWait(200)
+    assert gorunen(w) == ["ulgen"] and not w.studyo.s.w
+    # projeler kendi modülünde açılır; kapatılan belge kartından silinir
+    K.proje_yaz(d / "is.fdk", 200, 100, [K.Katman("a", 100, 50, K.qimage(im))])
+    s._yazici(0, 0, None)(str(d / "belge.tsf"))
+    w.menu_goster()
+    w.dosya_ac(d / "is.fdk")
+    assert gorunen(w) == ["ulgen"] and w.studyo.s.w == 200 and w.studyo.proje
+    w.studyo.belgeyi_kapat()
+    assert gorunen(w) == ["menu"] and m.kartlar[1].is_ is None
+    s.kayitli = s.sira
+    w.dosya_ac(d / "belge.tsf")
+    assert gorunen(w) == ["ulukayin"] and s.ad == "belge.tsf" and len(s.s.katmanlar) == 1
+    # her modülden kapanır; kaydedilmemiş iş ekrana gelip sorulur, Vazgeç Tayf'ı açık tutar
+    s.katman_ekle(kare())
+    w.bolume_git(2)
+    sorulan, eski = [], QMessageBox.exec_
+    try:
+        def yanit(ad):
+            QMessageBox.exec_ = lambda k: (sorulan.append((k.windowTitle(), gorunen(w))), next(b for b in k.buttons() if b.text() == ad).click())
+        yanit("Vazgeç")
+        assert not w.cizim.close() and gorunen(w) == ["ulukayin"] and s.s.w
+        assert sorulan == [("Ulukayın", ["ulukayin"])]
+        w.menu_goster()
+        yanit("Kaydetme")
+        assert m.close() and gorunen(w) == [] and w.kapandi and not s.s.w
+    finally:
+        QMessageBox.exec_ = eski
+    print("tamam menü")
+    gonder(d, yol, im)
+    print("tamam gönder")
+    projeler(d)
+    print("tamam projeler")
+    del uyg
+
+
+def projeler(d):
+    """.fdk kaydedildiği modülde açılır; modülü yazmayan eski dosya Ülgen'de, Tulpar'dan istenirse Tulpar'da."""
+    w = uygulama.Pencere()
+    w._cizim_goster()
+    c = w.cizim
+    c.katman_ekle(kare())
+    c._yazici(c.s.w, c.s.h, c.s.katmanlar)(str(d / "logo.fdk"))
+    c.kayitli = c.sira
+    w.menu_goster()
+    w.dosya_ac(d / "logo.fdk")
+    assert gorunen(w) == ["tulpar"] and c.ad == "logo.fdk" and c.proje and c.s.katman().vektor and w.studyo is None
+    with zipfile.ZipFile(d / "logo.fdk") as z, zipfile.ZipFile(d / "eski.fdk", "w") as y:
+        for ad in z.namelist():
+            v = z.read(ad)
+            y.writestr(ad, v.replace(b'"modul": 2, ', b"") if ad == "katmanlar.json" else v)
+    w.dosya_ac(d / "eski.fdk")
+    st = w.studyo
+    assert gorunen(w) == ["ulgen"] and st.ad == "eski.fdk" and len(st.s.katmanlar) == 2
+    st._yazici(st.s.w, st.s.h, st.s.katmanlar)(str(d / "ulgen.fdk"))
+    assert K.proje_modulu(d / "ulgen.fdk") == 1 and K.proje_modulu(d / "eski.fdk") == 1 and K.proje_modulu(d / "deneme.png") == 1
+    c.proje_yukle(str(d / "eski.fdk"))
+    assert c.ad == "eski.fdk"
+    w.close()
+
+
+def eylem(p, bas):
+    return next(e for e in p.gonder_menu.actions() if e.text().startswith(bas))
+
+
+def gonder(d, yol, im):
+    """Her modülün Gönder menüsü: iş öbür modüle gider, gönderilen yerde değişmez."""
+    ilk = yol.read_bytes()
+    w = uygulama.Pencere()
+    w.show()
+    assert not w.gonder_d.isEnabled()
+    w.konum_ac(yol)
+    bekle(lambda: w.foto and w.tuval.resim)
+    assert w.menu_d.text() == "Ana menü" and w.menu_d.toolButtonStyle() == w.ust_cubuk.toolButtonStyle(), "dar değilse yazısı görünür"
+    assert w.gonder_d.isVisible() and w.gonder_d.isEnabled() and w.gonder_d.defaultAction().menu() is w.gonder_menu
+    w.gonder_menu.aboutToShow.emit()
+    assert not w.e_katmana.isEnabled(), "Ülgen boşken katman olarak eklenmez"
+    # Ayzıt: Tulpar'a, Ülgen'e, Ülgen'deki işe
+    eylem(w, "Tulpar").trigger()
+    bekle(lambda: w.cizim and len(w.cizim.s.katmanlar) == 2)
+    c = w.cizim
+    assert gorunen(w) == ["tulpar"] and c.s.katman().ad == "deneme" and c.s.katman().bagli is None and not c.bildirim.isHidden()
+    w.bolume_git(0)
+    w.e_studyo.trigger()
+    bekle(lambda: w.studyo and w.studyo.s.w)
+    st = w.studyo
+    w.bolume_git(0)
+    w.gonder_menu.aboutToShow.emit()
+    assert w.e_katmana.isEnabled()
+    w.e_katmana.trigger()
+    bekle(lambda: len(st.s.katmanlar) == 2)
+    assert gorunen(w) == ["ulgen"] and st.s.katman().bagli["yol"] == str(yol) and st.s.katman().olcek == 0.8
+    # Ülgen: Ayzıt'a yeni dosya, Ulukayın'a ve Tulpar'a tek resim
+    st.s.katmanlar[0].gorunur = False  # saydam yerler beyaz olur
+    st.s.katman().degisti()
+    st.adim()
+    n = len(st.gecmis)
+    cek(st, "gonder_ulgen")
+    for _ in range(2):  # ikincisi öncekinin üstüne yazmaz
+        w.bolume_git(1)
+        eylem(st, "Ayzıt").trigger()
+    bekle(lambda: w.yol and w.yol.name == "deneme_ulgen (2).png" and w.foto)
+    yeni = cv2.imread(str(d / "deneme_ulgen.png"), cv2.IMREAD_UNCHANGED)
+    assert gorunen(w) == ["ayzit"] and yeni.shape[:2] == im.shape[:2] and (yeni[5, 5, :3] == 255).all() and yol.read_bytes() == ilk
+    w.bolume_git(1)
+    eylem(st, "Ulukayın").trigger()
+    s = w.sayfa
+    assert gorunen(w) == ["ulukayin"] and len(s.s.katmanlar) == 1 and s.s.katman().im.width() == 600
+    w.bolume_git(1)
+    eylem(st, "Tulpar").trigger()
+    assert gorunen(w) == ["tulpar"] and len(c.s.katmanlar) == 3 and len(st.gecmis) == n and len(st.s.katmanlar) == 2
+    # Tulpar: şekil ve yazılar Ulukayın'a, düzenlenebilir kalarak
+    c.katman_ekle(kare())
+    c.yazi_ekle({"metin": "Tayf", "font": "Poppins", "boy": 80, "renk": "#000000", "kalin": False, "italik": False}, QPointF(900, 500))
+    eylem(c, "Şekil ve yazılar Ulukayın").trigger()
+    L = s.s.katmanlar[1:]
+    assert gorunen(w) == ["ulukayin"] and [bool(k.vektor) for k in L] == [True, False] and L[1].yazi["metin"] == "Tayf" and L[0].grup == L[1].grup > 0
+    assert len(s.s.secililer()) == 2 and all(0 < k.x < s.s.w and 0 < k.y < s.s.h for k in L)
+    # Ulukayın: sayfa Ülgen'deki işe katman, sonra yeni tuval; ana sayfa gitmez
+    cek(s, "gonder_ulukayin")
+    s.sayfaya_git(-1)
+    eylem(s, "Ülgen'deki").trigger()
+    assert gorunen(w) == ["ulukayin"] and len(st.s.katmanlar) == 2
+    s.sayfaya_git(0)
+    s.gonder_menu.aboutToShow.emit()
+    eylem(s, "Ülgen'deki").trigger()
+    assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 3 and st.s.katman().im.width() == s.s.w
+    st.kayitli = st.sira
+    w.bolume_git(3)
+    eylem(s, "Ülgen'e").trigger()
+    assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 1 and st.s.w == s.s.w and st.kaynak is None
+    for p in (st, c, s):
+        p.kayitli = p.sira
+    w.close()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
+        main(Path(gecici).resolve())

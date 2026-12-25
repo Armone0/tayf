@@ -56,4 +56,5 @@ jobs:
       - run: python testler/test_yapay.py
       - run: python testler/test_canli.py
       - run: python testler/test_onizle.py
+      - run: python testler/test_menu.py
       - run: python -u -X faulthandler testler/test_katman.py  # Qt ve onnxruntime çökerse yeri görünsün

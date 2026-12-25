@@ -30,6 +30,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "kirp": "M5 2v13h13 M2 5h13v13",
     "maske": "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15z M10 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z",
     "konu": "M10 3a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z M3.5 17c.4-3.600 3-5.200 6.500-5.200s6.100 1.600 6.500 5.200",
+    "kisi": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M7.500 8v1 M12.500 8v1 M6.800 12c1.700 2.300 4.700 2.300 6.400 0",
     "gokyuzu": "M6 15.500a3.500 3.500 0 0 1-.3-7A4.800 4.800 0 0 1 15 9.300a3.200 3.200 0 0 1-.5 6.200z",
     "tikla": "M8 8l8.500 3.200-3.700 1.600-1.600 3.700z M8 2.500v2 M2.500 8h2 M4.100 4.100l1.400 1.400 M11.900 4.100l-1.400 1.400 M4.100 11.900l1.400-1.400",
     "dogrusal": "M3 3h14v14H3z M3 7h14 M3 10h14 M3 12h14",
@@ -38,6 +39,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "otomatik": "M3 17L11.5 8.500 M14 2.500v4 M12 4.500h4 M17 8.500v3 M15.500 10h3",
     "ters": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 2.500v15 M12.500 5v10 M15 7v6",
     "birlestir": "M7.500 4a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M12.500 6a5 5 0 1 0 0 10a5 5 0 1 0 0-10z",
+    "cikar": "M9 12.500H3V3h9.500v6 M9 9h8v8H9z M11 13h4",
+    "kesistir": "M3 3h9.500v9.500H3z M7.500 7.500H17V17H7.500z M9 11l2-2 M9.500 12l2.500-2.500",
     "diger": "M4 9.200a.8.8 0 1 0 0 1.600a.8.8 0 1 0 0-1.600z M10 9.200a.8.8 0 1 0 0 1.600a.8.8 0 1 0 0-1.600z M16 9.200a.8.8 0 1 0 0 1.600a.8.8 0 1 0 0-1.600z",
     "sola": "M4 8a6.5 6.5 0 1 1-.3 4 M3.5 3.5V8H8",
     "saga": "M16 8a6.5 6.5 0 1 0 .3 4 M16.5 3.5V8H12",
@@ -59,6 +62,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "goz": "M2 10c2-3.5 4.8-5.5 8-5.5s6 2 8 5.5c-2 3.5-4.8 5.5-8 5.5S4 13.5 2 10z M10 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z",
     "gozkapali": "M2 10c2-3.5 4.8-5.5 8-5.5s6 2 8 5.5c-2 3.5-4.8 5.5-8 5.5S4 13.5 2 10z M3 17L17 3",
     "yeni": "M10 4v12 M4 10h12",
+    "gonder": "M3 10h13 M11 5l5 5-5 5",
     "kopyala": "M7 7h10v10H7z M13 7V3H3v10h4",
     "yukari": "M10 16V4 M5 9l5-5 5 5",
     "asagi": "M10 4v12 M5 11l5 5 5-5",
@@ -83,6 +87,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "hiza_alt": "M3 17h14 M6 3v11h3V3z M12 8v6h3V8z",
     "dagit_x": "M3 3v14 M17 3v14 M8 6h4v8H8z",
     "dagit_y": "M3 3h14 M3 17h14 M6 8h8v4H6z",
+    "menu": "M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z",
     "tik": "M4 10.5l4 4 8-9",
 }
 
@@ -161,13 +166,13 @@ def stil(klasor):
     return f"""
 * {{ font-family: 'Segoe UI'; font-size: 12px; }}
 QMainWindow, QDialog, QWidget {{ background: {PANEL}; color: {YAZI}; }}
-QLabel, QCheckBox, QWidget#bosluk {{ background: transparent; }}
+QLabel, QCheckBox, QRadioButton, QWidget#bosluk {{ background: transparent; }}
 QToolTip {{ background: {CUBUK}; color: {YAZI}; border: 1px solid {KENAR}; padding: 4px; }}
 QMenuBar {{ background: {CUBUK}; }} QMenuBar::item {{ padding: 5px 10px; background: transparent; }}
 QMenuBar::item:selected, QMenu::item:selected {{ background: {SECILI}; }}
 QMenu {{ background: {CUBUK}; border: 1px solid {KENAR}; padding: 4px; }}
 QMenu::item {{ padding: 5px 28px 5px 24px; border-radius: 3px; }}
-QMenu::item:disabled, QLabel:disabled, QCheckBox:disabled {{ color: {KAPALI}; }}
+QMenu::item:disabled, QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {KAPALI}; }}
 QMenu::separator {{ height: 1px; background: {CIZGI}; margin: 4px; }}
 QMenu::icon {{ padding-left: 6px; }}
 QToolBar {{ background: {CUBUK}; border: none; border-bottom: 1px solid {GIRDI}; spacing: 2px; padding: 5px 6px; }}
@@ -179,8 +184,6 @@ QToolButton:hover {{ background: {UZERI}; }}
 QToolButton:checked {{ background: {SECILI}; border-color: {KENAR}; }}
 QToolButton:focus {{ border-color: {VURGU}; }} QToolButton:disabled {{ color: {KAPALI}; }}
 QToolBar#ray QToolButton {{ padding: 7px; }}
-QFrame#bolumler {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 5px; }}
-QToolButton#bolum:checked {{ background: {SECILI}; border-color: {VURGU}; color: {YAZI}; font-weight: 600; }}
 QToolBar#ray QToolButton:checked {{ border: 1px solid transparent; border-left: 2px solid {VURGU}; }}
 QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4px; padding: 5px 10px; }}
 QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik.png"); width: 12px; height: 12px;
@@ -190,6 +193,7 @@ QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: 
 QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
 QPushButton:focus {{ border-color: {VURGU}; }}
 QPushButton:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }}
 QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
 QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}
@@ -219,7 +223,9 @@ QCheckBox::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 
 QCheckBox::indicator:checked {{ background: {VURGU}; border-color: {VURGU}; image: url("{k}/tik.png"); }}
 QListWidget::indicator {{ width: 16px; height: 16px; image: url("{k}/gozkapali.png"); }}
 QListWidget::indicator:checked {{ image: url("{k}/goz.png"); }}
-QCheckBox::indicator:focus {{ border-color: {VURGU}; }}
+QCheckBox::indicator:focus, QRadioButton::indicator:focus {{ border-color: {VURGU}; }}
+QRadioButton::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 1px solid {SIFIR}; border-radius: 7px; }}
+QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {VURGU}; }}
 QListWidget {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; outline: 0; }}
 QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 3px; }}
 QListWidget::item:hover {{ background: {CUBUK}; }}

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPixmap
+from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter, QPixmap
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
     QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
@@ -32,11 +32,12 @@ from karsilastir import Karsilastirma
 from cizim import Cizim
 from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
-from katman import Studyo, qimage
+from katman import Studyo, proje_modulu, qimage, resim_oku
 from onizle import Onizleme
 from kutuphane import Kutuphane
+from menu import MODULLER, AnaMenu
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
-from pencereler import DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
+from pencereler import BuyutPenceresi, DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 
 VERI = Path.home() / ".foto_duzenleyici"
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
@@ -44,7 +45,8 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-YENILIK = "2.4"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
+PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3}  # proje dosyası -> modülünü bulan işlev
+YENILIK = "2.5"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
 PARCA_LISTE = {"ekle": "Eklenen", "cikar": "Çıkarılan", "kesis": "Ortak yer"}
@@ -56,6 +58,10 @@ for _i, (_, _ton) in enumerate(islem.RENKLER):  # çubuk, sürükleyince rengin 
     CUBUK_RENK[f"hsl_t{_i}"] = [QColor.fromHsv((_ton + f) % 360, 210, 235).name() for f in (-30, -15, 0, 15, 30)]
     CUBUK_RENK[f"hsl_d{_i}"] = [QColor.fromHsv(_ton, d, 215).name() for d in (0, 120, 255)]
     CUBUK_RENK[f"hsl_p{_i}"] = [QColor.fromHsl(_ton, 190, p).name() for p in (25, 120, 220)]
+CUBUK_RENK["kal_golge"] = CUBUK_RENK["ton"]
+for _i in range(3):
+    for _a, _b in (("t", ((-30, 255), (0, 255), (30, 255))), ("d", ((0, 0), (0, 120), (0, 255)))):
+        CUBUK_RENK[f"kal_{_a}{_i}"] = [QColor.fromHsv((120 * _i + f) % 360, d, 225).name() for f, d in _b]
 HAZIR = islem.HAZIR
 
 
@@ -70,7 +76,7 @@ class Pencere(AnaPencere):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Tayf")
+        self.setWindowTitle("Ayzıt")
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
@@ -101,6 +107,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
+        self.menu, self.kapandi = None, False
         self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
@@ -136,10 +143,8 @@ class Pencere(AnaPencere):
         self.bilgi, self.yakinlik = QLabel("  Fotoğraf yok"), QLabel()
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().addWidget(self.bilgi)
-        self.yapay_bilgi = QLabel("● Yapay zekâ izinli")
-        self.yapay_bilgi.setStyleSheet(f"color: {tema.VURGU}")
-        self.yapay_bilgi.hide()
-        self.statusBar().addPermanentWidget(self.yapay_bilgi)
+        self.yapay_bilgiler = []
+        self.yapay_bilgi = self._yapay_etiketi(self)
         self.statusBar().addPermanentWidget(self.yakinlik)
         self._arac("el")
         self._ekrani_yenile()
@@ -161,11 +166,14 @@ class Pencere(AnaPencere):
         self.son_menu = m.addMenu("Son klasörler")
         self._son_menu_doldur()
         m.addSeparator()
-        self.e_studyo = E(m, "Fotoğrafı Ülgen'e gönder (katmanlar)", self.studyoya_gonder, "Ctrl+L")
-        E(m, "Fotoğrafı Ulukayın'a gönder (sayfalar)", self.sayfaya_gonder, "Ctrl+Shift+L")
-        E(m, "Ülgen'i boş aç (katmanlar)", lambda: self._studyo_goster(), foto=False)
-        E(m, "Tulpar'ı aç (çizim)", lambda: self.bolume_git(2), foto=False)
-        E(m, "Ulukayın'ı aç (sayfalar)", lambda: self.bolume_git(3), foto=False)
+        g = self._gonder_menusu(m)
+        self.e_studyo = E(g, "Ülgen'e, yeni tuval olarak", self.studyoya_gonder, "Ctrl+L")
+        self.e_katmana = E(g, "Ülgen'deki işe katman olarak", self.studyoya_ekle)
+        e_sayfa = E(g, "Ulukayın'daki sayfaya", self.sayfaya_gonder, "Ctrl+Shift+L")
+        e_cizim = E(g, "Tulpar'daki çizime", self.cizime_gonder)
+        for e, ad in ((self.e_katmana, "yeni"), (e_sayfa, "sayfa"), (e_cizim, "kalem")):
+            e.setIcon(tema.simge(ad))
+        g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
         self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
@@ -208,16 +216,14 @@ class Pencere(AnaPencere):
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
         E(m, "Otomatik beyaz ayarı", self.otomatik_beyaz, "Ctrl+Shift+U")
+        y, g = m.addMenu("Çekim ışığı (RAW)"), QActionGroup(self)
+        self.isik_menu = y
+        self.e_isik = {k: E(y, ad, lambda _, k=k: self._isik_sec(k), None, True, grup=g)
+                       for k, ad in ((None, "Çekildiği gibi"), *((k, v[0]) for k, v in islem.CEKIM_ISIGI.items()))}
         m.addMenu(self.duzelt_menu)
-        y = self.buyut_menu = m.addMenu("Yapay zekâyla kaliteyi artır")
-        E(y, "Aynı boyda: greni temizle, netleştir", lambda: self.buyut(1))
-        E(y, "2 kat büyüterek", lambda: self.buyut(2))
-        E(y, "4 kat büyüterek", lambda: self.buyut(4))
-        y.addSeparator()
-        self.e_temizle = y.addAction("Fotoğraf çok grenli: büyütmeden önce temizle")
-        self.e_temizle.setCheckable(True)
-        self.e_temizle.setToolTip("Gece ve yüksek ISO fotoğrafında çok daha temiz sonuç verir. Küçük yazıyı ve ince dokuyu bozabilir.")
-        y.setToolTipsVisible(True)
+        self.e_buyut = E(m, "Yapay zekâyla netleştir ve büyüt...", self.buyut_sor)
+        self.e_buyut.setIconText("Netleştir ve büyüt")
+        self.e_buyut.setToolTip("Yapay zekâ greni temizler, ayrıntıyı netleştirir; istersen fotoğrafı büyütür")
         m.addSeparator()
         y = m.addMenu("Birleştir")
         self.serit.setContextMenuPolicy(Qt.ActionsContextMenu)
@@ -248,6 +254,7 @@ class Pencere(AnaPencere):
         for tur, tus in (("firca", "B"), ("dogrusal", "G"), ("dairesel", "D"), ("renk", "C"), ("parlaklik", "Shift+C")):
             E(y, MASKE_AD[tur], lambda tur=tur: self.maske_ekle(tur), tus).setIcon(tema.simge(MASKE_SIMGE[tur]))
         y.addSeparator()
+        self._kisi_ekle(y.addMenu(tema.simge("kisi"), "Kişiyi seç"))
         for ad, sim, islev in (("Gökyüzünü seç", "gokyuzu", lambda: self.maske_bul("Gökyüzü")), ("Konuyu seç", "konu", lambda: self.maske_bul("Konu")),
                                ("Nesneye tıklayarak seç", "tikla", self.nesne_sec)):
             E(y, ad, islev).setIcon(tema.simge(sim))
@@ -255,7 +262,7 @@ class Pencere(AnaPencere):
         m.addSeparator()
         self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
         m.setToolTipsVisible(True)
-        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması dört bölümde açık olan işini görür, düzenler. Tayf kapanınca izin de kapanır.")
+        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması dört modülde açık olan işini görür, ekrandakini düzenler. Tayf kapanınca izin de kapanır.")
 
         self.hazir_menu = cubuk.addMenu("&Hazır ayarlar")
         self.hazir_menu.aboutToShow.connect(self._hazir_menu_doldur)
@@ -267,6 +274,10 @@ class Pencere(AnaPencere):
         self.e_bolme = E(m, "Öncesi ve sonrası yan yana", lambda _: self._karsilastir(), "K", True)
         self.e_patlama = E(m, "Patlayan yerleri göster (kırmızı: bembeyaz, mavi: simsiyah)", lambda _: self._bastan_ciz(), "P", True)
         self.e_kirmizi = E(m, "Maske alanını kırmızı göster", lambda _: self.degisti(), "O", True)
+        self.e_vektor = E(m, "Histogram yerine vektörskop", self._vektor_sec, None, True, foto=False)
+        self.e_vektor.setToolTip("Renklerin hangi tona kaydığını ve ne kadar doygun olduğunu gösterir")
+        self.e_vektor.setChecked(self.ayar.value("vektorskop", False, bool))
+        self.histogram.vektor_yap(self.e_vektor.isChecked())
         m.addSeparator()
         sigdir = E(m, "Ekrana sığdır", lambda: self.tuval.yakinlas(None), "Ctrl+0")
         E(m, "Gerçek boyut (%100)", lambda: self.tuval.yakinlas(1), "Ctrl+1")
@@ -300,7 +311,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.4</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 2.5</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
@@ -309,20 +320,20 @@ class Pencere(AnaPencere):
         t.setIconSize(QSize(16, 16))
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
-        self.bolum_gecisi(t, 0, self.bolume_git)
-        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.buyut_menu.menuAction(), onizle, None, aktar):  # gerisi menülerde
+        self.menu_dugmesi(t, self.bolume_git)
+        for e in (ac, None, self.e_geri, self.e_ileri, "bosluk", self.e_bolme, self.e_buyut, onizle, "gonder", None, aktar):  # gerisi menülerde
             if e == "bosluk":
                 b = QWidget(objectName="bosluk")
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
                 t.addWidget(b)
+            elif e == "gonder":
+                self._gonder_dugmesi(t)
             elif e:
                 t.addAction(e)
             else:
                 t.addSeparator()
         for e in (self.e_geri, self.e_ileri):  # yalnız simge
             e.setPriority(QAction.LowPriority)
-        self.buyut_menu.menuAction().setIconText("Kalite")
-        t.widgetForAction(self.buyut_menu.menuAction()).setPopupMode(QToolButton.InstantPopup)
         self.ray = QToolBar("Araçlar", objectName="ray")
         self.ray.setMovable(False)
         self.ray.setIconSize(QSize(20, 20))
@@ -333,7 +344,7 @@ class Pencere(AnaPencere):
                 self.ray.addAction(e)
         for e, ad in ((ac, "ac"), (klasor, "klasor"), (self.e_geri, "geri"), (self.e_ileri, "ileri"), (sol, "sola"),
                       (sag, "saga"), (sigdir, "sigdir"), (self.e_once, "oncesi"), (self.e_bolme, "karsilastir"),
-                      (self.e_patlama, "uyari"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
+                      (self.e_patlama, "uyari"), (self.e_buyut, "degnek"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
                       *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items() if not k.startswith("ust_"))):
             e.setIcon(tema.simge(ad))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
@@ -525,6 +536,11 @@ class Pencere(AnaPencere):
         self.leke_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 12, arac=True)
         self.leke_boy.degisti.connect(self._leke_boy)
         d.addWidget(self.leke_boy)
+        self.toz = QCheckBox("Toz lekelerini göster")
+        self.toz.setToolTip("Fotoğrafı siyah gösterir; gökyüzünde zor görülen toz ve lekeler beyaz nokta olur. Dosyaya geçmez")
+        self.toz.toggled.connect(lambda _: self._bastan_ciz())
+        d.addSpacing(6)
+        d.addWidget(self.toz)
         d.addSpacing(8)
         ayrac(d)
         d.addWidget(QLabel("Fotoğrafın üstünde", objectName="grup"))
@@ -558,6 +574,7 @@ class Pencere(AnaPencere):
         for baslik, dugmeler in (
                 ("Yapay zekâ seçsin", (
                     ("Konu", "konu", "Konu", "öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
+                    ("Kişi", "kisi", "Kişi", "fotoğraftaki kişiyi ya da yalnız yüzünü, saçını, tenini, kıyafetini bulur", self._kisi_menusu),
                     ("Gökyüzü", "gokyuzu", "Gökyüzü", "gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
                     ("Nesneye tıkla", "tikla", "Nesne", "fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec))),
                 ("Kendin çiz", tuple(
@@ -578,12 +595,11 @@ class Pencere(AnaPencere):
                 b.setIconSize(QSize(18, 18))
                 b.setFixedSize(38, 38)
                 b.clicked.connect(lambda _, f=islev: f())
-                i += (5 - len(dugmeler)) // 2  # üç düğme alttaki beşin ortasındakilerin üstüne gelir
                 s.addWidget(b, 0, 2 * i, Qt.AlignCenter)
                 s.addWidget(QLabel(ad, objectName="ipucu"), 1, 2 * i, Qt.AlignCenter)
-            for i in range(5):
+            for i in range(len(dugmeler)):
                 s.setColumnMinimumWidth(2 * i, 50)
-            for i in range(4):
+            for i in range(len(dugmeler) - 1):
                 s.setColumnStretch(2 * i + 1, 1)
             d.addLayout(s)
             d.addSpacing(14)
@@ -629,6 +645,7 @@ class Pencere(AnaPencere):
             for tur in ("firca", "dogrusal", "dairesel", "renk", "parlaklik"):
                 y.addAction(tema.simge(MASKE_SIMGE[tur]), MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
             y.addSeparator()
+            self._kisi_ekle(y.addMenu(tema.simge("kisi"), "Kişi"), birles)
             for bul, sim in (("Konu", "konu"), ("Gökyüzü", "gokyuzu")):
                 y.addAction(tema.simge(sim), bul, lambda bul=bul, birles=birles: self.maske_bul(bul, birles))
             y.addAction(tema.simge("tikla"), "Nesneye tıkla", lambda birles=birles: self.nesne_sec(birles))
@@ -682,6 +699,23 @@ class Pencere(AnaPencere):
             o.degisti.connect(lambda v, k=k: self._maske_yaz(k, v))
             self.maske_kaydirici[k] = o
             d.addWidget(o)
+        d.addSpacing(6)
+        s, self.maske_ek = QHBoxLayout(), {}
+        s.setSpacing(4)
+        d.addLayout(s)
+        for ad in ("Ton eğrisi", "Renklendirme"):
+            b, w = QPushButton(ad, checkable=True), QWidget()
+            b.setToolTip(f"{ad}: yalnız seçili yerde. Yanındaki nokta, ayar verildiğini gösterir")
+            b.toggled.connect(w.setVisible)
+            w.hide()
+            y = QVBoxLayout(w)
+            y.setContentsMargins(0, 8, 0, 0)
+            s.addWidget(b, 1)
+            d.addWidget(w)
+            self.maske_ek[ad] = b, y
+        self.maske_kanal, self.maske_egri = self._egri_kur(self.maske_ek["Ton eğrisi"][1], self._maske_egri_goster,
+                                                           self._maske_egri_yaz, self._maske_egri_sifirla)
+        self.maske_teker = self._teker_kur(self.maske_ek["Renklendirme"][1], self._maske_teker_yaz)
 
         # --- genel ayarlar ---
         for ad, tanim, dugme, islev in (("Işık", islem.ISIK, "Otomatik", self.otomatik),
@@ -692,29 +726,18 @@ class Pencere(AnaPencere):
             d.addWidget(b)
             self._ayar_ekle(d, tanim)
         d = self.egri_bolum = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
-        s = QHBoxLayout()
-        self.kanal = QButtonGroup(self)
-        for i, (ad, _) in enumerate(KANALLAR):
-            b = QPushButton(ad, checkable=True, checked=i == 0)
-            self.kanal.addButton(b, i)
-            s.addWidget(b)
-        self.kanal.idClicked.connect(lambda _: self._egri_goster())
-        d.addLayout(s)
-        self.egri = Egri()
-        self.egri.degisti.connect(self.degisti)
-        d.addWidget(self.egri)
-        b = QPushButton("Bu kanalı sıfırla")
-        b.clicked.connect(self._egri_sifirla)
-        d.addWidget(b)
-        d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), [])), False)
+        self.kanal, self.egri = self._egri_kur(d, self._egri_goster, self.degisti, self._egri_sifirla)
+        d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), islem.KALIBRASYON)), False)
         sekme = self.hsl_sekme = QTabWidget()
         for tur, ad, ne in (("t", "Ton", "Rengi yanındaki renge kaydırır."), ("d", "Doygunluk", "Rengi soldurur ya da canlandırır."),
-                            ("p", "Parlaklık", "Rengi koyulaştırır ya da açar.")):
+                            ("p", "Parlaklık", "Rengi koyulaştırır ya da açar."),
+                            ("k", "Kamera", "Bütün renkleri birlikte kaydırır.")):
             w = QWidget()
             y = QVBoxLayout(w)
             y.setContentsMargins(0, 8, 0, 0)
             y.addWidget(QLabel(ne, objectName="ipucu"), 0, Qt.AlignCenter)
-            self._ayar_ekle(y, islem.HSL[tur])
+            self._ayar_ekle(y, islem.HSL.get(tur, islem.KALIBRASYON))
+            y.addStretch(1)
             sekme.addTab(w, ad)
         d.addWidget(sekme)
         self.nokta_renk = QPushButton("Nokta rengi: fotoğraftan bir renk seç")
@@ -723,21 +746,7 @@ class Pencere(AnaPencere):
         d.addSpacing(6)
         d.addWidget(self.nokta_renk)
         d = self.renk_bolum = self._bolum("Renklendirme", oynadi(islem.RENKLENDIRME), False)
-        s, self.tekerler = QHBoxLayout(), {}
-        for b, ad in islem.BOLGELER:
-            t = self.tekerler[b] = RenkTekeri(ad)
-            t.degisti.connect(lambda ton, miktar, b=b: self._teker(b, ton, miktar))
-            y = QVBoxLayout()
-            y.setSpacing(4)
-            y.addWidget(t, 0, Qt.AlignCenter)
-            y.addWidget(QLabel(ad, objectName="ipucu"), 0, Qt.AlignCenter)
-            if b == "genel":  # üçü yan yana sığıyor
-                d.addLayout(s)
-                d.addSpacing(12)
-                d.addLayout(y)
-                d.addSpacing(14)
-            else:
-                s.addLayout(y)
+        self.tekerler = self._teker_kur(d, self._teker)
         sekme = QTabWidget()
         for i, ad in enumerate(("Gölge", "Orta", "Parlak", "Genel")):
             w = QWidget()
@@ -867,7 +876,7 @@ class Pencere(AnaPencere):
             QMessageBox.warning(self, "Fotoğraf açılamadı", f"{yol} artık yerinde değil.")
             return
         self.konum_ac(yol)
-        self.activateWindow()
+        self._goster(self)
 
     def _kunye_yaz(self, yeni):
         """Kütüphanede değişen etiket, başlık ve not: {yol: {anahtar: değer}}"""
@@ -969,7 +978,7 @@ class Pencere(AnaPencere):
         self.gecmis, self.sira = [copy.deepcopy(self.p)], 0
         self.kayitli = copy.deepcopy(self.p)
         h, w = self.foto["tam"].shape[:2]
-        self.setWindowTitle(f"{yol.name} - Tayf")
+        self.setWindowTitle(f"{yol.name} - Ayzıt")
         self.bilgi.setText(f"  {yol.name}    {w} x {h}")
         self.cekim.setText(self.foto["cekim"][0] or self.foto["cekim"][1].split("\n")[0])
         self.cekim.setToolTip(self.foto["cekim"][1])
@@ -1064,13 +1073,20 @@ class Pencere(AnaPencere):
             return {**islem.varsayilan(), "kirp": p["kirp"]}, None
         maske = self._maske() if self.e_kirmizi.isChecked() and self.tuval.arac == "maske" else None
         maske = maske and islem.maske_grubu(self.p["maskeler"], maske)
+        if maske and maske[0]["gizli"]:
+            maske = None  # gizlenen maskenin kırmızısı da görünmez
         return copy.deepcopy(p), copy.deepcopy(maske)
 
+    def _toz_acik(self):
+        return self.toz.isChecked() and self.tuval.arac == "leke" and not self.e_once.isChecked()
+
     @staticmethod
-    def _uret(im, p, maske=None, uyar=False, roi=None):
+    def _uret(im, p, maske=None, uyar=False, roi=None, toz=False):
         """(temiz görüntü, ekranda gösterilecek görüntü)"""
         c = islem.isle(im, p, roi)
         temiz = son = islem.sekiz_bit(c)
+        if toz:
+            return temiz, islem.toz_goster(temiz, max(im.shape) / islem.TUVAL)
         if maske:
             h, w = im.shape[:2]
             M, _ = islem.donusum(w, h, p)
@@ -1097,12 +1113,13 @@ class Pencere(AnaPencere):
     def _ciz(self, boy):
         im, (p, maske), uyar = self.foto[boy], self._cizilecek(), self.e_patlama.isChecked()
         once = self._once_ayar(p)
+        toz = self._toz_acik()
         etiket = (copy.deepcopy(once or p["kirp"]), boy)
         if self.once_etiket in (etiket, (etiket[0], "orta")):
             once = None  # kaydırıcılar öncesini değiştirmez, yeniden çizme
 
         def is_():
-            temiz, son = self._uret(im, p, maske, uyar)
+            temiz, son = self._uret(im, p, maske, uyar, toz=toz)
             return temiz, qresim(son), once and (etiket, qresim(self._uret(im, once)[1]))
         self.ciz_isci.ekle((self.yol, self.nesil, boy), is_)
 
@@ -1117,6 +1134,10 @@ class Pencere(AnaPencere):
         self.tuval.update()
         if boy == "orta":
             self._gorunum_degisti()
+
+    def _vektor_sec(self, acik):
+        self.ayar.setValue("vektorskop", acik)
+        self.histogram.vektor_yap(acik)
 
     def _gorunum_degisti(self):
         self.tuval.update()
@@ -1134,9 +1155,9 @@ class Pencere(AnaPencere):
         roi, (p, maske) = self.tuval.gorunen_bolge(), self._cizilecek()
         if roi[2] <= roi[0] or roi[3] <= roi[1]:
             return
-        once, uyar = self._once_ayar(p), self.e_patlama.isChecked()
+        once, uyar, toz = self._once_ayar(p), self.e_patlama.isChecked(), self._toz_acik()
         self.parca_isci.ekle((self.yol, self.nesil, roi), lambda: (
-            qresim(self._uret(tam, p, maske, uyar, roi)[1]), once and qresim(self._uret(tam, once, roi=roi)[1])))
+            qresim(self._uret(tam, p, maske, uyar, roi, toz)[1]), once and qresim(self._uret(tam, once, roi=roi)[1])))
 
     def _parca_geldi(self, etiket, sonuc):
         yol, nesil, roi = etiket
@@ -1170,6 +1191,8 @@ class Pencere(AnaPencere):
         if self.foto:
             self._isaret_yenile(self.yol, self.p)
         self.leke_kutu.setVisible(bool(self.p["lekeler"]))
+        self.isik_menu.setEnabled(bool(self.foto) and self.yol.suffix.lower() in dosya.RAW)
+        self.e_isik[self.p["cekim_isigi"] and self.p["cekim_isigi"]["ad"]].setChecked(True)
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self._gecmis_goster()
@@ -1293,6 +1316,41 @@ class Pencere(AnaPencere):
             self.kopya_liste.addItem(i)
         self.kopya_liste.boyunu_ayarla(len(sonuc))
         self.kopya_liste.setCurrentRow(self.p["kopya"])
+
+    def _egri_kur(self, d, goster, degisti, sifirla):
+        """Kanal düğmeleri, eğri ve sıfırlama; (düğme grubu, eğri) döndürür."""
+        s, kanal, egri = QHBoxLayout(), QButtonGroup(self), Egri()
+        for i, (ad, _) in enumerate(KANALLAR):
+            b = QPushButton(ad, checkable=True, checked=i == 0)
+            kanal.addButton(b, i)
+            s.addWidget(b)
+        kanal.idClicked.connect(lambda _: goster())
+        d.addLayout(s)
+        egri.degisti.connect(degisti)
+        d.addWidget(egri)
+        b = QPushButton("Bu kanalı sıfırla")
+        b.clicked.connect(sifirla)
+        d.addWidget(b)
+        return kanal, egri
+
+    @staticmethod
+    def _teker_kur(d, yaz):
+        s, tekerler = QHBoxLayout(), {}
+        for b, ad in islem.BOLGELER:
+            t = tekerler[b] = RenkTekeri(ad)
+            t.degisti.connect(lambda ton, miktar, b=b: yaz(b, ton, miktar))
+            y = QVBoxLayout()
+            y.setSpacing(4)
+            y.addWidget(t, 0, Qt.AlignCenter)
+            y.addWidget(QLabel(ad, objectName="ipucu"), 0, Qt.AlignCenter)
+            if b == "genel":  # üçü yan yana sığıyor
+                d.addLayout(s)
+                d.addSpacing(12)
+                d.addLayout(y)
+                d.addSpacing(14)
+            else:
+                s.addLayout(y)
+        return tekerler
 
     def _teker(self, b, ton, miktar):
         self.p[f"rb_{b}_t"], self.p[f"rb_{b}_d"] = ton, miktar
@@ -1426,12 +1484,12 @@ class Pencere(AnaPencere):
 
     def oncekini_uygula(self):
         self._ayarla({**self.p, **copy.deepcopy(self.onceki)})
-        self.statusBar().showMessage("Önceki fotoğrafın ayarları uygulandı (kırpma, maske ve lekeler hariç).", 8000)
+        self.statusBar().showMessage("Önceki fotoğrafın ayarları uygulandı (kırpma, maske, leke ve çekim ışığı hariç).", 8000)
 
     def kopyala(self):
         self.pano = self._kopya(self.p)
         self._eylemleri_ayarla()
-        self.statusBar().showMessage("Ayarlar kopyalandı (kırpma, maske ve lekeler hariç). Şeritte birkaç fotoğraf seçip yapıştırabilirsin.", 8000)
+        self.statusBar().showMessage("Ayarlar kopyalandı (kırpma, maske, leke ve çekim ışığı hariç). Şeritte birkaç fotoğraf seçip yapıştırabilirsin.", 8000)
 
     def _secili(self):
         return [i.data(Qt.UserRole) for i in map(self.serit.item, range(self.serit.count())) if i.isSelected() and not i.isHidden()]
@@ -1442,11 +1500,11 @@ class Pencere(AnaPencere):
             self.statusBar().showMessage("Fotoğraf açılıyor, birazdan yeniden dene.", 5000)
             return
         yerel = [ad.lower() for ad, k in islem.KOPYA if set(k) & set(islem.YEREL) & set(self.pano)]
-        uyari = f"Şunlar da değişir: {', '.join(yerel)}." if yerel else "Kırpma, maske ve lekelerine dokunulmaz."
+        uyari = f"Şunlar da değişir: {', '.join(yerel)}." if yerel else "Kırpma, maske, leke ve çekim ışığına dokunulmaz."
         if diger and QMessageBox.question(self, "Ayarları yapıştır", (
                 f"Ayarlar açık fotoğrafa ve seçili {len(diger)} fotoğrafa daha yapıştırılsın mı?\n{uyari}")) != QMessageBox.Yes:
             return
-        self._ayarla({**self.p, **copy.deepcopy(self.pano)})
+        self._ayarla({**self.p, **self._isik_uydur(self.yol, copy.deepcopy(self.pano))})
         if diger:
             self.toplu_geri = self._topluca_yaz({y: self.pano for y in diger})
             self._eylemleri_ayarla()
@@ -1464,7 +1522,7 @@ class Pencere(AnaPencere):
         for yol, yeni in ayarlar.items():
             try:
                 p, _ = dosya.ayar_oku(yol)
-                dosya.json_yaz(dosya.ayar_yolu(yol), {**p, **yeni})
+                dosya.json_yaz(dosya.ayar_yolu(yol), {**p, **self._isik_uydur(yol, yeni)})
                 once[yol] = {k: p[k] for k in yeni}
             except OSError as e:
                 hata.append(f"{yol.name}: {e.strerror}")
@@ -1482,6 +1540,26 @@ class Pencere(AnaPencere):
             self.statusBar().showMessage("Işığın rengi okunamadı: fotoğraf siyah beyaz, çok karanlık ya da çok parlak.", 8000)
             return
         self._ayarla({**self.p, "sicaklik": v[0], "ton": v[1]})
+
+    @staticmethod
+    def _isik_uydur(yol, p):
+        """Çekim ışığının matrisini bu dosyanın kamerasına göre yeniden kurar; RAW olmayanda ışık seçilmez."""
+        isik = p.get("cekim_isigi")
+        if not isik:
+            return p
+        try:
+            m = dosya.isik_matrisi(yol, isik["ad"]) if yol.suffix.lower() in dosya.RAW else None
+        except Exception:  # LibRaw'ın kendi hataları: dosya bozuk ya da yerinde değil
+            m = None
+        return {**p, "cekim_isigi": m and {"ad": isik["ad"], "m": m}}
+
+    def _isik_sec(self, ad):
+        yeni = self._isik_uydur(self.yol, {"cekim_isigi": ad and {"ad": ad}})
+        if ad and not yeni["cekim_isigi"]:
+            self.statusBar().showMessage("Bu dosyadan kameranın renk bilgisi okunamadı; ışık seçilemiyor.", 8000)
+            self._eylemleri_ayarla()  # menüdeki işaret eski yerine dönsün
+            return
+        self._ayarla({**self.p, **yeni, "sicaklik": 0.0, "ton": 0.0})
 
     def _beyaz_sec(self, nokta):
         v = islem.beyaz_ayari(islem.objektif(self.foto["orta"], self.p), nokta)
@@ -1865,7 +1943,7 @@ class Pencere(AnaPencere):
     def _maske_simgesi(m):
         if m["tur"] != "resim":
             return MASKE_SIMGE[m["tur"]]
-        return "tikla" if "noktalar" in m else {"Konu": "konu", "Gökyüzü": "gokyuzu"}.get(m.get("ad", "").split(" ")[0], "otomatik")
+        return "tikla" if "noktalar" in m else {"Konu": "konu", "Gökyüzü": "gokyuzu", **{ad.split(" ")[0]: "kisi" for ad in arkaplan.KISI_YERI}}.get(m.get("ad", "").split(" ")[0], "otomatik")
 
     def _maske_goster(self):
         m = self._maske()
@@ -1895,7 +1973,16 @@ class Pencere(AnaPencere):
             for i, (k, s) in enumerate(self.maske_kaydirici.items()):
                 s.yaz(ana["ayar"][k])
                 s.setVisible(i < islem.MASKE_TEMEL or self.maske_fazla.isChecked() or bool(ana["ayar"][k]))
+            self._maske_egri_goster()
+            for b, t in self.maske_teker.items():
+                t.yaz(ana["ayar"][f"rb_{b}_t"], ana["ayar"][f"rb_{b}_d"])
+            self._maske_ek_goster()
         self.tuval.update()
+
+    def _maske_ek_goster(self):
+        ana = self._ana_maske()
+        for ad, var in (("Ton eğrisi", ana["egri"]), ("Renklendirme", any(ana["ayar"][f"rb_{b}_d"] for b in self.maske_teker))):
+            self.maske_ek[ad][0].setText(ad + (" ●" if var else ""))
 
     def _maske_secildi(self, _):
         self._maske_goster()
@@ -1914,12 +2001,24 @@ class Pencere(AnaPencere):
         elif tur == "parlaklik":
             self.statusBar().showMessage("Parlak yerler seçildi. Fotoğrafta bir yere tıkla ya da En koyu ve En açık ile aralığı değiştir.", 15000)
 
+    def _kisi_ekle(self, menu, birles=""):
+        for yer in arkaplan.KISI_YERI:
+            menu.addAction(yer, lambda yer=yer: self.maske_bul(yer, birles))
+
+    def _kisi_menusu(self):
+        m = QMenu(self)
+        m.setAttribute(Qt.WA_DeleteOnClose)
+        self._kisi_ekle(m)
+        b = self.maske_dugme["Kişi"]
+        m.popup(b.mapToGlobal(b.rect().bottomLeft()))
+
     def maske_bul(self, ad, birles=""):
-        """Gökyüzünü ya da konuyu bulup maske yapar."""
+        """Gökyüzünü, konuyu ya da kişinin bir yerini bulup maske yapar."""
         self.statusBar().showMessage(f"{ad} aranıyor...")
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            m = (islem.gokyuzu_bul if ad == "Gökyüzü" else arkaplan.konu_maskesi)(self._maske_girdi())
+            im = self._maske_girdi()
+            m = arkaplan.kisi_maskesi(im, ad) if ad in arkaplan.KISI_YERI else (islem.gokyuzu_bul if ad == "Gökyüzü" else arkaplan.konu_maskesi)(im)
         except Exception as e:  # model dosyası eksik ya da bellek yetmedi
             QMessageBox.warning(self, "Maske yapılamadı", str(e))
             return
@@ -2044,7 +2143,7 @@ class Pencere(AnaPencere):
         ad = (grup[0].get("ad") or MASKE_AD[grup[0]["tur"]]).removeprefix(yapay.BENDEN)  # kopya kullanıcınındır
         yeni[0]["ad"] = (ad + (" tersi" if ters else " kopyası"))[:40]
         if ters:
-            yeni[0]["ayar"] = islem.yeni_maske("firca")["ayar"]
+            yeni[0].update({k: islem.yeni_maske("firca")[k] for k in ("ayar", "egri")})
         self._maske_koy(yeni)
         self.e_kirmizi.setChecked(ters)
         self.degisti()
@@ -2057,6 +2156,29 @@ class Pencere(AnaPencere):
     def _maske_yaz(self, k, v):
         self._ana_maske()["ayar"][k] = v
         self.e_kirmizi.setChecked(False)
+        self.degisti()
+
+    def _maske_egri_goster(self):
+        k = KANALLAR[self.maske_kanal.checkedId()][1]
+        self.maske_noktalar = copy.deepcopy(self._ana_maske()["egri"]) or islem.varsayilan()["egri"]
+        self.maske_egri.ayarla(self.maske_noktalar[k], k)
+
+    def _maske_egri_yaz(self):
+        self._ana_maske()["egri"] = None if self.maske_noktalar == islem.varsayilan()["egri"] else copy.deepcopy(self.maske_noktalar)
+        self.e_kirmizi.setChecked(False)
+        self._maske_ek_goster()
+        self.degisti()
+
+    def _maske_egri_sifirla(self):
+        k = KANALLAR[self.maske_kanal.checkedId()][1]
+        self.maske_noktalar[k] = copy.deepcopy(islem.DUZ_EGRI)
+        self.maske_egri.ayarla(self.maske_noktalar[k], k)
+        self._maske_egri_yaz()
+
+    def _maske_teker_yaz(self, b, ton, miktar):
+        self._ana_maske()["ayar"].update({f"rb_{b}_t": ton, f"rb_{b}_d": miktar})
+        self.e_kirmizi.setChecked(False)
+        self._maske_ek_goster()
         self.degisti()
 
     def _yumusak_yaz(self, v):
@@ -2087,7 +2209,8 @@ class Pencere(AnaPencere):
         uz = d.bicim.currentData()
         self.ayar.setValue("bicim", uz)
         self.ayar.setValue("kalite", d.kalite.value())
-        sus, en_cok = d.sus(), round(d.en_cok.value() * 1e6)
+        sus, en_cok, keskin = d.sus(), round(d.en_cok.value() * 1e6), d.keskin.currentData()
+        self.ayar.setValue("keskin", keskin)
         self.ayar.setValue("sus", json.dumps(sus))
         klasor = Path(self.ayar.value("aktar_klasor", str(self.yol.parent)))
         kalite, uzun = d.kalite.value(), d.uzun.currentData()
@@ -2095,7 +2218,7 @@ class Pencere(AnaPencere):
             hedef = QFileDialog.getExistingDirectory(self, f"{len(secili)} fotoğraf nereye kaydedilsin?", str(klasor))
             if hedef:
                 self.ayar.setValue("aktar_klasor", hedef)
-                self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.exif.isChecked(), sus, en_cok)
+                self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.exif.isChecked(), sus, en_cok, keskin)
             return
         hedef, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(klasor / f"{self.yol.stem}_{self._kopya_eki()}{uz}"), f"*{uz}")
         if not hedef:
@@ -2108,9 +2231,9 @@ class Pencere(AnaPencere):
         self.ayar.setValue("aktar_klasor", str(hedef.parent))
         yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
         exif = self.foto["exif"] if d.exif.isChecked() else b""
-        self._aktar_ekle(hedef, lambda: dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif, sus, en_cok))
+        self._aktar_ekle(hedef, lambda: dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif, sus, en_cok, keskin))
 
-    def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, exif_ekle, sus=None, en_cok=0):
+    def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, exif_ekle, sus=None, en_cok=0, keskin=""):
         """Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
         for yol in yollar:
             try:
@@ -2122,7 +2245,7 @@ class Pencere(AnaPencere):
 
             def is_(yol=yol, hedef=hedef, p=p):
                 im, exif = dosya.ac(yol)
-                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif if exif_ekle else b"", sus, en_cok)
+                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif if exif_ekle else b"", sus, en_cok, keskin)
             self._aktar_ekle(hedef, is_)
         self._aktar_goster(klasor)
 
@@ -2234,7 +2357,16 @@ class Pencere(AnaPencere):
         self.bildir(f"{len(yollar)} fotoğraf birleştiriliyor...")
         self.coklu_isci.ekle((ek, hedef), is_)
 
-    def buyut(self, kat, temizle=None):
+    def buyut_sor(self):
+        if self.buyuyen:
+            self.buyut(1)  # süren iş durdurulsun mu diye sorar
+            return
+        h, w = self.foto["tam"].shape[:2]
+        d = BuyutPenceresi(self, islem.donusum(w, h, self.p)[1])
+        if d.exec_() == QDialog.Accepted:
+            self.buyut(d.kat(), d.temizle.isChecked() and d.temizle.isEnabled())
+
+    def buyut(self, kat, temizle=False):
         """Açık fotoğrafı ayarları ve kırpmasıyla büyütüp (1: aynı boyda netleştirip) yanına yeni dosya yazar."""
         if self.buyuyen:
             if QMessageBox.question(self, "Büyütme sürüyor", "Süren büyütme durdurulsun mu?") == QMessageBox.Yes:
@@ -2244,7 +2376,6 @@ class Pencere(AnaPencere):
         yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
         hedef = dosya.bos_ad(yol.with_name(f"{yol.stem}_{'net' if kat == 1 else f'{kat}x'}.jpg"))
         self.buyuyen, self.buyutme_dur = yol, False
-        temizle = self.e_temizle.isChecked() if temizle is None else temizle
 
         def is_():
             b = zeka.buyut(islem.sekiz_bit(islem.isle(im, p)), kat, self.buyudu.emit, lambda: self.buyutme_dur, temizle)
@@ -2313,20 +2444,99 @@ class Pencere(AnaPencere):
 
     # ================= Katman Stüdyosu ve eğitim =================
 
-    def _studyo_goster(self, foto_geldi=True):
-        if not self.studyo:
-            self.studyo = Studyo()
-            self.studyo.setWindowState(Qt.WindowMaximized)
-            self.studyo.bolume_git.connect(self.bolume_git)
-        self.studyo.show()
-        self.studyo.raise_()
-        self.studyo.activateWindow()
-        if foto_geldi:
-            self.studyo_gelis = self.yol, self._ayarlar()
+    # ================= modüller =================
+
+    def ekrandaki(self):
+        """Görünen pencere: ana menü ya da modüllerden biri."""
+        return next((p for p in (self.menu, self.studyo, self.cizim, self.sayfa) if p and p.isVisible()), self)
+
+    def _goster(self, p):
+        """Ekranda tek pencere durur: p gelir, öncekinin yerini ve boyunu alır, ötekiler işleriyle birlikte gizlenir."""
+        onceki = self.ekrandaki()
+        if p is not self:
+            self._durdu()  # bekleyen ayar kaydedilsin
+            for d in (self.kutuphane, self.kuyruk_pencere):
+                if d:
+                    d.close()
+        if onceki is not p:
+            p.restoreGeometry(onceki.saveGeometry())
+        p.setWindowState(p.windowState() & ~Qt.WindowMinimized)
+        p.show()
+        p.raise_()
+        p.activateWindow()
+        for o in (self.menu, self.studyo, self.cizim, self.sayfa, self):
+            if o and o is not p:
+                o.hide()
+        self.canli.one_geldi(p)
+
+    def _modul(self, i):
+        """1 stüdyo, 2 çizim, 3 sayfa penceresi; ilk istenişte kurulur."""
+        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa))[i - 1]
+        p = getattr(self, ad)
+        if not p:
+            p = sinif()
+            setattr(self, ad, p)
+            p.uygulamayi_kapat = self.close
+            p.bolume_git.connect(self.bolume_git)
+            if i == 2:
+                p.gonderildi.connect(self._cizim_geldi)
+                p.sayfaya_gonderildi.connect(self._cizim_sayfaya)
+            p.resim_gonderildi.connect(self._resim_geldi)
+            if i == 3:
+                p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
+            p.arac_menu.addSeparator()
+            p.arac_menu.addAction(self.e_yapay)
+            p.arac_menu.setToolTipsVisible(True)
+            self._yapay_etiketi(p)
+        return p
+
+    def _yapay_etiketi(self, p):
+        y = QLabel("● Yapay zekâ izinli")
+        y.setStyleSheet(f"color: {tema.VURGU}")
+        y.setVisible(self.e_yapay.isChecked())
+        p.statusBar().addPermanentWidget(y)
+        self.yapay_bilgiler.append(y)
+        return y
 
     def bolume_git(self, i):
-        """Dört penceredeki bölüm düğmeleri buraya gelir."""
-        (self._one_gel, self.studyoya_gec, self._cizim_goster, self._sayfa_goster)[i]()
+        """Modüllerdeki geçişler buraya gelir; -1 ana menüdür."""
+        (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self.menu_goster)[i]()
+
+    def menu_goster(self):
+        if not self.menu:
+            m = self.menu = AnaMenu(self.close)
+            m.secildi.connect(self._menuden)
+            m.dosya_istendi.connect(self.dosya_sor)
+            m.birakildi.connect(self.dosya_ac)
+            m.egitim_istendi.connect(self.egitim_ac)
+        self._durdu()
+        foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
+        self.menu.isler([foto, *(p and p.ozet() for p in (self.studyo, self.cizim, self.sayfa))])
+        self._goster(self.menu)
+
+    def _menuden(self, i):
+        self.bolume_git(i)
+        self._egitim_oner(i)
+
+    def dosya_sor(self):
+        tur = " ".join("*" + u for u in (*sorted(dosya.UZANTILAR), *PROJE))
+        yol, _ = QFileDialog.getOpenFileName(self.ekrandaki(), "Dosya aç", self.ayar.value("klasor", ""), f"Fotoğraf ve projeler ({tur})")
+        if yol:
+            self.dosya_ac(Path(yol))
+
+    def dosya_ac(self, yol):
+        """Dosyayı kendi modülünde açar: proje kaydedildiği modülde, fotoğraf ve klasör Ayzıt'ta."""
+        bul = PROJE.get(yol.suffix.lower())
+        if bul:
+            i = bul(yol)
+            self._goster(self._modul(i))
+            self._modul(i).proje_yukle(str(yol))
+        else:
+            self._goster(self)
+            self.konum_ac(yol)
+
+    def _ayzit_goster(self):
+        self._goster(self)
 
     def kurtarma_baslat(self):
         """Çökmeye karşı ara kaydı açar; geçen seferden kalan varsa sorup geri getirir."""
@@ -2341,92 +2551,113 @@ class Pencere(AnaPencere):
         kalan = [s for s in (Studyo, Cizim, Sayfa) if s.kurtarma.exists()]
         if not kalan:
             return
-        if QMessageBox.question(self, "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
+        if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
                                 "Hayır dersen silinir.") != QMessageBox.Yes:
             for s in kalan:
                 s.kurtarma.unlink()
             return
         for s in kalan:
             try:
-                if s is Studyo:
-                    self._studyo_goster()
-                    self.studyo.kurtar()
-                elif s is Cizim:
-                    self._cizim_goster(False)
-                    self.cizim.kurtar()
-                else:
-                    self._sayfa_goster(False)
-                    self.sayfa.kurtar()
+                self._modul(s.BOLUM).kurtar()
             except (OSError, ValueError) as e:
-                QMessageBox.warning(self, "Kurtarılamadı", str(e))
+                QMessageBox.warning(self.ekrandaki(), "Kurtarılamadı", str(e))
+        self.menu_goster()  # geri gelen işler kartlarında durur
 
-    def _cizim_goster(self, bos_sayfa=True):
-        if not self.cizim:
-            self.cizim = Cizim()
-            self.cizim.setWindowState(Qt.WindowMaximized)
-            self.cizim.bolume_git.connect(self.bolume_git)
-            self.cizim.gonderildi.connect(self._cizim_geldi)
-        self.cizim.show()
-        self.cizim.raise_()
-        self.cizim.activateWindow()
-        if bos_sayfa and not self.cizim.s.w:
+    def _cizim_goster(self):
+        self._goster(self._modul(2))
+        if not self.cizim.s.w:
             self.cizim.bos_sayfa()
 
-    def _sayfa_goster(self, bos_belge=True):
-        if not self.sayfa:
-            self.sayfa = Sayfa()
-            self.sayfa.setWindowState(Qt.WindowMaximized)
-            self.sayfa.bolume_git.connect(self.bolume_git)
-        self.sayfa.show()
-        self.sayfa.raise_()
-        self.sayfa.activateWindow()
-        if bos_belge and not self.sayfa.s.w:
+    def _sayfa_goster(self):
+        self._goster(self._modul(3))
+        if not self.sayfa.s.w:
             self.sayfa.bos_belge()
 
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
         st = self.studyo
         if st and st.s.w:
-            self._studyo_goster(False)
+            self._goster(st)
             st.cizim_al(w, h, katmanlar)
         elif self.foto:
             self.gelen_cizim = w, h, katmanlar
             self.studyoya_gonder()
         else:
-            self._studyo_goster()
+            self._goster(self._modul(1))
             im = np.full((h, w, 3), 255, np.uint8)
             self.studyo.resimden_ac(qimage(im), "Yeni tuval")
             self.studyo.cizim_al(w, h, katmanlar)
 
-    def _one_gel(self):
-        self.setWindowState(self.windowState() & ~Qt.WindowMinimized)
-        self.raise_()
-        self.activateWindow()
+    def _cizim_sayfaya(self, w, h, katmanlar):
+        self._sayfa_goster()
+        if self.sayfa._dene("Eklenemedi", lambda: self.sayfa.cizim_al(w, h, katmanlar)):
+            self._geldi(self.sayfa, "Çizim sayfaya eklendi.")
+
+    def _ulgen_dolu(self):
+        return bool(self.studyo and self.studyo.s.w)
+
+    @staticmethod
+    def _geldi(p, metin):
+        p.bildir(metin)
+        p.bildirim_sure.start()
+
+    def _resim_geldi(self, hedef, im, ad):
+        """Ülgen'den ya da Ulukayın'dan tek resim olarak gelen iş."""
+        if hedef == "foto":
+            self._ulgenden_foto(im, ad)
+        elif hedef in ("sayfa", "cizim"):
+            self._resmi_koy(hedef, im, ad)
+        else:
+            self._goster(self._modul(1))
+            if hedef == "katman" and self._ulgen_dolu():
+                self.studyo.resim_koy(im, ad)
+                self._geldi(self.studyo, "Sayfa yeni katman olarak eklendi.")
+            elif self.studyo.birakilabilir():
+                self.studyo.resimden_ac(im, ad)
+
+    def _ulgenden_foto(self, im, ad):
+        """Ülgen'deki işi yeni bir dosya olarak yazıp açar; var olan hiçbir dosyanın üstüne yazılmaz."""
+        st = self.studyo
+        yer = next((Path(y).parent for y in (st.kaynak, st.proje) if y and Path(y).parent.is_dir()),
+                   Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation) or Path.home()))
+        yol = dosya.bos_ad(yer / f"{ad}_ulgen.png")
+        zemin = QImage(im.size(), im.format())
+        zemin.fill(Qt.white)
+        c = QPainter(zemin)
+        c.drawImage(0, 0, im)
+        c.end()
+        if st._dene("Gönderilemedi", lambda: st.resim_yaz(str(yol), zemin)):
+            self._goster(self)
+            self.konum_ac(yol)
+            self.bildir(f"Ülgen'deki iş yeni fotoğraf oldu: {yol.name}", yol)
+
+    def _resmi_koy(self, hedef, im, ad):
+        """Resmi Ulukayın'da ya da Tulpar'da seçili şeklin içine, şekil seçili değilse ortaya koyar."""
+        if hedef == "sayfa":
+            self._sayfa_goster()
+        else:
+            self._cizim_goster()
+        p = self.sayfa if hedef == "sayfa" else self.cizim
+        c = p._cerceve()
+        if p._dene("Eklenemedi", lambda: p.foto_koy(im, ad, c)):
+            self._geldi(p, f'Seçili "{c.ad}" şeklinin içine kondu. Geri almak için Ctrl+Z.' if c else
+                        "Sayfaya eklendi." if hedef == "sayfa" else "Çizime eklendi.")
 
     def _ayarlar(self):
         return copy.deepcopy({k: v for k, v in self.p.items() if k not in islem.KUNYE})
 
     def studyoya_gec(self):
-        """Stüdyoda bu fotoğraftan kalan iş varsa ona döner, yoksa fotoğrafı gönderir."""
-        st = self.studyo
-        bagli = st and st.s.w and self.foto and st.bagli_katman(str(self.yol))
+        """Ülgen'i kendi işiyle açar. İçinde Ayzıt'taki fotoğraf varsa ve ayarı değiştiyse yeniler; fotoğrafı kendisi göndermez."""
+        st = self._modul(1)
+        self._goster(st)
+        if not st.s.w or not self.foto:
+            return
+        bagli = st.bagli_katman(str(self.yol))
         if bagli:
-            self._studyo_goster()
             if bagli.bagli["ayar"] != self._ayarlar():
                 self.studyoya_gonder(True)
-            return
-        if st and st.s.w and (not self.foto or self.studyo_gelis[0] == self.yol):
-            degisti = self.foto and self.studyo_gelis[1] != self._ayarlar()
-            el_degmemis = st.sira == st.kayitli and st.kaynak == self.yol and not st.proje
-            if not (degisti and el_degmemis):
-                self._studyo_goster()
-                if degisti:
-                    st.bildir("Fotoğraf ayarları sonradan değişti. Yeni hâlini almak için Ayzıt'ta Ctrl+L'ye bas.")
-                return
-        if self.foto:
-            self.studyoya_gonder()
-        else:
-            self._studyo_goster()
+        elif self.studyo_gelis and self.studyo_gelis[0] == self.yol and self.studyo_gelis[1] != self._ayarlar():
+            st.bildir("Fotoğraf ayarları sonradan değişti. Yeni hâlini almak için Ayzıt'ta Ctrl+L'ye bas.")
 
     def studyoya_gonder(self, tazele=False):
         """Fotoğrafı düzenlenmiş hâliyle, tam boyutta stüdyoya taşır. tazele: yalnız oradaki bağlı katmanı yeniler."""
@@ -2434,7 +2665,21 @@ class Pencere(AnaPencere):
 
     def sayfaya_gonder(self):
         """Düzenlenmiş fotoğraf Sayfa'da seçili şeklin içine oturur; şekil seçili değilse sayfanın ortasına gelir."""
-        self._gonder(False, "Ulukayın", self._sayfada_ac)
+        self._gonder(False, "Ulukayın", lambda yol, im: self._resmi_koy("sayfa", im, yol.stem))
+
+    def cizime_gonder(self):
+        self._gonder(False, "Tulpar", lambda yol, im: self._resmi_koy("cizim", im, yol.stem))
+
+    def studyoya_ekle(self):
+        """Fotoğraf Ülgen'de açık olan işe katman olarak eklenir; Ayzıt'taki ayarlarına bağlı kalır."""
+        self._gonder(False, "Ülgen", self._studyoya_kat)
+
+    def _studyoya_kat(self, yol, im):
+        if not self._ulgen_dolu():
+            return self._studyoda_ac(yol, im)
+        self._goster(self.studyo)
+        self.studyo.resim_koy(im, yol.stem, {"yol": str(yol), "ayar": self.gonderilen[1]})
+        self._geldi(self.studyo, "Fotoğraf yeni katman olarak eklendi. Ayzıt'taki ayarı değişirse yenilenir.")
 
     def _gonder(self, tazele, ad, varis):
         self._durdu()
@@ -2451,19 +2696,14 @@ class Pencere(AnaPencere):
         im, p = self.foto["tam"], copy.deepcopy(self.p)
         Onizleme(self, self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))).exec_()
 
-    def _sayfada_ac(self, yol, im):
-        self._sayfa_goster()
-        c = self.sayfa._cerceve()
-        if self.sayfa._dene("Eklenemedi", lambda: self.sayfa.foto_koy(im, yol.stem, c)):
-            self.sayfa.bildir(f'Fotoğraf seçili "{c.ad}" şeklinin içine kondu. Geri almak için Ctrl+Z.' if c else "Fotoğraf sayfaya eklendi.")
-
     def _gonderilen_geldi(self, yol, im):
         self.statusBar().clearMessage()
         self.varis(yol, im)
 
     def _studyoda_ac(self, yol, im):
-        self._studyo_goster()
+        self._goster(self._modul(1))
         tazele, ayar = self.gonderilen
+        self.studyo_gelis = yol, ayar
         bagli = tazele and self.studyo.bagli_katman(str(yol))
         if bagli:
             self.studyo.fotografi_tazele(bagli, im, ayar)
@@ -2475,11 +2715,35 @@ class Pencere(AnaPencere):
             if gelen:
                 self.studyo.cizim_al(*gelen)
 
-    def _egitim_baslat(self, tur):
-        """Eğitim her zaman örnek fotoğrafla yapılır; kullanıcının fotoğrafının ayarları değişmez."""
+    @staticmethod
+    def _ornek():
         yol = VERI / "ornek" / "ornek manzara.jpg"
         if not yol.exists():
             ornek_foto(yol)
+        return yol
+
+    def egitim_ac(self, i):
+        """Modülün eğitimini açar; -1 yenilikler turudur."""
+        if i < 1:
+            return self.egitim() if i == 0 else self.yenilikler()
+        self.bolume_git(i)
+        p = (self.studyo, self.cizim, self.sayfa)[i - 1]
+        if not p.s.w:  # Ülgen boşken anlatacak bir şey yok
+            yol = self._ornek()
+            p.resimden_ac(resim_oku(yol), yol.name, yol)
+        p.egitim()
+
+    def _egitim_oner(self, i):
+        """Modüle ilk girişte eğitimini bir kez önerir."""
+        ad = "egitim_goruldu" + (f"_{i}" if i else "")
+        if not self.ayar.value(ad):
+            self.ayar.setValue(ad, 1)
+            self.ekrandaki().bildir(f"{MODULLER[i][0]} ilk kez açıldı. Kısa bir eğitimi var.", dugme=("Eğitimi başlat", lambda: self.egitim_ac(i)))
+
+    def _egitim_baslat(self, tur):
+        """Eğitim her zaman örnek fotoğrafla yapılır; kullanıcının fotoğrafının ayarları değişmez."""
+        self._goster(self)
+        yol = self._ornek()
         self._alan_uygula(self.ilk_alan)  # turun gösterdiği yerler görünsün; seçili çalışma alanı sonraki açılışta geri gelir
         self.egitim_bekliyor = tur
         self.konum_ac(yol)
@@ -2499,10 +2763,12 @@ class Pencere(AnaPencere):
             self.e_yapay.setChecked(False)
             QMessageBox.warning(self, "İzin açılamadı", hata)
             return
-        self.yapay_bilgi.setVisible(ac)
-        self.bildir("Bağladığın yapay zekâ dört bölümde de açık işini görüp düzenleyebilir. Kapatmak için Araçlar menüsü."
-                    if ac else "Yapay zekâ artık bu pencereyi göremez.")
-        self.bildirim_sure.start()
+        for y in self.yapay_bilgiler:
+            y.setVisible(ac)
+        p = self.ekrandaki()
+        p.bildir("Bağladığın yapay zekâ dört modülde de açık işini görür, ekrandakini düzenler. Kapatmak için Araçlar menüsü."
+                 if ac else "Yapay zekâ artık bu pencereyi göremez.")
+        p.bildirim_sure.start()
 
     def _alanlar(self):
         """Hazır ve kaydedilmiş çalışma alanları; dosyadaki bozuk kayıt atlanır."""
@@ -2591,33 +2857,44 @@ class Pencere(AnaPencere):
             "Ayarlar kendiliğinden kaydedilir. Orijinal fotoğraf değişmez."))
 
     def closeEvent(self, e):
+        """Hangi modülün penceresi kapatılırsa kapatılsın Tayf buradan kapanır."""
+        if self.kapandi:
+            return
         if self.aktar["kalan"] > 1:
-            if QMessageBox.question(self, "Dışa aktarma sürüyor", (
+            if QMessageBox.question(self.ekrandaki(), "Dışa aktarma sürüyor", (
                     f"{self.aktar['kalan']} fotoğraf daha kaydedilecek. Kalanlar iptal edilip çıkılsın mı?\n"
                     "Şu an yazılan fotoğraf tamamlanır.")) != QMessageBox.Yes:
                 e.ignore()
                 return
             self._aktarmayi_durdur()
+        moduller = [p for p in (self.studyo, self.cizim, self.sayfa) if p]
+        for p in moduller:
+            if p.kaydedilmemis():
+                self._goster(p)  # neyi kaydedeceğini görsün
+                if not p.birakilabilir():
+                    e.ignore()
+                    return
+        self.kapandi = True
         if self.kutuphane:
             self.kutuphane.yazilani_kaydet()
-        for p in (self.studyo, self.cizim, self.sayfa):
-            if p and not p.close():
-                e.ignore()
-                return
+        for p in moduller:
+            p.belge_birak()
         self.canli.bitir()
         self._durdu()
         self.buyutme_dur = True  # dakikalarca beklenmesin
-        self.ayar.setValue("pencere", self.saveGeometry())
+        self.ayar.setValue("pencere", self.ekrandaki().saveGeometry())
         self.ayar.sync()
-        self.hide()
+        for p in (self.menu, *moduller, self):
+            if p:
+                p.hide()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci):
             i.bosalt()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
-        for p in (self.studyo, self.cizim, self.sayfa):
-            if p and p.kurtar_isci:
+        for p in moduller:
+            if p.kurtar_isci:
                 p.kurtar_isci.kapat()
         if self.kutuphane:
             self.kutuphane.kapat()
@@ -2691,6 +2968,7 @@ def kontrol():
     import canli
     import yapay
     assert len(yapay.ARACLAR) == 18 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert arkaplan.kisi_maskesi(im, "Yüz") is None
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 
@@ -2704,16 +2982,13 @@ if __name__ == "__main__":
     a = uygulama()
     sys.excepthook = hata_goster
     p = Pencere()
-    p.show()
-    p.kurtarma_baslat()
     if len(sys.argv) > 1 and Path(sys.argv[1]).exists():
-        p.konum_ac(Path(sys.argv[1]).resolve())
-    elif not p.ayar.value("egitim_goruldu"):
-        p.ayar.setValue("egitim_goruldu", 1)
-        p.ayar.setValue("yenilik_goruldu", YENILIK)
-        p.egitim()
-    elif p.ayar.value("yenilik_goruldu") != YENILIK:
-        p.ayar.setValue("yenilik_goruldu", YENILIK)
-        p.bildir("Yeni özellikler geldi: Yardım menüsünden Yenilikler turu'nu aç")
-        p.bildirim_sure.start()
+        p.dosya_ac(Path(sys.argv[1]).resolve())  # neyle çalışacağı belli: menü sorulmaz
+    else:
+        p.menu_goster()
+        if p.ayar.value("yenilik_goruldu") != YENILIK:
+            if p.ayar.value("egitim_goruldu"):  # ilk kez açan için her şey yeni
+                p.menu.ipucu = "Yeni özellikler geldi: Eğitim düğmesinden Yenilikler turu'nu aç."
+            p.ayar.setValue("yenilik_goruldu", YENILIK)
+    p.kurtarma_baslat()
     sys.exit(a.exec_())

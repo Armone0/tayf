@@ -23,6 +23,7 @@ from PyQt5.QtWidgets import QAction, QApplication, QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import dosya
 import islem
+import parcalar
 import uygulama
 from test_islem import ornek
 
@@ -134,13 +135,42 @@ def main(cikti):
         w.maske_kaydirici["sis"]._yeni(40)
         w.maske_guc._yeni(50)
         assert w.p["maskeler"][1]["ayar"]["sis"] == 40 and w.p["maskeler"][1]["guc"] == 0.5 and not w._maske()["ayar"]["sis"]
+        # maskede eğri ve renklendirme: asıl maskeye yazılır, düğmedeki nokta ayarı gösterir, sıfırlanınca iz kalmaz
+        egri_d, renk_d = (w.maske_ek[a][0] for a in ("Ton eğrisi", "Renklendirme"))
+        assert not w.maske_egri.isVisible() and not w.maske_teker["genel"].isVisible()
+        egri_d.click()
+        renk_d.click()
+        assert w.maske_egri.isVisible() and w.maske_teker["genel"].isVisible()
+        genel = copy.deepcopy(w.p["egri"])
+        QTest.mouseClick(w.maske_egri, Qt.LeftButton, pos=QPoint(w.maske_egri.width() // 2, w.maske_egri.height() // 4))
+        egri = w._ana_maske()["egri"]
+        assert len(egri["rgb"]) == 3 and egri["rgb"][1][1] > 0.7 and w.p["egri"] == genel and egri_d.text().endswith("●")
+        w._maske_goster()
+        assert w.maske_egri.n == egri["rgb"]
+        QTest.mouseClick(w.maske_teker["golge"], Qt.LeftButton, pos=QPoint(60, 42))
+        assert w._ana_maske()["ayar"]["rb_golge_d"] > 0 and renk_d.text().endswith("●") and not w.p["rb_golge_d"]
         cek("3_parca")
+        w._maske_cogalt(True)
+        assert w._maske()["egri"] is None and egri_d.text() == "Ton eğrisi" and renk_d.text() == "Renklendirme"
+        w.maske_sil()
+        w.maske_liste.setCurrentRow(3)
+        w._maske_egri_sifirla()
+        QTest.mouseDClick(w.maske_teker["golge"], Qt.LeftButton)
+        assert w._ana_maske()["egri"] is None and not w._ana_maske()["ayar"]["rb_golge_d"] and egri_d.text() == "Ton eğrisi"
+        egri_d.click()
+        renk_d.click()
         satir = w.maske_liste.currentItem()
         assert satir.text() == "Ortak yer: Parlaklık" and not satir.icon().isNull() and w.maske_ad.text() == "Seçili: Parlaklık"
         for gizli in (True, False):  # listedeki göz
             w.maske_liste.currentItem().setCheckState(Qt.Unchecked if gizli else Qt.Checked)
             QTest.qWait(50)
             assert w._maske()["gizli"] == gizli and w.maske_liste.currentRow() == 3
+        w.e_kirmizi.setChecked(True)
+        assert w._cizilecek()[1]
+        for satir in (w._ana_maske(), w._maske()):  # asıl maske gizlenince kırmızı kalkar, parça gizlenince kalanı görünür
+            satir["gizli"] = True
+            assert bool(w._cizilecek()[1]) == bool(satir["birles"])
+            satir["gizli"] = False
         w.e_maske_gizle.trigger()
         assert w._maske()["gizli"] and "gizli" in w.maske_liste.currentItem().text()
         w._maske_cogalt()
@@ -212,7 +242,7 @@ def main(cikti):
         # menüler: gruplar, tek kullanılan kısayollar, kısayolla yazı arasındaki boşluk
         menuler = {e.text().replace("&", ""): e.menu() for e in w.menuBar().actions()}
         assert [e.text() for e in menuler["Fotoğraf"].actions() if e.menu()] == [
-            "Değerlendir", "Eğikliği düzelt", "Yapay zekâyla kaliteyi artır", "Birleştir", "Döndür ve çevir"]
+            "Değerlendir", "Çekim ışığı (RAW)", "Eğikliği düzelt", "Birleştir", "Döndür ve çevir"]
         assert w.e_kirmizi in menuler["Görünüm"].actions() and "Yeni maske" in [e.text() for e in menuler["Araçlar"].actions()]
         tuslar = [e.shortcut().toString() for e in w.findChildren(QAction) if not e.shortcut().isEmpty()]
         assert len(tuslar) == len(set(tuslar)) and {"B", "Shift+C", "Ctrl+E", "3", "X", "9", "O"} <= set(tuslar)
@@ -236,6 +266,21 @@ def main(cikti):
         assert len(w.p["lekeler"]) == 1 and len(w.p["lekeler"][0]["n"]) == 2 and w.p["lekeler"][0]["k"]
         bekle(lambda: not w.leke_kutu.isHidden())
         cek("4b_leke")
+        w.toz.setChecked(True)  # arama görüntüsü: gri, ayar ve dosya değişmez, araçtan çıkınca kapanır
+        ilk = copy.deepcopy(w.p)
+
+        def gri():
+            r = t.resim.toImage() if hasattr(t.resim, "toImage") else t.resim
+            return all((c := r.pixelColor(x, x // 2)).red() == c.green() == c.blue() for x in range(10, 200, 7))
+        bekle(gri)
+        assert w._toz_acik() and w.p == ilk
+        cek("4c_toz")
+        w.e_arac["el"].trigger()
+        bekle(lambda: not gri())
+        w.e_arac["leke"].trigger()
+        bekle(gri)
+        w.toz.setChecked(False)
+        bekle(lambda: not gri())
         assert dosya.ayar_oku(d / "foto 0.jpg")[0]["lekeler"] == w.p["lekeler"]
         QTest.mouseClick(t, Qt.LeftButton, Qt.AltModifier, t.ekrana([0.8, 0.5]).toPoint())
         assert len(w.p["lekeler"]) == 1
@@ -365,6 +410,34 @@ def main(cikti):
         assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once
         sec("Işık")
         assert set(acilan[-1][0]) == {"Işık", "Maskeler", "Kırpma ve döndürme"}, "son seçim hatırlanır"
+        # çekim ışığı: yalnız RAW'da açılır; yapıştırılınca matris her dosyanın kendi kamerasına göre kurulur
+        assert not w.isik_menu.isEnabled()
+        raw, matris = dosya.RAW, dosya.isik_matrisi
+        try:
+            dosya.RAW = {".jpg"}
+            dosya.isik_matrisi = lambda y, ad: [[2.0, 0, 0], [0, 1.0, 0], [0, 0, 0.5 if y == w.yol else 0.7]]
+            w._eylemleri_ayarla()
+            assert w.isik_menu.isEnabled() and w.e_isik[None].isChecked()
+            w._ayarla({**w.p, "sicaklik": 20.0})
+            w._durdu()
+            w.e_isik["gun"].trigger()
+            assert w.p["cekim_isigi"]["m"][2][2] == 0.5 and w.p["sicaklik"] == 0 and w.e_isik["gun"].isChecked()
+            w._durdu()
+            assert w.gecmis_liste.count() == 0 or w.gecmis_liste.item(0).text() == "Çekim ışığı: Gün ışığı"
+            sec("Çekim ışığı (yalnız RAW)")
+            w.yapistir()
+            assert dosya.ayar_oku(d / "foto 1.jpg")[0]["cekim_isigi"] == {"ad": "gun", "m": [[2, 0, 0], [0, 1, 0], [0, 0, 0.7]]}
+            w._toplu_geri_al()
+            assert dosya.ayar_oku(d / "foto 1.jpg")[0] == once and w.p["cekim_isigi"]["m"][2][2] == 0.5
+            dosya.isik_matrisi = lambda y, ad: None  # renk bilgisi olmayan dosya: ayar ve menüdeki işaret değişmez
+            w.e_isik["ampul"].trigger()
+            assert w.p["cekim_isigi"]["ad"] == "gun" and w.e_isik["gun"].isChecked()
+            w.e_isik[None].trigger()
+            assert w.p["cekim_isigi"] is None
+        finally:
+            dosya.RAW, dosya.isik_matrisi = raw, matris
+        w._ayarla({**w.p})
+        assert not w.isik_menu.isEnabled()
         uygulama.KopyaPenceresi.exec_ = gercek
 
         # önceki fotoğrafın ayarı: kırpma ve maske gelmez, Ctrl+Z geri alır
@@ -429,14 +502,19 @@ def main(cikti):
                 self.filigran.setCurrentIndex(self.filigran.findData("yazi"))
                 self.yazi.setText("© Deneme")
                 self.en_cok.setValue(0.3)
+                self.keskin.setCurrentIndex(self.keskin.findData("baski"))
                 self.show()
                 if cikti:
                     self.grab().save(str(cikti / "22_disa_aktar.png"))
                 return self.Accepted
         gercek, uygulama.DisaAktarPenceresi = uygulama.DisaAktarPenceresi, Sahte
         uygulama.QFileDialog.getSaveFileName = lambda *x: (str(cik / "suslu.jpg"), "")
+        verilen, asil = [], dosya.disa_aktar
+        dosya.disa_aktar = lambda *a: verilen.append(a[-1]) or asil(*a)
         w.disa_aktar()
         bekle(lambda: not w.aktar["kalan"])
+        dosya.disa_aktar = asil
+        assert verilen == ["baski"] and uygulama.DisaAktarPenceresi(w, w.ayar, False, 1).keskin.currentData() == "baski"
         r = Image.open(cik / "suslu.jpg")
         assert r.width == r.height and (cik / "suslu.jpg").stat().st_size <= 300_000
         uygulama.DisaAktarPenceresi = gercek
@@ -623,6 +701,22 @@ def main(cikti):
         beyaz = temiz.min(2) >= 254
         assert beyaz.any() and (son[beyaz] == (235, 40, 40)).all() and np.array_equal(son[~beyaz & (temiz.max(2) > 1)], temiz[~beyaz & (temiz.max(2) > 1)])
         w.e_patlama.trigger()
+
+        # vektörskop: renk kendi yönünde, gri merkezde; histogramın yerine geçer ve seçim saklanır
+        def merkez(renk):
+            s = parcalar.vektorskop(np.full((300, 400, 3), renk, np.uint8)).max(2)
+            y, x = np.nonzero(s)
+            assert len(y) == 1
+            return x[0] - 80, 80 - y[0]
+        assert max(map(abs, merkez((128, 128, 128)))) <= 1
+        assert merkez((200, 40, 40))[1] > 25 and merkez((40, 40, 200))[0] > 25 and max(merkez((40, 200, 40))) < -10
+        x, y = merkez((224, 172, 138))
+        assert abs(np.degrees(np.arctan2(y, x)) - 123) < 12, "ten çizgisi"
+        w.e_vektor.trigger()
+        assert w.histogram.height() > 150 and w.histogram.skop is not None and w.ayar.value("vektorskop", False, bool)
+        cek("14_vektorskop")
+        w.e_vektor.trigger()
+        assert w.histogram.height() == 60 and w.histogram.h is not None and not w.ayar.value("vektorskop", False, bool)
 
         # perspektifte ekran <-> fotoğraf koordinatı birbirini tutmalı
         w._ayarla(islem.varsayilan())
@@ -816,6 +910,23 @@ def main(cikti):
         cek("18_gokyuzu")
         QTest.mouseClick(t, Qt.LeftButton, pos=t.rect().center())
         w.maske_sil()
+
+        # kişi: düğme yerleri listeler, seçilen yer kendi adıyla maske olur
+        bulan, bilgi, istenen = uygulama.arkaplan.kisi_maskesi, QMessageBox.information, []
+        uygulama.arkaplan.kisi_maskesi = lambda im, yer: istenen.append(yer) or (None if yer == "Saç" else np.full(im.shape[:2], 200, np.uint8))
+        QMessageBox.information = lambda *x: istenen.append(x[2])
+        w.maske_dugme["Kişi"].click()
+        menu = QApplication.activePopupWidget()
+        assert [e.text() for e in menu.actions()] == list(uygulama.arkaplan.KISI_YERI)
+        menu.actions()[1].trigger()
+        menu.close()
+        assert istenen == ["Yüz"] and w.p["maskeler"][-1]["ad"] == "Yüz" and w._maske_simgesi(w.p["maskeler"][-1]) == "kisi"
+        w.maske_bul("Kıyafet", "cikar")
+        assert w.p["maskeler"][-1]["birles"] == "cikar"
+        n = len(w.p["maskeler"])
+        w.maske_bul("Saç")
+        assert "saç bulunamadı" in istenen[-1] and len(w.p["maskeler"]) == n
+        uygulama.arkaplan.kisi_maskesi, QMessageBox.information = bulan, bilgi
 
         # açılamayan dosya uygulamayı kapatmaz
         uyarilar = []
