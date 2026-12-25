@@ -6,7 +6,7 @@ import math
 import numpy as np
 from PyQt5.QtCore import QPoint, QPointF, QRect, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import QMenu, QPushButton, QScrollBar, QSizePolicy, QStyle, QStyleOptionButton, QToolTip, QWidget
+from PyQt5.QtWidgets import QInputDialog, QLabel, QMenu, QPushButton, QScrollBar, QSizePolicy, QStyle, QStyleOptionButton, QToolTip, QWidget
 
 import beste
 import besteci
@@ -398,6 +398,46 @@ class KanalRafi(Resimli):
 
 
 KLIP_RENGI = "#3a9fa8"  # ses klipleri desenlerin renklerinden ayrılsın
+
+
+class Sor(QInputDialog):
+    """Tek değer soran pencere: düğmeleri Türkçe, başlığı sığacak genişlikte. Hepsi (değer, tamam mı) döndürür."""
+
+    def __init__(self, ebeveyn, baslik, etiket):
+        super().__init__(ebeveyn)
+        self.setWindowTitle(baslik)
+        self.setLabelText(etiket)
+
+    def sor(self):
+        # Düğme ve yazı pencereyi kurar; değer ve sınırdan sonra gelmezse sayı sorarken Tamam kapalı kalıyor
+        self.setOkButtonText("Tamam")
+        self.setCancelButtonText("Vazgeç")
+        self.findChild(QLabel).setMinimumWidth(320)  # pencerenin eni içeriğine kilitli; başlığı yazı taşır
+        return self.exec_() == self.Accepted
+
+    @classmethod
+    def metin(cls, ebeveyn, baslik, etiket, ilk=""):
+        p = cls(ebeveyn, baslik, etiket)
+        p.setTextValue(ilk)
+        tamam = p.sor()
+        return p.textValue() if tamam else "", tamam
+
+    @classmethod
+    def tam(cls, ebeveyn, baslik, etiket, ilk, az, cok):
+        p = cls(ebeveyn, baslik, etiket)
+        p.setInputMode(cls.IntInput)
+        p.setIntRange(az, cok)
+        p.setIntValue(ilk)
+        return (p.intValue(), True) if p.sor() else (ilk, False)
+
+    @classmethod
+    def ondalik(cls, ebeveyn, baslik, etiket, ilk, az, cok, hane):
+        p = cls(ebeveyn, baslik, etiket)
+        p.setInputMode(cls.DoubleInput)
+        p.setDoubleDecimals(hane)
+        p.setDoubleRange(az, cok)
+        p.setDoubleValue(ilk)
+        return (p.doubleValue(), True) if p.sor() else (ilk, False)
 
 
 class MenuDugmesi(QPushButton):

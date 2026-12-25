@@ -12,7 +12,7 @@ import numpy as np
 from PyQt5.QtCore import QEvent, QRect, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QLinearGradient, QPainter
 from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
-                             QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
+                             QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 import beste
@@ -28,7 +28,7 @@ from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikoto import Otomasyonlu
-from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni
+from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor
 from muzikses import Klipli
 from parcalar import AnaPencere, Isci, Kaydirici
 
@@ -590,7 +590,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
                     sil.addAction(ad, lambda ad=ad: self._yerlesimler({a: x for a, x in l.items() if a != ad}))
 
     def _yerlesim_adla(self):
-        ad, tamam = QInputDialog.getText(self, "Yerleşimi kaydet", "Adı:")
+        ad, tamam = Sor.metin(self, "Yerleşimi kaydet", "Adı:")
         if tamam and ad.strip():
             self._yerlesim_kaydet(ad.strip()[:40])
 
@@ -1339,7 +1339,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         self._desenleri_goster()
 
     def _adlandir(self, o, baslik):
-        ad, tamam = QInputDialog.getText(self, "Adını değiştir", baslik + ":", text=o["ad"])
+        ad, tamam = Sor.metin(self, "Adını değiştir", baslik + ":", o["ad"])
         if tamam and ad.strip():
             o["ad"] = ad.strip()[:40]
             self.degisti(notalar=False)
@@ -1359,7 +1359,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         m.addAction("Başka...", self._uzunluk_sor)
 
     def _uzunluk_sor(self):
-        n, tamam = QInputDialog.getInt(self, "Desenin uzunluğu", "Kaç ölçü (1-64):", self.desen_olcusu(), 1, 64)
+        n, tamam = Sor.tam(self, "Desenin uzunluğu", "Kaç ölçü (1-64):", self.desen_olcusu(), 1, 64)
         if tamam:
             self.uzunluk_yaz(n)
 
@@ -1432,7 +1432,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
 
     def isaret_koy(self, t, ad=None):
         if ad is None:
-            ad, _ = QInputDialog.getText(self, "Bölüm adı", "Ad (Giriş, Nakarat gibi):")
+            ad, _ = Sor.metin(self, "Bölüm adı", "Ad (Giriş, Nakarat gibi):")
         if ad.strip():
             self.v["isaretler"] = sorted([x for x in self.v.get("isaretler", ()) if x[0] != t] + [[t, ad.strip()[:40]]])
             self.degisti(notalar=False)
@@ -1443,7 +1443,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
             self.haber("Şarkının başındaki tempo üstteki kutudan ayarlanır. Çizgiyi ileri al.")
             return
         if x is None:
-            x, tamam = QInputDialog.getDouble(self, "Tempo", "Yeni tempo:", beste.tempo(self.v, t), 20, 400, 1)
+            x, tamam = Sor.ondalik(self, "Tempo", "Yeni tempo:", beste.tempo(self.v, t), 20, 400, 1)
             if not tamam:
                 return
         self.v["tempolar"] = sorted([y for y in self.v.get("tempolar", ()) if y[0] != t] + [[t, x, gecis]])
@@ -1571,7 +1571,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
 
     def gruba_koy(self, k, ad):
         if ad is None:
-            ad, tamam = QInputDialog.getText(self, "Yeni grup", "Grubun adı:")
+            ad, tamam = Sor.metin(self, "Yeni grup", "Grubun adı:")
             if not tamam or not ad.strip():
                 return
         k["grup"] = ad.strip()[:30]
