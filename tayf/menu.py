@@ -21,9 +21,9 @@ IPUCU = "Fotoğrafı ya da projeyi bu pencereye sürükleyebilirsin; doğru mod�
 # Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı daha yapılmamış modül. Renkler logodaki sıradadır.
 DALLAR = (("Görsel", (1, 0, "Tasarım", "Mockup")), ("Çizim", (2, "Arayüz")), ("Yazı", (3, "PDF")), ("Ses ve video", ("Ses ve video", "Hareket")))
 TEK = Qt.AlignLeft | Qt.AlignVCenter
-KART_BOY, SATIR_ARA = 104, 16
+KART_BOY, KART_KISA, SATIR_ARA = 104, 84, 12  # yer daralınca önce kartlar KART_KISA'ya iner, sonra kollar kısalır
 ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 30
-SOLUK = 150  # seçili olmayan dalların ışık kolundaki opaklık (255 tam)
+SOLUK = 0.6  # seçili olmayan dalların ışık kolundaki parlaklık (1 tam)
 
 
 def _karis(a, b, o):
@@ -106,7 +106,8 @@ class Kart(QAbstractButton):
         c.setPen(QPen(_karis(tema.CIZGI, self.renk, self.vurgu), kalem))
         c.drawRoundedRect(QRectF(0, 0, w, h).adjusted(kalem / 2, kalem / 2, -kalem / 2, -kalem / 2), 14, 14)
         if self.ust:
-            c.fillRect(QRectF((w - KOL) / 2, 0, KOL, 4), QColor(self.renk))
+            en = self.parent().kol_en
+            c.fillRect(QRectF((w - en) / 2, 0, en, 4), QColor(self.renk))
         _kart_ici(c, QRectF(0, 0, w, h), self.simge, self.ad, self.tur, 21, tema.YAZI, QColor(self.renk).lighter(118), True)
         if self.is_:  # açık iş var; adı ve durumu ipucunda
             c.setPen(Qt.NoPen)
@@ -127,6 +128,7 @@ class AnaMenu(QWidget):
         self.setMinimumSize(900, 620)
         self.setAcceptDrops(True)
         self.ipucu = IPUCU
+        self.kol_en = KOL
         self.vurgulu, self.parlak, self.kollar = None, [1.0] * len(DALLAR), []  # vurgulanan kart, dalların parlaklığı, ışık kollarının yolları
         self.saat = QElapsedTimer()
         self.adimla = QTimer(self, interval=15, timeout=self._yumusat)
@@ -212,11 +214,11 @@ class AnaMenu(QWidget):
             self.adimla.stop()
 
     def _yerles(self):
-        """Pencere daralınca önce ışık kolları kısalır, sonra kartlar daralır."""
+        """Pencere daralınca önce kartlar biraz kısalır ki kollar uzun kalsın; sonra kollar, en son yine kartlar."""
         W, H, n = self.width(), self.height(), len(DALLAR)
         satir = max(len(dal) for _, dal in DALLAR)
         bos = H - 110 - 62 - CUBUK_BOY - (satir - 1) * SATIR_ARA  # kollara ve kartlara kalan yükseklik
-        self.kol = max(70, min(232, bos - satir * KART_BOY - 24))
+        self.kol = max(70, min(232, bos - satir * KART_KISA - 8))
         kart = min(KART_BOY, (bos - self.kol - 8) // satir)
         self.ust = max(8, (bos - self.kol - satir * kart) // 2) + 62  # ışık çubuğunun üstü
         en = min(276, (W - 80 - (n - 1) * ARA) // n)
@@ -227,6 +229,9 @@ class AnaMenu(QWidget):
             for k, r in zip(dal, yerler):
                 if isinstance(k, int):
                     self.kartlar[k].setGeometry(r)
+        # kısa kol sert döner; dönüşün yarıçapından kalın olursa ucu kırılır
+        uzak = max(abs(QRectF(y[0]).center().x() - W / 2 - (i - (n - 1) / 2) * 34) for i, y in enumerate(self.yerler))
+        self.kol_en = min(KOL, round(0.72 * (self.kol + 8) ** 2 / uzak))
         self.kollar = [self._kol_yolu(W / 2 + (i - (n - 1) / 2) * 34, QRectF(y[0]).center().x()) for i, y in enumerate(self.yerler)]
         self.alt.adjustSize()
         self.alt.move((W - self.alt.width()) // 2, H - 88)
@@ -241,10 +246,10 @@ class AnaMenu(QWidget):
         y0, y1 = self.ust + CUBUK_BOY - 6, self.ust + CUBUK_BOY + self.kol + 2
         orta, o = QPainterPath(QPointF(ust, y0)), y1 - y0
         orta.cubicTo(ust, y0 + o * 0.55, alt, y0 + o * 0.45, alt, y1)
-        sol, sag = [], []
+        sol, sag, ince = [], [], min(34, self.kol_en)
         for j in range(61):
             t = j / 60
-            p, a, g = orta.pointAtPercent(t), math.radians(orta.angleAtPercent(t)), (34 + (KOL - 34) * t) / 2
+            p, a, g = orta.pointAtPercent(t), math.radians(orta.angleAtPercent(t)), (ince + (self.kol_en - ince) * t) / 2
             dx, dy = math.sin(a) * g, math.cos(a) * g
             sol.append(QPointF(p.x() + dx, p.y() + dy))
             sag.append(QPointF(p.x() - dx, p.y() - dy))
@@ -263,7 +268,7 @@ class AnaMenu(QWidget):
             yol, y0, y1 = self.kollar[i]
             g, son = QLinearGradient(0, y0, 0, y1), QColor(renk)
             g.setColorAt(0, son)
-            son.setAlpha(round(SOLUK + (255 - SOLUK) * self.parlak[i]))
+            son = _karis(tema.TUVAL, renk, SOLUK + (1 - SOLUK) * self.parlak[i])  # saydam değil: kollar üst üste gelince leke olmasın
             g.setColorAt(1, son)
             c.fillPath(yol, g)
             sol = i < n / 2  # dalın adı, kolun geldiği yönün tersinde durur
@@ -279,7 +284,7 @@ class AnaMenu(QWidget):
                 c.setPen(QPen(QColor(tema.CIZGI), 1, Qt.DashLine))
                 c.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
                 if not j:
-                    c.fillRect(QRectF(orta - KOL / 2, r.y(), KOL, 4), QColor(renk))
+                    c.fillRect(QRectF(orta - self.kol_en / 2, r.y(), self.kol_en, 4), QColor(renk))
                 _kart_ici(c, r, self.arti[i], k, "Yakında", 18, tema.YAZI2, tema.YAZI3, False)
         c.setPen(Qt.NoPen)
         c.setBrush(QColor("#f4f1ea"))
