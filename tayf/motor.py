@@ -15,6 +15,7 @@ from PyQt5.QtCore import QEventLoop, QThread, pyqtSignal
 
 import beste
 import calgi
+import otomasyon
 import ses
 import sesefekt
 from beste import PPQ
@@ -75,6 +76,9 @@ class Plan:
         self.dongu = v["dongu"] if sarki else [0, self.son]
         self.sira = beste.sira(v)
         self.duyulan = self._duyulan(v)
+        self.oto = otomasyon.Harita(v, sarki, desen)
+        self.kapali = {k["id"] for k in v["kanallar"] if k["sessiz"] or solo and not k["solo"]}
+        self.kazanc = {k["id"]: k for k in v["kanallar"] if k["id"] not in self.kapali and any(h[:2] == ("kanal", k["id"]) for h in self.oto.hedefler)}  # sesi otomasyonla değişenler
 
     def hiz(self, t):
         """t'de bir örneğin kaç vuruş ilerlettiği. Tempo değişimleri yalnız şarkıdadır."""
@@ -135,6 +139,7 @@ class Motor:
         self.kanal_tepe = {}
         self.metronom, self.durunca_sus = False, True
         self.oran, self.sessizlik = {}, {}
+        self.oto, self.denetim, self.son_tepe = {}, otomasyon.Isleyici(), []  # {hedef: şu anki değeri}, denetçiler, izlerin önceki parçadaki tepesi
         self.mesgul, self.son, self.no = False, {}, 0  # notalar arka planda hazırlanıyor, nota()'daki son, çal/dur/git emirlerinin sayısı
         self.yuk = 0.0
         t = np.arange(1800) / HIZ
@@ -185,6 +190,10 @@ class Motor:
 
     # --- ses iş parçacığında ---
 
+    def canli(self):
+        """Çalıyor ya da duyulan bir ses var; değilse iş parçacıkları seyrek uyanır."""
+        return self.caliyor or bool(self.sesler or self.istek or self.oto) or max(self.son_tepe, default=0) > 1e-5
+
     def _istekler(self, p):
         while self.istek:
             ad, *a = self.istek.popleft()
@@ -227,6 +236,7 @@ class Motor:
             for s in self.sesler:
                 if s.kanal in kes and s.i > 0:  # birlikte başlayanlar birbirini kesmez
                     self._sustur(s, n, 220)
+        self.denetim.basilan.add(kanal)
         self.sesler.append(Ses(x, -n, kanal, perde, (guc / 100) ** 1.5 * ses.yay(1, pan / 100), canli))
 
     def _notalar(self, p):
@@ -242,7 +252,7 @@ class Motor:
                 b, u, kanal, perde, guc, pan, atla = p.olay[i]
                 if b >= son:
                     break
-                if kanal in p.kanal and p.kanal[kanal][3].any() and not (atla and self.zar.random() * 100 < atla):
+                if kanal in p.kanal and (p.kanal[kanal][3].any() or kanal in p.kazanc) and not (atla and self.zar.random() * 100 < atla):
                     n = min(int(n0 + (b - self.tik) / hiz), BLOK - 1)
                     self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul))
             if self.metronom:
@@ -275,6 +285,12 @@ class Motor:
         basta = self.tik
         if self.caliyor:
             self._notalar(p)
+        oto, ekler = {}, {}
+        if p.oto:
+            oto = self.denetim.isle(self, p.oto, basta if self.caliyor or self.bitti else None, p.hiz(basta))
+            for (tur, no, ad), x in oto.items():
+                ekler.setdefault((tur, no), {})[ad] = x
+        self.oto = oto
         yol, tempo = [None] * len(M), beste.tempo(p.v, basta) if p.sarki else p.v["tempo"]
         kanallar = {}
         kalan = []
@@ -297,6 +313,9 @@ class Motor:
         self.sesler = kalan
         for k, b in kanallar.items():
             _, _, _, g, iz, _, _ = p.kanal[k]
+            if ("kanal", k) in ekler and k in p.kazanc:
+                a = {**p.kazanc[k], **ekler["kanal", k]}
+                g = kazanc(a["duzey"]) * ses.yay(1, a["pan"] / 100)
             b *= self._yumusak(("k", k), g)
             self.kanal_tepe[k] = max(self.kanal_tepe.get(k, 0), float(np.abs(b).max()))
             iz = iz if iz < len(M) else 0
@@ -304,8 +323,11 @@ class Motor:
         if len(self.tepe) != len(M):
             self.tepe = np.zeros((len(M), 2), np.float32)
         cikti = [None] * len(M)
+        tepe = [0.0] * len(M)
         for i in p.sira:
             m, x = M[i], yol[i]
+            if ("iz", i) in ekler:
+                m = {**m, **ekler["iz", i]}
             if x is None:
                 if self.sessizlik.get(i, 9999) > 850:  # en uzun yankıdan uzun süredir sessiz ya da sesi sönmüş: efektleri boşuna çalıştırma
                     continue
@@ -316,7 +338,8 @@ class Motor:
             for e in list(m["efekt"]):
                 if e["acik"]:
                     ef = self._efekt(e)
-                    ef.a, ef.tempo = e["ayar"], tempo
+                    ek = ekler.get(("efekt", e["id"]))
+                    ef.a, ef.tempo = {**e["ayar"], **ek} if ek else e["ayar"], tempo
                     if e["tur"] == "titreme" and self.caliyor:
                         ef.yer = basta / PPQ
                     y = e["yan"]
@@ -324,13 +347,16 @@ class Motor:
             if self.sessizlik[i] > 40 and np.abs(x).max() < 1e-5 and not any(e["tur"] == "yanki" for e in m["efekt"]):  # yankının tekrarları arasında uzun boşluk olabilir
                 self.sessizlik[i] = 9999
             cikti[i] = x = x * self._yumusak(i, kazanc(m["duzey"]) * ses.yay(1, m["pan"] / 100) * np.float32(i in p.duyulan))
-            np.maximum(self.tepe[i], np.abs(x).max(1), out=self.tepe[i])
+            y = np.abs(x).max(1)
+            tepe[i] = y.max()
+            np.maximum(self.tepe[i], y, out=self.tepe[i])
             for h, g in m["gonder"]:
                 y = x * np.float32(kazanc(g * 0.8))
                 yol[h] = y if yol[h] is None else yol[h] + y
             if i:
                 h = m["cikis"]
                 yol[h] = x if yol[h] is None else yol[h] + x
+        self.son_tepe = tepe
         c = cikti[0] if cikti[0] is not None else np.zeros((2, BLOK), np.float32)
         if self.tiklar:
             c = c.copy()
@@ -488,7 +514,7 @@ class Calar(QThread):
                 bos = c.bytesFree()
                 self.bekleyen = (c.bufferSize() - bos) // 4
                 if bos < boy:
-                    self.msleep(2)
+                    self.msleep(2 if self.m.canli() else 8)
                     continue
                 g.write((np.clip(self._parca(), -1, 1).T * 32767).astype("<i2").tobytes())
         finally:

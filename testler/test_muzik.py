@@ -4,6 +4,7 @@
 import json
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
@@ -345,6 +346,100 @@ def zaman(w):
     assert w.panel.isVisible() and w.duzen.mapTo(w, QPoint()).y() < w.sekme.mapTo(w, QPoint()).y()
 
 
+def otomasyonlar(w):
+    """Eğri çizme, biçim, düzende otomasyon parçası, denetçiler, sağ tık menüsü, MIDI, kayıtta düğme."""
+    w.kip(False)
+    k = w.kanal_no
+    h = ["kanal", k, "duzey"]
+    w.egri_ekle(h)
+    g = w.egriler
+    assert w.sekme.currentIndex() == 3 and len(w.egri()["nokta"]) == 2 and w.o_sec.currentText().endswith("Düzey")
+    QTest.qWait(30)
+    p = g._yer(2 * PPQ, 0.25).toPoint()
+    QTest.mouseClick(g, Qt.LeftButton, pos=p)
+    n = w.egri()["nokta"]
+    assert len(n) == 3 and n[1][0] == 2 * PPQ and abs(n[1][1] - 0.25) < 0.02
+    suruk(g, p, g._yer(PPQ, 0.9).toPoint())
+    assert n[1][0] == PPQ and abs(n[1][1] - 0.9) < 0.02
+    _, q = next(iter(g._halkalar()))
+    suruk(g, q.toPoint(), q.toPoint() + QPoint(0, 40))
+    assert n[0][2] != 0
+    cek(w, "otomasyon")
+    QTest.mouseClick(g, Qt.RightButton, pos=g._yer(PPQ, n[1][1]).toPoint())
+    assert len(w.egri()["nokta"]) == 2
+    w.egri_bicimle("Pompa", 1)
+    assert len(w.egri()["nokta"]) >= 12
+    w.egri_sil()
+    assert w.egri() is None and not w.o_sec.isEnabled()
+    # sağ tık menüsü
+    o = w.k_kay["pan"]
+    o.customContextMenuRequested.emit(QPoint(5, 5))
+    assert [a.text() for a in w.ayar_menu.actions()][:2] == ["Açık desende otomasyon eğrisi", "Düzende otomasyon parçası"]
+    w.ayar_menu.close()
+    w.activateWindow()
+    n0, d0, no = len(w.v["parcalar"]), len(w.v["desenler"]), w.desen_no
+    w.oto_parcasi(["iz", 0, "duzey"])
+    assert (len(w.v["parcalar"]), len(w.v["desenler"])) == (n0 + 1, d0 + 1) and w.egri()["hedef"] == ["iz", 0, "duzey"]
+    w.egri_bicimle("Yükselen", 0)
+    cek(w, "otomasyon_parcasi")
+    w.desen_sil()
+    w.desen_sec(no)
+    # denetçiler
+    for tur in ("lfo", "tepe", "zarf", "formul", "xy"):
+        d = w.denetci_ekle(tur)
+        w.bagla(d, ["iz", 1, "pan"])
+        assert d["hedef"] and w.d_baglar.count() == 1 and w.d_liste.currentRow() == len(w.v["denetim"]) - 1
+        if tur == "formul":
+            w.d_metin.setText("v +")
+            w.d_metin.textEdited.emit("v +")
+            assert "okunamadı" in w.d_hata.text()
+            w._formul_yaz("0.5")
+        cek(w, "denetci_" + tur)
+    QTest.mouseClick(w.d_xy, Qt.LeftButton, pos=QPoint(1, 0))
+    assert w.denetci()["ayar"] == {"x": 0, "y": 100}, w.denetci()
+    assert w.d_paneller["xy"].o["y"].deger() == 100
+    w.baglari_kaldir(["iz", 1, "pan"])
+    assert not any(d["hedef"] for d in w.v["denetim"])
+    for _ in range(5):
+        w.denetci_sil()
+    assert not w.v["denetim"] and not w.d_govde.isVisible()
+    # MIDI: düğme öğrenme, güçlü nota, pedal
+    w.midi_ogren(h)
+    w.midi.al(0xB0, 21, 127)
+    assert w.v["midi"] == [[21, h]] and w.kanal()["duzey"] == 125 == w.k_kay["duzey"].deger()
+    w.midi.al(0xB3, 21, 80)
+    assert w.kanal()["duzey"] == 79
+    w.midi.al(0x90, 60, 90)
+    assert 60 in w.basili
+    w.midi.al(0xB0, 64, 127)
+    w.midi.al(0x80, 60, 0)
+    assert 60 in w.basili, "pedal basılıyken nota sürer"
+    w.midi.al(0xB0, 64, 0)
+    assert 60 not in w.basili
+    if sys.platform == "win32":  # Windows'un çağıracağı işlev, başka iş parçacığından
+        w.midi.ac()
+        threading.Thread(target=w.midi.islev, args=(0, 0x3C3, 0, 0x90 | 62 << 8 | 70 << 16, 0)).start()
+        bekle(lambda: 62 in w.basili, 5)
+        w.midi.al(0x90, 62, 0)
+        assert 62 not in w.basili
+    # kayıtta çevrilen düğme eğriye yazılır, çalarken uygulanır
+    w.git(0, False)
+    w.e_kayit.trigger()
+    w.cal()
+    for x in (20, 60, 100):
+        t = w.motor.tik
+        bekle(lambda t=t: w.motor.tik > t + 4, 5)
+        w.midi.al(0xB0, 21, x)
+    assert w.egri()["hedef"] == h and len(w.egri()["nokta"]) >= 4
+    bekle(lambda: tuple(h) in w.motor.oto, 5)
+    w.dur()
+    w.e_kayit.trigger()
+    w.egri_sil()
+    w.baglari_kaldir(h)
+    assert w.v["midi"] == []
+    w._kanal_yaz("duzey", 78)
+
+
 def mikser(w):
     w.sekme.setCurrentIndex(2)
     QTest.qWait(50)
@@ -428,6 +523,11 @@ def dosyalar(w, d):
     w.kanal_doldur(4)
     assert w.kaydedilmemis() and w._yaz(str(d / "is.tmz")) and not w.kaydedilmemis() and w.ozet()["durum"] == "Kaydedildi"
     v = json.loads(json.dumps(w.v))
+    p = muzik.DisaAktar(w, True)
+    p.show()
+    QTest.keyClick(p, Qt.Key_Return)
+    assert p.result() == p.Accepted, "Enter kaydeder, vazgeçmez"
+    w.activateWindow()
     w.sese_cevir(d / "cikti.mp3", "MP3, 192 kbit/sn", tavan=True)
     bekle(lambda: "cikti" in w.bildirim.yazi.text(), 60)
     assert abs(np.abs(ses.oku(d / "cikti.mp3")).max() - 0.966) < 0.12  # MP3 tepeyi içeriğe göre biraz değiştirir
@@ -507,7 +607,7 @@ def main(d):
     w.yeni()
     QTest.qWait(100)
     assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
-    for f in (raf, ritim, piyano, araclar, duzen, zaman, mikser, calma):
+    for f in (raf, ritim, piyano, araclar, duzen, zaman, otomasyonlar, mikser, calma):
         f(w)
         print("tamam", f.__name__)
     dosyalar(w, d)

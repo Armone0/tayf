@@ -58,6 +58,8 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `pikselciz.py`, `pikselkare.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; araçların ve karelerin hesabı, paletler ve dosyası |
 | `tahtaciz.py`, `tahta.py` | Akana: beyaz tahta penceresi; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
+| `muzikoto.py`, `otomasyon.py` | Otomasyon ve Denetçiler sekmeleri; eğrilerin, denetçilerin ve formülün hesabı |
+| `midigiris.py` | MIDI klavye ve düğmeler (winmm, ek paket yok) |
 | `besteci.py` | Piyano araçları: akor, arpej, ezgi... Nota listesi alır, yenisini döndürür |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |

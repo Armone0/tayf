@@ -133,6 +133,7 @@ def _dalga(f, *faz):
 
 class Efekt:
     AD, AYARLAR, YAN = "", [], False
+    OTOSUZ = ()  # her değişimi uzun hesap isteyen, otomasyona kapalı ayarlar
 
     def __init__(self):
         self.a, self.tempo, self.eski = {x[0]: x[-1] for x in self.AYARLAR}, 120.0, {}
@@ -342,7 +343,7 @@ class Yanki(Efekt):
 
 
 class Yankilanim(Efekt):
-    AD = "Oda"
+    AD, OTOSUZ = "Oda", ("sure", "on", "tiz", "alt")
     AYARLAR = [("sure", "Süre (sn/10)", 2, 80, 20), ("on", "Ön gecikme (ms)", 0, 200, 15), ("tiz", "Tiz sönümü", 0, 100, 50), ("alt", "Alt kesim (Hz)", 20, 800, 180),
                ("gen", "Genişlik", 0, 100, 100), ("kar", "Oda düzeyi", 0, 100, 25)]
 

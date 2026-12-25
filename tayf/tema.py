@@ -242,6 +242,12 @@ QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: 
 QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
 QPushButton:focus {{ border-color: {VURGU}; }}
 QPushButton:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QPushButton[menulu="true"] {{ padding-right: 19px; }}
+QPushButton[menulu="simgeli"] {{ padding-left: 4px; padding-right: 22px; }}
+QPushButton[dilim="ilk"] {{ border-top-right-radius: 0; border-bottom-right-radius: 0; }}
+QPushButton[dilim="orta"] {{ border-radius: 0; border-left: none; }}
+QPushButton[dilim="son"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }}
+QPushButton[dilim]:checked {{ background: {VURGU}; border-color: {VURGU}; color: {VURGU_YAZI}; }}
 QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }}
 QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
