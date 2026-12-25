@@ -2,6 +2,43 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.5.3] - 2026-12-25
+
+Ana menüde ışık kolları yeniden uzun ve pürüzsüz.
+
+### Düzeltildi
+
+- **Ana menünün renkli kolları** eski uzun, yumuşak biçimine döndü: dört kartlı dalda kısalıp ucu kırılmaz, kartların üstüne gelince üst üste binen yerlerde leke olmaz.
+
+## [2.5.2] - 2026-12-25
+
+Ana menüde yanıp sönmeyen kartlar ve Tasarım taslağı.
+
+### Eklendi
+
+- Ana menünün görsel dalında, Ayzıt'ın altında **Tasarım** taslak kartı (“Yakında”).
+
+### Düzeltildi
+
+- **Ana menüde kartlar arası geçiş** yanıp sönmez: vurgu bir karttan ötekine yumuşakça geçer, aradaki boşlukta sönmez, öbür dallar daha az kararır.
+
+## [2.5.1] - 2026-12-25
+
+Ana menüden modüle animasyonlu geçiş, koyu başlık çubuğu ve titremesiz pencereler.
+
+### Eklendi
+
+- **Modül geçişi:** ana menüde seçtiğin kart büyüyüp modüle dönüşür, menüye dönünce modül kartına küçülür. Çeyrek saniye sürer, beklemeden çalışmaya başlayabilirsin; Windows'ta animasyonları kapattıysan görünmez.
+
+### Değişti
+
+- **Başlık çubuğu** bütün pencerelerde koyu; Windows açık temadayken de beyaz kalmaz.
+- **Gönder** düğmesinin çevresi ferahladı.
+
+### Düzeltildi
+
+- **Modül seçerken titreme:** yeni modül ekrana ancak çizimi bitince gelir, arada masaüstü ya da boş pencere görünmez.
+
 ## [2.5] - 2026-12-25
 
 Açılışta modül seçilen ana menü, işi modüller arasında taşıyan Gönder düğmesi; Ayzıt'ta kişi maskesi, kamera kalibrasyonu ve yumuşak parıltı.
@@ -289,6 +326,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.5.3]: https://github.com/Armone0/tayf/releases/tag/v2.5.3
 [2.5]: https://github.com/Armone0/tayf/releases/tag/v2.5
 [2.4]: https://github.com/Armone0/tayf/releases/tag/v2.4
 [2.2]: https://github.com/Armone0/tayf/releases/tag/v2.2

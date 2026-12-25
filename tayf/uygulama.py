@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import traceback
+from contextlib import nullcontext
 from pathlib import Path
 
 import cv2
@@ -23,6 +24,7 @@ import arkaplan
 import coklu
 import dosya
 import eklenti
+import gecis
 import islem
 import tema
 import yapay
@@ -311,7 +313,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.5</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 2.5.3</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
@@ -2458,15 +2460,21 @@ class Pencere(AnaPencere):
             for d in (self.kutuphane, self.kuyruk_pencere):
                 if d:
                     d.close()
+        eski = onceki.grab() if onceki is not p and onceki.isVisible() and not onceki.isMinimized() and gecis.animasyon_acik() else None
         if onceki is not p:
             p.restoreGeometry(onceki.saveGeometry())
         p.setWindowState(p.windowState() & ~Qt.WindowMinimized)
-        p.show()
-        p.raise_()
+        with nullcontext() if p.isVisible() else gecis.perde(p):
+            p.show()
+            p.raise_()
+            gecis.simdi_ciz(p)
+            if eski:
+                kart = self.menu.kartlar[(self, self.studyo, self.cizim, self.sayfa).index(onceki if p is self.menu else p)] if self.menu in (onceki, p) else None
+                gecis.Gecis(p, eski, kart and kart.geometry(), kart and kart.renk, onceki is self.menu)
         p.activateWindow()
         for o in (self.menu, self.studyo, self.cizim, self.sayfa, self):
             if o and o is not p:
-                o.hide()
+                gecis.sessiz_gizle(o)
         self.canli.one_geldi(p)
 
     def _modul(self, i):
@@ -2946,6 +2954,7 @@ def uygulama():
     tema.yazi_tiplerini_yukle(VERI)
     a.setStyleSheet(tema.stil(VERI))
     a.setWindowIcon(QIcon(tema.uygulama_simgesi()))
+    gecis.koyu_baslik(a)
     return a
 
 
