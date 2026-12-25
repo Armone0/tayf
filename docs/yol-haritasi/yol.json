@@ -1,4 +1,4 @@
-{"guncelleme":"2026-12-25","simdi":"s2-8","kollar":[
+{"guncelleme":"2026-12-25","simdi":"menu","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Beyaz tahta", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
@@ -91,10 +91,27 @@
   {"id": "panelgizle", "ad": "Yan panelleri gizleme", "m": "ortak", "d": "bitti", "not": "F8 sol paneli, F7 sağ paneli gizler.", "pr": 58},
   {"id": "yayin28", "ad": "2.8.1'i yayınlama", "m": "ortak", "d": "bitti", "pr": 63}
 ]},
+{"id":"menu","no":"Şimdi","ad":"Müzik stüdyosu büyüyor","tarih":"","ozet":"Korkut hızlandırıldı, sırada piyano araçları var.","isler":[
+  {"id": "muzikhiz", "ad": "Müzik stüdyosunu hızlandırma", "m": "sesvideo", "d": "bitti", "ilgili": ["sesmodul"], "not": "Ses ayrı işlemde çalışır, ekranda yalnız değişen yer çizilir.", "pr": 65},
+  {"id": "muzikpiyano", "ad": "Piyano araçları", "m": "sesvideo", "d": "simdi", "bekler": ["muzikhiz"], "not": "Akor, ezgi ve arpej üretme, nota kesme ve susturma, ince perde."}
+]},
+{"id":"muzik","no":"Müzik","ad":"Müzik stüdyosunun sonraki aşamaları","tarih":"","ozet":"Biri bitince sıradakine geçilir.","isler":[
+  {"id": "muzik3", "ad": "Adımlar ve ritim", "m": "sesvideo", "d": "plan", "bekler": ["muzikpiyano"]},
+  {"id": "muzik4", "ad": "Zaman ve düzen", "m": "sesvideo", "d": "plan", "bekler": ["muzik3"]},
+  {"id": "muzik5", "ad": "Otomasyon ve denetim", "m": "sesvideo", "d": "plan", "bekler": ["muzik4"]},
+  {"id": "muzik6", "ad": "Türk müziği", "m": "sesvideo", "d": "plan", "bekler": ["muzik5"]},
+  {"id": "muzik7", "ad": "Gerçek sesler", "m": "sesvideo", "d": "plan", "bekler": ["muzik6"]},
+  {"id": "muzik8", "ad": "Örnekleyici ve kitler", "m": "sesvideo", "d": "plan", "bekler": ["muzik7"]},
+  {"id": "muzik9", "ad": "Mikser ve efektler", "m": "sesvideo", "d": "plan", "bekler": ["muzik8"]},
+  {"id": "muzik10", "ad": "Ölçüm", "m": "sesvideo", "d": "plan", "bekler": ["muzik9"]},
+  {"id": "muzik11", "ad": "Derin ses", "m": "sesvideo", "d": "plan", "bekler": ["muzik10"]},
+  {"id": "muzik12", "ad": "VST3 eklentileri", "m": "sesvideo", "d": "plan", "bekler": ["muzik11"]},
+  {"id": "muzik13", "ad": "Modüler alan", "m": "sesvideo", "d": "plan", "bekler": ["muzik12"]},
+  {"id": "muzik14", "ad": "Sahne ve yardımcılar", "m": "sesvideo", "d": "plan", "bekler": ["muzik13"]}
+]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
   {"id": "lensprofil", "ad": "Hazır lens profilleri", "m": "ayzit", "d": "ertelendi", "ilgili": ["kalibrasyon"], "onay": "profil verisi ve lisansı"},
-  {"id": "muzikkalan", "ad": "Müzik stüdyosunun sonraki 13 aşaması", "m": "sesvideo", "d": "ertelendi", "bekler": ["sesmodul"], "not": "Piyano araçları, ritim, otomasyon, Türk müziği, gerçek sesler, örnekleyici, VST3 eklentileri ve sahne. Şimdilik durdu; devam edince önce hızlandırma yapılacak."},
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
   {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
 ]},
