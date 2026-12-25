@@ -236,7 +236,7 @@ def studyo_egitimi(p):
          lambda: [dugme("yazi"), s], None, lambda: sum(bool(k.yazi) for k in s.katmanlar) > baslangic["yazi"]),
         ("Taşı ve boyutlandır", "<b>Taşı</b> aracıyla (V) sürükle. Köşelerden büyür, üstteki yuvarlaktan döner.",
          lambda: [s, dugme("tasi")], lambda: p._arac("tasi"), None),
-        ("Katman paneli", "Kutucuk katmanı gizler. <b>Opaklık</b> ve karışım listesi, katmanın alttakilerle nasıl "
+        ("Katman paneli", "Göz katmanı gizler. <b>Opaklık</b> ve karışım listesi, katmanın alttakilerle nasıl "
          "birleşeceğini belirler.", lambda: [p.panel, s], None, None),
         ("İki tür kayıt", "<b>Projeyi kaydet</b> katmanları saklar, sonra devam edersin. <b>Dışa aktar</b> paylaşılacak "
          "JPEG ya da PNG'yi üretir. İkisi de Dosya menüsünde.", lambda: [], None, None),
@@ -421,7 +421,8 @@ def yenilik_studyo(p, ana=None):
         ("Ayarını ver", "Kaydırıcıları oynat. İstediğin an yeniden değiştirir, gizler ya da silersin. <b>Maske ekle</b> ile "
          "yalnız bir yerde gösterebilirsin.", lambda: [p.ayar_panel, s], None, oynadi),
         ("Katman efektleri", "<b>Yazı</b> aracıyla (T) bir yazı ekle, sonra <b>Efektler</b>'e basıp gölge, dış çizgi ya da parıltı ver.",
-         lambda: [p.efekt_d, s], None, lambda: any(k.stil for k in s.katmanlar)),
+         lambda: [p.arac_dugmesi("yazi") if p.efekt_d.isHidden() else p.efekt_d, s],  # ayar katmanında Efektler gizli
+         None, lambda: any(k.stil for k in s.katmanlar)),
         ("Alttakine kırp", "Listeden <b>Ton ve doygunluk</b> katmanını seç, <b>Ctrl+Alt+G</b>'ye bas: artık yalnız altındaki katmanı "
          "etkiler. Bir fotoğrafı yazının üstüne koyup kırparsan da yalnız harflerin içinde görünür.",
          lambda: [p.liste, s], None, lambda: any(k.kirp for k in s.katmanlar)),

@@ -46,6 +46,9 @@ Ayzıt'ta kopyalar, geçmiş ve iki fotoğrafı karşılaştırma; bayraklar, re
 - **Renklendirme** (Ayzıt): renk tekerlerinin adları ile altındaki sekmelerin arası açıldı.
 - **Leke silme ve Hazır ayarlar** (Ayzıt): açıklamalar artık düğmeye benzemez, düğmeler simgeli ve ferah. "Bütün düzeltmeleri kaldır" yalnız düzeltme varken görünür.
 - **Detay ve efekt, Objektif düzeltme, LUT** (Ayzıt): kaydırıcılar başlıklı gruplara ayrıldı; LUT'un gücü ve Kaldır düğmesi yalnız LUT seçiliyken görünür.
+- **Ülgen'in sağ paneli:** açık olan araç ve seçili katman simgeli başlıkla görünür, çizgilerle ayrılır; seçili katman listede renkli çerçeveyle belli olur, düğmeler simgeli.
+- **Tulpar'ın sağ paneli:** Ülgen'le aynı düzende; Birleştir, Çıkar ve Kesiştir düğmeleri ne yaptığını gösteren simgelerle.
+- **Ulukayın'ın panelleri:** metin kutusu ayarları öbür bölümlerle aynı hizada, açık sayfa listede renkli çerçeveyle belli olur.
 
 ### Düzeltildi
 
