@@ -16,6 +16,7 @@ from PyQt5.QtCore import QCoreApplication
 import beste
 import besteci
 import calgi
+import klip
 import makam
 import motor
 import otomasyon
@@ -603,9 +604,82 @@ def turk_muzigi(d):
     assert np.isfinite(x).all() and np.abs(x).max() > 0.05
 
 
+def klipler(d):
+    """Ses klipleri: yerinde ve aynen çalar, bölünce ses değişmez, tempoya uyar, ters döner, dosyada kalır."""
+    t = np.arange(4 * HIZ) / HIZ
+    x = np.stack([np.sin(2 * np.pi * 440 * t) * 0.3] * 2).astype(np.float32)
+    v = beste.bos()
+    v["mikser"][0]["efekt"] = []
+    p = beste.klip_ekle(v, klip.yeni("a", giris=0, cikis=0), 2, OLCU, 4.0)
+    assert p["uzun"] == 8 * PPQ and beste.sarki_sonu(v) == 3 * OLCU
+    y, b = motor.dok(v, {"a": x}), 2 * HIZ
+    assert not np.abs(y[:, :b]).max() and np.abs(y[:, b:b + 4 * HIZ - 9] - x[:, :-9]).max() < 1e-6
+    q = beste.parca_bol(p, OLCU + 250, v)
+    v["parcalar"].append({**q, "id": 99})
+    assert np.array_equal(motor.dok(v, {"a": x}), y), "bölünen klip kesintisiz sürer"
+    y = motor.dok(v, {"a": x}, aralik=(2 * OLCU, 3 * OLCU))
+    assert np.abs(y[:, 100:HIZ] - x[:, 2 * HIZ + 100:3 * HIZ]).max() < 1e-6, "ortadan başlayınca kaldığı yerden"
+    v["izler"][2]["sessiz"] = True
+    assert not np.abs(motor.dok(v, {"a": x})).max()
+    v["izler"][2]["sessiz"] = False
+    # hız, tempo, ters
+    v["parcalar"] = [p]
+    p.update(uzun=8 * PPQ, klip=klip.yeni("a", tempo=120, giris=0))
+    beste.klip_yaz(v, p, 4.0, hiz=200)
+    assert p["uzun"] == 4 * PPQ and p["klip"]["hiz"] == 200
+    beste.klip_yaz(v, p, 4.0, hiz=100, uy=1)
+    v["tempo"] = 90
+    assert abs(beste.klip_yeri(v, p, OLCU + 8 * PPQ) - 4) < 1e-6 and p["uzun"] == 8 * PPQ
+    for koru, f in ((1, 440), (0, 330)):
+        p["klip"]["koru"] = koru
+        y = motor.dok(v, {"a": x})[0, -3 * HIZ:-2 * HIZ]
+        assert abs(np.abs(np.fft.rfft(y * np.hanning(HIZ))).argmax() - f) <= 2, "yavaşlayınca perde kalır, plak gibiyken iner"
+    v["tempo"], x2 = 120, x * np.linspace(0, 1, x.shape[1], dtype=np.float32)
+    p["klip"].update(uy=0, bas=3.0)
+    p["uzun"] = 2 * PPQ
+    beste.klip_yaz(v, p, 4.0, ters=1)
+    assert p["klip"]["bas"] == 0, "son saniye ters dönünce kaydın başı olur"
+    y = motor.dok(v, {"a": x2})
+    assert np.abs(y[:, b:b + 4000]).max() > 0.29 and np.abs(y[:, b + HIZ - 5000:b + HIZ - 500]).max() < 0.24
+    # canlı çalarken: hazır olmayan klip beklenir, sonra yerinden girer
+    v["tempo"], p["klip"]["uy"], p["bas"], istendi = 100, 1, 0, []
+    m = motor.Motor()
+    m.klip_iste = lambda: istendi.append(1)
+    m.yukle(v, True, 1, {"a": x})
+    m.cal(0)
+    assert not np.abs(m.uret()).max() and istendi
+    m.plan.klip_sesi(m.depo, m.plan.klip[p["id"]][0][2])
+    assert np.abs(np.concatenate([m.uret() for _ in range(3)], 1)).max() > 0.1 and len(m.sesler) == 1
+    m.istek.append(("dinle", x))
+    v["parcalar"] = []
+    m.yukle(v, True, 1, {"a": x})
+    m.dur()
+    for _ in range(12):
+        m.uret()
+    assert not m.sesler and not m.acik and not m.canli()
+    # çözümleme
+    z, r = np.zeros((2, 10 * HIZ), np.float32), np.random.default_rng(1)
+    yerler = [int(i * 60 / 96 * HIZ) for i in range(16)]
+    for i, y in enumerate(yerler):
+        z[:, y:y + 4000] += r.standard_normal(4000) * np.exp(-np.arange(4000) / 600) * (0.6 if i % 2 else 0.3)
+    bulunan = klip.vuruslar(z)
+    assert len(bulunan) == 16 and max(abs(a - b) for a, b in zip(bulunan, yerler)) < 120 and abs(klip.tempo_bul(z) - 96) < 0.5
+    assert klip.tempo_bul(x * 0) is None and klip.vuruslar(x * 0) == [] and klip.tempo_bul(x[:, :50]) is None
+    # dalga düzenleme
+    assert klip.sil(x, 10, 20).shape[1] == x.shape[1] - 10 and np.array_equal(klip.yapistir(klip.sil(x, 10, 20), 10, x[:, 10:20]), x)
+    assert abs(np.abs(klip.duzeyle(x, 0, HIZ)[:, :HIZ]).max() - 0.97) < 1e-4 and abs(x[0, klip.sifira(x, 1234)]) < 0.02 and np.array_equal(klip.tersle(klip.tersle(x, 5, 99), 5, 99), x)
+    # dosya
+    v["parcalar"] = [p]
+    beste.kaydet(v, {"a": x, "bos": x}, d / "k.tmz")
+    v2, o2 = beste.ac(d / "k.tmz")
+    assert v2["surum"] == 4 and v2["parcalar"] == v["parcalar"] and list(o2) == ["a"]
+    v2["parcalar"][0]["klip"]["bas"] = -1
+    hata(lambda: beste.denetle(v2))
+
+
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

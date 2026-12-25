@@ -176,7 +176,7 @@ class Motor:
         self.istek = Istek()     # öbür iş parçacıklarından gelen canlı notalar ve emirler
         self.tepe = np.zeros((1, 2), np.float32)
         self.kanal_tepe = {}
-        self.metronom, self.durunca_sus = False, True
+        self.metronom, self.durunca_sus, self.sonsuz = False, True, False  # sonsuz: mikrofon kaydında şarkı bitince durma
         self.oran, self.sessizlik = {}, {}
         self.oto, self.denetim, self.son_tepe = {}, otomasyon.Isleyici(), []  # {hedef: şu anki değeri}, denetçiler, izlerin önceki parçadaki tepesi
         self.mesgul, self.son, self.no = False, {}, 0  # notalar arka planda hazırlanıyor, nota()'daki son, çal/dur/git emirlerinin sayısı
@@ -353,7 +353,7 @@ class Motor:
                 self._klipler_sus(min(int(n0), BLOK - 1))
             if kalan <= 1e-9:
                 break
-        if not d and self.tik >= p.son:
+        if not d and self.tik >= p.son and not self.sonsuz:
             self.caliyor, self.bitti = False, True
 
     def _yumusak(self, ad, v):

@@ -315,6 +315,7 @@ QCheckBox::indicator:focus, QRadioButton::indicator:focus {{ border-color: {VURG
 QRadioButton::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 1px solid {SIFIR}; border-radius: 7px; }}
 QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {VURGU}; }}
 QListWidget {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; outline: 0; }}
+QTreeView#agac {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; outline: 0; }}
 QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 3px; }}
 QListWidget::item:hover {{ background: {CUBUK}; }}
 QListWidget::item:selected {{ background: {SECILI}; color: {YAZI}; border-left: 2px solid {VURGU}; }}

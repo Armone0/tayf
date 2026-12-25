@@ -64,6 +64,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `besteci.py` | Piyano araçları: akor, arpej, ezgi... Nota listesi alır, yenisini döndürür |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |
+| `klip.py`, `muzikses.py` | Ses kliplerinin hesabı (hız, perde, vuruş ve tempo bulma); klip paneli, dalga düzenleyici, mikrofon, Sesler sekmesi |
 | `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |
 | `calisma.py` | PyQt5'ten önce Microsoft C++ kitaplığının yenisini yükler; onsuz pedalboard Windows'ta çöker |
 | `kutuphane.py` | Fotoğraf kütüphanesi |

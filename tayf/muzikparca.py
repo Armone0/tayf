@@ -12,6 +12,7 @@ import beste
 import besteci
 import makam
 import sesefekt
+import klip
 import tema
 from beste import ADIM, OLCU, PPQ, VURUSLAR, nota_al, nota_yaz
 
@@ -394,6 +395,9 @@ class KanalRafi(Resimli):
             self.kay.setValue(self.kay.value() - 4 * yon)
         else:
             e.ignore()
+
+
+KLIP_RENGI = "#3a9fa8"  # ses klipleri desenlerin renklerinden ayrılsın
 
 
 class MenuDugmesi(QPushButton):
@@ -1024,7 +1028,7 @@ class SarkiDuzeni(ZamanIzgarasi):
             return
         o, _ = self.bul(e.pos())
         t = self.t(e.pos().x())
-        self.is_ = "arac", {"bicak": self.yapis(t, e), "sustur": not (o or {}).get("sessiz"), "kaydir": o and (o, o["ofset"], t)}[self.arac]
+        self.is_ = "arac", {"bicak": self.yapis(t, e), "sustur": not (o or {}).get("sessiz"), "kaydir": o and (o, o["klip"]["bas"] if "klip" in o else o["ofset"], t)}[self.arac]
         self._arac(e)
 
     def _arac(self, e):
@@ -1032,7 +1036,11 @@ class SarkiDuzeni(ZamanIzgarasi):
         if self.arac == "kaydir":  # parça yerinde durur, içindeki desen kayar
             if deger:
                 o, ofset, t0 = deger
-                yeni = (ofset - self.yapis(abs(self.t(p.x()) - t0), e) * (1 if self.t(p.x()) > t0 else -1)) % beste.bul(self.P.v["desenler"], o["desen"])["uzun"]
+                yeni = (ofset - self.yapis(abs(self.t(p.x()) - t0), e) * (1 if self.t(p.x()) > t0 else -1))
+                if "klip" in o:
+                    self._klip_kaydir(o, deger, yeni)
+                    return
+                yeni %= beste.bul(self.P.v["desenler"], o["desen"])["uzun"]
                 if yeni != o["ofset"]:
                     o["ofset"] = yeni
                     self.P.degisti(sonra=True)
@@ -1041,13 +1049,26 @@ class SarkiDuzeni(ZamanIzgarasi):
         if o is None:
             return
         if self.arac == "bicak":
-            yeni = beste.parca_bol(o, deger)
+            yeni = beste.parca_bol(o, deger, self.P.v)
             if yeni:
                 self.ekle(yeni)
                 self.P.degisti(sonra=True)
         elif bool(o.get("sessiz")) != deger:
             o["sessiz"] = deger
             self.P.degisti(sonra=True)
+
+    def _klip_kaydir(self, o, deger, yeni):
+        """Kaydın çalınan yeri kayar; yeni, vuruş olarak kayan miktarı taşır."""
+        k, bas = o["klip"], deger[1]
+        x = max(0.0, bas + (yeni - bas) * self.sn_tik(o))
+        if x != k["bas"]:
+            k["bas"] = x
+            self.P.degisti(sonra=True)
+
+    def sn_tik(self, o):
+        """Bir vuruşta kaydın kaç saniyesi geçer."""
+        t = beste.tempo(self.P.v, o["bas"])
+        return 60 / PPQ / t * klip.oran(o["klip"], t)
 
     def kenar_suruk(self, e):
         if self.is_[0] == "arac":
@@ -1067,7 +1088,7 @@ class SarkiDuzeni(ZamanIzgarasi):
         o["bas"], o["uzun"], o["iz"] = int(b), int(u), s
 
     def kopya(self, o):
-        return dict(o)
+        return {**o, "klip": dict(o["klip"])} if "klip" in o else dict(o)
 
     def ekle(self, o):
         o["id"] = self.P.yeni_no()
@@ -1087,7 +1108,8 @@ class SarkiDuzeni(ZamanIzgarasi):
         return max((p["bas"] + p["uzun"] for p in self.P.v["parcalar"]), default=0) + 8 * self.P.olcu(True)[1]
 
     def dokunuldu(self, o, _):
-        if o["desen"] != self.P.desen_no:
+        self.P.klip_sec(o if "klip" in o else None)
+        if "klip" not in o and o["desen"] != self.P.desen_no:
             self.P.desen_sec(o["desen"])
 
     def dongu_yaz(self, d):
@@ -1109,7 +1131,10 @@ class SarkiDuzeni(ZamanIzgarasi):
         o, _ = self.bul(e.pos()) if self.alan().contains(e.pos()) else (None, False)
         if o:
             self.is_ = None
-            self.ac.emit(o["desen"])
+            if "klip" in o:
+                self.P.dalga_ac(o)
+            else:
+                self.ac.emit(o["desen"])
         elif e.x() < self.SOL and e.y() > self.UST and e.x() >= 24:
             self.P.iz_adlandir(self.satiri(e.y()))
         else:
@@ -1126,11 +1151,11 @@ class SarkiDuzeni(ZamanIzgarasi):
             c.fillRect(QRectF(self.SOL, self.y(s), self.width(), self.satir - 1), QColor("#222222" if s % 2 else "#262626"))
         self.zemin(c, None)
         for p in P.v["parcalar"]:
-            r, d = self.kutu(p), desenler.get(p["desen"])
-            if not d or r.right() < self.SOL or r.x() > self.width():
+            r, d = self.kutu(p), desenler.get(p.get("desen"))
+            if not (d or "klip" in p) or r.right() < self.SOL or r.x() > self.width():
                 continue
-            sec, sus = self.secili(p), izler[p["iz"]]["sessiz"] or p.get("sessiz")
-            renk = QColor(d["renk"]) if not sus else QColor(tema.SIFIR)
+            sec, sus = self.secili(p) or p["id"] == P.klip_no, izler[p["iz"]]["sessiz"] or p.get("sessiz")
+            renk = QColor(d["renk"] if d else KLIP_RENGI) if not sus else QColor(tema.SIFIR)
             c.setRenderHint(QPainter.Antialiasing)
             c.setPen(QPen(QColor("#ffffff") if sec else renk, 1.4 if sec else 1))
             c.setBrush(_saydam(renk.darker(190), 235))
@@ -1141,7 +1166,15 @@ class SarkiDuzeni(ZamanIzgarasi):
             c.setRenderHint(QPainter.Antialiasing, False)
             c.save()
             c.setClipRect(QRectF(a).intersected(r))
-            _yaz(c, QRectF(max(r.x(), self.SOL) + 5, r.y(), r.right() - max(r.x(), self.SOL) - 8, 12), d["ad"], 10, "#1a1a1a", kalin=True)
+            _yaz(c, QRectF(max(r.x(), self.SOL) + 5, r.y(), r.right() - max(r.x(), self.SOL) - 8, 12), d["ad"] if d else p["klip"]["ses"], 10, "#1a1a1a", kalin=True)
+            if not d:
+                oz = P.ozeti(p["klip"]["ses"])
+                if oz:
+                    P.klip_ciz(c, r, a, *oz, p, self.sn_tik(p), self.px, renk)
+                else:
+                    _yaz(c, r.adjusted(5, 13, -2, 0), "Kayıt bulunamadı", 10, tema.YAZI2)
+                c.restore()
+                continue
             hepsi = [n for no, l in d["nota"].items() if no in kanallar for n in l if n[0] < d["uzun"]]
             if len({n[2] for n in hepsi}) == 1:  # yalnız adımlar: kanal sırasını yükseklik yap
                 sira = {no: i for i, no in enumerate(reversed([str(k["id"]) for k in P.v["kanallar"]]))}
@@ -1204,7 +1237,7 @@ class MiniHarita(Resimli):
         renk = {x["id"]: x["renk"] for x in d.P.v["desenler"]}
         h = (self.height() - 4) / max(1, max((p["iz"] for p in d.ogeler()), default=0) + 1)
         for p in d.ogeler():
-            c.fillRect(QRectF(d.SOL + p["bas"] * o, 2 + p["iz"] * h, max(1, p["uzun"] * o - 0.5), max(1, h - 0.5)), QColor(tema.SIFIR if p.get("sessiz") else renk.get(p["desen"], tema.SIFIR)))
+            c.fillRect(QRectF(d.SOL + p["bas"] * o, 2 + p["iz"] * h, max(1, p["uzun"] * o - 0.5), max(1, h - 0.5)), QColor(tema.SIFIR if p.get("sessiz") else renk.get(p.get("desen"), KLIP_RENGI)))
         c.setPen(QPen(QColor(tema.YAZI2), 1))
         x0, x1 = max(0, d.t(d.SOL)) * o, d.t(d.width()) * o
         c.drawRect(QRectF(d.SOL + x0 + 0.5, 0.5, min(x1, self.width() - d.SOL - 1) - x0 - 1, self.height() - 1))

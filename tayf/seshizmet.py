@@ -52,6 +52,8 @@ class Hizmet:
             self.h.uyan.set()
         elif ad == "ses":
             self.ornekler[a[0]] = a[1]
+        elif ad == "sonsuz":
+            m.sonsuz = a[0]
         elif ad == "metronom":
             m.metronom = a[0]
         elif ad == "kanal":
@@ -236,6 +238,9 @@ class SesMotoru(QObject):
 
     def birak(self, kanal, perde):
         self._yolla("birak", kanal, perde)
+
+    def sonsuz(self, v):
+        self._yolla("sonsuz", v)
 
     def dinle(self, x):
         """Kaydı projeden bağımsız çalar; None: durdurur."""

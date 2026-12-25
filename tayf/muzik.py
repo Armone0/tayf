@@ -29,6 +29,7 @@ from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikoto import Otomasyonlu
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni
+from muzikses import Klipli
 from parcalar import AnaPencere, Isci, Kaydirici
 
 IZGARALAR = {"Yakınlığa göre": 0, "Ölçü": OLCU, "Vuruş": PPQ, "1/2 vuruş": PPQ // 2, "1/3 vuruş": PPQ // 3, "Adım": ADIM, "1/6 vuruş": PPQ // 6, "1/2 adım": ADIM // 2, "Serbest": 1}
@@ -310,7 +311,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -330,6 +331,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.motor.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
         self.motor.hata.connect(self._ses_hatasi)
         self.simgeler = {"piyano": tema._ciz("piyano", tema.YAZI3, 32)}
+        self._klip_kur()
         self.kurtar_isci = None
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
@@ -500,7 +502,8 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.sekme.addTab(mk, "Mikser")
         for w, ad in zip(self._oto_kur(serit, izgara, alan), ("Otomasyon", "Denetçiler")):
             self.sekme.addTab(w, ad)
-        for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz")):
+        self.sekme.addTab(self._sesler_kur(Olcer), "Sesler")
+        for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz", "dalga")):
             self.sekme.setTabIcon(i, tema.simge(r, tema.YAZI2))
         self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
         self.duzen_d = MenuDugmesi("Düzen 1")
@@ -713,6 +716,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.panel = QStackedWidget()
         self.panel.addWidget(kanal)
         self.panel.addWidget(kaydir(w))
+        self.panel.addWidget(kaydir(self._klip_paneli(kart, satir, govde)))
         self.panel.setFixedWidth(338)
         w = QWidget()
         d = self.govde = QHBoxLayout(w)
@@ -757,6 +761,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         m = cubuk.addMenu("D&esen")
         E(m, "Yeni desen", self.desen_ekle, "F4")
         E(m, "Seçili parçalara ayrı desen", self.parcalari_ayir, "Ctrl+Shift+U")
+        E(m, "Seçili parçaları sese çevir", self.parcalari_dok, "Ctrl+Shift+E")
         E(m, "Desenin kopyası", lambda: self.desen_ekle(True), "Ctrl+Shift+D")
         E(m, "Adını değiştir...", self.desen_adlandir, "F2")
         self.desen_renk = m.addMenu("Rengi")
@@ -772,6 +777,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.e_cal.setAutoRepeat(False)
         basa = E(m, "Durdur ve başa dön", self.dur, "Home")
         self.e_kayit = E(m, "Çalarken notaları kaydet", self._kayit_ac, "Ctrl+R", secmeli=True)
+        E(m, "Mikrofondan kaydet ya da bitir", self.mikrofon_ac, "Ctrl+Shift+R")
         self.e_metronom = E(m, "Metronom", self._metronom_ac, "Ctrl+M", secmeli=True)
         E(m, "Tempoyu vurarak gir", self.tempo_vur, "F8")
         m.addSeparator()
@@ -789,7 +795,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         E(m, "MIDI klavyeyi bul", self.midi_yenile)
 
         m = cubuk.addMenu("&Görünüm")
-        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"))):
+        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"))):
             E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus)
         m.addSeparator()
         self.e_ters = E(m, "Düzen altta", lambda _: self._yerlesim_degisti(), secmeli=True)
@@ -1037,6 +1043,9 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
             o.setValue(x)
             o.blockSignals(False)
         self._gamlari_doldur()
+        self._sesleri_goster()
+        self._panel_sec()
+        self.klip_goster()
         self._desenleri_goster()
         self._gruplari_goster()
         self._duzen_goster()
@@ -1056,13 +1065,13 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
 
     # ================= çalma =================
 
-    def cal(self):
+    def cal(self, bos_da=False):
         if self.caliyor:
             self.caliyor = False
             self.motor.dur()
             self.motor.git(self.tik)
         else:
-            if self.sarki and not self.v["parcalar"]:
+            if self.sarki and not self.v["parcalar"] and not bos_da:
                 self.haber("Şarkı düzeni boş. Üstteki alana tıklayıp deseni yerleştir ya da L ile yalnız deseni çal.")
                 return
             if not self.motor.aygit:
@@ -1071,7 +1080,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
                 self.yukle_t.stop()
                 self._motora_ver()
             son = beste.sarki_sonu(self.v) if self.sarki else self.desen()["uzun"]
-            self.tik = 0.0 if self.tik >= son else self.tik
+            self.tik = 0.0 if self.tik >= son and not bos_da else self.tik
             self.motor.cal(self.tik)
             self.caliyor = True
         self._kip_goster()
@@ -1157,7 +1166,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
                 v = {k: max(vuran.get(k, 0) * 1.6, self.raf.vuran.get(k, 0) - 0.12) for k in {*vuran, *self.raf.vuran}}
                 self.raf.yurut({k: x for k, x in v.items() if x > 0.02}, self.calan_adim())
         e = self.efekt()
-        if e and self.panel.currentIndex() and e["id"] in m.kisma:
+        if e and self.panel.currentIndex() == 1 and e["id"] in m.kisma:
             self.e_kisma.setText(f"Şu an kıstığı: {abs(m.kisma[e['id']]):.1f} dB")
         self.yuk_yazi.setText(f"İşlemci %{min(m.yuk, 9.99) * 100:.0f}")
 
@@ -1428,7 +1437,11 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         if not self.duzen.secim:
             self.haber("Önce düzende parça seç: Ctrl ile sürükle ya da Ctrl ile tıkla.")
             return
-        for p in self.duzen.secim:
+        l = [p for p in self.duzen.secim if "klip" not in p]
+        if not l:
+            self.haber("Seçilenler ses klibi; onların deseni yok.")
+            return
+        for p in l:
             d = beste.parca_ayir(self.v, p)
         self.degisti()
         self.desen_sec(d["id"])
@@ -1657,10 +1670,17 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.piyano.yatay.setValue(max(0, int(tik * self.piyano.px) - 100))
         self.piyano.setFocus()
 
+    def _panel_sec(self):
+        self.panel.setCurrentIndex(2 if self.klip() else int(self.sekme.currentIndex() == 2))
+
     def _sekme_degisti(self):
         i = self.sekme.currentIndex()
-        self.panel.setCurrentIndex(i == 2)
-        if i == 1:
+        self.klip_no = None  # sağda yeniden sekmenin kendi ayarları
+        self._panel_sec()
+        self.duzen.update()
+        if i == 5:
+            self._sesler_ac()
+        elif i == 1:
             self.piyano.ortala()
             self.piyano.setFocus()
         elif i == 2:
@@ -1691,7 +1711,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         g, l = self.pano
         t = self.calan_tik(g is self.duzen) or 0
         desenler = {d["id"] for d in self.v["desenler"]}
-        g.pano_koy([x for x in l if g is self.piyano or x["desen"] in desenler], int(t // g.izgara() * g.izgara()))
+        g.pano_koy([x for x in l if g is self.piyano or "klip" in x or x["desen"] in desenler], int(t // g.izgara() * g.izgara()))
 
     def oturt(self):
         p = self.piyano
@@ -1928,8 +1948,11 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.kurtarma_sil()
         if self.caliyor:
             self.cal()
+        if self.kaydeden:
+            self._mikrofon_bitir()
         self._birak_hepsi()
         self.bekle.stop()
+        self.klip_no, self.ozetler = None, {}
         self.v, self.ornekler, self.ad, self.proje, self.acik = v, ornekler, ad, proje, True
         self.gecmis, self.sira = [json.dumps(v)], 0
         self.kayitli = self.gecmis[0]
@@ -2013,14 +2036,9 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
 
     def ses_ekle(self, yol, kanal=None):
         """Ses dosyasını yeni bir kanala koyar; kanal verilirse onun çalgısı olur."""
-        x = []
-        if not self._dene("Açılamadı", lambda: x.append(ses.oku(yol))):
+        ad = self.ses_ac(yol)
+        if not ad:
             return
-        ad = ilk = Path(yol).stem[:40]
-        n = 2
-        while ad in self.ornekler:
-            ad, n = f"{ilk} {n}", n + 1
-        self.ornekler[ad] = x[0]
         if kanal:
             kanal.update(tur="ornek", ayar={**calgi.varsayilan("ornek"), "ses": ad}, ad=ad, kes=False)
             self.degisti()
@@ -2107,12 +2125,19 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
             e.acceptProposedAction()
 
     def dropEvent(self, e):
+        n = son = 0  # birden çok dosya arka arkaya dizilir
         for u in e.mimeData().urls():
             y = Path(u.toLocalFile())
             if y.suffix.lower() == beste.UZANTI:
                 self.proje_yukle(y)
             elif y.suffix.lower() in (".mid", ".midi"):
                 self.midi_al(y)
+            elif self.duzen.rect().contains(yer := self.duzen.mapFrom(self, e.pos())):  # şarkı düzenine bırakıldı: klip
+                ad = self.ses_ac(y)
+                if ad:
+                    self.klip_koy(ad, self.duzen.yapis(max(0, self.duzen.t(max(yer.x(), self.duzen.SOL))), None, True) if n == 0 else son, self.duzen.satiri(yer.y()))
+                    son = self.v["parcalar"][-1]["bas"] + self.v["parcalar"][-1]["uzun"]
+                    n += 1
             else:
                 self.ses_ekle(y)
 
@@ -2176,7 +2201,11 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
     def bitir(self):
         """Tayf kapanıyor: süren işler ve ses durur."""
         self.aktar_dur = True
+        if self.kaydeden:
+            self._mikrofon_bitir()
         self.sesi_kapat()
+        self.ses_isci.kapat()
+        self.dok_isci.kapat()
         self.aktar_isci.kapat()
 
     def closeEvent(self, e):
