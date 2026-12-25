@@ -581,11 +581,15 @@ def klipler(w, d):
     s = w.duzen
     w.bolen.setSizes([420, 200])  # küçük ekranda da dördüncü iz görünsün
     QTest.qWait(50)
-    assert s.y(4) < s.height()
-    yer = s.mapTo(w, QPoint(int(s.x(OLCU)) + 4, int(s.y(3)) + 9))
+    s.yatay.setValue(0)
+    s.dikey.setValue(0)
+    yer = QPoint(int(s.x(OLCU)) + 4, int(s.y(3)) + 9)
+    assert s.alan().contains(yer) and s.mapFrom(w, s.mapTo(w, yer)) == yer, (yer, s.size(), w.size(), w.bolen.sizes())
+    yer = s.mapTo(w, yer)
     m = QMimeData()
     m.setUrls([QUrl.fromLocalFile(str(d / "döngü.wav"))] * 2)
     w.dropEvent(QDropEvent(yer, Qt.CopyAction, m, Qt.LeftButton, Qt.NoModifier))
+    assert len(w.ornekler) == 2 and all("klip" in q for q in w.v["parcalar"][-2:]), (list(w.ornekler), len(w.v["kanallar"]), w.v["parcalar"][-2:], w.bildirim.isVisible())
     a, b = w.v["parcalar"][-2:]
     assert (a["bas"], a["iz"], a["uzun"], a["klip"]["ses"]) == (OLCU, 3, 2 * OLCU, "döngü") and b["bas"] == 3 * OLCU and b["klip"]["ses"] == "döngü 2"
     assert w.sarki and w.panel.currentIndex() == 2 and a["klip"]["tempo"] == 104, "kaydın temposu kendiliğinden bulunur"
