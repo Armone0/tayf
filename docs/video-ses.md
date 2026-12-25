@@ -1,5 +1,7 @@
 # Video ve ses bölümü: değerlendirme
 
+> **Güncelleme, 25 Aralık 2026:** ses tarafında karar değişti: müzik modülü (Korkut) yapılıyor, ilk aşaması eklendi. Video için aşağıdaki değerlendirme geçerli.
+
 Aralık 2026. Henüz kod yok; bu sayfa neyin mümkün olduğunu ve ne getireceğini anlatır. Süreler tek bir bilgisayarda ölçüldü.
 
 ## Bugünkü parçalarla ne olur?

@@ -3,7 +3,7 @@
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "PDF"}},
-  {"id": "ses", "ad": "Ses ve video", "alt": "Korkut yapılıyor", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "hareket": "Hareket"}}
+  {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "hareket": "Hareket"}}
 ],"fazlar":[
 {"id":"s1-0","no":"1.0","ad":"İlk sürüm","tarih":"22 Aralık 2026","ozet":"Tayf fotoğraf düzenleyerek başladı, yanında Katman Stüdyosu vardı.","isler":[
   {"id": "isik", "ad": "Işık, renk, maske ve kırpma", "m": "ayzit", "d": "bitti", "not": "Orijinal dosya hiç değişmez."},
@@ -78,7 +78,7 @@
   {"id": "yayin253", "ad": "2.5.3'ü yayınlama", "m": "ortak", "d": "bitti", "pr": 49}
 ]},
 {"id":"menu","no":"Şimdi","ad":"İki yeni modül","tarih":"","ozet":"Müzik stüdyosu ve PDF modülü yan yana yapılıyor.","isler":[
-  {"id": "sesmodul", "ad": "Yeni modül: müzik stüdyosu", "m": "sesvideo", "d": "simdi", "ilgili": ["anadal"], "not": "Geçici adı Korkut. İlk aşamada adım dizici, piyano rulosu, şarkı düzeni, mikser, çalgılar ve efektler var. Dalın video kısmı kararlaşmadı."},
+  {"id": "sesmodul", "ad": "Yeni modül: müzik stüdyosu", "m": "sesvideo", "d": "bitti", "ilgili": ["anadal"], "not": "Geçici adı Korkut. İlk aşamada adım dizici, piyano rulosu, şarkı düzeni, mikser, çalgılar ve efektler var. Dalın video kısmı kararlaşmadı.", "pr": 51},
   {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "simdi", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Ana menüde Ulukayın'ın altında kendi kartı olacak. Adı henüz belli değil."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[

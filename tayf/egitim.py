@@ -301,6 +301,43 @@ def sayfa_egitimi(p):
 
 # ---------- yenilikler turu: Fotoğraf -> Katman Stüdyosu -> Çizim ----------
 
+def muzik_egitimi(p):
+    """Örnek ritim boş bir desende yapılır; açık şarkının öbür desenleri değişmez."""
+    k = p.v["kanallar"]
+    ilk = {}
+
+    def adimlar():
+        p.sekme.setCurrentIndex(0)
+        if "desen" not in ilk:
+            if any(p.desen()["nota"].values()):
+                p.desen_ekle()
+            ilk["desen"] = p.desen_no
+        p.kip(False)
+
+    def sayi():
+        return sum(len(l) for l in p.desen()["nota"].values())
+
+    def parca():
+        ilk["parca"] = len(p.v["parcalar"])
+    Egitim(p, [
+        ("Korkut", "Burası müzik stüdyosu. Önce kısa <b>desenler</b> yaparsın, sonra onları <b>şarkı düzeninde</b> yan yana dizersin.", lambda: [], None, None),
+        ("Ritim kur", "Her satır bir çalgı, her kutu bir adım. Kutulara tıkla: en az <b>dört adım</b> koy. Sağ tık siler.",
+         lambda: [p.raf_kay], adimlar, lambda: sayi() >= 4),
+        ("Dinle", "<b>Boşluk</b> tuşuna bas ya da çal düğmesine tıkla. Desen döner, çalarken de adım ekleyebilirsin.",
+         lambda: [p.menu_d.parent()], None, lambda: p.caliyor),
+        ("Klavyenle çal", f"Bir çalgının adına tıkla, sonra <b>Z</b> ile <b>M</b> arasındaki tuşlara bas: bilgisayarın klavyesi piyano olur. "
+         f"{'Son kanalı dene.' if k else ''}", lambda: [p.raf_kay], None, lambda: bool(p.basili)),
+        ("Ezgi yaz", "<b>Piyano</b> sekmesi seçili çalgının notalarını gösterir. Tıkla: nota koy, sağ kenarından çek: uzat, sağ tık: sil. Alttaki çubuklar notanın gücüdür.",
+         lambda: [p.sekme], lambda: p.sekme.setCurrentIndex(1), None),
+        ("Şarkıyı diz", "Üstteki alana tıkla: açık desen oraya yerleşir. Kenarından çekersen tekrarlanır.", lambda: [p.duzen], parca, lambda: len(p.v["parcalar"]) > ilk["parca"]),
+        ("Sesi biçimlendir", "Seçili çalgının bütün ayarları sağda. En üstteki düğme başka bir çalgı seçtirir.", lambda: [p.panel], lambda: p.sekme.setCurrentIndex(0), None),
+        ("Karıştır", "<b>Mikser</b> sekmesinde her çalgının kendi izi var: düzeyini ayarla, sağdan yankı, oda, ekolayzer gibi <b>efektler</b> ekle.",
+         lambda: [p.sekme, p.panel], lambda: p.sekme.setCurrentIndex(2), None),
+        ("Dosyaya ver", "<b>Dışa aktar</b> şarkını WAV, MP3, FLAC ya da OGG yapar. Kaydet ise projeyi saklar, sonra kaldığın yerden sürersin. Hepsi bu!",
+         lambda: [p.menu_d.parent()], lambda: p.sekme.setCurrentIndex(0), None),
+    ])
+
+
 def _menu_yeri(p, ad):
     c = p.menuBar()
     e = next((e for e in c.actions() if e.text().replace("&", "") == ad), None)

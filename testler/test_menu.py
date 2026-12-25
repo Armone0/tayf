@@ -56,7 +56,7 @@ def main(d):
     assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
     for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
         m.resize(en, boy)
-        for isler in ([None] * 4, [{"ad": "uzun bir dosya adı " * 5, "durum": "Kaydedilmedi", "uyari": True}] * 4):
+        for isler in ([None] * len(MODULLER), [{"ad": "uzun bir dosya adı " * 5, "durum": "Kaydedilmedi", "uyari": True}] * len(MODULLER)):
             m.isler(isler)
             QTest.qWait(30)
             r = [d[0] for d in m.yerler]
@@ -65,12 +65,12 @@ def main(d):
             assert all(m.rect().contains(x) and not x.intersects(m.alt.geometry()) for x in r), (en, boy)
             assert all(a.right() < b.left() for a, b in zip(r, r[1:])) and m.ust > 50, (en, boy)
             cek(m, f"menu_{en}_{'dolu' if isler[0] else 'bos'}")
-    m.isler([None] * 4)
+    m.isler([None] * len(MODULLER))
     # dallar: Ayzıt, Ülgen'in altında ve onun renginde; her modül bir kez
-    assert sorted(k for _, dal in DALLAR for k in dal if isinstance(k, int)) == [0, 1, 2, 3]
+    assert sorted(k for _, dal in DALLAR for k in dal if isinstance(k, int)) == list(range(len(MODULLER)))
     a, u = m.kartlar[0], m.kartlar[1]
     assert a.x() == u.x() and a.y() > u.geometry().bottom() and a.renk == u.renk and u.ust and not a.ust
-    QTest.mouseClick(m, Qt.LeftButton, pos=m.yerler[3][0].center())
+    QTest.mouseClick(m, Qt.LeftButton, pos=m.yerler[3][1].center())
     assert gorunen(w) == ["menu"], "yapılmamış modül tıklanmaz"
     # klavye: Sekme soldan sağa gezer, Enter seçer
     u.setFocus()

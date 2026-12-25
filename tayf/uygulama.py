@@ -11,6 +11,7 @@ import traceback
 from contextlib import nullcontext
 from pathlib import Path
 
+import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import cv2
 import numpy as np
 from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
@@ -38,6 +39,7 @@ from katman import Studyo, proje_modulu, qimage, resim_oku
 from onizle import Onizleme
 from kutuphane import Kutuphane
 from menu import MODULLER, AnaMenu
+from muzik import Muzik
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
 from pencereler import BuyutPenceresi, DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 
@@ -47,7 +49,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3}  # proje dosyası -> modülünü bulan işlev
+PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4}  # proje dosyası -> modülünü bulan işlev
 YENILIK = "2.5"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
@@ -82,7 +84,7 @@ class Pencere(AnaPencere):
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
-        Studyo.VERI = VERI
+        Studyo.VERI = Muzik.VERI = VERI
         self.ayar = ayarlar()
         self.yol = self.foto = None       # foto: {"tam", "orta", "kucuk", "exif"}
         self.p = islem.varsayilan()
@@ -110,7 +112,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
         self.menu, self.kapandi = None, False
-        self.cizim = self.sayfa = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.muzik = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
@@ -2448,9 +2450,13 @@ class Pencere(AnaPencere):
 
     # ================= modüller =================
 
+    def _moduller(self):
+        """Pencereler, menu.MODULLER sırasıyla; daha açılmayan None."""
+        return self, self.studyo, self.cizim, self.sayfa, self.muzik
+
     def ekrandaki(self):
         """Görünen pencere: ana menü ya da modüllerden biri."""
-        return next((p for p in (self.menu, self.studyo, self.cizim, self.sayfa) if p and p.isVisible()), self)
+        return next((p for p in (self.menu, *self._moduller()[1:]) if p and p.isVisible()), self)
 
     def _goster(self, p):
         """Ekranda tek pencere durur: p gelir, öncekinin yerini ve boyunu alır, ötekiler işleriyle birlikte gizlenir."""
@@ -2469,23 +2475,25 @@ class Pencere(AnaPencere):
             p.raise_()
             gecis.simdi_ciz(p)
             if eski:
-                kart = self.menu.kartlar[(self, self.studyo, self.cizim, self.sayfa).index(onceki if p is self.menu else p)] if self.menu in (onceki, p) else None
+                kart = self.menu.kartlar[self._moduller().index(onceki if p is self.menu else p)] if self.menu in (onceki, p) else None
                 gecis.Gecis(p, eski, kart and kart.geometry(), kart and kart.renk, onceki is self.menu)
         p.activateWindow()
-        for o in (self.menu, self.studyo, self.cizim, self.sayfa, self):
+        for o in (self.menu, *self._moduller()):
             if o and o is not p:
                 gecis.sessiz_gizle(o)
         self.canli.one_geldi(p)
 
     def _modul(self, i):
-        """1 stüdyo, 2 çizim, 3 sayfa penceresi; ilk istenişte kurulur."""
-        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa))[i - 1]
+        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik penceresi; ilk istenişte kurulur."""
+        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik))[i - 1]
         p = getattr(self, ad)
         if not p:
             p = sinif()
             setattr(self, ad, p)
             p.uygulamayi_kapat = self.close
             p.bolume_git.connect(self.bolume_git)
+            if i == 4:  # görsel alıp vermez
+                return p
             if i == 2:
                 p.gonderildi.connect(self._cizim_geldi)
                 p.sayfaya_gonderildi.connect(self._cizim_sayfaya)
@@ -2508,7 +2516,7 @@ class Pencere(AnaPencere):
 
     def bolume_git(self, i):
         """Modüllerdeki geçişler buraya gelir; -1 ana menüdür."""
-        (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self.menu_goster)[i]()
+        (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self._muzik_goster, self.menu_goster)[i]()
 
     def menu_goster(self):
         if not self.menu:
@@ -2519,7 +2527,7 @@ class Pencere(AnaPencere):
             m.egitim_istendi.connect(self.egitim_ac)
         self._durdu()
         foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
-        self.menu.isler([foto, *(p and p.ozet() for p in (self.studyo, self.cizim, self.sayfa))])
+        self.menu.isler([foto, *(p and p.ozet() for p in self._moduller()[1:])])
         self._goster(self.menu)
 
     def _menuden(self, i):
@@ -2555,8 +2563,8 @@ class Pencere(AnaPencere):
         if not self.kilit.tryLock(0):
             return  # Tayf zaten açık: onun ara kaydına dokunma
         Studyo.kurtarma, Cizim.kurtarma = d / "studyo.fdk", d / "cizim.fdk"
-        Sayfa.kurtarma = d / "sayfa.tsf"
-        kalan = [s for s in (Studyo, Cizim, Sayfa) if s.kurtarma.exists()]
+        Sayfa.kurtarma, Muzik.kurtarma = d / "sayfa.tsf", d / "muzik.tmz"
+        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik) if s.kurtarma.exists()]
         if not kalan:
             return
         if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
@@ -2580,6 +2588,13 @@ class Pencere(AnaPencere):
         self._goster(self._modul(3))
         if not self.sayfa.s.w:
             self.sayfa.bos_belge()
+
+    def _muzik_goster(self):
+        self._goster(self._modul(4))
+        if not self.muzik.acik:
+            ilk = not self.ayar.value("ornek_sarki")  # ilk açılışta dinleyecek bir şey olsun
+            self.ayar.setValue("ornek_sarki", 1)
+            self.muzik.ornek_ac() if ilk else self.muzik.yeni()
 
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
@@ -2735,8 +2750,8 @@ class Pencere(AnaPencere):
         if i < 1:
             return self.egitim() if i == 0 else self.yenilikler()
         self.bolume_git(i)
-        p = (self.studyo, self.cizim, self.sayfa)[i - 1]
-        if not p.s.w:  # Ülgen boşken anlatacak bir şey yok
+        p = self._moduller()[i]
+        if i < 4 and not p.s.w:  # Ülgen boşken anlatacak bir şey yok
             yol = self._ornek()
             p.resimden_ac(resim_oku(yol), yol.name, yol)
         p.egitim()
@@ -2875,7 +2890,7 @@ class Pencere(AnaPencere):
                 e.ignore()
                 return
             self._aktarmayi_durdur()
-        moduller = [p for p in (self.studyo, self.cizim, self.sayfa) if p]
+        moduller = [p for p in self._moduller()[1:] if p]
         for p in moduller:
             if p.kaydedilmemis():
                 self._goster(p)  # neyi kaydedeceğini görsün
@@ -2895,6 +2910,8 @@ class Pencere(AnaPencere):
         for p in (self.menu, *moduller, self):
             if p:
                 p.hide()
+        if self.muzik:
+            self.muzik.bitir()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci):
             i.bosalt()
@@ -2978,6 +2995,15 @@ def kontrol():
     import yapay
     assert len(yapay.ARACLAR) == 18 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.kisi_maskesi(im, "Yüz") is None
+    import beste
+    import motor
+    import ses
+    from PyQt5.QtMultimedia import QAudioDeviceInfo
+    QAudioDeviceInfo.availableDevices(1)  # ses eklentisi pakette mi
+    x = motor.dok(beste.bos() | {"parcalar": []}, {}, False, 1)
+    ses.yaz(VERI / "kontrol.mp3", np.full((2, 9000), 0.1, np.float32), "MP3, 192 kbit/sn")
+    assert ses.oku(VERI / "kontrol.mp3").shape[1] > 8000 and x.dtype == np.float32
+    (VERI / "kontrol.mp3").unlink()
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 

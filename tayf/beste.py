@@ -1,0 +1,402 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Müzik projesi: kanallar, desenler, şarkı düzeni ve mikser. Dosyaya yazma, okuma, MIDI. Arayüzü bilmez.
+
+Proje düz bir sözlüktür (v); geri alma onun kopyalarını saklar. Zaman birimi vuruş: bir dörtlük PPQ vuruş, bir adım ADIM vuruştur.
+Nota: [başlangıç, uzunluk, perde, güç 1-127, pan -100..100]; uzunluk 0 ise adım dizicinin adımıdır.
+"""
+import io
+import json
+import struct
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+import calgi
+import dosya
+import ses
+import sesefekt
+
+PPQ, ADIM, OLCU = 96, 24, 384
+SURUM, UZANTI = 1, ".tmz"
+RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
+IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 10
+
+
+def kanal(no, ad, tur, ayar, iz=0):
+    return {"id": no, "ad": ad, "renk": RENKLER[(no - 1) % len(RENKLER)], "tur": tur, "ayar": {**calgi.varsayilan(tur), **ayar},
+            "duzey": 78, "pan": 0, "perde": 0, "sessiz": False, "solo": False, "iz": iz, "kes": tur == "davul"}
+
+
+def iz(ad):
+    return {"ad": ad, "duzey": 80, "pan": 0, "sessiz": False, "solo": False, "cikis": 0, "gonder": [], "efekt": []}
+
+
+def bos():
+    """Dört davul, bir bas ve bir piyano kanalı olan boş proje. 0. iz ana çıkıştır."""
+    v = {"surum": SURUM, "tempo": 120, "salinim": 0, "sayac": 6, "gam": [0, "Yok"],
+         "kanallar": [], "desenler": [{"id": 1, "ad": "Desen 1", "renk": RENKLER[0], "uzun": OLCU, "nota": {}}],
+         "izler": [{"ad": f"İz {i + 1}", "sessiz": False} for i in range(PARCA_IZI)], "parcalar": [], "dongu": None,
+         "mikser": [iz("Ana çıkış")] + [iz(f"İz {i}") for i in range(1, IZ_SAYISI + 1)]}
+    for i, ad in enumerate(("Kick", "Trampet", "Kapalı zil", "Alkış", "Testere bas", "Piyano"), 1):
+        tur, ayar = calgi.hazir(ad)
+        v["kanallar"].append(kanal(i, ad, tur, ayar, i))
+        v["mikser"][i]["ad"] = ad
+    v["mikser"][0]["efekt"].append(efekt(v, "sinir"))
+    return v
+
+
+def ornek():
+    """Açılışta duyulacak sekiz ölçülük örnek şarkı."""
+    v = bos()
+    v["tempo"], v["salinim"], v["gam"] = 104, 12, [9, "Minör"]
+    for ad, kaynak in (("Bağlama", "Bağlama"), ("Sıcak zemin", "Sıcak zemin"), ("Darbuka düm", "Darbuka düm"), ("Darbuka tek", "Darbuka tek")):
+        kanal_ekle(v, *calgi.hazir(kaynak), ad)
+    ad_no = {k["ad"]: str(k["id"]) for k in v["kanallar"]}
+    for ad, d in (("Trampet", 62), ("Kapalı zil", 42), ("Testere bas", 70), ("Piyano", 58), ("Bağlama", 74), ("Sıcak zemin", 60), ("Darbuka tek", 62), ("Darbuka düm", 72)):
+        next(k for k in v["kanallar"] if k["ad"] == ad)["duzey"] = d
+
+    def adimlar(s, guc=100):
+        return [[i * ADIM, 0, 60, guc if c == "x" else 60, 0] for i, c in enumerate(s) if c != "."]
+    akor = ((57, 60, 64), (53, 57, 60), (48, 55, 64), (55, 59, 62))  # la minör, fa, do, sol
+    ritim, bas_, akorlar, ezgi = v["desenler"][0], desen_ekle(v), desen_ekle(v), desen_ekle(v)
+    ritim.update(ad="Ritim", nota={ad_no["Kick"]: adimlar("x.....x.x......."), ad_no["Trampet"]: adimlar("....x.......x..o"), ad_no["Kapalı zil"]: adimlar("x.o.x.o.x.o.x.oo"),
+                                   ad_no["Darbuka düm"]: adimlar("x.....x...x....."), ad_no["Darbuka tek"]: adimlar("..o.x..o..o.x.o.")})
+    bas_.update(ad="Bas", uzun=4 * OLCU, nota={ad_no["Testere bas"]: [[o * OLCU + a * ADIM, 2 * ADIM if a != 6 else ADIM, akor[o][0] - 12 * (akor[o][0] > 50) + p, 100, 0]
+                                                                   for o in range(4) for a, p in ((0, 0), (3, 0), (6, 0), (8, 0), (11, 7), (14, 0))]})
+    akorlar.update(ad="Akorlar", uzun=4 * OLCU, nota={ad_no["Sıcak zemin"]: [[o * OLCU, OLCU - 6, p, 84, 0] for o in range(4) for p in akor[o]],
+                                                     ad_no["Piyano"]: [[o * OLCU + a * ADIM, 3 * ADIM, p + 12, 78 - 6 * (a > 0), 0] for o in range(4) for a in (0, 6, 12) for p in akor[o]]})
+    ezgi.update(ad="Ezgi", uzun=4 * OLCU, nota={ad_no["Bağlama"]: [[b * ADIM, u * ADIM, p, 104, 0] for b, u, p in (
+        (0, 3, 69), (3, 1, 71), (4, 2, 72), (6, 2, 71), (8, 4, 69), (12, 2, 67), (14, 2, 69), (16, 4, 65), (20, 2, 67), (22, 2, 69), (24, 6, 72), (30, 2, 71),
+        (32, 3, 67), (35, 1, 69), (36, 2, 71), (38, 2, 72), (40, 4, 74), (44, 4, 72), (48, 2, 71), (50, 2, 69), (52, 4, 67), (56, 2, 69), (58, 2, 71), (60, 4, 67))]})
+    for i, (d, olculer) in enumerate(((ritim, range(8)), (bas_, (0, 4)), (akorlar, (0, 4)), (ezgi, (4,)))):
+        for o in olculer:
+            v["parcalar"].append({"id": yeni_no(v), "iz": i, "bas": o * OLCU, "uzun": d["uzun"], "ofset": 0, "desen": d["id"]})
+        v["izler"][i]["ad"] = d["ad"]
+    for i, k in enumerate(v["kanallar"][6:], 7):
+        k["iz"] = i
+        v["mikser"][i]["ad"] = k["ad"]
+    M = {m["ad"]: m for m in v["mikser"]}
+    oda = next(m for m in v["mikser"][1:] if not any(k["iz"] == v["mikser"].index(m) for k in v["kanallar"]))
+    oda["ad"] = "Oda"
+    oda["efekt"].append(efekt(v, "oda", kar=100, sure=24))
+    for ad, g in (("Bağlama", 45), ("Piyano", 35), ("Sıcak zemin", 40), ("Trampet", 18), ("Darbuka tek", 25)):
+        M[ad]["gonder"] = [[v["mikser"].index(oda), g]]
+    M["Bağlama"]["efekt"].append(efekt(v, "yanki", kar=22, geri=30))
+    M["Sıcak zemin"]["efekt"].append(efekt(v, "komp", esik=-34, oran=6, a=2, r=160, yan=1))
+    M["Testere bas"]["efekt"].append(efekt(v, "komp", esik=-30, oran=4, a=2, r=120, yan=1))
+    M["Piyano"]["efekt"].append(efekt(v, "eko", ak=180))
+    return v
+
+
+# --- düzenleme yardımcıları ---
+
+def yeni_no(v):
+    v["sayac"] += 1
+    return v["sayac"]
+
+
+def efekt(v, tur, yan=0, **ayar):
+    """yan: yan zincirin dinlediği mikser izi; 0 kendisi."""
+    return {"id": yeni_no(v), "tur": tur, "acik": True, "yan": yan, "ayar": {**sesefekt.varsayilan(tur), **ayar}}
+
+
+def bos_iz(v):
+    """Hiçbir kanalın kullanmadığı ilk mikser izi; yoksa ana çıkış."""
+    dolu = {k["iz"] for k in v["kanallar"]} | {g[0] for m in v["mikser"] for g in m["gonder"]}
+    return next((i for i in range(1, len(v["mikser"])) if i not in dolu and not v["mikser"][i]["efekt"]), 0)
+
+
+def kanal_ekle(v, tur, ayar, ad):
+    i = bos_iz(v)
+    k = kanal(yeni_no(v), ad, tur, ayar, i)
+    if i:
+        v["mikser"][i]["ad"] = ad
+    v["kanallar"].append(k)
+    return k
+
+
+def kanal_sil(v, no):
+    v["kanallar"] = [k for k in v["kanallar"] if k["id"] != no]
+    for d in v["desenler"]:
+        d["nota"].pop(str(no), None)
+
+
+def desen_ekle(v, kopya=None):
+    no = yeni_no(v)
+    d = json.loads(json.dumps(kopya)) if kopya else {"uzun": OLCU, "nota": {}}
+    d.update(id=no, ad=f"{kopya['ad']} kopya" if kopya else f"Desen {len(v['desenler']) + 1}", renk=RENKLER[len(v["desenler"]) % len(RENKLER)])
+    v["desenler"].append(d)
+    return d
+
+
+def desen_sil(v, no):
+    if len(v["desenler"]) > 1:
+        v["desenler"] = [d for d in v["desenler"] if d["id"] != no]
+        v["parcalar"] = [p for p in v["parcalar"] if p["desen"] != no]
+
+
+def bul(liste, no):
+    return next((x for x in liste if x["id"] == no), None)
+
+
+def sarki_sonu(v):
+    """Son parçanın bittiği vuruş, ölçüye yuvarlanmış."""
+    son = max((p["bas"] + p["uzun"] for p in v["parcalar"]), default=0)
+    return -(-son // OLCU) * OLCU
+
+
+def baglar(v, i):
+    """i. izin sesinin gittiği izler."""
+    m = v["mikser"][i]
+    return ([m["cikis"]] if i else []) + [g[0] for g in m["gonder"]]
+
+
+def yan_kaynaklar(v, i):
+    return [e["yan"] for e in v["mikser"][i]["efekt"] if e["yan"] and sesefekt.EFEKTLER[e["tur"]].YAN]
+
+
+def sira(v):
+    """Mikser izlerinin işlenme sırası: her iz, sesini aldığı izlerden sonra gelir. Halka oluştuysa ValueError."""
+    n = len(v["mikser"])
+    once = [set() for _ in range(n)]
+    for i in range(n):
+        for h in baglar(v, i):
+            once[h].add(i)
+        for y in yan_kaynaklar(v, i):
+            if y != i:
+                once[i].add(y)
+    c = []
+    while len(c) < n:
+        hazir = [i for i in range(n - 1, -1, -1) if i not in c and not once[i] - set(c)]
+        if not hazir:
+            raise ValueError("İzler birbirine halka biçiminde bağlanamaz.")
+        c += hazir
+    return c
+
+
+# --- çalınacak notalar ---
+
+def _salla(t, s):
+    return t + ADIM * s / 100 * 2 / 3 if s and t % (2 * ADIM) == ADIM else t
+
+
+def desen_olaylari(v, d):
+    """Desenin notaları: (başlangıç, uzunluk, kanal no, perde, güç, pan)."""
+    return [(_salla(n[0], v["salinim"]), n[1] or ADIM, int(k), n[2], n[3], n[4]) for k, l in d["nota"].items() for n in l if n[0] < d["uzun"]]
+
+
+def sarki_olaylari(v):
+    """Düzendeki bütün parçaların notaları. Parça desenden uzunsa desen tekrarlanır; parçanın sonunu aşan nota kesilir."""
+    c, solo = [], [i for i, z in enumerate(v["izler"]) if z.get("solo")]
+    hazir = {d["id"]: (d["uzun"], desen_olaylari(v, d)) for d in v["desenler"]}
+    for p in v["parcalar"]:
+        if p.get("sessiz") or v["izler"][p["iz"]]["sessiz"] or solo and p["iz"] not in solo or p["desen"] not in hazir:
+            continue
+        uzun, olaylar = hazir[p["desen"]]
+        for tur in range(p["ofset"] // uzun, (p["ofset"] + p["uzun"] - 1) // uzun + 1):
+            kay = tur * uzun - p["ofset"]
+            for b, u, *g in olaylar:
+                if 0 <= b + kay < p["uzun"]:
+                    c.append((p["bas"] + b + kay, min(u, p["uzun"] - b - kay), *g))
+    return c
+
+
+# --- dosya ---
+
+def kaydet(v, ornekler, yol):
+    """Proje ve kullandığı ses dosyaları tek dosyada durur; taşınınca bozulmaz."""
+    b = io.BytesIO()
+    kullanilan = {k["ayar"].get("ses") for k in v["kanallar"] if k["tur"] == "ornek"}
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("beste.json", json.dumps(v, ensure_ascii=False))
+        for ad, x in ornekler.items():
+            if ad in kullanilan:
+                z.writestr(f"ses/{ad}.wav", ses.wav_bayt(x, 32), zipfile.ZIP_STORED)
+    dosya.bayt_yaz(yol, b.getvalue())
+
+
+def _sinirla(ayar, tanim):
+    """Bilinmeyen anahtarı atar, eksik ya da sınır dışı değeri düzeltir."""
+    c = {}
+    for ad, _, *g in tanim:
+        x = ayar.get(ad, g[-1])
+        if isinstance(g[0], tuple):
+            c[ad] = x if x in g[0] else g[-1]
+        else:
+            c[ad] = min(max(x, g[0]), g[1]) if type(x) in (int, float) and x == x else g[-1]
+    return c
+
+
+def _sayi(x, az, cok):
+    if type(x) not in (int, float) or not az <= x <= cok:
+        raise ValueError(x)
+    return x
+
+
+def denetle(v):
+    """Dosyadan gelen projeyi doğrular; motorun güvenebileceği hâle getirir. Yanlışsa hata verir."""
+    if v["surum"] > SURUM:
+        raise ValueError("Bu proje daha yeni bir Tayf ile yapılmış.")
+    _sayi(v["tempo"], 20, 400), _sayi(v["salinim"], 0, 100), _sayi(v["sayac"], 0, 1e9)
+    n = len(v["mikser"])
+    if not 1 <= n <= 200 or not v["desenler"] or not v["izler"]:
+        raise ValueError("eksik bölüm")
+    for k in v["kanallar"]:
+        if k["tur"] not in calgi.AYARLAR:
+            raise ValueError("bilinmeyen çalgı")
+        k["ayar"] = {**_sinirla(k["ayar"], calgi.AYARLAR[k["tur"]]), **({"ses": str(k["ayar"].get("ses", ""))} if k["tur"] == "ornek" else {})}
+        _sayi(k["duzey"], 0, 125), _sayi(k["pan"], -100, 100), _sayi(k["perde"], -48, 48), _sayi(k["iz"], 0, n - 1)
+    for d in v["desenler"]:
+        _sayi(d["uzun"], ADIM, OLCU * 256)
+        for l in d["nota"].values():
+            for b, u, p, g, y in l:
+                _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
+    for p in v["parcalar"]:
+        _sayi(p["bas"], 0, 1e8), _sayi(p["uzun"], 1, 1e8), _sayi(p["ofset"], 0, 1e8), _sayi(p["iz"], 0, len(v["izler"]) - 1)
+    for i, m in enumerate(v["mikser"]):
+        _sayi(m["duzey"], 0, 125), _sayi(m["pan"], -100, 100), _sayi(m["cikis"], 0, n - 1)
+        for h, g in m["gonder"]:
+            _sayi(h, 0, n - 1), _sayi(g, 0, 100)
+        m["efekt"] = [e for e in m["efekt"] if e["tur"] in sesefekt.EFEKTLER][:EN_COK_EFEKT]
+        for e in m["efekt"]:
+            _sayi(e["yan"], 0, n - 1)
+            e["ayar"] = _sinirla(e["ayar"], sesefekt.EFEKTLER[e["tur"]].AYARLAR)
+    if v["dongu"]:
+        _sayi(v["dongu"][0], 0, 1e8), _sayi(v["dongu"][1], v["dongu"][0] + 1, 1e8)
+    sira(v)
+    return v
+
+
+def ac(yol):
+    """(proje, ses dosyaları)"""
+    try:
+        with zipfile.ZipFile(yol) as z:
+            v = denetle(json.loads(z.read("beste.json")))
+            o = {}
+            for ad in z.namelist():
+                if ad.startswith("ses/"):
+                    o[ad[4:-4]] = ses.wav_oku(io.BytesIO(z.read(ad)))
+    except (KeyError, TypeError, IndexError, zipfile.BadZipFile, json.JSONDecodeError, AttributeError) as e:
+        raise ValueError("Bu dosya bozuk ya da Tayf'ın müzik projesi değil.") from e
+    return v, o
+
+
+# --- MIDI ---
+
+def _degisken(n):
+    b = [n & 127]
+    while n := n >> 7:
+        b.append(n & 127 | 128)
+    return bytes(b[::-1])
+
+
+def midi_yaz(yol, v, sarki=True, desen=None):
+    """Notaları standart MIDI dosyasına yazar; her kanal ayrı izdir. Davul kanalları 10. MIDI kanalına gider."""
+    olay = sarki_olaylari(v) if sarki else desen_olaylari(v, desen)
+    izler = [b"\x00\xff\x51\x03" + round(6e7 / v["tempo"]).to_bytes(3, "big") + b"\x00\xff\x2f\x00"]
+    davul = {"Kick": 36, "Trampet": 38, "Alkış": 39, "Kapalı zil": 42, "Açık zil": 46, "Tom": 45, "Kenar": 37, "Çıngırak": 56, "Zil (ride)": 51, "Çarpma zili": 49, "Marakas": 70}
+    for i, k in enumerate(v["kanallar"]):
+        s = []
+        for b, u, no, p, g, _ in olay:
+            if no == k["id"]:
+                p = davul.get(k["ayar"]["tur"], 60) if k["tur"] == "davul" else min(127, max(0, p + k["perde"]))
+                s += [(round(b), 1, p, g), (max(round(b + u), round(b) + 1), 0, p, 0)]
+        if not s:
+            continue
+        kan, son = 9 if k["tur"] == "davul" else [x for x in range(16) if x != 9][i % 15], 0
+        ad = k["ad"].encode()
+        veri = b"\x00\xff\x03" + _degisken(len(ad)) + ad
+        for t, ac_, p, g in sorted(s):
+            veri += _degisken(t - son) + bytes([(0x90 if ac_ else 0x80) | kan, p, g])
+            son = t
+        izler.append(veri + b"\x00\xff\x2f\x00")
+    dosya.bayt_yaz(yol, b"MThd" + struct.pack(">IHHH", 6, 1, len(izler), PPQ) + b"".join(b"MTrk" + struct.pack(">I", len(x)) + x for x in izler))
+
+
+def midi_oku(yol):
+    """(tempo ya da None, [(ad, davul mu, notalar)]). Vuruşlar PPQ'ya çevrilir."""
+    b = Path(yol).read_bytes()
+    if b[:4] != b"MThd":
+        raise ValueError("Bu dosya MIDI değil.")
+    bol = struct.unpack(">H", b[12:14])[0]
+    if bol & 0x8000 or not bol:
+        raise ValueError("Bu MIDI dosyasının zaman biçimi desteklenmiyor.")
+    i, tempo, c = 8 + struct.unpack(">I", b[4:8])[0], None, []
+    try:
+        while i + 8 <= len(b):
+            tur, n = b[i:i + 4], struct.unpack(">I", b[i + 4:i + 8])[0]
+            i += 8
+            son = min(i + n, len(b))
+            if tur == b"MTrk":
+                j, t, durum, ad, acik, kanallar = i, 0, 0, "", {}, {}
+
+                def sayi(j):
+                    x = 0
+                    while True:
+                        x = x << 7 | b[j] & 127
+                        j += 1
+                        if b[j - 1] < 128:
+                            return x, j
+                while j < son:
+                    d, j = sayi(j)
+                    t += d
+                    if b[j] >= 128:
+                        durum = b[j]
+                        j += 1
+                    if durum == 0xFF:
+                        m = b[j]
+                        n2, j = sayi(j + 1)
+                        if m == 3:
+                            ad = b[j:j + n2].decode("utf-8", "replace").strip("\0 ")
+                        elif m == 0x51 and tempo is None:
+                            tempo = 6e7 / max(1, int.from_bytes(b[j:j + n2], "big"))
+                        j += n2
+                    elif durum in (0xF0, 0xF7):
+                        n2, j = sayi(j)
+                        j += n2
+                    else:
+                        ust, kan = durum & 0xF0, durum & 15
+                        p, g = b[j], b[j + 1] if ust not in (0xC0, 0xD0) else 0
+                        j += 1 if ust in (0xC0, 0xD0) else 2
+                        if ust in (0x80, 0x90):
+                            if (kan, p) in acik:
+                                bas, guc = acik.pop((kan, p))
+                                x = round(bas * PPQ / bol)
+                                kanallar.setdefault(kan, []).append([x, max(1, round(t * PPQ / bol) - x), p, guc, 0])
+                            if ust == 0x90 and g:
+                                acik[kan, p] = t, g
+                c += [(ad, kan == 9, sorted(l)) for kan, l in sorted(kanallar.items())]
+            i = son
+    except IndexError as e:
+        raise ValueError("MIDI dosyası bozuk.") from e
+    if not c:
+        raise ValueError("Bu MIDI dosyasında nota yok.")
+    return tempo, c
+
+
+GM_DAVUL = {35: "Kick", 36: "Kick", 37: "Kenar", 38: "Trampet", 39: "Alkış", 40: "Trampet", 41: "Tom", 42: "Kapalı zil", 43: "Tom", 44: "Kapalı zil", 45: "Tom", 46: "Açık zil",
+            47: "Tom", 48: "Tom", 49: "Çarpma zili", 50: "Tom", 51: "Ride", 52: "Çarpma zili", 53: "Ride", 54: "Def", 55: "Çarpma zili", 56: "Çıngırak", 57: "Çarpma zili",
+            59: "Ride", 69: "Marakas", 70: "Marakas", 82: "Marakas"}
+
+
+def midi_ekle(v, yol):
+    """MIDI dosyasını yeni kanallara ve yeni bir desene alır; deseni döndürür. Davul izi, her vurmalı için ayrı kanala bölünür."""
+    tempo, izler = midi_oku(yol)
+    d = desen_ekle(v)
+    d["ad"] = Path(yol).stem[:40]
+    for ad, davul, notalar in izler[:40]:
+        if davul:
+            for p in sorted({n[2] for n in notalar}):
+                h = GM_DAVUL.get(p, "Kenar")
+                k = kanal_ekle(v, *calgi.hazir(h), h)
+                d["nota"][str(k["id"])] = [[n[0], n[1], 60, n[3], 0] for n in notalar if n[2] == p]
+        else:
+            k = kanal_ekle(v, *calgi.hazir("Testere bas" if np.mean([n[2] for n in notalar]) < 46 else "Piyano"), ad[:40] or "MIDI")
+            d["nota"][str(k["id"])] = notalar
+    son = max(n[0] + n[1] for l in d["nota"].values() for n in l)
+    d["uzun"] = min(max(1, -(-son // OLCU)), 256) * OLCU
+    if tempo and len(v["parcalar"]) == 0:
+        v["tempo"] = round(min(max(tempo, 20), 400), 2)
+    return d
