@@ -106,6 +106,9 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "ara": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17",
     "kova": "M8.500 3.500L15.500 10.500 9.500 16.500 3 10z M8.500 3.500L6.500 1.700 M3.500 10.300h11.800 M17 13c1 1.500 1.300 2.200 1.300 2.800a1.300 1.300 0 0 1-2.600 0c0-.6.3-1.300 1.300-2.800z",
     "pikseller": "M3 3h4.700v4.700H3z M7.700 7.700h4.700v4.700H7.700z M12.300 3H17v4.700h-4.700z M3 12.300h4.700V17H3z M12.300 12.300H17V17h-4.700z",
+    "takas": "M3 7h13 M12.500 3.500L16 7l-3.500 3.500 M17 13H4 M7.500 9.500L4 13l3.500 3.500",
+    "ayna_x": "M10 2.500v15 M7 6.500L3.500 10 7 13.500 M13 6.500L16.500 10 13 13.500",
+    "ayna_y": "M2.500 10h15 M6.500 7L10 3.500 13.500 7 M6.500 13L10 16.500 13.500 13",
     "tik": "M4 10.5l4 4 8-9",
     "tasarim": "M4 3h12v14H4z M7 6.500h6v4H7z M7 13.500h6",
     "sablon": "M3 3h14v14H3z M3 8h14 M9 8v9",
@@ -222,6 +225,10 @@ QToolBar#ray QToolButton {{ padding: 7px; }}
 QToolBar#ray QToolButton#bolum {{ padding: 7px 2px 5px 2px; min-width: 56px; font-size: 11px; color: {YAZI2}; }}
 QToolBar#ray QToolButton#bolum:checked {{ color: {VURGU}; }}
 QToolBar#ray QToolButton:checked {{ border: 1px solid transparent; border-left: 2px solid {VURGU}; }}
+QToolBar#secenek {{ background: {PANEL}; padding: 3px 8px; spacing: 3px; }}
+QToolBar#secenek QToolButton {{ padding: 3px 6px; }}
+QToolBar#secenek QToolButton:checked {{ color: {VURGU}; }}
+QToolBar#secenek QSpinBox {{ padding: 2px 4px; }}
 QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4px; padding: 5px 10px; }}
 QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik.png"); width: 12px; height: 12px;
     subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }}

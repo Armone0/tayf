@@ -158,11 +158,13 @@ class AnaPencere(QMainWindow):
         self.menu_d = cubuk.widgetForAction(e)
         cubuk.addSeparator()
 
+    SOL_PANEL = "Sol panel", "Sol paneli"  # solda yalnız araç çubuğu olan pencere kendi adını yazar
+
     def _panel_dugmeleri(self, menu, cubuk):
         """Yan panelleri gizleyen eylemler: menüde ikisi de, üst çubukta her biri kendi tarafındaki uçta durur."""
         self.e_panel = {}
         menu.addSeparator()
-        for yan, ad, tus in (("sol", "Sol panel", "F8"), ("sag", "Sağ panel", "F7")):
+        for yan, ad, tus in (("sol", self.SOL_PANEL[0], "F8"), ("sag", "Sağ panel", "F7")):
             e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self.panel_goster(y, any(o.isHidden() for o in self._yan(y))), tus, True, foto=False)
             s = tema.simge(f"panel_{yan}", tema.YAZI2)
             for boy in (16, 32):
@@ -188,7 +190,7 @@ class AnaPencere(QMainWindow):
             o.setVisible(acik)
         e = self.e_panel[yan]
         e.setChecked(acik)
-        e.setToolTip(f"{e.text()}i {'gizle' if acik else 'göster'} ({e.shortcut().toString()})")
+        e.setToolTip(f"{self.SOL_PANEL[1] if yan == 'sol' else 'Sağ paneli'} {'gizle' if acik else 'göster'} ({e.shortcut().toString()})")
 
 
 def ayrac(d, bosluk=10):

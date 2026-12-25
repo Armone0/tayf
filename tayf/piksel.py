@@ -3,6 +3,7 @@
 """Piksel çizim motoru: belge, araçların hesabı, paletler ve dosya. Arayüzü bilmez.
 
 Resimler (boy, en, 4) uint8 RGBA dizileridir ve değişmez: her iş yeni dizi üretir, geçmiş eskileri tutar."""
+import colorsys
 import io
 import json
 import re
@@ -112,6 +113,24 @@ def resimden_palet(im, en_cok=64):
     return tuple(onalti(x) for x in r[np.argsort(r @ np.array([0.3, 0.59, 0.11]), kind="stable")])
 
 
+def tonlar(r, n=3):
+    """Rengin gölgeden ışığa tonları; r ortadadır. Yalnız açıklık değişse renkler donuk kalırdı: koyulaştıkça maviye, açıldıkça sarıya kayar."""
+    h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in renk(r)[:3]))
+    L = []
+    for t in range(-n, n + 1):
+        if not t:
+            L.append(r)
+            continue
+        hedef = 2 / 3 if t < 0 else 1 / 6
+        fark = (hedef - h + 0.5) % 1 - 0.5
+        k = abs(t) / n
+        h2 = (h + np.sign(fark) * min(abs(fark), 0.09 * k)) % 1
+        v2 = v * (1 - 0.7 * k) if t < 0 else v + (1 - v) * 0.8 * k
+        s2 = min(1, s * (1 + 0.25 * k)) if t < 0 else s * (1 - 0.6 * k)
+        L.append(onalti(np.rint(np.array(colorsys.hsv_to_rgb(h2, s2, v2)) * 255)))
+    return tuple(L)
+
+
 # ---------- şekiller: hepsi piksel maskesi ----------
 
 def cizgi(a, b):
@@ -204,7 +223,7 @@ class Yol:
         if kx < sx and ky < sy:
             self.a[Y0 + ky:Y0 + sy, X0 + kx:X0 + sx] = m[ky:sy, kx:sx]
 
-    def maske(self, boy=1, yuvarlak=False, ayna_x=False, ayna_y=False, secim=None):
+    def maske(self, boy=1, yuvarlak=False, ayna_x=None, ayna_y=None, secim=None):
         m = (self.a > 0).astype(np.uint8)
         if boy > 1:
             u = boy - 1 - boy // 2
@@ -214,11 +233,18 @@ class Yol:
 
 
 def aynala(m, ayna_x, ayna_y):
-    if ayna_x:
-        m = m | m[:, ::-1]
-    if ayna_y:
-        m = m | m[::-1]
-    return m
+    """ayna_x, ayna_y: eksenin iki yanındaki eş piksellerin sıralarının toplamı, None ise ayna yok. x'in eşi ayna_x - x'tir;
+    ortadaki eksen en - 1 olur. Toplam çiftse eksen bir pikselin ortasından, tekse iki pikselin arasından geçer."""
+    if ayna_x is not None:
+        m = m | _yansit(m.T, ayna_x).T
+    return m if ayna_y is None else m | _yansit(m, ayna_y)
+
+
+def _yansit(m, e):
+    s, a, b = np.zeros_like(m), max(0, e - len(m) + 1), min(len(m) - 1, e)
+    if a <= b:
+        s[a:b + 1] = m[e - b:e - a + 1][::-1]
+    return s
 
 
 def sinirla(m, secim):
