@@ -5,6 +5,7 @@
 Notalar çalgıdan bütün olarak bir kez alınır ve saklanır; parça üretirken yalnız toplanır. Ses aygıtına yazan iş parçacığı da buradadır.
 """
 import random
+import sys
 import threading
 import time
 from bisect import bisect_left
@@ -15,6 +16,7 @@ from PyQt5.QtCore import QEventLoop, QThread, pyqtSignal
 
 import beste
 import calgi
+import klip
 import otomasyon
 import ses
 import sesefekt
@@ -22,6 +24,8 @@ from beste import PPQ
 from ses import BLOK, HIZ
 
 SAKLA = 350_000_000   # saklanan notaların bayt sınırı
+EN_KAT = 3
+SESSIZ = np.zeros((2, BLOK), np.float32)
 CANLI_TUT = 5 * HIZ   # klavyeden basılan nota en çok bu kadar sürer
 
 
@@ -52,6 +56,18 @@ class Depo:
                     self.boy -= self.d.popitem(False)[1].nbytes
 
 
+class Istek(deque):
+    """Öbür iş parçacıklarından gelen emirler; gelince uyuyan ses iş parçacığı kalkar."""
+
+    def __init__(self):
+        super().__init__()
+        self.geldi = threading.Event()
+
+    def append(self, x):
+        super().append(x)
+        self.geldi.set()
+
+
 class Plan:
     """Projenin çalmaya hazır özeti. Notalar değişmediyse öncekinden alınır."""
 
@@ -77,12 +93,31 @@ class Plan:
         self.sira = beste.sira(v)
         self.duyulan = self._duyulan(v)
         self.oto = otomasyon.Harita(v, sarki, desen)
+        self.klip = {p["id"]: self._klip(p) for p in beste.calinanlar(v) if "klip" in p and p["klip"]["ses"] in ornekler} if sarki else {}
         self.kapali = {k["id"] for k in v["kanallar"] if k["sessiz"] or solo and not k["solo"]}
         self.kazanc = {k["id"]: k for k in v["kanallar"] if k["id"] not in self.kapali and any(h[:2] == ("kanal", k["id"]) for h in self.oto.hedefler)}  # sesi otomasyonla değişenler
 
     def hiz(self, t):
         """t'de bir örneğin kaç vuruş ilerlettiği. Tempo değişimleri yalnız şarkıdadır."""
         return (beste.tempo(self.v, t) if self.sarki else self.v["tempo"]) * PPQ / 60 / HIZ
+
+    def _klip(self, p):
+        """(baş, son, ses anahtarı, kaydın kaçıncı saniyesi, hız, giriş, çıkış), düzey, mikser izi"""
+        k, t = p["klip"], beste.tempo(self.v, p["bas"])
+        return ((p["bas"], p["bas"] + p["uzun"], (id(self.ornekler[k["ses"]]), *klip.anahtar(k, t)), k["bas"], klip.oran(k, t), k["giris"], k["cikis"]),
+                kazanc(k["duzey"]) * ses.yay(1, k["pan"] / 100), k["iz"])
+
+    def klip_sesi(self, depo, k, hesapla=True):
+        """Klibin çalınacak kaydı; saklanmamışsa ve hesapla değilse None."""
+        _, ad, ters, r, perde, koru = k
+        if r == 1 and not perde:
+            x = self.ornekler[ad]
+            return x[:, ::-1] if ters else x
+        x = depo.al(k)
+        if x is None and hesapla:
+            x = klip.cevir(self.ornekler[ad], ters, r, perde, koru)
+            depo.koy(k, x)
+        return x
 
     @staticmethod
     def _duyulan(v):
@@ -125,11 +160,12 @@ class Plan:
 
 class Ses:
     """Çalan bir nota. i: sıradaki örnek; eksiyse o kadar örnek sonra başlar."""
-    __slots__ = ("x", "i", "kanal", "perde", "g", "sus", "sus_n", "canli")
+    __slots__ = ("x", "i", "kanal", "perde", "g", "sus", "sus_n", "canli", "iz", "giris")
 
     def __init__(self, x, i, kanal, perde, g, canli=False):
         self.x, self.i, self.kanal, self.perde, self.g, self.canli = x, i, kanal, perde, g, canli
         self.sus, self.sus_n = None, 0  # susmaya başlayacağı yer, sönme süresi
+        self.iz, self.giris = None, None  # ses klibiyse mikser izi; (şimdiye dek geçen, giriş süresi)
 
 
 class Motor:
@@ -137,7 +173,7 @@ class Motor:
         self.plan, self.depo, self.sesler = None, Depo(), []
         self.caliyor, self.tik, self.bitti = False, 0.0, False
         self.efekt = {}          # efektin no'su -> çalışan efekt
-        self.istek = deque()     # öbür iş parçacıklarından gelen canlı notalar ve emirler
+        self.istek = Istek()     # öbür iş parçacıklarından gelen canlı notalar ve emirler
         self.tepe = np.zeros((1, 2), np.float32)
         self.kanal_tepe = {}
         self.metronom, self.durunca_sus = False, True
@@ -147,6 +183,7 @@ class Motor:
         self.yuk = 0.0
         t = np.arange(1800) / HIZ
         self.tik_sesi = [(np.sin(2 * np.pi * f * t) * np.exp(-t * 160) * 0.35).astype(np.float32) for f in (1600, 1050)]
+        self.acik, self.klip_iste = {}, None  # çalan klipler {parça: (Ses, tanımı)}; hazır değilse çağrılır, yoksa o an hesaplanır
         self.tiklar, self.zar = [], random.Random()
 
     # --- arayüzden çağrılır ---
@@ -202,14 +239,17 @@ class Motor:
             ad, *a = self.istek.popleft()
             if ad == "cal":
                 self.caliyor, self.bitti = True, False
+                self._klipler_sus()
                 if a[0] is not None:
                     self.tik = a[0]
             elif ad == "dur":
                 self.caliyor = False
+                self.acik.clear()
                 for s in self.sesler:
                     self._sustur(s, 0, 2000)
             elif ad == "git":
                 self.tik = a[0]
+                self._klipler_sus()
                 for s in self.sesler:
                     if not s.canli:
                         self._sustur(s, 0, 600)
@@ -217,6 +257,15 @@ class Motor:
                 self.no = a[0]
             elif ad == "sustur":
                 self.sesler = []
+                self.acik.clear()
+            elif ad == "dinle":  # dosya tarayıcı ve dalga düzenleyici: doğrudan ana çıkışa
+                for s in self.sesler:
+                    if s.kanal == ("dinle", None):
+                        self._sustur(s, 0, 400)
+                if a[0] is not None:
+                    s = Ses(a[0], 0, ("dinle", None), None, np.ones(2, np.float32), True)
+                    s.iz = 0
+                    self.sesler.append(s)
             elif ad == "bas" and a[0] in p.kanal:
                 self._baslat(p, a[0], a[1], a[2], 0, 0, a[3], True)
             elif ad == "birak":
@@ -242,6 +291,37 @@ class Motor:
         self.denetim.basilan.add(kanal)
         self.sesler.append(Ses(x, -n, kanal, perde, (guc / 100) ** 1.5 * ses.yay(1, pan / 100), canli))
 
+    def _klipler_sus(self, n=0):
+        for s, _ in self.acik.values():
+            self._sustur(s, n, 300)
+        self.acik.clear()
+
+    def _klipler(self, p, son, n0, hiz):
+        """Çalma çizgisinin üstünde olup daha çalmayan klipleri kaldığı yerden başlatır, değişeni ve bitmişi bırakır."""
+        for no in [no for no, (_, t) in self.acik.items() if no not in p.klip or p.klip[no][0] != t or t[1] <= self.tik]:
+            s, t = self.acik.pop(no)
+            self._sustur(s, n0, 300)
+        for no, (t, _, iz) in p.klip.items():
+            bas, bit, k, yer, r, giris, cikis = t
+            if no in self.acik or bas >= son or bit <= self.tik:
+                continue
+            x = p.klip_sesi(self.depo, k, self.klip_iste is None)
+            if x is None:
+                self.klip_iste()
+                continue
+            b = max(bas, self.tik)
+            n = min(n0 + round((b - self.tik) / hiz), BLOK - 1)
+            sn = beste.saniye(p.v, bas)
+            gecen = beste.saniye(p.v, b) - sn
+            i, boy = round((yer / r + gecen) * HIZ), round((beste.saniye(p.v, bit) - sn - gecen) * HIZ)
+            s = Ses(x[:, i:i + boy], -n, ("klip", no), None, np.ones(2, np.float32))
+            s.iz, s.giris = iz, (int(gecen * HIZ), int(giris * HIZ / 1000))
+            if cikis:  # 0 ise bölünmüş parçadır, sesi bitişiğinde sürer
+                s.sus_n = max(1, min(int(cikis * HIZ / 1000), boy))
+                s.sus = boy - s.sus_n
+            self.acik[no] = s, t
+            self.sesler.append(s)
+
     def _notalar(self, p):
         """Bu parçada başlayan notaları başlatır, konumu ilerletir."""
         hiz = p.hiz(self.tik)
@@ -249,8 +329,11 @@ class Motor:
         d = p.dongu
         if d and self.tik >= d[1]:
             self.tik = d[0]
+            self._klipler_sus()
         for _ in range(64):  # döngü çok kısaysa sonsuza kadar dönmesin
             son = min(self.tik + kalan, d[1] if d else 1e18)
+            if p.klip or self.acik:
+                self._klipler(p, son, int(n0), hiz)
             for i in range(bisect_left(p.yer, self.tik), len(p.yer)):
                 b, u, kanal, perde, guc, pan, atla, bicem = p.olay[i]
                 if b >= son:
@@ -267,6 +350,7 @@ class Motor:
             self.tik = son
             if d and self.tik >= d[1]:
                 self.tik = d[0]
+                self._klipler_sus(min(int(n0), BLOK - 1))
             if kalan <= 1e-9:
                 break
         if not d and self.tik >= p.son:
@@ -298,7 +382,7 @@ class Motor:
         kanallar = {}
         kalan = []
         for s in self.sesler:
-            if s.kanal not in p.kanal:
+            if s.iz is None and s.kanal not in p.kanal:
                 continue
             b = kanallar.get(s.kanal)
             if b is None:
@@ -309,18 +393,27 @@ class Motor:
             if s.sus is not None and i + m > s.sus:
                 z = np.clip(1 - (np.arange(i, i + m) - s.sus) / s.sus_n, 0, 1).astype(np.float32)
                 x = x * (z * z)
+            if s.giris:
+                e, sure = s.giris
+                if i + e < sure or e and i < 64:
+                    j = np.arange(i, i + m, dtype=np.float32)
+                    x = x * (np.minimum(1, (j + e) / max(sure, 1)) * (np.minimum(1, j / 64) if e else 1))
             b[:, n0:n0 + m] += x * s.g[:, None]
             s.i = i + BLOK - n0
             if s.i < s.x.shape[1] and (s.sus is None or s.i < s.sus + s.sus_n):
                 kalan.append(s)
         self.sesler = kalan
         for k, b in kanallar.items():
-            _, _, _, g, iz, _, _ = p.kanal[k]
+            if type(k) is tuple:  # klip ya da dinlenen dosya; silinen klip son düzeyiyle söner
+                _, g, iz = p.klip.get(k[1]) or (None, self.oran.get(("k", k), np.ones(2, np.float32)), 0)
+            else:
+                _, _, _, g, iz, _, _ = p.kanal[k]
             if ("kanal", k) in ekler and k in p.kazanc:
                 a = {**p.kazanc[k], **ekler["kanal", k]}
                 g = kazanc(a["duzey"]) * ses.yay(1, a["pan"] / 100)
             b *= self._yumusak(("k", k), g)
-            self.kanal_tepe[k] = max(self.kanal_tepe.get(k, 0), float(np.abs(b).max()))
+            if type(k) is int:
+                self.kanal_tepe[k] = max(self.kanal_tepe.get(k, 0), float(np.abs(b).max()))
             iz = iz if iz < len(M) else 0
             yol[iz] = b if yol[iz] is None else yol[iz] + b
         if len(self.tepe) != len(M):
@@ -372,9 +465,9 @@ class Motor:
         return c
 
 
-def dok(v, ornekler, sarki=True, desen=None, depo=None, ilerle=None, izler=None):
+def dok(v, ornekler, sarki=True, desen=None, depo=None, ilerle=None, izler=None, aralik=None):
     """Projeyi baştan sona sese çevirir: (2, n). Sonunda yankılar sönene kadar, en çok 12 saniye bekler.
-    ilerle(oran) False dönerse durur ve None verir. izler: yalnız bu mikser izi duyulsun."""
+    ilerle(oran) False dönerse durur ve None verir. izler: yalnız bu mikser izi duyulsun. aralik: (başı, sonu)."""
     m = Motor()
     m.depo, m.zar = depo or m.depo, random.Random(1)  # aynı şarkı hep aynı dosyayı versin
     v = {**v, "dongu": None}
@@ -384,9 +477,11 @@ def dok(v, ornekler, sarki=True, desen=None, depo=None, ilerle=None, izler=None)
     m.plan.dongu = None
     if not m.plan.son:
         raise ValueError("Şarkı düzeni boş. Desenleri düzene yerleştir ya da yalnız deseni kaydet.")
-    m.cal(0)
+    if aralik:
+        m.plan.son = aralik[1]
+    m.cal(aralik[0] if aralik else 0)
     c, i = [], 0
-    toplam = (beste.saniye(v, m.plan.son) if sarki else m.plan.son / PPQ * 60 / v["tempo"]) * HIZ / BLOK
+    toplam = (beste.saniye(v, aralik[1]) - beste.saniye(v, aralik[0]) if aralik else beste.saniye(v, m.plan.son) if sarki else m.plan.son / PPQ * 60 / v["tempo"]) * HIZ / BLOK
     while not m.bitti:
         c.append(m.uret())
         i += 1
@@ -409,6 +504,7 @@ class Hazirlayici(threading.Thread):
     def __init__(self, motor):
         super().__init__(daemon=True)
         self.m, self.uyan, self.kapan = motor, threading.Event(), False
+        motor.klip_iste = self.uyan.set
         self.kanal = None  # klavyeden çalınacak kanal; orta tuşları boş kalınca hazırlanır
         self.start()
 
@@ -422,6 +518,10 @@ class Hazirlayici(threading.Thread):
             if not p:
                 continue
             i = bisect_left(p.yer, self.m.tik)  # önce sırası yakın olanlar
+            for t, _, _ in sorted(p.klip.values(), key=lambda x: (x[0][1] <= self.m.tik, x[0][0])):
+                if self.uyan.is_set() or self.kapan:
+                    break
+                p.klip_sesi(self.m.depo, t[2])
             gorulen = set()
             for b, u, kanal, perde, *_, bicem in p.olay[i:] + p.olay[:i]:
                 if self.uyan.is_set() or self.kapan:
@@ -430,11 +530,12 @@ class Hazirlayici(threading.Thread):
                     gorulen.add((kanal, perde, u, bicem))
                     if self.m.depo.boy > SAKLA * 0.9:
                         break
+                    t = time.perf_counter()
                     try:
                         p.nota(self.m.depo, kanal, perde, u / p.hiz(b), bicem=bicem, hiz=p.hiz(b))
                     except Exception:  # noqa: BLE001  aynı hata çalarken görünür
                         break
-                    time.sleep(0.001)
+                    time.sleep(max(0.001, (time.perf_counter() - t) * min(self.m.yuk, 1)))  # ağır projede sesi hesaplayan iş parçacığına yer aç
             if not self.uyan.is_set():
                 self.m.mesgul = False
             for perde in range(60, 77):
@@ -454,9 +555,10 @@ class Calar(QThread):
     aygit_yok = pyqtSignal(str)
     hata = pyqtSignal(str)
 
-    def __init__(self, motor, ebeveyn=None, ms=80):
+    def __init__(self, motor, ebeveyn=None):
         super().__init__(ebeveyn)
-        self.m, self.ms, self.kapan, self.yeniden = motor, ms, False, False
+        self.m, self.kapan, self.yeniden = motor, False, False
+        self.kat, self.yazilanlar = 1, deque(maxlen=5)  # bir yazışta kaç parça; ağır projede artar, takılmaz ama canlı çalınan nota biraz geç duyulur
         self.yazilan, self.bekleyen, self.iz, self.aygit = 0, 0, deque(maxlen=400), ""
         self.no = 0
 
@@ -481,7 +583,7 @@ class Calar(QThread):
         if d.isNull() or not d.isFormatSupported(b):
             return None
         c = QAudioOutput(d, b)
-        c.setBufferSize(max(int(HIZ * self.ms / 1000), 2 * BLOK) * 4)
+        c.setBufferSize(5 * EN_KAT * BLOK * 4)  # Windows bunu beşe böler, her yazışa birini ayırır: 58 ile 174 ms arası
         g = c.start()
         if c.error() != QAudio.NoError or g is None:
             return None
@@ -489,6 +591,12 @@ class Calar(QThread):
         return c, g
 
     def _parca(self):
+        if not self.m.canli():  # sessiz: hesap yok
+            self.iz.append((self.yazilan, self.m.tik, self.m.no))
+            self.no = self.m.no
+            self.yazilan += BLOK
+            self.m.yuk *= 0.95
+            return SESSIZ
         t, tik = time.perf_counter(), self.m.tik
         x = self.m.uret()
         self.iz.append((self.yazilan, tik if self.m.no == self.no else self.m.tik, self.m.no))
@@ -508,18 +616,28 @@ class Calar(QThread):
 
     def _sesli(self, c, g):
         from PyQt5.QtMultimedia import QAudio
-        dongu, boy = QEventLoop(), BLOK * 4
+        dongu, dilim = QEventLoop(), EN_KAT * BLOK * 4
+        dilimli = sys.platform == "win32"
         try:
             while not self.kapan and not self.yeniden:
                 dongu.processEvents()
                 if c.state() == QAudio.StoppedState:
                     return  # kulaklık çıkarıldı gibi: yeni aygıtı bul
                 bos = c.bytesFree()
-                self.bekleyen = (c.bufferSize() - bos) // 4
-                if bos < boy:
-                    self.msleep(2 if self.m.canli() else 8)
+                dolu = c.bufferSize() - bos
+                self.bekleyen = sum(list(self.yazilanlar)[-dolu // dilim:]) if dilimli and dolu else dolu // 4
+                if bos < dilim or not dilimli and dolu > 5 * self.kat * BLOK * 4:
+                    if self.m.canli():
+                        self.msleep(2)
+                    else:
+                        self.m.istek.geldi.wait(0.02)
+                        self.m.istek.geldi.clear()
                     continue
-                g.write((np.clip(self._parca(), -1, 1).T * 32767).astype("<i2").tobytes())
+                y = self.m.yuk
+                self.kat = min(self.kat + 1, EN_KAT) if y > 0.45 + 0.2 * self.kat else max(self.kat - 1, 1) if y < 0.1 + 0.2 * self.kat else self.kat
+                x = np.concatenate([self._parca() for _ in range(self.kat)], 1)
+                self.yazilanlar.append(self.kat * BLOK)
+                g.write((np.clip(x, -1, 1).T * 32767).astype("<i2").tobytes())
         finally:
             c.stop()
 

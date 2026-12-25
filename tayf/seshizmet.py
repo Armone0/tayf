@@ -65,6 +65,8 @@ class Hizmet:
                 self.c.aygiti_yenile()
         elif ad == "no":
             m.istek.append(("no", a[0]))
+        elif ad == "dinle":
+            m.istek.append(("dinle", a[0]))
         else:
             getattr(m, ad)(*a)
 
@@ -234,6 +236,10 @@ class SesMotoru(QObject):
 
     def birak(self, kanal, perde):
         self._yolla("birak", kanal, perde)
+
+    def dinle(self, x):
+        """Kaydı projeden bağımsız çalar; None: durdurur."""
+        self._yolla("dinle", x)
 
     def sifirla(self):
         self._yolla("sifirla")
