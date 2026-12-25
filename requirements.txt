@@ -6,5 +6,5 @@ pillow
 rawpy
 # PyQt5 yüklüyken 1.32.0 çöküyor; yükseltirsen test_katman.py arkaplan bölümünü çalıştır
 onnxruntime==1.20.1
-# Müzik modülü: MP3, FLAC ve OGG okuma, yazma
+# Müzik modülü: MP3, FLAC ve OGG okuma, yazma. PyQt5 ile çökmemesi tayf/calisma.py'ye bağlı
 pedalboard==0.9.26

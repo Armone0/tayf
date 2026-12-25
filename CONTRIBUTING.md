@@ -54,6 +54,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |
+| `calisma.py` | PyQt5'ten önce Microsoft C++ kitaplığının yenisini yükler; onsuz pedalboard Windows'ta çöker |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |

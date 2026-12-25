@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+import calisma
 import dosya
 
 HIZ = 44100   # saniyedeki örnek sayısı
@@ -238,13 +239,20 @@ KAYIT = {"WAV, 16 bit": (".wav", 16), "WAV, 24 bit": (".wav", 24), "WAV, 32 bit 
 EN_UZUN = 20 * 60 * HIZ
 
 
+def _ses_dosyasi():
+    if not calisma.HAZIR:
+        raise ValueError("MP3, FLAC ve OGG bu bilgisayarda açılamıyor. WAV kullanabilirsin.")
+    from pedalboard.io import AudioFile
+    return AudioFile
+
+
 def oku(yol):
     """Ses dosyasını (2, n) float32 olarak açar."""
     yol = Path(yol)
     if yol.suffix.lower() == ".wav":
         x = wav_oku(yol)
     else:
-        from pedalboard.io import AudioFile
+        AudioFile = _ses_dosyasi()
         with AudioFile(str(yol)) as f:
             x, h = f.read(min(f.frames, int(EN_UZUN * f.samplerate / HIZ))), f.samplerate
         if not x.shape[1]:
@@ -261,7 +269,7 @@ def yaz(yol, x, bicim):
     uz, kalite = KAYIT[bicim]
     if uz == ".wav":
         return wav_yaz(yol, x, kalite)
-    from pedalboard.io import AudioFile
+    AudioFile = _ses_dosyasi()
     gecici = Path(f"{yol}.tmp{uz}")  # biçimi uzantıdan anlıyor
     try:
         with AudioFile(str(gecici), "w", HIZ, 2, **({"quality": kalite} if kalite else {}), **({"bit_depth": 24} if uz == ".flac" else {})) as f:

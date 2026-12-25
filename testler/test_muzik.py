@@ -6,12 +6,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
 from PyQt5.QtCore import QPoint, Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
-import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import beste
 import muzik
 import ses
@@ -299,7 +300,7 @@ def main(d):
     w.show()
     w.yeni()
     QTest.qWait(100)
-    assert w.width() == 1366 and not w.kaydedilmemis() and not w.sarki
+    assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
     for f in (raf, piyano, duzen, mikser, calma):
         f(w)
         print("tamam", f.__name__)

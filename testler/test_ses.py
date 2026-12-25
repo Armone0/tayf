@@ -8,10 +8,11 @@ import time
 import zipfile
 from pathlib import Path
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
 from PyQt5.QtCore import QCoreApplication
 
-import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import beste
 import calgi
 import motor

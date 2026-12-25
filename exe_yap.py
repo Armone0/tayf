@@ -12,6 +12,7 @@ from PyQt5.QtGui import QGuiApplication
 KOK = Path(__file__).resolve().parent
 sys.path.insert(0, str(KOK / "tayf"))
 import arkaplan  # noqa: E402
+import calisma  # noqa: E402
 import tema  # noqa: E402
 import zeka  # noqa: E402
 
@@ -32,6 +33,8 @@ subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed"
 for desen in ("opencv_videoio_ffmpeg*.dll", "opengl32sw.dll"):  # video ve yazılımsal OpenGL kullanılmıyor
     for f in CIKTI.rglob(desen):
         f.unlink()
+for f in CIKTI.rglob("msvcp140.dll"):  # PyQt5'in eski kopyasıyla pedalboard çöküyor, bak: calisma.py
+    shutil.copyfile(calisma.yeni_kitaplik(), f)
 kod = subprocess.run([CIKTI / "Tayf.exe", "--kontrol"], timeout=60).returncode
 boyut = sum(f.stat().st_size for f in CIKTI.rglob("*") if f.is_file()) / 1e6
 if kod:
