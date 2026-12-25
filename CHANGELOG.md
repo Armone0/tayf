@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Yeni modül, Akana (beyaz tahta):** ucu olmayan tahtada elle çizilmiş gibi duran kutu, eşkenar dörtgen, elips, ok, çizgi, kalem ve yazı. Oklar şekillere bağlanır ve onları izler; şekle ya da oka çift tıklayınca içine yazılır. PNG ve SVG verir, `.excalidraw` dosyalarını açar, çizimi öbür modüllere gönderir. Ana menüde Çizim dalında.
 - **Korkut, piyano araçları:** Araçlar menüsünde akor kurma, akor ilerleyişi, ezgi üretme, arpej, strum, doğrama, flam, insanlaştırma, ızgaraya oturtma, ters çevirme, gücü biçimleme ve rastgele bozma. Ayarı değiştirdikçe sonuç piyanoda görünür ve duyulur; vazgeçince eski hâline döner.
 - **Korkut, fırça, bıçak ve susturma:** Alt+1'den Alt+4'e. Fırça sürükledikçe nota yazar, bıçak notayı böler, susturma notayı silmeden kapatır.
 - **Korkut, nota başına yön ve ince perde:** piyanonun altındaki şeridin adına tıklayınca Güç, Yön ve İnce arasında değişir; sağ tık ilk değere döner.
