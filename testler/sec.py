@@ -28,7 +28,7 @@ GRUPLAR = [
 # Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
 # yoksa bir modül değişince hepsinin testi çalışırdı. Ana pencere aynı zamanda Ayzıt'tır: test_uygulama.py
 # onun kullandıklarını da dener, şu ayrı modüller dışında. Buraya yazılmayan modülde fazladan test çalışır, eksik değil.
-MODULLER = {"katman", "cizim", "sayfa", "sablon", "yapay", "canli", "muzik", "beste", "motor", "ses", "pdf", "belge_pdf",
+MODULLER = {"katman", "cizim", "sayfa", "sablon", "yapay", "canli", "muzik", "beste", "motor", "ses", "seshizmet", "pdf", "belge_pdf",
             "piksel", "pikselciz", "pikselkare", "tasarim", "tasarimsablon", "tasarimciz", "tasarimal"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
 KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen"}

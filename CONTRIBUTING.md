@@ -58,6 +58,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `pikselciz.py`, `pikselkare.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; araçların ve karelerin hesabı, paletler ve dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
+| `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |
 | `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |
 | `calisma.py` | PyQt5'ten önce Microsoft C++ kitaplığının yenisini yükler; onsuz pedalboard Windows'ta çöker |
 | `kutuphane.py` | Fotoğraf kütüphanesi |

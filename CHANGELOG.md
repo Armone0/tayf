@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Korkut hızlandı:** ses artık pencereden ayrı bir işlemde üretiliyor; çalarken nota eklemek, efekt denemek ya da ayar sürüklemek sesi bekletmiyor. Çalarken ekranda yalnız çizgi, ışıklar ve göstergeler yeniden çiziliyor. Koro, Flanger ve Fazer iki kattan hızlı, sesleri aynı. Durunca, yankılar sönünce işlemci boşta kalıyor.
+
 ## [2.8.1] - 2026-12-25
 
 Mergen'de animasyon ve yeni ekran düzeni.

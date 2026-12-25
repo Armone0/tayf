@@ -12,6 +12,11 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import calisma  # noqa: F401  PyQt5'ten önce kalmalı
+
+if "--ses-motoru" in sys.argv:  # paketteki müzik modülünün ses işlemi: pencerenin kütüphaneleri yüklenmeden başlar
+    import seshizmet
+    seshizmet.calis(sys.argv[-1])
+
 import cv2
 import numpy as np
 from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
@@ -3053,6 +3058,16 @@ def kontrol():
     ses.yaz(VERI / "kontrol.mp3", np.full((2, 9000), 0.1, np.float32), "MP3, 192 kbit/sn")
     assert ses.oku(VERI / "kontrol.mp3").shape[1] > 8000 and x.dtype == np.float32
     (VERI / "kontrol.mp3").unlink()
+    import time
+    import seshizmet
+    s = seshizmet.SesMotoru()
+    s.ac()
+    s.yukle(beste.bos(), False, 1, {})
+    son = time.monotonic() + 20
+    while s.tepeler()[0] is None and time.monotonic() < son:
+        time.sleep(0.05)
+    assert s.surec and s.surec.poll() is None  # ses motoru ayrı işlemde açılıyor
+    s.kapat()
     import pdf
     b = pdf.yaz([pdf.Sayfa(None, 0, *pdf.A4, ekler=(pdf.yazi_olc(pdf.ek("yazi", 60, 60, metin="Tayf", font="Poppins", punto=20, kalin=False, italik=False,
                                                                  renk="#000000", hiza="sol", genis=0)),))])
