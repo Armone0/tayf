@@ -45,6 +45,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
 | `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
 | `menu.py` | Ana menü: modül seçme ve açık işlerin kartları |
+| `gecis.py` | Pencere geçişi ve animasyonu, koyu başlık çubuğu |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |

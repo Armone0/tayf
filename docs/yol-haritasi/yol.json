@@ -71,7 +71,7 @@
   {"id": "kur25", "ad": "2.5'i yayınlama ve masaüstüne kurma", "m": "ortak", "d": "bitti", "pr": 41}
 ]},
 {"id":"menu","no":"Şimdi","ad":"2.5'ten sonraki düzeltmeler","tarih":"25 Aralık 2026","ozet":"2.5 denendikten sonra çıkan istekler. Sıradaki sürüme girecek.","isler":[
-  {"id": "menuduz", "ad": "Koyu başlık çubuğu, titremesiz geçiş, ferah Gönder", "m": "ortak", "d": "simdi", "ilgili": ["anamenu", "gonder"], "pr": 43},
+  {"id": "menuduz", "ad": "Koyu başlık çubuğu, titremesiz geçiş, ferah Gönder", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "gonder"], "pr": 43},
   {"id": "testhiz", "ad": "Daha hızlı testler", "m": "ortak", "d": "bitti", "not": "Yalnız değişen yerle ilgili testler, yan yana çalışır.", "pr": 42}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[

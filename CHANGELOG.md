@@ -2,6 +2,21 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Modül geçişi:** ana menüde seçtiğin kart büyüyüp modüle dönüşür, menüye dönünce modül kartına küçülür. Çeyrek saniye sürer, beklemeden çalışmaya başlayabilirsin; Windows'ta animasyonları kapattıysan görünmez.
+
+### Değişti
+
+- **Başlık çubuğu** bütün pencerelerde koyu; Windows açık temadayken de beyaz kalmaz.
+- **Gönder** düğmesinin çevresi ferahladı.
+
+### Düzeltildi
+
+- **Modül seçerken titreme:** yeni modül ekrana ancak çizimi bitince gelir, arada masaüstü ya da boş pencere görünmez.
+
 ## [2.5] - 2026-12-25
 
 Açılışta modül seçilen ana menü, işi modüller arasında taşıyan Gönder düğmesi; Ayzıt'ta kişi maskesi, kamera kalibrasyonu ve yumuşak parıltı.

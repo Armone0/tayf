@@ -1,8 +1,11 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Ana menü: modül seçme, tek pencere, açık işlerin kartları, dosyayla açılış, kapanış. Çalıştır: python testler/test_menu.py [görüntü klasörü]"""
+import json
+import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -11,9 +14,10 @@ import numpy as np
 from PyQt5.QtCore import QPointF, Qt
 from PyQt5.QtGui import QColor
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import gecis
 import katman as K
 import uygulama
 from menu import DALLAR, MODULLER
@@ -38,6 +42,7 @@ def kare():
 
 def main(d):
     uygulama.VERI = d / "veri"
+    gecis.animasyon_acik = lambda: True  # CI'ın Windows'unda animasyonlar kapalı
     uyg = uygulama.uygulama()
     yol = d / "deneme.png"
     im = np.full((400, 600, 3), (70, 110, 160), np.uint8)
@@ -46,6 +51,7 @@ def main(d):
     w = uygulama.Pencere()
     w.menu_goster()
     m = w.menu
+    assert not m.findChildren(gecis.Gecis), "açılışta animasyon yok"
     assert gorunen(w) == ["menu"] and w.studyo is w.cizim is w.sayfa is None, "seçilmeyen modül açılmaz"
     assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
     for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
@@ -83,6 +89,9 @@ def main(d):
     assert gorunen(w) == ["menu"] and m.kartlar[3].is_["durum"] == "Kaydedilmedi" and "Kaydedilmedi" in m.kartlar[3].toolTip() and not any(k.hasFocus() for k in m.kartlar)
     m.kartlar[3].click()
     assert gorunen(w) == ["ulukayin"] and s.bildirim.isHidden(), "eğitim bir kez önerilir"
+    g, = s.findChildren(gecis.Gecis)  # karttan açılır, tıklamaları tutmaz, kendiliğinden kalkar
+    assert g.kart == m.kartlar[3].geometry() and g.acilis and s.childAt(s.rect().center()) is not g
+    bekle(lambda: not s.findChildren(gecis.Gecis), 3)
     # boş Ülgen, Ayzıt'ta fotoğraf açıkken de boş gelir
     m.birakildi.emit(yol)
     bekle(lambda: w.foto and w.tuval.resim)
@@ -91,7 +100,11 @@ def main(d):
     assert m.kartlar[0].is_["ad"] == "deneme.png" and not m.kartlar[0].is_["uyari"]
     cek(m, "menu_isler")
     m.kartlar[1].click()
-    QTest.qWait(200)
+    if CIKTI:  # animasyonun ortası
+        for n in range(6):
+            QTest.qWait(35)
+            w.studyo.grab().save(str(CIKTI / f"gecis_{n}.png"))
+    QTest.qWait(400)
     assert gorunen(w) == ["ulgen"] and not w.studyo.s.w
     # projeler kendi modülünde açılır; kapatılan belge kartından silinir
     K.proje_yaz(d / "is.fdk", 200, 100, [K.Katman("a", 100, 50, K.qimage(im))])
@@ -124,6 +137,8 @@ def main(d):
     print("tamam gönder")
     projeler(d)
     print("tamam projeler")
+    ekran(d)
+    print("tamam ekran")
     del uyg
 
 
@@ -150,6 +165,55 @@ def projeler(d):
     c.proje_yukle(str(d / "eski.fdk"))
     assert c.ad == "eski.fdk"
     w.close()
+
+
+# Ayrı süreç, ekranı durmadan çeker: arkadaki eflatunun ve beyazın payını, başlık çubuğunun parlaklığını yazar.
+CEKIM = """
+import json, sys, time
+from pathlib import Path
+from PIL import Image, ImageGrab
+import numpy as np
+cikti, dur, kareler = Path(sys.argv[1]), Path(sys.argv[2]), []
+while not dur.exists():
+    im = ImageGrab.grab()
+    a = np.asarray(im.convert("RGB")).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    k = [time.time(), float(((r > 180) & (g < 90) & (b > 180)).mean()), float((a.min(2) > 235).mean()), float(np.median(a[8:20, 300:600]))]
+    kareler.append(k)
+    cikti.write_text(json.dumps(kareler))
+"""
+
+
+def ekran(d):
+    """Yalnız Windows'ta: modül değişirken arkadaki masaüstü ya da boş beyaz pencere görünmez, başlık çubuğu koyudur."""
+    if QApplication.platformName() != "windows":
+        return
+    arka = QWidget()
+    arka.setStyleSheet("background: #ff00ff")
+    arka.showFullScreen()
+    w = uygulama.Pencere()
+    w.setWindowState(Qt.WindowMaximized)
+    w.menu_goster()
+    QTest.qWait(1500)
+    cikti, dur, anlar = d / "kareler.json", d / "dur", []
+    cekim = subprocess.Popen([sys.executable, "-c", CEKIM, str(cikti), str(dur)])
+    bekle(lambda: cikti.exists())
+    for i in (0, -1, 1, -1, 2, -1, 0, -1, 1, 2, -1, 0, -1):
+        anlar.append((i, time.time()))
+        w.bolume_git(i)
+        QTest.qWait(700)
+    dur.touch()
+    cekim.wait(30)
+    kareler = json.loads(cikti.read_text())
+    arka.close()
+    w.close()
+    print(len(kareler), "kare; başlık", {round(k[3]) for k in kareler})
+    for (i, t), (_, son) in zip(anlar, [*anlar[1:], (0, 1e12)]):
+        k = [x for x in kareler if t <= x[0] < son]
+        print(i, len(k), "kare; arka plan en çok %.3f, beyaz en çok %.3f" % (max(x[1] for x in k), max(x[2] for x in k)))
+    gorev = float(np.median([k[1] for k in kareler]))  # görev çubuğunun şeridi pencerenin dışında kalır
+    assert max(k[1] for k in kareler) < gorev + 0.02, "modül değişirken arkadaki masaüstü göründü"
+    assert max(k[3] for k in kareler) < 90, "başlık çubuğu koyu değil"
 
 
 def eylem(p, bas):
