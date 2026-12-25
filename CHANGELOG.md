@@ -2,6 +2,16 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmamış]
+
+### Eklendi
+
+- **Yan panelleri gizleme:** Korkut dışındaki modüllerde sol ve sağ panel ayrı ayrı gizlenir (F8 ve F7, ya da üst çubuğun iki ucundaki simgeler); fotoğraf, çizim ya da sayfa boşalan yere ortalanır.
+
+### Düzeltildi
+
+- Bitig ve Mergen'de pencere boyu değişince bakılan yer kaymıyor.
+
 ## [2.7] - 2026-12-25
 
 Yeni modül: piksel çizim için Mergen.

@@ -19,7 +19,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
 | Modül | Ne işe yarar | Adı nereden |
 |---|---|---|

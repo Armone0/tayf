@@ -148,8 +148,18 @@ class Gorunum(QAbstractScrollArea):
         self.olcek_degisti.emit()
 
     def resizeEvent(self, e):
+        """Bakılan yer, pencere ya da paneller değişince de ekranın ortasında kalır."""
         super().resizeEvent(e)
+        i, yatay, dikey, eski = self.yer, self.horizontalScrollBar(), self.verticalScrollBar(), e.oldSize()
+        if not (i < len(self.yerler) and eski.isValid()):
+            self._yerles()
+            return
+        r = self.yerler[i]
+        x, y = (yatay.value() + eski.width() / 2 - r.x()) / r.width(), (dikey.value() - r.y()) / r.height()
         self._yerles()
+        r = self.yerler[i]
+        yatay.setValue(round(r.x() + x * r.width() - self.viewport().width() / 2))
+        dikey.setValue(round(r.y() + y * r.height()))
 
     def scrollContentsBy(self, dx, dy):
         self.viewport().update()
@@ -1228,7 +1238,7 @@ class PdfPenceresi(AnaPencere):
             e.setIcon(tema.simge(r))
             e.setToolTip(f"{ad.rstrip('.')} ({tus})")
             ray.addAction(e)
-        m = cubuk.addMenu("&Görünüm")
+        m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
         E(m, "Genişliğe sığdır", lambda: self.s.yakinlas("en"), "Ctrl+0")
         E(m, "Sayfayı sığdır", lambda: self.s.yakinlas("sayfa"), "Ctrl+2")
@@ -1265,6 +1275,7 @@ class PdfPenceresi(AnaPencere):
             e.setPriority(QAction.LowPriority)
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
+        self._panel_dugmeleri(gorunum, t)
 
     # --- geçmiş ---
 
@@ -1455,6 +1466,7 @@ class PdfPenceresi(AnaPencere):
         self._arac("tasi")
         self.s.sec(k)
         self._panel_yenile()
+        self.panel_goster("sag", True)
         self.y_metin.setFocus()
         self.y_metin.selectAll()
 
@@ -1471,6 +1483,7 @@ class PdfPenceresi(AnaPencere):
         self.adim(self.s._yerine(i, (*s.ekler, *self._isaretler(tur, kutular))))
 
     def ara_ac(self):
+        self.panel_goster("sag", True)
         self.ara_panel.show()
         self.ara_kutu.setFocus()
         self.ara_kutu.selectAll()

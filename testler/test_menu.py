@@ -137,6 +137,7 @@ def main(d):
     print("tamam gönder")
     projeler(d)
     print("tamam projeler")
+    paneller()
     ekran(d)
     print("tamam ekran")
     del uyg
@@ -289,6 +290,68 @@ def gonder(d, yol, im):
     for p in (st, c, s):
         p.kayitli = p.sira
     w.close()
+
+
+def paneller():
+    """Korkut dışında her modülün sol ve sağ paneli ayrı ayrı gizlenir; iş ortada kalır, eğitim panelleri geri açar."""
+    w = uygulama.Pencere()
+    w.menu_goster()
+    for i in (0, 1, 2, 3, 5, 6):
+        w.bolume_git(i)
+        p = w.ekrandaki()
+        p.setWindowState(Qt.WindowNoState)
+        p.resize(1300, 800)
+        QTest.qWait(50)
+        s = p.centralWidget()
+        yer = lambda: (s.mapTo(p, s.rect().topLeft()).x(), p.width() - s.mapTo(p, s.rect().topRight()).x() - 1)
+        sol, sag = yer()
+        assert sol >= 30 and sag >= 300, (i, sol, sag)
+        for yan, tus, beklenen in (("sol", Qt.Key_F8, (0, sag)), ("sag", Qt.Key_F7, (0, 0)), ("sol", Qt.Key_F8, (sol, 0)), ("sag", Qt.Key_F7, (sol, sag))):
+            e = p.e_panel[yan]
+            assert e.shortcut().matches(tus) and p.ust_cubuk.widgetForAction(e).isVisible(), i
+            acik = e.isChecked()
+            e.trigger()
+            QTest.qWait(50)
+            assert e.isChecked() != acik and all(abs(a - b) <= 6 for a, b in zip(yer(), beklenen)), (i, yan, yer(), beklenen)
+            assert ("göster" in e.toolTip()) == acik
+    # yakınlaşmışken bakılan yer ortada kalır
+    s = p.s  # Mergen
+    s.yakinlas(1)
+    orta = lambda: ((s._fiziksel()[0] / 2 - s.kay[0]) / s.n, (s._fiziksel()[1] / 2 - s.kay[1]) / s.n)
+    once = orta()
+    p.e_panel["sag"].trigger()
+    QTest.qWait(50)
+    assert all(abs(a - b) < 0.2 for a, b in zip(orta(), once))
+    p.egitim()
+    assert p.e_panel["sag"].isChecked() and not any(o.isHidden() for o in p._yan("sag"))
+    p.acik_egitim.kapat()
+    p = w.pdf
+    w.bolume_git(5)
+    p.bos_belge()
+    for _ in range(4):
+        p.bos_sayfa()
+    s = p.s
+    for olcek in ("en", 2.5):
+        s.yakinlas(olcek)
+        s.git(2)
+        QTest.qWait(50)
+
+        def bakilan():
+            r = s.yerler[2]
+            return ((s.horizontalScrollBar().value() + s.viewport().width() / 2 - r.x()) / r.width(), (s.verticalScrollBar().value() - r.y()) / r.height())
+        once = bakilan()
+        for yan in ("sag", "sol", "sag", "sol"):
+            p.e_panel[yan].trigger()
+            QTest.qWait(50)
+            assert all(abs(a - b) < 0.02 for a, b in zip(bakilan(), once)), (olcek, yan, bakilan(), once)
+    p.e_panel["sag"].trigger()
+    p.ara_ac()
+    assert p.ara_kutu.isVisible(), "gizli panelde arama açılınca panel geri gelir"
+    w.bolume_git(4)
+    assert not w.muzik.e_panel
+    p.kayitli = p.sira
+    w.close()
+    assert w.kapandi
 
 
 if __name__ == "__main__":
