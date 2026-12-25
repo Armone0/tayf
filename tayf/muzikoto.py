@@ -13,7 +13,7 @@ import otomasyon
 import sesefekt
 import tema
 from beste import PPQ
-from muzikparca import Resimli, ZamanIzgarasi, _saydam, _yaz
+from muzikparca import MenuDugmesi, Resimli, ZamanIzgarasi, _saydam, _yaz
 
 
 def egri_ciz(c, r, nokta, bas, px, renk, dolgu=True):
@@ -197,7 +197,7 @@ class Otomasyonlu:
         self.o_sec.setMinimumWidth(240)
         self.o_sec.setAccessibleName("Eğri")
         self.o_sec.activated.connect(lambda i: (setattr(self, "egri_no", i), self.egriler.update()))
-        ekle, self.o_bicim = QPushButton("Ekle"), QPushButton("Biçim")
+        ekle, self.o_bicim = MenuDugmesi("Ekle"), MenuDugmesi("Biçim")
         ekle.setMenu(QMenu(ekle))
         ekle.menu().aboutToShow.connect(lambda: self._hedef_menusu(ekle.menu(), self.egri_ekle))
         ekle.setToolTip("Bu desende bir ayarı zamanla değiştir")
@@ -220,7 +220,7 @@ class Otomasyonlu:
         d = QHBoxLayout(w)
         d.setContentsMargins(8, 8, 8, 8)
         sol = QVBoxLayout()
-        ekle = QPushButton("Denetçi ekle")
+        ekle = MenuDugmesi("Denetçi ekle")
         m = QMenu(ekle)
         for tur, ad in otomasyon.ADLAR.items():
             m.addAction(ad, lambda tur=tur: self.denetci_ekle(tur))
@@ -259,7 +259,7 @@ class Otomasyonlu:
         orta.setContentsMargins(0, 0, 0, 0)
         s.addWidget(ic)
         sag = QVBoxLayout()
-        self.d_bag = QPushButton("Ayar bağla")
+        self.d_bag = MenuDugmesi("Ayar bağla")
         self.d_bag.setMenu(QMenu(self.d_bag))
         self.d_bag.menu().aboutToShow.connect(lambda: self._hedef_menusu(self.d_bag.menu(), lambda h: self.bagla(self.denetci(), h)))
         self.d_baglar = QVBoxLayout()
