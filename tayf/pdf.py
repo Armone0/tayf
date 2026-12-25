@@ -319,17 +319,15 @@ def _nesne_resmi(s, o):
     # çizilmiş resim sayfadaki boyundadır; saydamlığı yoksa özgün çözünürlük alınır
     saydam = False
     if bit:
-        b = pdfium.PdfBitmap.from_raw(bit)
+        b = pdfium.PdfBitmap.from_raw(bit)  # belleğini kendisi bırakır
         a = b.to_numpy()
         saydam = a.ndim == 3 and a.shape[2] == 4 and b.mode == "BGRA" and a[..., 3].min() < 250
         alfa = a[..., 3].copy() if saydam else None
-        ham.FPDFBitmap_Destroy(bit)
     bit = ham.FPDFImageObj_GetBitmap(o)
     if not bit:
         raise ValueError("Bu resmin biçimi okunamadı.")
     b = pdfium.PdfBitmap.from_raw(bit)
     p = np.asarray(b.to_pil().convert("RGB")).copy()
-    ham.FPDFBitmap_Destroy(bit)
     if saydam:
         alfa = cv2.resize(alfa, (p.shape[1], p.shape[0]), interpolation=cv2.INTER_LINEAR)
         p = np.dstack([p, alfa])
