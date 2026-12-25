@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.5.2] - 2026-12-25
+
+Ana menüde yanıp sönmeyen kartlar ve Tasarım taslağı.
 
 ### Eklendi
 
