@@ -17,6 +17,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import gecis
 import katman as K
 import uygulama
 from menu import DALLAR, MODULLER
@@ -49,6 +50,7 @@ def main(d):
     w = uygulama.Pencere()
     w.menu_goster()
     m = w.menu
+    assert not m.findChildren(gecis.Gecis), "açılışta animasyon yok"
     assert gorunen(w) == ["menu"] and w.studyo is w.cizim is w.sayfa is None, "seçilmeyen modül açılmaz"
     assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
     for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
@@ -86,6 +88,9 @@ def main(d):
     assert gorunen(w) == ["menu"] and m.kartlar[3].is_["durum"] == "Kaydedilmedi" and "Kaydedilmedi" in m.kartlar[3].toolTip() and not any(k.hasFocus() for k in m.kartlar)
     m.kartlar[3].click()
     assert gorunen(w) == ["ulukayin"] and s.bildirim.isHidden(), "eğitim bir kez önerilir"
+    g, = s.findChildren(gecis.Gecis)  # karttan açılır, tıklamaları tutmaz, kendiliğinden kalkar
+    assert g.kart == m.kartlar[3].geometry() and g.acilis and s.childAt(s.rect().center()) is not g
+    bekle(lambda: not s.findChildren(gecis.Gecis), 3)
     # boş Ülgen, Ayzıt'ta fotoğraf açıkken de boş gelir
     m.birakildi.emit(yol)
     bekle(lambda: w.foto and w.tuval.resim)
@@ -94,7 +99,11 @@ def main(d):
     assert m.kartlar[0].is_["ad"] == "deneme.png" and not m.kartlar[0].is_["uyari"]
     cek(m, "menu_isler")
     m.kartlar[1].click()
-    QTest.qWait(200)
+    if CIKTI:  # animasyonun ortası
+        for n in range(6):
+            QTest.qWait(35)
+            w.studyo.grab().save(str(CIKTI / f"gecis_{n}.png"))
+    QTest.qWait(400)
     assert gorunen(w) == ["ulgen"] and not w.studyo.s.w
     # projeler kendi modülünde açılır; kapatılan belge kartından silinir
     K.proje_yaz(d / "is.fdk", 200, 100, [K.Katman("a", 100, 50, K.qimage(im))])

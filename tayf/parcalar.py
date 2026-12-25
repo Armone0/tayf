@@ -144,6 +144,7 @@ class AnaPencere(QMainWindow):
         e.setToolTip("Açık işi başka bir modüle gönder")
         cubuk.addAction(e)
         self.gonder_d = cubuk.widgetForAction(e)
+        self.gonder_d.setObjectName("gonder")
         self.gonder_d.setPopupMode(QToolButton.InstantPopup)
         for x in self.gonder_menu.actions():
             x.setShortcutVisibleInContextMenu(True)

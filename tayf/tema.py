@@ -189,6 +189,7 @@ QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4p
 QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik.png"); width: 12px; height: 12px;
     subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }}
 QToolButton::menu-indicator {{ right: 0; }}
+QToolButton#gonder {{ padding: 4px 25px 4px 12px; margin: 0 6px; }} QToolButton#gonder::menu-indicator {{ right: 9px; }}
 QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: {UZERI}; }}
 QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
 QPushButton:focus {{ border-color: {VURGU}; }}
