@@ -52,6 +52,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
+| `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor |
 | `pikselciz.py`, `piksel.py` | Mergen: piksel çizim penceresi; araçların hesabı, paletler ve dosyası |

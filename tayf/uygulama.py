@@ -52,7 +52,8 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7}  # proje dosyası -> modülünü bulan işlev
+PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
+         ".pptx": lambda _: 7}  # proje dosyası -> modülünü bulan işlev
 YENILIK = "2.7"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}

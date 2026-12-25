@@ -8,10 +8,11 @@ from pathlib import Path
 from PyQt5.QtCore import QMimeData, QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QCursor, QDrag, QFont, QFontMetricsF, QIcon, QImageReader, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PyQt5.QtWidgets import (QAbstractButton, QAction, QActionGroup, QApplication, QButtonGroup, QColorDialog, QComboBox, QDialog, QDialogButtonBox,
-                             QDockWidget, QFontComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
-                             QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QToolBar, QVBoxLayout, QWidget)
+                             QDockWidget, QFileDialog, QFontComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
+                             QPlainTextEdit, QProgressDialog, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QToolBar, QVBoxLayout, QWidget)
 
 import tasarim as T
+import tasarimal
 import tema
 from arsiv import duz
 from duzen import DuzenTuvali
@@ -214,6 +215,33 @@ class BoyutPenceresi(QDialog):
         return self.en.value(), self.boy.value(), self.dpi
 
 
+class RaporPenceresi(QDialog):
+    """İçe aktarılan dosyadan eksik ya da farklı gelenlerin listesi; başkasına göndermek için kopyalanır."""
+
+    def __init__(self, ebeveyn, ad, ozet, eksikler):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("İçe aktarıldı")
+        self.resize(560, 380)
+        d = QVBoxLayout(self)
+        d.setSpacing(10)
+        d.addWidget(QLabel(f"{ozet} geldi.", objectName="altbaslik"))
+        d.addWidget(QLabel("Şunlar eksik ya da farklı geldi. Tasarımı özgün dosyasıyla karşılaştır:", wordWrap=True))
+        self.liste = QPlainTextEdit("\n".join(f"• {x}" for x in eksikler), readOnly=True)
+        self.liste.setAccessibleName("Eksik ya da farklı gelenler")
+        d.addWidget(self.liste)
+        k = QDialogButtonBox()
+        self.kopya = k.addButton("Listeyi kopyala", QDialogButtonBox.ActionRole)
+        self.kopya.setAutoDefault(False)
+        k.addButton("Tamam", QDialogButtonBox.AcceptRole).setDefault(True)
+        k.accepted.connect(self.accept)
+
+        def kopyala():
+            QApplication.clipboard().setText(f"{ad}: {ozet}\n{self.liste.toPlainText()}")
+            self.kopya.setText("Kopyalandı")
+        self.kopya.clicked.connect(kopyala)
+        d.addWidget(k)
+
+
 # ---------- tuval ----------
 
 class TasarimTuvali(SayfaTuvali):
@@ -308,7 +336,7 @@ class Tasarim(Sayfa):
     # --- paneller ---
 
     def _panel_kur(self):
-        self.fotolar, self.acik_bolum, self.sayfa_i = [], None, {}
+        self.fotolar, self.acik_bolum, self.sayfa_i, self.klasor_ice = [], None, {}, ""
         super()._panel_kur()
         self.kutu_panel.setParent(self.panel)  # Ulukayın'ın kutu ayarları burada görünmez, yerine yazi_panel
         self.kutu_panel.hide()
@@ -415,6 +443,10 @@ class Tasarim(Sayfa):
             e[eski].setToolTip(yeni.rstrip(".") + (f" ({e[eski].shortcut().toString()})" if e[eski].shortcut() else ""))
         for ad in ("Ana sayfayı düzenle", "Sayfa numarası ekle"):
             e[ad].setVisible(False)
+        dosya_menu = next(m for m in self.menuBar().findChildren(QMenu) if e["Proje aç..."] in m.actions())
+        self.e_ice = QAction("İçe aktar (PowerPoint, PDF)...", self)
+        self.e_ice.triggered.connect(lambda: self.ice_aktar())
+        dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(e["Proje aç..."]) + 1], self.e_ice)
         self.removeToolBar(self.arac_cubugu)  # çizim araçları Araçlar menüsünde ve tuşlarında durur
         self.arac_cubugu.hide()
         ray, g, self.e_bolum = QToolBar("Hazır malzeme"), QActionGroup(self), {}
@@ -473,6 +505,10 @@ class Tasarim(Sayfa):
 
     def _sablon_bolumu(self, d):
         self._baslik(d, "Hazır tasarımlar", "Birine tıkla, sonra yazısını ve fotoğrafını değiştir.")
+        b = QPushButton(tema.simge("ac"), "PowerPoint ya da PDF içe aktar...")
+        b.setToolTip("Canva'da yaptığın tasarımı da alır: orada Paylaş, İndir, PPTX")
+        b.clicked.connect(lambda: self.ice_aktar())
+        d.addWidget(b)
         self.tur = QComboBox()
         self.tur.setAccessibleName("Tasarım türü")
         self.tur.addItems(["Hepsi", *dict.fromkeys(t for _, t, _ in SABLONLAR)])
@@ -667,6 +703,53 @@ class Tasarim(Sayfa):
 
     _uydur = staticmethod(T.uyarla)
 
+    def proje_yukle(self, yol):
+        if Path(yol).suffix.lower() in tasarimal.UZANTILAR:
+            self.ice_aktar(yol)
+        else:
+            super().proje_yukle(yol)
+
+    def ice_aktar(self, yol=None):
+        """PPTX ya da PDF'i yeni tasarım olarak açar; dosyanın kendisine yazılmaz. Eksik gelen varsa listesini gösterir."""
+        if not yol:
+            yol, _ = QFileDialog.getOpenFileName(self, "İçe aktar", self.klasor_ice, "PowerPoint ve PDF (*.pptx *.pdf)")
+        if not yol or not self.birakilabilir():
+            return
+        yol, sonuc = Path(yol), []
+        self.klasor_ice = str(yol.parent)
+        p = QProgressDialog("Tasarım okunuyor...", "Vazgeç", 0, 0, self)
+        p.setWindowTitle("İçe aktar")
+        p.setWindowModality(Qt.WindowModal)
+        p.setMinimumDuration(400)
+
+        def ilerle(i, n):
+            p.setMaximum(n)
+            p.setValue(i)
+            p.setLabelText(f"Sayfa {i + 1} / {n} okunuyor...")
+            QApplication.processEvents()
+            return not p.wasCanceled()
+
+        def oku():
+            try:
+                sonuc.extend(tasarimal.ac(yol, ilerle))
+            except tasarimal.Vazgecildi:
+                pass
+        try:
+            self._dene("İçe aktarılamadı", oku)
+        finally:
+            p.close()
+            p.deleteLater()
+        if not sonuc:
+            return
+        belge, rapor = sonuc
+        self._hazir_ac(belge, yol.stem)
+        ozet, eksikler = rapor.metin(belge), rapor.eksikler()
+        if eksikler:
+            RaporPenceresi(self, yol.name, ozet, eksikler).exec_()
+        else:
+            self.bildir(f"✓ {ozet} geldi.")
+            self.bildirim_sure.start()
+
     def sablondan(self):
         self.panel_goster("sol", True)
         self.bolum_ac("sablon")
@@ -812,6 +895,9 @@ class Tasarim(Sayfa):
 
     def foto_ekle(self, yol, q=None):
         yol = str(yol)
+        if Path(yol).suffix.lower() in tasarimal.UZANTILAR:
+            self.ice_aktar(yol)
+            return
 
         def ekle():
             self.resim_al(resim_oku(yol), Path(yol).stem, q)
