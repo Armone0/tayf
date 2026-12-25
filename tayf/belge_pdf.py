@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QAbstractSp
 import dosya
 import pdf
 import tema
-from katman import Studyo, renk_simgesi, resim_oku
+from katman import Studyo, resim_oku
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, ayrac
 
@@ -742,10 +742,10 @@ class ImzaPenceresi(QDialog):
         d.addWidget(self.onizleme)
         s = QHBoxLayout()
         for ad, renk in (("Lacivert", "#1a237e"), ("Siyah", "#111111")):
-            b = QPushButton(renk_simgesi(renk), ad)
+            b = QPushButton(tema.renk_simgesi(renk), f" {ad}")
             b.clicked.connect(lambda _, r=renk: self._renk(r))
             s.addWidget(b)
-        t, f = QPushButton("Temizle"), QPushButton(tema.simge("ac"), "Fotoğraftan al...")
+        t, f = QPushButton("Temizle"), QPushButton(tema.simge("ac"), " Fotoğraftan al...")
         f.setToolTip("Beyaz kâğıda attığın imzanın fotoğrafını seç; kâğıt kendiliğinden silinir")
         t.clicked.connect(self.temizle)
         f.clicked.connect(self._fotograf)
@@ -828,7 +828,7 @@ class FiligranPenceresi(QDialog):
         super().__init__(ebeveyn)
         self.setWindowTitle("Filigran")
         f = QFormLayout(self)
-        self.metin, self.opaklik, self.egik = QLineEdit("TASLAK"), Kaydirici("Opaklık", 3, 100, 1, 15, arac=True), QCheckBox("Çapraz")
+        self.metin, self.opaklik, self.egik = QLineEdit("TASLAK"), Kaydirici("Opaklık", 3, 100, 1, 15, arac=True, birim="%"), QCheckBox("Çapraz")
         self.egik.setChecked(True)
         f.addRow("Yazı", self.metin)
         f.addRow(self.opaklik)
@@ -956,9 +956,9 @@ class PdfPenceresi(AnaPencere):
         d.addWidget(QLabel("Bir PDF aç", objectName="bosbaslik", alignment=Qt.AlignCenter))
         d.addWidget(QLabel("Dosyayı buraya sürükleyebilirsin. Açtığın dosya değişmez, kaydedince yenisi oluşur.", objectName="ipucu", alignment=Qt.AlignCenter))
         s = QHBoxLayout()
-        for ad, r, f, ana in (("PDF aç...", "ac", self.ac_sor, True), ("Resimlerden PDF yap...", "yeni", self.dosya_ekle, False),
+        for ad, r, f, ana in (("PDF aç...", "klasor", self.ac_sor, True), ("Resimlerden PDF yap...", "yeni", self.dosya_ekle, False),
                               ("Boş sayfayla başla", "sayfa", self.bos_belge, False)):
-            b = QPushButton(tema.simge(r, tema.VURGU_YAZI if ana else tema.YAZI), ad, objectName="ana" if ana else "")
+            b = QPushButton(tema.simge(r, tema.VURGU_YAZI if ana else tema.YAZI), f" {ad}", objectName="ana" if ana else "")
             b.clicked.connect(lambda _, f=f: f())
             s.addWidget(b)
         d.addLayout(s)
@@ -997,7 +997,7 @@ class PdfPenceresi(AnaPencere):
                 m.addAction("PDF ya da resim ekle...", self.dosya_ekle)
                 m.addAction("Boş sayfa ekle", self.bos_sayfa)
                 b.setStyleSheet("QPushButton::menu-indicator { image: none; }")
-                b.setMenu(m)
+                tema.menu_tak(b, m)
             s.addWidget(b)
         d.addLayout(s)
         dok = QDockWidget("Sayfalar", self)
@@ -1046,7 +1046,7 @@ class PdfPenceresi(AnaPencere):
         s.setSpacing(4)
         self.ara_isle = []
         for ad, tur, r in (("Hepsini vurgula", "vurgu", "vurgu"), ("Hepsini karart", "karart", "karart")):
-            b = QPushButton(tema.simge(r), ad)
+            b = QPushButton(tema.simge(r), f" {ad}")
             b.clicked.connect(lambda _, t=tur: self._hepsine(t))
             self.ara_isle.append(b)
             s.addWidget(b)
@@ -1097,7 +1097,7 @@ class PdfPenceresi(AnaPencere):
         y.addLayout(s)
         d.addWidget(self.y_panel)
         # ortak
-        self.renk_d, self.dolgu_ac, self.dolgu_d = QPushButton("Seç"), QCheckBox("İçini doldur"), QPushButton("Seç")
+        self.renk_d, self.dolgu_ac, self.dolgu_d = QPushButton(" Seç"), QCheckBox("İçini doldur"), QPushButton(" Seç")
         self.renk_d.clicked.connect(lambda: self._renk_sor("renk"))
         self.dolgu_d.clicked.connect(lambda: self._renk_sor("dolgu"))
         self.dolgu_ac.clicked.connect(lambda v: self._oz(dolgu="#ffffff" if v else None))
@@ -1109,9 +1109,9 @@ class PdfPenceresi(AnaPencere):
         self.dolgu_ac.setFixedWidth(108)
         s.addWidget(self.dolgu_ac)
         s.addWidget(self.dolgu_d, 1)
-        self.kalinlik = Kaydirici("Kalınlık", 0.5, 30, 0.5, 2, arac=True)
+        self.kalinlik = Kaydirici("Kalınlık", 0.5, 30, 0.5, 2, arac=True, birim=" pt")
         self.kalinlik.degisti.connect(lambda v: self._oz(kalinlik=v))
-        self.opaklik = Kaydirici("Opaklık", 5, 100, 1, 100, arac=True)
+        self.opaklik = Kaydirici("Opaklık", 5, 100, 1, 100, arac=True, birim="%")
         self.opaklik.degisti.connect(lambda v: self._oz(opaklik=v / 100))
         for o in (self.renk_satir, self.dolgu_satir, self.kalinlik, self.opaklik):
             d.addWidget(o)
@@ -1137,7 +1137,7 @@ class PdfPenceresi(AnaPencere):
         for r, ad, f in (("kopyala", "Metni kopyala", self.kopyala), ("vurgu", "Vurgula", lambda: self._metne("vurgu")),
                          ("alti", "Altını çiz", lambda: self._metne("alti")), ("ustu", "Üstünü çiz", lambda: self._metne("ustu")),
                          ("karart", "Karart", lambda: self._metne("karart"))):
-            b = QPushButton(tema.simge(r), ad)
+            b = QPushButton(tema.simge(r), f" {ad}")
             b.clicked.connect(lambda _, f=f: f())
             m.addWidget(b)
         d.addWidget(self.m_panel)
@@ -1151,7 +1151,7 @@ class PdfPenceresi(AnaPencere):
         b.addWidget(self.b_bilgi)
         for r, ad, f in (("yeni", "PDF ya da resim ekle...", self.dosya_ekle), ("imza", "İmza ekle...", self.imza_ekle), ("ac", "Görsel ekle...", self.gorsel_ekle),
                          ("sayfa", "Sayfa numarası...", self.numara), ("yazi", "Filigran...", self.filigran)):
-            x = QPushButton(tema.simge(r), ad)
+            x = QPushButton(tema.simge(r), f" {ad}")
             x.clicked.connect(lambda _, f=f: f())
             b.addWidget(x)
         d.addWidget(self.b_panel)
@@ -1226,7 +1226,7 @@ class PdfPenceresi(AnaPencere):
                 continue
             if uye[0] not in self.arac_grubu:
                 b = QToolButton(popupMode=QToolButton.InstantPopup)
-                b.setMenu(QMenu(b))
+                tema.menu_tak(b, QMenu(b))
                 b.setDefaultAction(e)
                 ray.addWidget(b)
                 self.arac_grubu.update(dict.fromkeys(uye, b))
@@ -1254,7 +1254,7 @@ class PdfPenceresi(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.menu_dugmesi(t, self.bolume_git.emit)
-        for x in ((ac, "Aç", "ac"), (ekle, "Ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
+        for x in ((ac, "Aç", "klasor"), (ekle, "Ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
                   "bosluk", (bul, "Ara", "ara"), (onizle, "Önizle", "goz"), "gonder", (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
                 b = QWidget(objectName="bosluk")
@@ -1268,7 +1268,7 @@ class PdfPenceresi(AnaPencere):
                 e, ad, r = x
                 if e is not aktar:  # onunkiler hazır
                     e.setIcon(tema.simge(r))
-                    e.setIconText(ad)
+                    e.setIconText(f" {ad}")  # boşluk: Qt yazıyı simgeye yapıştırıyor
                     e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
         for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge
@@ -1430,11 +1430,11 @@ class PdfPenceresi(AnaPencere):
         for o in kutular:
             o.blockSignals(False)
         if "renk" in d:
-            self.renk_d.setIcon(renk_simgesi(d["renk"]))
+            self.renk_d.setIcon(tema.renk_simgesi(d["renk"]))
         if "dolgu" in d:
             self.dolgu_ac.setChecked(bool(d["dolgu"]))
             self.dolgu_d.setEnabled(bool(d["dolgu"]))
-            self.dolgu_d.setIcon(renk_simgesi(d["dolgu"] or "#ffffff"))
+            self.dolgu_d.setIcon(tema.renk_simgesi(d["dolgu"] or "#ffffff"))
         if "kalinlik" in d:
             self.kalinlik.yaz(d["kalinlik"])
         if k:

@@ -229,7 +229,7 @@ def gonder(d, yol, im):
     assert not w.gonder_d.isEnabled()
     w.konum_ac(yol)
     bekle(lambda: w.foto and w.tuval.resim)
-    assert w.menu_d.text() == "Ana menü" and w.menu_d.toolButtonStyle() == w.ust_cubuk.toolButtonStyle(), "dar değilse yazısı görünür"
+    assert w.menu_d.text() .strip() == "Ana menü" and w.menu_d.toolButtonStyle() == w.ust_cubuk.toolButtonStyle(), "dar değilse yazısı görünür"
     assert w.gonder_d.isVisible() and w.gonder_d.isEnabled() and w.gonder_d.defaultAction().menu() is w.gonder_menu
     w.gonder_menu.aboutToShow.emit()
     assert not w.e_katmana.isEnabled(), "Ülgen boşken katman olarak eklenmez"

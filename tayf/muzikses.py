@@ -224,7 +224,7 @@ class DalgaPenceresi(QDialog):
         s.addSpacing(8)
         islem = MenuDugmesi(tema.simge("degnek"), "İşlemler")
         m = QMenu(islem)
-        islem.setMenu(m)
+        tema.menu_tak(islem, m)
         s.addWidget(islem)
         islem.setToolTip("Seçilene, seçim yoksa kaydın hepsine uygulanır")
         for x_ in (("Sustur", lambda x, b, s: klip.carp(x, b, s, 0)), ("Yavaş yavaş aç", lambda x, b, s: klip.carp(x, b, s, 0, 1)), ("Yavaş yavaş kıs", lambda x, b, s: klip.carp(x, b, s, 1, 0)), None,

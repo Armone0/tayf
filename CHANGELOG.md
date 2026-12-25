@@ -4,6 +4,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Değişti
+
+- **Bütün modüller, okunurluk:** sayı kutularının okları görünüyor; renk kareleri koyu zeminde kaybolmuyor, saydam renk damalı görünüyor. Kapalı düğmelerin yazısı açıldı, birimler (%, px, °) kutuda yazıyor.
+- **Bütün modüller, simgeler:** "Aç" klasör simgesi taşıyor; fotoğraf simgesi yalnız fotoğraf işinde.
+- **Bütün modüller, düzen:** menü oku ve simge yazıya yapışmıyor, işaretlenen menü satırları öbürleriyle aynı hizada, açılır listede seçili olan amber, seçili sekme her yerde aynı biçimde.
+
 ### Düzeltildi
 
 - **Korkut, soru pencereleri:** düğmeler Türkçe (Tamam, Vazgeç), başlık kesilmiyor.

@@ -16,7 +16,7 @@ HAZIR_YAZI = ("Bebas Neue", "Caveat", "Lora", "Montserrat", "Oswald", "Pacifico"
 TUVAL, PANEL, CUBUK, GIRDI = "#1c1c1c", "#232323", "#2a2a2a", "#171717"
 CIZGI, KENAR, RAY, SIFIR = "#383838", "#4a4a4a", "#4d4d4d", "#6e6e6e"
 UZERI, SECILI = "#333333", "#3c3c3c"
-YAZI, YAZI2, YAZI3, KAPALI = "#e4e4e4", "#b4b4b4", "#969696", "#666666"
+YAZI, YAZI2, YAZI3, KAPALI = "#e4e4e4", "#b4b4b4", "#969696", "#7c7c7c"
 TUTAMAC, VURGU, VURGU_UZERI, VURGU_BASILI, VURGU_YAZI = "#d6d6d6", "#e8a33d", "#f2b65c", "#cc8c2c", "#1a1a1a"
 
 YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
@@ -48,6 +48,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "oncesi": "M3 4h14v12H3z M10 2v16",
     "aktar": "M10 12.5V3 M6.5 6.5L10 3l3.5 3.5 M4 11.5V17h12v-5.5",
     "acik": "M5 7.5l5 5 5-5",
+    "ust": "M5 12.5l5-5 5 5",
     "kapali": "M7.5 5l5 5-5 5",
     "ayarlar": "M3 6h5 M11 6h6 M9.5 4v4 M3 14h9 M15 14h2 M13.5 12v4",
     "katmanlar": "M10 3l7.5 4-7.5 4-7.5-4z M2.5 10.5l7.5 4 7.5-4 M2.5 14l7.5 4 7.5-4",
@@ -184,6 +185,43 @@ def simge(ad, renk=YAZI, secili=VURGU):
     return s
 
 
+def renk_simgesi(renk):
+    """Düğmedeki renk karesi: koyu renk zeminde kaybolmaz, saydamlık damalı görünür. renk None ise boş kare ("renk yok")."""
+    s = QIcon()
+    for oran in (1, 2):
+        p = QPixmap(16 * oran, 16 * oran)
+        p.fill(Qt.transparent)
+        c = QPainter(p)
+        c.setRenderHint(QPainter.Antialiasing)
+        c.scale(oran, oran)
+        yol, r = QPainterPath(), QColor(renk or "#00000000")
+        yol.addRoundedRect(QRectF(1.5, 1.5, 13, 13), 2, 2)
+        c.setClipPath(yol)
+        if r.alpha() < 255:
+            for i in range(16):
+                c.fillRect(QRectF(i % 4 * 4, i // 4 * 4, 4, 4), QColor("#8a8a8a" if (i + i // 4) % 2 else "#d0d0d0"))
+        c.fillRect(QRectF(0, 0, 16, 16), r)
+        c.setClipping(False)
+        c.setPen(QPen(QColor(YAZI3), 1))
+        c.drawPath(yol)
+        c.end()
+        s.addPixmap(p, QIcon.Normal)
+        k = QPixmap(p.size())
+        k.fill(Qt.transparent)
+        c = QPainter(k)
+        c.setOpacity(0.35)
+        c.drawPixmap(0, 0, p)
+        c.end()
+        s.addPixmap(k, QIcon.Disabled)
+    return s
+
+
+def menu_tak(dugme, menu):
+    """Düğmeye menü verir ve okuna yer açar. Yazı sola yaslanır: ortalıyken Qt simgeli düğmede son harfi kesiyor."""
+    dugme.setProperty("menulu", True)
+    dugme.setMenu(menu)
+
+
 def maske_simgesi(ad, parca=False):
     """Maske listesindeki simge: seçili satırda amber; parça, bağlı olduğu maskenin altında içeriden başlar."""
     s = QIcon()
@@ -229,10 +267,14 @@ def uygulama_simgesi(boy=256):
     return r
 
 
+OKLAR = {"ustok": "ust", "ustok_kapali": "ust", "altok": "acik", "altok_kapali": "acik"}  # sayı kutusunun okları
+
+
 def stil(klasor):
     """Qt stil sayfası resmi yalnızca dosyadan alabildiği için birkaç simge klasor'e yazılır."""
-    for ad, renk, cizgi in (("tik", VURGU_YAZI, 2.5), ("goz", YAZI, 1.5), ("gozkapali", YAZI3, 1.5), ("acik", YAZI2, 1.5)):
-        _ciz(ad, renk, 32, cizgi).save(str(klasor / f"{ad}.png"))
+    for ad, renk, cizgi in (("tik", VURGU_YAZI, 2.5), ("goz", YAZI, 1.5), ("gozkapali", YAZI3, 1.5), ("acik", YAZI2, 1.5), ("ustok", YAZI2, 2.5),
+                            ("altok", YAZI2, 2.5), ("altok_kapali", SIFIR, 2.5), ("ustok_kapali", SIFIR, 2.5)):
+        _ciz(OKLAR.get(ad, ad), renk, 32, cizgi).save(str(klasor / f"{ad}.png"))
     k = klasor.as_posix()
     return f"""
 * {{ font-family: 'Segoe UI'; font-size: 12px; }}
@@ -269,6 +311,7 @@ QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik
     subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }}
 QToolButton::menu-indicator {{ right: 0; }}
 QToolButton#gonder {{ padding: 4px 25px 4px 12px; margin: 0 6px; }} QToolButton#gonder::menu-indicator {{ right: 9px; }}
+QPushButton[menulu="true"] {{ padding-right: 18px; text-align: left; }}
 QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: {UZERI}; }}
 QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
 QPushButton:focus {{ border-color: {VURGU}; }}
@@ -279,7 +322,7 @@ QPushButton[dilim="ilk"] {{ border-top-right-radius: 0; border-bottom-right-radi
 QPushButton[dilim="orta"] {{ border-radius: 0; border-left: none; }}
 QPushButton[dilim="son"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }}
 QPushButton[dilim]:checked {{ background: #343434; color: {VURGU}; border-color: {KENAR}; border-bottom: 2px solid {VURGU}; padding-bottom: 3px; }}
-QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }}
+QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }} QPushButton#hap[menulu="true"] {{ padding-right: 22px; }}
 QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
 QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}
@@ -301,12 +344,18 @@ QDoubleSpinBox#deger:disabled {{ color: {KAPALI}; }}
 QSpinBox, QDoubleSpinBox, QComboBox, QLineEdit, QPlainTextEdit {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; padding: 4px 6px;
     selection-background-color: {VURGU}; selection-color: {VURGU_YAZI}; }}
 QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QLineEdit:focus, QPlainTextEdit:focus {{ border-color: {VURGU}; }}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ subcontrol-origin: border; width: 16px; border: none; background: transparent; }}
+QAbstractSpinBox::up-button {{ subcontrol-position: top right; margin: 1px 1px 0 0; }} QAbstractSpinBox::down-button {{ subcontrol-position: bottom right; margin: 0 1px 1px 0; }}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {{ background: {UZERI}; }}
+QAbstractSpinBox::up-arrow {{ image: url("{k}/ustok.png"); width: 8px; height: 8px; }} QAbstractSpinBox::down-arrow {{ image: url("{k}/altok.png"); width: 8px; height: 8px; }}
+QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off {{ image: url("{k}/ustok_kapali.png"); }}
+QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off {{ image: url("{k}/altok_kapali.png"); }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox::down-arrow {{ image: url("{k}/acik.png"); width: 12px; height: 12px; }}
 QToolButton#yuvarlak {{ background: #2e2e2e; border: 1px solid {KENAR}; border-radius: 19px; padding: 0; }}
 QToolButton#yuvarlak:hover {{ background: {SECILI}; border-color: {SIFIR}; }} QToolButton#yuvarlak:pressed {{ background: {GIRDI}; }}
 QToolButton#yuvarlak:focus {{ border-color: {VURGU}; }}
-QComboBox QAbstractItemView {{ background: {CUBUK}; border: 1px solid {KENAR}; selection-background-color: {SECILI}; selection-color: {YAZI}; }}
+QComboBox QAbstractItemView {{ background: {CUBUK}; border: 1px solid {KENAR}; selection-background-color: {SECILI}; selection-color: {VURGU}; }}
 QCheckBox::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 1px solid {SIFIR}; border-radius: 3px; }}
 QCheckBox::indicator:checked {{ background: {VURGU}; border-color: {VURGU}; image: url("{k}/tik.png"); }}
 QListWidget::indicator {{ width: 16px; height: 16px; image: url("{k}/gozkapali.png"); }}
@@ -327,9 +376,8 @@ QListWidget#serit::item {{ padding: 3px; border-radius: 4px; }}
 QListWidget#serit::item:selected {{ border: 1px solid {VURGU}; }}
 QTabBar::tab {{ background: {CUBUK}; color: {YAZI2}; padding: 5px 10px; border-bottom: 2px solid transparent; }}
 QTabBar::tab:hover {{ background: {UZERI}; color: {YAZI}; }}
-QTabBar::tab:selected {{ background: {VURGU}; color: {VURGU_YAZI}; border-bottom-color: {VURGU}; }}
+QTabBar::tab:selected {{ background: #343434; color: {VURGU}; border-bottom-color: {VURGU}; }}
 QTabWidget#konsol QTabBar::tab {{ padding: 5px 12px; }}
-QTabWidget#konsol QTabBar::tab:selected {{ background: #343434; color: {VURGU}; }}
 QWidget#kapsul {{ background: #181818; border: 1px solid #333333; border-radius: 6px; }}
 QWidget#kapsul QToolButton {{ padding: 4px 6px; }} QWidget#kapsul QPushButton {{ border: none; background: transparent; padding: 4px 6px; }}
 QWidget#kapsul QPushButton:hover {{ background: {UZERI}; }} QWidget#kapsul QAbstractSpinBox {{ border-color: #333333; background: #101010; }}

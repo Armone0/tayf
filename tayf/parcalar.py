@@ -95,6 +95,7 @@ class AnaPencere(QMainWindow):
     def _ust_aktar(self, e):
         """Üst çubuktaki amber düğmenin eylemi. Menüdekinden ayrıdır: koyu simgesi menünün koyu zemininde görünmez."""
         a = QAction(tema.simge("aktar", tema.VURGU_YAZI), "Dışa aktar", self)
+        a.setIconText(" Dışa aktar")
         a.setToolTip(f"Dışa aktar ({e.shortcut().toString(QKeySequence.NativeText)})")
         a.triggered.connect(e.trigger)
         e.changed.connect(lambda: a.setEnabled(e.isEnabled()))
@@ -111,6 +112,13 @@ class AnaPencere(QMainWindow):
     @staticmethod
     def _menu_ferahlat(m):
         """Qt menüyü en uzun yazı kısayola değecek kadar dar açıyor; araya boşluk koyar."""
+        satir = [e for e in m.actions() if not e.isSeparator() and e.isVisible()]
+        if any(e.isCheckable() for e in satir) and all(e.icon().isNull() for e in satir):
+            duz = next((e for e in satir if not e.isCheckable()), None)
+            if duz:  # simgesiz menüde Qt yalnız işaretlenen satırları içeri alıyor; saydam bir simge hepsini hizalar
+                bos = QPixmap(16, 16)
+                bos.fill(Qt.transparent)
+                duz.setIcon(QIcon(bos))
         if any(e.shortcut() for e in m.actions()):
             m.setMinimumWidth(0)
             QApplication.sendEvent(m, QEvent(QEvent.StyleChange))  # ölçü yeniden hesaplansın
@@ -143,6 +151,7 @@ class AnaPencere(QMainWindow):
     def _gonder_dugmesi(self, cubuk):
         e = self.gonder_menu.menuAction()
         e.setToolTip("Açık işi başka bir modüle gönder")
+        e.setIconText(" Gönder")
         cubuk.addAction(e)
         self.gonder_d = cubuk.widgetForAction(e)
         self.gonder_d.setObjectName("gonder")
@@ -153,6 +162,7 @@ class AnaPencere(QMainWindow):
     def menu_dugmesi(self, cubuk, git):
         """Çubuğun başına ana menü düğmesini koyar; git(-1) çağrılır."""
         e = QAction(tema.simge("menu"), "Ana menü", self, shortcut="Ctrl+Home", toolTip="Öbür modüller (Ctrl+Home). Açık işin yerinde kalır.")
+        e.setIconText(" Ana menü")
         e.triggered.connect(lambda: git(-1))
         cubuk.addAction(e)
         self.menu_d = cubuk.widgetForAction(e)
@@ -384,7 +394,7 @@ class Kaydirici(QWidget):
     degisti = pyqtSignal(float)
     simge = None  # bütün kaydırıcılar aynı simgeyi paylaşır
 
-    def __init__(self, etiket, az, cok, adim=1, sifir=0, renkler=None, arac=False):
+    def __init__(self, etiket, az, cok, adim=1, sifir=0, renkler=None, arac=False, birim=""):
         """arac=True: fotoğraf ayarı değil araç ayarı; baştan dolar, değişti diye işaretlenmez."""
         super().__init__()
         self.adim, self.sifir, self.arac, self.isaret = adim, sifir, arac, None
@@ -397,7 +407,8 @@ class Kaydirici(QWidget):
         self.kutu.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.kutu.setKeyboardTracking(False)
         self.kutu.setAlignment(Qt.AlignRight)
-        self.kutu.setFixedSize(46, 20)
+        self.kutu.setSuffix(birim)
+        self.kutu.setFixedSize(52 if birim else 46, 20)
         self.kutu.setAccessibleName(etiket)
         self.cubuk = _Cubuk(round((az if arac else sifir) / adim), renkler)
         self.cubuk.setRange(round(az / adim), round(cok / adim))
