@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Düzeltildi
+
+- **Ana menünün renkli kolları** eski uzun, yumuşak biçimine döndü: dört kartlı dalda kısalıp ucu kırılmaz, kartların üstüne gelince üst üste binen yerlerde leke olmaz.
+
 ## [2.5.2] - 2026-12-25
 
 Ana menüde yanıp sönmeyen kartlar ve Tasarım taslağı.
