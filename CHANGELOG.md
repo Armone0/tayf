@@ -16,6 +16,7 @@ Korkut'a Türk müziği geldi: makamlar, bağlama ve ney.
 
 ### Değişti
 
+- **Korkut, görünüm:** çalma düğmeleri, konum ve tempo tek çerçevede; sağ panel Çalgı, Kanal ve Ses kartlarına ayrıldı; sekmeler ve araçlar simgeli; adımlar vuruş vuruş aralıklı ve ped gibi. Dolu amber yalnız Dışa aktar düğmesinde.
 
 - **Korkut, menüler:** Araçlar menüsü simgeli bir panel oldu, çizim araçları ve kanal ekleme menüsü simge aldı. Bütün modüllerde menülerin köşeleri yuvarlak.
 
