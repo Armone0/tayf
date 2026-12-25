@@ -10,9 +10,9 @@ from pathlib import Path
 import numpy as np
 from PyQt5.QtCore import QEvent, QRect, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QLinearGradient, QPainter
-from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
+from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
                              QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
-                             QStackedWidget, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
+                             QStackedWidget, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 import beste
 import besteci
@@ -231,6 +231,43 @@ class MenuKutusu(QComboBox):
         e.ignore()
 
 
+# Araçlar paneli: (başlık, ((ad, kısa ad, simge), ...)); besteci.ARACLAR'daki her araç burada da olur
+ARAC_KAROLARI = (
+    ("Yaz", (("Akor kur", "Akor", "akor"), ("Akor ilerleyişi", "İlerleyiş", "akor_yol"), ("Ezgi üret", "Ezgi", "ezgi"))),
+    ("Çalış", (("Arpej", "Arpej", "arpej"), ("Strum", "Strum", "strum"), ("Flam", "Flam", "flam"), ("Doğra", "Doğra", "dogra"))),
+    ("Zaman", (("Oturt", "Oturt", "oturt"), ("İnsanlaştır", "İnsanlaştır", "kisi"), ("Kesik ya da bağlı", "Kesik, bağlı", "kesik"), ("Bitişikleri birleştir", "Birleştir", "bitistir"))),
+    ("Perde ve güç", (("Ters çevir", "Ters çevir", "takas"), ("Aralığa sığdır", "Aralık", "aralik"), ("Gamın dışındakileri gama çek", "Gama çek", "gam"), ("Gücü biçimle", "Güç", "guc"),
+                      ("Rastgele boz", "Rastgele", "zar"))),
+)
+HAZIR_SIMGE = {"Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum"}
+
+
+def karo_paneli(m, gruplar, islev):
+    """Menünün içine simgeli düğmeler dizer; tıklanınca menü kapanır, islev(ad) çalışır."""
+    w = QWidget(m)
+    d = QGridLayout(w)
+    d.setContentsMargins(6, 4, 6, 6)
+    d.setSpacing(4)
+    s = 0
+    for baslik, l in gruplar:
+        d.addWidget(QLabel(baslik, objectName="ipucu"), s, 0, 1, 4)
+        s += 1
+        for i, (ad, kisa, simge) in enumerate(l):
+            b = QToolButton(w, text=kisa, icon=tema.simge(simge), toolTip=ad, autoRaise=True)
+            b.setAccessibleName(ad)
+            b.setProperty("karo", "true")
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            b.setIconSize(QSize(24, 24))
+            b.setFixedSize(84, 58)
+            b.clicked.connect(lambda _, ad=ad: (m.close(), islev(ad)))
+            d.addWidget(b, s + i // 4, i % 4)
+        s += -(-len(l) // 4)
+    a = QWidgetAction(m)
+    a.setDefaultWidget(w)
+    m.addAction(a)
+    return m
+
+
 def satir(ad, *o):
     """Kaydırıcılarla aynı hizada, adı solda bir satır."""
     s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
@@ -419,13 +456,13 @@ class Muzik(Otomasyonlu, AnaPencere):
         self.gama_yapis.setToolTip("Yeni ve taşınan notalar en yakın gam sesine oturur")
         self.gama_yapis.toggled.connect(lambda x: setattr(self.piyano, "gama_yapis", x))
         araclar = QPushButton("Araçlar")
-        araclar.setMenu(self._arac_menusu(QMenu(araclar)))
+        araclar.setMenu(karo_paneli(QMenu(araclar), ARAC_KAROLARI, self.arac_calistir))
         araclar.setToolTip("Seçili notalara, seçim yoksa kanalın bütün notalarına uygulanır")
         self.arac_d, self.arac_g = {}, QButtonGroup(self)
         for no, (ad, etiket, ipucu) in enumerate((("ciz", "Çiz", "Tıkla koy, sürükle taşı"), ("firca", "Fırça", "Sürükledikçe ızgara boyunda nota yazar"),
                                                   ("bicak", "Bıçak", "Notayı tıkladığın yerden böler; aşağı yukarı sürükleyince akoru böler"), ("sustur", "Sustur", "Notayı silmeden susturur, yeniden tıkla: aç")), 1):
-            b = self.arac_d[ad] = QPushButton(etiket, checkable=True, checked=no == 1)
-            b.setToolTip(f"{ipucu} (Alt+{no})")
+            b = self.arac_d[ad] = self._arac_dugmesi(ad, etiket, no == 1)
+            b.setToolTip(f"{etiket}: {ipucu} (Alt+{no})")
             b.setShortcut(f"Alt+{no}")
             b.clicked.connect(lambda _, ad=ad: self.arac_sec(ad))
             self.arac_g.addButton(b)
@@ -452,8 +489,8 @@ class Muzik(Otomasyonlu, AnaPencere):
         self.klip_d, self.klip_g = {}, QButtonGroup(self)
         for ad, etiket, ipucu in (("ciz", "Çiz", "Tıkla koy, sürükle taşı"), ("bicak", "Böl", "Parçayı tıkladığın yerden böler"), ("sustur", "Sustur", "Parçayı silmeden susturur"),
                                   ("kaydir", "İçini kaydır", "Parça yerinde kalır, içindeki desen sağa sola kayar")):
-            b = self.klip_d[ad] = QPushButton(etiket, checkable=True, checked=ad == "ciz")
-            b.setToolTip(ipucu)
+            b = self.klip_d[ad] = self._arac_dugmesi(ad, etiket, ad == "ciz")
+            b.setToolTip(f"{etiket}: {ipucu}")
             b.clicked.connect(lambda _, ad=ad: (setattr(self.duzen, "arac", ad), self.duzen.setFocus()))
             self.klip_g.addButton(b)
         self.mini = MiniHarita(self.duzen)
@@ -815,7 +852,7 @@ class Muzik(Otomasyonlu, AnaPencere):
 
     def _hazir_menusu(self, m, islev, dosyali=False):
         for grup, h in calgi.HAZIR.items():
-            a = m.addMenu(grup)
+            a = m.addMenu(tema.simge(HAZIR_SIMGE.get(grup, "nota")), grup)
             for ad in h:
                 a.addAction(ad, lambda ad=ad: islev(ad))
         if dosyali:
@@ -823,13 +860,29 @@ class Muzik(Otomasyonlu, AnaPencere):
             m.addAction(tema.simge("ac"), "Ses dosyası...", lambda: islev(None))
         return m
 
+    @staticmethod
+    def _arac_dugmesi(ad, etiket, secili):
+        r = {"ciz": "kalem", "kaydir": "ic_kaydir"}.get(ad, ad)
+        b = QPushButton(tema.simge(r, secili=tema.VURGU_YAZI), "", checkable=True, checked=secili)
+        b.setIconSize(QSize(18, 18))
+        b.setFixedWidth(38)
+        b.setAccessibleName(etiket)
+        return b
+
     def _arac_menusu(self, m):
-        for ad in besteci.ARACLAR:
-            m.addAction(ad + "...", lambda ad=ad: self.arac_ac(ad))
-        m.addSeparator()
-        m.addAction("Bitişikleri birleştir", lambda: self.arac_uygula(besteci.birlestir))
-        m.addAction("Gamın dışındakileri gama çek", lambda: self.arac_uygula(besteci.gama))
+        for i, (_, l) in enumerate(ARAC_KAROLARI):
+            if i:
+                m.addSeparator()
+            for ad, _, simge in l:
+                m.addAction(tema.simge(simge), ad + ("..." if ad in besteci.ARACLAR else ""), lambda ad=ad: self.arac_calistir(ad))
         return m
+
+    def arac_calistir(self, ad):
+        """Ayarı olan aracın penceresini açar, olmayanı hemen uygular."""
+        if ad in besteci.ARACLAR:
+            self.arac_ac(ad)
+        else:
+            self.arac_uygula({"Bitişikleri birleştir": besteci.birlestir, "Gamın dışındakileri gama çek": besteci.gama}[ad])
 
     @staticmethod
     def _renk_menusu(m, islev):

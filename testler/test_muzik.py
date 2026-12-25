@@ -12,9 +12,11 @@ import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
 from PyQt5.QtCore import QPoint, Qt
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QMenu, QMessageBox
+from PyQt5.QtWidgets import QMenu, QMessageBox, QToolButton
 
 import beste
+import besteci
+import gecis
 import muzik
 import ses
 import uygulama
@@ -172,6 +174,13 @@ def piyano(w):
 
 def araclar(w):
     """Fırça, bıçak, susturma, gamda kal, alt şerit, Araçlar penceresi, tempo vurma."""
+    assert set(besteci.ARACLAR) <= {x[0] for _, l in muzik.ARAC_KAROLARI for x in l}, "Araçlar panelinde olmayan araç"
+    m = muzik.karo_paneli(QMenu(w), muzik.ARAC_KAROLARI, (tik := []).append)
+    gecis.yumusat(m)
+    m.popup(w.mapToGlobal(QPoint(50, 50)))
+    next(b for b in m.findChildren(QToolButton) if b.text() == "Arpej").click()
+    assert tik == ["Arpej"] and not m.isVisible()
+    w.activateWindow()
     w.piyano_ac(6)
     p = w.piyano
     p.sil(list(p.notalar()))

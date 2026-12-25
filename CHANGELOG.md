@@ -19,7 +19,7 @@ Korkut hızlandı; piyano, ritim, ölçü ve düzen araçları geldi.
 - **Korkut, yerleşim:** düzen alta, ayarlar sola alınabilir ya da gizlenebilir; yerleşimler adıyla kaydedilir.
 - **Korkut, otomasyon:** kanal, mikser ve efekt ayarları şarkı boyunca kendiliğinden değişir. Ayara sağ tıkla, eğriyi Otomasyon sekmesinde çiz ya da kayıt açıkken çalarken ayarı oynat. Eğri desende ya da düzende ayrı parça olarak durur.
 - **Korkut, denetçiler:** dalga, tepe izleyici, zarf, formül ve X-Y alanı bir ya da birkaç ayarı birden oynatır.
-- **Korkut, hizalama:** menü düğmelerinde ok yazıya binmiyor; sağ paneldeki kutular aynı biçimde ve aynı kenarda; çizme araçları tek parça, seçili olan belli. Üst satır ferahladı, desen kutuları sekmelerin yanına indi.
+- **Korkut, hizalama:** menü düğmelerinde ok yazıya binmiyor; sağ paneldeki kutular aynı biçimde ve aynı kenarda; çizme araçları tek parça, seçili olan belli. Üst satır ferahladı, desen kutuları sekmelerin yanına indi. Araçlar menüsü simgeli bir panel oldu, çizim araçları simgeyle duruyor; bütün menülerin köşeleri yuvarlak.
 - **Korkut, Dışa aktar:** Enter artık pencereyi kapatmıyor, kayıt yerini soruyor.
 - **Korkut, MIDI klavye:** takılı klavye kendiliğinden bulunur; vuruş gücü ve pedal çalışır, düğmeleri istediğin ayara bağlanır.
 - **Korkut, kanallar arası bağlar:** kesme grubu (kapalı zil açık zili susturur), katman (bir kanalın notaları başka kanallarda da çalar), kanala ayrı salınım payı ve kanal grupları.

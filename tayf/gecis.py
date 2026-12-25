@@ -8,7 +8,7 @@ from contextlib import contextmanager
 
 from PyQt5.QtCore import QEasingCurve, QEvent, QObject, QRectF, Qt, QTimer, QVariantAnimation
 from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import QApplication, QWidget
+from PyQt5.QtWidgets import QApplication, QMenu, QWidget
 
 import tema
 
@@ -27,11 +27,20 @@ def _dwm(p, nitelik, deger):
     ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(int(p.winId())), nitelik, ctypes.byref(v), ctypes.sizeof(v))
 
 
+def yumusat(m):
+    """Menünün köşeleri yuvarlak görünsün: pencerenin kendi zemini ve köşeli gölgesi kalkar. Menü ilk açılmadan çağrılır."""
+    if not m.testAttribute(Qt.WA_TranslucentBackground):
+        m.setWindowFlags(m.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        m.setAttribute(Qt.WA_TranslucentBackground)
+
+
 class KoyuBaslik(QObject):
     """Uygulama süzgeci: açılan her pencerenin başlık çubuğunu daha görünmeden koyu yapar."""
 
     def eventFilter(self, o, e):
-        if e.type() == QEvent.Show and isinstance(o, QWidget) and o.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
+        if e.type() == QEvent.Polish and isinstance(o, QMenu):
+            yumusat(o)
+        elif e.type() == QEvent.Show and isinstance(o, QWidget) and o.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
             _dwm(o, KOYU, 1)
             r = QColor(tema.CUBUK)
             _dwm(o, BASLIK_RENGI, r.red() | r.green() << 8 | r.blue() << 16)

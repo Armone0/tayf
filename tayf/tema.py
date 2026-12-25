@@ -125,6 +125,25 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "duraklat": "M7 4v12 M13 4v12",
     "basa": "M5 4v12 M15.500 4.500L8 10l7.500 5.500z",
     "kayit": "M10 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
+    "bicak": "M4 16L15.500 4.500c1.500 3-.5 7-5 8.500L9 11.500 M4 16l2.500-2.500",
+    "sustur": "M3 8h3l4-3.500v11L6 12H3z M13 8l4 4 M17 8l-4 4",
+    "ic_kaydir": "M3 4h14v12H3z M6 10h8 M8 8l-2 2 2 2 M12 8l2 2-2 2",
+    "akor": "M3 4h9v3H3z M3 8.500h9v3H3z M3 13h9v3H3z M15.500 6v8 M13.500 10h4",
+    "akor_yol": "M2.500 11h3.500v5H2.500z M8.200 6h3.500v5H8.200z M14 9h3.500v5H14z M2.500 4c2-1.500 3.500-1.500 5 0",
+    "ezgi": "M3 14c2-9 4-9 6-4s4 4 5-3 M15.500 12v4 M13.500 14h4",
+    "arpej": "M3 14h3v3H3z M7 10.500h3v3H7z M11 7h3v3h-3z M15 3.500h3v3h-3z",
+    "strum": "M6 3v14 M10 3v14 M14 3v14 M3 5.500l14 7 M13.500 13.500l3.500-1-1-3.500",
+    "flam": "M6 16V9 M6 9l2.500 2 M4.500 12.500l3-1.500 M13 16V4 M13 4l4 3",
+    "dogra": "M2.500 8h3.500v4H2.500z M8.200 8h3.500v4H8.200z M14 8h3.500v4H14z M7.100 4v12 M12.900 4v12",
+    "oturt": "M4 3v14 M10 3v14 M16 3v14 M4 6h4v2.500H4z M10 11h4v2.500h-4z",
+    "kesik": "M3 6h3 M8.500 6h3 M14 6h3 M3 13c4 4 10 4 14 0",
+    "bitistir": "M2.500 8h6v4h-6z M11.500 8h6v4h-6z M8.500 10h3",
+    "aralik": "M3 3.500h14 M3 16.500h14 M10 6v8 M8 8l2-2 2 2 M8 12l2 2 2-2",
+    "gam": "M3 16h3v-3h3v-3h3V7h3V4h2.500",
+    "guc": "M4 17v-4 M8 17V9 M12 17V5 M16 17v-7",
+    "zar": "M4 4h12v12H4z M7.500 7.500h.01 M12.500 12.500h.01 M12.500 7.500h.01 M7.500 12.500h.01 M10 10h.01",
+    "davul": "M10 4c4 0 7 1.300 7 3s-3 3-7 3-7-1.300-7-3 3-3 7-3z M3 7v6.500c0 1.700 3 3 7 3s7-1.300 7-3V7",
+    "tel": "M11 9L17 3 M9 8.500c-1.500-1-3.500-.5-4.500 1-2 1-2.500 4-.5 6s5 1.500 6-.5c1.500-1 2-3 1-4.500z",
     "metronom": "M7.500 3h5l3 14h-11z M10 13L15.500 5 M5.500 13h9",
     "piyano": "M3 3.500h14v13H3z M7.700 9.500v7 M12.300 9.500v7 M6.500 3.500v6h2.500v-6 M11 3.500v6h2.500v-6",
 }
@@ -208,8 +227,8 @@ QLabel, QCheckBox, QRadioButton, QWidget#bosluk {{ background: transparent; }}
 QToolTip {{ background: {CUBUK}; color: {YAZI}; border: 1px solid {KENAR}; padding: 4px; }}
 QMenuBar {{ background: {CUBUK}; }} QMenuBar::item {{ padding: 5px 10px; background: transparent; }}
 QMenuBar::item:selected, QMenu::item:selected {{ background: {SECILI}; }}
-QMenu {{ background: {CUBUK}; border: 1px solid {KENAR}; padding: 4px; }}
-QMenu::item {{ padding: 5px 28px 5px 24px; border-radius: 3px; }}
+QMenu {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 10px; padding: 6px; }}
+QMenu::item {{ padding: 5px 28px 5px 24px; border-radius: 6px; }}
 QMenu::item:disabled, QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {KAPALI}; }}
 QMenu::separator {{ height: 1px; background: {CIZGI}; margin: 4px; }}
 QMenu::icon {{ padding-left: 6px; }}
@@ -242,6 +261,8 @@ QPushButton:focus {{ border-color: {VURGU}; }}
 QPushButton:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
 QPushButton[menulu="true"] {{ padding-right: 19px; }}
 QPushButton[menulu="simgeli"] {{ padding-left: 4px; padding-right: 22px; }}
+QToolButton[karo="true"] {{ border: 1px solid transparent; border-radius: 9px; padding: 6px 2px 4px 2px; font-size: 11px; color: {YAZI2}; }}
+QToolButton[karo="true"]:hover, QToolButton[karo="true"]:focus {{ background: {SECILI}; border-color: {KENAR}; color: {YAZI}; }}
 QPushButton[dilim="ilk"] {{ border-top-right-radius: 0; border-bottom-right-radius: 0; }}
 QPushButton[dilim="orta"] {{ border-radius: 0; border-left: none; }}
 QPushButton[dilim="son"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }}
