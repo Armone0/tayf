@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Korkut, müzik modülü:** ana menünün “Ses ve video” dalında. Adım dizici, piyano rulosu, şarkı düzeni ve mikser; 7 çalgı türü, 40'tan çok hazır ses, 15 efekt. Bilgisayar klavyesiyle çalıp kaydedersin. WAV, MP3, FLAC, OGG ve MIDI açar, kaydeder; projesi `.tmz` dosyasıdır.
+- Yeni paket: [pedalboard](https://github.com/spotify/pedalboard) (GPL-3.0), MP3 ve öteki ses biçimleri için.
+
 ## [2.5.3] - 2026-12-25
 
 Ana menüde ışık kolları yeniden uzun ve pürüzsüz.

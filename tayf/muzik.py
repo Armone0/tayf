@@ -1,0 +1,1613 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Müzik modülü: desenler, piyano rulosu, şarkı düzeni ve mikser. Ses motor.py'de, proje beste.py'de."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PyQt5.QtCore import QEvent, QRect, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QLinearGradient, QPainter
+from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
+                             QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
+                             QStackedWidget, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
+
+import beste
+import calgi
+import motor
+import ses
+import sesefekt
+import tema
+from beste import ADIM, OLCU, PPQ
+from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MikserGorunumu, PiyanoRulosu, SarkiDuzeni
+from parcalar import AnaPencere, Isci, Kaydirici, ayrac
+
+IZGARALAR = {"Yakınlığa göre": 0, "Ölçü": OLCU, "Vuruş": PPQ, "1/2 vuruş": PPQ // 2, "1/3 vuruş": PPQ // 3, "Adım": ADIM, "1/6 vuruş": PPQ // 6, "1/2 adım": ADIM // 2, "Serbest": 1}
+# Bilgisayar klavyesinin iki sırası iki oktavdır. Sayılar tuşun yeridir (Windows tarama kodu), harfler yer bilinmeyince kullanılır.
+TUSLAR = [(0x2C, "Z"), (0x1F, "S"), (0x2D, "X"), (0x20, "D"), (0x2E, "C"), (0x2F, "V"), (0x22, "G"), (0x30, "B"), (0x23, "H"), (0x31, "N"), (0x24, "J"), (0x32, "M"),
+          (0x10, "Q"), (0x03, "2"), (0x11, "W"), (0x04, "3"), (0x12, "E"), (0x13, "R"), (0x06, "5"), (0x14, "T"), (0x07, "6"), (0x15, "Y"), (0x08, "7"), (0x16, "U"),
+          (0x17, "I"), (0x0A, "9"), (0x18, "O"), (0x0B, "0"), (0x19, "P")]
+GRUPLAR = {"sentez": {"o1": "1. dalga", "o2": "2. dalga", "o3": "3. dalga", "gur": "Karışım", "a": "Ses zarfı", "suz": "Süzgeç", "lh": "Dalgalanma", "kay": "Perde"},
+           "fm": {"oran": "Titreştiriciler", "a": "Ses zarfı"}, "org": {"c0": "Çekmeler", "tik": "Karakter"}, "ornek": {"temel": "Perde", "bas": "Kayıt", "a": "Ses zarfı"},
+           "eko": {"ak": "Uçlar", "b1f": "Bantlar"}}
+
+
+class AyarPaneli(QWidget):
+    """Çalgının ya da efektin ayarları; tanımı calgi.py'deki AYARLAR biçimindedir."""
+    degisti = pyqtSignal(str, object)
+
+    def __init__(self, tur, tanim):
+        super().__init__(objectName="bosluk")
+        self.o, d = {}, QVBoxLayout(self)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(2)
+        for ad, etiket, *g in tanim:
+            if ad in GRUPLAR.get(tur, {}):
+                d.addSpacing(6)
+                d.addWidget(QLabel(GRUPLAR[tur][ad], objectName="grup"))
+            if isinstance(g[0], tuple):
+                o = QComboBox()
+                o.addItems(g[0])
+                o.activated[str].connect(lambda v, ad=ad: self.degisti.emit(ad, v))
+                d.addLayout(satir(etiket, o))
+            else:
+                az, cok, ilk = g
+                o = Kaydirici(etiket, az, cok, 1, ilk, arac=not az < 0 < cok)
+                o.degisti.connect(lambda v, ad=ad: self.degisti.emit(ad, int(v)))
+                d.addWidget(o)
+            self.o[ad] = o
+
+    def yaz(self, ayar):
+        for ad, o in self.o.items():
+            o.setCurrentText(ayar[ad]) if isinstance(o, QComboBox) else o.yaz(ayar[ad])
+
+
+class Olcer(QWidget):
+    """Ana çıkışın düzeyi; taşınca sağ ucu kırmızı kalır, tıklayınca söner."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(96, 16)
+        self.d, self.tasti = np.zeros(2), False
+        self.setToolTip("Ana çıkışın düzeyi. Sağ uç kırmızıysa ses tavana çarpmıştır; söndürmek için tıkla.")
+
+    def yurut(self, tepe):
+        yeni = np.maximum(np.clip((20 * np.log10(tepe + 1e-6) + 48) / 48, 0, 1), self.d - 0.04)
+        tasti = self.tasti or bool((tepe > 1).any())
+        if tasti != self.tasti or (np.abs(yeni - self.d) > 0.004).any():
+            self.d, self.tasti = yeni, tasti
+            self.update()
+
+    def mousePressEvent(self, _):
+        self.tasti = False
+        self.update()
+
+    def paintEvent(self, _):
+        c, w = QPainter(self), self.width() - 6
+        g = QLinearGradient(0, 0, w, 0)
+        for yer, renk in ((0, "#2f8f5b"), (0.7, "#4fae60"), (0.88, "#e8c33d"), (1, "#e8743d")):
+            g.setColorAt(yer, QColor(renk))
+        for i, y in enumerate((2, 9)):
+            c.fillRect(QRect(0, y, w, 5), QColor(tema.GIRDI))
+            c.fillRect(QRect(0, y, int(w * self.d[i]), 5), g)
+        c.fillRect(QRect(w + 2, 2, 4, 12), QColor("#e04a3a" if self.tasti else tema.GIRDI))
+
+
+class DisaAktar(QDialog):
+    """Neyin, hangi biçimde yazılacağı."""
+
+    def __init__(self, ebeveyn, sarki_var):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Dışa aktar")
+        d, f = QVBoxLayout(self), QFormLayout()
+        self.ne, self.bicim = QComboBox(), QComboBox()
+        self.ne.addItems((["Bütün şarkı"] if sarki_var else []) + ["Açık desen"] + (["Mikser izleri ayrı ayrı"] if sarki_var else []))
+        self.bicim.addItems(ses.KAYIT)
+        self.tavan = QCheckBox("Sesi tavana kadar yükselt")
+        self.tavan.setToolTip("En yüksek yer −0,3 dB'ye gelecek kadar açar ya da kısar.")
+        f.addRow("Ne", self.ne)
+        f.addRow("Biçim", self.bicim)
+        d.addLayout(f)
+        d.addWidget(self.tavan)
+        s, tamam, vazgec = QHBoxLayout(), QPushButton("Yer seç...", objectName="ana"), QPushButton("Vazgeç")
+        tamam.clicked.connect(self.accept)
+        vazgec.clicked.connect(self.reject)
+        s.addStretch(1)
+        s.addWidget(vazgec)
+        s.addWidget(tamam)
+        d.addLayout(s)
+        self.ne.currentTextChanged.connect(lambda a: self.tavan.setEnabled("izleri" not in a))  # izler birbirine göre dengesini korusun
+        self.setMinimumWidth(340)
+
+
+def satir(ad, *o):
+    """Kaydırıcılarla aynı hizada, adı solda bir satır."""
+    s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
+    e.setFixedWidth(108)
+    s.setSpacing(4)
+    s.setContentsMargins(0, 1, 22, 1)
+    s.addWidget(e)
+    for x in o:
+        s.addWidget(x, 1)
+        if not x.accessibleName():
+            x.setAccessibleName(ad)
+    return s
+
+
+class Muzik(AnaPencere):
+    AD, BOLUM = "Korkut", 4
+    VERI = kurtarma = uygulamayi_kapat = None
+    bolume_git = pyqtSignal(int)
+    ilerledi = pyqtSignal(float)
+
+    def __init__(self):
+        super().__init__()
+        self.v, self.ornekler = beste.bos(), {}
+        self.acik, self.ad, self.proje = False, "Yeni müzik", None
+        self.gecmis, self.sira, self.kayitli, self.kurtarilan = [json.dumps(self.v)], 0, None, None
+        self.kanal_no, self.desen_no, self.iz_no, self.efekt_no = self.v["kanallar"][0]["id"], 1, 0, None
+        self.sarki, self.konumlar, self.tik, self.caliyor = False, {False: 0.0, True: 0.0}, 0.0, False
+        self.oktav, self.basili, self.kayitta, self.pano = 0, {}, False, None
+        self.aktar_dur = False
+        self.motor = motor.Motor()
+        self.calar = self.hazirlayici = None
+        self.simgeler = {"piyano": tema._ciz("piyano", tema.YAZI3, 32)}
+        self.kurtar_isci = None
+        if self.kurtarma:
+            self.kurtar_isci = Isci(self, True)
+            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
+            QTimer(self, interval=60000, timeout=self.kurtarma_yaz).start()
+        self.aktar_isci = Isci(self, False)
+        self.aktar_isci.bitti.connect(self._aktarildi)
+        self.aktar_isci.hata.connect(self._aktarilamadi)
+        self.ilerledi.connect(lambda o: self.bildir(f"Dışa aktarılıyor: %{o * 100:.0f}", dugme=("Durdur", self._aktarmayi_durdur)) or self.bildirim_sure.stop())
+        self.yukle_t = QTimer(self, singleShot=True, interval=25, timeout=self._motora_ver)
+        self.yeni_nota = False
+        self.bekle = QTimer(self, singleShot=True, interval=500, timeout=self.adim)
+        self.ekran_t = QTimer(self, interval=33, timeout=self._yurut)
+
+        self.setWindowTitle(self.AD)
+        self.setMinimumSize(1080, 620)
+        self.resize(1360, 850)
+        self.setAcceptDrops(True)
+        self._orta_kur()
+        self._panel_kur()
+        self._menu_kur()
+        self.durum = QLabel("  ")
+        self.yuk_yazi = QLabel()
+        self.statusBar().setSizeGripEnabled(False)
+        self.statusBar().addWidget(self.durum)
+        self.statusBar().addPermanentWidget(self.yuk_yazi)
+        self._odaksiz(self)
+        for o in (self.tempo, self.salinim, self.uzun):
+            o.lineEdit().returnPressed.connect(self.setFocus)
+        self.k_ad.returnPressed.connect(self.setFocus)
+        self._her_seyi_goster()
+
+    @staticmethod
+    def _odaksiz(o):
+        """Seçim kutusu ve düğmeler tıklanınca odağı almaz: harfler onları değiştirmez, klavyeyle çalma sürer."""
+        for tur in (QComboBox, QPushButton, QToolButton, QCheckBox, QListWidget):
+            for x in o.findChildren(tur):
+                x.setFocusPolicy(Qt.TabFocus)
+
+    # ================= kurulum =================
+
+    def _orta_kur(self):
+        self.raf, self.piyano, self.duzen, self.mikser = KanalRafi(self), PiyanoRulosu(self), SarkiDuzeni(self), MikserGorunumu(self)
+        self.piyano.konum.connect(lambda t: self.git(t, False))
+        self.duzen.konum.connect(lambda t: self.git(t, True))
+        self.duzen.ac.connect(self._parcayi_ac)
+        self.izgaralar = {}
+
+        def serit(*parca):
+            w = QWidget()
+            s = QHBoxLayout(w)
+            s.setContentsMargins(8, 4, 8, 4)
+            s.setSpacing(6)
+            for x in parca:
+                s.addStretch(1) if x is None else s.addWidget(QLabel(x, objectName="ad") if isinstance(x, str) else x)
+            return w
+
+        def izgara(gorunum, ilk):
+            o = QComboBox()
+            o.addItems(IZGARALAR)
+            o.setCurrentText(ilk)
+            o.setAccessibleName("Yapışma aralığı")
+            o.setToolTip("Yapışma aralığı. Alt basılıyken yapışmaz.")
+            o.activated.connect(lambda _: (gorunum.update(), gorunum.setFocus()))
+            self.izgaralar[gorunum] = o
+            return o
+
+        def alan(ust, alt):
+            w = QWidget()
+            d = QVBoxLayout(w)
+            d.setContentsMargins(0, 0, 0, 0)
+            d.setSpacing(0)
+            d.addWidget(ust)
+            d.addWidget(alt, 1)
+            return w
+        kanal_ekle = QPushButton(tema.simge("yeni"), "Kanal ekle")
+        kanal_ekle.setMenu(self._hazir_menusu(QMenu(kanal_ekle), self.kanal_ekle, True))
+        doldur = QPushButton("Doldur")
+        m = QMenu(doldur)
+        for ad, a in (("Her adım", 1), ("İki adımda bir", 2), ("Dört adımda bir (vuruş)", 4), ("Sekiz adımda bir", 8), ("Vuruş araları", -4)):
+            m.addAction(ad, lambda a=a: self.kanal_doldur(a))
+        m.addSeparator()
+        m.addAction("Temizle", lambda: self.kanal_doldur(0))
+        doldur.setMenu(m)
+        doldur.setToolTip("Seçili kanalın adımlarını doldur")
+        self.raf_kay = QScrollArea(widgetResizable=True)
+        self.raf_kay.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.raf_kay.setFrameShape(QScrollArea.NoFrame)
+        self.raf_kay.setWidget(self.raf)
+
+        self.p_kanal, self.kok, self.gam = QLabel(objectName="altbaslik"), QComboBox(), QComboBox()
+        self.kok.addItems(NOTA_AD)
+        self.gam.addItems(GAMLAR)
+        self.kok.setAccessibleName("Gamın kök sesi")
+        self.gam.setAccessibleName("Gam")
+        for o in (self.kok, self.gam):
+            o.setToolTip("Seçilen gamın sesleri açık renkte görünür")
+            o.activated.connect(lambda _: self._gam_yaz())
+        self.sekme = QTabWidget()
+        self.sekme.addTab(alan(serit(kanal_ekle, doldur, None, QLabel("Alt basılıyken sürükle: adımın gücü. Sağ tık: sil ya da menü.", objectName="ipucu")), self.raf_kay), "Kanallar")
+        self.sekme.addTab(alan(serit(self.p_kanal, None, "Gam", self.kok, self.gam, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
+        mk = QScrollArea(widgetResizable=True)
+        mk.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        mk.setFrameShape(QScrollArea.NoFrame)
+        mk.setWidget(self.mikser)
+        self.mikser.setToolTip("S: sustur · T: tek başına çal · Çift tıkla: sıfırla · Sağ tık: menü")
+        self.sekme.addTab(mk, "Mikser")
+        self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
+        ust = alan(serit(QLabel("Şarkı düzeni", objectName="altbaslik"), None,
+                         QLabel("Tıkla: açık deseni koy. Cetvelde Ctrl ile sürükle: döngü.", objectName="ipucu"), "Yapışma", izgara(self.duzen, "Yakınlığa göre")), self.duzen)
+        self.bolen = QSplitter(Qt.Vertical)
+        self.bolen.addWidget(ust)
+        self.bolen.addWidget(self.sekme)
+        self.bolen.setChildrenCollapsible(False)
+        self.bolen.setSizes([230, 490])
+        self.bolen.setStretchFactor(1, 1)
+
+    def _panel_kur(self):
+        def kaydir(w):
+            a = QScrollArea(widgetResizable=True)
+            a.setFrameShape(QScrollArea.NoFrame)
+            a.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            a.setWidget(w)
+            return a
+
+        def govde():
+            w = QWidget()
+            d = QVBoxLayout(w)
+            d.setContentsMargins(12, 10, 10, 12)
+            d.setSpacing(4)
+            return w, d
+        # kanal
+        w, d = govde()
+        self.k_ad = QLineEdit()
+        self.k_ad.setAccessibleName("Kanalın adı")
+        self.k_ad.editingFinished.connect(self._kanal_adi)
+        self.k_renk = QToolButton(toolTip="Kanalın rengi")
+        self.k_renk.setPopupMode(QToolButton.InstantPopup)
+        s = QHBoxLayout()
+        s.addWidget(self.k_ad, 1)
+        s.addWidget(self.k_renk)
+        d.addLayout(s)
+        self.k_calgi = QPushButton()
+        self.k_calgi.setMenu(self._hazir_menusu(QMenu(self.k_calgi), self.calgi_degistir, True))
+        self.k_calgi.setToolTip("Başka bir çalgı ya da hazır ses seç")
+        d.addWidget(self.k_calgi)
+        self.k_dalga = DalgaGoster()
+        d.addSpacing(4)
+        d.addWidget(self.k_dalga)
+        d.addSpacing(4)
+        self.k_kay = {}
+        for ad, etiket, az, cok, ilk in (("duzey", "Düzey", 0, 125, 78), ("pan", "Yön", -100, 100, 0), ("perde", "Perde (yarım ses)", -48, 48, 0)):
+            o = self.k_kay[ad] = Kaydirici(etiket, az, cok, 1, ilk, arac=ad == "duzey")
+            o.degisti.connect(lambda x, ad=ad: self._kanal_yaz(ad, int(x)))
+            d.addWidget(o)
+        self.k_iz = QComboBox()
+        self.k_iz.activated.connect(lambda i: self._kanal_yaz("iz", i))
+        d.addLayout(satir("Mikser izi", self.k_iz))
+        self.k_kes = QCheckBox("Yeni nota öncekini sustursun")
+        self.k_kes.clicked.connect(lambda x: self._kanal_yaz("kes", x))
+        d.addWidget(self.k_kes)
+        d.addSpacing(6)
+        ayrac(d, 6)
+        self.k_paneller, self.k_yigin = {}, QVBoxLayout()
+        d.addLayout(self.k_yigin)
+        d.addStretch(1)
+        kanal = kaydir(w)
+        # mikser izi
+        w, d = govde()
+        self.m_ad = QLabel(objectName="altbaslik")
+        d.addWidget(self.m_ad)
+        self.m_cikis = QComboBox()
+        self.m_cikis.activated.connect(self._cikis_yaz)
+        self.m_cikis_satir = QWidget(objectName="bosluk")
+        self.m_cikis_satir.setLayout(satir("Çıkış", self.m_cikis))
+        self.m_cikis_satir.layout().setContentsMargins(0, 1, 0, 1)
+        d.addWidget(self.m_cikis_satir)
+        self.m_gonder = QVBoxLayout()
+        self.m_gonder.setSpacing(2)
+        d.addLayout(self.m_gonder)
+        self.m_gonder_ekle = QPushButton(tema.simge("yeni"), "Başka ize gönder")
+        self.m_gonder_ekle.setMenu(QMenu(self.m_gonder_ekle))
+        self.m_gonder_ekle.menu().aboutToShow.connect(self._gonder_menusu_doldur)
+        d.addWidget(self.m_gonder_ekle)
+        d.addSpacing(8)
+        ayrac(d, 6)
+        s, b = QHBoxLayout(), QPushButton(tema.simge("yeni"), "Efekt ekle")
+        m = QMenu(b)
+        for tur, sinif in sesefekt.EFEKTLER.items():
+            m.addAction(sinif.AD, lambda tur=tur: self.efekt_ekle(tur))
+        b.setMenu(m)
+        self.e_ekle_d = b
+        s.addWidget(b, 1)
+        for simge, ipucu, islev in (("yukari", "Efekti öne al", lambda: self.efekt_tasi(-1)), ("asagi", "Efekti arkaya al", lambda: self.efekt_tasi(1)), ("sil", "Efekti sil", self.efekt_sil)):
+            x = QToolButton(icon=tema.simge(simge), toolTip=ipucu)
+            x.setAccessibleName(ipucu)
+            x.clicked.connect(islev)
+            s.addWidget(x)
+        d.addLayout(s)
+        self.e_liste = QListWidget()
+        self.e_liste.setAccessibleName("Efektler")
+        self.e_liste.setFixedHeight(118)
+        self.e_liste.setToolTip("Ses yukarıdan aşağı sırayla geçer. Göz: aç ya da kapat.")
+        self.e_liste.currentRowChanged.connect(self._efekt_sec)
+        self.e_liste.itemChanged.connect(self._efekt_ac_kapa)
+        d.addWidget(self.e_liste)
+        d.addSpacing(4)
+        self.e_ad = QLabel(objectName="altbaslik")
+        d.addWidget(self.e_ad)
+        self.e_egri = EkolayzerEgrisi()
+        d.addWidget(self.e_egri)
+        self.e_yan = QComboBox()
+        self.e_yan.activated.connect(self._yan_yaz)
+        self.e_yan.setToolTip("Efekt, seçilen izin sesine göre açılıp kapanır. Kick çalınca bası kısmak gibi.")
+        self.e_yan_satir = QWidget(objectName="bosluk")
+        self.e_yan_satir.setLayout(satir("Dinlediği iz", self.e_yan))
+        d.addWidget(self.e_yan_satir)
+        self.e_kisma = QLabel(objectName="ipucu")
+        d.addWidget(self.e_kisma)
+        self.e_paneller, self.e_yigin = {}, QVBoxLayout()
+        d.addLayout(self.e_yigin)
+        d.addStretch(1)
+        self.panel = QStackedWidget()
+        self.panel.addWidget(kanal)
+        self.panel.addWidget(kaydir(w))
+        self.panel.setFixedWidth(338)
+        w = QWidget()
+        d = QHBoxLayout(w)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(0)
+        d.addWidget(self.bolen, 1)
+        d.addWidget(self.panel)
+        self.setCentralWidget(w)
+
+    def _menu_kur(self):
+        def E(*a, **k):
+            return self._eylem(*a, foto=False, **k)
+        cubuk = self.menuBar()
+        m = cubuk.addMenu("&Dosya")
+        E(m, "Yeni", self.yeni, "Ctrl+N")
+        ac = E(m, "Aç...", self.ac_sor, "Ctrl+O")
+        E(m, "Örnek şarkıyı aç", self.ornek_ac)
+        m.addSeparator()
+        kaydet = E(m, "Kaydet", self.proje_kaydet, "Ctrl+S")
+        E(m, "Farklı kaydet...", self.farkli_kaydet, "Ctrl+Shift+S")
+        m.addSeparator()
+        E(m, "Ses dosyası ekle...", self.ses_ekle_sor, "Ctrl+I")
+        E(m, "MIDI dosyası al...", self.midi_al_sor)
+        E(m, "MIDI olarak kaydet...", self.midi_ver_sor)
+        aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        m.addSeparator()
+        E(m, "Müziği kapat", self.belgeyi_kapat, "Ctrl+W")
+
+        m = cubuk.addMenu("Dü&zen")
+        self.e_geri, self.e_ileri = E(m, "Geri al", lambda: self.gecmise_git(-1), "Ctrl+Z"), E(m, "İleri al", lambda: self.gecmise_git(1), "Ctrl+Y")
+        m.addSeparator()
+        E(m, "Kes", lambda: self.kopyala(True), "Ctrl+X")
+        E(m, "Kopyala", self.kopyala, "Ctrl+C")
+        E(m, "Yapıştır", self.yapistir, "Ctrl+V")
+        E(m, "Çoğalt", lambda: self.etkin().cogalt(), "Ctrl+B")
+        E(m, "Hepsini seç", lambda: self.etkin().hepsini_sec(), "Ctrl+A")
+        m.addSeparator()
+        E(m, "Notaları ızgaraya oturt", self.oturt, "Ctrl+Q")
+        E(m, "Notaları uç uca uzat", self.uzat, "Ctrl+L")
+
+        m = cubuk.addMenu("D&esen")
+        E(m, "Yeni desen", self.desen_ekle, "F4")
+        E(m, "Desenin kopyası", lambda: self.desen_ekle(True), "Ctrl+Shift+D")
+        E(m, "Adını değiştir...", self.desen_adlandir, "F2")
+        self.desen_renk = m.addMenu("Rengi")
+        self._renk_menusu(self.desen_renk, lambda r: (self.desen().update(renk=r), self.degisti(notalar=False)))
+        m.addSeparator()
+        E(m, "Önceki desen", lambda: self._desen_gez(-1), "PgUp")
+        E(m, "Sonraki desen", lambda: self._desen_gez(1), "PgDown")
+        m.addSeparator()
+        E(m, "Deseni sil", self.desen_sil)
+
+        m = cubuk.addMenu("&Çalma")
+        self.e_cal = E(m, "Çal ya da duraklat", self.cal, "Space")
+        self.e_cal.setAutoRepeat(False)
+        basa = E(m, "Durdur ve başa dön", self.dur, "Home")
+        self.e_kayit = E(m, "Çalarken notaları kaydet", self._kayit_ac, "Ctrl+R", secmeli=True)
+        self.e_metronom = E(m, "Metronom", self._metronom_ac, "Ctrl+M", secmeli=True)
+        m.addSeparator()
+        g = QActionGroup(self)
+        self.e_kip = {False: E(m, "Yalnız açık desen", lambda _: self.kip(False), secmeli=True, grup=g), True: E(m, "Bütün şarkı", lambda _: self.kip(True), secmeli=True, grup=g)}
+        E(m, "Çalma kipini değiştir", lambda: self.kip(not self.sarki), "L")
+        m.addSeparator()
+        self.e_klavye = E(m, "Bilgisayar klavyesiyle çal", lambda v: None, "Ctrl+T", secmeli=True)
+        self.e_klavye.setChecked(True)
+        E(m, "Klavye bir oktav aşağı", lambda: self._oktav(-1), "Ctrl+Down")
+        E(m, "Klavye bir oktav yukarı", lambda: self._oktav(1), "Ctrl+Up")
+        m.addSeparator()
+        E(m, "Bütün sesleri sustur", self.sustur, "Ctrl+H")
+        E(m, "Ses aygıtını yeniden bul", lambda: self.calar and self.calar.aygiti_yenile())
+
+        m = cubuk.addMenu("&Görünüm")
+        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"))):
+            E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus)
+        self.arac_menu = m
+        m = cubuk.addMenu("&Yardım")
+        E(m, "Müzik eğitimi", self.egitim, "F1")
+        E(m, "Kısayollar", self.kisayollar)
+
+        t = QToolBar(movable=False, floatable=False)
+        self.addToolBar(t)
+        t.setIconSize(QSize(16, 16))
+        t.setContextMenuPolicy(Qt.PreventContextMenu)
+        self.menu_dugmesi(t, self.bolume_git.emit)
+        self.menu_d.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+
+        def dugme(e, ad, r):
+            e.setIcon(tema.simge(r))
+            e.setToolTip(f"{ad} ({e.shortcut().toString()})" if not e.shortcut().isEmpty() else ad)
+            t.addAction(e)
+            return t.widgetForAction(e)
+        for x in ((ac, "Aç", "ac"), (kaydet, "Kaydet", "kaydet"), (self.e_geri, "Geri al", "geri"), (self.e_ileri, "İleri al", "ileri"), None,
+                  (basa, "Durdur ve başa dön", "basa"), (self.e_cal, "Çal ya da duraklat", "cal"), (self.e_kayit, "Çalarken notaları kaydet", "kayit"), (self.e_metronom, "Metronom", "metronom")):
+            t.addSeparator() if x is None else dugme(*x)
+        self.kip_d = QPushButton()
+        self.kip_d.setFixedWidth(64)
+        self.kip_d.setToolTip("Çalınan: açık desen ya da bütün şarkı (L)")
+        self.kip_d.clicked.connect(lambda: self.kip(not self.sarki))
+        self.konum_yazi = QLabel(objectName="sayac")
+        self.konum_yazi.setFixedWidth(74)
+        self.konum_yazi.setAlignment(Qt.AlignCenter)
+        self.konum_yazi.setToolTip("Ölçü : vuruş : adım")
+        self.tempo, self.salinim, self.uzun, self.desen_sec_k = QDoubleSpinBox(), QSpinBox(), QSpinBox(), QComboBox()
+        self.tempo.setRange(20, 400)
+        self.tempo.setDecimals(1)
+        self.tempo.valueChanged.connect(lambda x: self._genel("tempo", x))
+        self.salinim.setRange(0, 100)
+        self.salinim.setSuffix(" %")
+        self.salinim.valueChanged.connect(lambda x: self._genel("salinim", x))
+        self.salinim.setToolTip("Salınım: çift adımları geciktirir, ritim sallanır")
+        self.uzun.setRange(1, 64)
+        self.uzun.setSuffix(" ölçü")
+        self.uzun.setToolTip("Açık desenin uzunluğu")
+        self.uzun.valueChanged.connect(self._uzunluk)
+        self.desen_sec_k.setFixedWidth(128)
+        self.desen_sec_k.setToolTip("Açık desen (Page Up, Page Down)")
+        self.desen_sec_k.activated.connect(lambda i: self.desen_sec(self.v["desenler"][i]["id"]))
+        for o, ad in ((self.tempo, "Tempo"), (self.salinim, "Salınım"), (self.uzun, "Desen uzunluğu"), (self.desen_sec_k, "Açık desen")):
+            o.setAccessibleName(ad)
+            if isinstance(o, QAbstractSpinBox):
+                o.setKeyboardTracking(False)
+                o.setButtonSymbols(QAbstractSpinBox.NoButtons)
+                o.setFixedWidth(64)
+        arti = QToolButton(icon=tema.simge("yeni"), toolTip="Yeni desen (F4)")
+        arti.setAccessibleName("Yeni desen")
+        arti.clicked.connect(lambda: self.desen_ekle())
+        self.olcer = Olcer()
+        for o in (self.kip_d, self.konum_yazi, QLabel(" Tempo ", objectName="ad"), self.tempo, QLabel("  Salınım ", objectName="ad"), self.salinim, None, self.desen_sec_k, arti, self.uzun):
+            t.addSeparator() if o is None else t.addWidget(o)
+        b = QWidget(objectName="bosluk")
+        b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        t.addWidget(b)
+        t.addWidget(self.olcer)
+        a = self._ust_aktar(aktar)
+        t.addWidget(QLabel("  "))
+        t.addAction(a)
+        ana = t.widgetForAction(a)
+        ana.setObjectName("ana")
+        ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+
+    def _hazir_menusu(self, m, islev, dosyali=False):
+        for grup, h in calgi.HAZIR.items():
+            a = m.addMenu(grup)
+            for ad in h:
+                a.addAction(ad, lambda ad=ad: islev(ad))
+        if dosyali:
+            m.addSeparator()
+            m.addAction(tema.simge("ac"), "Ses dosyası...", lambda: islev(None))
+        return m
+
+    @staticmethod
+    def _renk_menusu(m, islev):
+        from PyQt5.QtGui import QIcon, QPixmap
+        for ad, r in zip(("Amber", "Yeşil", "Mavi", "Kırmızı", "Mor", "Turkuaz", "Hardal", "Pembe", "Zeytin", "Gri"), beste.RENKLER):
+            p = QPixmap(16, 16)
+            p.fill(QColor(r))
+            m.addAction(QIcon(p), ad, lambda r=r: islev(r))
+        return m
+
+    # ================= parçaların sorduğu =================
+
+    def desen(self):
+        return beste.bul(self.v["desenler"], self.desen_no)
+
+    def kanal(self):
+        return beste.bul(self.v["kanallar"], self.kanal_no) or {"id": 0, "renk": tema.SIFIR, "ad": "", "iz": 0}
+
+    def yeni_no(self):
+        return beste.yeni_no(self.v)
+
+    def izgara(self, gorunum):
+        """Yapışma aralığı, vuruş."""
+        g = IZGARALAR[self.izgaralar[gorunum].currentText()]
+        if g:
+            return g
+        aralik = (ADIM, PPQ, OLCU) if gorunum is self.duzen else (6, 12, ADIM, PPQ, OLCU)
+        return next((g for g in aralik if g * gorunum.px >= 11), OLCU)
+
+    def calan_tik(self, sarki):
+        """Çizgi nerede: şarkıda ya da açık desende. Görünmeyecekse None."""
+        if self.sarki == sarki:
+            return self.tik
+        if self.sarki and self.caliyor:  # şarkı çalarken açık desenin neresindeyiz
+            for p in self.v["parcalar"]:
+                if p["desen"] == self.desen_no and p["bas"] <= self.tik < p["bas"] + p["uzun"]:
+                    return (self.tik - p["bas"] + p["ofset"]) % self.desen()["uzun"]
+        return None
+
+    def calan_adim(self):
+        t = self.calan_tik(False) if self.caliyor else None
+        return None if t is None else int(t // ADIM)
+
+    # ================= değişiklik ve geçmiş =================
+
+    def degisti(self, notalar=True, sonra=False, bekle=False):
+        """Projede değişiklik oldu. sonra: geçmişe fare bırakılınca yazılır; bekle: az sonra yazılır (tekerlek, kaydırıcı)."""
+        self.yeni_nota |= notalar
+        if not self.yukle_t.isActive():
+            self.yukle_t.start()
+        self._ciz()
+        if bekle:
+            self.bekle.start()
+        elif not sonra:
+            self.adim()
+
+    def _ciz(self):
+        for o in (self.raf, self.piyano, self.duzen, self.mikser):
+            o.update()
+
+    def _motora_ver(self):
+        self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler, self.yeni_nota)
+        self.yeni_nota = False
+        if self.hazirlayici:
+            self.hazirlayici.uyan.set()
+
+    def adim(self):
+        """Projenin şimdiki hâlini geçmişe yazar; değişiklik yoksa bir şey yapmaz."""
+        self.bekle.stop()
+        m = json.dumps(self.v)
+        if m != self.gecmis[self.sira]:
+            self.gecmis[self.sira + 1:] = [m]
+            if len(self.gecmis) > 300:
+                del self.gecmis[0]
+            self.sira = len(self.gecmis) - 1
+            self._baslik()
+
+    def gecmise_git(self, yon):
+        self.adim()
+        if not 0 <= self.sira + yon < len(self.gecmis):
+            return
+        self.sira += yon
+        self.v = json.loads(self.gecmis[self.sira])
+        self._yer_bul()
+        self._her_seyi_goster()
+        self._baslik()
+
+    def _yer_bul(self):
+        """Seçili kanal, desen ve iz hâlâ varsa kalır, yoksa ilkine geçilir."""
+        self.piyano.secim, self.duzen.secim = [], []
+        if not beste.bul(self.v["kanallar"], self.kanal_no):
+            self.kanal_no = self.v["kanallar"][0]["id"] if self.v["kanallar"] else 0
+        if not beste.bul(self.v["desenler"], self.desen_no):
+            self.desen_no = self.v["desenler"][0]["id"]
+        self.iz_no = min(self.iz_no, len(self.v["mikser"]) - 1)
+
+    def _baslik(self):
+        self.e_geri.setEnabled(self.sira > 0)
+        self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
+        self.setWindowTitle(f"{'*' if self.kaydedilmemis_mi() else ''}{self.ad} - {self.AD}" if self.acik else self.AD)
+
+    def _her_seyi_goster(self):
+        """Proje baştan değişti: bütün ekranı ve motoru yeniler."""
+        for o, x in ((self.tempo, self.v["tempo"]), (self.salinim, self.v["salinim"])):
+            o.blockSignals(True)
+            o.setValue(x)
+            o.blockSignals(False)
+        self.kok.setCurrentIndex(self.v["gam"][0])
+        self.gam.setCurrentText(self.v["gam"][1])
+        self._desenleri_goster()
+        self.kanal_goster(True)
+        self._iz_goster()
+        self._kip_goster()
+        self.yeni_nota = True
+        self._motora_ver()
+        for o in (self.raf, self.duzen, self.piyano, self.mikser):
+            o.olc()
+        self._ciz()
+
+    def haber(self, metin):
+        self.bildir(metin)
+        self.bildirim_sure.start()
+
+    # ================= çalma =================
+
+    def cal(self):
+        if self.caliyor:
+            self.caliyor = False
+            self.motor.dur()
+            self.motor.git(self.tik)
+        else:
+            if self.sarki and not self.v["parcalar"]:
+                self.haber("Şarkı düzeni boş. Üstteki alana tıklayıp deseni yerleştir ya da L ile yalnız deseni çal.")
+                return
+            if self.calar and not self.calar.aygit:
+                self.calar.aygiti_yenile()
+            if self.yukle_t.isActive():
+                self.yukle_t.stop()
+                self._motora_ver()
+            son = beste.sarki_sonu(self.v) if self.sarki else self.desen()["uzun"]
+            self.tik = 0.0 if self.tik >= son else self.tik
+            self.motor.bitti = False
+            self.motor.cal(self.tik)
+            self.caliyor = True
+        self._kip_goster()
+
+    def dur(self):
+        self.caliyor = False
+        self.motor.dur()
+        d = self.v["dongu"] if self.sarki else None
+        self.tik = float(d[0]) if d and self.tik > d[0] else 0.0
+        self.motor.git(self.tik)
+        self._birak_hepsi()
+        self._kip_goster()
+        self._ciz()
+
+    def git(self, tik, sarki):
+        if sarki != self.sarki:
+            self.kip(sarki)
+        self.tik = tik if sarki else min(tik, self.desen()["uzun"] - 1)
+        self.motor.git(self.tik)
+        self._konum_goster()
+        (self.duzen if sarki else self.piyano).update()
+
+    def kip(self, sarki):
+        """Yalnız açık desen mi, bütün şarkı mı çalınsın."""
+        if sarki != self.sarki:
+            self.konumlar[self.sarki] = self.tik
+            self.sarki = sarki
+            self.tik = 0.0 if self.caliyor else self.konumlar[sarki]
+            if sarki and self.kayitta:
+                self.e_kayit.setChecked(False)
+                self.kayitta = False
+            self.yeni_nota = True
+            self._motora_ver()
+            self.motor.git(self.tik)
+        self._kip_goster()
+        self._ciz()
+
+    def _kip_goster(self):
+        self.kip_d.setText("Şarkı" if self.sarki else "Desen")
+        self.e_kip[self.sarki].setChecked(True)
+        self.e_cal.setIcon(tema.simge("duraklat" if self.caliyor else "cal", tema.VURGU if self.caliyor else tema.YAZI))
+        self._konum_goster()
+
+    def _konum_goster(self):
+        t = int(self.tik)
+        self.konum_yazi.setText(f"{t // OLCU + 1}:{t % OLCU // PPQ + 1}:{t % PPQ // ADIM + 1}")
+
+    def _metronom_ac(self, v):
+        self.motor.metronom = v
+
+    def _kayit_ac(self, v):
+        self.kayitta = v
+        if v:
+            self.kip(False)
+            self.statusBar().showMessage("Çal'a bas, sonra klavyeyle ya da piyanodaki tuşlarla çal: notalar açık desene yazılır.", 8000)
+
+    def sustur(self):
+        if self.caliyor:
+            self.cal()
+        self.motor.sesler = []
+        self.motor.efekt = {}
+        self._motora_ver()
+
+    def _yurut(self):
+        """Saniyede 30 kez: çalma çizgisi ve göstergeler."""
+        m = self.motor
+        if self.caliyor:
+            if m.bitti:
+                self.dur()
+            else:
+                eski, self.tik = self.calan_adim(), self.calar.duyulan() if self.calar else m.tik
+                self._konum_goster()
+                self.duzen.update() if self.sarki else None
+                if self.piyano.isVisible():
+                    self.piyano.update()
+                if self.calan_adim() != eski:
+                    self.raf.update()
+        tepe, m.tepe = m.tepe, np.zeros_like(m.tepe)
+        self.olcer.yurut(tepe[0])
+        if self.mikser.isVisible():
+            self.mikser.yurut(tepe)
+        vuran, m.kanal_tepe = m.kanal_tepe, {}
+        if self.raf.isVisible() and (vuran or self.raf.vuran):
+            v = {k: max(vuran.get(k, 0) * 1.6, self.raf.vuran.get(k, 0) - 0.12) for k in {*vuran, *self.raf.vuran}}
+            self.raf.vuran = {k: x for k, x in v.items() if x > 0.02}
+            self.raf.update()
+        e = self.efekt()
+        if e and self.panel.currentIndex() and hasattr(m.efekt.get(e["id"]), "kisma"):
+            self.e_kisma.setText(f"Şu an kıstığı: {abs(m.efekt[e['id']].kisma):.1f} dB")
+        self.yuk_yazi.setText(f"İşlemci %{min(m.yuk, 9.99) * 100:.0f}")
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.calar:
+            self.calar, self.hazirlayici = motor.Calar(self.motor, self), motor.Hazirlayici(self.motor)
+            self.hazirlayici.kanal = self.kanal_no
+            self.calar.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
+            self.calar.hata.connect(self._ses_hatasi)
+            self.calar.start()
+            self.hazirlayici.uyan.set()
+            self.ekran_t.start()
+            self.raf.setFocus()
+
+    def hideEvent(self, e):
+        """Başka modüle geçince ses aygıtı bırakılır."""
+        super().hideEvent(e)
+        if self.calar and not e.spontaneous():
+            self.sesi_kapat()
+
+    def sesi_kapat(self):
+        if self.calar:
+            if self.caliyor:
+                self.cal()
+            self.ekran_t.stop()
+            self.calar.kapat()
+            self.hazirlayici.kapat()
+            self.calar = self.hazirlayici = None
+
+    def _ses_hatasi(self, m):
+        self.sesi_kapat()
+        self.caliyor = False
+        self._kip_goster()
+        self.bildir(f"Ses motoru durdu: {m}", dugme=("Yeniden başlat", self._sesi_ac))
+
+    def _sesi_ac(self):
+        self.motor.sesler, self.motor.efekt = [], {}
+        self.motor.istek.clear()
+        self.showEvent(QEvent(QEvent.Show))
+
+    # --- bilgisayar klavyesi ---
+
+    def _tus_perdesi(self, e):
+        kod = e.nativeScanCode() if sys.platform == "win32" else 0
+        ad = chr(e.key()) if 32 < e.key() < 127 else ""
+        i = next((i for i, (k, h) in enumerate(TUSLAR) if (k == kod if kod else h == ad)), None)
+        return None if i is None else 60 + 12 * self.oktav + i
+
+    def keyPressEvent(self, e):
+        p = self._tus_perdesi(e) if self.e_klavye.isChecked() and not e.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier) else None
+        if p is None or not 0 <= p <= 127 or not self.kanal_no:
+            super().keyPressEvent(e)
+        elif not e.isAutoRepeat() and p not in self.basili:
+            self.nota_bas(p)
+
+    def keyReleaseEvent(self, e):
+        p = self._tus_perdesi(e)
+        if p in self.basili and not e.isAutoRepeat():
+            self.nota_birak(p)
+        else:
+            super().keyReleaseEvent(e)
+
+    def nota_bas(self, p, guc=100):
+        self.motor.bas(self.kanal_no, p, guc)
+        nota = None
+        if self.kayitta and self.caliyor and not self.sarki:
+            g, d = self.izgara(self.piyano), self.desen()
+            davul = self.kanal()["tur"] == "davul"
+            t = self.calar.duyulan() if self.calar else self.tik
+            nota = [int(round(t / g) * g) % d["uzun"], 0 if davul and g % ADIM == 0 else g, p, guc, 0]
+            d["nota"].setdefault(str(self.kanal_no), []).append(nota)
+            self.degisti(sonra=True)
+        self.basili[p] = self.kanal_no, nota
+
+    def nota_birak(self, p):
+        kanal, nota = self.basili.pop(p)
+        self.motor.birak(kanal, p)
+        if nota:
+            if nota[1]:
+                g, uzun = self.izgara(self.piyano), self.desen()["uzun"]
+                t = self.calar.duyulan() if self.calar else self.tik
+                nota[1] = int(min(max(g, round(((t - nota[0]) % uzun) / g) * g), uzun - nota[0]))
+                self.degisti(sonra=True)
+            self.adim()
+
+    def _birak_hepsi(self):
+        for p in list(self.basili):
+            self.nota_birak(p)
+
+    def _oktav(self, n):
+        self.oktav = max(-4, min(4, self.oktav + n))
+        self.statusBar().showMessage(f"Klavyenin ilk tuşu (Z): Do{4 + self.oktav}", 4000)
+
+    def event(self, e):
+        if e.type() == QEvent.WindowDeactivate:
+            self._birak_hepsi()
+        return super().event(e)
+
+    # ================= genel ayarlar, desenler =================
+
+    def _genel(self, ad, x):
+        if self.v[ad] != x:
+            self.v[ad] = x
+            self.degisti(notalar=ad == "salinim", bekle=True)
+
+    def _gam_yaz(self):
+        self.v["gam"] = [self.kok.currentIndex(), self.gam.currentText()]
+        self.degisti(notalar=False)
+        self.piyano.setFocus()
+
+    def _desenleri_goster(self):
+        self.desen_sec_k.clear()
+        from PyQt5.QtGui import QIcon, QPixmap
+        for d in self.v["desenler"]:
+            p = QPixmap(10, 10)
+            p.fill(QColor(d["renk"]))
+            self.desen_sec_k.addItem(QIcon(p), d["ad"])
+        self.desen_sec_k.setCurrentIndex(self.v["desenler"].index(self.desen()))
+        self.uzun.blockSignals(True)
+        self.uzun.setValue(-(-self.desen()["uzun"] // OLCU))
+        self.uzun.blockSignals(False)
+
+    def desen_sec(self, no):
+        self.desen_no = no
+        self.piyano.secim = []
+        self._desenleri_goster()
+        self.raf.olc()
+        self.piyano.ortala()
+        if not self.sarki:
+            self.tik = min(self.tik, self.desen()["uzun"] - 1)
+            self.yeni_nota = True
+            self._motora_ver()
+        self._ciz()
+
+    def _desen_gez(self, yon):
+        l = self.v["desenler"]
+        self.desen_sec(l[(l.index(self.desen()) + yon) % len(l)]["id"])
+
+    def desen_ekle(self, kopya=False):
+        d = beste.desen_ekle(self.v, self.desen() if kopya else None)
+        self.degisti()
+        self.desen_sec(d["id"])
+
+    def desen_sil(self):
+        n = sum(p["desen"] == self.desen_no for p in self.v["parcalar"])
+        if len(self.v["desenler"]) == 1:
+            self.haber("Son desen silinemez.")
+            return
+        beste.desen_sil(self.v, self.desen_no)
+        self._yer_bul()
+        self.degisti()
+        self.desen_sec(self.desen_no)
+        self.haber("Desen silindi" + (f", düzendeki {n} parçası da kalktı" if n else "") + ". Geri almak için Ctrl+Z.")
+
+    def desen_adlandir(self):
+        self._adlandir(self.desen(), "Desenin adı")
+        self._desenleri_goster()
+
+    def _adlandir(self, o, baslik):
+        ad, tamam = QInputDialog.getText(self, "Adını değiştir", baslik + ":", text=o["ad"])
+        if tamam and ad.strip():
+            o["ad"] = ad.strip()[:40]
+            self.degisti(notalar=False)
+
+    def _uzunluk(self, n):
+        self.desen()["uzun"] = n * OLCU
+        self.raf.olc()
+        self.piyano.olc()
+        self.degisti(bekle=True)
+
+    def _parcayi_ac(self, no):
+        self.desen_sec(no)
+        l = self.desen()["nota"]
+        dolu = [k["id"] for k in self.v["kanallar"] if l.get(str(k["id"]))]
+        if dolu and self.kanal_no not in dolu:
+            self.kanal_sec(dolu[0])
+        self.sekme.setCurrentIndex(0 if self.raf.adimli(l.get(str(self.kanal_no), [])) else 1)
+
+    def iz_adlandir(self, i):
+        self._adlandir(self.v["izler"][i], "İzin adı")
+
+    def iz_menusu(self, i, yer):
+        z, m = self.v["izler"][i], QMenu(self)
+        m.addAction("Aç" if z["sessiz"] else "Sustur", lambda: (z.update(sessiz=not z["sessiz"]), self.degisti()))
+        m.addAction("Yalnız bunu çal" if not z.get("solo") else "Hepsini çal", lambda: (z.update(solo=not z.get("solo")), self.degisti()))
+        m.addAction("Adını değiştir...", lambda: self.iz_adlandir(i))
+        m.addAction("Bu izdeki parçaları seç", lambda: (setattr(self.duzen, "secim", [p for p in self.v["parcalar"] if p["iz"] == i]), self.duzen.update()))
+        m.addSeparator()
+        m.addAction("Alta iz ekle", lambda: self._iz_ekle())
+        m.exec_(yer)
+
+    def _iz_ekle(self):
+        self.v["izler"].append({"ad": f"İz {len(self.v['izler']) + 1}", "sessiz": False})
+        self.duzen.olc()
+        self.degisti(notalar=False)
+
+    # ================= kanallar =================
+
+    def kanal_sec(self, no):
+        if no != self.kanal_no:
+            self._birak_hepsi()
+            self.kanal_no = no
+            self.piyano.secim = []
+            if self.hazirlayici:
+                self.hazirlayici.kanal = no
+                self.hazirlayici.uyan.set()
+        self.kanal_goster(True)
+        if self.sekme.currentIndex() == 2:
+            self.iz_sec(self.kanal()["iz"])
+        self._ciz()
+
+    def kanal_goster(self, hepsi=False):
+        """Sağdaki kanal panelini seçili kanalla doldurur. hepsi: çalgının ayarları ve dalga biçimi de."""
+        k = beste.bul(self.v["kanallar"], self.kanal_no)
+        self.panel.widget(0).setEnabled(bool(k))
+        self.p_kanal.setText(k["ad"] if k else "Kanal yok")
+        if not k:
+            return
+        for ad, o in self.k_kay.items():
+            o.yaz(k[ad])
+        if not hepsi:
+            return
+        self.k_ad.setText(k["ad"])
+        self.k_renk.setStyleSheet(f"background: {k['renk']}; border-radius: 4px; min-width: 16px;")
+        self.k_renk.setMenu(self._renk_menusu(QMenu(self.k_renk), lambda r: (k.update(renk=r), self.degisti(notalar=False), self.kanal_goster(True))))
+        self.k_calgi.setText(calgi.ADLAR[k["tur"]] + (f": {k['ayar']['ses']}" if k["tur"] == "ornek" else ""))
+        self.k_iz.clear()
+        self.k_iz.addItems([m["ad"] if not i else f"{i}. {m['ad']}" for i, m in enumerate(self.v["mikser"])])
+        self.k_iz.setCurrentIndex(k["iz"])
+        self.k_kes.setChecked(k["kes"])
+        p = self._panel(self.k_paneller, self.k_yigin, k["tur"], calgi.AYARLAR, self._calgi_yaz)
+        p.yaz(k["ayar"])
+        self._dalga_ciz()
+
+    def _panel(self, paneller, yigin, tur, tanimlar, islev):
+        """Türün ayar panelini gösterir; panel ilk istenişte kurulur."""
+        if tur and tur not in paneller:
+            p = paneller[tur] = AyarPaneli(tur, tanimlar[tur])
+            p.degisti.connect(islev)
+            self._odaksiz(p)
+            yigin.addWidget(p)
+        for t, p in paneller.items():
+            p.setVisible(t == tur)
+        return paneller.get(tur)
+
+    def _dalga_ciz(self):
+        k = self.kanal()
+        x = calgi.uret(k["tur"], k["ayar"], min(127, max(0, 60 + k["perde"])), int(0.4 * ses.HIZ), self.ornekler)
+        self.k_dalga.yaz(x[:, :2 * ses.HIZ], k["renk"])
+
+    def _calgi_yaz(self, ad, x):
+        self.kanal()["ayar"][ad] = x
+        self.degisti(notalar=False, bekle=True)
+        self._dalga_ciz()
+
+    def _kanal_yaz(self, ad, x):
+        self.kanal()[ad] = x
+        self.degisti(notalar=False, bekle=True)
+
+    def _kanal_adi(self):
+        k, ad = self.kanal(), self.k_ad.text().strip()[:40]
+        if ad and k["id"] and ad != k["ad"]:
+            m = self.v["mikser"][k["iz"]]
+            if k["iz"] and m["ad"] == k["ad"]:
+                m["ad"] = ad
+            k["ad"] = ad
+            self.degisti(notalar=False)
+            self.kanal_goster()
+
+    def kanal_ekle(self, ad):
+        if ad is None:
+            self.ses_ekle_sor()
+            return
+        k = beste.kanal_ekle(self.v, *calgi.hazir(ad), ad)
+        self._kanal_eklendi(k)
+
+    def _kanal_eklendi(self, k):
+        self.degisti()
+        self.raf.olc()
+        self.kanal_sec(k["id"])
+        QTimer.singleShot(0, lambda: self.raf_kay.verticalScrollBar().setValue(9999))
+        self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler)
+        self.motor.bas(k["id"], 60, 100, ses.HIZ // 2)
+
+    def calgi_degistir(self, ad):
+        if ad is None:
+            self.ses_ekle_sor(self.kanal())
+            return
+        k = self.kanal()
+        eski = k["ad"]
+        if any(eski in h for h in calgi.HAZIR.values()):  # adını kullanıcı vermediyse yeni sesin adını alsın
+            k["ad"] = ad
+            if k["iz"] and self.v["mikser"][k["iz"]]["ad"] == eski:
+                self.v["mikser"][k["iz"]]["ad"] = ad
+        k["tur"], ayar = calgi.hazir(ad)
+        k["ayar"], k["kes"] = {**calgi.varsayilan(k["tur"]), **ayar}, k["tur"] == "davul"
+        self.degisti()
+        self.kanal_goster(True)
+        self._motora_ver()
+        self.motor.bas(k["id"], 60, 100, ses.HIZ // 2)
+        self.setFocus()
+
+    def kanal_doldur(self, a):
+        if not self.kanal_no:
+            return
+        n = self.desen()["uzun"] // ADIM
+        self.desen()["nota"][str(self.kanal_no)] = [[i * ADIM, 0, 60, 100, 0] for i in (range(-a // 2, n, -a) if a < 0 else range(0, n, a) if a else ())]
+        self.degisti()
+
+    def kanal_solo(self, k):
+        k["solo"] = not k["solo"]
+        self.degisti(notalar=False)
+
+    def kanal_iz_sor(self, k, yer):
+        m = QMenu(self)
+        for i, z in enumerate(self.v["mikser"]):
+            e = m.addAction(z["ad"] if not i else f"{i}. {z['ad']}", lambda i=i: (k.update(iz=i), self.degisti(notalar=False), self.kanal_goster(True)))
+            e.setCheckable(True)
+            e.setChecked(i == k["iz"])
+        m.exec_(yer)
+
+    def kanal_menusu(self, k, yer):
+        m = QMenu(self)
+        self._hazir_menusu(m.addMenu("Çalgıyı değiştir"), self.calgi_degistir, True)
+        m.addAction("Piyanoda aç", lambda: self.piyano_ac(k["id"]))
+        m.addAction("Hepsini çal" if k["solo"] else "Yalnız bunu çal", lambda: self.kanal_solo(k))
+        m.addAction("Notalarını temizle", lambda: self.kanal_doldur(0))
+        m.addSeparator()
+        m.addAction("Kopyasını ekle", lambda: self.kanal_kopyala(k))
+        m.addAction("Kanalı sil", lambda: self.kanal_sil(k))
+        m.exec_(yer)
+
+    def kanal_kopyala(self, k):
+        y = beste.kanal_ekle(self.v, k["tur"], dict(k["ayar"]), f"{k['ad']} 2")
+        y.update({a: k[a] for a in ("duzey", "pan", "perde", "kes")})
+        self._kanal_eklendi(y)
+
+    def kanal_sil(self, k):
+        beste.kanal_sil(self.v, k["id"])
+        self._yer_bul()
+        self.degisti()
+        self.raf.olc()
+        self.kanal_goster(True)
+        self.haber(f"\"{k['ad']}\" silindi. Geri almak için Ctrl+Z.")
+
+    def piyano_ac(self, no, tik=0):
+        if no != self.kanal_no:
+            self.kanal_sec(no)
+        self.sekme.setCurrentIndex(1)
+        self.piyano.ortala()
+        self.piyano.yatay.setValue(max(0, int(tik * self.piyano.px) - 100))
+        self.piyano.setFocus()
+
+    def _sekme_degisti(self):
+        i = self.sekme.currentIndex()
+        self.panel.setCurrentIndex(i == 2)
+        if i == 1:
+            self.piyano.ortala()
+            self.piyano.setFocus()
+        elif i == 2:
+            self.iz_sec(self.kanal()["iz"])
+
+    # ================= düzen menüsü =================
+
+    def etkin(self):
+        """Kes, kopyala gibi işlerin uygulanacağı görünüm: odak düzendeyse düzen, değilse açık kanalın notaları."""
+        return self.duzen if self.duzen.hasFocus() else self.piyano
+
+    def kopyala(self, kes=False):
+        g = self.etkin()
+        if g is self.piyano and self.sekme.currentIndex() != 1:
+            g.secim = list(g.ogeler())  # kanal rafında kanalın bütün notaları
+        if not g.secim:
+            self.statusBar().showMessage("Kopyalamak için önce seç: Ctrl ile sürükle ya da Ctrl+A.", 5000)
+            return
+        self.pano = g, g.pano_al()
+        if kes:
+            g.sil(g.secim)
+            g.secim = []
+            self.degisti()
+
+    def yapistir(self):
+        if not self.pano:
+            return
+        g, l = self.pano
+        t = self.calan_tik(g is self.duzen) or 0
+        desenler = {d["id"] for d in self.v["desenler"]}
+        g.pano_koy([x for x in l if g is self.piyano or x["desen"] in desenler], int(t // g.izgara() * g.izgara()))
+
+    def oturt(self):
+        p = self.piyano
+        g = p.izgara()
+        for n in p.secim or p.notalar():
+            n[0] = int(round(n[0] / g) * g)
+        self.degisti()
+
+    def uzat(self):
+        """Her notayı kendinden sonra başlayan notaya kadar uzatır."""
+        l = sorted(self.piyano.secim or self.piyano.notalar(), key=lambda n: n[0])
+        bas = sorted({n[0] for n in l} | {self.desen()["uzun"]})
+        for n in l:
+            n[1] = next((b for b in bas if b > n[0]), n[0] + (n[1] or ADIM)) - n[0]
+        self.degisti()
+
+    # ================= mikser =================
+
+    def iz_sec(self, i):
+        self.iz_no, self.efekt_no = i, None
+        self._iz_goster()
+        self.mikser.update()
+
+    def efekt(self):
+        return beste.bul(self.v["mikser"][self.iz_no]["efekt"], self.efekt_no)
+
+    def _iz_adi(self, i):
+        return self.v["mikser"][i]["ad"] if not i else f"{i}. {self.v['mikser'][i]['ad']}"
+
+    def _iz_goster(self):
+        m = self.v["mikser"][self.iz_no]
+        self.m_ad.setText(self._iz_adi(self.iz_no))
+        self.m_cikis_satir.setVisible(self.iz_no > 0)
+        self.m_gonder_ekle.setVisible(self.iz_no > 0)
+        self.m_cikis.clear()
+        for i in range(len(self.v["mikser"])):
+            if i != self.iz_no:
+                self.m_cikis.addItem(self._iz_adi(i), i)
+        self.m_cikis.setCurrentIndex(self.m_cikis.findData(m["cikis"]))
+        while self.m_gonder.count():
+            w = self.m_gonder.takeAt(0).widget()
+            w.hide()
+            w.deleteLater()
+        for g in m["gonder"]:
+            w = QWidget(objectName="bosluk")
+            s = QHBoxLayout(w)
+            s.setContentsMargins(0, 0, 0, 0)
+            s.setSpacing(0)
+            o = Kaydirici(f"→ {self.v['mikser'][g[0]]['ad']}", 0, 100, 1, 50, arac=True)
+            o.yaz(g[1])
+            o.degisti.connect(lambda x, g=g: (g.__setitem__(1, int(x)), self.degisti(notalar=False, bekle=True)))
+            b = QToolButton(icon=tema.simge("sil"), toolTip="Göndermeyi kaldır")
+            b.clicked.connect(lambda _, g=g: (m["gonder"].remove(g), self.degisti(notalar=False), self._iz_goster()))
+            s.addWidget(o, 1)
+            s.addWidget(b)
+            self.m_gonder.addWidget(w)
+        if not self.efekt():
+            self.efekt_no = m["efekt"][0]["id"] if m["efekt"] else None
+        self.e_liste.blockSignals(True)
+        self.e_liste.clear()
+        for e in m["efekt"]:
+            o = QListWidgetItem(sesefekt.EFEKTLER[e["tur"]].AD)
+            o.setFlags(o.flags() | Qt.ItemIsUserCheckable)
+            o.setCheckState(Qt.Checked if e["acik"] else Qt.Unchecked)
+            self.e_liste.addItem(o)
+            if e["id"] == self.efekt_no:
+                self.e_liste.setCurrentItem(o)
+        self.e_liste.blockSignals(False)
+        self.e_ekle_d.setEnabled(len(m["efekt"]) < beste.EN_COK_EFEKT)
+        self._efekt_goster()
+
+    def _efekt_goster(self):
+        e = self.efekt()
+        sinif = sesefekt.EFEKTLER[e["tur"]] if e else None
+        self.e_ad.setText(sinif.AD if e else "Bu izde efekt yok.")
+        self.e_egri.setVisible(bool(e) and e["tur"] == "eko")
+        self.e_yan_satir.setVisible(bool(e) and sinif.YAN)
+        self.e_kisma.setVisible(bool(e) and e["tur"] in ("komp", "sinir"))
+        self.e_kisma.setText("Şu an kıstığı: 0.0 dB")
+        p = self._panel(self.e_paneller, self.e_yigin, e and e["tur"], {t: s.AYARLAR for t, s in sesefekt.EFEKTLER.items()}, self._efekt_yaz)
+        if not e:
+            return
+        p.yaz(e["ayar"])
+        if e["tur"] == "eko":
+            self.e_egri.yaz(e["ayar"])
+        if sinif.YAN:
+            self.e_yan.clear()
+            self.e_yan.addItem("Kendisi", 0)
+            for i in range(1, len(self.v["mikser"])):
+                if i != self.iz_no:
+                    self.e_yan.addItem(self._iz_adi(i), i)
+            self.e_yan.setCurrentIndex(self.e_yan.findData(e["yan"]))
+
+    def _efekt_sec(self, i):
+        if i >= 0:
+            self.efekt_no = self.v["mikser"][self.iz_no]["efekt"][i]["id"]
+            self._efekt_goster()
+
+    def _efekt_ac_kapa(self, o):
+        self.v["mikser"][self.iz_no]["efekt"][self.e_liste.row(o)]["acik"] = o.checkState() == Qt.Checked
+        self.degisti(notalar=False)
+
+    def _efekt_yaz(self, ad, x):
+        e = self.efekt()
+        e["ayar"][ad] = x
+        if e["tur"] == "eko":
+            self.e_egri.yaz(e["ayar"])
+        self.degisti(notalar=False, bekle=True)
+
+    def efekt_ekle(self, tur):
+        m = self.v["mikser"][self.iz_no]
+        if len(m["efekt"]) < beste.EN_COK_EFEKT:
+            e = beste.efekt(self.v, tur)
+            m["efekt"].append(e)
+            self.efekt_no = e["id"]
+            self.degisti(notalar=False)
+            self._iz_goster()
+
+    def efekt_sil(self):
+        l, e = self.v["mikser"][self.iz_no]["efekt"], self.efekt()
+        if e:
+            l.remove(e)
+            self.degisti(notalar=False)
+            self._iz_goster()
+
+    def efekt_tasi(self, yon):
+        l, e = self.v["mikser"][self.iz_no]["efekt"], self.efekt()
+        if e and 0 <= l.index(e) + yon < len(l):
+            i = l.index(e)
+            l[i], l[i + yon] = l[i + yon], l[i]
+            self.degisti(notalar=False)
+            self._iz_goster()
+
+    def _bagla(self, o, ad, x):
+        """Bağlantıyı değiştirir; izler halka olacaksa eskisine döner ve söyler."""
+        eski, o[ad] = o[ad], x
+        try:
+            beste.sira(self.v)
+            self.degisti(notalar=False)
+        except ValueError as e:
+            o[ad] = eski
+            self.haber(str(e))
+        self._iz_goster()
+
+    def _cikis_yaz(self, _):
+        self._bagla(self.v["mikser"][self.iz_no], "cikis", self.m_cikis.currentData())
+
+    def _yan_yaz(self, _):
+        self._bagla(self.efekt(), "yan", self.e_yan.currentData())
+
+    def _gonder_menusu_doldur(self):
+        m, z = self.m_gonder_ekle.menu(), self.v["mikser"][self.iz_no]
+        m.clear()
+        for i in range(1, len(self.v["mikser"])):
+            if i != self.iz_no and not any(g[0] == i for g in z["gonder"]):
+                m.addAction(self._iz_adi(i), lambda i=i: self.gonder_ekle(i))
+
+    def gonder_ekle(self, i):
+        z = self.v["mikser"][self.iz_no]
+        self._bagla(z, "gonder", [*z["gonder"], [i, 50]])
+
+    def mikser_adlandir(self, i):
+        self._adlandir(self.v["mikser"][i], "İzin adı")
+        self._iz_goster()
+        self.kanal_goster(True)
+
+    def mikser_menusu(self, i, yer):
+        z, m = self.v["mikser"][i], QMenu(self)
+        m.addAction("Adını değiştir...", lambda: self.mikser_adlandir(i))
+        m.addAction("Düzeyini ve yönünü sıfırla", lambda: (z.update(duzey=80, pan=0), self.degisti(notalar=False)))
+        m.addAction("Efektlerini kaldır", lambda: (z.update(efekt=[]), self.degisti(notalar=False), self._iz_goster()))
+        m.addSeparator()
+        m.addAction("Mikser izi ekle", self._mikser_ekle)
+        m.exec_(yer)
+
+    def _mikser_ekle(self):
+        n = len(self.v["mikser"])
+        if n < 100:
+            self.v["mikser"].append(beste.iz(f"İz {n}"))
+            self.degisti(notalar=False)
+            self.mikser.olc()
+            self.iz_sec(n)
+
+    # ================= dosya =================
+
+    def belge(self, v, ornekler, ad, proje=None):
+        """Projeyi ekrana getirir; geçmiş baştan başlar."""
+        self.kurtarma_sil()
+        if self.caliyor:
+            self.cal()
+        self._birak_hepsi()
+        self.bekle.stop()
+        self.v, self.ornekler, self.ad, self.proje, self.acik = v, ornekler, ad, proje, True
+        self.gecmis, self.sira = [json.dumps(v)], 0
+        self.kayitli = self.gecmis[0]
+        self.motor.efekt, self.motor.sesler = {}, []
+        self.tik, self.konumlar = 0.0, {False: 0.0, True: 0.0}
+        self.iz_no = 0
+        self.sarki = bool(v["parcalar"])
+        self.desen_no, self.kanal_no = v["desenler"][0]["id"], v["kanallar"][0]["id"] if v["kanallar"] else 0
+        self._yer_bul()
+        self.motor.git(0.0)
+        self._her_seyi_goster()
+        self._baslik()
+
+    def yeni(self):
+        if self.birakilabilir():
+            self.belge(beste.bos(), {}, "Yeni müzik")
+
+    def ornek_ac(self):
+        if self.birakilabilir():
+            self.belge(beste.ornek(), {}, "Örnek şarkı")
+
+    def ac_sor(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Aç", str(Path(self.proje).parent) if self.proje else "", f"Müzik projesi ve MIDI (*{beste.UZANTI} *.mid *.midi)")
+        if yol:
+            self.proje_yukle(yol)
+
+    def _dene(self, baslik, f):
+        """Dosya işlemini bekleme imleciyle yürütür; hata olursa gösterir ve False döner."""
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        hata = None
+        try:
+            f()
+        except Exception as e:  # noqa: BLE001  dosya kütüphanelerinin hata türleri çok çeşitli
+            hata = str(e) or type(e).__name__
+        finally:
+            QApplication.restoreOverrideCursor()
+        if hata:
+            QMessageBox.warning(self, baslik, hata)
+        return not hata
+
+    def proje_yukle(self, yol):
+        if not self.birakilabilir():
+            return
+        yol = Path(yol)
+        if yol.suffix.lower() in (".mid", ".midi"):
+            def al():
+                v = beste.bos()
+                v["kanallar"] = []
+                for i, m in enumerate(v["mikser"][1:], 1):
+                    m["ad"] = f"İz {i}"
+                v["desenler"][0] = d = beste.midi_ekle(v, yol)
+                del v["desenler"][1:]
+                v["parcalar"].append({"id": beste.yeni_no(v), "iz": 0, "bas": 0, "uzun": d["uzun"], "ofset": 0, "desen": d["id"]})
+                self.belge(v, {}, yol.stem)
+            self._dene("Açılamadı", al)
+        else:
+            self._dene("Açılamadı", lambda: self.belge(*beste.ac(yol), yol.name, str(yol)))
+
+    def proje_kaydet(self):
+        return self._yaz(self.proje) if self.proje else self.farkli_kaydet()
+
+    def farkli_kaydet(self):
+        yol, _ = QFileDialog.getSaveFileName(self, "Projeyi kaydet", self.proje or str(Path.home() / f"{Path(self.ad).stem}{beste.UZANTI}"), f"Müzik projesi (*{beste.UZANTI})")
+        return bool(yol) and self._yaz(yol if yol.lower().endswith(beste.UZANTI) else yol + beste.UZANTI)
+
+    def _yaz(self, yol):
+        self.adim()
+        if not self._dene("Kaydedilemedi", lambda: beste.kaydet(self.v, self.ornekler, yol)):
+            return False
+        self.proje, self.ad, self.kayitli = yol, Path(yol).name, self.gecmis[self.sira]
+        self.kurtarma_sil()
+        self._baslik()
+        self.statusBar().showMessage("Kaydedildi.", 4000)
+        return True
+
+    def ses_ekle_sor(self, kanal=None):
+        tur = " ".join("*" + u for u in ses.ACILAN)
+        yollar, _ = QFileDialog.getOpenFileNames(self, "Ses dosyası ekle", "", f"Ses dosyaları ({tur})")
+        for y in yollar[:1] if kanal else yollar:
+            self.ses_ekle(y, kanal)
+
+    def ses_ekle(self, yol, kanal=None):
+        """Ses dosyasını yeni bir kanala koyar; kanal verilirse onun çalgısı olur."""
+        x = []
+        if not self._dene("Açılamadı", lambda: x.append(ses.oku(yol))):
+            return
+        ad = ilk = Path(yol).stem[:40]
+        n = 2
+        while ad in self.ornekler:
+            ad, n = f"{ilk} {n}", n + 1
+        self.ornekler[ad] = x[0]
+        if kanal:
+            kanal.update(tur="ornek", ayar={**calgi.varsayilan("ornek"), "ses": ad}, ad=ad, kes=False)
+            self.degisti()
+            self.kanal_goster(True)
+        else:
+            self._kanal_eklendi(beste.kanal_ekle(self.v, "ornek", {"ses": ad}, ad))
+
+    def midi_al_sor(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "MIDI dosyası al", "", "MIDI (*.mid *.midi)")
+        if yol:
+            self.midi_al(yol)
+
+    def midi_al(self, yol):
+        """MIDI'yi açık projeye yeni desen ve kanallar olarak ekler."""
+        d = []
+        if self._dene("Alınamadı", lambda: d.append(beste.midi_ekle(self.v, yol))):
+            self.degisti()
+            self.desen_sec(d[0]["id"])
+            self._her_seyi_goster()
+        else:
+            self.v = json.loads(self.gecmis[self.sira])  # yarım kalan kanallar gitsin
+            self._yer_bul()
+            self._her_seyi_goster()
+
+    def midi_ver_sor(self):
+        yol, _ = QFileDialog.getSaveFileName(self, "MIDI olarak kaydet", str(Path.home() / f"{Path(self.ad).stem}.mid"), "MIDI (*.mid)")
+        if yol:
+            yol = yol if yol.lower().endswith((".mid", ".midi")) else yol + ".mid"
+            if self._dene("Kaydedilemedi", lambda: beste.midi_yaz(yol, self.v, bool(self.v["parcalar"]), self.desen())):
+                self.bildir(f"✓ {Path(yol).name}", yol)
+
+    def disa_aktar(self):
+        p = DisaAktar(self, bool(self.v["parcalar"]))
+        if not p.exec_():
+            return
+        ne, bicim = p.ne.currentText(), p.bicim.currentText()
+        uz = ses.KAYIT[bicim][0]
+        ad = Path(self.ad).stem + (f" {self.desen()['ad']}" if ne == "Açık desen" else "")
+        yol, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str((Path(self.proje).parent if self.proje else Path.home()) / f"{ad}{uz}"), f"Ses (*{uz})")
+        if yol:
+            self.sese_cevir(yol if yol.lower().endswith(uz) else yol + uz, bicim, ne, p.tavan.isChecked() and p.tavan.isEnabled())
+
+    def sese_cevir(self, yol, bicim, ne="Bütün şarkı", tavan=False):
+        """Arka planda sese çevirip yazar; bu sırada düzenleme sürebilir."""
+        self.aktar_dur = False
+        v, o, desen, yol = json.loads(json.dumps(self.v)), dict(self.ornekler), self.desen_no, Path(yol)
+
+        def is_():
+            izler = [i for i in range(1, len(v["mikser"])) if any(k["iz"] == i for k in v["kanallar"]) or any(g[0] == i for m in v["mikser"] for g in m["gonder"])] \
+                if "izleri" in ne else [None]
+            n = 0
+            for j, i in enumerate(izler):
+                def ilerle(a, j=j):
+                    self.ilerledi.emit((j + a) / len(izler))
+                    return not self.aktar_dur
+                x = motor.dok(v, o, ne != "Açık desen", desen, self.motor.depo, ilerle, i)
+                if x is None:
+                    return None
+                if i is not None and np.abs(x).max() < 1e-4:
+                    continue  # bu izden ses çıkmıyor
+                if tavan:
+                    x = x * (0.966 / max(float(np.abs(x).max()), 1e-6))
+                ad = "".join(c for c in v["mikser"][i]["ad"] if c not in '<>:"/\\|?*') if i is not None else ""
+                ses.yaz(yol if i is None else yol.with_name(f"{yol.stem} {i:02d} {ad}{yol.suffix}"), x, bicim)
+                n += 1
+            return n
+        self.aktar_isci.ekle(str(yol), is_)
+
+    def _aktarmayi_durdur(self):
+        self.aktar_dur = True
+
+    def _aktarildi(self, yol, n):
+        if n is None:
+            self.haber("Dışa aktarma durduruldu.")
+        else:
+            self.bildir(f"✓ {Path(yol).name}" if n == 1 else f"✓ {n} iz ayrı ayrı kaydedildi", yol)
+
+    def _aktarilamadi(self, _, m):
+        self.bildirim.hide()
+        QMessageBox.warning(self, "Dışa aktarılamadı", m)
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*ses.ACILAN, beste.UZANTI, ".mid", ".midi") for u in e.mimeData().urls()):
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        for u in e.mimeData().urls():
+            y = Path(u.toLocalFile())
+            if y.suffix.lower() == beste.UZANTI:
+                self.proje_yukle(y)
+            elif y.suffix.lower() in (".mid", ".midi"):
+                self.midi_al(y)
+            else:
+                self.ses_ekle(y)
+
+    # ================= pencere, ara kayıt =================
+
+    def kaydedilmemis_mi(self):
+        return self.acik and self.gecmis[self.sira] != self.kayitli
+
+    def kaydedilmemis(self):
+        self.adim()
+        return self.kaydedilmemis_mi()
+
+    def ozet(self):
+        """Ana menüdeki kartta görünen iş; açık proje yoksa None."""
+        if not self.acik:
+            return None
+        degisti = self.kaydedilmemis()
+        return {"ad": self.ad, "uyari": degisti, "durum": "Kaydedilmedi" if degisti else "Kaydedildi" if self.proje else "Değişiklik yok"}
+
+    def birakilabilir(self):
+        """Kaydedilmemiş değişiklik varsa sorar; devam edilebilirse True."""
+        if not self.kaydedilmemis():
+            return True
+        k = QMessageBox(QMessageBox.Question, self.AD, "Müzikteki değişiklikler kaydedilmedi.", parent=self)
+        kaydet = k.addButton("Projeyi kaydet", QMessageBox.AcceptRole)
+        at = k.addButton("Kaydetme", QMessageBox.DestructiveRole)
+        k.addButton("Vazgeç", QMessageBox.RejectRole)
+        k.exec_()
+        return self.proje_kaydet() if k.clickedButton() is kaydet else k.clickedButton() is at
+
+    def belge_birak(self):
+        self.belge(beste.bos(), {}, "Yeni müzik")
+        self.acik = False
+        self._baslik()
+
+    def belgeyi_kapat(self):
+        if self.birakilabilir():
+            self.belge_birak()
+            self.bolume_git.emit(-1)
+
+    def kurtarma_yaz(self):
+        """Kaydedilmemiş işi arka planda ayrı dosyaya yazar; program çökerse açılışta geri gelir."""
+        if not self.kurtar_isci or not self.kaydedilmemis() or self.gecmis[self.sira] is self.kurtarilan:
+            return
+        self.kurtarilan = m = self.gecmis[self.sira]
+        o, yol = dict(self.ornekler), self.kurtarma
+        self.kurtar_isci.ekle("", lambda: beste.kaydet(json.loads(m), o, yol))
+
+    def kurtarma_sil(self):
+        self.kurtarilan = None
+        if self.kurtar_isci:  # süren yazmanın ardından silinsin diye aynı sırada
+            self.kurtar_isci.ekle("", lambda: self.kurtarma.unlink(missing_ok=True))
+
+    def kurtar(self):
+        """Ara kaydı kaydedilmemiş iş olarak açar."""
+        self.belge(*beste.ac(self.kurtarma), "Kurtarılan müzik")
+        self.kayitli = None
+        self._baslik()
+        self.kurtarma_yaz()
+
+    def bitir(self):
+        """Tayf kapanıyor: süren işler ve ses durur."""
+        self.aktar_dur = True
+        self.sesi_kapat()
+        self.aktar_isci.kapat()
+
+    def closeEvent(self, e):
+        if self.uygulamayi_kapat:
+            e.setAccepted(self.uygulamayi_kapat())
+        elif self.birakilabilir():
+            self.belge_birak()
+            self.bitir()
+            e.accept()
+        else:
+            e.ignore()
+
+    def egitim(self):
+        from egitim import muzik_egitimi
+        muzik_egitimi(self)
+
+    def kisayollar(self):
+        QMessageBox.information(self, "Kısayollar", (
+            "Boşluk: çal ya da duraklat   Home: durdur, başa dön   L: desen ya da şarkı\n"
+            "Z-M ve Q-P sıraları: seçili kanalı çal   Ctrl+Yukarı / Aşağı: oktav   Ctrl+R: çalarken kaydet\n\n"
+            "Kanallar: tıkla ya da sürükle, adım koy   Sağ tık: sil   Alt ile sürükle: adımın gücü\n"
+            "Yeşil ışık: sustur, sağ tık: yalnız onu çal   Düğmeler: yukarı aşağı sürükle, çift tıkla sıfırla\n\n"
+            "Piyano ve şarkı düzeni: tıkla, koy   Sürükle: taşı   Sağ kenar: uzat   Sağ tık: sil\n"
+            "Ctrl ile sürükle: seç   Shift ile sürükle: kopyala   Alt: ızgaraya yapışma   Oklar: seçileni kaydır\n"
+            "Ctrl+Tekerlek: yakınlaş   Shift+Tekerlek: yana kay   Orta tuş: tutup kaydır\n"
+            "Cetvelde Ctrl ile sürükle: döngü   Çift tıkla: parçanın desenini aç\n\n"
+            "F6 kanallar, F7 piyano, F9 mikser   F4 yeni desen   Page Up / Page Down: desen değiştir"))

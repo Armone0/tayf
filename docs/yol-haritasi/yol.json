@@ -3,7 +3,7 @@
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "PDF"}},
-  {"id": "ses", "ad": "Ses ve video", "alt": "Yakında", "renk": "#3a9fa8", "moduller": {"sesvideo": "Ses ve video", "hareket": "Hareket"}}
+  {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "hareket": "Hareket"}}
 ],"fazlar":[
 {"id":"s1-0","no":"1.0","ad":"İlk sürüm","tarih":"22 Aralık 2026","ozet":"Tayf fotoğraf düzenleyerek başladı, yanında Katman Stüdyosu vardı.","isler":[
   {"id": "isik", "ad": "Işık, renk, maske ve kırpma", "m": "ayzit", "d": "bitti", "not": "Orijinal dosya hiç değişmez."},
@@ -72,13 +72,20 @@
 ]},
 {"id":"menu","no":"Şimdi","ad":"2.5'ten sonraki düzeltmeler","tarih":"25 Aralık 2026","ozet":"2.5 denendikten sonra çıkan istekler. Sıradaki sürüme girecek.","isler":[
   {"id": "menuduz", "ad": "Koyu başlık çubuğu, titremesiz geçiş, ferah Gönder", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "gonder"], "pr": 43},
-  {"id": "testhiz", "ad": "Daha hızlı testler", "m": "ortak", "d": "bitti", "not": "Yalnız değişen yerle ilgili testler, yan yana çalışır.", "pr": 42}
+  {"id": "testhiz", "ad": "Daha hızlı testler", "m": "ortak", "d": "bitti", "not": "Yalnız değişen yerle ilgili testler, yan yana çalışır.", "pr": 42},
+  {"id": "sesmodul", "ad": "Yeni modül: Korkut, müzik stüdyosu", "m": "sesvideo", "d": "bitti", "ilgili": ["anadal"], "not": "İlk aşama: adım dizici, piyano rulosu, şarkı düzeni, mikser, çalgılar, efektler, WAV, MP3 ve MIDI."}
+]},
+{"id":"muzik","no":"Müzik","ad":"Korkut büyüyor","tarih":"","ozet":"Müzik modülünün sonraki aşamaları; sırayla yapılacak.","isler":[
+  {"id": "muzik2", "ad": "Beste araçları", "m": "sesvideo", "d": "plan", "bekler": ["sesmodul"], "not": "Akor ve gam yazma, arpej, rastgele ritim, zamanla değişen ayarlar, MIDI klavye."},
+  {"id": "muzik3", "ad": "Gerçek sesler", "m": "sesvideo", "d": "plan", "bekler": ["sesmodul"], "not": "Mikrofondan kayıt, ses parçaları, kesme ve dilimleme, tempoya uydurma, SoundFont."},
+  {"id": "muzik4", "ad": "Derin ses tasarımı", "m": "sesvideo", "d": "plan", "bekler": ["muzik2"], "not": "Dalga tablosu, tanecikli ses, vokoder, çok bantlı sıkıştırıcı, perde düzeltme, ses yüksekliği ölçer."},
+  {"id": "muzik5", "ad": "VST3 eklentileri", "m": "sesvideo", "d": "plan", "bekler": ["sesmodul"]},
+  {"id": "muzik6", "ad": "Canlı çalma, şablonlar ve yapay zekâ", "m": "sesvideo", "d": "plan", "bekler": ["muzik2", "muzik3"]}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
   {"id": "lensprofil", "ad": "Hazır lens profilleri", "m": "ayzit", "d": "ertelendi", "ilgili": ["kalibrasyon"], "onay": "profil verisi ve lisansı"},
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
-  {"id": "sesmodul", "ad": "Yeni modül: ses ve video", "m": "sesvideo", "d": "karar", "ilgili": ["anadal"], "not": "Ana menüde dalı var, içinde ne olacağı kararlaşmadı."},
   {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
 ]},
 {"id":"faz2","no":"Faz 2","ad":"Mockup ve toplu iş","tarih":"","ozet":"Tasarımı telefona, kupaya, tişörte oturtma ve çok fotoğrafı tek seferde işleme.","isler":[

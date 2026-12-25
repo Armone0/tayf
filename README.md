@@ -19,7 +19,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Dört modül adını Türk mitolojisinden alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Müzik için beşinci bir modül var. Modüller adını Türk mitolojisinden ve destanlarından alır:
 
 | Modül | Ne işe yarar | Adı nereden |
 |---|---|---|
@@ -27,6 +27,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Ülgen** | Katmanlar: fotoğraf birleştirme, afiş | Kat kat göğün en üstünde oturan yaratıcı |
 | **Tulpar** | Vektör çizim: logo, ikon | Kanatlı at |
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
+| **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
 
 ### Ayzıt: fotoğraf
 
@@ -93,6 +94,16 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **QR kod:** bağlantı, Wi-Fi ya da kişi kartı; vektördür, listeden üretirken herkesin kodu ayrı olabilir
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
+
+### Korkut: müzik
+
+<img src="docs/ekran/muzik.jpg" alt="Korkut: üstte şarkı düzeni, altta adım dizici, sağda çalgının ayarları" width="100%">
+
+- **Desenler ve şarkı düzeni:** adım dizicide ritim, piyano rulosunda ezgi yaz; desenleri izlere dizip şarkıyı kur
+- **Çalgılar:** davul, sentezleyici, FM, telli çalgı, piyano ve org; bağlama, kopuz, ut, ney ve darbuka dahil 40'tan çok hazır ses. Hepsi hesapla üretilir, kendi ses dosyanı da çalgı yaparsın
+- **Mikser:** her ize düzey, yön, başka ize gönderme ve 15 efekt: ekolayzer, sıkıştırıcı, yankı, oda, koro, bozma ve ötekiler; kick vurunca bası kısan yan zincir
+- **Klavyeyle çalma:** bilgisayarın klavyesi piyano olur, çaldığın notalar desene yazılır
+- **Dosyalar:** WAV, MP3, FLAC ve OGG aç, kaydet; mikser izlerini ayrı ayrı ver; MIDI al, MIDI ver
 
 ## İndir ve dene
 
@@ -172,7 +183,8 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Kişi maskesi fotoğraftaki bütün kişileri birlikte seçer; saç telini tek tek, gözü ve dudağı ayrıca seçemez. Kedi gibi hayvanları da kişi sanabilir.
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
-- Video ve ses düzenlemez ([değerlendirme](docs/video-ses.md)).
+- Video düzenlemez ([değerlendirme](docs/video-ses.md)).
+- Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.
@@ -192,6 +204,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [Pillow](https://python-pillow.org) | MIT-CMU |
 | [rawpy](https://github.com/letmaik/rawpy) / [LibRaw](https://www.libraw.org) | MIT / LGPL-2.1 veya CDDL-1.0 |
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
+| [Pedalboard](https://github.com/spotify/pedalboard) (MP3, FLAC ve OGG okuma, yazma) | GPL-3.0 |
 | [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
 | [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (tıklanan nesneyi bulma modeli, [ONNX kopyası](https://huggingface.co/Acly/MobileSAM) üzerinden) | Apache-2.0 |

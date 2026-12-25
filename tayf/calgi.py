@@ -1,0 +1,336 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Çalgılar: her nota baştan sona hesaplanır, motor sonucu saklar. Kayıtlı ses yoktur, hepsi hesapla üretilir. Arayüzü bilmez.
+
+Her çalgının ayarları AYARLAR'dadır: (anahtar, etiket, en az, en çok, varsayılan) ya da (anahtar, etiket, seçenekler, varsayılan).
+Üretici işlev (ayar, perde, tut, ornekler) alır; tut tuşun basılı kaldığı örnek sayısıdır; (2, n) döndürür.
+"""
+import numpy as np
+
+import ses
+from ses import HIZ, bantla, gurultu, hz, siklik, sure, zarf
+
+VURMALI = ("Kick", "Trampet", "Alkış", "Kapalı zil", "Açık zil", "Tom", "Kenar", "Çıngırak", "Zil (ride)", "Çarpma zili", "Marakas", "Darbuka düm", "Darbuka tek", "Def")
+SUZGECLER = ("Alçak geçiren", "Yüksek geçiren", "Bant geçiren", "Çentik")
+
+_ZARF = [("a", "Giriş", 0, 100, 6), ("d", "Düşüş", 0, 100, 45), ("s", "Tutma", 0, 100, 70), ("r", "Bırakış", 0, 100, 30)]
+AYARLAR = {
+    "davul": [("tur", "Ses", VURMALI, "Kick"), ("perde", "Perde", -24, 24, 0), ("sonum", "Sönüm", 10, 300, 100), ("parlak", "Parlaklık", 0, 100, 50),
+              ("vurus", "Vuruş", 0, 100, 50), ("surus", "Doygunluk", 0, 100, 10)],
+    "sentez": [x for i, (dalga, okt, ince, duz) in enumerate((("Testere", 0, 0, 80), ("Testere", 0, 8, 60), ("Kare", -1, 0, 0)), 1) for x in (
+        (f"o{i}", f"{i}. dalga", ses.DALGALAR, dalga), (f"o{i}okt", f"{i}. oktav", -3, 3, okt), (f"o{i}yarim", f"{i}. yarım ses", -12, 12, 0),
+        (f"o{i}ince", f"{i}. ince ayar", -100, 100, ince), (f"o{i}duz", f"{i}. düzey", 0, 100, duz))]
+        + [("gur", "Gürültü", 0, 100, 0), ("birlik", "Kopya sayısı", 1, 7, 1), ("acik", "Kopya açıklığı", 0, 100, 25), ("gen", "Genişlik", 0, 100, 60)]
+        + _ZARF
+        + [("suz", "Süzgeç", SUZGECLER, "Alçak geçiren"), ("kesim", "Kesim", 0, 100, 75), ("rez", "Rezonans", 0, 100, 10), ("izle", "Perdeyi izle", 0, 100, 30),
+           ("fm", "Zarf miktarı", -100, 100, 20), ("fa", "Süzgeç giriş", 0, 100, 0), ("fd", "Süzgeç düşüş", 0, 100, 40), ("fs", "Süzgeç tutma", 0, 100, 30),
+           ("lh", "Dalgalanma yeri", ("Kapalı", "Perde", "Kesim", "Düzey"), "Kapalı"), ("lhz", "Dalgalanma hızı", 1, 200, 50), ("lm", "Dalgalanma gücü", 0, 100, 20),
+           ("kay", "Perde düşüşü", -24, 24, 0), ("kays", "Düşüş süresi", 0, 100, 15)],
+    "fm": [("oran", "1. oran", 1, 160, 10), ("ind", "1. parlaklık", 0, 100, 35), ("inds", "1. sönüm", 0, 100, 45), ("oran2", "2. oran", 1, 160, 140),
+           ("ind2", "2. parlaklık", 0, 100, 15), ("ind2s", "2. sönüm", 0, 100, 25), ("kar", "Karışım", 0, 100, 35), ("acik", "Açıklık", 0, 100, 10)]
+        + [("a", "Giriş", 0, 100, 0), ("d", "Düşüş", 0, 100, 70), ("s", "Tutma", 0, 100, 0), ("r", "Bırakış", 0, 100, 35)],
+    "tel": [("sonum", "Sönüm", 0, 100, 60), ("parlak", "Parlaklık", 0, 100, 60), ("yer", "Vuruş yeri", 2, 50, 15), ("cift", "Çift tel", 0, 100, 0),
+            ("govde", "Gövde", 0, 100, 40), ("r", "Bırakış", 0, 100, 25)],
+    "piyano": [("parlak", "Parlaklık", 0, 100, 50), ("sonum", "Sönüm", 10, 200, 100), ("cekic", "Çekiç", 0, 100, 30), ("acik", "Açıklık", 0, 100, 20),
+               ("r", "Bırakış", 0, 100, 25)],
+    "org": [(f"c{i}", ad, 0, 8, v) for i, (ad, v) in enumerate((("16'", 6), ("5⅓'", 4), ("8'", 8), ("4'", 5), ("2⅔'", 0), ("2'", 3), ("1⅗'", 0), ("1⅓'", 0), ("1'", 2)))]
+        + [("tik", "Tuş sesi", 0, 100, 20), ("don", "Dönen hoparlör", 0, 100, 40), ("donhz", "Dönüş hızı", 5, 90, 60)],
+    "ornek": [("temel", "Kayıttaki perde", 0, 127, 60), ("perde", "Perde", -24, 24, 0), ("ince", "İnce ayar", -100, 100, 0), ("bas", "Başlangıç", 0, 99, 0),
+              ("son", "Bitiş", 1, 100, 100), ("ters", "Ters çal", ("Hayır", "Evet"), "Hayır"), ("don", "Döngü", ("Hayır", "Evet"), "Hayır"),
+              ("tam", "Bırakınca sus", ("Hayır", "Evet"), "Hayır"), ("a", "Giriş", 0, 100, 0), ("d", "Düşüş", 0, 100, 50), ("s", "Tutma", 0, 100, 100), ("r", "Bırakış", 0, 100, 10)],
+}
+ADLAR = {"davul": "Davul", "sentez": "Sentezleyici", "fm": "FM", "tel": "Telli çalgı", "piyano": "Piyano", "org": "Org", "ornek": "Ses dosyası"}
+KISA = ("davul",)  # tuşun ne kadar basılı kaldığına bakmayanlar
+
+
+def varsayilan(tur):
+    return {a[0]: a[-1] for a in AYARLAR[tur]}
+
+
+
+# --- davullar ---
+
+def _dusen(bas, son, hizi, t):
+    """bas Hz'den son Hz'e inen sinüs."""
+    return np.sin(2 * np.pi * (son * t + (bas - son) / hizi * (1 - np.exp(-hizi * t))))
+
+
+def _metal(t, temel):
+    """Zillerin uyumsuz tınısı: altı kare dalga."""
+    return sum(np.sign(np.sin(2 * np.pi * temel * o * t)) for o in (1, 1.342, 1.2312, 1.6532, 1.9523, 2.1523)) / 6
+
+
+def _bant(x, alt, ust):
+    return bantla(x, lambda f: ses.suzgec_yanit("Yüksek geçiren", f, alt, 0) * ses.suzgec_yanit("Alçak geçiren", f, ust, 0))
+
+
+def davul(a, perde, tut, ornekler=None):
+    tur, p = a["tur"], 2 ** ((a["perde"] + perde - 60) / 12)
+    s, par, vur = 100 / a["sonum"], a["parlak"] / 100, a["vurus"] / 50
+    boy = {"Kick": 0.55, "Trampet": 0.35, "Alkış": 0.4, "Kapalı zil": 0.12, "Açık zil": 0.7, "Tom": 0.6, "Kenar": 0.09, "Çıngırak": 0.5, "Zil (ride)": 1.6,
+           "Çarpma zili": 2.4, "Marakas": 0.13, "Darbuka düm": 0.5, "Darbuka tek": 0.22, "Def": 0.45}[tur] / s
+    n = int(boy * HIZ)
+    t = np.arange(n) / HIZ
+    sn = lambda k: np.exp(-k * s * t)  # noqa: E731
+    g = gurultu(n)
+    tik = gurultu(n, 11) * np.exp(-420 * t)
+    if tur == "Kick":
+        x = _dusen(190 * p, 47 * p, 30, t) * sn(8.5) + 1.4 * vur * _bant(tik, 1200, 3000 + 9000 * par) + 0.3 * vur * np.sin(2 * np.pi * 400 * p * t) * np.exp(-140 * t)
+    elif tur == "Trampet":
+        x = (0.7 * _dusen(260 * p, 182 * p, 60, t) * sn(20) + 0.3 * np.sin(2 * np.pi * 330 * p * t) * sn(30)
+             + (0.7 + par) * _bant(g, 1100, 5000 + 11000 * par) * sn(15) * 1.6 + vur * _bant(tik, 2500, 12000))
+    elif tur == "Alkış":
+        z = sum(np.where(t >= b, np.exp(-k * np.maximum(t - b, 0)), 0) for b, k in ((0, 260), (0.011, 260), (0.021, 240), (0.031, 15 * s)))
+        x = _bant(g, 750 * p, 2500 + 5000 * par) * z * 2.2
+    elif tur in ("Kapalı zil", "Açık zil"):
+        x = _bant(_metal(t, 540 * p) + g * 0.8, 6500, 9000 + 9000 * par) * sn(42 if tur == "Kapalı zil" else 6.5) * 2.4
+    elif tur in ("Zil (ride)", "Çarpma zili"):
+        ride = tur == "Zil (ride)"
+        x = (_bant(_metal(t, 420 * p) * (1.2 if ride else 0.7) + g * (0.3 if ride else 1.3), 3500 if ride else 2200, 8000 + 9000 * par) * sn(2.8 if ride else 1.8) * 1.6
+             + (0.25 * vur * np.sin(2 * np.pi * 3180 * p * t) * sn(9) if ride else 0) + vur * _bant(tik, 4000, 15000) * 0.6)
+    elif tur == "Tom":
+        x = _dusen(210 * p, 118 * p, 16, t) * sn(7) + 0.5 * vur * _bant(tik, 800, 6000) + 0.12 * _bant(g, 300, 2500) * sn(18)
+    elif tur == "Kenar":
+        x = (np.sin(2 * np.pi * 1720 * p * t) + 0.6 * np.sin(2 * np.pi * 820 * p * t)) * sn(75) + vur * _bant(tik, 2000, 14000)
+    elif tur == "Çıngırak":
+        x = _bant(np.sign(np.sin(2 * np.pi * 562 * p * t)) + np.sign(np.sin(2 * np.pi * 845 * p * t)), 480, 3000 + 5000 * par) * (0.6 * sn(9) + 0.6 * sn(50))
+    elif tur == "Marakas":
+        x = _bant(g, 5200 * p, 11000 + 7000 * par) * np.minimum(t / 0.025, 1) * sn(38) * 2.4
+    elif tur == "Darbuka düm":
+        x = _dusen(150 * p, 88 * p, 45, t) * sn(9) + 0.45 * np.sin(2 * np.pi * 178 * p * t) * sn(16) + 0.6 * vur * _bant(tik, 500, 4000)
+    elif tur == "Darbuka tek":
+        x = (sum(np.sin(2 * np.pi * f * p * t) * k * sn(z) for f, k, z in ((412, 0.8, 26), (873, 0.55, 32), (1385, 0.4 + par * 0.4, 42), (2140, 0.5 * par, 55)))
+             + 1.3 * vur * _bant(tik, 1800, 13000))
+    else:  # Def: deri ve zilleri
+        x = (_dusen(330 * p, 245 * p, 50, t) * sn(17) * 0.7 + _bant(_metal(t, 930 * p) + 0.5 * g, 6000, 9000 + 8000 * par) * (sn(11) * 0.9 + 0.5 * np.sin(2 * np.pi * 24 * t) ** 2 * sn(9))
+             + 0.6 * vur * _bant(tik, 1200, 9000))
+    x = x[:n] * np.minimum(1, (n - np.arange(n)) / min(1500, n))  # sonda çıtırtı kalmasın
+    x[:16] *= np.linspace(0, 1, 16)
+    k = 1 + a["surus"] / 12
+    x = np.tanh(x / max(np.abs(x).max(), 1e-6) * k) / np.tanh(k) * 0.8
+    return ses.ikili(x.astype(np.float32))
+
+
+# --- sentezleyici ---
+
+def sentez(a, perde, tut, ornekler=None):
+    ADIM = 256 if tut < 2 * HIZ else 512
+    z = zarf(tut, sure(a["a"]), sure(a["d"]), a["s"] / 100, sure(a["r"]))
+    n = len(z)
+    t = np.arange(n, dtype=np.float32) / HIZ
+    lfo = np.sin(2 * np.pi * a["lhz"] / 10 * t) * (a["lm"] / 100) if a["lh"] != "Kapalı" else None
+    yarim = None  # perdenin zamanla değişimi
+    if a["lh"] == "Perde":
+        yarim = lfo * 2
+    if a["kay"]:
+        yarim = (0 if yarim is None else yarim) + a["kay"] * np.exp(-t / max(sure(a["kays"]) / 4, 0.002))
+    kare = np.arange(0, n + ADIM, ADIM)
+    f_zarf = zarf(tut, sure(a["fa"]), sure(a["fd"]), a["fs"] / 100, sure(a["r"]))
+    kes = a["kesim"] + a["fm"] * f_zarf[np.minimum(kare, n - 1)] + (perde - 60) / 12 * 10 * a["izle"] / 100
+    if a["lh"] == "Kesim":
+        kes = kes + lfo[np.minimum(kare, n - 1)] * 40
+    kesim = siklik(np.clip(kes, 0, 100))
+    if np.ptp(kesim) < 1e-3 * kesim[0]:
+        kesim = kesim[:1]
+    rez = a["rez"] / 100 * 0.95
+    c = np.zeros((2, n), np.float32)
+    birlik = int(a["birlik"])
+    yer = np.linspace(-1, 1, birlik) if birlik > 1 else np.zeros(1)
+    evreler = np.random.default_rng(3).random((3, 7))
+    for o in (1, 2, 3):
+        duz = a[f"o{o}duz"] / 100
+        if not duz:
+            continue
+        f0 = hz(perde + 12 * a[f"o{o}okt"] + a[f"o{o}yarim"] + a[f"o{o}ince"] / 100)
+        en_tiz = f0 * (2 ** (max(0, float(yarim.max())) / 12) if yarim is not None else 1) * 1.02
+        k = np.arange(1, max(1, min(512, int(19000 / en_tiz))) + 1)
+        genlik = ses.harmonikler(a[f"o{o}"], len(k)) * np.abs(ses.suzgec_yanit(a["suz"], k * f0, kesim[:, None], rez))
+        for b in range(birlik):
+            f = f0 * 2 ** (yer[b] * a["acik"] / 100 / 12)
+            f = f if yarim is None else f * 2 ** (yarim / 12)
+            x = ses.tonlu(genlik, f, n, evreler[o - 1, b] if birlik > 1 or o > 1 else 0.0, ADIM)
+            g = ses.yay(duz / birlik ** 0.5, yer[b] * a["gen"] / 100)
+            c[0] += x * g[0]
+            c[1] += x * g[1]
+    if a["gur"]:
+        W = ADIM * 4
+        y = np.abs(ses.suzgec_yanit(a["suz"], np.fft.rfftfreq(W, 1 / HIZ), kesim[:, None], rez)).astype(np.float32)
+        c += ses.kare_suz(gurultu(n), y, ADIM) * (a["gur"] / 100)
+    if a["lh"] == "Düzey":
+        z = z * (1 - a["lm"] / 100 * 0.5 + lfo * 0.5)
+    return c * z * 0.4
+
+
+# --- öbür çalgılar ---
+
+def fm(a, perde, tut, ornekler=None):
+    z = zarf(tut, sure(a["a"]), sure(a["d"]), a["s"] / 100, sure(a["r"]))
+    n, f0 = len(z), hz(perde)
+    t = np.arange(n) / HIZ
+    c = np.zeros((2, n), np.float32)
+    tiz = min(1, 2500 / f0) ** 0.5  # tiz notalarda parlaklık azalsın, yoksa katlanır
+    for yon, ince in ((0, -1), (1, 1)):
+        f = f0 * 2 ** (ince * a["acik"] / 100 * 0.12 / 12)
+        for oran, ind, son, k in ((a["oran"] / 10, a["ind"], a["inds"], 1 - a["kar"] / 100), (a["oran2"] / 10, a["ind2"], a["ind2s"], a["kar"] / 100)):
+            i = (ind / 100) ** 1.5 * 9 * tiz * np.exp(-t * 4 / max(sure(son), 0.01))
+            if f * oran > 16000:
+                i = 0
+            c[yon] += (np.sin(2 * np.pi * f * t + i * np.sin(2 * np.pi * f * oran * t)) * k).astype(np.float32)
+    return c * z * 0.45
+
+
+def tel(a, perde, tut, ornekler=None):
+    """Telin her turda biraz daha sönen titreşimi; turların tayfı bir kerede hesaplanır."""
+    r = sure(a["r"])
+    n = tut + max(int(r * HIZ), 400)
+
+    def bir(f, tohum):
+        P = max(8, int(np.ceil(HIZ / f)))
+        kat = np.arange(P // 2 + 1)
+        tetik = np.fft.rfft(np.random.default_rng(tohum).uniform(-1, 1, P))
+        tetik[0] = 0
+        tetik *= np.abs(np.sin(np.pi * kat * a["yer"] / 100)) ** 0.7 * np.exp(-kat * f / (900 + 11000 * (a["parlak"] / 100) ** 1.5))
+        oran = P * f / HIZ  # dalga P örneklik kurulur, sonra gerçek perdesine çekilir
+        tur = int(n * oran / P) + 3
+        sure60 = 0.25 + 9 * (a["sonum"] / 100) ** 2 * (220 / f) ** 0.4
+        kayip = 10 ** (-3 / (sure60 * f)) * (1 - (0.004 + 0.05 * (1 - a["parlak"] / 100)) * np.minimum(1, (kat * f / 9000)) ** 1.2)
+        tepe = np.sum(np.abs(tetik)) / P
+        x = np.fft.irfft(tetik * kayip[None] ** np.arange(tur)[:, None], P, axis=1).ravel().astype(np.float32) / max(tepe, 1e-6)
+        return ses.hizlandir(x, oran, n)
+    f = hz(perde)
+    if a["cift"]:
+        x, y = bir(f, 5), bir(f * 2 ** (0.07 * a["cift"] / 100), 9)
+        c = np.stack([x + 0.6 * y, 0.6 * x + y]) * 0.7
+    else:
+        c = ses.ikili(bir(f, 5))
+    if a["govde"]:
+        g = a["govde"] / 100
+        c = c + bantla(c, lambda q: ses.suzgec_yanit("Bant geçiren", q, 190, 0.35) + 0.7 * ses.suzgec_yanit("Bant geçiren", q, 410, 0.4)) * g * 1.6
+    z = np.ones(n, np.float32)
+    z[tut:] = np.exp(-5 * np.linspace(0, 1, n - tut)) * np.linspace(1, 0, n - tut)
+    z[:32] = np.linspace(0, 1, 32)
+    return (c * z * 0.75).astype(np.float32)
+
+
+def piyano(a, perde, tut, ornekler=None):
+    n = tut + max(int(sure(a["r"]) * HIZ), 800)
+    f0, par = hz(perde), a["parlak"] / 100
+    son = 10 * (a["sonum"] / 100) * 2 ** (-(perde - 48) / 18)  # tiz teller çabuk söner
+    n_ses = min(n, int(max(son, 0.4) * HIZ * 1.3))
+    t = np.arange(n_ses, dtype=np.float32) / HIZ
+    uyumsuz = 0.00025 * 2 ** ((perde - 48) / 14)
+    c = np.zeros((2, n), np.float32)
+    e = np.random.default_rng(int(perde))
+    for k in range(1, 29):
+        f = f0 * k * (1 + uyumsuz * k * k) ** 0.5
+        if f > 15000:
+            break
+        g = np.exp(-(k - 1) * (0.62 - 0.42 * par) * (0.7 + perde / 180)) * (0.35 if k % 8 == 0 else 1)
+        if g < 0.0015:
+            break
+        s = (np.exp(-t * (2.2 + 0.5 * k) / son) * 0.75 + np.exp(-t * (9 + 3 * k) / son) * 0.45) * g
+        ev, dt = e.random(2) * 6.28, 0.0004 + 0.0009 * a["acik"] / 100
+        for yon, isaret in ((0, 1), (1, -1)):
+            c[yon, :n_ses] += np.sin(np.float32(2 * np.pi * f * (1 + isaret * dt * 0.5)) * t + ev[yon] * a["acik"] / 100) * s
+    m = min(n, 3000)
+    c[:, :m] += _bant(gurultu(3000, 21), 250, 2500 + 3000 * par)[:m] * np.exp(-np.arange(m) / 420) * a["cekic"] / 100 * 1.2
+    z = np.ones(n, np.float32)
+    z[tut:] = np.exp(-5 * np.linspace(0, 1, n - tut)) * np.linspace(1, 0, n - tut)
+    z[:40] = np.linspace(0, 1, 40)
+    return c * z * 0.33
+
+
+def org(a, perde, tut, ornekler=None):
+    z = zarf(tut, 0.004, 0.001, 1, 0.03)
+    n = len(z)
+    t = np.arange(n) / HIZ
+    f0, d = hz(perde), a["don"] / 100
+    don = np.sin(2 * np.pi * a["donhz"] / 10 * t)
+    c = np.zeros((2, n), np.float32)
+    for i, o in enumerate((0.5, 1.5, 1, 2, 3, 4, 5, 6, 8)):
+        g = a[f"c{i}"] / 8
+        if g and f0 * o < 16000:
+            for yon, isaret in ((0, 1), (1, -1)):  # uzaklaşıp yaklaşan hoparlör: perde ve düzey birlikte oynar
+                c[yon] += (np.sin(2 * np.pi * f0 * o * t + isaret * don * d * 0.35 * o) * g * (1 + 0.3 * d * isaret * don)).astype(np.float32)
+    c[:, :600] += gurultu(600, 31)[:min(600, n)] * np.exp(-np.arange(min(600, n)) / 90) * a["tik"] / 100 * 1.5
+    return c * z * 0.2
+
+
+def ornek(a, perde, tut, ornekler=None):
+    x = (ornekler or {}).get(a.get("ses"))
+    if x is None:
+        return np.zeros((2, 64), np.float32)
+    m = x.shape[1]
+    bas, son = int(m * a["bas"] / 100), int(m * a["son"] / 100)
+    x = x[:, min(bas, m - 1):max(son, min(bas, m - 1) + 1)]
+    if a["ters"] == "Evet":
+        x = x[:, ::-1]
+    oran = 2 ** ((perde - a["temel"] + a["perde"] + a["ince"] / 100) / 12)
+    boy = int((x.shape[1] - 1) / oran) + 1
+    if a["don"] == "Evet":
+        n = tut + max(int(sure(a["r"]) * HIZ), 220)
+        kat = int(np.ceil(n / max(boy, 1))) + 1
+        x = np.tile(x, kat) if kat < 20000 else x
+        boy = n
+    elif a["tam"] == "Hayır":  # vurmalı kayıtlar sonuna kadar çalar
+        tut = max(boy - max(int(sure(a["r"]) * HIZ), 220), 1)
+    z = zarf(tut, sure(a["a"]), sure(a["d"]), a["s"] / 100, sure(a["r"]))
+    n = min(len(z), boy)
+    if a["a"] == 0:
+        z[:24] = np.maximum(z[:24], np.linspace(0.5, 1, 24)[:len(z[:24])])
+    if n == boy:  # kayıt zarf bitmeden biterse çıtlamasın
+        z[max(0, n - 64):n] *= np.linspace(1, 0, min(64, n))
+    return ses.hizlandir(x, oran, n) * z[:n]
+
+
+URETICI = {"davul": davul, "sentez": sentez, "fm": fm, "tel": tel, "piyano": piyano, "org": org, "ornek": ornek}
+
+
+def uret(tur, ayar, perde, tut, ornekler=None):
+    return np.ascontiguousarray(URETICI[tur]({**varsayilan(tur), **ayar}, perde, max(int(tut), 64), ornekler), np.float32)
+
+
+# --- hazır sesler: ad -> (tür, ayarlar) ---
+
+def _d(tur, **a):
+    return "davul", {"tur": tur, **a}
+
+
+def _s(**a):
+    return "sentez", a
+
+
+HAZIR = {
+    "Davul": {"Kick": _d("Kick"), "Derin kick": _d("Kick", perde=-5, sonum=190, vurus=30, surus=35), "Sert kick": _d("Kick", perde=2, sonum=70, vurus=95, surus=55),
+              "Trampet": _d("Trampet"), "Kısa trampet": _d("Trampet", perde=3, sonum=55, parlak=80), "Alkış": _d("Alkış"), "Kapalı zil": _d("Kapalı zil"),
+              "Açık zil": _d("Açık zil"), "Tom": _d("Tom"), "Kenar": _d("Kenar"), "Çıngırak": _d("Çıngırak"), "Ride": _d("Zil (ride)"),
+              "Çarpma zili": _d("Çarpma zili"), "Marakas": _d("Marakas")},
+    "Yöresel": {"Darbuka düm": _d("Darbuka düm"), "Darbuka tek": _d("Darbuka tek"), "Def": _d("Def"),
+                "Bağlama": ("tel", {"sonum": 48, "parlak": 82, "yer": 9, "cift": 80, "govde": 30, "r": 30}),
+                "Kopuz": ("tel", {"sonum": 38, "parlak": 45, "yer": 18, "cift": 35, "govde": 75, "r": 28}),
+                "Ut": ("tel", {"sonum": 32, "parlak": 35, "yer": 25, "cift": 60, "govde": 90, "r": 25}),
+                "Ney": _s(o1="Sinüs", o1duz=80, o2="Üçgen", o2duz=35, o2ince=0, gur=14, a=26, d=50, s=85, r=30, kesim=62, fm=0, lh="Perde", lhz=52, lm=7)},
+    "Bas": {"Alt bas": _s(o1="Sinüs", o1okt=-2, o2="Üçgen", o2okt=-2, o2ince=0, o2duz=30, a=4, d=60, s=80, r=22, kesim=45, fm=0),
+            "Testere bas": _s(o1okt=-2, o2okt=-2, o3="Kare", o3okt=-3, o3duz=50, a=3, d=45, s=55, r=18, kesim=42, rez=25, fm=25, fd=34, fs=10),
+            "Asit bas": _s(o1okt=-1, o2duz=0, a=2, d=42, s=40, r=12, kesim=32, rez=78, fm=38, fd=32, fs=0),
+            "808 bas": _s(o1="Sinüs", o1okt=-2, o2duz=0, a=3, d=68, s=0, r=35, kesim=60, fm=0, kay=14, kays=16),
+            "Parmak bas": ("tel", {"sonum": 42, "parlak": 25, "yer": 22, "govde": 60, "r": 22})},
+    "Solo": {"Süper testere": _s(birlik=7, acik=22, gen=90, o2okt=1, o2duz=35, a=5, d=50, s=80, r=34, kesim=88, fm=0),
+             "Kare solo": _s(o1="Kare", o2="Kare", o2ince=7, a=5, d=45, s=70, r=22, kesim=72, lh="Perde", lhz=55, lm=6),
+             "Yumuşak solo": _s(o1="Üçgen", o2="Sinüs", o2okt=1, o2duz=30, a=10, d=50, s=80, r=30, kesim=70, lh="Perde", lhz=50, lm=6),
+             "Kısa vuruş": _s(birlik=5, acik=18, gen=80, a=2, d=30, s=0, r=25, kesim=60, rez=20, fm=30, fd=28, fs=0)},
+    "Akor ve zemin": {"Sıcak zemin": _s(birlik=5, acik=16, gen=100, o2okt=-1, a=48, d=60, s=85, r=62, kesim=55, fm=8, fa=45, fd=60, fs=70),
+                      "Cam zemin": _s(o1="Üçgen", o2="Sinüs", o2okt=1, o2duz=50, o3="Sinüs", o3okt=2, o3duz=20, birlik=5, acik=12, gen=100, a=44, d=60, s=80, r=64, kesim=80),
+                      "Yaylılar": _s(birlik=7, acik=14, gen=80, a=34, d=60, s=90, r=48, kesim=68, fm=6, lh="Perde", lhz=48, lm=4),
+                      "Üflemeliler": _s(birlik=3, acik=10, gen=50, a=16, d=45, s=75, r=26, kesim=48, rez=12, fm=28, fa=22, fd=45, fs=55)},
+    "Tuşlu": {"Piyano": ("piyano", {}), "Yumuşak piyano": ("piyano", {"parlak": 18, "cekic": 15, "acik": 30}), "Elektrikli piyano": ("fm", {}),
+              "Çan": ("fm", {"oran": 35, "ind": 55, "inds": 62, "oran2": 70, "ind2": 30, "ind2s": 45, "kar": 30, "d": 80, "r": 60}),
+              "FM bas": ("fm", {"oran": 10, "ind": 55, "inds": 32, "oran2": 5, "ind2": 40, "ind2s": 30, "kar": 40, "d": 55, "s": 30, "r": 18}),
+              "Org": ("org", {}), "Kilise orgu": ("org", {"c0": 8, "c1": 0, "c2": 8, "c3": 8, "c4": 3, "c5": 7, "c7": 3, "c8": 5, "tik": 0, "don": 5})},
+    "Telli": {"Gitar": ("tel", {}), "Arp": ("tel", {"sonum": 80, "parlak": 40, "yer": 35, "govde": 25, "r": 60}),
+              "Klavsen": ("tel", {"sonum": 50, "parlak": 100, "yer": 6, "cift": 40, "govde": 10, "r": 20})},
+}
+
+
+def hazir(ad):
+    return next(h[ad] for h in HAZIR.values() if ad in h)

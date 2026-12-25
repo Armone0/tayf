@@ -1,0 +1,252 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Müzik motoru: ses dosyaları, çalgılar, efektler, mikser, proje ve MIDI dosyaları. Çalıştır: python testler/test_ses.py"""
+import copy
+import json
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PyQt5.QtCore import QCoreApplication
+
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import beste
+import calgi
+import motor
+import ses
+import sesefekt
+from beste import ADIM, OLCU, PPQ
+from ses import BLOK, HIZ
+
+
+def hata(f):
+    try:
+        f()
+    except ValueError as e:
+        return str(e)
+    raise AssertionError("ValueError bekleniyordu")
+
+
+def sinus(f, n, g=0.5):
+    x = (g * np.sin(2 * np.pi * f * np.arange(n) / HIZ)).astype(np.float32)
+    return np.stack([x, x])
+
+
+def tepe_hz(x):
+    f = np.abs(np.fft.rfft(x[0] * np.hanning(x.shape[1])))
+    return np.argmax(f) * HIZ / x.shape[1]
+
+
+def dosyalar(d):
+    x = sinus(440, HIZ)
+    for ad, (uz, _) in ses.KAYIT.items():
+        yol = d / f"ses ş{uz}"
+        ses.yaz(yol, x, ad)
+        y = ses.oku(yol)
+        assert y.dtype == np.float32 and abs(y.shape[1] - HIZ) < 3000, ad
+        assert abs(tepe_hz(y) - 440) < 2 and abs(np.abs(y).max() - 0.5) < 0.02, ad
+    assert {f.name for f in d.iterdir()} == {"ses ş.wav", "ses ş.mp3", "ses ş.flac", "ses ş.ogg"}, "geçici dosya kalmaz"
+    ses.wav_yaz(d / "a.wav", x, 24)
+    assert np.abs(ses.wav_oku(d / "a.wav") - x).max() < 1e-6
+    (d / "bozuk.wav").write_bytes(b"RIFF0000WAVEfmt ")
+    hata(lambda: ses.oku(d / "bozuk.wav"))
+
+
+def calgilar():
+    for grup in calgi.HAZIR.values():
+        for ad, (tur, a) in grup.items():
+            x = calgi.uret(tur, {**calgi.varsayilan(tur), **a}, 60, HIZ // 4)
+            assert x.dtype == np.float32 and x.shape[0] == 2 and np.isfinite(x).all() and 0.02 < np.abs(x).max() < 1.6, ad
+            assert np.abs(x[:, -8:]).max() < 0.01, f"{ad} sonda tık yapmaz"
+    for ad, perde in (("Piyano", 69), ("Bağlama", 57), ("Org", 69), ("Yumuşak solo", 69)):  # doğru perde
+        tur, a = calgi.hazir(ad)
+        x = calgi.uret(tur, {**calgi.varsayilan(tur), **a}, perde, HIZ)[:, 4000:44000]
+        f = np.abs(np.fft.rfft(x[0] * np.hanning(x.shape[1])))
+        beklenen = ses.hz(perde)
+        k = np.arange(len(f)) * HIZ / x.shape[1]
+        yakin = (k > beklenen * 0.94) & (k < beklenen * 1.06)
+        assert abs(k[yakin][np.argmax(f[yakin])] - beklenen) < beklenen * 0.012, ad
+    kayit = sinus(440, HIZ)  # ses dosyası: bir oktav yukarısı iki kat tiz; "bırakınca sus" kapalıysa sonuna kadar çalar
+    a = {**calgi.varsayilan("ornek"), "ses": "a"}
+    for sus, uzun in (("Hayır", HIZ // 2), ("Evet", HIZ // 8)):
+        x = calgi.uret("ornek", {**a, "tam": sus, "r": 0}, 72, HIZ // 8, {"a": kayit})
+        assert abs(tepe_hz(x) - 880) < 8 and abs(x.shape[1] - uzun) < 600, (sus, x.shape)
+    assert calgi.uret("ornek", {**a, "ses": "yok"}, 60, HIZ, {}).shape[0] == 2, "eksik ses dosyası çalmayı bozmaz"
+
+
+def efektler():
+    r = np.random.default_rng(3)
+    x = (r.normal(0, 0.2, (2, 200 * BLOK))).astype(np.float32)
+    for ad, sinif in sesefekt.EFEKTLER.items():
+        for uc in (None, 1, 2):  # varsayılan, bütün ayarlar en altta, en üstte
+            e = sinif()
+            e.a = {k: g[-1] if uc is None or isinstance(g[0], tuple) else g[uc - 1] for k, _, *g in sinif.AYARLAR}
+            c = np.concatenate([e.isle(x[:, i:i + BLOK].copy(), x[:, i:i + BLOK] if sinif.YAN else None) for i in range(0, x.shape[1], BLOK)], 1)
+            assert c.shape == x.shape and c.dtype == np.float32 and np.isfinite(c).all() and np.abs(c).max() < 60, (ad, uc)
+    e = sesefekt.EFEKTLER["sinir"]()  # tavanı aşmaz
+    e.a = {**sesefekt.varsayilan("sinir"), "kaz": 24, "tavan": -1}
+    c = np.concatenate([e.isle(x[:, i:i + BLOK].copy(), None) for i in range(0, x.shape[1], BLOK)], 1)
+    assert np.abs(c).max() <= 10 ** (-1 / 20) + 1e-4
+    e = sesefekt.EFEKTLER["eko"]()  # çizilen eğri gerçekten olan
+    e.a = {**sesefekt.varsayilan("eko"), "b2": 12, "b2f": 1000}
+    s = sinus(1000, 200 * BLOK, 0.1)
+    c = np.concatenate([e.isle(s[:, i:i + BLOK].copy(), None) for i in range(0, s.shape[1], BLOK)], 1)
+    assert abs(20 * np.log10(np.abs(c[:, -20000:]).max() / 0.1) - 12) < 0.3
+
+
+def bir_vurus(iz_sayisi=2):
+    """Boş proje; 1. kanal her vuruşta."""
+    v = beste.bos()
+    v["desenler"][0]["nota"] = {"1": [[i * PPQ, 0, 60, 100, 0] for i in range(4)]}
+    v["mikser"][0]["efekt"] = []
+    return v
+
+
+def dok(v, **k):
+    return motor.dok(v, {}, False, 1, **k)
+
+
+def mikser():
+    v = bir_vurus()
+    x = dok(v)
+    bas = [int(np.argmax(np.abs(x[0, i * HIZ // 2:]) > 1e-4)) for i in range(4)]  # 120 vuruş/dk: yarım saniyede bir
+    assert max(bas) - min(bas) <= 2, bas
+    assert np.array_equal(x, dok(v)), "aynı proje hep aynı sesi verir"
+    v2 = copy.deepcopy(v)
+    v2["tempo"], v2["desenler"][0]["nota"] = 240, {"1": [[PPQ, 0, 60, 100, 0]]}
+    assert abs(int(np.argmax(np.abs(dok(v2)[0]) > 1e-4)) - HIZ // 4 - bas[0]) <= 2
+    # susturma ve tek çalma, kanalda ve mikserde
+    v["desenler"][0]["nota"]["2"] = [[PPQ // 2, 0, 60, 100, 0]]
+    iki = dok(v)
+    v["kanallar"][1]["sessiz"] = True
+    assert np.allclose(dok(v)[:, :HIZ * 2], x[:, :HIZ * 2], atol=1e-6)
+    v["kanallar"][1]["sessiz"], v["mikser"][1]["solo"] = False, True
+    assert np.allclose(dok(v)[:, :HIZ * 2], x[:, :HIZ * 2], atol=1e-6) and not np.allclose(iki[:, :HIZ], x[:, :HIZ], atol=1e-3)
+    v["mikser"][1]["solo"] = False
+    assert np.allclose(dok(v, izler=1)[:, :HIZ * 2], x[:, :HIZ * 2], atol=1e-6)
+    # yön: tam solda sağ kanal susar
+    v = bir_vurus()
+    v["kanallar"][0]["pan"] = -100
+    y = dok(v)
+    assert np.abs(y[1]).max() < 1e-4 < np.abs(y[0]).max()
+    # gönderme: 5. izin çıkışı kapalı değil, 1. izden yarım düzeyde ses alır
+    v = bir_vurus()
+    v["mikser"][1]["gonder"] = [[5, 100]]
+    assert np.allclose(np.abs(dok(v)).max(), 2 * np.abs(x).max(), rtol=0.02)
+    # yan zincir: bas, kick vurunca kısılır
+    v = bir_vurus()
+    v["desenler"][0]["nota"]["5"] = [[0, OLCU, 48, 100, 0]]
+    duz = dok(v, izler=5)
+    v["mikser"][5]["efekt"].append(beste.efekt(v, "komp", yan=1, esik=-40, oran=20, a=0, r=60))
+    kisik = dok(v)
+    v["mikser"][5]["efekt"][0]["acik"] = False
+    acik = dok(v)
+    an = slice(HIZ // 2 + 1500, HIZ // 2 + 4000)
+    assert np.abs(duz).max() > 0.01 and np.square(kisik[:, an]).mean() < 0.9 * np.square(acik[:, an]).mean()
+    # halka kurulamaz
+    v["mikser"][1]["cikis"], v["mikser"][2]["cikis"] = 2, 1
+    assert "halka" in hata(lambda: beste.sira(v))
+    # şarkı düzeni: ofset, tekrar, susturulan iz
+    v = bir_vurus()
+    v["parcalar"] = [{"id": 90, "iz": 0, "bas": OLCU, "uzun": OLCU * 2, "ofset": PPQ, "desen": 1}]
+    assert sorted(o[0] for o in beste.sarki_olaylari(v)) == [OLCU + i * PPQ for i in range(8)]
+    assert beste.sarki_sonu(v) == 3 * OLCU
+    v["izler"][0]["sessiz"] = True
+    assert not beste.sarki_olaylari(v)
+    v["parcalar"] = []
+    assert "boş" in hata(lambda: motor.dok(v, {}))
+    # salınım yalnız çift adımları geciktirir
+    v = bir_vurus()
+    v["salinim"], v["desenler"][0]["nota"] = 50, {"1": [[0, 0, 60, 100, 0], [ADIM, 0, 60, 100, 0]]}
+    assert [o[0] for o in beste.desen_olaylari(v, v["desenler"][0])] == [0, ADIM + ADIM / 3]
+
+
+def projeler(d):
+    v = beste.ornek()
+    k = beste.kanal_ekle(v, "ornek", {"ses": "kayıt ş"}, "Kayıt")
+    o = {"kayıt ş": sinus(300, 5000), "kullanılmayan": sinus(100, 5000)}
+    beste.kaydet(v, o, d / "a.tmz")
+    v2, o2 = beste.ac(d / "a.tmz")
+    assert v2 == json.loads(json.dumps(v)) and list(o2) == ["kayıt ş"] and np.array_equal(o2["kayıt ş"], o["kayıt ş"])
+    assert k["ayar"]["temel"] == 60
+    (d / "b.tmz").write_bytes(b"bozuk")
+    assert "bozuk" in hata(lambda: beste.ac(d / "b.tmz"))
+
+    def bozuk(**degisen):
+        with zipfile.ZipFile(d / "c.tmz", "w") as z:
+            z.writestr("beste.json", json.dumps({**v, **degisen}))
+        return hata(lambda: beste.ac(d / "c.tmz"))
+    assert "yeni" in bozuk(surum=99)
+    for degisen in ({"tempo": "hızlı"}, {"mikser": []}, {"parcalar": [{"bas": -5}]}, {"kanallar": [{**v["kanallar"][0], "tur": "yok"}]}, {"desenler": [{"id": 1, "uzun": 0}]}):
+        bozuk(**degisen)
+    eski = copy.deepcopy(v)  # eksik ya da sınır dışı çalgı ayarı düzeltilir
+    eski["kanallar"][0]["ayar"] = {"perde": 9999, "bilinmeyen": 1}
+    beste.kaydet(eski, {}, d / "e.tmz")
+    assert beste.ac(d / "e.tmz")[0]["kanallar"][0]["ayar"] == {**calgi.varsayilan("davul"), "perde": 24}
+
+
+def midi(d):
+    v = beste.ornek()
+    beste.midi_yaz(d / "a.mid", v)
+    tempo, izler = beste.midi_oku(d / "a.mid")
+    assert abs(tempo - 104) < 0.01 and sum(len(n) for _, _, n in izler) == len(beste.sarki_olaylari(v))
+    ezgi = next(n for ad, _, n in izler if ad == "Bağlama")
+    assert [n[2] for n in ezgi[:4]] == [69, 71, 72, 71] and any(davul for _, davul, _ in izler)
+    v2 = beste.bos()
+    n = len(v2["kanallar"])
+    s = beste.midi_ekle(v2, d / "a.mid")
+    assert len(v2["kanallar"]) > n + 3 and s["uzun"] % OLCU == 0 and beste.denetle(json.loads(json.dumps(v2)))
+    (d / "b.mid").write_bytes((d / "a.mid").read_bytes()[:200])
+    try:
+        beste.midi_oku(d / "b.mid")
+    except ValueError:
+        pass
+    (d / "c.mid").write_bytes(b"degil")
+    assert "MIDI değil" in hata(lambda: beste.midi_oku(d / "c.mid"))
+
+
+def calma():
+    """İş parçacıkları: aygıt olsa da olmasa da gerçek zamanda ilerler, döngüde başa döner."""
+    v = bir_vurus()
+    v["tempo"] = 240  # desen bir saniye
+    m = motor.Motor()
+    m.yukle(v, False, 1, {})
+    h, c = motor.Hazirlayici(m), motor.Calar(m)
+    h.uyan.set()
+    c.start()
+    time.sleep(0.5)
+    assert m.depo.boy, "notalar çalmadan hazırlanır"
+    m.cal(0)
+    gorulen, son = [], time.time() + 2.5
+    while time.time() < son:
+        QCoreApplication.processEvents()
+        gorulen.append(m.tik)
+        time.sleep(0.02)
+    assert any(b < a for a, b in zip(gorulen, gorulen[1:])) and 0 <= min(gorulen) and max(gorulen) <= OLCU and np.abs(m.tepe).max() > 0.05
+    m.dur()
+    time.sleep(0.2)
+    a = m.tik
+    m.bas(1, 64)
+    time.sleep(0.2)
+    assert m.tik == a and not m.caliyor
+    # geri alınıp aynı no'yla başka efekt gelirse eskisi çalışmaz
+    v["mikser"][1]["efekt"] = [beste.efekt(v, "eko")]
+    m.yukle(v, False, 1, {})
+    v["mikser"][1]["efekt"][0].update(tur="bit", ayar=sesefekt.varsayilan("bit"))
+    m.yukle(v, False, 1, {})
+    time.sleep(0.2)
+    assert c.isRunning() and type(m.efekt[v["mikser"][1]["efekt"][0]["id"]]) is sesefekt.EFEKTLER["bit"]
+    c.kapat()
+    h.kapat()
+    assert c.isFinished() and not h.is_alive()
+
+
+if __name__ == "__main__":
+    uyg = QCoreApplication([])
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, calma):
+        t = time.time()
+        with tempfile.TemporaryDirectory() as d:
+            f(Path(d)) if f.__code__.co_argcount else f()
+        print(f"tamam {f.__name__} {time.time() - t:.1f} sn")
