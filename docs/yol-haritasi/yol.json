@@ -70,16 +70,20 @@
   {"id": "projeac", "ad": "Proje dosyasıyla doğrudan açılış", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 40},
   {"id": "kur25", "ad": "2.5'i yayınlama ve masaüstüne kurma", "m": "ortak", "d": "bitti", "pr": 41}
 ]},
-{"id":"s2-5-3","no":"2.5.3","ad":"Menü düzeltmeleri","tarih":"25 Aralık 2026","ozet":"2.5 denendikten sonra çıkan görünüm düzeltmeleri. GitHub'da yayında olan son sürüm.","isler":[
+{"id":"s2-5-3","no":"2.5.3","ad":"Menü düzeltmeleri","tarih":"25 Aralık 2026","ozet":"2.5 denendikten sonra çıkan görünüm düzeltmeleri. GitHub'da yayınlandı.","isler":[
   {"id": "menuduz", "ad": "Koyu başlık çubuğu, titremesiz geçiş, ferah Gönder", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "gonder"], "pr": 43},
   {"id": "menuvurgu", "ad": "Menüde yumuşak vurgu, Tasarım taslak kartı", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "pr": 45},
   {"id": "menukol", "ad": "Menünün uzun renkli kolları", "m": "ortak", "d": "bitti", "ilgili": ["anadal"], "pr": 48},
   {"id": "testhiz", "ad": "Daha hızlı testler", "m": "ortak", "d": "bitti", "not": "Yalnız değişen yerle ilgili testler, yan yana çalışır.", "pr": 42},
   {"id": "yayin253", "ad": "2.5.3'ü yayınlama", "m": "ortak", "d": "bitti", "pr": 49}
 ]},
-{"id":"menu","no":"Şimdi","ad":"İki yeni modül","tarih":"","ozet":"Müzik stüdyosu ve PDF modülünün ilk aşamaları bitti. 2.6 sürümünde ikisi de var; GitHub'da henüz yayınlanmadı.","isler":[
+{"id":"s2-6","no":"2.6","ad":"İki yeni modül","tarih":"25 Aralık 2026","ozet":"Müzik stüdyosu ve PDF modülünün ilk aşamaları geldi. GitHub'da yayında olan son sürüm.","isler":[
   {"id": "sesmodul", "ad": "Yeni modül: müzik stüdyosu", "m": "sesvideo", "d": "bitti", "ilgili": ["anadal"], "not": "Geçici adı Korkut. İlk aşamada adım dizici, piyano rulosu, şarkı düzeni, mikser, çalgılar ve efektler var. Dalın video kısmı kararlaşmadı.", "pr": 51},
-  {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53}
+  {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53},
+  {"id": "yayin26", "ad": "2.6'yı yayınlama", "m": "ortak", "d": "bitti", "pr": 55}
+]},
+{"id":"menu","no":"Şimdi","ad":"Piksel çizim modülü","tarih":"","ozet":"Tulpar'ın altında yeni bir modül açıldı. Sırada Tasarım modülü var.","isler":[
+  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -125,7 +129,6 @@
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
-  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56},
   {"id": "pikselkalan", "ad": "Piksel çizimde animasyon ve oyun çıktısı", "m": "piksel", "d": "plan", "bekler": ["pikselmodul"], "not": "Kare kare animasyon ve GIF, sprite tablosu, karo modu, fotoğrafı piksel çizime çevirme."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
 ]},
