@@ -408,6 +408,39 @@ def piksel_egitimi(p):
     ])
 
 
+def tasarim_egitimi(p):
+    """Açık tasarımın üstünde yapılır; her adım geri alınabilir."""
+    if not p.s.w:
+        p.bos_belge()
+    ilk = {}
+
+    def basla(bolum):
+        def f():
+            p.panel_goster("sol", True)
+            p.bolum_ac(bolum)
+            ilk.update(adim=p.sira, sayfa=len(p.sayfalar))
+        return f
+
+    def yapildi():
+        return p.sira > ilk["adim"]
+    Egitim(p, [
+        ("Umay: hazır tasarımlar", "Gönderi, hikâye, afiş ve sunum için. Boş sayfadan değil, hazır bir tasarımdan başlarsın.", lambda: [], None, None),
+        ("Şablon seç", "Soldan beğendiğin tasarıma tıkla. Sayfanın yerine geçer, boyutuna kendisi uyar.",
+         lambda: [p.yigin], basla("sablon"), yapildi),
+        ("Yazıyı değiştir", "Tasarımdaki bir yazıya <b>çift tıkla</b> ve sağdaki kutuya yaz. Yazı tipi, boyu ve rengi hemen altında.",
+         lambda: [p.s, p.panel], basla("yazi"), yapildi),
+        ("Öğe ekle", "Bir şekle, ikona ya da çerçeveye tıkla ya da tasarıma sürükle. Fotoğrafı çerçevenin üstüne bırakırsan içine oturur.",
+         lambda: [p.yigin, p.s], basla("oge"), yapildi),
+        ("Renkleri değiştir", "Bir palete tıkla, bütün tasarım o renklere geçsin. Tek bir rengi de her yerde birden değiştirebilirsin.",
+         lambda: [p.yigin], basla("renk"), yapildi),
+        ("Sayfa ekle", "Alttaki <b>+</b> yeni sayfa açar; kaydırmalı gönderi ve sunum böyle hazırlanır.",
+         lambda: [p.sayfa_kap], basla("sablon"), lambda: len(p.sayfalar) > ilk["sayfa"]),
+        ("Boyutu değiştir", "Üstteki <b>Boyut</b>, gönderini hikâyeye ya da afişe uyarlar.", lambda: [p.ust_ana], None, None),
+        ("Paylaş", "<b>Dışa aktar</b> PNG, JPEG ya da PDF yapar. <b>Gönder</b> tasarımı öbür modüllere taşır. Hepsi bu!",
+         lambda: [p.ust_ana], None, None),
+    ])
+
+
 def _menu_yeri(p, ad):
     c = p.menuBar()
     e = next((e for e in c.actions() if e.text().replace("&", "") == ad), None)
@@ -507,7 +540,7 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
-        ("Yeni modüller", "<b>Ana menü</b>'de piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
+        ("Yeni modüller", "<b>Ana menü</b>'de hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
          lambda: [p.menu_d], None, None),
         ("Sırada Ülgen", "Bitir'e basınca bu fotoğraf Ülgen'e geçer, tur orada sürer.",
          lambda: [], None, None),

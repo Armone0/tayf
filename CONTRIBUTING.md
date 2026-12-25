@@ -26,7 +26,7 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tasarim.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
@@ -52,6 +52,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
+| `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor |
 | `pikselciz.py`, `piksel.py` | Mergen: piksel çizim penceresi; araçların hesabı, paletler ve dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
@@ -83,7 +84,7 @@ python exe_yap.py
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
 - `islem.py`, `coklu.py`, `dosya.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
-- `ses.py`, `calgi.py`, `sesefekt.py`, `beste.py` ve `piksel.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
+- `ses.py`, `calgi.py`, `sesefekt.py`, `beste.py`, `piksel.py`, `tasarim.py` ve `tasarimsablon.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.
 - Uzun işler `Isci` ile arka planda yürür, arayüz donmaz.

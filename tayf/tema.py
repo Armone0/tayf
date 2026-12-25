@@ -107,6 +107,16 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "kova": "M8.500 3.500L15.500 10.500 9.500 16.500 3 10z M8.500 3.500L6.500 1.700 M3.500 10.300h11.800 M17 13c1 1.500 1.300 2.200 1.300 2.800a1.300 1.300 0 0 1-2.600 0c0-.6.3-1.300 1.300-2.800z",
     "pikseller": "M3 3h4.700v4.700H3z M7.700 7.700h4.700v4.700H7.700z M12.300 3H17v4.700h-4.700z M3 12.300h4.700V17H3z M12.300 12.300H17V17h-4.700z",
     "tik": "M4 10.5l4 4 8-9",
+    "tasarim": "M4 3h12v14H4z M7 6.500h6v4H7z M7 13.500h6",
+    "sablon": "M3 3h14v14H3z M3 8h14 M9 8v9",
+    "ogeler": "M3 11.500h5.500V17H3z M14.200 11a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M10 2.500l3.800 6h-7.600z",
+    "zemin": "M3 3h14v14H3z M3 10l7-7 M3 17L17 3 M10 17l7-7",
+    "palet": "M10 2.500a7.500 7.500 0 1 0 0 15c1.500 0 2-1 1.600-2.200-.5-1.500.4-2.800 2-2.800h1.900c1.400 0 2-.9 2-2.500 0-4.200-3.400-7.500-7.500-7.500z M6 9.500h.01 M8.500 6h.01 M12.500 6h.01",
+    "sola_ok": "M16 10H4 M9 5l-5 5 5 5",
+    "saga_ok": "M4 10h12 M11 5l5 5-5 5",
+    "metin_sol": "M3 5h14 M3 10h8 M3 15h11",
+    "metin_orta": "M3 5h14 M6 10h8 M4.500 15h11",
+    "metin_sag": "M3 5h14 M9 10h8 M6 15h11",
     "nota": "M7.500 15V4.500l9-2V13 M7.500 7.500l9-2 M5.250 12.750a2.250 2.250 0 1 0 0 4.500a2.250 2.250 0 1 0 0-4.500z M14.250 10.750a2.250 2.250 0 1 0 0 4.500a2.250 2.250 0 1 0 0-4.500z",
     "cal": "M5.500 3.500l11 6.500-11 6.500z",
     "duraklat": "M7 4v12 M13 4v12",
@@ -209,6 +219,8 @@ QToolButton:hover {{ background: {UZERI}; }}
 QToolButton:checked {{ background: {SECILI}; border-color: {KENAR}; }}
 QToolButton:focus {{ border-color: {VURGU}; }} QToolButton:disabled {{ color: {KAPALI}; }}
 QToolBar#ray QToolButton {{ padding: 7px; }}
+QToolBar#ray QToolButton#bolum {{ padding: 7px 2px 5px 2px; min-width: 56px; font-size: 11px; color: {YAZI2}; }}
+QToolBar#ray QToolButton#bolum:checked {{ color: {VURGU}; }}
 QToolBar#ray QToolButton:checked {{ border: 1px solid transparent; border-left: 2px solid {VURGU}; }}
 QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4px; padding: 5px 10px; }}
 QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik.png"); width: 12px; height: 12px;

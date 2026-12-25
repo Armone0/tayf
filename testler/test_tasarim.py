@@ -1,0 +1,294 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Tasarım bölümünün kontrolleri. Çalıştır: python testler/test_tasarim.py [ekran görüntüsü klasörü]"""
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from PyQt5.QtCore import QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import egitim
+import tasarim as T
+import tasarimciz as Z
+import uygulama
+from sayfa import Metin, belge_oku
+from tasarimsablon import SABLONLAR
+from test_uygulama import bekle, suruk
+
+SABLON = {ad: uret for ad, _, uret in SABLONLAR}
+COK = "İpuçları, 3 sayfa"
+
+
+def pencere(bilgi=None):
+    p = Z.Tasarim()
+    p.setAttribute(Qt.WA_DontShowOnScreen)
+    p.show()
+    p.setWindowState(Qt.WindowNoState)
+    p.resize(1440, 860)
+    p.bos_belge(bilgi)
+    return p
+
+
+def kapat(p):
+    p.kayitli = p.sira
+    p.close()
+
+
+def cek(w, bas, son):
+    """Basılı tutup sürükler ve bırakır."""
+    QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, bas)
+    suruk(w, (bas + son) / 2)
+    suruk(w, son)
+    QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, son)
+
+
+def ekran(p, q):
+    return p.s.gorunus().map(q).toPoint()
+
+
+def yakin(a, b, pay=2.0):
+    return abs(a.x() - b.x()) <= pay and abs(a.y() - b.y()) <= pay
+
+
+def kutucuk(p, ad):
+    return next(k for k in p.yigin.currentWidget().findChildren(Z.Kutucuk) if k.ad == ad)
+
+
+def test_malzeme():
+    """Her şablon, öğe ve hazır yazı kurulur; yazılar kutusuna sığar; boyut ve palet değişince de taşmaz."""
+    assert {t for _, t, _ in SABLONLAR} <= {b[1] for b in T.BOYUTLAR}
+    for ad, _, uret in SABLONLAR:
+        b = uret()
+        w, h = b["bilgi"]["w"], b["bilgi"]["h"]
+        assert (w, h) in {x[2:4] for x in T.BOYUTLAR}, ad
+        for s in b["sayfalar"]:
+            for w2, h2 in ((w, h), (1080, 1920), (1920, 1080), (300, 300)):
+                yeni = T.uyarla(s, w, h, w2, h2)
+                assert len(yeni) == len(s) and not any(k.yazi and k.tasti() for k in yeni), (ad, w2, h2)
+                im = Z.ciz(yeni, w2, h2, 60, 60, 1).toImage()
+                assert im.pixelColor(1, 1).alpha() == im.pixelColor(im.width() - 2, im.height() - 2).alpha() == 255, f"{ad}: zemin {w2}x{h2} sayfayı kaplamalı"
+        once = T.renkler(b["sayfalar"])
+        yeni = T.renk_degistir(b["sayfalar"], T.palet_esle(once, T.PALETLER["Orman"]))
+        assert set(T.renkler(yeni)) != set(once) == set(T.renkler(b["sayfalar"])), f"{ad}: palet kopyaya uygulanır"
+    for tur, ogeler in T.OGELER.items():
+        for ad in ogeler:
+            for k in T.oge(tur, ad, 500, 500, 200, "#123456"):
+                assert QRectF(QPointF(0, 0), QSizeF(*k.boyut())).contains(k.matris().inverted()[0].map(QPointF(500, 500))) and k.boyut()[0] >= 10, ad
+
+
+def test_sablon():
+    """Boş tasarımda kendi boyuyla açılır; doluysa açık sayfanın yerine geçer ve tek adımda geri alınır."""
+    p = pencere()
+    p.bolum_ac("sablon")
+    QTest.mouseClick(kutucuk(p, "İndirim"), Qt.LeftButton)
+    b = SABLON["İndirim"]()
+    assert (p.s.w, p.s.h) == (b["bilgi"]["w"], b["bilgi"]["h"]) and len(p.s.katmanlar) == len(b["sayfalar"][0]) and p.s.aktif == -1
+    p.sayfa_ekle()
+    once, cok = [len(s) for s in p.sayfalar], SABLON[COK]()
+    p.sablon_koy(cok, COK)
+    assert len(p.sayfalar) == 1 + len(cok["sayfalar"]) and p.yer == 1 and (p.s.w, p.s.h) == (b["bilgi"]["w"], b["bilgi"]["h"])
+    p.git(-1)
+    assert [len(s) for s in p.sayfalar] == once
+    for tur, n in (("Sunum", sum(t == "Sunum" for _, t, _ in SABLONLAR)), ("Hepsi", len(SABLONLAR))):
+        p.tur.setCurrentText(tur)
+        assert sum(not k.isHidden() for k in p.sablon_izgara.kutucuklar) == n
+    kapat(p)
+
+
+def test_yazi():
+    """Yazının hızlı ayarları: kutu metne uyar, kelime bölünmez, imleç kaçmaz, geri alınır."""
+    p = pencere()
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+    assert isinstance(k, Metin) and k.yazi["metin"] == "Başlık" and not p.yazi_panel.isHidden() and p.kutu_panel.isHidden()
+    assert p.liste.currentItem().text() == "Başlık"
+    p.y_metin.selectAll()
+    QTest.keyClicks(p.y_metin, "Yeni sezon")
+    assert k.yazi["metin"] == "Yeni sezon" and k.ad == p.liste.currentItem().text() == "Yeni sezon" and p.y_metin.textCursor().position() == 10
+    p.y_hiza["sag"].click()
+    sag = k.matris().map(QPointF(k.boyut()[0], 0))
+    p.y_boy.setValue(700)
+    assert not k.tasti() and len(k.duzen()[0]) == 2, "büyüyen kelime ortasından bölünmemeli"
+    assert yakin(k.matris().map(QPointF(k.boyut()[0], 0)), sag), "sağa yaslı yazının sağ kenarı yerinde kalır"
+    p.y_kalin.click()
+    p._bekleyeni_yaz()
+    p.git(-1)
+    assert p.s.katman().yazi["metin"] == "Başlık"
+    # büyütülmüş katmanda görünen boy yazılır
+    k = p.s.katman()
+    k.olcek = 2.0
+    p._katman_goster()
+    assert p.y_boy.value() == round(k.yazi["boy"] * 2)
+    p.s.aktif = -1
+    p._yenile()
+    assert p.yazi_panel.isHidden()
+    p._yazi_tikla(QPointF(k.x, k.y))
+    assert p.s.katman() is k and p.y_metin.textCursor().hasSelection(), "çift tık yazıyı sağdaki kutuda açar"
+    kapat(p)
+
+
+def test_fare():
+    """Köşe yazıyı büyütür, yan tutamaç genişliğini değiştirir (öbür kenar yerinde kalır), boş yer seçimi bırakır."""
+    p = pencere()
+    for aci in (0, 30):
+        p.hazir_yazi("Metin ekle")
+        k = p.s.katman()
+        k.aci = aci
+        p.s.update()
+        QApplication.processEvents()
+        w, h = k.boyut()
+        for yon in (1, -1):
+            w, h = k.boyut()
+            karsi, en, boy = k.matris().map(QPointF(0 if yon > 0 else w, 0)), k.yazi["en"], k.yazi["boy"]
+            tut = p.s._tutamaclar()[1]["en"][yon > 0].toPoint()
+            hedef = ekran(p, k.matris().map(QPointF(w / 2 + yon * w * 0.2, h / 2)))
+            cek(p.s, tut, hedef)
+            w2 = k.boyut()[0]
+            assert k.yazi["en"] < en and k.yazi["boy"] == boy and k.olcek == 1 and not k.tasti(), (aci, yon)
+            assert yakin(k.matris().map(QPointF(0 if yon > 0 else w2, 0)), karsi), (aci, yon)
+        en = k.yazi["en"]
+        kose = p.s._tutamaclar()[0]
+        cek(p.s, kose[2].toPoint(), (kose[2] + (kose[2] - kose[0]) * 0.2).toPoint())
+        assert k.olcek > 1.05 and k.yazi["en"] == en, "köşe yazının kendisini büyütür"
+        QTest.mouseClick(p.s, Qt.LeftButton, Qt.NoModifier, ekran(p, QPointF(20, 20)))
+        assert p.s.aktif == -1 and p.yazi_panel.isHidden() and not p.liste.selectedItems()
+        p.git(-1)
+    kapat(p)
+
+
+def test_renk_zemin():
+    """Zemin hep altta, kilitli ve tektir; renk ve palet bütün sayfalarda değişir."""
+    p = pencere()
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+    p.zemin_koy("#ff0000")
+    p.desen_koy("Kareler")
+    p.zemin_koy("#0000ff", "#00ff00")
+    assert [x.ad for x in p.s.katmanlar] == [T.ZEMIN, T.DESEN, "Başlık"] and p.s.katman() is k and p.s.katmanlar[0].kilit
+    p.sayfa_ekle()
+    p.sayfaya_git(0)
+    p.zemini_yay()
+    assert [x.ad for x in p.sayfalar[1]] == [T.ZEMIN, T.DESEN]
+    p.desen_koy(None)
+    assert [x.ad for x in p.s.katmanlar] == [T.ZEMIN, "Başlık"] and len(p.sayfalar[1]) == 2
+    p.renk_degis("#0000ff", "#112233")
+    assert all("#112233" in T.renkler([s]) and "#0000ff" not in T.renkler([s]) for s in p.sayfalar)
+    p.bolum_ac("renk")
+    assert [x.ad for x in p.renk_izgara.kutucuklar] == T.renkler(p.sayfalar)
+    once = T.renkler(p.sayfalar)
+    QTest.mouseClick(kutucuk(p, "Deniz"), Qt.LeftButton)
+    assert T.renkler(p.sayfalar) != once
+    p.git(-1)
+    assert T.renkler(p.sayfalar) == once
+    p.bos_belge()
+    p.palet_uygula("Deniz")
+    p.zemini_yay()
+    kapat(p)
+
+
+def test_foto():
+    """Fotoğraf çerçevenin üstüne bırakılınca içine oturur, boş yere bırakılınca katman olur; dosyaya yazılmaz."""
+    with tempfile.TemporaryDirectory() as t:
+        yol = Path(t) / "manzara.png"
+        Image.fromarray(np.full((300, 400, 3), (10, 200, 30), np.uint8)).save(yol)
+        once, p = yol.read_bytes(), pencere()
+        p.bolum_ac("foto")
+        p.oge_koy("Fotoğraf çerçeveleri", next(iter(T.OGELER["Fotoğraf çerçeveleri"])), QPointF(300, 300))
+        n = len(p.s.katmanlar)
+        p.foto_ekle(yol, QPointF(300, 300))
+        assert len(p.s.katmanlar) == n and Z.ciz(p.s.katmanlar, p.s.w, p.s.h, p.s.w, p.s.h, 1).toImage().pixelColor(300, 300).getRgb()[:3] == (10, 200, 30)
+        p.foto_ekle(yol, QPointF(800, 1100))
+        assert len(p.s.katmanlar) == n + 1 and (p.s.katman().x, p.s.katman().y) == (800, 1100)
+        assert [k.ad for k in p.foto_izgara.kutucuklar] == ["manzara.png"] and yol.read_bytes() == once
+        p.grab()
+        kapat(p)
+
+
+def test_dosya(cevap):
+    """Kaydet, aç, boyut değiştir, kendi şablonu, PNG."""
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        Z.Tasarim.VERI = t / "veri"
+        Z.Tasarim.VERI.mkdir()
+        p = pencere()
+        try:
+            p.sablon_koy(SABLON["Alıntı"](), "Alıntı")
+            yol = t / "is.tds"
+            p.proje = str(yol)
+            p.proje_kaydet()
+            n, w, h = len(p.s.katmanlar), p.s.w, p.s.h
+            assert len(belge_oku(yol)["sayfalar"][0]) == n
+            p.belge_ayarla({**p.bilgi, "w": 1080, "h": 1920})
+            assert (p.s.w, p.s.h) == (1080, 1920) and len(p.s.katmanlar) == n
+            p.git(-1)
+            assert (p.s.w, p.s.h) == (w, h)
+            Z.Tasarim._kapak_resmi(p).save(str(p._sablon_klasoru() / "Benim.png"))
+            (p._sablon_klasoru() / "Benim.tds").write_bytes(yol.read_bytes())
+            p._sablonlarim()
+            assert [k.ad for k in p.kendi_izgara.kutucuklar] == ["Benim"]
+            p.bos_belge()
+            p.kendi_izgara.kutucuklar[0].click()
+            assert len(p.s.katmanlar) == n and not p.proje, "şablonun üstüne kaydedilmez"
+            p.sablon_sil(p._sablon_klasoru() / "Benim.tds")
+            assert not list(p._sablon_klasoru().iterdir()) and p.kendi_izgara.isHidden()
+            cevap["hedef"] = str(t / "cikti"), "PNG, her sayfa ayrı dosya (*.png)"
+            p.disa_aktar()
+            bekle(lambda: list(t.glob("cikti*.png")))
+            assert Image.open(next(t.glob("cikti*.png"))).size == (w, h)
+        finally:
+            kapat(p)
+            Z.Tasarim.VERI = None
+
+
+def test_uygulama(klasor):
+    """Ana menüden açılır, Gönder iki yöne çalışır, eğitim baştan sona yapılır."""
+    p = uygulama.Pencere()
+    p.setAttribute(Qt.WA_DontShowOnScreen)
+    try:
+        p.menu_goster()
+        p.bolume_git(7)
+        u = p.tasarim
+        assert p.ekrandaki() is u and u.s.w == 1080
+        u.resize(1440, 860)
+        u.sablon_koy(SABLON["İndirim"](), "İndirim")
+        n = len(u.s.katmanlar)
+        u._resim_gonder("tuval")
+        assert p.ekrandaki() is p.studyo and (p.studyo.s.w, p.studyo.s.h) == (u.s.w, u.s.h)
+        p.studyo._resim_gonder("tasarim")
+        assert p.ekrandaki() is u and len(u.s.katmanlar) == n + 1 and u.s.katman().im
+        u.panel_goster("sol", False)
+        assert not u.yigin.isVisible()
+        egitim.tasarim_egitimi(u)
+        u.sablon_koy(SABLON["Alıntı"](), "Alıntı")
+        if klasor:
+            for ad in ("İndirim", "Yeni ürün"):
+                u.bos_belge()
+                u.sablon_koy(SABLON[ad](), ad)
+                for b, _, _ in u.BOLUMLER:
+                    u.bolum_ac(b)
+                    QApplication.processEvents()
+                    u.grab().save(str(Path(klasor) / f"tasarim_{b}.png"))
+    finally:
+        for x in p._moduller()[1:]:
+            if x:
+                x.kayitli = getattr(x, "sira", 0)
+        p.close()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
+        uygulama.VERI = Path(gecici) / "veri"  # kullanıcının gerçek ayarlarına dokunma
+        a, cevap = uygulama.uygulama(), {}
+        QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
+        QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
+        for f in (test_malzeme, test_sablon, test_yazi, test_fare, test_renk_zemin, test_foto):
+            f()
+            print("tamam", f.__name__)
+        test_dosya(cevap)
+        test_uygulama(sys.argv[1] if len(sys.argv) > 1 else None)
+        print("Tasarım testleri geçti")
