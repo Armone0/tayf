@@ -1,5 +1,5 @@
 {"guncelleme":"2026-12-25","simdi":"menu","kollar":[
-  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "mockup": "Mockup"}},
+  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Tasarım", "mockup": "Mockup"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "PDF"}},
@@ -88,6 +88,7 @@
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "plan", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara."}
 ]},
 {"id":"faz3","no":"Faz 3","ad":"Canva eksikleri","tarih":"","ozet":"Marka, şablon ve yazı stilleri.","isler":[
+  {"id": "tasarimmodul", "ad": "Yeni modül: Tasarım (taslak)", "m": "tasarim", "d": "plan", "ilgili": ["sablon", "anadal"], "not": "Hazır şablonlarla kolay tasarım. Ana menüde Ayzıt'ın altında taslak olarak duracak. Adı ve bu fazdaki hangi işlerin ona geçeceği kararlaşmadı."},
   {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "ulukayin", "d": "plan"},
   {"id": "3.2", "ad": "Boyuta uyarlama", "m": "ulukayin", "d": "plan", "not": "Gönderiyi hikâyeye ya da kapağa çevirme."},
   {"id": "3.3", "ad": "Yeni şablonlar", "m": "ulukayin", "d": "plan", "ilgili": ["sablon"], "not": "YouTube, LinkedIn, X, davetiye, kitap ve albüm kapağı, sunum, takvim, duvar kâğıdı."},
