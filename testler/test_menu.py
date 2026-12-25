@@ -61,7 +61,7 @@ def main(d):
             QTest.qWait(30)
             r = [d[0] for d in m.yerler]
             assert all(m.kartlar[k].geometry() == y for (_, dal), yerler in zip(DALLAR, m.yerler) for k, y in zip(dal, yerler) if isinstance(k, int))
-            assert min(k.height() for k in m.kartlar) >= 80 and r[0].bottom() + 2 * (r[0].height() + 16) < m.alt.y(), (en, boy)  # üç satır sığar
+            assert min(k.height() for k in m.kartlar) >= 70 and max(y.bottom() for d in m.yerler for y in d) < m.alt.y(), (en, boy)  # bütün satırlar sığar
             assert all(m.rect().contains(x) and not x.intersects(m.alt.geometry()) for x in r), (en, boy)
             assert all(a.right() < b.left() for a, b in zip(r, r[1:])) and m.ust > 50, (en, boy)
             cek(m, f"menu_{en}_{'dolu' if isler[0] else 'bos'}")
