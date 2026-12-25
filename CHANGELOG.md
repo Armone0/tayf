@@ -2,6 +2,52 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.8.1] - 2026-12-25
+
+Mergen'de animasyon ve yeni ekran düzeni.
+
+### Eklendi
+
+- **Mergen, animasyon:** tuvalin altında kare şeridi. Kare ekle, çoğalt, sürükleyerek sırala; Enter ile oynat; hızı ya da tek karenin süresini ayarla. Soğan zarı önceki ve sonraki kareleri soluk gösterir. Etiketler yürüme, zıplama gibi bölümleri ayrı oynatır.
+- **Mergen, GIF:** hareketli GIF, PNG ve WebP bütün kareleriyle açılır; çizim hareketli GIF ya da kare kare PNG olarak verilir.
+- **Mergen, renk ayarı:** ton, doygunluk ve parlaklık kaydırıcıları; altında seçili rengin gölgeden ışığa yedi tonu.
+- **Mergen, taşınan ayna ekseni:** kesikli çizgi ucundaki yuvarlaktan sürüklenir, çift tıklayınca ortaya döner. Çizimin ortasında olmayan şekiller de aynalanır.
+
+### Değişti
+
+- **Mergen'in düzeni:** aracın ayarları üst çubuğun altındaki şeride taşındı; 1, 2, 3, 4 piksellik uçlar tek tık. Sağ panelde yalnız önizleme, renk, palet ve katmanlar kaldı, araç değişince yerinden oynamıyor. Katman düğmeleri listenin altında, silme ayrı duruyor.
+- Mergen'de Temiz çizgi artık kapalı başlıyor: dönerken köşe piksellerini silmesi çizgi siliniyormuş gibi görünüyordu. Üst şeritten açılır.
+- Mergen'in durum çubuğu imlecin yerini, seçimin boyunu ve aracın ipucunu gösteriyor. Izgara %400 yakınlıktan başlayarak görünüyor.
+
+## [2.8] - 2026-12-25
+
+Yeni modül: hazır tasarımlar için Umay.
+
+### Eklendi
+
+- **Umay, tasarım modülü:** ana menünün “Görsel” dalında, Ayzıt'ın altında. Hazır şablonlar, öğeler, yazı takımları, renk paletleri ve zeminler; gönderiyi hikâyeye ya da afişe uyarlama; sayfa şeridi. PNG, JPEG ve PDF verir, projesi `.tds` dosyasıdır. Ayzıt'tan, Ülgen'den ve Mergen'den tasarıma görsel gider.
+- **Umay'a içe aktarma:** PowerPoint ve PDF dosyaları yazısı, görseli ve şekilleri düzenlenebilir tasarım olarak açılır. Eksik ya da farklı gelenler listelenir, liste kopyalanır.
+
+## [2.7.1] - 2026-12-25
+
+Yan panelleri gizleme.
+
+### Eklendi
+
+- **Yan panelleri gizleme:** Korkut dışındaki modüllerde sol ve sağ panel ayrı ayrı gizlenir (F8 ve F7, ya da üst çubuğun iki ucundaki simgeler); fotoğraf, çizim ya da sayfa boşalan yere ortalanır.
+
+### Düzeltildi
+
+- Bitig ve Mergen'de pencere boyu değişince bakılan yer kaymıyor.
+
+## [2.7] - 2026-12-25
+
+Yeni modül: piksel çizim için Mergen.
+
+### Eklendi
+
+- **Mergen, piksel çizim modülü:** ana menünün “Çizim” dalında, Tulpar'ın altında. Izgaralı tuvalde kalem, doldurma, şekiller, ayna çizimi, seçme ve taşıma, paletler, katmanlar. PNG'yi bulanmadan büyüterek verir; projesi `.tpx` dosyasıdır. Çizim, Gönder menüsünden öbür modüllere gider.
+
 ## [2.6] - 2026-12-25
 
 İki yeni modül: müzik için Korkut, PDF için Bitig.
@@ -338,6 +384,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.8.1]: https://github.com/Armone0/tayf/releases/tag/v2.8.1
 [2.6]: https://github.com/Armone0/tayf/releases/tag/v2.6
 [2.5.3]: https://github.com/Armone0/tayf/releases/tag/v2.5.3
 [2.5]: https://github.com/Armone0/tayf/releases/tag/v2.5

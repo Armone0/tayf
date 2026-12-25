@@ -1,6 +1,6 @@
 {"guncelleme":"2026-12-25","simdi":"menu","kollar":[
-  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Tasarım", "mockup": "Mockup"}},
-  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Piksel", "arayuz": "Arayüz"}},
+  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
+  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
   {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "hareket": "Hareket"}}
@@ -70,16 +70,23 @@
   {"id": "projeac", "ad": "Proje dosyasıyla doğrudan açılış", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 40},
   {"id": "kur25", "ad": "2.5'i yayınlama ve masaüstüne kurma", "m": "ortak", "d": "bitti", "pr": 41}
 ]},
-{"id":"s2-5-3","no":"2.5.3","ad":"Menü düzeltmeleri","tarih":"25 Aralık 2026","ozet":"2.5 denendikten sonra çıkan görünüm düzeltmeleri. GitHub'da yayında olan son sürüm.","isler":[
+{"id":"s2-5-3","no":"2.5.3","ad":"Menü düzeltmeleri","tarih":"25 Aralık 2026","ozet":"2.5 denendikten sonra çıkan görünüm düzeltmeleri. GitHub'da yayınlandı.","isler":[
   {"id": "menuduz", "ad": "Koyu başlık çubuğu, titremesiz geçiş, ferah Gönder", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "gonder"], "pr": 43},
   {"id": "menuvurgu", "ad": "Menüde yumuşak vurgu, Tasarım taslak kartı", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "pr": 45},
   {"id": "menukol", "ad": "Menünün uzun renkli kolları", "m": "ortak", "d": "bitti", "ilgili": ["anadal"], "pr": 48},
   {"id": "testhiz", "ad": "Daha hızlı testler", "m": "ortak", "d": "bitti", "not": "Yalnız değişen yerle ilgili testler, yan yana çalışır.", "pr": 42},
   {"id": "yayin253", "ad": "2.5.3'ü yayınlama", "m": "ortak", "d": "bitti", "pr": 49}
 ]},
-{"id":"menu","no":"Şimdi","ad":"İki yeni modül","tarih":"","ozet":"Müzik stüdyosu ve PDF modülünün ilk aşamaları bitti. 2.6 sürümünde ikisi de var; GitHub'da henüz yayınlanmadı.","isler":[
+{"id":"s2-6","no":"2.6","ad":"İki yeni modül","tarih":"25 Aralık 2026","ozet":"Müzik stüdyosu ve PDF modülünün ilk aşamaları geldi. GitHub'da yayında olan son sürüm.","isler":[
   {"id": "sesmodul", "ad": "Yeni modül: müzik stüdyosu", "m": "sesvideo", "d": "bitti", "ilgili": ["anadal"], "not": "Geçici adı Korkut. İlk aşamada adım dizici, piyano rulosu, şarkı düzeni, mikser, çalgılar ve efektler var. Dalın video kısmı kararlaşmadı.", "pr": 51},
-  {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53}
+  {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53},
+  {"id": "yayin26", "ad": "2.6'yı yayınlama", "m": "ortak", "d": "bitti", "pr": 55}
+]},
+{"id":"menu","no":"Şimdi","ad":"Piksel çizim ve tasarım modülleri","tarih":"","ozet":"Tulpar'ın altında piksel çizim, Ayzıt'ın altında hazır tasarım modülü açıldı.","isler":[
+  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56},
+  {"id": "pikselanim", "ad": "Piksel çizimde animasyon", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"], "not": "Kare şeridi, oynatma, soğan zarı, etiketler; GIF açma ve kaydetme. Ekran düzeni de yenilendi.", "pr": 62},
+  {"id": "tasarimmodul", "ad": "Yeni modül: hazır tasarımlar", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "anadal"], "not": "Geçici adı Umay. Ana menüde Ayzıt'ın altında. İlk aşamada şablonlar, öğeler, hazır yazılar, paletler, zeminler ve boyut değiştirme var.", "pr": 59},
+  {"id": "tasarimal", "ad": "PowerPoint ve PDF'ten tasarım alma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul", "pdfmodul"], "not": "Yazı, görsel ve şekiller düzenlenebilir gelir; eksik gelenler listelenir.", "pr": 60}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -95,14 +102,13 @@
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "plan", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara."}
 ]},
 {"id":"faz3","no":"Faz 3","ad":"Canva eksikleri","tarih":"","ozet":"Marka, şablon ve yazı stilleri.","isler":[
-  {"id": "tasarimmodul", "ad": "Yeni modül: Tasarım (taslak)", "m": "tasarim", "d": "plan", "ilgili": ["sablon", "anadal"], "not": "Hazır şablonlarla kolay tasarım. Ana menüde Ayzıt'ın altında taslak olarak duruyor. Adı ve bu fazdaki hangi işlerin ona geçeceği kararlaşmadı."},
-  {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "ulukayin", "d": "plan"},
-  {"id": "3.2", "ad": "Boyuta uyarlama", "m": "ulukayin", "d": "plan", "not": "Gönderiyi hikâyeye ya da kapağa çevirme."},
-  {"id": "3.3", "ad": "Yeni şablonlar", "m": "ulukayin", "d": "plan", "ilgili": ["sablon"], "not": "YouTube, LinkedIn, X, davetiye, kitap ve albüm kapağı, sunum, takvim, duvar kâğıdı."},
+  {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "tasarim", "d": "plan"},
+  {"id": "3.2", "ad": "Boyuta uyarlama", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Gönderiyi hikâyeye ya da kapağa çevirme.", "pr": 59},
+  {"id": "3.3", "ad": "Daha çok şablon", "m": "tasarim", "d": "plan", "ilgili": ["sablon", "tasarimmodul"], "not": "İlk 18 şablon modülle geldi. Kalanlar: takvim, duvar kâğıdı, özgeçmiş, menü ve her türden daha çoğu."},
   {"id": "3.4", "ad": "Renk geçişli yazı, gölge ve dış çizgi", "m": "tulpar", "d": "plan", "ilgili": ["ayarkatman"]},
-  {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "ulukayin", "d": "plan", "bekler": ["3.1"]},
+  {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "tasarim", "d": "plan", "bekler": ["3.1"]},
   {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "plan"},
-  {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tulpar", "d": "plan", "ilgili": ["ikon"], "onay": "dış görsel kullanılırsa"},
+  {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tasarim", "d": "bitti", "ilgili": ["ikon", "tasarimmodul"], "not": "80'den çok şekil, çerçeve, çizgi, süs ve ikon.", "pr": 59},
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "plan", "ilgili": ["gonder"]},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "ayzit", "d": "plan", "ilgili": ["3.1"]}
 ]},
@@ -125,7 +131,7 @@
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
-  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "plan", "ilgili": ["cizim", "anadal"], "not": "Ana menüde Tulpar'ın altında olacak. Izgaralı tuval, palet, katmanlar, kare kare animasyon, GIF ve oyunlar için sprite tablosu. Adı henüz belli değil."},
+  {"id": "pikselkalan", "ad": "Piksel çizimde oyun çıktısı", "m": "piksel", "d": "plan", "bekler": ["pikselanim"], "not": "Sprite tablosu, karo modu, fotoğrafı piksel çizime çevirme."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Bu fazın bir kısmı öne alındı; bayraklar, süzme ve kamera kalibrasyonu bitti.","isler":[

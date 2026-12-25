@@ -1739,7 +1739,8 @@ class Studyo(AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
     bolume_git = pyqtSignal(int)
     resim_gonderildi = pyqtSignal(str, QImage, str)  # GONDER'deki hedef, işin tek resmi, adı
-    GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Tulpar'daki çizime", "cizim", "kalem"),
+    GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Umay'daki tasarıma", "tasarim", "tasarim"),
+              ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Tulpar'daki çizime", "cizim", "kalem"),
               ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
     VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
@@ -2054,7 +2055,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         if not self.CIZIM:
             E(m, "Fırçayı büyüt", lambda: self._firca(boy=min(600, self.s.boy * 1.2 + 1)), "+")
             E(m, "Fırçayı küçült", lambda: self._firca(boy=max(2, self.s.boy / 1.2 - 1)), "-")
-        m = cubuk.addMenu("&Görünüm")
+        m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
         sigdir = E(m, "Ekrana sığdır", lambda: self.s.yakinlas(None), "Ctrl+0")
         E(m, "Gerçek boyut (%100)", lambda: self.s.yakinlas(1 / self.devicePixelRatioF()), "Ctrl+1")
@@ -2090,6 +2091,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
             e.setPriority(QAction.LowPriority)
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
+        self._panel_dugmeleri(gorunum, t)
 
     def _secim_menusu(self, m):
         E = self._eylem

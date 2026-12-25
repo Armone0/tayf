@@ -275,6 +275,7 @@ class SayfaTuvali(DuzenTuvali):
     def ust_ciz(self, c, T):
         b = self.bilgi
         kenar = px(b, b["kenar"])
+        self._tasanlari_ciz(c, T)
         if b["tasma"]:
             c.setPen(QPen(QColor("#e5484d"), 1))
             c.drawRect(T.mapRect(self.alan()))
@@ -284,6 +285,8 @@ class SayfaTuvali(DuzenTuvali):
         for sol, sag in sutunlar(b):
             if self.h > 2 * kenar:
                 c.drawRect(T.mapRect(QRectF(sol, kenar, sag - sol, self.h - 2 * kenar)))
+
+    def _tasanlari_ciz(self, c, T):
         for k in self.cizilecek():
             if k.gorunur and isinstance(k, Metin) and k.tasti():
                 w, h = k.boyut()
@@ -352,6 +355,8 @@ class Sayfa(DuzenStudyo):
     AD, BOLUM, RENK_ADI, CIZIM = "Ulukayın", 3, "Çizim rengi", True
     UZANTI, TUR, SAHNE = ".tsf", "Sayfa belgesi (*.tsf)", SayfaTuvali
     METIN = Metin
+    VARSAYILAN = BILGI  # yeni belgenin ayarları
+    CIKTI = ("pdf", "png", "jpg")  # dışa aktarma türleri, ilki önerilen
     GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"))
 
     def __init__(self):
@@ -422,6 +427,14 @@ class Sayfa(DuzenStudyo):
         d.addWidget(self.sayfa_liste, 1)
         s = QHBoxLayout()
         s.setSpacing(4)
+        self._sayfa_dugmeleri(s)
+        d.addLayout(s)
+        dok = QDockWidget("Sayfalar", self)
+        dok.setTitleBarWidget(QWidget())
+        dok.setWidget(self.sayfa_kap)
+        self.addDockWidget(Qt.LeftDockWidgetArea, dok)
+
+    def _sayfa_dugmeleri(self, s):
         for ad, ipucu, islev in (
                 ("yeni", "Yeni sayfa", self.sayfa_ekle), ("kopyala", "Sayfayı çoğalt", self.sayfa_cogalt),
                 ("sil", "Sayfayı sil", self.sayfa_sil), ("yukari", "Sayfayı öne al", lambda: self.sayfa_tasi(-1)),
@@ -431,11 +444,6 @@ class Sayfa(DuzenStudyo):
             b.setAccessibleName(ipucu)
             b.clicked.connect(lambda _, f=islev: f())
             s.addWidget(b)
-        d.addLayout(s)
-        dok = QDockWidget("Sayfalar", self)
-        dok.setTitleBarWidget(QWidget())
-        dok.setWidget(self.sayfa_kap)
-        self.addDockWidget(Qt.LeftDockWidgetArea, dok)
 
     def _menu_kur(self):
         super()._menu_kur()
@@ -465,11 +473,12 @@ class Sayfa(DuzenStudyo):
     # --- belge ---
 
     def belge_ac(self, w, h, katmanlar, ad, kaynak=None, proje=None, belge=None):
-        belge = belge or {"bilgi": {**BILGI, "w": w, "h": h}, "ana": [], "sayfalar": [katmanlar]}
+        belge = belge or {"bilgi": {**self.VARSAYILAN, "w": w, "h": h}, "ana": [], "sayfalar": [katmanlar]}
         self.bilgi, self.ana, self.sayfalar, self.yer = belge["bilgi"], belge["ana"], belge["sayfalar"], 0
         super().belge_ac(w, h, katmanlar, ad, kaynak, proje)
 
-    def bos_belge(self, bilgi=BILGI):
+    def bos_belge(self, bilgi=None):
+        bilgi = bilgi or self.VARSAYILAN
         self.belge_ac(bilgi["w"], bilgi["h"], [], "Yeni belge", belge={"bilgi": dict(bilgi), "ana": [], "sayfalar": [[]]})
 
     def yeni_tuval(self):
@@ -509,18 +518,18 @@ class Sayfa(DuzenStudyo):
             return
         w, h, w2, h2 = self.bilgi["w"], self.bilgi["h"], bilgi["w"], bilgi["h"]
         if (w, h) != (w2, h2):
-            o = min(w2 / w, h2 / h)
-
-            def uydur(katmanlar):
-                yeni = [k.kopya() for k in katmanlar]
-                for k in yeni:
-                    k.x, k.y, k.olcek = w2 / 2 + (k.x - w / 2) * o, h2 / 2 + (k.y - h / 2) * o, k.olcek * o
-                return yeni
-            self.ana, self.sayfalar = uydur(self.ana), [uydur(s) for s in self.sayfalar]
+            self.ana, self.sayfalar = self._uydur(self.ana, w, h, w2, h2), [self._uydur(s, w, h, w2, h2) for s in self.sayfalar]
             self.s.w, self.s.h, self.s.oran = w2, h2, None
         self.bilgi = bilgi
         self._yukle(self.yer)
         self.adim()
+
+    @staticmethod
+    def _uydur(katmanlar, w, h, w2, h2):
+        o, yeni = min(w2 / w, h2 / h), [k.kopya() for k in katmanlar]
+        for k in yeni:
+            k.x, k.y, k.olcek = w2 / 2 + (k.x - w / 2) * o, h2 / 2 + (k.y - h / 2) * o, k.olcek * o
+        return yeni
 
     # --- sayfalar ---
 
@@ -695,7 +704,8 @@ class Sayfa(DuzenStudyo):
         anahtar, eski = (self.sayfalar[i], self.ana, self.bilgi), self._resimler.get(i)
         if not eski or any(a is not b for a, b in zip(anahtar, eski[0])):
             w, h = self.bilgi["w"], self.bilgi["h"]
-            o = min(64 / w, 90 / h) * self.devicePixelRatioF()
+            kutu = self.sayfa_liste.iconSize()
+            o = min(kutu.width() / w, kutu.height() / h) * self.devicePixelRatioF()
             # açık sayfanın canlı katmanları: küçültülmüş kopyaları önbellekte durur
             katmanlar = sayfa_katmanlari(self.ana, self.s.katmanlar if i == self.yer else self.sayfalar[i], i + 1)
             ara = bos(max(1, round(w * o)), max(1, round(h * o)))
@@ -778,17 +788,17 @@ class Sayfa(DuzenStudyo):
         if tasan and QMessageBox.question(self, "Metin taşıyor", f"Şu sayfalarda metin kutusuna sığmıyor: {', '.join(tasan)}\n"
                                           "Sığmayan kısım çıktıda görünmez. Yine de dışa aktarılsın mı?") != QMessageBox.Yes:
             return
-        turler = {"PDF, bütün sayfalar (*.pdf)": ".pdf", "PNG, her sayfa ayrı dosya (*.png)": ".png",
-                  "JPEG, her sayfa ayrı dosya (*.jpg)": ".jpg"}
+        adlar = {"pdf": "PDF, bütün sayfalar", "png": "PNG, her sayfa ayrı dosya", "jpg": "JPEG, her sayfa ayrı dosya"}
+        turler = {f"{adlar[u]} (*.{u})": f".{u}" for u in self.CIKTI}
         payli = f"PDF, {self.bilgi['tasma']:g} mm taşma payıyla (*.pdf)"
         if self.bilgi["tasma"]:
             turler[payli] = ".pdf"
-        ilk = Path(self.proje).with_suffix(".pdf") if self.proje else Path.home() / "belge.pdf"
+        ilk = (Path(self.proje) if self.proje else Path.home() / "belge").with_suffix(f".{self.CIKTI[0]}")
         yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(ilk), ";;".join(turler))
         if not yol:
             return
         if Path(yol).suffix.lower() not in (".pdf", ".png", ".jpg", ".jpeg"):
-            yol += turler.get(secilen, ".pdf")
+            yol += turler.get(secilen, f".{self.CIKTI[0]}")
         yol = Path(yol)
         if yol.suffix.lower() == ".pdf":
             yollar, yaz = [yol], lambda: pdf_yaz(yol, self._belge(), secilen == payli)
