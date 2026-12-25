@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Korkut, piyano:** tuşlar koyu ekrana uygun griye çekildi, alttaki güç çubukları yuvarlak uçlu ve daha kolay tutulur, kanalın rengi adının yanında.
+
 ## [2.11] - 2026-12-25
 
 Korkut'a Türk müziği geldi: makamlar, bağlama ve ney.

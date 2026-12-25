@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Müzik modülü: desenler, piyano rulosu, şarkı düzeni ve mikser. Ses motor.py'de, proje beste.py'de."""
+import html
 import json
 import random
 import sys
@@ -486,8 +487,8 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         araclar.setToolTip("Seçili notalara, seçim yoksa kanalın bütün notalarına uygulanır")
         self.arac_d, self.arac_g = {}, QButtonGroup(self)
         for no, (ad, etiket, ipucu) in enumerate((("ciz", "Çiz", "Tıkla koy, sürükle taşı"), ("firca", "Fırça", "Sürükledikçe ızgara boyunda nota yazar"),
-                                                  ("bicak", "Bıçak", "Notayı tıkladığın yerden böler; aşağı yukarı sürükleyince akoru böler"), ("sustur", "Sustur", "Notayı silmeden susturur, yeniden tıkla: aç")), 1):
-            b = self.arac_d[ad] = self._arac_dugmesi(ad, etiket, no == 1)
+                                                  ("bicak", "Böl", "Notayı tıkladığın yerden böler; aşağı yukarı sürükleyince akoru böler"), ("sustur", "Sustur", "Notayı silmeden susturur, yeniden tıkla: aç")), 1):
+            b = self.arac_d[ad] = self._arac_dugmesi({"bicak": "makas"}.get(ad, ad), etiket, no == 1)
             b.setToolTip(f"{etiket}: {ipucu} (Alt+{no})")
             b.setShortcut(f"Alt+{no}")
             b.clicked.connect(lambda _, ad=ad: self.arac_sec(ad))
@@ -879,8 +880,8 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         d = QHBoxLayout(desen)
         d.setContentsMargins(0, 0, 8, 2)
         d.setSpacing(6)
-        for o in (self.desen_sec_k, arti, self.uzun, self.olcu_d):
-            d.addWidget(o)
+        for o in (self.desen_sec_k, arti, 3, cizgi(), 3, self.uzun, self.olcu_d):  # iki çift: hangi desen, ne kadar
+            d.addSpacing(o) if isinstance(o, int) else d.addWidget(o)
         self._odaksiz(desen)
         self.sekme.setCornerWidget(desen)
         b = QWidget(objectName="bosluk")
@@ -1458,7 +1459,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         """Sağdaki kanal panelini seçili kanalla doldurur. hepsi: çalgının ayarları ve dalga biçimi de."""
         k = beste.bul(self.v["kanallar"], self.kanal_no)
         self.panel.widget(0).setEnabled(bool(k))
-        self.p_kanal.setText(k["ad"] if k else "Kanal yok")
+        self.p_kanal.setText(f'<span style="color:{k["renk"]}">●</span>&nbsp; {html.escape(k["ad"])}' if k else "Kanal yok")
         if not k:
             return
         for ad, o in self.k_kay.items():
@@ -1468,7 +1469,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         if not hepsi:
             return
         self.k_ad.setText(k["ad"])
-        self.k_renk.setStyleSheet(f"background: {k['renk']}; border-radius: 4px; min-width: 16px;")
+        self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border-radius: 4px; min-width: 16px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
         self.k_renk.setMenu(self._renk_menusu(QMenu(self.k_renk), lambda r: (k.update(renk=r), self.degisti(notalar=False), self.kanal_goster(True))))
         ses_ad = k["ayar"].get("ses") if k["tur"] == "ornek" else k["ayar"]["tur"] if k["tur"] == "davul" else calgi.hazir_adi(k["tur"], k["ayar"])
         ses_ad = "" if ses_ad == calgi.ADLAR[k["tur"]] else ses_ad
