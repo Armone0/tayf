@@ -1,0 +1,541 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Piksel çizim bölümünün kontrolleri. Çalıştır: python testler/test_piksel.py [ekran görüntüsü klasörü]"""
+import faulthandler
+import io
+import json
+import os
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt5.QtGui import QImage, QMouseEvent, QWheelEvent
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import piksel as P
+import pikselciz as C
+import uygulama
+
+KIRMIZI, YESIL = "#ff0000", "#00ff00"
+
+
+def cizim(m):
+    """Maske -> satır satır yazı; hata iletisinde şekil görünsün."""
+    return ["".join("#" if x else "." for x in s) for s in m]
+
+
+def yol(en, yuk, **d):
+    y = P.Yol(en, yuk)
+    y.noktalar(d.pop("L"), d.pop("kusursuz", False))
+    return cizim(y.maske(**d))
+
+
+def belge(*resimler, secim=None):
+    h, w = resimler[0].shape[:2]
+    return P.Belge(w, h, tuple(P.Kat(f"K{i}", P.dondur(im.copy())) for i, im in enumerate(resimler)), P.PALETLER["Dört yeşil"], secim)
+
+
+def dolu(en, boy, r):
+    a = np.zeros((boy, en, 4), np.uint8)
+    a[:] = P.renk(r)
+    return a
+
+
+def hata_mi(f, tur=ValueError):
+    try:
+        f()
+    except tur as e:
+        return str(e)
+    raise AssertionError("hata vermeliydi")
+
+
+# ---------- motor ----------
+
+def test_cizgi_ve_firca():
+    assert P.cizgi((0, 0), (0, 0)) == [(0, 0)] and P.cizgi((0, 0), (3, 3)) == [(i, i) for i in range(4)]
+    for b in ((7, 3), (-5, 2), (3, -9), (-4, -4), (0, 6)):
+        L = P.cizgi((0, 0), b)
+        assert L[0] == (0, 0) and L[-1] == b and len(L) == max(map(abs, b)) + 1
+        assert all(max(abs(p[0] - q[0]), abs(p[1] - q[1])) == 1 for p, q in zip(L, L[1:])) and P.cizgi(b, (0, 0)) == L[::-1]
+    assert P.duz_aci((0, 0), (10, 1)) == (10, 0) and P.duz_aci((0, 0), (-10, 9)) == (-10, 10) and P.duz_aci((0, 0), (4, -10)) == (5, -10)
+    assert P.kare_yap((2, 2), (5, 0)) == (5, -1)
+    # köşe pikseli silinir; o piksele yeniden gelinince kalır
+    merdiven = [(0, 0), (1, 0), (1, 1), (2, 1), (2, 2)]
+    assert yol(3, 3, L=merdiven, kusursuz=True) == ["#..", ".#.", "..#"] and yol(3, 3, L=merdiven) == ["##.", ".##", "..#"]
+    assert yol(3, 3, L=[(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)], kusursuz=True) == ["##.", "..#", "..#"]
+    # fırça imlecin çevresinde; çift boyda bir piksel sola ve yukarı taşar
+    assert yol(5, 5, L=[(2, 2)], boy=2) == [".....", ".##..", ".##..", ".....", "....."]
+    assert yol(5, 5, L=[(2, 2)], boy=3) == [".....", ".###.", ".###.", ".###.", "....."]
+    assert yol(5, 5, L=[(2, 2)], boy=3, yuvarlak=True) == [".....", "..#..", ".###.", "..#..", "....."]
+    assert yol(4, 2, L=[(-1, 0)], boy=3) == ["#...", "#..."], "tuvalin dışındaki kalın fırça içeri taşar"
+    assert yol(4, 2, L=[(500, 500), (-90, 0)]) == ["....", "...."]
+    # ayna ve seçim
+    assert yol(5, 3, L=[(0, 0)], ayna_x=True, ayna_y=True) == ["#...#", ".....", "#...#"]
+    s = np.zeros((3, 5), bool)
+    s[:, :2] = True
+    assert yol(5, 3, L=[(0, 0)], ayna_x=True, secim=s) == ["#....", ".....", "....."]
+
+
+def test_sekiller():
+    def sekil(tur, a, b, dolu=False, en=7, boy=7, **d):
+        y = P.Yol(en, boy)
+        y.sekil(tur, a, b, dolu)
+        return cizim(y.maske(**d))
+    assert sekil("dikdortgen", (1, 1), (4, 3)) == [".......", ".####..", ".#..#..", ".####..", ".......", ".......", "......."]
+    assert sekil("dikdortgen", (4, 3), (1, 1), True)[2] == ".####.."
+    assert sekil("dikdortgen", (2, 2), (2, 2)) == cizim(P.dikdortgen((2, 2), (2, 2), 7, 7))
+    halka = sekil("elips", (0, 0), (6, 6))
+    assert halka == ["..###..", ".#...#.", "#.....#", "#.....#", "#.....#", ".#...#.", "..###.."], halka
+    d = P._elips(24, 11)
+    assert (d == d[::-1]).all() and (d == d[:, ::-1]).all() and d.any(0).all() and d.any(1).all()
+    assert sekil("dikdortgen", (-50, -50), (100, 100), True) == ["#######"] * 7, "tuvalden büyük şekil"
+    assert sekil("elips", (-300, -300), (-200, -200), True) == ["......."] * 7
+    assert P.kutusu(P.cokgen([(1, 1), (5, 1), (5, 5), (1, 5)], 7, 7)) == (1, 1, 6, 6) and P.kutusu(np.zeros((3, 3), bool)) is None
+
+
+def test_doldurma_ve_birlestirme():
+    a = dolu(4, 3, KIRMIZI)
+    a[:, 2] = P.renk(YESIL)
+    assert cizim(P.benzer(a, 0, 0)) == ["##.."] * 3 and cizim(P.benzer(a, 0, 0, bitisik=False)) == ["##.#"] * 3
+    b = a.copy()
+    b[:, 2] = (250, 4, 0, 255)
+    assert P.benzer(b, 0, 0, 5).all() and not P.benzer(b, 0, 0, 3).all()
+    b[:, 0], b[0, 0] = 0, (9, 9, 9, 0)
+    assert cizim(P.benzer(b, 0, 0, 255)) == ["#..."] * 3, "saydamın rengi önemsiz, dolu alana geçmez"
+    capraz = np.zeros((2, 2, 4), np.uint8)
+    capraz[0, 0] = capraz[1, 1] = P.renk(KIRMIZI)
+    assert P.benzer(capraz, 0, 0).sum() == 1, "çapraz komşuya sızmaz"
+    # birleştirme: görünürlük, opaklık, bölge
+    alt, ust = dolu(4, 3, "#000000"), dolu(4, 3, "#ffffff")
+    ust[:, :2] = 0
+    b = belge(alt, ust)
+    assert P.birlestir(b)[0].tolist() == [[0, 0, 0, 255]] * 2 + [[255] * 4] * 2
+    assert P.birlestir(b.kat(1, opaklik=0.5))[0, 3].tolist() == [128, 128, 128, 255]
+    assert P.birlestir(b.kat(0, gorunur=False))[0, 0].tolist() == [0] * 4 and not P.birlestir(b.kat(0, gorunur=False).kat(1, gorunur=False)).any()
+    y = P.birlestir(b.kat(0, gorunur=False).kat(1, opaklik=0.5))
+    assert y[0, 3].tolist() == [255, 255, 255, 128], "saydam zeminde renk kararmaz"
+    x = P.birlestir(b.kat(1, opaklik=0.3))
+    assert np.array_equal(P.birlestir(b.kat(1, opaklik=0.3), (1, 1, 4, 3)), x[1:3, 1:4])
+    assert not hata_mi(lambda: b.katmanlar[0].im.__setitem__(0, 1)) == "", "geçmişteki resim değiştirilemez"
+
+
+def test_tasima_ve_tuval():
+    a = np.zeros((4, 5, 4), np.uint8)
+    a[1, 1], a[1, 2] = P.renk(KIRMIZI), P.renk(YESIL)
+    s = P.dikdortgen((1, 1), (2, 2), 5, 4)
+    y = P.kaldir(a, s)
+    assert (y.x, y.y) == (1, 1) and y.im.shape == (2, 2, 4) and not y.taban.any()
+    im, m = y._replace(x=4, y=0).oturt()
+    assert im[0, 4].tolist() == list(P.renk(KIRMIZI)) and (im[..., 3] > 0).sum() == 1 and m.sum() == 2
+    im, m = y.oturt()
+    assert np.array_equal(im, a) and np.array_equal(m, s), "dışarı çıkan parça geri gelir"
+    assert not y._replace(x=99).oturt()[1].any() and P.kaldir(a, np.zeros((4, 5), bool)) is None
+    assert np.array_equal(P.kaldir(a, s, True).taban, a)
+    b = belge(a, secim=P.dondur(s))
+    for k in ("yatay", "dikey"):
+        d = P.cevir(P.cevir(b, k), k)
+        assert np.array_equal(d.katmanlar[0].im, a) and np.array_equal(d.secim, s)
+    d = P.cevir(b, "saga")
+    assert (d.en, d.boy) == (4, 5) and d.katmanlar[0].im[1, 2].tolist() == list(P.renk(KIRMIZI)) and d.secim.shape == (5, 4)
+    assert np.array_equal(P.cevir(d, "sola").katmanlar[0].im, a)
+    d = P.tuval_boyu(b, 3, 6, -1, 2)
+    assert d.katmanlar[0].im.shape == (6, 3, 4) and d.katmanlar[0].im[3, 0].tolist() == list(P.renk(KIRMIZI)) and d.secim is None
+    d = P.olcekle(b, 15, 12).katmanlar[0].im
+    assert np.array_equal(d, a.repeat(3, 0).repeat(3, 1)) and np.array_equal(P.olcekle(belge(d), 5, 4).katmanlar[0].im, a)
+    d = P.renk_degistir(b, KIRMIZI, "#0000ff").katmanlar[0].im
+    assert d[1, 1].tolist() == [0, 0, 255, 255] and d[1, 2].tolist() == list(P.renk(YESIL)) and not d[0].any()
+    d = P.dis_cizgi(a, P.renk("#000000"))
+    assert cizim(d[..., 3] > 0) == [".##..", "####.", ".##..", "....."] and np.array_equal(d[1, 1:3], a[1, 1:3])
+
+
+def test_dosyalar(d):
+    a = np.random.default_rng(3).integers(0, 255, (9, 6, 4), np.uint8)
+    b = belge(a, dolu(6, 9, YESIL)).kat(1, ad="Gölge ğüş", opaklik=0.4, gorunur=False)
+    (d / "a.tpx").write_bytes(P.yaz(b))
+    o = P.oku(d / "a.tpx")
+    assert (o.en, o.boy, o.palet, o.secim) == (6, 9, b.palet, None) and [k[:1] + k[2:] for k in o.katmanlar] == [k[:1] + k[2:] for k in b.katmanlar]
+    assert all(np.array_equal(x.im, y.im) for x, y in zip(o.katmanlar, b.katmanlar)), "saydam piksellerin rengi de korunur"
+    (d / "bozuk.tpx").write_bytes(b"merhaba")
+    assert "bozuk.tpx" in hata_mi(lambda: P.oku(d / "bozuk.tpx"))
+    for alan, deger in (("surum", 99), ("en", 5000), ("en", 7), ("katmanlar", [])):
+        with zipfile.ZipFile(d / "a.tpx") as z, zipfile.ZipFile(d / "b.tpx", "w") as y:
+            for ad in z.namelist():
+                y.writestr(ad, z.read(ad) if ad != "piksel.json" else json.dumps({**json.loads(z.read(ad)), alan: deger}))
+        assert hata_mi(lambda: P.oku(d / "b.tpx")), alan
+    im = np.array(Image.open(io.BytesIO(P.png(a, 3))))
+    assert np.array_equal(im, a.repeat(3, 0).repeat(3, 1))
+    Image.new("RGB", (P.EN_COK + 1, 4)).save(d / "buyuk.png")
+    assert "1024" in hata_mi(lambda: P.resim_oku(d / "buyuk.png"))
+    # paletler
+    for ad, r in P.PALETLER.items():
+        assert len(set(r)) == len(r) and all(len(x) == 7 for x in r), ad
+    for u in (".gpl", ".hex"):
+        P.palet_yaz(d / f"p{u}", P.PALETLER["Tayf 32"])
+        assert P.palet_oku(d / f"p{u}") == P.PALETLER["Tayf 32"]
+    (d / "p.pal").write_text("JASC-PAL\n0100\n2\n255 0 0\n0 255 0\n")
+    assert P.palet_oku(d / "p.pal") == (KIRMIZI, YESIL)
+    (d / "bos.gpl").write_text("GIMP Palette\n#\n")
+    assert hata_mi(lambda: P.palet_oku(d / "bos.gpl"))
+    assert P.resimden_palet(np.concatenate([dolu(2, 2, "#ffffff"), dolu(1, 2, "#000000"), np.zeros((2, 1, 4), np.uint8)], 1)) == ("#000000", "#ffffff")
+
+
+# ---------- pencere ----------
+
+def fare(s, tur, p, dugme=Qt.LeftButton, tus=Qt.NoModifier):
+    q = s.yeri(*p)
+    s.event(QMouseEvent(tur, q, s.mapToGlobal(q.toPoint()), Qt.NoButton if tur == QEvent.MouseMove else dugme,
+                        Qt.NoButton if tur == QEvent.MouseButtonRelease else dugme, tus))
+
+
+def surukle(s, *L, dugme=Qt.LeftButton, tus=Qt.NoModifier):
+    fare(s, QEvent.MouseButtonPress, L[0], dugme, tus)
+    for p in L[1:]:
+        fare(s, QEvent.MouseMove, p, dugme, tus)
+    fare(s, QEvent.MouseButtonRelease, L[-1], dugme, tus)
+
+
+def ekran_dogru(p):
+    """Tuvalde duran resim, belgenin baştan birleştirilmiş hâliyle aynı olmalı."""
+    assert np.array_equal(p.s.a, P.birlestir(p.b))
+
+
+def dolular(p, r):
+    return {(x, y) for y, x in np.argwhere((p.im == P.renk(r)).all(2)).tolist()}
+
+
+def pencere(en=16, boy=16):
+    p = C.PikselPenceresi()
+    p.resize(1280, 820)
+    p.show()
+    p.yeni(en, boy)
+    p.s.renkler[:] = [KIRMIZI, YESIL]
+    QTest.qWait(50)
+    return p
+
+
+def test_cizme():
+    p = pencere()
+    s = p.s
+    assert not p.kaydedilmemis() and not p.e_geri.isEnabled() and s.piksel(s.yeri(3, 4)) == (3, 4)
+    surukle(s, (1, 1), (4, 1))
+    assert dolular(p, KIRMIZI) == {(x, 1) for x in range(1, 5)} and p.sira == 1 and p.kaydedilmemis()
+    ekran_dogru(p)
+    surukle(s, (4, 5), tus=Qt.ShiftModifier)  # son noktadan düz çizgi
+    assert {(4, y) for y in range(1, 6)} <= dolular(p, KIRMIZI)
+    surukle(s, (9, 9), dugme=Qt.RightButton)
+    assert dolular(p, YESIL) == {(9, 9)}
+    p._arac("silgi")
+    surukle(s, (9, 9), dugme=Qt.RightButton)
+    assert not dolular(p, YESIL)
+    p.git(-1)
+    assert dolular(p, YESIL) == {(9, 9)}
+    p.git(1)
+    ekran_dogru(p)
+    # yarıda bırakılan çizgi geri alma adımı bırakmaz
+    p._arac("kalem")
+    n = p.sira
+    fare(s, QEvent.MouseButtonPress, (0, 15))
+    fare(s, QEvent.MouseMove, (8, 15))
+    assert s.a[15, 4, 3] == 255
+    QTest.keyClick(s, Qt.Key_Escape)
+    fare(s, QEvent.MouseButtonRelease, (8, 15))
+    assert p.sira == n and not s.a[15].any()
+    # şekil sürüklenirken önceki hâlinin izi kalmaz
+    p.yeni(16, 16)
+    s.renkler[:] = [KIRMIZI, YESIL]
+    p._arac("dikdortgen")
+    p._ayar(dolu=True)
+    surukle(s, (0, 0), (12, 12), (2, 2))
+    assert dolular(p, KIRMIZI) == {(x, y) for x in range(3) for y in range(3)}
+    ekran_dogru(p)
+    p._arac("doldur")
+    surukle(s, (10, 10), dugme=Qt.RightButton)
+    assert len(dolular(p, YESIL)) == 256 - 9
+    n = p.sira
+    surukle(s, (10, 10), dugme=Qt.RightButton)
+    assert p.sira == n, "aynı renkle doldurmak adım eklemez"
+    p._arac("damlalik")
+    surukle(s, (0, 0), dugme=Qt.RightButton)
+    assert s.renkler == [KIRMIZI, KIRMIZI]
+    p._arac("kalem")
+    surukle(s, (10, 10), tus=Qt.AltModifier)
+    assert s.renkler[0] == YESIL and p.sira == n, "Alt ile renk alınır, çizilmez"
+    # gizli katmana çizilmez
+    p.adim(p.b.kat(0, gorunur=False))
+    n = p.sira
+    surukle(s, (5, 5))
+    assert p.sira == n and p.statusBar().currentMessage()
+    p.kayitli = p.b
+    p.close()
+
+
+def test_secim_ve_tasima():
+    p = pencere()
+    s = p.s
+    surukle(s, (2, 2), (4, 2))
+    p._arac("secim")
+    surukle(s, (2, 2), (4, 4))
+    assert p.b.secim.sum() == 9 and p.kaydedilmemis()
+    p.kayitli = p.b
+    surukle(s, (6, 6), (7, 7), tus=Qt.ShiftModifier)
+    assert p.b.secim.sum() == 13
+    surukle(s, (6, 6), (7, 7), dugme=Qt.RightButton)
+    assert p.b.secim.sum() == 9 and not p.kaydedilmemis(), "seçim işi değiştirmez"
+    surukle(s, (3, 3), (3, 3 - 4))  # içinden sürüklemek taşır
+    assert not dolular(p, KIRMIZI) and p.b.secim.sum() == 3
+    QTest.keyClick(s, Qt.Key_Down)
+    QTest.keyClick(s, Qt.Key_Down)
+    n = p.sira
+    QTest.keyClick(s, Qt.Key_Down)
+    assert dolular(p, KIRMIZI) == {(2, 1), (3, 1), (4, 1)} and p.sira == n, "dışarı çıkan geri gelir, ok tuşları tek adım"
+    p.git(-1)
+    p.git(-1)
+    assert dolular(p, KIRMIZI) == {(2, 2), (3, 2), (4, 2)}
+    ekran_dogru(p)
+    # kopyala, yapıştır, sürükle
+    p.kopyala()
+    p.yapistir()
+    assert len(p.b.katmanlar) == 2 and p.s.i == 1 and dolular(p, KIRMIZI) == {(2, 2), (3, 2), (4, 2)} and s.arac == "tasi"
+    surukle(s, (0, 0), (0, 5))
+    assert dolular(p, KIRMIZI) == {(2, 7), (3, 7), (4, 7)}
+    p.secileni_cevir(False)
+    assert dolular(p, KIRMIZI) == {(2, 9), (3, 9), (4, 9)}, dolular(p, KIRMIZI)
+    p.secileni_sil()
+    assert not p.im.any()
+    QTest.keyClick(s, Qt.Key_Escape)
+    assert p.b.secim is None
+    p.tersini_sec()
+    assert p.b.secim.all()
+    p._arac("kalem")
+    p.s._sec(P.dikdortgen((0, 0), (1, 15), 16, 16))
+    surukle(s, (0, 12), (9, 12))
+    assert dolular(p, KIRMIZI) == {(0, 12), (1, 12)}, "seçimin dışına çizilmez"
+    p._arac("degnek")
+    s._sec(None)
+    surukle(s, (0, 12))
+    assert p.b.secim.sum() == 2
+    p._arac("kement")
+    s._sec(None)
+    surukle(s, (3, 3), (8, 3), (8, 8), (3, 8))
+    assert p.b.secim.sum() == 36
+    p.kirp()
+    assert (p.b.en, p.b.boy) == (6, 6)
+    p.git(-1)
+    assert p.b.en == 16
+    # dışarıdan gelen, tuvalden büyük resim
+    im = QImage(40, 20, QImage.Format_RGB32)
+    im.fill(Qt.blue)
+    QApplication.clipboard().setImage(im)
+    p.yapistir()
+    assert p.im[8, 8].tolist() == [0, 0, 255, 255] and p.im[..., 3].all()
+    p.kayitli = p.b
+    p.close()
+
+
+def test_katman_palet_dosya(d):
+    p = pencere()
+    s = p.s
+    surukle(s, (1, 1))
+    p.kat_ekle()
+    assert [k.ad for k in p.b.katmanlar] == ["Katman 1", "Katman 2"] and p.liste.currentRow() == 0 and p.liste.item(0).text() == "Katman 2"
+    s.renkler[0] = YESIL
+    surukle(s, (1, 1))
+    assert s.a[1, 1].tolist() == list(P.renk(YESIL))
+    p.kat_tasi(-1)
+    assert s.i == 0 and s.a[1, 1].tolist() == list(P.renk(KIRMIZI))
+    p.liste.item(0).setCheckState(Qt.Unchecked)
+    QTest.qWait(20)
+    assert not p.b.katmanlar[1].gorunur and s.a[1, 1].tolist() == list(P.renk(YESIL))
+    p.liste.item(0).setText("Üst")
+    QTest.qWait(20)
+    assert p.b.katmanlar[1].ad == "Üst"
+    p.liste.setCurrentRow(0)
+    assert s.i == 1
+    p.liste.item(0).setCheckState(Qt.Checked)
+    QTest.qWait(20)
+    n = p.sira
+    for v in (80, 60, 50):
+        p.opaklik._yeni(v)
+    assert p.sira == n + 1 and p.b.katmanlar[1].opaklik == 0.5
+    gorunen = s.a.copy()
+    p.kat_birlestir()
+    assert len(p.b.katmanlar) == 1 and np.array_equal(p.im, gorunen)
+    p.kat_sil()
+    assert len(p.b.katmanlar) == 1
+    p.git(-1)
+    # palet
+    p.palet_yaz(P.PALETLER["Dört yeşil"])
+    s.renkler[0] = "#123456"
+    p._renk_yenile()
+    p.palet_ekle_d.click()
+    assert p.b.palet[-1] == "#123456" and not p.palet_ekle_d.isEnabled()
+    k = p.palet._kutu(0).center()
+    QTest.mouseClick(p.palet, Qt.RightButton, pos=QPoint(int(k.x()), int(k.y())))
+    assert s.renkler[1] == p.b.palet[0]
+    # kaydet, aktar, aç
+    sorulan = [str(d / "is"), str(d / "resim")]
+    QFileDialog.getSaveFileName = lambda *a, **k: (sorulan.pop(0), "")
+    assert p.kaydet() and p.ad == "is.tpx" and not p.kaydedilmemis() and P.oku(d / "is.tpx").palet == p.b.palet
+    p.aktar(d / "resim.png", 4)
+    assert Image.open(d / "resim.png").size == (64, 64)
+    p.aktar(d / "resim.png", 1, True)
+    assert Image.open(d / "resim-2.png").size == (16, 16)
+    p.proje_yukle(str(d / "resim-1.png"))
+    assert p.b.en == 16 and p.proje is None and p.ad == "resim-1.png"
+    ilk = (d / "resim-1.png").read_bytes()
+    surukle(s, (3, 3))
+    assert p.kaydet() and p.proje.endswith("resim.tpx") and (d / "resim-1.png").read_bytes() == ilk, "açılan resmin üstüne yazılmaz"
+    p.proje_yukle(str(d / "is.tpx"))
+    assert len(p.b.katmanlar) == 2 and p.proje and p.ozet()["durum"] == "Kaydedildi"
+    uyari, eski = [], QMessageBox.warning
+    QMessageBox.warning = lambda *a: uyari.append(a[2])
+    p.proje_yukle(str(d / "bozuk.tpx"))
+    QMessageBox.warning = eski
+    assert uyari and p.ad == "is.tpx", "bozuk dosya açık işi kapatmaz"
+    # yakınlaştırınca imlecin altındaki piksel yerinde kalır
+    q = s.yeri(3, 12)
+    for yon in (120, 120, -120):
+        QApplication.sendEvent(s, QWheelEvent(q, s.mapToGlobal(QPointF(q).toPoint()), QPoint(), QPoint(0, yon), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False))
+        assert s.piksel(q) == (3, 12)
+    s.sigdir()
+    for tur in ("yeni", "tuval", "olcek"):
+        b = C.BoyPenceresi(p, "x", 16, 8, tur)
+        b.en.setValue(32)
+        assert b.deger() == {"yeni": (32, 8, 0, 0), "tuval": (32, 8, 8, 0), "olcek": (32, 16, 0, 0)}[tur]
+    # çökme kurtarma
+    p.kayitli = p.b
+    p.close()
+    C.PikselPenceresi.kurtarma = d / "piksel.tpx"
+    try:
+        p = pencere()
+        surukle(p.s, (1, 1))
+        p.kurtarma_yaz()
+        p.kurtar_isci.kapat()
+        r = C.PikselPenceresi()
+        r.kurtar()
+        assert dolular(r, KIRMIZI) == {(1, 1)} and r.kaydedilmemis()
+        r.kayitli = r.b
+        r.close()
+        r.kurtar_isci.kapat()
+        assert not (d / "piksel.tpx").exists()
+        p.kurtar_isci = None
+        p.kayitli = p.b
+        p.close()
+    finally:
+        C.PikselPenceresi.kurtarma = None
+
+
+def test_uygulamada(d):
+    """Ana menüden açılır, işi öbür modüllere gider, kapanışta sorulur."""
+    w = uygulama.Pencere()
+    w.menu_goster()
+    w.menu.kartlar[6].click()
+    p = w.piksel
+    assert p.isVisible() and p.b.en == 32 and p.bildirim.goster.text() == "Eğitimi başlat"
+    p.bildirim.goster.click()
+    for i in range(7):
+        p.acik_egitim.git(i)
+    p.acik_egitim.kapat()
+    p.s.renkler[:] = [KIRMIZI, YESIL]
+    p.secileni_doldur()
+    ust = p.buyuk()
+    assert (ust.width(), ust.height()) == (1024, 1024) and ust.pixelColor(500, 500).name() == KIRMIZI
+    p.gonder("tuval")
+    assert w.studyo.isVisible() and w.studyo.s.w == 1024
+    w.bolume_git(6)
+    p.gonder_menu.aboutToShow.emit()
+    assert p.e_gonderler["katman"].isEnabled()
+    for hedef, ad in (("katman", "studyo"), ("cizim", "cizim"), ("sayfa", "sayfa"), ("pdf", "pdf")):
+        w.bolume_git(6)
+        p.gonder(hedef)
+        assert getattr(w, ad).isVisible(), hedef
+    assert len(w.studyo.s.katmanlar) == 2 and len(w.pdf.sayfalar) == 1
+    w.menu_goster()
+    assert w.menu.kartlar[6].is_["durum"] == "Kaydedilmedi"
+    p.klasor = str(d)
+    p.kayitli = p.b
+    (d / "yeni.tpx").write_bytes(P.yaz(p.b))
+    w.dosya_ac(d / "yeni.tpx")
+    assert p.isVisible() and p.ad == "yeni.tpx"
+    for x in (w.studyo, w.cizim, w.sayfa):
+        x.kayitli = x.sira
+    w.pdf.kayitli = w.pdf.sira
+    w.close()
+    assert w.kapandi
+
+
+# ---------- ekran görüntüleri ----------
+
+def ornek(p):
+    """Elle yazılmış küçük bir karakter: baykuş."""
+    satirlar = ["....................", "...kk........kk.....", "...kak......kak.....", "...kaakkkkkkaak.....", "..kaaaaaaaaaaaak....", "..kabbbaaaabbbak....",
+                ".kabwwwbaabwwwbak...", ".kabwkwbyybwkwbak...", ".kabwwwbyybwwwbak...", ".kaabbbayyabbbaak...", ".kaaaaaaaaaaaaaak...", ".kacaacccccaacaak...",
+                ".kccacdcdcdcaccak...", ".kcccdcdcdcdcccak...", ".kcccccdcdcccccck...", "..kccaccdccaccck....", "..kkaaaccccaaakk....", "...kkkkkkkkkkkk.....",
+                ".....yy....yy.......", "..nnnnnnnnnnnnnnnn.."]
+    renkler = {"k": "#2b2836", "a": "#8a5534", "b": "#f8dca6", "w": "#f6f2ea", "y": "#e8a33d", "c": "#bb8347", "d": "#5a3626", "n": "#35694a"}
+    a = np.zeros((20, 20, 4), np.uint8)
+    for y, s in enumerate(satirlar):
+        for x, h in enumerate(s):
+            if h in renkler:
+                a[y, x] = P.renk(renkler[h])
+    zemin = np.zeros((20, 20, 4), np.uint8)
+    y, x = np.mgrid[0:20, 0:20]
+    zemin[:] = P.renk("#28305e")
+    zemin[np.hypot(x - 15, y - 4) < 3.6] = P.renk("#f8dca6")
+    for q in ((1, 1), (8, 0), (18, 10), (0, 13), (11, 2)):
+        zemin[q[1], q[0]] = P.renk("#f6f2ea")
+    p._baslat(P.Belge(20, 20, (P.Kat("Gece", P.dondur(zemin)), P.Kat("Baykuş", P.dondur(a))), P.PALETLER["Tayf 32"]), "baykuş.tpx")
+    p.s.renkler[:] = ["#e8a33d", "#2b2836"]
+    p._renk_yenile()
+
+
+def ekranlar(d):
+    w = uygulama.Pencere()
+    w.menu_goster()
+    w.menu.resize(1366, 760)
+    QTest.qWait(400)
+    w.menu.grab().save(str(d / "piksel-menu.png"))
+    w.bolume_git(6)
+    p = w.piksel
+    p.setWindowState(Qt.WindowNoState)
+    p.resize(1366, 820)
+    ornek(p)
+    QTest.qWait(500)
+    p.grab().save(str(d / "piksel-cizim.png"))
+    p._arac("secim")
+    surukle(p.s, (4, 5), (9, 9))
+    p._arac("elips")
+    p._ayar(ayna_x=True)
+    p.kutular["ayna_x"].setChecked(True)
+    QTest.qWait(200)
+    p.grab().save(str(d / "piksel-secim.png"))
+    p.kayitli = p.b
+    p.egitim()
+    p.acik_egitim.git(1)
+    QTest.qWait(500)
+    p.grab().save(str(d / "piksel-egitim.png"))
+    p.acik_egitim.kapat()
+    w.close()
+
+
+if __name__ == "__main__":
+    faulthandler.dump_traceback_later(600, exit=True)  # takılırsa yeri görünsün
+    sys.excepthook = lambda *a: (sys.__excepthook__(*a), os._exit(1))
+    gecici = Path(tempfile.mkdtemp())
+    uygulama.VERI = gecici / "veri"  # kullanıcının gerçek ayarlarına dokunma
+    a = uygulama.uygulama()
+    cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if cikti:
+        cikti.mkdir(parents=True, exist_ok=True)
+    for ad, f in list(globals().items()):
+        if ad.startswith("test_") and callable(f):
+            f(gecici) if f.__code__.co_argcount else f()
+            print("tamam", ad)
+    if cikti:
+        ekranlar(cikti)

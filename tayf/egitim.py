@@ -367,6 +367,45 @@ def pdf_egitimi(p):
     ])
 
 
+def piksel_egitimi(p):
+    """Boş tuvalde ya da açık çizimin üstünde yapılır; her adım geri alınabilir."""
+    if not p.b:
+        p.yeni()
+    ilk = {"adim": p.sira, "renk": None}
+
+    def cizildi():
+        return p.sira > ilk["adim"]
+
+    def basla(arac):
+        def f():
+            p._arac(arac)
+            ilk["adim"], ilk["renk"] = p.sira, list(p.s.renkler)
+        return f
+
+    def ayna(v):
+        p.kutular["ayna_x"].setChecked(v)
+        p._ayar(ayna_x=v)
+
+    def dugme(k):
+        return p.arac_cubugu.widgetForAction(p.e_arac[k])
+    Egitim(p, [
+        ("Mergen: piksel çizim", "Burada kare kare çizersin: oyun karakteri, simge, desen. Her kare bir pikseldir, büyütünce de keskin kalır.",
+         lambda: [], None, None),
+        ("Renk seç", "Paletten bir renge tıkla. Sol tık birinci, sağ tık ikinci rengi seçer.",
+         lambda: [p.palet], basla("kalem"), lambda: p.s.renkler != ilk["renk"]),
+        ("Çiz", "Tuvalde sürükle. Sağ tuş ikinci renkle çizer. <b>Shift</b> ile tıklarsan son noktadan düz çizgi çeker.",
+         lambda: [p.s, dugme("kalem")], basla("kalem"), cizildi),
+        ("Aynalı çiz", "<b>Sağa sola ayna</b> açık: yarısını çiz, öbür yarısı kendisi çıkar. Karakterlerde çok işe yarar.",
+         lambda: [p.s, p.kutular["ayna_x"]], lambda: (basla("kalem")(), ayna(True)), cizildi),
+        ("Doldur", "Kapalı bir alana tıkla, seçtiğin renkle dolsun.",
+         lambda: [p.s, dugme("doldur")], lambda: (ayna(False), basla("doldur")()), cizildi),
+        ("Katmanlar", "Gölgeyi, yüzü, zemini ayrı katmana çiz ki sonra tek tek değiştirebilesin. Göz simgesi katmanı gizler.",
+         lambda: [p.liste], None, None),
+        ("Kaydet ve paylaş", "<b>Dışa aktar</b> PNG yapar; paylaşmak için 8 ya da 10 kat büyüt. <b>Gönder</b> çizimi öbür modüllere taşır. Hepsi bu!",
+         lambda: [p.ust_ana], None, None),
+    ])
+
+
 def _menu_yeri(p, ad):
     c = p.menuBar()
     e = next((e for e in c.actions() if e.text().replace("&", "") == ad), None)
