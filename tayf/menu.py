@@ -148,6 +148,8 @@ class AnaMenu(QWidget):
             b.setObjectName("hap")
             b.setIconSize(QSize(16, 16))
             d.addWidget(b)
+        self.egitim_d.ensurePolished()
+        self.egitim_d.setMinimumWidth(self.egitim_d.sizeHint().width() + 18)  # Qt menü okuna yer ayırmıyor, son harf kesiliyordu
 
     def isler(self, liste):
         """Kartlara açık işleri yazar; sıra MODULLER'deki gibidir."""
