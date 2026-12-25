@@ -946,11 +946,16 @@ class PiyanoRulosu(ZamanIzgarasi):
         for n in sorted(self.notalar(), key=self.secili):
             h = (alt - ust - 6) * (nota_al(n, yer) - en_az) / (cok - en_az)
             r = QColor("#ffffff") if self.secili(n) else QColor(tema.SIFIR) if nota_al(n, 6) else renk
-            c.fillRect(QRectF(self.x(n[0]), min(orta, alt - h), 2, abs(orta - alt + h)), r)
-            c.fillRect(QRectF(self.x(n[0]) - 1, alt - h, 7, 4), r)
+            x = round(self.x(n[0])) + 1
+            c.fillRect(QRectF(x, min(orta, alt - h), 3, abs(orta - alt + h)), r)
+            c.setRenderHint(QPainter.Antialiasing)
+            c.setPen(Qt.NoPen)
+            c.setBrush(r)
+            c.drawEllipse(QPointF(x + 1.5, alt - h), 4, 4)
+            c.setRenderHint(QPainter.Antialiasing, False)
         # tuşlar
         c.setClipRect(QRect(0, self.UST, self.SOL, a.height()))
-        c.fillRect(QRect(0, self.UST, self.SOL, a.height()), QColor("#d9d6cf"))
+        c.fillRect(QRect(0, self.UST, self.SOL, a.height()), QColor("#bcbcbc"))
         for s in range(s0, s1 + 1):
             p, y = 127 - s, self.y(s)
             if p % 12 in SIYAH:
@@ -958,7 +963,7 @@ class PiyanoRulosu(ZamanIzgarasi):
             elif p == self.basili:
                 c.fillRect(QRectF(0, y, self.SOL, self.satir), QColor(tema.VURGU))
             if p % 12 in (0, 5):
-                c.fillRect(QRectF(0, y + self.satir - 1, self.SOL, 1), QColor("#9a978f"))
+                c.fillRect(QRectF(0, y + self.satir - 1, self.SOL, 1), QColor("#848484"))
             g = mkm and makam.gorev(mkm, kok, p)
             if g:
                 c.fillRect(QRectF(self.SOL - 5, y, 4, self.satir), QColor({"Karar": tema.VURGU, "Güçlü": "#35a66f"}.get(g, "#969696")))
