@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.6] - 2026-12-25
+
+İki yeni modül: müzik için Korkut, PDF için Bitig.
 
 ### Eklendi
 
