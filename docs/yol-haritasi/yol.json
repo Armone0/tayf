@@ -88,8 +88,9 @@
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "plan", "ilgili": ["gonder"]},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "ayzit", "d": "plan", "ilgili": ["3.1"]}
 ]},
-{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"PDF işleri Ulukayın'ın altında toplanacak.","isler":[
-  {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "ulukayin", "d": "plan", "ilgili": ["sayfa"], "onay": "paket ve lisansı"},
+{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"PDF ayrı bir modül olacak; ana menüde Ulukayın'ın altındaki kartta duracak.","isler":[
+  {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "ulukayin", "d": "plan", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Ana menüde Ulukayın'ın altında kendi kartı olacak. Adı henüz belli değil."},
+  {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "ulukayin", "d": "plan", "bekler": ["pdfmodul"], "onay": "paket ve lisansı"},
   {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "ulukayin", "d": "plan", "bekler": ["4.1"]},
   {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "ulukayin", "d": "plan", "bekler": ["2.1"]},
   {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "plan"},
