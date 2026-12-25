@@ -579,6 +579,9 @@ def klipler(w, d):
     x = np.concatenate([dongu] * 2, 1)
     ses.wav_yaz(d / "döngü.wav", x)
     s = w.duzen
+    w.bolen.setSizes([420, 200])  # küçük ekranda da dördüncü iz görünsün
+    QTest.qWait(50)
+    assert s.y(4) < s.height()
     yer = s.mapTo(w, QPoint(int(s.x(OLCU)) + 4, int(s.y(3)) + 9))
     m = QMimeData()
     m.setUrls([QUrl.fromLocalFile(str(d / "döngü.wav"))] * 2)
