@@ -5,14 +5,14 @@ import copy
 import json
 
 from PyQt5.QtCore import QSettings, Qt, QTimer
-from PyQt5.QtWidgets import QComboBox, QDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QPushButton, QSpinBox, QVBoxLayout
+from PyQt5.QtWidgets import QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox, QVBoxLayout
 
 import beste
 import besteci
 import calgi
 import makam
 import ses
-from muzikparca import GAMLAR, NOTA_AD
+from muzikparca import GAMLAR, NOTA_AD, Sor
 
 
 class MakamPenceresi(QDialog):
@@ -283,7 +283,7 @@ class Makamli:
             self.haber("Bu desende saklanacak nota yok. Kendi ses dosyalarınla çalan kanallar ritimlerine eklenmez.")
             return
         if ad is None:
-            ad, tamam = QInputDialog.getText(self, "Ritimlerime ekle", "Ritmin adı:", text=d["ad"])
+            ad, tamam = Sor.metin(self, "Ritimlerime ekle", "Ritmin adı:", d["ad"])
             if not tamam or not ad.strip():
                 return
         ad = ad.strip()[:40]

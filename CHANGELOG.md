@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Düzeltildi
+
+- **Korkut, soru pencereleri:** düğmeler Türkçe (Tamam, Vazgeç), başlık kesilmiyor.
+
 ## [2.12.1] - 2026-12-25
 
 ### Değişti
