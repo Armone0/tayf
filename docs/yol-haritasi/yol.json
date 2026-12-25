@@ -84,6 +84,7 @@
 ]},
 {"id":"menu","no":"Şimdi","ad":"Piksel çizim ve tasarım modülleri","tarih":"","ozet":"Tulpar'ın altında piksel çizim, Ayzıt'ın altında hazır tasarım modülü açıldı.","isler":[
   {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56},
+  {"id": "pikselanim", "ad": "Piksel çizimde animasyon", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"], "not": "Kare şeridi, oynatma, soğan zarı, etiketler; GIF açma ve kaydetme. Ekran düzeni de yenilendi.", "pr": 62},
   {"id": "tasarimmodul", "ad": "Yeni modül: hazır tasarımlar", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "anadal"], "not": "Geçici adı Umay. Ana menüde Ayzıt'ın altında. İlk aşamada şablonlar, öğeler, hazır yazılar, paletler, zeminler ve boyut değiştirme var.", "pr": 59},
   {"id": "tasarimal", "ad": "PowerPoint ve PDF'ten tasarım alma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul", "pdfmodul"], "not": "Yazı, görsel ve şekiller düzenlenebilir gelir; eksik gelenler listelenir.", "pr": 60}
 ]},
@@ -130,7 +131,7 @@
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
-  {"id": "pikselkalan", "ad": "Piksel çizimde animasyon ve oyun çıktısı", "m": "piksel", "d": "plan", "bekler": ["pikselmodul"], "not": "Kare kare animasyon ve GIF, sprite tablosu, karo modu, fotoğrafı piksel çizime çevirme."},
+  {"id": "pikselkalan", "ad": "Piksel çizimde oyun çıktısı", "m": "piksel", "d": "plan", "bekler": ["pikselanim"], "not": "Sprite tablosu, karo modu, fotoğrafı piksel çizime çevirme."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Bu fazın bir kısmı öne alındı; bayraklar, süzme ve kamera kalibrasyonu bitti.","isler":[

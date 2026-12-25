@@ -4,16 +4,19 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmamış]
 
-Mergen'in yeni ekran düzeni.
+Mergen'de animasyon ve yeni ekran düzeni.
 
 ### Eklendi
 
+- **Mergen, animasyon:** tuvalin altında kare şeridi. Kare ekle, çoğalt, sürükleyerek sırala; Enter ile oynat; hızı ya da tek karenin süresini ayarla. Soğan zarı önceki ve sonraki kareleri soluk gösterir. Etiketler yürüme, zıplama gibi bölümleri ayrı oynatır.
+- **Mergen, GIF:** hareketli GIF, PNG ve WebP bütün kareleriyle açılır; çizim hareketli GIF ya da kare kare PNG olarak verilir.
 - **Mergen, renk ayarı:** ton, doygunluk ve parlaklık kaydırıcıları; altında seçili rengin gölgeden ışığa yedi tonu.
 - **Mergen, taşınan ayna ekseni:** kesikli çizgi ucundaki yuvarlaktan sürüklenir, çift tıklayınca ortaya döner. Çizimin ortasında olmayan şekiller de aynalanır.
 
 ### Değişti
 
 - **Mergen'in düzeni:** aracın ayarları üst çubuğun altındaki şeride taşındı; 1, 2, 3, 4 piksellik uçlar tek tık. Sağ panelde yalnız önizleme, renk, palet ve katmanlar kaldı, araç değişince yerinden oynamıyor. Katman düğmeleri listenin altında, silme ayrı duruyor.
+- Mergen'de Temiz çizgi artık kapalı başlıyor: dönerken köşe piksellerini silmesi çizgi siliniyormuş gibi görünüyordu. Üst şeritten açılır.
 - Mergen'in durum çubuğu imlecin yerini, seçimin boyunu ve aracın ipucunu gösteriyor. Izgara %400 yakınlıktan başlayarak görünüyor.
 
 ## [2.8] - 2026-12-25

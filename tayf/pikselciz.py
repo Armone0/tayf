@@ -87,7 +87,7 @@ class Tuval(QWidget):
         self.setAccessibleName("Çizim")
         self.b, self.i, self.arac = None, 0, "kalem"
         self.renkler = ["#16141c", "#f6f2ea"]
-        self.ayar = {"boy": 1, "yuvarlak": False, "kusursuz": True, "ayna_x": False, "ayna_y": False, "dolu": False, "tolerans": 0,
+        self.ayar = {"boy": 1, "yuvarlak": False, "kusursuz": False, "ayna_x": False, "ayna_y": False, "dolu": False, "tolerans": 0,
                      "bitisik": True, "hepsi": False, "yalniz_dolu": False}
         self.izgara, self.sigdi, self.bosluk = True, True, False
         self.n, self.kay = 1, (0, 0)  # fiziksel ekran pikseli: ekran %125 ölçekliyken de bütün pikseller eşit görünür
@@ -1119,7 +1119,7 @@ class PikselPenceresi(Kareler, AnaPencere):
         self.tolerans.valueChanged.connect(lambda v: self._ayar(tolerans=v))
         ara("ortak")
         self.kutular = {}
-        for k, ad, simge, ipucu in (("kusursuz", "Temiz çizgi", None, "Temiz çizgi\n1 piksellik çizgide köşelerde biriken fazla pikselleri siler"),
+        for k, ad, simge, ipucu in (("kusursuz", "Temiz çizgi", None, "Temiz çizgi\n1 piksellik çizgide dönüşlerdeki köşe pikselini çizerken siler, çizgi incelir"),
                                     ("dolu", "İçini doldur", None, "İçini doldur"),
                                     ("bitisik", "Bitişik", None, "Yalnız bitişik alan\nKapalıyken katmandaki bütün aynı renkler"),
                                     ("hepsi", "Bütün katmanlar", None, "Bütün katmanlara bak\nAlanı görünen resme göre bulur; yine seçili katmanı boyar"),

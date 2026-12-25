@@ -225,6 +225,7 @@ class Kareler:
         self.s.oynat.connect(self.oynat)
         self.s.dur.connect(self.dur)
         kap = self.kare_kap = QWidget(objectName="kareler")
+        kap.setAttribute(Qt.WA_StyledBackground)
         d = QHBoxLayout(kap)
         d.setContentsMargins(10, 4, 10, 4)
         d.setSpacing(8)
@@ -233,6 +234,7 @@ class Kareler:
             b = QToolButton(text=yazi)
             if simge:
                 b.setIcon(tema.simge(simge))
+                b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if yazi else Qt.ToolButtonIconOnly)
             b.setIconSize(QSize(18, 18))
             b.setToolTip(ipucu)
             b.setAccessibleName(ipucu.split("\n")[0])
@@ -288,8 +290,8 @@ class Kareler:
         a.setFixedHeight(self.serit.height() + 12)
         a.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         d.addWidget(a, 1)
-        for k in (("kopyala", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap", self.kare_ekle),
-                  ("yeni", "Boş kare (Alt+B)", lambda: self.kare_ekle(False)), ("sil", "Seçili kareleri sil (Alt+Delete)", self.kare_sil)):
+        for k in (("yeni", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap", self.kare_ekle, "Yeni kare"),
+                  (None, "Boş kare (Alt+B)", lambda: self.kare_ekle(False), "Boş"), ("sil", "Seçili kareleri sil (Alt+Delete)", self.kare_sil)):
             d.addWidget(dugme(*k))
         dok = self.kare_dok = QDockWidget("Kareler", self)
         dok.setTitleBarWidget(QWidget())
@@ -340,7 +342,7 @@ class Kareler:
         if [self.aralik.itemData(k) for k in range(1, self.aralik.count())] != list(etiketler) or not self.aralik.count():
             eski = self.aralik.currentIndex() if len(etiketler) == self.aralik.count() - 1 else 0
             self.aralik.clear()
-            self.aralik.addItem("Bütün kareler")
+            self.aralik.addItem("Hepsi")
             for e in etiketler:
                 self.aralik.addItem(e.ad, e)
             self.aralik.setCurrentIndex(max(eski, 0))
