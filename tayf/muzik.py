@@ -206,12 +206,37 @@ class DisaAktar(QDialog):
         self.setMinimumWidth(340)
 
 
+class MenuKutusu(QComboBox):
+    """Seçim kutusu gibi görünür, tıklanınca menü açar: birkaç seçim ya da alt menü gereken yerler için."""
+
+    def __init__(self):
+        super().__init__()
+        self.addItem("")
+        self._menu = QMenu(self)
+
+    def menu(self):
+        return self._menu
+
+    def text(self):
+        return self.itemText(0)
+
+    def setText(self, metin):
+        self.setItemText(0, metin)
+
+    def showPopup(self):
+        self._menu.setMinimumWidth(self.width())
+        self._menu.popup(self.mapToGlobal(self.rect().bottomLeft()))
+
+    def wheelEvent(self, e):
+        e.ignore()
+
+
 def satir(ad, *o):
     """Kaydırıcılarla aynı hizada, adı solda bir satır."""
     s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
     e.setFixedWidth(108)
     s.setSpacing(4)
-    s.setContentsMargins(0, 1, 22, 1)
+    s.setContentsMargins(0, 1, 0, 1)
     s.addWidget(e)
     for x in o:
         s.addWidget(x, 1)
@@ -265,10 +290,17 @@ class Muzik(Otomasyonlu, AnaPencere):
         self._menu_kur()
         self.durum = QLabel("  ")
         self.yuk_yazi = QLabel()
+        self.yuk_yazi.setContentsMargins(0, 0, 10, 0)
         self.statusBar().setSizeGripEnabled(False)
+        self.statusBar().setMinimumHeight(26)
         self.statusBar().addWidget(self.durum)
         self.statusBar().addPermanentWidget(self.yuk_yazi)
         self._odaksiz(self)
+        for o in self.findChildren(QPushButton):
+            if o.menu():
+                o.setProperty("menulu", "simgeli" if not o.icon().isNull() else "true")
+                o.style().unpolish(o)
+                o.style().polish(o)
         for o in (self.tempo, self.salinim, self.uzun):
             o.lineEdit().returnPressed.connect(self.setFocus)
         self.k_ad.returnPressed.connect(self.setFocus)
@@ -302,6 +334,23 @@ class Muzik(Otomasyonlu, AnaPencere):
             for x in parca:
                 s.addStretch(1) if x is None else s.addWidget(QLabel(x, objectName="ad") if isinstance(x, str) else x)
             return w
+
+        def dilimler(dugmeler):
+            """Birbirini dışlayan düğmeler tek parça, bitişik."""
+            w, l = QWidget(), list(dugmeler)
+            s = QHBoxLayout(w)
+            s.setContentsMargins(0, 0, 0, 0)
+            s.setSpacing(0)
+            for i, x in enumerate(l):
+                x.setProperty("dilim", "ilk" if not i else "son" if x is l[-1] else "orta")
+                s.addWidget(x)
+            return w
+
+        def cizgi():
+            o = QWidget()
+            o.setFixedSize(1, 20)
+            o.setStyleSheet(f"background: {tema.KENAR};")
+            return o
 
         def izgara(gorunum, ilk):
             o = QComboBox()
@@ -382,7 +431,7 @@ class Muzik(Otomasyonlu, AnaPencere):
             self.arac_g.addButton(b)
         self.sekme = QTabWidget()
         self.sekme.addTab(alan(serit(kanal_ekle, doldur, ritimler, self.r_grup, None, QLabel("Alt ile sürükle:", objectName="ipucu"), self.r_deger), self.raf_kay), "Kanallar")
-        self.sekme.addTab(alan(serit(self.p_kanal, *self.arac_d.values(), araclar, None, "Gam", self.kok, self.gam, self.gama_yapis, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
+        self.sekme.addTab(alan(serit(self.p_kanal, dilimler(self.arac_d.values()), cizgi(), araclar, None, "Gam", self.kok, self.gam, self.gama_yapis, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
         mk = QScrollArea(widgetResizable=True)
         mk.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         mk.setFrameShape(QScrollArea.NoFrame)
@@ -408,12 +457,13 @@ class Muzik(Otomasyonlu, AnaPencere):
             b.clicked.connect(lambda _, ad=ad: (setattr(self.duzen, "arac", ad), self.duzen.setFocus()))
             self.klip_g.addButton(b)
         self.mini = MiniHarita(self.duzen)
-        ust = alan(serit(self.duzen_d, *self.klip_d.values(), isaret, None, "Yapışma", izgara(self.duzen, "Yakınlığa göre")), alan(self.mini, self.duzen))
+        ust = alan(serit(self.duzen_d, cizgi(), dilimler(self.klip_d.values()), cizgi(), isaret, None, "Yapışma", izgara(self.duzen, "Yakınlığa göre")), alan(self.mini, self.duzen))
         self.duzen.setToolTip("Tıkla: açık deseni koy. Cetvelde Ctrl ile sürükle: döngü.")
         self.bolen = QSplitter(Qt.Vertical)
         self.bolen.addWidget(ust)
         self.bolen.addWidget(self.sekme)
         self.bolen.setChildrenCollapsible(False)
+        self.bolen.setHandleWidth(11)  # kaydırma çubuğu sekmelere değmesin
         self.bolen.setSizes(ILK_YERLESIM[0])
         self.bolen.splitterMoved.connect(lambda *_: self._yerlesim_kaydet())
         self.bolen.setStretchFactor(1, 1)
@@ -527,12 +577,11 @@ class Muzik(Otomasyonlu, AnaPencere):
         self.k_kes = QCheckBox("Yeni nota öncekini sustursun")
         self.k_kes.clicked.connect(lambda x: self._kanal_yaz("kes", x))
         d.addWidget(self.k_kes)
-        self.k_grup, self.k_katman = QComboBox(), QPushButton()
+        self.k_grup, self.k_katman = QComboBox(), MenuKutusu()
         self.k_grup.addItems(["Yok", *(str(i) for i in range(1, beste.KES_GRUBU + 1))])
         self.k_grup.setToolTip("Aynı gruptaki kanallar birbirini susturur: kapalı zil açık zili keser")
         self.k_grup.activated.connect(lambda i: self._kanal_yaz("kesgrup", i))
         d.addLayout(satir("Kesme grubu", self.k_grup))
-        self.k_katman.setMenu(QMenu(self.k_katman))
         self.k_katman.menu().aboutToShow.connect(self._katman_menusu)
         self.k_katman.setToolTip("Bu kanalın notaları seçilen kanallarda da çalar")
         d.addLayout(satir("Katman", self.k_katman))
@@ -724,7 +773,7 @@ class Muzik(Otomasyonlu, AnaPencere):
         self.uzun.setSuffix(" ölçü")
         self.uzun.setToolTip("Açık desenin uzunluğu")
         self.uzun.valueChanged.connect(self._uzunluk)
-        self.desen_sec_k.setFixedWidth(128)
+        self.desen_sec_k.setFixedWidth(116)
         self.desen_sec_k.setToolTip("Açık desen (Page Up, Page Down)")
         self.desen_sec_k.activated.connect(lambda i: self.desen_sec(self.v["desenler"][i]["id"]))
         for o, ad in ((self.tempo, "Tempo"), (self.salinim, "Salınım"), (self.uzun, "Desen uzunluğu"), (self.desen_sec_k, "Açık desen")):
@@ -733,8 +782,9 @@ class Muzik(Otomasyonlu, AnaPencere):
                 o.setKeyboardTracking(False)
                 o.setButtonSymbols(QAbstractSpinBox.NoButtons)
                 o.setFixedWidth(64)
-        self.olcu_d = QPushButton()
-        self.olcu_d.setMenu(QMenu(self.olcu_d))
+        self.olcu_d = MenuKutusu()
+        self.olcu_d.setFixedWidth(68)
+        self.olcu_d.setAccessibleName("Ölçü")
         self.olcu_d.menu().aboutToShow.connect(self._olcu_menusu)
         self.olcu_d.setToolTip("Açık desenin ve şarkının ölçüsü")
         arti = QToolButton(icon=tema.simge("yeni"), toolTip="Yeni desen (F4)")
@@ -742,14 +792,14 @@ class Muzik(Otomasyonlu, AnaPencere):
         arti.clicked.connect(lambda: self.desen_ekle())
         self.olcer = Olcer()
         self.tempo.setToolTip("Tempo. F8'e ritimle bas: tempo vuruşlarından bulunur.")
-        for o in (self.kip_d, self.konum_yazi, QLabel(" Tempo ", objectName="ad"), self.tempo, QLabel("  Salınım ", objectName="ad"), self.salinim, None, self.desen_sec_k, arti, self.uzun, self.olcu_d):
+        for o in (self.kip_d, self.konum_yazi, QLabel(" Tempo ", objectName="ad"), self.tempo, QLabel(" Salınım ", objectName="ad"), self.salinim, None, self.desen_sec_k, arti, None, self.uzun, QLabel(" "), self.olcu_d):
             t.addSeparator() if o is None else t.addWidget(o)
         b = QWidget(objectName="bosluk")
         b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         t.addWidget(b)
         t.addWidget(self.olcer)
         a = self._ust_aktar(aktar)
-        t.addWidget(QLabel("  "))
+        t.addWidget(QLabel(" "))
         t.addAction(a)
         ana = t.widgetForAction(a)
         ana.setObjectName("ana")
