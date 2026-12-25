@@ -5,8 +5,8 @@ import math
 
 import numpy as np
 from PyQt5.QtCore import QPoint, QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import QMenu, QScrollBar, QToolTip, QWidget
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtWidgets import QMenu, QPushButton, QScrollBar, QSizePolicy, QStyle, QStyleOptionButton, QToolTip, QWidget
 
 import beste
 import besteci
@@ -394,6 +394,36 @@ class KanalRafi(Resimli):
             self.kay.setValue(self.kay.value() - 4 * yon)
         else:
             e.ignore()
+
+
+class MenuDugmesi(QPushButton):
+    """Menü açan düğme: simge ve yazı solda, ok sağda. Kendisi çizer; stil sayfasındaki ok, yazının yerini daraltıp son harfi kesiyordu."""
+
+    def sizeHint(self):
+        b = super().sizeHint()
+        b.setWidth(10 + (self.iconSize().width() + 6) * (not self.icon().isNull()) + self.fontMetrics().horizontalAdvance(self.text().strip()) + 34)
+        return b
+
+    def minimumSizeHint(self):
+        return self.sizeHint() if self.sizePolicy().horizontalPolicy() != QSizePolicy.Ignored else super().minimumSizeHint()
+
+    def paintEvent(self, _):
+        o = QStyleOptionButton()
+        self.initStyleOption(o)
+        o.text, o.icon, o.features = "", QIcon(), o.features & ~QStyleOptionButton.HasMenu
+        c, x, h = QPainter(self), 10, self.height()
+        self.style().drawControl(QStyle.CE_PushButton, o, c, self)
+        if not self.icon().isNull():
+            b = self.iconSize()
+            self.icon().paint(c, x, (h - b.height()) // 2, b.width(), b.height(), Qt.AlignCenter, QIcon.Normal if self.isEnabled() else QIcon.Disabled)
+            x += b.width() + 6
+        c.setPen(QColor(tema.YAZI if self.isEnabled() else tema.KAPALI))
+        en = self.width() - x - 26
+        c.drawText(QRect(x, 0, en + 4, h), Qt.AlignVCenter | Qt.AlignLeft, self.fontMetrics().elidedText(self.text().strip(), Qt.ElideRight, en + 4))
+        c.setRenderHint(QPainter.Antialiasing)
+        c.setPen(QPen(QColor(tema.YAZI2 if self.isEnabled() else tema.KAPALI), 1.3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        x, y = self.width() - 15, h / 2 + 0.5
+        c.drawPolyline(QPolygonF([QPointF(x - 3.5, y - 1.8), QPointF(x, y + 1.8), QPointF(x + 3.5, y - 1.8)]))
 
 
 class ZamanIzgarasi(Resimli):

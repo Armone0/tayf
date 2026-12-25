@@ -273,8 +273,6 @@ QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: 
 QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
 QPushButton:focus {{ border-color: {VURGU}; }}
 QPushButton:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
-QPushButton[menulu="true"] {{ padding-right: 19px; }}
-QPushButton[menulu="simgeli"] {{ padding-left: 4px; padding-right: 22px; }}
 QToolButton[karo="true"] {{ border: 1px solid transparent; border-radius: 9px; padding: 6px 2px 4px 2px; font-size: 11px; color: {YAZI2}; }}
 QToolButton[karo="true"]:hover, QToolButton[karo="true"]:focus {{ background: {SECILI}; border-color: {KENAR}; color: {YAZI}; }}
 QPushButton[dilim="ilk"] {{ border-top-right-radius: 0; border-bottom-right-radius: 0; }}
@@ -337,7 +335,6 @@ QWidget#kapsul QPushButton:hover {{ background: {UZERI}; }} QWidget#kapsul QAbst
 QLabel#lcd {{ background: #0f120f; border: 1px solid #333333; border-radius: 4px; color: {VURGU}; font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace; font-size: 15px; font-weight: 600; }}
 QWidget#kart {{ background: #272727; border: 1px solid #333333; border-radius: 8px; }}
 QLabel#kartbaslik {{ color: {YAZI3}; font-size: 10px; font-weight: 600; }}
-QPushButton#calgi {{ text-align: left; padding-left: 8px; }}
 QTabWidget::pane {{ border: none; }} QTabWidget::tab-bar {{ alignment: center; }}
 QScrollBar:vertical {{ width: 6px; background: transparent; }} QScrollBar:horizontal {{ height: 6px; background: transparent; }}
 QScrollBar::handle {{ background: {RAY}; border-radius: 3px; min-height: 24px; min-width: 24px; }}

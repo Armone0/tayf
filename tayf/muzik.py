@@ -28,7 +28,7 @@ from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikoto import Otomasyonlu
-from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni
+from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni
 from parcalar import AnaPencere, Isci, Kaydirici
 
 IZGARALAR = {"Yakınlığa göre": 0, "Ölçü": OLCU, "Vuruş": PPQ, "1/2 vuruş": PPQ // 2, "1/3 vuruş": PPQ // 3, "Adım": ADIM, "1/6 vuruş": PPQ // 6, "1/2 adım": ADIM // 2, "Serbest": 1}
@@ -362,11 +362,6 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.statusBar().addWidget(self.durum)
         self.statusBar().addPermanentWidget(self.yuk_yazi)
         self._odaksiz(self)
-        for o in self.findChildren(QPushButton):
-            if o.menu():
-                o.setProperty("menulu", "simgeli" if not o.icon().isNull() else "true")
-                o.style().unpolish(o)
-                o.style().polish(o)
         for o in (self.tempo, self.salinim, self.uzun):
             o.lineEdit().returnPressed.connect(self.setFocus)
         self.k_ad.returnPressed.connect(self.setFocus)
@@ -432,9 +427,9 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
             d.addWidget(ust)
             d.addWidget(alt, 1)
             return w
-        kanal_ekle = QPushButton(tema.simge("yeni"), "Kanal ekle")
+        kanal_ekle = MenuDugmesi(tema.simge("yeni"), "Kanal ekle")
         kanal_ekle.setMenu(self._hazir_menusu(QMenu(kanal_ekle), self.kanal_ekle, True))
-        doldur = QPushButton(tema.simge("degnek"), "Doldur")
+        doldur = MenuDugmesi(tema.simge("degnek"), "Doldur")
         m = QMenu(doldur)
         for ad, a in (("Her adım", 1), ("İki adımda bir", 2), ("Dört adımda bir (vuruş)", 4), ("Sekiz adımda bir", 8), ("Vuruş araları", -4)):
             m.addAction(ad, lambda a=a: self.kanal_doldur(a))
@@ -449,7 +444,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         m.addAction("Temizle", lambda: self.kanal_doldur(0))
         doldur.setMenu(m)
         doldur.setToolTip("Seçili kanalın adımlarını doldur")
-        ritimler = QPushButton(tema.simge("davul"), "Ritimler")
+        ritimler = MenuDugmesi(tema.simge("davul"), "Ritimler")
         m = QMenu(ritimler)
         m.aboutToShow.connect(lambda m=m: self._ritim_menusu(m))
         ritimler.setMenu(m)
@@ -482,7 +477,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.gama_yapis = QCheckBox("Gamda kal")
         self.gama_yapis.setToolTip("Yeni ve taşınan notalar en yakın gam sesine oturur")
         self.gama_yapis.toggled.connect(lambda x: setattr(self.piyano, "gama_yapis", x))
-        araclar = QPushButton("Araçlar")
+        araclar = MenuDugmesi("Araçlar")
         araclar.setMenu(karo_paneli(QMenu(araclar), ARAC_KAROLARI, self.arac_calistir))
         araclar.setToolTip("Seçili notalara, seçim yoksa kanalın bütün notalarına uygulanır")
         self.arac_d, self.arac_g = {}, QButtonGroup(self)
@@ -508,11 +503,11 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz")):
             self.sekme.setTabIcon(i, tema.simge(r, tema.YAZI2))
         self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
-        self.duzen_d = QPushButton("Düzen 1")
+        self.duzen_d = MenuDugmesi("Düzen 1")
         self.duzen_d.setMenu(QMenu(self.duzen_d))
         self.duzen_d.menu().aboutToShow.connect(self._duzen_menusu)
         self.duzen_d.setToolTip("Aynı desenlerle birkaç ayrı diziliş")
-        isaret = QPushButton(tema.simge("bayrak"), "İşaret")
+        isaret = MenuDugmesi(tema.simge("bayrak"), "İşaret")
         isaret.setMenu(QMenu(isaret))
         isaret.menu().aboutToShow.connect(lambda: self._isaret_menusu(isaret.menu()))
         isaret.setToolTip("Çalma çizgisinin olduğu yere bölüm adı ya da tempo değişimi koy")
@@ -622,8 +617,9 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         s.addWidget(self.k_ad, 1)
         s.addWidget(self.k_renk)
         d.addLayout(s)
-        self.k_calgi = QPushButton(objectName="calgi")
+        self.k_calgi = MenuDugmesi(objectName="calgi")
         self.k_calgi.setIconSize(QSize(16, 16))
+        self.k_calgi.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.k_calgi.setMenu(self._hazir_menusu(QMenu(self.k_calgi), self.calgi_degistir, True))
         self.k_calgi.setToolTip("Başka bir çalgı ya da hazır ses seç")
         d.addWidget(self.k_calgi)
@@ -673,12 +669,12 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.m_gonder = QVBoxLayout()
         self.m_gonder.setSpacing(2)
         d.addLayout(self.m_gonder)
-        self.m_gonder_ekle = QPushButton(tema.simge("yeni"), "Başka ize gönder")
+        self.m_gonder_ekle = MenuDugmesi(tema.simge("yeni"), "Başka ize gönder")
         self.m_gonder_ekle.setMenu(QMenu(self.m_gonder_ekle))
         self.m_gonder_ekle.menu().aboutToShow.connect(self._gonder_menusu_doldur)
         d.addWidget(self.m_gonder_ekle)
         d = kart(dis, "EFEKTLER")
-        s, b = QHBoxLayout(), QPushButton(tema.simge("yeni"), "Efekt ekle")
+        s, b = QHBoxLayout(), MenuDugmesi(tema.simge("yeni"), "Efekt ekle")
         m = QMenu(b)
         for tur, sinif in sesefekt.EFEKTLER.items():
             m.addAction(sinif.AD, lambda tur=tur: self.efekt_ekle(tur))
@@ -970,7 +966,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
             return self.tik
         if self.sarki and self.caliyor:  # şarkı çalarken açık desenin neresindeyiz
             for p in self.v["parcalar"]:
-                if p["desen"] == self.desen_no and p["bas"] <= self.tik < p["bas"] + p["uzun"]:
+                if p.get("desen") == self.desen_no and p["bas"] <= self.tik < p["bas"] + p["uzun"]:
                     return (self.tik - p["bas"] + p["ofset"]) % self.desen()["uzun"]
         return None
 
@@ -1322,7 +1318,7 @@ class Muzik(Otomasyonlu, Makamli, AnaPencere):
         self.desen_sec(d["id"])
 
     def desen_sil(self):
-        n = sum(p["desen"] == self.desen_no for p in self.v["parcalar"])
+        n = sum(p.get("desen") == self.desen_no for p in self.v["parcalar"])
         if len(self.v["desenler"]) == 1:
             self.haber("Son desen silinemez.")
             return
