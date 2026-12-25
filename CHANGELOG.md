@@ -384,6 +384,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.8.1]: https://github.com/Armone0/tayf/releases/tag/v2.8.1
 [2.6]: https://github.com/Armone0/tayf/releases/tag/v2.6
 [2.5.3]: https://github.com/Armone0/tayf/releases/tag/v2.5.3
 [2.5]: https://github.com/Armone0/tayf/releases/tag/v2.5
