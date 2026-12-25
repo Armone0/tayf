@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Korkut, menüler:** Araçlar menüsü simgeli bir panel oldu, çizim araçları ve kanal ekleme menüsü simge aldı. Bütün modüllerde menülerin köşeleri yuvarlak.
+
 ## [2.10] - 2026-12-25
 
 Yeni modül: beyaz tahta için Akana. Korkut'a otomasyon ve MIDI klavye geldi.
