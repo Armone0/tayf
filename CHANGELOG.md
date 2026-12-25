@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.5] - 2026-12-25
+
+Açılışta modül seçilen ana menü, işi modüller arasında taşıyan Gönder düğmesi; Ayzıt'ta kişi maskesi, kamera kalibrasyonu ve yumuşak parıltı.
 
 ### Eklendi
 
@@ -287,6 +289,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.5]: https://github.com/Armone0/tayf/releases/tag/v2.5
 [2.4]: https://github.com/Armone0/tayf/releases/tag/v2.4
 [2.2]: https://github.com/Armone0/tayf/releases/tag/v2.2
 [2.1]: https://github.com/Armone0/tayf/releases/tag/v2.1

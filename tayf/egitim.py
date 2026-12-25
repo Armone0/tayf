@@ -365,6 +365,14 @@ def yenilik_fotograf(p):
         ("Maskeleri birleştir", "Bir maske seçiliyken çıkan <b>Birleştir</b> düğmesi ona yer ekler ya da ondan çıkarır. Gökyüzünü seçip "
          "ağacı fırçayla çıkarmak gibi.", lambda: [p.maske_dugme["Gökyüzü"], t],
          lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_dugme["Gökyüzü"]))), None),
+        ("Maskenin kendi rengi", "Seçili maskenin ayarlarının altındaki <b>Ton eğrisi</b> ve <b>Renklendirme</b> yalnız o yeri değiştirir: "
+         "gökyüzünü ısıtır, yüzü olduğu gibi bırakırsın.", lambda: [p.maske_ek["Ton eğrisi"][0], p.maske_ek["Renklendirme"][0], t],
+         lambda: (p._arac("maske"), QTimer.singleShot(50, goster(p.maske_ek["Ton eğrisi"][0]))), None),
+        ("Toz lekelerini göster", "Leke silerken bu kutuyu işaretle: fotoğraf siyaha döner, zor görülen toz ve lekeler beyaz nokta olur. "
+         "Tıklayıp silersin.", lambda: [p.toz, t], lambda: (p._arac("leke"), QTimer.singleShot(50, goster(p.toz))), None),
+        ("Kamera, parıltı, vektörskop", "Renk karışımındaki <b>Kamera</b> sekmesi bütün renkleri birlikte kaydırır. <b>Yumuşak parıltı</b> Detay ve "
+         "efekt bölümünde, renk kaymasını gösteren <b>Vektörskop</b> Görünüm menüsünde.", lambda: [p.hsl_bolum.baslik, t],
+         ac(p.hsl_bolum, p.hsl_bolum.baslik), None),
         ("Kopyalar ve geçmiş", "<b>Yeni kopya</b> aynı fotoğrafın ikinci bir düzenlemesini açar, dosya çoğalmaz. Altındaki <b>Geçmiş</b> "
          "bölümünde tıkladığın adıma dönersin.", lambda: [p.kopya_bolum.baslik, t], ac(p.kopya_bolum, p.kopya_bolum.baslik), None),
         ("Seç, işaretle, karşılaştır", "<b>S</b> seçildi, <b>X</b> reddedildi der, <b>6-9</b> renk etiketi verir. <b>Shift+K</b> iki "
@@ -390,6 +398,8 @@ def yenilik_fotograf(p):
          "uygulaması Ayzıt, Ülgen, Tulpar ve Ulukayın'da sen izlerken çalışır. Beğenmezsen Ctrl+Z. İzin her açılışta kapalı gelir.", lambda: _menu_yeri(p, "Araçlar"), None, None),
         ("Dışa aktarma kuyruğu", "Çok fotoğraf aktarırken <b>Ctrl+Shift+E</b> ile sırayı görür, bekleyenleri tek tek iptal edersin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
+         "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
         ("Sırada Ülgen", "Bitir'e basınca bu fotoğraf Ülgen'e geçer, tur orada sürer.",
          lambda: [], None, None),
     ], bitince)
