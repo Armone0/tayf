@@ -11,15 +11,17 @@ from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QMenu, QPushButton, QW
 import gecis
 import tema
 
-# Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa. (ad, simge, tür, ne işe yarar, adı nereden)
+# Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF. (ad, simge, tür, ne işe yarar, adı nereden)
 MODULLER = (
     ("Ayzıt", "ayarlar", "Fotoğraf", "Işık, renk, maske ve onarım", "Adını güzellik tanrıçasından alır."),
     ("Ülgen", "katmanlar", "Katmanlar", "Fotoğraf birleştirme, afiş, arka plan silme", "Adını kat kat göğün yaratıcısından alır."),
     ("Tulpar", "kalem", "Çizim", "Logo, ikon ve şekiller", "Adını kanatlı attan alır."),
-    ("Ulukayın", "sayfa", "Sayfalar", "Broşür, sunum, kartvizit ve PDF", "Adını yapraklı dünya ağacından alır."))
+    ("Ulukayın", "sayfa", "Sayfalar", "Broşür, sunum, kartvizit ve PDF", "Adını yapraklı dünya ağacından alır."),
+    ("Korkut", "nota", "Müzik", "Ritim, ezgi, çalgılar ve mikser", "Adını kopuzun atası sayılan Dede Korkut'tan alır."),
+    ("Bitig", "metin_duzenle", "PDF", "Yazısını değiştir, imzala, birleştir, karart", "Adını eski Türkçedeki “yazı, kitap” sözünden alır."))
 IPUCU = "Fotoğrafı ya da projeyi bu pencereye sürükleyebilirsin; doğru modülde açılır."
 # Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı daha yapılmamış modül. Renkler logodaki sıradadır.
-DALLAR = (("Görsel", (1, 0, "Tasarım", "Mockup")), ("Çizim", (2, "Arayüz")), ("Yazı", (3, "PDF")), ("Ses ve video", ("Ses ve video", "Hareket")))
+DALLAR = (("Görsel", (1, 0, "Tasarım", "Mockup")), ("Çizim", (2, "Arayüz")), ("Yazı", (3, 5)), ("Ses ve video", (4, "Hareket")))
 TEK = Qt.AlignLeft | Qt.AlignVCenter
 KART_BOY, KART_KISA, SATIR_ARA = 104, 84, 12  # yer daralınca önce kartlar KART_KISA'ya iner, sonra kollar kısalır
 ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 30

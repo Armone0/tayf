@@ -301,6 +301,72 @@ def sayfa_egitimi(p):
 
 # ---------- yenilikler turu: Fotoğraf -> Katman Stüdyosu -> Çizim ----------
 
+def muzik_egitimi(p):
+    """Örnek ritim boş bir desende yapılır; açık şarkının öbür desenleri değişmez."""
+    k = p.v["kanallar"]
+    ilk = {}
+
+    def adimlar():
+        p.sekme.setCurrentIndex(0)
+        if "desen" not in ilk:
+            if any(p.desen()["nota"].values()):
+                p.desen_ekle()
+            ilk["desen"] = p.desen_no
+        p.kip(False)
+
+    def sayi():
+        return sum(len(l) for l in p.desen()["nota"].values())
+
+    def parca():
+        ilk["parca"] = len(p.v["parcalar"])
+    Egitim(p, [
+        ("Korkut", "Burası müzik stüdyosu. Önce kısa <b>desenler</b> yaparsın, sonra onları <b>şarkı düzeninde</b> yan yana dizersin.", lambda: [], None, None),
+        ("Ritim kur", "Her satır bir çalgı, her kutu bir adım. Kutulara tıkla: en az <b>dört adım</b> koy. Sağ tık siler.",
+         lambda: [p.raf_kay], adimlar, lambda: sayi() >= 4),
+        ("Dinle", "<b>Boşluk</b> tuşuna bas ya da çal düğmesine tıkla. Desen döner, çalarken de adım ekleyebilirsin.",
+         lambda: [p.menu_d.parent()], None, lambda: p.caliyor),
+        ("Klavyenle çal", f"Bir çalgının adına tıkla, sonra <b>Z</b> ile <b>M</b> arasındaki tuşlara bas: bilgisayarın klavyesi piyano olur. "
+         f"{'Son kanalı dene.' if k else ''}", lambda: [p.raf_kay], None, lambda: bool(p.basili)),
+        ("Ezgi yaz", "<b>Piyano</b> sekmesi seçili çalgının notalarını gösterir. Tıkla: nota koy, sağ kenarından çek: uzat, sağ tık: sil. Alttaki çubuklar notanın gücüdür.",
+         lambda: [p.sekme], lambda: p.sekme.setCurrentIndex(1), None),
+        ("Şarkıyı diz", "Üstteki alana tıkla: açık desen oraya yerleşir. Kenarından çekersen tekrarlanır.", lambda: [p.duzen], parca, lambda: len(p.v["parcalar"]) > ilk["parca"]),
+        ("Sesi biçimlendir", "Seçili çalgının bütün ayarları sağda. En üstteki düğme başka bir çalgı seçtirir.", lambda: [p.panel], lambda: p.sekme.setCurrentIndex(0), None),
+        ("Karıştır", "<b>Mikser</b> sekmesinde her çalgının kendi izi var: düzeyini ayarla, sağdan yankı, oda, ekolayzer gibi <b>efektler</b> ekle.",
+         lambda: [p.sekme, p.panel], lambda: p.sekme.setCurrentIndex(2), None),
+        ("Dosyaya ver", "<b>Dışa aktar</b> şarkını WAV, MP3, FLAC ya da OGG yapar. Kaydet ise projeyi saklar, sonra kaldığın yerden sürersin. Hepsi bu!",
+         lambda: [p.menu_d.parent()], lambda: p.sekme.setCurrentIndex(0), None),
+    ])
+
+
+def pdf_egitimi(p):
+    """Belge yoksa küçük bir örnekle yapılır; açık belgede yapılan her adım geri alınabilir."""
+    if not p.sayfalar:
+        p.ornek_ac()
+
+    def say(f):
+        return sum(bool(f(e)) for s in p.sayfalar for e in s.ekler)
+    silinen, vurgu, resim = sum(len(s.silinen) for s in p.sayfalar), say(lambda e: e["tur"] == "vurgu"), say(lambda e: e["tur"] in ("resim", "kalem"))
+
+    def dugme(k):
+        return p.arac_grubu.get(k) or p.arac_cubugu.widgetForAction(p.e_arac[k])
+    Egitim(p, [
+        ("Bitig: PDF", "Burada PDF'in yazısını değiştirir, sayfalarını düzenler, imzalarsın. Açtığın dosya değişmez, kaydedince yenisi oluşur.",
+         lambda: [], None, None),
+        ("Yazıyı değiştir", "<b>Yazıyı değiştir</b> aracı seçili. Sayfadaki bir satıra tıkla, yeni metni sağdaki kutuya yaz.",
+         lambda: [p.s, dugme("duzenle"), p.panel], lambda: p._arac("duzenle"), lambda: sum(len(s.silinen) for s in p.sayfalar) > silinen),
+        ("Vurgula", "Yazının üstünde sürükle, fosforlu kalem gibi boyanır. Düğmenin okunda altını ve üstünü çizme de var.",
+         lambda: [p.s, dugme("vurgu")], lambda: p._arac("vurgu"), lambda: say(lambda e: e["tur"] == "vurgu") > vurgu),
+        ("İmzala", "<b>I</b> tuşuna ya da soldaki imza düğmesine bas: fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını seç.",
+         lambda: [p.s, p.arac_cubugu], lambda: p._arac("tasi"), lambda: say(lambda e: e["tur"] in ("resim", "kalem")) > resim),
+        ("Gizli bilgiyi karart", "Karartılan yer yalnız örtülmez: kaydedince altındaki yazı dosyadan silinir. O sayfa resme dönüşür.",
+         lambda: [dugme("karart")], None, None),
+        ("Sayfaları düzenle", "Sayfaları sürükleyip sırala. Alttaki düğmeler sayfa ekler, çoğaltır, döndürür ve siler. <b>+</b> başka bir PDF'i de ekler.",
+         lambda: [p.sayfa_kap], None, None),
+        ("Kaydet ya da böl", "<b>Dışa aktar</b> PDF'i böler, küçültür ya da sayfaları resim yapar. <b>Kaydet</b> düzenlenmiş kopyayı yazar. Hepsi bu!",
+         lambda: [p.ust_ana], None, None),
+    ])
+
+
 def _menu_yeri(p, ad):
     c = p.menuBar()
     e = next((e for e in c.actions() if e.text().replace("&", "") == ad), None)
@@ -400,6 +466,8 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
+        ("İki yeni modül", "<b>Ana menü</b>'de müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. İkisinin de kendi kısa eğitimi var.",
+         lambda: [p.menu_d], None, None),
         ("Sırada Ülgen", "Bitir'e basınca bu fotoğraf Ülgen'e geçer, tur orada sürer.",
          lambda: [], None, None),
     ], bitince)

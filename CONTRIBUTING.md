@@ -26,15 +26,16 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_muzik.py`, `test_pdf.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
-- **PR'da ve `canli` dalında** yalnız değişen dosyaya bağlı testler. Bağları `testler/sec.py` import satırlarından okur, elle liste tutulmaz. Bağı bilinmeyen bir dosya değişirse hepsi çalışır.
+- **Her PR'da ve gönderimde** yalnız değişen modülün testleri; birkaç modülün kullandığı ortak dosya değişince onların hepsi. Bağları `testler/sec.py` import satırlarından okur, elle liste tutulmaz. Bağı bilinmeyen bir dosya değişirse hepsi çalışır.
 - **Yalnız belge** (`docs/`, `.md`) değişince hiçbiri.
-- **`main`'e giden PR'da ve `main`'de** hepsi; sürümden önce bunun geçmesi beklenir.
+- **Sürümde** (`main`'e giden PR) son sürümden beri değişen modüllerin testleri.
+- **Hepsi** yalnız elle: Actions > CI > Run workflow. Modüller arası bir bozulma seçilen testlerde görülmeyebilir; büyük bir değişiklikten sonra bunu çalıştır.
 
-Ana pencere bütün modülleri açtığı için `tayf/` içindeki çoğu dosya testlerin çoğuna bağlıdır. Yeni test dosyası kendiliğinden çalışır; uzun sürüyorsa `sec.py` içindeki `GRUPLAR`'a yerleştir.
+Yeni test dosyası kendiliğinden çalışır; uzun sürüyorsa `sec.py` içindeki `GRUPLAR`'a yerleştir.
 
 ## Hangi dosya ne yapıyor?
 
@@ -51,6 +52,11 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
+| `belge_pdf.py`, `pdf.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor |
+| `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
+| `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
+| `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |
+| `calisma.py` | PyQt5'ten önce Microsoft C++ kitaplığının yenisini yükler; onsuz pedalboard Windows'ta çöker |
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
@@ -76,6 +82,7 @@ python exe_yap.py
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
 - `islem.py`, `coklu.py`, `dosya.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
+- `ses.py`, `calgi.py`, `sesefekt.py` ve `beste.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.
 - Uzun işler `Isci` ile arka planda yürür, arayüz donmaz.

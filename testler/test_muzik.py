@@ -1,0 +1,319 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Müzik penceresi: adımlar, piyano, şarkı düzeni, mikser, geri alma, dosyalar, kayıt, kurtarma. Çalıştır: python testler/test_muzik.py [görüntü klasörü]"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import calisma  # noqa: F401  PyQt5'ten önce kalmalı
+import numpy as np
+from PyQt5.QtCore import QPoint, Qt
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QMessageBox
+
+import beste
+import muzik
+import ses
+import uygulama
+from beste import ADIM, OLCU, PPQ
+from test_uygulama import bekle
+
+CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+
+def cek(w, ad):
+    if CIKTI:
+        QTest.qWait(300)
+        w.grab().save(str(CIKTI / f"{ad}.png"))
+
+
+def suruk(o, a, b, dugme=Qt.LeftButton, tus=Qt.NoModifier):
+    QTest.mousePress(o, dugme, tus, a)
+    from PyQt5.QtCore import QEvent, QPointF
+    from PyQt5.QtGui import QMouseEvent
+    from PyQt5.QtWidgets import QApplication
+    for i in (1, 2, 3):
+        p = QPointF(a) + QPointF(b - a) * i / 3
+        QApplication.sendEvent(o, QMouseEvent(QEvent.MouseMove, p, Qt.NoButton, dugme, tus))
+    QTest.mouseRelease(o, dugme, tus, b)
+
+
+def raf(w):
+    r = w.raf
+
+    def yer(kanal, adim):
+        return QPoint(int(r.SOL + (adim + 0.5) * r.adim), int(r.UST + (kanal + 0.5) * r.SATIR))
+    for a in (0, 4, 8, 12):
+        QTest.mouseClick(r, Qt.LeftButton, pos=yer(0, a))
+    n = w.desen()["nota"]["1"]
+    assert [x[:3] for x in n] == [[a * ADIM, 0, 60] for a in (0, 4, 8, 12)]
+    QTest.mouseClick(r, Qt.LeftButton, pos=yer(0, 4))  # dolu adıma tıklamak siler
+    assert len(n) == 3
+    suruk(r, yer(2, 0), yer(2, 3))
+    assert len(w.desen()["nota"]["3"]) == 4
+    QTest.mousePress(r, Qt.RightButton, pos=yer(2, 1))
+    QTest.mouseRelease(r, Qt.RightButton, pos=yer(2, 1))
+    assert len(w.desen()["nota"]["3"]) == 3
+    suruk(r, yer(0, 0), yer(0, 0) + QPoint(0, 40), tus=Qt.AltModifier)
+    assert n[0][3] < 100, "Alt ile sürüklemek adımın gücünü değiştirir"
+    for _ in range(3):
+        w.gecmise_git(-1)
+    assert len(w.desen()["nota"].get("3", [])) == 0 and w.desen()["nota"]["1"][0][3] == 100, "bir sürükleme tek adımda geri alınır"
+    w.gecmise_git(1)
+    assert len(w.desen()["nota"]["3"]) == 4
+    y = r.UST + r.SATIR // 2
+    QTest.mouseClick(r, Qt.LeftButton, pos=QPoint(15, y))
+    assert w.v["kanallar"][0]["sessiz"]
+    QTest.mouseClick(r, Qt.LeftButton, pos=QPoint(15, y))
+    suruk(r, QPoint(65, y), QPoint(65, y + 20))
+    assert w.v["kanallar"][0]["duzey"] == 58
+    w.kanal_doldur(4)
+    w.kanal_sec(6)
+    assert w.k_ad.text() == "Piyano" and w.piyano.notalar() == []
+
+
+def piyano(w):
+    w.piyano_ac(6)
+    p = w.piyano
+    p.dikey.setValue((127 - 72) * p.satir)
+    g = p.izgara()
+
+    def yer(t, perde):
+        return QPoint(int(p.x(t)) + 2, int(p.y(127 - perde)) + p.satir // 2)
+    p.son_uzun = 2 * ADIM
+    QTest.mouseClick(p, Qt.LeftButton, pos=yer(0, 69))
+    QTest.mouseClick(p, Qt.LeftButton, pos=yer(PPQ, 67))
+    n = p.notalar()
+    assert n == [[0, 2 * ADIM, 69, 100, 0], [PPQ, 2 * ADIM, 67, 100, 0]], n
+    r = p.kutu(n[0])
+    suruk(p, QPoint(int(r.right()) - 2, int(r.center().y())), QPoint(int(p.x(3 * ADIM)), int(r.center().y())))
+    assert n[0][1] == 3 * ADIM
+    suruk(p, yer(PPQ + 4, 67), yer(2 * PPQ + 4, 70))
+    assert n[1][0] == 2 * PPQ and n[1][2] == 70, "sürüklenen nota ızgaraya oturur"
+    suruk(p, yer(3 * PPQ, 72), yer(0, 66) - QPoint(1, 0), tus=Qt.ControlModifier)
+    assert len(p.secim) == 2, "Ctrl ile sürüklemek seçer"
+    QTest.keyClick(p, Qt.Key_Up)
+    assert sorted(x[2] for x in n) == [70, 71]
+    w.kopyala()
+    w.tik = 3.0 * PPQ
+    w.kip(False)
+    w.yapistir()
+    assert len(n) == 4 and min(x[0] for x in p.secim) == 3 * PPQ
+    w.gecmise_git(-1)
+    n = p.notalar()
+    assert len(n) == 2 and not p.secim
+    suruk(p, yer(0, 70), yer(PPQ, 60), tus=Qt.ShiftModifier)
+    assert len(n) == 3 and any(x[2] == 60 for x in n), "Shift ile sürüklemek kopyalar"
+    QTest.mouseClick(p, Qt.RightButton, pos=yer(PPQ, 60))
+    assert len(n) == 2
+    QTest.mouseClick(p, Qt.LeftButton, pos=QPoint(int(p.x(0)) + 3, p.height() - 14))
+    assert n[0][3] < 20, "güç şeridi"
+    n[0][0] = 5
+    w.degisti()
+    w.oturt()
+    assert n[0][0] % g == 0
+    w.uzat()
+    assert n[0][1] == 2 * PPQ - n[0][0]
+    w.gam.setCurrentText("Hicaz")
+    w._gam_yaz()
+    assert w.v["gam"][1] == "Hicaz"
+    cek(w, "piyano")
+
+
+def duzen(w):
+    d = w.duzen
+    yer = lambda t, iz: QPoint(int(d.x(t)) + 3, int(d.y(iz)) + d.satir // 2)  # noqa: E731
+    QTest.mouseClick(d, Qt.LeftButton, pos=yer(0, 0))
+    QTest.mouseClick(d, Qt.LeftButton, pos=yer(OLCU, 1))
+    p = w.v["parcalar"]
+    assert [(x["bas"], x["iz"], x["uzun"], x["desen"]) for x in p] == [(0, 0, OLCU, 1), (OLCU, 1, OLCU, 1)] and p[0]["id"] != p[1]["id"]
+    r = d.kutu(p[0])
+    suruk(d, QPoint(int(r.right()) - 2, int(r.center().y())), QPoint(int(d.x(3 * OLCU)), int(r.center().y())))
+    assert p[0]["uzun"] == 3 * OLCU
+    suruk(d, QPoint(int(d.x(OLCU)), 8), QPoint(int(d.x(3 * OLCU)), 8), tus=Qt.ControlModifier)
+    assert w.v["dongu"] == [OLCU, 3 * OLCU]
+    QTest.mouseClick(d, Qt.LeftButton, pos=QPoint(int(d.x(2 * OLCU)), 8))
+    assert w.sarki and w.tik == 2 * OLCU
+    QTest.mouseClick(d, Qt.RightButton, pos=QPoint(int(d.x(OLCU)), 8))
+    assert w.v["dongu"] is None
+    w.desen_ekle(True)
+    assert len(w.v["desenler"]) == 2 and w.desen()["nota"] and w.desen_no != 1
+    QTest.mouseClick(d, Qt.LeftButton, pos=yer(4 * OLCU, 2))
+    assert p[-1]["desen"] == w.desen_no
+    w.desen_sil()
+    assert len(w.v["parcalar"]) == 2 and w.desen_no == 1
+    cek(w, "duzen")
+
+
+def mikser(w):
+    w.sekme.setCurrentIndex(2)
+    QTest.qWait(50)
+    w.iz_sec(1)
+    m = w.mikser
+    k = m._parcalar(1)["kol"]
+    suruk(m, QPoint(k.center().x(), k.center().y()), QPoint(k.center().x(), k.center().y() + 30))
+    assert w.v["mikser"][1]["duzey"] < 80
+    QTest.mouseClick(m, Qt.LeftButton, pos=m._parcalar(2)["solo"].center())
+    assert w.v["mikser"][2]["solo"]
+    w.gecmise_git(-1)
+    w.iz_sec(5)
+    for tur in muzik.sesefekt.EFEKTLER:  # her efektin paneli açılır
+        w.efekt_ekle(tur)
+    e = w.v["mikser"][5]["efekt"]
+    assert len(e) == beste.EN_COK_EFEKT and w.e_liste.count() == len(e)
+    w.efekt_tasi(-1)
+    assert e[-2]["id"] == w.efekt_no
+    w.efekt_sil()
+    assert len(e) == beste.EN_COK_EFEKT - 1
+    w.e_liste.setCurrentRow(2)
+    w.e_paneller["komp"].o["esik"]._yeni(-33)
+    assert e[2]["ayar"]["esik"] == -33 and w.e_yan_satir.isVisible()
+    w.e_yan.setCurrentIndex(w.e_yan.findData(1))
+    w._yan_yaz(0)
+    assert e[2]["yan"] == 1
+    w.gonder_ekle(7)
+    w.iz_sec(7)
+    w.gonder_ekle(5)  # halka olurdu
+    assert w.v["mikser"][5]["gonder"] == [[7, 50]] and w.v["mikser"][7]["gonder"] == [] and "halka" in w.bildirim.yazi.text()
+    cek(w, "mikser")
+    for tur in muzik.sesefekt.EFEKTLER:
+        if tur not in w.e_paneller:
+            w.v["mikser"][8]["efekt"] = []
+            w.iz_sec(8)
+            w.efekt_ekle(tur)
+
+
+def calma(w):
+    w.kip(False)
+    w.sekme.setCurrentIndex(0)
+    w.dur()
+    QTest.keyClick(w, Qt.Key_Space)
+    assert w.caliyor
+    QTest.qWait(600)
+    assert w.tik > 0 and w.raf.vuran
+    w.kanal_sec(6)
+    w.e_kayit.trigger()
+    n = len(w.piyano.notalar())
+    QTest.keyPress(w, Qt.Key_C)
+    QTest.qWait(200)
+    assert w.basili
+    QTest.keyRelease(w, Qt.Key_C)
+    yeni = w.piyano.notalar()
+    assert len(yeni) == n + 1 and yeni[-1][2] == 64 and yeni[-1][1] > 0 and yeni[-1][0] % w.izgara(w.piyano) == 0
+    w.e_kayit.trigger()
+    w.cal()
+    assert not w.caliyor
+    t = w.tik
+    QTest.qWait(150)
+    assert w.tik == t
+    w.kip(True)
+    w.git(3 * OLCU - 20, True)
+    w.cal()
+    bekle(lambda: not w.caliyor, 5)
+    assert w.tik == 0, "şarkı bitince başa döner"
+    for tur in ("Kick", "Bağlama", "Elektrikli piyano", "Kilise orgu", "Süper testere", "Piyano"):  # her çalgının paneli
+        w.calgi_degistir(tur)
+    assert w.kanal()["tur"] == "piyano" and w.kanal()["ad"] == "Piyano"
+
+
+def dosyalar(w, d):
+    x = np.zeros((2, 20000), np.float32)
+    x[:, :8000] = 0.4 * np.sin(np.arange(8000) * 0.06)
+    ses.yaz(d / "vuruş.flac", x, "FLAC, kayıpsız")
+    w.ses_ekle(d / "vuruş.flac")
+    k = w.kanal()
+    assert k["tur"] == "ornek" and k["ad"] == "vuruş" and "vuruş" in w.k_calgi.text()
+    w.kanal_doldur(4)
+    assert w.kaydedilmemis() and w._yaz(str(d / "is.tmz")) and not w.kaydedilmemis() and w.ozet()["durum"] == "Kaydedildi"
+    v = json.loads(json.dumps(w.v))
+    w.sese_cevir(d / "cikti.mp3", "MP3, 192 kbit/sn", tavan=True)
+    bekle(lambda: "cikti" in w.bildirim.yazi.text(), 60)
+    assert abs(np.abs(ses.oku(d / "cikti.mp3")).max() - 0.966) < 0.06
+    w.sese_cevir(d / "izler.wav", "WAV, 16 bit", "Mikser izleri ayrı ayrı")
+    bekle(lambda: "ayrı ayrı" in w.bildirim.yazi.text(), 90)
+    assert len(list(d.glob("izler *.wav"))) >= 3
+    beste.midi_yaz(d / "a.mid", w.v)
+    w.midi_al(d / "a.mid")
+    assert len(w.v["desenler"]) == 2 and w.desen()["ad"] == "a"
+    w.kayitli = w.gecmis[w.sira]
+    w.proje_yukle(d / "is.tmz")
+    assert w.v == v and "vuruş" in w.ornekler and w.sira == 0
+    w.proje_yukle(d / "a.mid")
+    assert w.ad == "a" and w.v["parcalar"] and len(w.v["desenler"]) == 1
+
+
+def uygulamada(d):
+    """Ana menüden açılır, işi yerinde kalır, çökünce geri gelir, kapanışta sorar."""
+    w = uygulama.Pencere()
+    w.menu_goster()
+    w.kurtarma_baslat()
+    kart = w.menu.kartlar[4]
+    assert kart.ad == "Korkut"
+    kart.click()
+    m = w.muzik
+    assert m.isVisible() and m.acik and m.v["parcalar"], "ilk açılışta örnek şarkı"
+    m.bildirim.goster.click()
+    e = m.acik_egitim
+    for i in range(1, len(e.adimlar) + 1):
+        e.git(i)
+        cek(m, f"egitim_{i}")
+    assert m.acik_egitim is None
+    m.kanal_ekle("Def")
+    m.cal()
+    m.menu_d.click()
+    assert w.menu.isVisible() and kart.is_["durum"] == "Kaydedilmedi" and m.calar is None and not m.caliyor
+    m.kurtarma_yaz()
+    bekle(lambda: muzik.Muzik.kurtarma.exists(), 5)
+    n = len(m.v["kanallar"])
+    m.belge_birak()
+    m.kurtar_isci.kapat()
+    beste.kaydet(beste.ornek(), {}, muzik.Muzik.kurtarma)  # çökmüş gibi
+    w.kilit.unlock()
+    w2 = uygulama.Pencere()
+    eski, sorulan = (QMessageBox.question, QMessageBox.exec_), []
+    try:
+        QMessageBox.question = lambda *a: QMessageBox.Yes
+        w2.menu_goster()
+        w2.kurtarma_baslat()
+        assert w2.muzik.acik and w2.muzik.kaydedilmemis() and w2.muzik.ad == "Kurtarılan müzik" and n > 10
+        QMessageBox.exec_ = lambda k: (sorulan.append(k.windowTitle()), next(b for b in k.buttons() if b.text() == "Kaydetme").click())
+        assert w2.menu.close() and sorulan == ["Korkut"] and w2.kapandi and not muzik.Muzik.kurtarma.exists()
+    finally:
+        QMessageBox.question, QMessageBox.exec_ = eski
+    m.kurtar_isci = None
+    w.close()
+    w3 = uygulama.Pencere()
+    beste.kaydet(beste.ornek(), {}, d / "ş.tmz")
+    w3.dosya_ac(d / "ş.tmz")
+    assert w3.muzik.isVisible() and w3.muzik.ad == "ş.tmz" and not w3.muzik.kaydedilmemis()
+    w3.close()
+    assert w3.kapandi
+
+
+def main(d):
+    uygulama.VERI = d / "veri"
+    uyg = uygulama.uygulama()
+    w = muzik.Muzik()
+    w.resize(1366, 700)
+    w.show()
+    w.yeni()
+    QTest.qWait(100)
+    assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
+    for f in (raf, piyano, duzen, mikser, calma):
+        f(w)
+        print("tamam", f.__name__)
+    dosyalar(w, d)
+    print("tamam dosyalar")
+    w.kayitli = w.gecmis[w.sira]
+    w.close()
+    assert w.calar is None
+    uygulamada(d)
+    print("tamam uygulamada")
+    del uyg
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as g:
+        main(Path(g))

@@ -12,6 +12,7 @@ from PyQt5.QtGui import QGuiApplication
 KOK = Path(__file__).resolve().parent
 sys.path.insert(0, str(KOK / "tayf"))
 import arkaplan  # noqa: E402
+import calisma  # noqa: E402
 import tema  # noqa: E402
 import zeka  # noqa: E402
 
@@ -27,11 +28,13 @@ Image.open(KOK / "build" / "simge.png").save(KOK / "build" / "simge.ico", sizes=
 subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--name", "Tayf", "--log-level", "WARN",
                 "--icon", str(KOK / "build" / "simge.ico"), "--specpath", str(KOK / "build"),
                 "--workpath", str(KOK / "build"), "--distpath", str(CIKTI.parent), *(a for f in (arkaplan.MODEL, zeka.NESNE, *zeka.TIKLA, zeka.BUYUT, zeka.KLASOR / "buyut-LISANS.txt", arkaplan.KISI, zeka.KLASOR / "kisi-LISANS.txt") for a in ("--add-data", f"{f};model")),
-                "--add-data", f"{tema.YAZI_TIPI};yazi_tipi",
+                "--add-data", f"{tema.YAZI_TIPI};yazi_tipi", "--collect-all", "pypdfium2", "--collect-all", "pypdfium2_raw",
                 *(a for g in GEREKSIZ for a in ("--exclude-module", g)), str(KOK / "tayf" / "uygulama.py")], check=True)
 for desen in ("opencv_videoio_ffmpeg*.dll", "opengl32sw.dll"):  # video ve yazılımsal OpenGL kullanılmıyor
     for f in CIKTI.rglob(desen):
         f.unlink()
+for f in CIKTI.rglob("msvcp140.dll"):  # PyQt5'in eski kopyasıyla pedalboard çöküyor, bak: calisma.py
+    shutil.copyfile(calisma.yeni_kitaplik(), f)
 kod = subprocess.run([CIKTI / "Tayf.exe", "--kontrol"], timeout=60).returncode
 boyut = sum(f.stat().st_size for f in CIKTI.rglob("*") if f.is_file()) / 1e6
 if kod:
