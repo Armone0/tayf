@@ -1,8 +1,12 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Katman Stüdyosu ve eğitim kontrolleri. Çalıştır: python testler/test_katman.py [ekran görüntüsü klasörü [bölüm adları]]"""
+"""Katman Stüdyosu ve eğitim kontrolleri. Çalıştır: python testler/test_katman.py [ekran görüntüsü klasörü [bölüm adları]]
+
+Bölümlerin yarısı: python testler/test_katman.py 1/2   (öbür yarısı 2/2)
+"""
 import json
 import math
+import re
 import sys
 import tempfile
 import time
@@ -1617,6 +1621,9 @@ def test_egitim(cek, boy=None):
 
 
 if __name__ == "__main__":
+    parca, kac = 1, 1
+    if len(sys.argv) > 1 and re.fullmatch(r"[1-9]/[1-9]", sys.argv[1]):
+        parca, kac = map(int, sys.argv.pop(1).split("/"))
     cikti = cek_klasor = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
     def cek(w, ad):
@@ -1626,12 +1633,12 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("leke", lambda: (test_leke(), test_leke_saydam())), ("studyo", lambda: test_studyo(Path(d), cek)),
+        for i, (ad, f) in enumerate((("leke", lambda: (test_leke(), test_leke_saydam())), ("studyo", lambda: test_studyo(Path(d), cek)),
                       ("secim", lambda: test_secim(cek)), ("dayaniklilik", test_dayaniklilik),
                       ("maske", lambda: test_maske(Path(d), cek)), ("sekil_yazi", lambda: (test_tiklanan_sekil(), test_sekil_yazi(Path(d), cek))),
                       ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("kirpma", lambda: test_kirpma(Path(d), cek)),
                       ("ic_efekt", lambda: test_ic_efekt(cek)), ("hizli", lambda: test_hizli_secim(cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
-                      ("dar", lambda: test_dar_pencere(cek)), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek)))):
-            if not sys.argv[2:] or ad in sys.argv[2:]:
+                      ("dar", lambda: test_dar_pencere(cek)), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek))))):
+            if i % kac == parca - 1 and (not sys.argv[2:] or ad in sys.argv[2:]):
                 f()
                 print("tamam", ad)
