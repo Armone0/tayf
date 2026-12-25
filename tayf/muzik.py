@@ -78,10 +78,10 @@ class AracPenceresi(QDialog):
         self.hedef = [list(n) for n in p.secim or p.notalar()]
         self.kalan = [list(n) for n in p.notalar() if not p.secili(n)] if self.secili else []
         self.eski, self.uzun = [list(n) for n in p.notalar()], self.desen["uzun"]
-        _, tanim, self.bostan = besteci.ARACLAR[ad]
+        _, tanim, self.bostan = besteci.tanim(ad)
         self.ayar = {**besteci.ilk_ayar(ad), **P.arac_ayar.get(ad, {})}
         d = QVBoxLayout(self)
-        d.addWidget(QLabel(f"Seçili {len(self.hedef)} notaya uygulanır." if self.secili else "Kanalda olan notalar kalır, yenileri eklenir." if self.bostan else "Kanalın bu desendeki bütün notalarına uygulanır.", objectName="ipucu"))
+        d.addWidget(QLabel(f"Seçili {len(self.hedef)} notaya uygulanır." if self.secili else "Kanalın adımlarının yerine geçer." if ad in besteci.ADIM_ARACLARI else "Kanalda olan notalar kalır, yenileri eklenir." if self.bostan else "Kanalın bu desendeki bütün notalarına uygulanır.", objectName="ipucu"))
         self.panel = AyarPaneli("arac", tanim)
         self.panel.yaz(self.ayar)
         self.panel.degisti.connect(self._yaz)
@@ -308,10 +308,32 @@ class Muzik(AnaPencere):
         m = QMenu(doldur)
         for ad, a in (("Her adım", 1), ("İki adımda bir", 2), ("Dört adımda bir (vuruş)", 4), ("Sekiz adımda bir", 8), ("Vuruş araları", -4)):
             m.addAction(ad, lambda a=a: self.kanal_doldur(a))
+        m.addAction("Öklid ritmi...", lambda: self.arac_ac(besteci.OKLID, 0))
+        m.addSeparator()
+        for ad, n, tus in (("Bir adım sola kaydır", -1, "Ctrl+Shift+Left"), ("Bir adım sağa kaydır", 1, "Ctrl+Shift+Right")):
+            a = m.addAction(ad, lambda n=n: self.adim_kaydir(n))
+            a.setShortcut(tus)
+            self.addAction(a)
         m.addSeparator()
         m.addAction("Temizle", lambda: self.kanal_doldur(0))
         doldur.setMenu(m)
         doldur.setToolTip("Seçili kanalın adımlarını doldur")
+        ritimler = QPushButton("Ritimler")
+        m = QMenu(ritimler)
+        for grup, l in besteci.RITIMLER.items():
+            a = m.addMenu(grup)
+            for ad in l:
+                a.addAction(ad, lambda grup=grup, ad=ad: self.ritim_koy(grup, ad))
+        ritimler.setMenu(m)
+        ritimler.setToolTip("Hazır ritimler ve usuller. Desen doluysa yeni desene yazılır.")
+        self.r_grup, self.r_deger = QComboBox(), QComboBox()
+        self.r_grup.setToolTip("Yalnız bu gruptaki kanalları göster. Kanalı gruba koymak için adına sağ tıkla.")
+        self.r_grup.setAccessibleName("Kanal grubu")
+        self.r_grup.activated.connect(self._grup_goster)
+        self.r_deger.addItems(self.raf.DEGER)
+        self.r_deger.setAccessibleName("Adım değeri")
+        self.r_deger.setToolTip("Adımlarda görünen ve Alt ile sürükleyince değişen değer")
+        self.r_deger.activated[str].connect(lambda x: (setattr(self.raf, "deger", x), self.raf.update()))
         self.raf_kay = QScrollArea(widgetResizable=True)
         self.raf_kay.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.raf_kay.setFrameShape(QScrollArea.NoFrame)
@@ -340,7 +362,7 @@ class Muzik(AnaPencere):
             b.clicked.connect(lambda _, ad=ad: self.arac_sec(ad))
             self.arac_g.addButton(b)
         self.sekme = QTabWidget()
-        self.sekme.addTab(alan(serit(kanal_ekle, doldur, None, QLabel("Alt basılıyken sürükle: adımın gücü. Sağ tık: sil ya da menü.", objectName="ipucu")), self.raf_kay), "Kanallar")
+        self.sekme.addTab(alan(serit(kanal_ekle, doldur, ritimler, self.r_grup, None, QLabel("Alt ile sürükle:", objectName="ipucu"), self.r_deger), self.raf_kay), "Kanallar")
         self.sekme.addTab(alan(serit(self.p_kanal, *self.arac_d.values(), araclar, None, "Gam", self.kok, self.gam, self.gama_yapis, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
         mk = QScrollArea(widgetResizable=True)
         mk.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -392,16 +414,26 @@ class Muzik(AnaPencere):
         d.addWidget(self.k_dalga)
         d.addSpacing(4)
         self.k_kay = {}
-        for ad, etiket, az, cok, ilk in (("duzey", "Düzey", 0, 125, 78), ("pan", "Yön", -100, 100, 0), ("perde", "Perde (yarım ses)", -48, 48, 0)):
+        for ad, etiket, az, cok, ilk in (("duzey", "Düzey", 0, 125, 78), ("pan", "Yön", -100, 100, 0), ("perde", "Perde (yarım ses)", -48, 48, 0), ("salinim", "Salınım payı", 0, 200, 100)):
             o = self.k_kay[ad] = Kaydirici(etiket, az, cok, 1, ilk, arac=ad == "duzey")
             o.degisti.connect(lambda x, ad=ad: self._kanal_yaz(ad, int(x)))
             d.addWidget(o)
+        self.k_kay["salinim"].setToolTip("Üstteki salınımın yüzde kaçı bu kanala uygulansın")
         self.k_iz = QComboBox()
         self.k_iz.activated.connect(lambda i: self._kanal_yaz("iz", i))
         d.addLayout(satir("Mikser izi", self.k_iz))
         self.k_kes = QCheckBox("Yeni nota öncekini sustursun")
         self.k_kes.clicked.connect(lambda x: self._kanal_yaz("kes", x))
         d.addWidget(self.k_kes)
+        self.k_grup, self.k_katman = QComboBox(), QPushButton()
+        self.k_grup.addItems(["Yok", *(str(i) for i in range(1, beste.KES_GRUBU + 1))])
+        self.k_grup.setToolTip("Aynı gruptaki kanallar birbirini susturur: kapalı zil açık zili keser")
+        self.k_grup.activated.connect(lambda i: self._kanal_yaz("kesgrup", i))
+        d.addLayout(satir("Kesme grubu", self.k_grup))
+        self.k_katman.setMenu(QMenu(self.k_katman))
+        self.k_katman.menu().aboutToShow.connect(self._katman_menusu)
+        self.k_katman.setToolTip("Bu kanalın notaları seçilen kanallarda da çalar")
+        d.addLayout(satir("Katman", self.k_katman))
         d.addSpacing(6)
         ayrac(d, 6)
         self.k_paneller, self.k_yigin = {}, QVBoxLayout()
@@ -734,6 +766,7 @@ class Muzik(AnaPencere):
         self.kok.setCurrentIndex(self.v["gam"][0])
         self.gam.setCurrentText(self.v["gam"][1])
         self._desenleri_goster()
+        self._gruplari_goster()
         self.kanal_goster(True)
         self._iz_goster()
         self._kip_goster()
@@ -1062,7 +1095,9 @@ class Muzik(AnaPencere):
         if not k:
             return
         for ad, o in self.k_kay.items():
-            o.yaz(k[ad])
+            o.yaz(k.get(ad, 100))
+        self.k_grup.setCurrentIndex(k.get("kesgrup", 0))
+        self.k_katman.setText(", ".join(x["ad"] for x in self.v["kanallar"] if x["id"] in k.get("katman", ()))[:24] or "Yok")
         if not hepsi:
             return
         self.k_ad.setText(k["ad"])
@@ -1100,7 +1135,66 @@ class Muzik(AnaPencere):
 
     def _kanal_yaz(self, ad, x):
         self.kanal()[ad] = x
-        self.degisti(notalar=False, bekle=True)
+        self.degisti(notalar=ad == "salinim", bekle=True)
+
+    def _katman_menusu(self):
+        m, k = self.k_katman.menu(), self.kanal()
+        m.clear()
+        for x in self.v["kanallar"]:
+            if x is not k:
+                a = m.addAction(x["ad"], lambda no=x["id"]: self.katman_degistir(k, no))
+                a.setCheckable(True)
+                a.setChecked(x["id"] in k.get("katman", ()))
+
+    def katman_degistir(self, k, no):
+        l = k.setdefault("katman", [])
+        l.remove(no) if no in l else l.append(no)
+        self.degisti()
+        self.kanal_goster()
+
+    def _gruplari_goster(self):
+        l = sorted({k["grup"] for k in self.v["kanallar"] if k.get("grup")})
+        if self.raf.grup not in l:
+            self.raf.grup = None
+        self.r_grup.clear()
+        self.r_grup.addItems(["Bütün kanallar", *l])
+        self.r_grup.setCurrentText(self.raf.grup or "Bütün kanallar")
+        self.r_grup.setVisible(bool(l))
+        self.raf.olc()
+
+    def _grup_goster(self, i):
+        self.raf.grup = self.r_grup.itemText(i) if i else None
+        self.raf.olc()
+
+    def gruba_koy(self, k, ad):
+        if ad is None:
+            ad, tamam = QInputDialog.getText(self, "Yeni grup", "Grubun adı:")
+            if not tamam or not ad.strip():
+                return
+        k["grup"] = ad.strip()[:30]
+        self.degisti(notalar=False)
+        self._gruplari_goster()
+
+    def adim_kaydir(self, n):
+        l = self.desen()["nota"].get(str(self.kanal_no))
+        if l:
+            l[:] = besteci.kaydir(l, n, self.desen()["uzun"])
+            self.degisti()
+
+    def ritim_koy(self, grup, ad):
+        """Hazır ritmi açık desene, o doluysa yeni desene yazar; eksik sesleri kanal olarak ekler."""
+        uzun, sesler = besteci.ritim(grup, ad)
+        d = self.desen()
+        if any(d["nota"].values()):
+            d = beste.desen_ekle(self.v)
+            self.desen_no = d["id"]
+        d.update(ad=ad, uzun=uzun)
+        for s, l in sesler.items():
+            k = next((k for k in self.v["kanallar"] if k["ad"] == s), None) or beste.kanal_ekle(self.v, *calgi.hazir(s), s)
+            d["nota"][str(k["id"])] = l
+        self.piyano.secim = []
+        self.degisti()
+        self._her_seyi_goster()
 
     def _kanal_adi(self):
         k, ad = self.kanal(), self.k_ad.text().strip()[:40]
@@ -1121,7 +1215,8 @@ class Muzik(AnaPencere):
 
     def _kanal_eklendi(self, k):
         self.degisti()
-        self.raf.olc()
+        self.raf.grup = None  # süzgeç açıksa yeni kanal gizli kalmasın
+        self._gruplari_goster()
         self.kanal_sec(k["id"])
         QTimer.singleShot(0, lambda: self.raf_kay.verticalScrollBar().setValue(9999))
         self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler)
@@ -1169,6 +1264,14 @@ class Muzik(AnaPencere):
         self._hazir_menusu(m.addMenu("Çalgıyı değiştir"), self.calgi_degistir, True)
         m.addAction("Piyanoda aç", lambda: self.piyano_ac(k["id"]))
         m.addAction("Hepsini çal" if k["solo"] else "Yalnız bunu çal", lambda: self.kanal_solo(k))
+        g = m.addMenu("Grubu")
+        for ad in sorted({x["grup"] for x in self.v["kanallar"] if x.get("grup")}):
+            a = g.addAction(ad, lambda ad=ad: self.gruba_koy(k, ad))
+            a.setCheckable(True)
+            a.setChecked(k.get("grup") == ad)
+        g.addAction("Yeni grup...", lambda: self.gruba_koy(k, None))
+        if k.get("grup"):
+            g.addAction("Gruptan çıkar", lambda: self.gruba_koy(k, ""))
         m.addAction("Notalarını temizle", lambda: self.kanal_doldur(0))
         m.addSeparator()
         m.addAction("Kopyasını ekle", lambda: self.kanal_kopyala(k))
@@ -1177,14 +1280,14 @@ class Muzik(AnaPencere):
 
     def kanal_kopyala(self, k):
         y = beste.kanal_ekle(self.v, k["tur"], dict(k["ayar"]), f"{k['ad']} 2")
-        y.update({a: k[a] for a in ("duzey", "pan", "perde", "kes")})
+        y.update({a: json.loads(json.dumps(k[a])) for a in ("duzey", "pan", "perde", "kes", "salinim", "kesgrup", "katman", "grup") if a in k})
         self._kanal_eklendi(y)
 
     def kanal_sil(self, k):
         beste.kanal_sil(self.v, k["id"])
         self._yer_bul()
         self.degisti()
-        self.raf.olc()
+        self._gruplari_goster()
         self.kanal_goster(True)
         self.haber(f"\"{k['ad']}\" silindi. Geri almak için Ctrl+Z.")
 
@@ -1247,13 +1350,15 @@ class Muzik(AnaPencere):
         self.arac_d[ad].setChecked(True)
         self.piyano.setFocus()
 
-    def arac_ac(self, ad):
+    def arac_ac(self, ad, sekme=1):
         """Aracın penceresini açar; notasız çalışamayan araç boş kanalda uyarır."""
         if not self.kanal_no:
             return
         self._birak_hepsi()
-        self.sekme.setCurrentIndex(1)
-        if not besteci.ARACLAR[ad][2] and not self.piyano.notalar():
+        self.sekme.setCurrentIndex(sekme)
+        if ad in besteci.ADIM_ARACLARI:
+            self.piyano.secim = []
+        if not besteci.tanim(ad)[2] and not self.piyano.notalar():
             self.haber("Bu kanalda nota yok. Önce nota yaz ya da Araçlar'dan Ezgi üret'i dene.")
             return
         self.adim()
@@ -1734,7 +1839,7 @@ class Muzik(AnaPencere):
         QMessageBox.information(self, "Kısayollar", (
             "Boşluk: çal ya da duraklat   Home: durdur, başa dön   L: desen ya da şarkı\n"
             "Z-M ve Q-P sıraları: seçili kanalı çal   Ctrl+Yukarı / Aşağı: oktav   Ctrl+R: çalarken kaydet\n\n"
-            "Kanallar: tıkla ya da sürükle, adım koy   Sağ tık: sil   Alt ile sürükle: adımın gücü\n"
+            "Kanallar: tıkla ya da sürükle, adım koy   Sağ tık: sil   Alt ile sürükle: adımın gücü, yönü, perdesi ya da olasılığı\n"
             "Yeşil ışık: sustur, sağ tık: yalnız onu çal   Düğmeler: yukarı aşağı sürükle, çift tıkla sıfırla\n\n"
             "Piyano ve şarkı düzeni: tıkla, koy   Sürükle: taşı   Sağ kenar: uzat   Sağ tık: sil\n"
             "Ctrl ile sürükle: seç   Shift ile sürükle: kopyala   Alt: ızgaraya yapışma   Oklar: seçileni kaydır\n"

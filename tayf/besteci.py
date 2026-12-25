@@ -315,10 +315,69 @@ ARACLAR = {
 }
 
 
+
+def oklid(l, a, o):
+    """Vuruşları adımlara olabildiğince eşit aralıkla dağıtır; adımlar desen boyunca tekrarlanır."""
+    n, v = a["adim"], min(a["vurus"], a["adim"])
+    return [[i * ADIM, 0, 60, 100 if (i % n - a["kay"]) % n == 0 else a["guc"], 0] for i in range(o["uzun"] // ADIM) if (i % n - a["kay"]) % n * v % n < v]
+
+
+def kaydir(l, adim, uzun):
+    """Notaları desenin içinde döndürür: sondan çıkan başa gelir."""
+    return [[(n[0] + adim * ADIM) % uzun, *n[1:]] if n[0] < uzun else list(n) for n in l]
+
+
+OKLID = "Öklid ritmi"
+ADIM_ARACLARI = {OKLID: (oklid, [("vurus", "Vuruş", 1, 32, 5), ("adim", "Adım", 2, 32, 16), ("kay", "Kaydır", 0, 31, 0), ("guc", "Ara vuruşların gücü", 1, 127, 90)], True)}
+
+
+def tanim(ad):
+    return ARACLAR.get(ad) or ADIM_ARACLARI[ad]
+
+
 def ilk_ayar(ad):
-    return {t[0]: t[-1] for t in ARACLAR[ad][1]}
+    return {t[0]: t[-1] for t in tanim(ad)[1]}
 
 
 def uygula(ad, notalar, ayar, ortam):
-    c = ARACLAR[ad][0](notalar, {**ilk_ayar(ad), **ayar}, ortam)
+    c = tanim(ad)[0](notalar, {**ilk_ayar(ad), **ayar}, ortam)
     return [n for n in c if n[0] < 1e7]
+
+
+# --- hazır ritimler ---
+# x: vuruş, o: hafif vuruş; her harf bir adım. Sesler calgi.HAZIR'daki adlardır.
+RITIMLER = {
+    "Batı": {
+        "Rock": {"Kick": "x.......x.x.....", "Trampet": "....x.......x...", "Kapalı zil": "x.o.x.o.x.o.x.o."},
+        "Pop": {"Kick": "x.....x.x.......", "Trampet": "....x.......x...", "Kapalı zil": "x.x.x.x.x.x.x.x."},
+        "Disko": {"Kick": "x...x...x...x...", "Alkış": "....x.......x...", "Açık zil": "..x...x...x...x."},
+        "House": {"Kick": "x...x...x...x...", "Alkış": "....x.......x...", "Açık zil": "..x...x...x...x.", "Kapalı zil": "o.oxo.oxo.oxo.ox"},
+        "Hip hop": {"Kick": "x..x....x.x.....", "Trampet": "....x.......x..o", "Kapalı zil": "x.x.x.x.x.x.x.x."},
+        "Trap": {"Kick": "x......x..x.....", "Alkış": "........x.......", "Kapalı zil": "x.x.x.xxx.x.xxxx"},
+        "Reggaeton": {"Kick": "x...x...x...x...", "Trampet": "...x..x....x..x."},
+        "Bossa nova": {"Kick": "x..xx..xx..xx..x", "Kenar": "x..x..x...x..x..", "Kapalı zil": "xoxoxoxoxoxoxoxo"},
+        "Drum and bass": {"Kick": "x.........x.....", "Trampet": "....x..o.o..x..o", "Kapalı zil": "x.x.x.x.x.x.x.x."},
+        "Vals (3/4)": {"Kick": "x...........", "Kapalı zil": "....x...x..."},
+    }}
+# usul: (bir zamanın adım sayısı, vuruşlar ve kaç zaman sürdükleri). D: düm, T: tek, t: hafif tek (te, ke)
+USULLER = {
+    "Nim sofyan (2/4)": (4, "D1 T1"), "Semai (3/4)": (4, "D1 T1 T1"), "Sofyan (4/4)": (4, "D2 t1 t1"), "Türk aksağı (5/8)": (2, "D2 T2 T1"), "Yürük semai (6/8)": (2, "D1 T1 T1 D1 T2"),
+    "Devr-i hindî (7/8)": (2, "D1 T1 T1 D2 T2"), "Devr-i turan (7/8)": (2, "D2 T2 T3"), "Düyek (8/8)": (2, "D1 T2 T1 D2 T2"), "Müsemmen (8/8)": (2, "D3 T2 T3"),
+    "Aksak (9/8)": (2, "D2 t1 t1 D2 T2 T1"), "Raks aksağı (9/8)": (2, "D2 T3 D2 T2"), "Oynak (9/8)": (2, "D1 T1 T1 D2 T2 T2"), "Curcuna (10/8)": (2, "D2 t1 t2 D2 T2 T1")}
+
+
+def _usul(zaman, vuruslar):
+    s, t = {}, 0
+    for v in vuruslar.split():
+        s.setdefault("Darbuka düm" if v[0] == "D" else "Darbuka tek", []).append((t, v[0] != "t"))
+        t += int(v[1:]) * zaman
+    return {ad: "".join(next(("x" if g else "o" for y, g in l if y == i), ".") for i in range(t)) for ad, l in s.items()}
+
+
+RITIMLER["Usul"] = {ad: _usul(*u) for ad, u in USULLER.items()}
+
+
+def ritim(grup, ad):
+    """(uzunluk, {hazır sesin adı: notalar})"""
+    s = RITIMLER[grup][ad]
+    return len(next(iter(s.values()))) * ADIM, {ses: [[i * ADIM, 0, 60, 100 if c == "x" else 62, 0] for i, c in enumerate(d) if c != "."] for ses, d in s.items()}

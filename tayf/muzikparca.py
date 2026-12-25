@@ -110,18 +110,33 @@ class Resimli(QWidget):
 class KanalRafi(Resimli):
     """Kanallar ve adım dizici. Pencere (P) projeyi ve değiştirme işlevlerini verir."""
     SATIR, SOL, UST = 34, 262, 20
+    DEGER = {"Güç": (3, 1, 127), "Yön": (4, -100, 100), "Perde": (2, 36, 84), "Olasılık": (7, 1, 100)}  # adımda gösterilen: notadaki yeri, en az, en çok
 
     def __init__(self, P):
         super().__init__()
         self.P, self.is_, self.vuran, self.calinan, self.adim = P, None, {}, None, 13
+        self.grup, self.deger = None, "Güç"  # yalnız bu gruptaki kanallar; None: hepsi
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.ClickFocus)
         self.setAccessibleName("Kanallar ve adım dizici")
         self.kay = QScrollBar(Qt.Horizontal, self)
         self.kay.valueChanged.connect(self.update)
 
+    def kanallar(self):
+        return [k for k in self.P.v["kanallar"] if self.grup is None or k.get("grup", "") == self.grup]
+
+    def adim_degeri(self, n):
+        x = nota_al(n, self.DEGER[self.deger][0])
+        return 100 - x if self.deger == "Olasılık" else x
+
+    def adim_yaz(self, n, x):
+        yer, az, cok = self.DEGER[self.deger]
+        x = max(az, min(cok, x))
+        nota_yaz(n, yer, 100 - x if self.deger == "Olasılık" else x)
+        return f"{self.deger} " + (nota_adi(x) if yer == 2 else f"%{x}" if yer == 7 else str(x))
+
     def olc(self):
-        self.setMinimumHeight(self.UST + len(self.P.v["kanallar"]) * self.SATIR + 14)
+        self.setMinimumHeight(self.UST + len(self.kanallar()) * self.SATIR + 14)
         n = self.P.desen()["uzun"] // ADIM
         self.adim = max(13, min(34, (self.width() - self.SOL - 14) / n))
         sig = int((self.width() - self.SOL - 14) / self.adim)
@@ -129,20 +144,20 @@ class KanalRafi(Resimli):
         self.kay.setPageStep(sig)
         self.kay.setSingleStep(4)
         self.kay.setVisible(n > sig)
-        self.kay.setGeometry(self.SOL, self.UST + len(self.P.v["kanallar"]) * self.SATIR + 4, self.width() - self.SOL - 14, 6)
+        self.kay.setGeometry(self.SOL, self.UST + len(self.kanallar()) * self.SATIR + 4, self.width() - self.SOL - 14, 6)
         self.update()
 
     def resizeEvent(self, e):
         self.olc()
 
     def adimli(self, notalar):
-        """Notalar adım dizicide gösterilebilir mi: hepsi ızgarada ve aynı perdede, uzatılmamış."""
-        return all(not n[1] and n[2] == 60 and n[0] % ADIM == 0 and not any(n[5:]) for n in notalar)
+        """Notalar adım dizicide gösterilebilir mi: hepsi ızgarada, uzatılmamış, bir adımda en çok bir tane."""
+        return all(not n[1] and n[0] % ADIM == 0 for n in notalar) and len({n[0] for n in notalar}) == len(notalar)
 
     def _yer(self, p):
         """(kanal sırası, bölge, adım)"""
         i = (p.y() - self.UST) // self.SATIR
-        if p.y() < self.UST or i >= len(self.P.v["kanallar"]):
+        if p.y() < self.UST or i >= len(self.kanallar()):
             return None, None, None
         for ad, a, b in (("led", 6, 24), ("pan", 26, 52), ("duzey", 52, 78), ("iz", 80, 106), ("ad", 110, 230), ("piyano", 232, 256)):
             if a <= p.x() < b:
@@ -153,7 +168,7 @@ class KanalRafi(Resimli):
     def yurut(self, vuran, adim):
         """Çalan kanalların ışığı ve çalınan adım değiştiyse o kanalları, o sütunu yeniler."""
         if vuran != self.vuran:
-            for i, k in enumerate(self.P.v["kanallar"]):
+            for i, k in enumerate(self.kanallar()):
                 if vuran.get(k["id"]) != self.vuran.get(k["id"]):
                     self.kipirda(QRect(110, self.UST + i * self.SATIR, 122, self.SATIR))
             self.vuran = vuran
@@ -175,7 +190,7 @@ class KanalRafi(Resimli):
         son = min(d["uzun"] // ADIM, bas + int((self.width() - self.SOL) / w) + 1)
         tik = self.calinan
         c.setPen(Qt.NoPen)
-        for i, k in enumerate(self.P.v["kanallar"]):
+        for i, k in enumerate(self.kanallar()):
             y, v = self.UST + i * self.SATIR, self.vuran.get(k["id"], 0)
             if v > 0.02:
                 c.setRenderHint(QPainter.Antialiasing)
@@ -202,7 +217,7 @@ class KanalRafi(Resimli):
             if a % 4 == 0:
                 _yaz(c, QRectF(self.SOL + (a - bas) * w, 2, w * 4, 16), f"{a // 16 + 1}" if a % 16 == 0 else f"{a // 16 + 1}.{a % 16 // 4 + 1}", 10, tema.YAZI2 if a % 16 == 0 else tema.KAPALI)
         solo = self._solo()
-        for i, k in enumerate(self.P.v["kanallar"]):
+        for i, k in enumerate(self.kanallar()):
             y = self.UST + i * self.SATIR
             secili = k["id"] == self.P.kanal_no
             if secili:
@@ -246,16 +261,19 @@ class KanalRafi(Resimli):
                 c.setBrush(QColor("#3a3a3a" if a // 4 % 2 == 0 else "#2f2f2f"))
                 c.drawRoundedRect(r, 3, 3)
                 if x:
-                    g = 0.35 + 0.65 * x[3] / 127
-                    c.setBrush(QColor(k["renk"] if acik else tema.SIFIR))
+                    _, az, cok = self.DEGER[self.deger]
+                    g = 0.25 + 0.75 * (self.adim_degeri(x) - az) / (cok - az)
+                    c.setBrush(QColor(k["renk"] if acik and not nota_al(x, 6) else tema.SIFIR))
+                    c.setOpacity(1 - nota_al(x, 7) / 160)  # az çalan adım soluk
                     c.drawRoundedRect(QRectF(r.x(), r.bottom() - r.height() * g, r.width(), r.height() * g), 3, 3)
+                    c.setOpacity(1)
             c.setRenderHint(QPainter.Antialiasing, False)
 
     def mousePressEvent(self, e):
         i, ad, a = self._yer(e.pos())
         if i is None:
             return
-        P, k = self.P, self.P.v["kanallar"][i]
+        P, k = self.P, self.kanallar()[i]
         if e.button() == Qt.RightButton and ad != "adim":
             if ad == "led":
                 P.kanal_solo(k)
@@ -271,7 +289,7 @@ class KanalRafi(Resimli):
             if e.modifiers() & Qt.AltModifier and e.button() == Qt.LeftButton:
                 x = next((x for x in notalar if x[0] == a * ADIM), None)
                 if x:
-                    self.is_ = "guc", k, e.y(), x[3], x
+                    self.is_ = "guc", k, e.y(), self.adim_degeri(x), x
                 return
             self.is_ = "ciz", k, e.button() == Qt.LeftButton and not any(x[0] == a * ADIM for x in notalar)
             self._adim(k, a, self.is_[2])
@@ -310,18 +328,18 @@ class KanalRafi(Resimli):
             return
         tur, k, *g = self.is_
         if tur == "ciz":
-            if ad == "adim" and self.P.v["kanallar"][i] is k:
+            if ad == "adim" and self.kanallar()[i] is k:
                 self._adim(k, a, g[0])
         elif tur == "guc":
-            g[2][3] = max(1, min(127, g[1] + g[0] - e.y()))
-            QToolTip.showText(e.globalPos(), f"Güç {g[2][3]}")
+            QToolTip.showText(e.globalPos(), self.adim_yaz(g[2], g[1] + (g[0] - e.y()) // (4 if self.deger == "Perde" else 1)))
             self.P.degisti(sonra=True)
         elif tur == "tasi":
-            yeni = max(0, min(len(self.P.v["kanallar"]) - 1, (e.y() - self.UST) // self.SATIR))
-            l = self.P.v["kanallar"]
-            if abs(e.y() - g[0]) > 12 and l.index(k) != yeni:
+            yeni = max(0, min(len(self.kanallar()) - 1, (e.y() - self.UST) // self.SATIR))
+            l, hedef = self.P.v["kanallar"], self.kanallar()[yeni]
+            if abs(e.y() - g[0]) > 12 and hedef is not k:
+                yer = l.index(hedef)
                 l.remove(k)
-                l.insert(yeni, k)
+                l.insert(yer, k)
                 self.P.degisti(sonra=True)
         else:
             az, cok = (-100, 100) if tur == "pan" else (0, 125)
@@ -339,7 +357,7 @@ class KanalRafi(Resimli):
     def mouseDoubleClickEvent(self, e):
         i, ad, _ = self._yer(e.pos())
         if ad in ("pan", "duzey"):
-            self.P.v["kanallar"][i][ad] = {"pan": 0, "duzey": 78}[ad]
+            self.kanallar()[i][ad] = {"pan": 0, "duzey": 78}[ad]
             self.P.degisti(notalar=False)
         else:
             self.mousePressEvent(e)
@@ -348,12 +366,12 @@ class KanalRafi(Resimli):
         i, ad, a = self._yer(e.pos())
         yon = 1 if e.angleDelta().y() > 0 else -1
         if ad == "adim" and e.modifiers() & Qt.AltModifier or ad in ("pan", "duzey"):
-            k = self.P.v["kanallar"][i]
+            k = self.kanallar()[i]
             if ad == "adim":
                 yon = 1 if e.angleDelta().x() + e.angleDelta().y() > 0 else -1  # Alt basılıyken Windows tekerleği yatay bildirir
                 x = next((x for x in self.P.desen()["nota"].get(str(k["id"]), []) if x[0] == a * ADIM), None)
                 if x:
-                    x[3] = max(1, min(127, x[3] + 5 * yon))
+                    self.adim_yaz(x, self.adim_degeri(x) + (1 if self.deger == "Perde" else 5) * yon)
             else:
                 k[ad] = max(-100 if ad == "pan" else 0, min(100 if ad == "pan" else 125, k[ad] + 3 * yon))
             self.P.degisti(notalar=ad == "adim", bekle=True)

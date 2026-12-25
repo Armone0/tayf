@@ -3,7 +3,8 @@
 """Müzik projesi: kanallar, desenler, şarkı düzeni ve mikser. Dosyaya yazma, okuma, MIDI. Arayüzü bilmez.
 
 Proje düz bir sözlüktür (v); geri alma onun kopyalarını saklar. Zaman birimi vuruş: bir dörtlük PPQ vuruş, bir adım ADIM vuruştur.
-Nota: [başlangıç, uzunluk, perde, güç 1-127, pan -100..100, ince perde -100..100 sent, susturulmuş 0/1]; son ikisi yoksa 0'dır.
+Nota: [başlangıç, uzunluk, perde, güç 1-127, pan -100..100, ince perde -100..100 sent, susturulmuş 0/1,
+atlanma olasılığı 0-99]; son üçü yoksa 0'dır.
 Uzunluk 0 ise adım dizicinin adımıdır.
 """
 import io
@@ -23,6 +24,7 @@ PPQ, ADIM, OLCU = 96, 24, 384
 SURUM, UZANTI = 2, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 10
+KES_GRUBU = 8  # kesme grubu sayısı; aynı gruptaki kanallar birbirini susturur
 
 
 def kanal(no, ad, tur, ayar, iz=0):
@@ -131,6 +133,9 @@ def kanal_ekle(v, tur, ayar, ad):
 
 def kanal_sil(v, no):
     v["kanallar"] = [k for k in v["kanallar"] if k["id"] != no]
+    for k in v["kanallar"]:
+        if no in k.get("katman", ()):
+            k["katman"].remove(no)
     for d in v["desenler"]:
         d["nota"].pop(str(no), None)
 
@@ -191,13 +196,20 @@ def sira(v):
 # --- çalınacak notalar ---
 
 def _salla(t, s):
-    return t + ADIM * s / 100 * 2 / 3 if s and t % (2 * ADIM) == ADIM else t
+    return t + ADIM * min(s, 140) / 100 * 2 / 3 if s and t % (2 * ADIM) == ADIM else t
 
 
 def desen_olaylari(v, d):
-    """Desenin notaları: (başlangıç, uzunluk, kanal no, perde, güç, pan)."""
-    return [(_salla(n[0], v["salinim"]), n[1] or ADIM, int(k), n[2] + nota_al(n, 5) / 100 if nota_al(n, 5) else n[2], n[3], n[4])
-            for k, l in d["nota"].items() for n in l if n[0] < d["uzun"] and not nota_al(n, 6)]
+    """Desenin notaları: (başlangıç, uzunluk, kanal no, perde, güç, pan, atlanma olasılığı). Kanalın notaları katmanındaki kanallarda da çalar."""
+    c, kanallar = [], {str(k["id"]): k for k in v["kanallar"]}
+    for no, l in d["nota"].items():
+        k = kanallar.get(no, {})
+        s = v["salinim"] * k.get("salinim", 100) / 100
+        for n in l:
+            if n[0] < d["uzun"] and not nota_al(n, 6):
+                o = n[2] + nota_al(n, 5) / 100 if nota_al(n, 5) else n[2], n[3], n[4], nota_al(n, 7)
+                c += [(_salla(n[0], s), n[1] or ADIM, h, *o) for h in (int(no), *k.get("katman", ()))]
+    return c
 
 
 def sarki_olaylari(v):
@@ -262,13 +274,17 @@ def denetle(v):
             raise ValueError("bilinmeyen çalgı")
         k["ayar"] = {**_sinirla(k["ayar"], calgi.AYARLAR[k["tur"]]), **({"ses": str(k["ayar"].get("ses", ""))} if k["tur"] == "ornek" else {})}
         _sayi(k["duzey"], 0, 125), _sayi(k["pan"], -100, 100), _sayi(k["perde"], -48, 48), _sayi(k["iz"], 0, n - 1)
+        _sayi(k.get("salinim", 100), 0, 200), _sayi(k.get("kesgrup", 0), 0, KES_GRUBU)
+        if k.get("katman"):
+            k["katman"] = [x for x in k["katman"] if x != k["id"] and bul(v["kanallar"], x)]
+        k.update(grup=str(k["grup"])[:30]) if "grup" in k else None
     for d in v["desenler"]:
         _sayi(d["uzun"], ADIM, OLCU * 256)
         for l in d["nota"].values():
             for b, u, p, g, y, *ek in l:
-                if len(ek) > 2 or len(ek) == 2 and ek[1] not in (0, 1):
+                if len(ek) > 3 or len(ek) > 1 and ek[1] not in (0, 1):
                     raise ValueError(ek)
-                _sayi(ek[0] if ek else 0, -100, 100), _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
+                _sayi(ek[2] if len(ek) > 2 else 0, 0, 99), _sayi(ek[0] if ek else 0, -100, 100), _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
     for p in v["parcalar"]:
         _sayi(p["bas"], 0, 1e8), _sayi(p["uzun"], 1, 1e8), _sayi(p["ofset"], 0, 1e8), _sayi(p["iz"], 0, len(v["izler"]) - 1)
     for i, m in enumerate(v["mikser"]):
@@ -315,7 +331,7 @@ def midi_yaz(yol, v, sarki=True, desen=None):
     davul = {"Kick": 36, "Trampet": 38, "Alkış": 39, "Kapalı zil": 42, "Açık zil": 46, "Tom": 45, "Kenar": 37, "Çıngırak": 56, "Zil (ride)": 51, "Çarpma zili": 49, "Marakas": 70}
     for i, k in enumerate(v["kanallar"]):
         s = []
-        for b, u, no, p, g, _ in olay:
+        for b, u, no, p, g, *_ in olay:
             if no == k["id"]:
                 p = davul.get(k["ayar"]["tur"], 60) if k["tur"] == "davul" else min(127, max(0, round(p) + k["perde"]))
                 s += [(round(b), 1, p, g), (max(round(b + u), round(b) + 1), 0, p, 0)]
