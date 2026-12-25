@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Korkut, desenin uzunluğu:** açılır listeden seçilir: 1, 2, 4, 8, 16 ölçü ya da Başka ile 64'e kadar istenen sayı.
+
 ## [2.12] - 2026-12-25
 
 Korkut gerçek seslerle çalışıyor: ses klipleri, mikrofon kaydı ve dalga düzenleyici geldi.

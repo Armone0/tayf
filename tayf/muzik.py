@@ -364,7 +364,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         self.statusBar().addWidget(self.durum)
         self.statusBar().addPermanentWidget(self.yuk_yazi)
         self._odaksiz(self)
-        for o in (self.tempo, self.salinim, self.uzun):
+        for o in (self.tempo, self.salinim):
             o.lineEdit().returnPressed.connect(self.setFocus)
         self.k_ad.returnPressed.connect(self.setFocus)
         try:
@@ -843,7 +843,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         self.konum_yazi.setFixedSize(82, 26)
         self.konum_yazi.setAlignment(Qt.AlignCenter)
         self.konum_yazi.setToolTip("Ölçü : vuruş : adım")
-        self.tempo, self.salinim, self.uzun, self.desen_sec_k = QDoubleSpinBox(), QSpinBox(), QSpinBox(), QComboBox()
+        self.tempo, self.salinim, self.uzun, self.desen_sec_k = QDoubleSpinBox(), QSpinBox(), MenuKutusu(), QComboBox()
         self.tempo.setRange(20, 400)
         self.tempo.setDecimals(1)
         self.tempo.valueChanged.connect(lambda x: self._genel("tempo", x))
@@ -851,10 +851,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         self.salinim.setSuffix(" %")
         self.salinim.valueChanged.connect(lambda x: self._genel("salinim", x))
         self.salinim.setToolTip("Salınım: çift adımları geciktirir, ritim sallanır")
-        self.uzun.setRange(1, 64)
-        self.uzun.setSuffix(" ölçü")
+        self.uzun.setFixedWidth(84)
         self.uzun.setToolTip("Açık desenin uzunluğu")
-        self.uzun.valueChanged.connect(self._uzunluk)
+        self.uzun.menu().aboutToShow.connect(self._uzunluk_menusu)
         self.desen_sec_k.setFixedWidth(116)
         self.desen_sec_k.setToolTip("Açık desen (Page Up, Page Down)")
         self.desen_sec_k.activated.connect(lambda i: self.desen_sec(self.v["desenler"][i]["id"]))
@@ -1279,9 +1278,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
             p.fill(QColor(d["renk"]))
             self.desen_sec_k.addItem(QIcon(p), d["ad"])
         self.desen_sec_k.setCurrentIndex(self.v["desenler"].index(self.desen()))
-        self.uzun.blockSignals(True)
-        self.uzun.setValue(-(-self.desen()["uzun"] // self.olcu(False)[1]))
-        self.uzun.blockSignals(False)
+        self.uzun.setText(f"{self.desen_olcusu()} ölçü")
         self.olcu_d.setText("{}/{}".format(*self.desen().get("olcu") or self.v.get("olcu") or (4, 4)))
 
     def _olcu_menusu(self):
@@ -1347,11 +1344,31 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
             o["ad"] = ad.strip()[:40]
             self.degisti(notalar=False)
 
-    def _uzunluk(self, n):
+    def desen_olcusu(self):
+        """Açık desen kaç ölçü sürer."""
+        return -(-self.desen()["uzun"] // self.olcu(False)[1])
+
+    def _uzunluk_menusu(self):
+        m, n = self.uzun.menu(), self.desen_olcusu()
+        m.clear()
+        for x in sorted({1, 2, 4, 8, 16, n}):
+            a = m.addAction(f"{x} ölçü", lambda x=x: self.uzunluk_yaz(x))
+            a.setCheckable(True)
+            a.setChecked(x == n)
+        m.addSeparator()
+        m.addAction("Başka...", self._uzunluk_sor)
+
+    def _uzunluk_sor(self):
+        n, tamam = QInputDialog.getInt(self, "Desenin uzunluğu", "Kaç ölçü (1-64):", self.desen_olcusu(), 1, 64)
+        if tamam:
+            self.uzunluk_yaz(n)
+
+    def uzunluk_yaz(self, n):
         self.desen()["uzun"] = n * self.olcu(False)[1]
+        self.uzun.setText(f"{n} ölçü")
         self.raf.olc()
         self.piyano.olc()
-        self.degisti(bekle=True)
+        self.degisti()
 
     def _parcayi_ac(self, no):
         self.desen_sec(no)

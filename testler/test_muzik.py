@@ -291,7 +291,7 @@ def araclar(w):
         w.arac_ac("Ezgi üret")
     finally:
         muzik.AracPenceresi.exec_ = eski
-    assert len(p.notalar()) > 10 and w.desen()["uzun"] == 4 * OLCU == w.uzun.value() * OLCU and w.sira == sira + 1
+    assert len(p.notalar()) > 10 and w.desen()["uzun"] == 4 * OLCU == w.desen_olcusu() * OLCU and w.uzun.text() == "4 ölçü" and w.sira == sira + 1
     w.gecmise_git(-1)
     assert json.dumps(p.notalar()) == ilk and w.desen()["uzun"] == OLCU
     tempo, asil = w.tempo.value(), muzik.time.monotonic
@@ -337,14 +337,19 @@ def zaman(w):
     yer = lambda t, iz: QPoint(int(d.x(t)) + 1, int(d.y(iz)) + d.satir // 2)  # noqa: E731
     w.olcu_yaz(w.desen(), (7, 8))
     assert w.desen()["uzun"] == 7 * PPQ // 2 and w.olcu(False) == (PPQ // 2, 336) and w.olcu(True) == (PPQ, OLCU) and w.olcu_d.text() == "7/8"
-    w.uzun.setValue(2)
+    w.uzunluk_yaz(3)
+    w._uzunluk_menusu()
+    m = w.uzun.menu().actions()
+    assert [a.text() for a in m if a.text()] == ["1 ölçü", "2 ölçü", "3 ölçü", "4 ölçü", "8 ölçü", "16 ölçü", "Başka..."] and m[2].isChecked()
+    m[1].trigger()
+    assert w.uzun.text() == "2 ölçü"
     assert w.desen()["uzun"] == 672
     cek(w, "yedi_sekiz")
     w.olcu_yaz(w.v, (3, 4))
     assert w.olcu(True) == (PPQ, 288) == w.olcu(False) and w.desen()["uzun"] == 576 and "olcu" not in w.desen()
     w.git(288 + PPQ, True)
     assert w.konum_yazi.text() == "2:2:1"
-    w.uzun.setValue(1)
+    w.uzunluk_yaz(1)
     w.olcu_yaz(w.v, (4, 4))
     w.git(0, True)
     p[0].update(bas=0, uzun=2 * OLCU, ofset=0)
