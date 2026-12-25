@@ -1083,6 +1083,8 @@ class SarkiDuzeni(ZamanIzgarasi):
                 sira = {no: i for i, no in enumerate(reversed([str(k["id"]) for k in P.v["kanallar"]]))}
                 hepsi = [[n[0], ADIM * 0.6, sira[no]] for no, l in d["nota"].items() if no in sira for n in l if n[0] < d["uzun"]]
             for tur in range(p["ofset"] // d["uzun"], (p["ofset"] + p["uzun"] - 1) // d["uzun"] + 1):
+                for e in d.get("oto", ())[:3]:
+                    self.P.egri_ciz(c, QRectF(self.x(p["bas"] + tur * d["uzun"] - p["ofset"]), r.y() + 14, d["uzun"] * self.px, r.height() - 17), e["nokta"], 0, self.px, renk.lighter(140), not hepsi)
                 x = self.x(p["bas"] + tur * d["uzun"] - p["ofset"])
                 mini_notalar(c, QRectF(x, r.y() + 14, d["uzun"] * self.px, r.height() - 17), hepsi, d["uzun"], renk.lighter(130))
                 if tur:

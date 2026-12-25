@@ -17,6 +17,7 @@ import numpy as np
 
 import calgi
 import dosya
+import otomasyon
 import ses
 import sesefekt
 
@@ -393,6 +394,7 @@ def denetle(v):
                 if len(ek) > 3 or len(ek) > 1 and ek[1] not in (0, 1):
                     raise ValueError(ek)
                 _sayi(ek[2] if len(ek) > 2 else 0, 0, 99), _sayi(ek[0] if ek else 0, -100, 100), _sayi(b, 0, 1e7), _sayi(u, 0, 1e7), _sayi(p, 0, 127), _sayi(g, 1, 127), _sayi(y, -100, 100)
+    otomasyon.denetle(v)
     _duzen_denetle(v)
     if v.get("duzenler"):
         _sayi(v["duzen"], 0, len(v["duzenler"]) - 1)
