@@ -1,6 +1,6 @@
 {"guncelleme":"2026-12-25","simdi":"menu","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Tasarım", "mockup": "Mockup"}},
-  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "arayuz": "Arayüz"}},
+  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Piksel", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
   {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "hareket": "Hareket"}}
@@ -77,13 +77,14 @@
   {"id": "testhiz", "ad": "Daha hızlı testler", "m": "ortak", "d": "bitti", "not": "Yalnız değişen yerle ilgili testler, yan yana çalışır.", "pr": 42},
   {"id": "yayin253", "ad": "2.5.3'ü yayınlama", "m": "ortak", "d": "bitti", "pr": 49}
 ]},
-{"id":"menu","no":"Şimdi","ad":"İki yeni modül","tarih":"","ozet":"Müzik stüdyosu ve PDF modülü ana menüde açıldı.","isler":[
+{"id":"menu","no":"Şimdi","ad":"İki yeni modül","tarih":"","ozet":"Müzik stüdyosu ve PDF modülünün ilk aşamaları bitti. 2.6 sürümünde ikisi de var; GitHub'da henüz yayınlanmadı.","isler":[
   {"id": "sesmodul", "ad": "Yeni modül: müzik stüdyosu", "m": "sesvideo", "d": "bitti", "ilgili": ["anadal"], "not": "Geçici adı Korkut. İlk aşamada adım dizici, piyano rulosu, şarkı düzeni, mikser, çalgılar ve efektler var. Dalın video kısmı kararlaşmadı.", "pr": 51},
   {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
   {"id": "lensprofil", "ad": "Hazır lens profilleri", "m": "ayzit", "d": "ertelendi", "ilgili": ["kalibrasyon"], "onay": "profil verisi ve lisansı"},
+  {"id": "muzikkalan", "ad": "Müzik stüdyosunun sonraki 13 aşaması", "m": "sesvideo", "d": "ertelendi", "bekler": ["sesmodul"], "not": "Piyano araçları, ritim, otomasyon, Türk müziği, gerçek sesler, örnekleyici, VST3 eklentileri ve sahne. Şimdilik durdu."},
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
   {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
 ]},
@@ -124,6 +125,7 @@
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
+  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "plan", "ilgili": ["cizim", "anadal"], "not": "Ana menüde Tulpar'ın altında olacak. Izgaralı tuval, palet, katmanlar, kare kare animasyon, GIF ve oyunlar için sprite tablosu. Adı henüz belli değil."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Bu fazın bir kısmı öne alındı; bayraklar, süzme ve kamera kalibrasyonu bitti.","isler":[
