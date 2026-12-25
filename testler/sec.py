@@ -29,7 +29,7 @@ GRUPLAR = [
 # yoksa bir modül değişince hepsinin testi çalışırdı. Ana pencere aynı zamanda Ayzıt'tır: test_uygulama.py
 # onun kullandıklarını da dener, şu ayrı modüller dışında. Buraya yazılmayan modülde fazladan test çalışır, eksik değil.
 MODULLER = {"katman", "cizim", "sayfa", "sablon", "yapay", "canli", "muzik", "beste", "motor", "ses", "pdf", "belge_pdf",
-            "piksel", "pikselciz"}
+            "piksel", "pikselciz", "tasarim", "tasarimsablon", "tasarimciz"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
 KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen"}
 

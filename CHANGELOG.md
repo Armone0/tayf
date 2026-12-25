@@ -2,6 +2,14 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmamış]
+
+Yeni modül: hazır tasarımlar için Umay.
+
+### Eklendi
+
+- **Umay, tasarım modülü:** ana menünün “Görsel” dalında, Ayzıt'ın altında. Hazır şablonlar, öğeler, yazı takımları, renk paletleri ve zeminler; gönderiyi hikâyeye ya da afişe uyarlama; sayfa şeridi. PNG, JPEG ve PDF verir, projesi `.tds` dosyasıdır. Ayzıt'tan, Ülgen'den ve Mergen'den tasarıma görsel gider.
+
 ## [2.7.1] - 2026-12-25
 
 Yan panelleri gizleme.

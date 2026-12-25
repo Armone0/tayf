@@ -666,7 +666,8 @@ class PikselPenceresi(AnaPencere):
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
     resim_gonderildi = pyqtSignal(str, QImage, str)
-    GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"),
+    GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Umay'daki tasarıma", "tasarim", "tasarim"),
+              ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"),
               ("Ülgen'deki işe katman olarak", "katman", "yeni"), ("Tulpar'daki çizime", "cizim", "kalem"),
               ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir

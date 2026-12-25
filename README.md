@@ -25,6 +25,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 |---|---|---|
 | **Ayzıt** | Fotoğraf: ışık, renk, onarım | Güzellik tanrıçası |
 | **Ülgen** | Katmanlar: fotoğraf birleştirme, afiş | Kat kat göğün en üstünde oturan yaratıcı |
+| **Umay** | Hazır tasarım: gönderi, hikâye, afiş | Bereket tanrıçası |
 | **Tulpar** | Vektör çizim: logo, ikon | Kanatlı at |
 | **Mergen** | Piksel çizim: oyun karakteri, simge | Okunu şaşırmayan bilge nişancı |
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
@@ -85,6 +86,18 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
 - SVG, PNG ve JPEG olarak kaydetme
 - Şekilleri ve yazıları Ülgen'deki fotoğrafın üstüne (Ctrl+L) ya da Ulukayın'daki sayfaya gönderme
+
+### Umay: hazır tasarımlar
+
+<img src="docs/ekran/tasarim.jpg" alt="Umay: solda hazır tasarımlar, ortada seçili yazısıyla ürün gönderisi, sağda yazı ayarları, altta sayfa şeridi" width="100%">
+
+- **Şablonlar:** gönderi, hikâye, video kapağı, sunum, davetiye, afiş, kartvizit, albüm ve kitap kapağı; kendi tasarımını da şablon yaparsın
+- **Öğeler:** 80'den çok şekil, fotoğraf çerçevesi, çizgi, süs ve ikon; tıkla ya da sürükle, fotoğrafı çerçevenin üstüne bırak
+- **Yazı:** hazır yazı takımları; çift tıkla ve yaz, tipi, boyu ve rengi yanında
+- **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir
+- **Zemin:** düz renk, renk geçişi, desen ya da fotoğraf
+- **Boyut:** gönderiyi hikâyeye, sunuma ya da afişe uyarlar
+- PNG, JPEG ve çok sayfalı PDF; projesi `.tds` dosyasıdır
 
 ### Mergen: piksel çizim
 
@@ -214,6 +227,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
+- Umay daha ilk aşamasında: hareketli gönderi, marka seti ve başka programların tasarım dosyalarını içe aktarma yok. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen daha ilk aşamasında: animasyon, GIF ve oyunlar için sprite tablosu yok. Tuval en çok 1024 x 1024 piksel; hareketli GIF'in yalnız ilk karesini açar.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.

@@ -1,5 +1,5 @@
 {"guncelleme":"2026-12-25","simdi":"menu","kollar":[
-  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Tasarım", "mockup": "Mockup"}},
+  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
@@ -82,8 +82,9 @@
   {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53},
   {"id": "yayin26", "ad": "2.6'yı yayınlama", "m": "ortak", "d": "bitti", "pr": 55}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Piksel çizim modülü","tarih":"","ozet":"Tulpar'ın altında yeni bir modül açıldı. Sırada Tasarım modülü var.","isler":[
-  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56}
+{"id":"menu","no":"Şimdi","ad":"Piksel çizim ve tasarım modülleri","tarih":"","ozet":"Tulpar'ın altında piksel çizim, Ayzıt'ın altında hazır tasarım modülü açıldı.","isler":[
+  {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56},
+  {"id": "tasarimmodul", "ad": "Yeni modül: hazır tasarımlar", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "anadal"], "not": "Geçici adı Umay. Ana menüde Ayzıt'ın altında. İlk aşamada şablonlar, öğeler, hazır yazılar, paletler, zeminler ve boyut değiştirme var.", "pr": 59}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -99,14 +100,13 @@
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "plan", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara."}
 ]},
 {"id":"faz3","no":"Faz 3","ad":"Canva eksikleri","tarih":"","ozet":"Marka, şablon ve yazı stilleri.","isler":[
-  {"id": "tasarimmodul", "ad": "Yeni modül: Tasarım (taslak)", "m": "tasarim", "d": "plan", "ilgili": ["sablon", "anadal"], "not": "Hazır şablonlarla kolay tasarım. Ana menüde Ayzıt'ın altında taslak olarak duruyor. Adı ve bu fazdaki hangi işlerin ona geçeceği kararlaşmadı."},
-  {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "ulukayin", "d": "plan"},
-  {"id": "3.2", "ad": "Boyuta uyarlama", "m": "ulukayin", "d": "plan", "not": "Gönderiyi hikâyeye ya da kapağa çevirme."},
-  {"id": "3.3", "ad": "Yeni şablonlar", "m": "ulukayin", "d": "plan", "ilgili": ["sablon"], "not": "YouTube, LinkedIn, X, davetiye, kitap ve albüm kapağı, sunum, takvim, duvar kâğıdı."},
+  {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "tasarim", "d": "plan"},
+  {"id": "3.2", "ad": "Boyuta uyarlama", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Gönderiyi hikâyeye ya da kapağa çevirme.", "pr": 59},
+  {"id": "3.3", "ad": "Daha çok şablon", "m": "tasarim", "d": "plan", "ilgili": ["sablon", "tasarimmodul"], "not": "İlk 18 şablon modülle geldi. Kalanlar: takvim, duvar kâğıdı, özgeçmiş, menü ve her türden daha çoğu."},
   {"id": "3.4", "ad": "Renk geçişli yazı, gölge ve dış çizgi", "m": "tulpar", "d": "plan", "ilgili": ["ayarkatman"]},
-  {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "ulukayin", "d": "plan", "bekler": ["3.1"]},
+  {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "tasarim", "d": "plan", "bekler": ["3.1"]},
   {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "plan"},
-  {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tulpar", "d": "plan", "ilgili": ["ikon"], "onay": "dış görsel kullanılırsa"},
+  {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tasarim", "d": "bitti", "ilgili": ["ikon", "tasarimmodul"], "not": "80'den çok şekil, çerçeve, çizgi, süs ve ikon.", "pr": 59},
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "plan", "ilgili": ["gonder"]},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "ayzit", "d": "plan", "ilgili": ["3.1"]}
 ]},
