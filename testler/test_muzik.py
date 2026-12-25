@@ -11,7 +11,7 @@ import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
 from PyQt5.QtCore import QPoint, Qt
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtWidgets import QMenu, QMessageBox
 
 import beste
 import muzik
@@ -271,6 +271,80 @@ def duzen(w):
     cek(w, "duzen")
 
 
+def zaman(w):
+    """Ölçü, bölme, susturma, içini kaydırma, ayrı desen, düzenler, işaretler, tempo, küçük harita, yerleşim."""
+    d, p = w.duzen, w.v["parcalar"]
+    yer = lambda t, iz: QPoint(int(d.x(t)) + 1, int(d.y(iz)) + d.satir // 2)  # noqa: E731
+    w.olcu_yaz(w.desen(), (7, 8))
+    assert w.desen()["uzun"] == 7 * PPQ // 2 and w.olcu(False) == (PPQ // 2, 336) and w.olcu(True) == (PPQ, OLCU) and w.olcu_d.text() == "7/8"
+    w.uzun.setValue(2)
+    assert w.desen()["uzun"] == 672
+    cek(w, "yedi_sekiz")
+    w.olcu_yaz(w.v, (3, 4))
+    assert w.olcu(True) == (PPQ, 288) == w.olcu(False) and w.desen()["uzun"] == 576 and "olcu" not in w.desen()
+    w.git(288 + PPQ, True)
+    assert w.konum_yazi.text() == "2:2:1"
+    w.uzun.setValue(1)
+    w.olcu_yaz(w.v, (4, 4))
+    w.git(0, True)
+    p[0].update(bas=0, uzun=2 * OLCU, ofset=0)
+    w.klip_d["bicak"].click()
+    QTest.mouseClick(d, Qt.LeftButton, pos=yer(OLCU, 0))
+    p = w.v["parcalar"]
+    assert (p[0]["uzun"], p[-1]["bas"], p[-1]["uzun"], p[-1]["ofset"]) == (OLCU, OLCU, OLCU, OLCU) and p[-1]["id"] != p[0]["id"]
+    w.klip_d["sustur"].click()
+    QTest.mouseClick(d, Qt.LeftButton, pos=yer(20, 0))
+    assert p[0]["sessiz"]
+    QTest.mouseClick(d, Qt.LeftButton, pos=yer(20, 0))
+    assert not p[0]["sessiz"]
+    w.klip_d["kaydir"].click()
+    suruk(d, yer(20, 0), yer(20 + PPQ, 0), tus=Qt.AltModifier)
+    assert p[0]["bas"] == 0 and p[0]["uzun"] == OLCU and 0 < p[0]["ofset"] < OLCU
+    w.klip_d["ciz"].click()
+    d.secim = [p[-1]]
+    n = len(w.v["desenler"])
+    w.parcalari_ayir()
+    assert len(w.v["desenler"]) == n + 1 and p[-1]["desen"] == w.desen_no != p[0]["desen"]
+    w.isaret_koy(OLCU, "Nakarat")
+    w.tempo_koy(2 * OLCU, 0, 90)
+    w.tempo_koy(4 * OLCU, 1, 150)
+    m = QMenu()
+    w._isaret_menusu(m)
+    next(a.menu() for a in m.actions() if a.text() == "Git").actions()[0].trigger()
+    assert w.tik == OLCU
+    w.v["izler"][0]["renk"] = "#e2574c"
+    w.degisti()
+    cek(w, "zaman")
+    k = json.dumps(w.v["parcalar"])
+    w._duzen_isi(lambda: beste.duzen_ekle(w.v))
+    assert w.v["parcalar"] == [] == w.v["isaretler"] and w.duzen_d.text() == "Düzen 2" and w.v["izler"][0]["renk"]
+    w._duzen_menusu()
+    w.duzen_d.menu().actions()[0].trigger()
+    assert json.dumps(w.v["parcalar"]) == k and w.v["isaretler"] == [[OLCU, "Nakarat"]] and w.duzen_d.text() == "Düzen 1"
+    beste.denetle(json.loads(json.dumps(w.v)))
+    QTest.mouseClick(w.mini, Qt.LeftButton, pos=QPoint(w.mini.width() - 5, 8))
+    w.git(0, True)
+    # yerleşim: yer değişir, gizlenir, kaydedilir, yeni pencerede sürer
+    w._isaret_menusu(m)
+    for a in list(next(a.menu() for a in m.actions() if a.text() == "Tempo değişimini sil").actions()):
+        a.trigger()
+    assert w.v["tempolar"] == []
+    w.e_ters.trigger()
+    w.e_solda.trigger()
+    QTest.qWait(30)
+    assert w.duzen.mapTo(w, QPoint()).y() > w.sekme.mapTo(w, QPoint()).y() and w.panel.x() < w.bolen.x()
+    cek(w, "yerlesim")
+    w.e_genis.trigger()
+    assert not w.panel.isVisible()
+    w2 = muzik.Muzik()
+    assert w2.yerlesim()[1:] == [True, True, True] == w.yerlesim()[1:]
+    w2.kayitli = w2.gecmis[w2.sira]
+    w2.close()
+    w.yerles(muzik.ILK_YERLESIM)
+    QTest.qWait(30)
+    assert w.panel.isVisible() and w.duzen.mapTo(w, QPoint()).y() < w.sekme.mapTo(w, QPoint()).y()
+
+
 def mikser(w):
     w.sekme.setCurrentIndex(2)
     QTest.qWait(50)
@@ -361,8 +435,9 @@ def dosyalar(w, d):
     bekle(lambda: "ayrı ayrı" in w.bildirim.yazi.text(), 90)
     assert len(list(d.glob("izler *.wav"))) >= 3
     beste.midi_yaz(d / "a.mid", w.v)
+    n = len(w.v["desenler"])
     w.midi_al(d / "a.mid")
-    assert len(w.v["desenler"]) == 2 and w.desen()["ad"] == "a"
+    assert len(w.v["desenler"]) == n + 1 and w.desen()["ad"] == "a"
     w.kayitli = w.gecmis[w.sira]
     w.proje_yukle(d / "is.tmz")
     assert w.v == v and "vuruş" in w.ornekler and w.sira == 0
@@ -421,13 +496,15 @@ def uygulamada(d):
 def main(d):
     uygulama.VERI = d / "veri"
     uyg = uygulama.uygulama()
+    uygulama.VERI.mkdir(exist_ok=True)
+    muzik.Muzik.VERI = uygulama.VERI
     w = muzik.Muzik()
     w.resize(1366, 700)
     w.show()
     w.yeni()
     QTest.qWait(100)
     assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
-    for f in (raf, ritim, piyano, araclar, duzen, mikser, calma):
+    for f in (raf, ritim, piyano, araclar, duzen, zaman, mikser, calma):
         f(w)
         print("tamam", f.__name__)
     dosyalar(w, d)
