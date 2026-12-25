@@ -215,6 +215,7 @@ QMenu::separator {{ height: 1px; background: {CIZGI}; margin: 4px; }}
 QMenu::icon {{ padding-left: 6px; }}
 QToolBar {{ background: {CUBUK}; border: none; border-bottom: 1px solid {GIRDI}; spacing: 2px; padding: 5px 6px; }}
 QToolBar::separator {{ width: 1px; background: {KENAR}; margin: 4px 6px; }}
+QToolBar#genis {{ spacing: 6px; padding: 8px 8px; }} QToolBar#genis::separator {{ margin: 4px 10px; }}
 QToolBar#ray {{ border: none; border-right: 1px solid {GIRDI}; padding: 6px 4px; spacing: 4px; }}
 QToolBar#ray::separator {{ height: 1px; width: 24px; margin: 6px 6px; }}
 QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 7px; }}

@@ -329,8 +329,8 @@ class Muzik(Otomasyonlu, AnaPencere):
         def serit(*parca):
             w = QWidget()
             s = QHBoxLayout(w)
-            s.setContentsMargins(8, 4, 8, 4)
-            s.setSpacing(6)
+            s.setContentsMargins(8, 7, 8, 7)
+            s.setSpacing(8)
             for x in parca:
                 s.addStretch(1) if x is None else s.addWidget(QLabel(x, objectName="ad") if isinstance(x, str) else x)
             return w
@@ -738,7 +738,7 @@ class Muzik(Otomasyonlu, AnaPencere):
         E(m, "Müzik eğitimi", self.egitim, "F1")
         E(m, "Kısayollar", self.kisayollar)
 
-        t = QToolBar(movable=False, floatable=False)
+        t = QToolBar(movable=False, floatable=False, objectName="genis")
         self.addToolBar(t)
         t.setIconSize(QSize(16, 16))
         t.setContextMenuPolicy(Qt.PreventContextMenu)
@@ -792,8 +792,16 @@ class Muzik(Otomasyonlu, AnaPencere):
         arti.clicked.connect(lambda: self.desen_ekle())
         self.olcer = Olcer()
         self.tempo.setToolTip("Tempo. F8'e ritimle bas: tempo vuruşlarından bulunur.")
-        for o in (self.kip_d, self.konum_yazi, QLabel(" Tempo ", objectName="ad"), self.tempo, QLabel(" Salınım ", objectName="ad"), self.salinim, None, self.desen_sec_k, arti, None, self.uzun, QLabel(" "), self.olcu_d):
+        for o in (None, self.kip_d, self.konum_yazi, None, QLabel("Tempo ", objectName="ad"), self.tempo, QLabel("   Salınım ", objectName="ad"), self.salinim):
             t.addSeparator() if o is None else t.addWidget(o)
+        desen = QWidget()  # açık desenle ilgili olanlar, düzenlendiği sekmelerin yanında
+        d = QHBoxLayout(desen)
+        d.setContentsMargins(0, 0, 8, 2)
+        d.setSpacing(6)
+        for o in (self.desen_sec_k, arti, self.uzun, self.olcu_d):
+            d.addWidget(o)
+        self._odaksiz(desen)
+        self.sekme.setCornerWidget(desen)
         b = QWidget(objectName="bosluk")
         b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         t.addWidget(b)
