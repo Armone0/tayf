@@ -505,7 +505,7 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
-        ("İki yeni modül", "<b>Ana menü</b>'de müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. İkisinin de kendi kısa eğitimi var.",
+        ("Yeni modüller", "<b>Ana menü</b>'de piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
          lambda: [p.menu_d], None, None),
         ("Sırada Ülgen", "Bitir'e basınca bu fotoğraf Ülgen'e geçer, tur orada sürer.",
          lambda: [], None, None),
