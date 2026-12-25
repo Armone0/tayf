@@ -69,8 +69,8 @@
   {"id": "anamenu", "ad": "Ana menü, sekmelerin kalkması", "m": "ortak", "d": "bitti", "ilgili": ["adlar"], "pr": 36},
   {"id": "menuegitim", "ad": "Eğitim ve yapay zekâ uyarlaması", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["egitim", "mcp"], "pr": 36},
   {"id": "gonder", "ad": "Gönder: modüller arası aktarma", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 38},
-  {"id": "anadal", "ad": "Menüde dört dal: görsel, çizim, yazı, ses ve video", "m": "ortak", "d": "simdi", "bekler": ["anamenu"], "pr": 39},
-  {"id": "projeac", "ad": "Proje dosyasıyla doğrudan açılış", "m": "ortak", "d": "simdi", "bekler": ["anamenu"]}
+  {"id": "anadal", "ad": "Menüde dört dal: görsel, çizim, yazı, ses ve video", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 39},
+  {"id": "projeac", "ad": "Proje dosyasıyla doğrudan açılış", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 40}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
