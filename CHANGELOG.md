@@ -2,6 +2,16 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- Ana menünün görsel dalında, Ayzıt'ın altında **Tasarım** taslak kartı (“Yakında”).
+
+### Düzeltildi
+
+- **Ana menüde kartlar arası geçiş** yanıp sönmez: vurgu bir karttan ötekine yumuşakça geçer, aradaki boşlukta sönmez, öbür dallar daha az kararır.
+
 ## [2.5.1] - 2026-12-25
 
 Ana menüden modüle animasyonlu geçiş, koyu başlık çubuğu ve titremesiz pencereler.
