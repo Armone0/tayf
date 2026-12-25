@@ -19,7 +19,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Müzik için beşinci bir modül var. Modüller adını Türk mitolojisinden ve destanlarından alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
 | Modül | Ne işe yarar | Adı nereden |
 |---|---|---|
@@ -27,6 +27,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Ülgen** | Katmanlar: fotoğraf birleştirme, afiş | Kat kat göğün en üstünde oturan yaratıcı |
 | **Tulpar** | Vektör çizim: logo, ikon | Kanatlı at |
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
+| **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
 
 ### Ayzıt: fotoğraf
@@ -94,6 +95,20 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **QR kod:** bağlantı, Wi-Fi ya da kişi kartı; vektördür, listeden üretirken herkesin kodu ayrı olabilir
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
+
+### Bitig: PDF
+
+<img src="docs/ekran/pdf.jpg" alt="Bitig: solda sayfalar, ortada yazısı değiştirilen ve bir satırı karartılan PDF, sağda yazının ayarları" width="100%">
+
+- **Yazıyı değiştirme:** PDF'teki satıra tıkla, yeni metni yaz; görselleri taşı, değiştir, sil
+- **İşaretleme:** vurgu, altını ve üstünü çizme, kalem, ok, şekil, yazı ve görsel ekleme
+- **İmza:** fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını ver, zemini kendisi temizler
+- **Karartma:** gizli bilgi yalnız örtülmez, dosyadan silinir
+- **Sayfalar:** PDF ve resimleri birleştir, sırala, döndür, çoğalt, sil; sayfa numarası ve filigran ekle
+- **Arama:** bulduklarını tek tıkla vurgula ya da karart
+- **Dışa aktarma:** böl, küçült, sayfaları PNG ya da JPEG yap, yazıları ve görselleri çıkar
+
+Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 
 ### Korkut: müzik
 
@@ -185,6 +200,8 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video düzenlemez ([değerlendirme](docs/video-ses.md)).
 - Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
+- Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
+- Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.
@@ -205,6 +222,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [rawpy](https://github.com/letmaik/rawpy) / [LibRaw](https://www.libraw.org) | MIT / LGPL-2.1 veya CDDL-1.0 |
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 | [Pedalboard](https://github.com/spotify/pedalboard) (MP3, FLAC ve OGG okuma, yazma) | GPL-3.0 |
+| [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) / [PDFium](https://pdfium.googlesource.com/pdfium/) (PDF okuma ve yazma) | Apache-2.0 veya BSD-3-Clause / Apache-2.0 ve BSD-3-Clause |
 | [IS-Net](https://github.com/xuebinqin/DIS) (arka plan modeli, [rembg](https://github.com/danielgatis/rembg) üzerinden) | Apache-2.0 |
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
 | [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (tıklanan nesneyi bulma modeli, [ONNX kopyası](https://huggingface.co/Acly/MobileSAM) üzerinden) | Apache-2.0 |

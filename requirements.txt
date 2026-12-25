@@ -8,3 +8,5 @@ rawpy
 onnxruntime==1.20.1
 # Müzik modülü: MP3, FLAC ve OGG okuma, yazma. PyQt5 ile çökmemesi tayf/calisma.py'ye bağlı
 pedalboard==0.9.26
+# PDF modülü (PDFium)
+pypdfium2==5.16.0
