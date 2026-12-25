@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Pencere geçişleri: Windows'ta koyu başlık çubuğu, titremeden pencere değiştirme ve modül animasyonu."""
+import atexit
 import ctypes
 import sys
 from contextlib import contextmanager
@@ -37,10 +38,16 @@ class KoyuBaslik(QObject):
         return False
 
 
+def _basligi_birak():
+    """Python kapandıktan sonra Qt süzgeci çağırırsa süreç çöker; önce çıkarılır."""
+    KoyuBaslik.uyg.removeEventFilter(KoyuBaslik.tek)
+
+
 def koyu_baslik(uyg):
     if _windows():
-        uyg.koyu_baslik = KoyuBaslik(uyg)
-        uyg.installEventFilter(uyg.koyu_baslik)
+        KoyuBaslik.uyg, KoyuBaslik.tek = uyg, KoyuBaslik()  # uygulama süzgeçten önce silinirse kapanışta çöker
+        uyg.installEventFilter(KoyuBaslik.tek)
+        atexit.register(_basligi_birak)
 
 
 def simdi_ciz(p):
