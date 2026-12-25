@@ -204,7 +204,7 @@ def ana_egitim(p):
         ("Tek tıkla görünüm", "<b>Hazır ayarlar</b> menüsünde siyah beyaz, sinematik gibi görünümler var. Kendi ayarını da "
          "oraya kaydedebilirsin.", lambda: [menu(p.hazir_menu), t], lambda: p.e_bolme.isChecked() and p.e_bolme.trigger(), None),
         ("Öbür modüller", "<b>Ana menü</b> düğmesi modülleri açar: katman ve yazı için <b>Ülgen</b>, logo için <b>Tulpar</b>, broşür için <b>Ulukayın</b>. "
-         "İşin burada durur. <b>Ctrl+L</b> fotoğrafı düzenlenmiş hâliyle Ülgen'e taşır.", lambda: [p.menu_d, t], None, None),
+         "İşin burada durur. <b>Gönder</b> düğmesi fotoğrafı düzenlenmiş hâliyle öbür modüllere taşır.", lambda: [p.menu_d, p.gonder_d, t], None, None),
         ("Kaydet", "Bitince <b>Dışa aktar</b> ile yeni bir dosya oluştur. Ayarların zaten kendiliğinden saklanıyor. "
          "Bu eğitimi Yardım menüsünden yeniden açabilirsin.", lambda: [p.ust_ana, t], None, None),
     ])
@@ -284,7 +284,7 @@ def sayfa_egitimi(p):
         ("Birlikte taşı", "<b>Shift</b> ile tıklayarak ya da boş yerden sürükleyerek birkaç şeyi birden seç. Ctrl+G gruplar; hizalama "
          "düğmeleri ve yeri sayıyla girme burada. Izgara ve cetvel Görünüm menüsünde.", lambda: [p.yer_panel, s], None, None),
         ("Fotoğrafı şekle koy", "Bir şekil seçip Katman menüsünden <b>Şekle fotoğraf koy</b>'u aç: fotoğraf şeklin içini doldurur. Çift tıklayınca "
-         "çerçevenin içinde kaydırırsın. Ayzıt'taki <b>Fotoğrafı Ulukayın'a gönder</b> de (Ctrl+Shift+L) seçili şekle koyar.",
+         "çerçevenin içinde kaydırırsın. Ayzıt'taki <b>Gönder</b> düğmesi de fotoğrafı seçili şekle koyar.",
          lambda: _menu_yeri(p, "Katman"), None, None),
         ("Yeni sayfa ekle", "Sayfa listesinin altındaki <b>+</b> düğmesine bas. Yanındakiler sayfayı çoğaltır, siler ve sırasını değiştirir.",
          lambda: [p.sayfa_kap], None, lambda: len(p.sayfalar) > sayfa),

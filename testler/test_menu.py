@@ -108,7 +108,84 @@ def main(d):
     finally:
         QMessageBox.exec_ = eski
     print("tamam menü")
+    gonder(d, yol, im)
+    print("tamam gönder")
     del uyg
+
+
+def eylem(p, bas):
+    return next(e for e in p.gonder_menu.actions() if e.text().startswith(bas))
+
+
+def gonder(d, yol, im):
+    """Her modülün Gönder menüsü: iş öbür modüle gider, gönderilen yerde değişmez."""
+    ilk = yol.read_bytes()
+    w = uygulama.Pencere()
+    w.show()
+    assert not w.gonder_d.isEnabled()
+    w.konum_ac(yol)
+    bekle(lambda: w.foto and w.tuval.resim)
+    assert w.menu_d.text() == "Ana menü" and w.menu_d.toolButtonStyle() == w.ust_cubuk.toolButtonStyle(), "dar değilse yazısı görünür"
+    assert w.gonder_d.isVisible() and w.gonder_d.isEnabled() and w.gonder_d.defaultAction().menu() is w.gonder_menu
+    w.gonder_menu.aboutToShow.emit()
+    assert not w.e_katmana.isEnabled(), "Ülgen boşken katman olarak eklenmez"
+    # Ayzıt: Tulpar'a, Ülgen'e, Ülgen'deki işe
+    eylem(w, "Tulpar").trigger()
+    bekle(lambda: w.cizim and len(w.cizim.s.katmanlar) == 2)
+    c = w.cizim
+    assert gorunen(w) == ["tulpar"] and c.s.katman().ad == "deneme" and c.s.katman().bagli is None and not c.bildirim.isHidden()
+    w.bolume_git(0)
+    w.e_studyo.trigger()
+    bekle(lambda: w.studyo and w.studyo.s.w)
+    st = w.studyo
+    w.bolume_git(0)
+    w.gonder_menu.aboutToShow.emit()
+    assert w.e_katmana.isEnabled()
+    w.e_katmana.trigger()
+    bekle(lambda: len(st.s.katmanlar) == 2)
+    assert gorunen(w) == ["ulgen"] and st.s.katman().bagli["yol"] == str(yol) and st.s.katman().olcek == 0.8
+    # Ülgen: Ayzıt'a yeni dosya, Ulukayın'a ve Tulpar'a tek resim
+    st.s.katmanlar[0].gorunur = False  # saydam yerler beyaz olur
+    st.s.katman().degisti()
+    st.adim()
+    n = len(st.gecmis)
+    cek(st, "gonder_ulgen")
+    for _ in range(2):  # ikincisi öncekinin üstüne yazmaz
+        w.bolume_git(1)
+        eylem(st, "Ayzıt").trigger()
+    bekle(lambda: w.yol and w.yol.name == "deneme_ulgen (2).png" and w.foto)
+    yeni = cv2.imread(str(d / "deneme_ulgen.png"), cv2.IMREAD_UNCHANGED)
+    assert gorunen(w) == ["ayzit"] and yeni.shape[:2] == im.shape[:2] and (yeni[5, 5, :3] == 255).all() and yol.read_bytes() == ilk
+    w.bolume_git(1)
+    eylem(st, "Ulukayın").trigger()
+    s = w.sayfa
+    assert gorunen(w) == ["ulukayin"] and len(s.s.katmanlar) == 1 and s.s.katman().im.width() == 600
+    w.bolume_git(1)
+    eylem(st, "Tulpar").trigger()
+    assert gorunen(w) == ["tulpar"] and len(c.s.katmanlar) == 3 and len(st.gecmis) == n and len(st.s.katmanlar) == 2
+    # Tulpar: şekil ve yazılar Ulukayın'a, düzenlenebilir kalarak
+    c.katman_ekle(kare())
+    c.yazi_ekle({"metin": "Tayf", "font": "Poppins", "boy": 80, "renk": "#000000", "kalin": False, "italik": False}, QPointF(900, 500))
+    eylem(c, "Şekil ve yazılar Ulukayın").trigger()
+    L = s.s.katmanlar[1:]
+    assert gorunen(w) == ["ulukayin"] and [bool(k.vektor) for k in L] == [True, False] and L[1].yazi["metin"] == "Tayf" and L[0].grup == L[1].grup > 0
+    assert len(s.s.secililer()) == 2 and all(0 < k.x < s.s.w and 0 < k.y < s.s.h for k in L)
+    # Ulukayın: sayfa Ülgen'deki işe katman, sonra yeni tuval; ana sayfa gitmez
+    cek(s, "gonder_ulukayin")
+    s.sayfaya_git(-1)
+    eylem(s, "Ülgen'deki").trigger()
+    assert gorunen(w) == ["ulukayin"] and len(st.s.katmanlar) == 2
+    s.sayfaya_git(0)
+    s.gonder_menu.aboutToShow.emit()
+    eylem(s, "Ülgen'deki").trigger()
+    assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 3 and st.s.katman().im.width() == s.s.w
+    st.kayitli = st.sira
+    w.bolume_git(3)
+    eylem(s, "Ülgen'e").trigger()
+    assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 1 and st.s.w == s.s.w and st.kaynak is None
+    for p in (st, c, s):
+        p.kayitli = p.sira
+    w.close()
 
 
 if __name__ == "__main__":

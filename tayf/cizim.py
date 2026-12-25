@@ -16,7 +16,9 @@ from katman import Katman, bos, sekil_katmani, svg, taban
 class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
+    GONDER = ()  # şekiller resme dönmeden, katman olarak gider
     gonderildi = pyqtSignal(int, int, list)
+    sayfaya_gonderildi = pyqtSignal(int, int, list)
 
     def __init__(self):
         super().__init__()
@@ -40,7 +42,7 @@ class Cizim(DuzenStudyo):
         if self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, svg(self.s.katmanlar, self.s.w, self.s.h).encode())):
             self.bildir(f"✓ Kaydedildi: {Path(yol).name}", Path(yol))
 
-    def gonder(self):
+    def gonder(self, sayfaya=False):
         self._bekleyeni_yaz()
         self.s.kalem_birak()
         k, hepsi = [], self.s.katmanlar
@@ -51,7 +53,7 @@ class Cizim(DuzenStudyo):
                 k[-1].kilit, k[-1].grup = False, 0  # stüdyoda bunları açacak menü yok
                 k[-1].kirp = t is not None and not hepsi[t].im  # tabanı gitmeyen, stüdyoda başka katmana kırpılmasın
         if k:
-            self.gonderildi.emit(self.s.w, self.s.h, k)
+            (self.sayfaya_gonderildi if sayfaya else self.gonderildi).emit(self.s.w, self.s.h, k)
         else:
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
 
