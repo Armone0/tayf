@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import katman as K
 import uygulama
-from menu import MODULLER
+from menu import DALLAR, MODULLER
 from test_uygulama import bekle
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -49,15 +49,26 @@ def main(d):
     assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
     for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
         m.resize(en, boy)
-        for isler in ([None] * 4, [{"resim": K.qimage(im), "ad": "uzun bir dosya adı " * 5, "durum": "Kaydedilmedi", "uyari": True}] * 4):
+        for isler in ([None] * 4, [{"ad": "uzun bir dosya adı " * 5, "durum": "Kaydedilmedi", "uyari": True}] * 4):
             m.isler(isler)
             QTest.qWait(30)
-            r = [k.geometry() for k in m.kartlar]
+            r = [d[0] for d in m.yerler]
+            assert all(m.kartlar[k].geometry() == y for (_, dal), yerler in zip(DALLAR, m.yerler) for k, y in zip(dal, yerler) if isinstance(k, int))
+            assert min(k.height() for k in m.kartlar) >= 80 and r[0].bottom() + 2 * (r[0].height() + 16) < m.alt.y(), (en, boy)  # üç satır sığar
             assert all(m.rect().contains(x) and not x.intersects(m.alt.geometry()) for x in r), (en, boy)
             assert all(a.right() < b.left() for a, b in zip(r, r[1:])) and m.ust > 50, (en, boy)
             cek(m, f"menu_{en}_{'dolu' if isler[0] else 'bos'}")
     m.isler([None] * 4)
-    # klavye: Enter seçer
+    # dallar: Ayzıt, Ülgen'in altında ve onun renginde; her modül bir kez
+    assert sorted(k for _, dal in DALLAR for k in dal if isinstance(k, int)) == [0, 1, 2, 3]
+    a, u = m.kartlar[0], m.kartlar[1]
+    assert a.x() == u.x() and a.y() > u.geometry().bottom() and a.renk == u.renk and u.ust and not a.ust
+    QTest.mouseClick(m, Qt.LeftButton, pos=m.yerler[3][0].center())
+    assert gorunen(w) == ["menu"], "yapılmamış modül tıklanmaz"
+    # klavye: Sekme soldan sağa gezer, Enter seçer
+    u.setFocus()
+    QTest.keyClick(u, Qt.Key_Tab)
+    assert a.hasFocus() or not m.isActiveWindow()
     m.kartlar[3].setFocus()
     QTest.keyClick(m.kartlar[3], Qt.Key_Return)
     s = w.sayfa
@@ -68,7 +79,7 @@ def main(d):
     s.acik_egitim.kapat()
     s.katman_ekle(kare())
     s.menu_d.click()
-    assert gorunen(w) == ["menu"] and m.kartlar[3].is_["durum"] == "Kaydedilmedi" and not m.kartlar[3].is_["resim"].isNull()
+    assert gorunen(w) == ["menu"] and m.kartlar[3].is_["durum"] == "Kaydedilmedi" and "Kaydedilmedi" in m.kartlar[3].toolTip() and not any(k.hasFocus() for k in m.kartlar)
     m.kartlar[3].click()
     assert gorunen(w) == ["ulukayin"] and s.bildirim.isHidden(), "eğitim bir kez önerilir"
     # boş Ülgen, Ayzıt'ta fotoğraf açıkken de boş gelir
