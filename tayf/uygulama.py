@@ -2510,7 +2510,7 @@ class Pencere(AnaPencere):
             m.birakildi.connect(self.dosya_ac)
             m.egitim_istendi.connect(self.egitim_ac)
         self._durdu()
-        foto = self.foto and {"resim": self.tuval.resim, "ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
+        foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
         self.menu.isler([foto, *(p and p.ozet() for p in (self.studyo, self.cizim, self.sayfa))])
         self._goster(self.menu)
 

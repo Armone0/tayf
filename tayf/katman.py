@@ -2208,7 +2208,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         if not self.s.w:
             return None
         degisti = self.kaydedilmemis()
-        return {"resim": self._kapak_resmi(), "ad": self.ad, "uyari": degisti,
+        return {"ad": self.ad, "uyari": degisti,
                 "durum": "Kaydedilmedi" if degisti else "Kaydedildi" if self.proje else "Değişiklik yok"}
 
     def birakilabilir(self):
