@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 from PyQt5.QtCore import QPoint, QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import QScrollBar, QToolTip, QWidget
 
 import sesefekt
@@ -74,13 +74,45 @@ def mini_notalar(c, r, notalar, uzun, renk):
             c.fillRect(QRectF(x, r.bottom() - (p - alt + 0.5) / ara * r.height() - h / 2, max(1.5, min((u or ADIM * 0.7) / uzun * r.width() - 0.5, r.right() - x)), h), QColor(renk))
 
 
-class KanalRafi(QWidget):
+class Resimli(QWidget):
+    """Duran kısmını (ciz) bir kez çizip saklar. Çalarken yalnız üstündeki hareketli kısım (ustu) yenilenir.
+    update() her şeyi, kipirda(alan) yalnız hareketli kısmı yeniden çizdirir."""
+
+    def __init__(self):
+        super().__init__()
+        self.resim = None
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+
+    def update(self, *_):
+        self.resim = None
+        super().update()
+
+    def kipirda(self, *alan):
+        super().update(*alan)
+
+    def paintEvent(self, e):
+        o = self.devicePixelRatioF()
+        boy = self.size() * o
+        if self.resim is None or self.resim.size() != boy:
+            self.resim = QPixmap(boy)
+            self.resim.setDevicePixelRatio(o)
+            self.resim.fill(QColor(tema.TUVAL))
+            c = QPainter(self.resim)
+            self.ciz(c)
+            c.end()
+        c = QPainter(self)
+        for r in e.region().rects():
+            c.drawPixmap(QRectF(r), self.resim, QRectF(r.x() * o, r.y() * o, r.width() * o, r.height() * o))
+        self.ustu(c)
+
+
+class KanalRafi(Resimli):
     """Kanallar ve adım dizici. Pencere (P) projeyi ve değiştirme işlevlerini verir."""
     SATIR, SOL, UST = 34, 262, 20
 
     def __init__(self, P):
         super().__init__()
-        self.P, self.is_, self.vuran = P, None, {}
+        self.P, self.is_, self.vuran, self.calinan, self.adim = P, None, {}, None, 13
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.ClickFocus)
         self.setAccessibleName("Kanallar ve adım dizici")
@@ -117,17 +149,58 @@ class KanalRafi(QWidget):
         a = int((p.x() - self.SOL) // self.adim) + self.kay.value()
         return (i, "adim", a) if p.x() >= self.SOL and 0 <= a < self.P.desen()["uzun"] // ADIM else (i, None, None)
 
-    def paintEvent(self, _):
-        c = QPainter(self)
+    def yurut(self, vuran, adim):
+        """Çalan kanalların ışığı ve çalınan adım değiştiyse o kanalları, o sütunu yeniler."""
+        if vuran != self.vuran:
+            for i, k in enumerate(self.P.v["kanallar"]):
+                if vuran.get(k["id"]) != self.vuran.get(k["id"]):
+                    self.kipirda(QRect(110, self.UST + i * self.SATIR, 122, self.SATIR))
+            self.vuran = vuran
+        if adim != self.calinan:
+            for a in (adim, self.calinan):
+                if a is not None:
+                    self.kipirda(QRect(int(self.SOL + (a - self.kay.value()) * self.adim) - 1, self.UST, int(self.adim) + 3, self.height()))
+            self.calinan = adim
+
+    def _solo(self):
+        return any(k["solo"] for k in self.P.v["kanallar"])
+
+    def _adi(self, c, y, k, solo):
+        acik = not k["sessiz"] and (not solo or k["solo"])
+        _yaz(c, QRectF(122, y + 5, 104, 24), k["ad"], 12, tema.YAZI if acik else tema.KAPALI, kalin=k["id"] == self.P.kanal_no)
+
+    def ustu(self, c):
+        d, bas, w, solo = self.P.desen(), self.kay.value(), self.adim, self._solo()
+        son = min(d["uzun"] // ADIM, bas + int((self.width() - self.SOL) / w) + 1)
+        tik = self.calinan
+        c.setPen(Qt.NoPen)
+        for i, k in enumerate(self.P.v["kanallar"]):
+            y, v = self.UST + i * self.SATIR, self.vuran.get(k["id"], 0)
+            if v > 0.02:
+                c.setRenderHint(QPainter.Antialiasing)
+                c.setPen(Qt.NoPen)
+                c.setBrush(_saydam(k["renk"], int(min(1, v) * 110)))
+                c.drawRoundedRect(QRectF(111, y + 5, 118, 24), 4, 4)
+                self._adi(c, y, k, solo)
+            if tik is not None and bas <= tik < son:
+                notalar = d["nota"].get(str(k["id"]), [])
+                if self.adimli(notalar):
+                    c.setRenderHint(QPainter.Antialiasing)
+                    c.setPen(Qt.NoPen)
+                    c.setBrush(QColor(255, 255, 255, 70 if any(x[0] // ADIM == tik for x in notalar) else 36))
+                    c.drawRoundedRect(QRectF(self.SOL + (tik - bas) * w + 1, y + 5, w - 2, self.SATIR - 10), 3, 3)
+                else:
+                    c.fillRect(QRectF(self.SOL + (tik - bas) * w, y + 4, w, self.SATIR - 8), QColor(255, 255, 255, 26))
+
+    def ciz(self, c):
         c.fillRect(self.rect(), QColor(tema.PANEL))
         d, bas = self.P.desen(), self.kay.value()
         n, w = d["uzun"] // ADIM, self.adim
         son = min(n, bas + int((self.width() - self.SOL) / w) + 1)
-        tik = self.P.calan_adim()
         for a in range(bas, son):
             if a % 4 == 0:
                 _yaz(c, QRectF(self.SOL + (a - bas) * w, 2, w * 4, 16), f"{a // 16 + 1}" if a % 16 == 0 else f"{a // 16 + 1}.{a % 16 // 4 + 1}", 10, tema.YAZI2 if a % 16 == 0 else tema.KAPALI)
-        solo = any(k["solo"] for k in self.P.v["kanallar"])
+        solo = self._solo()
         for i, k in enumerate(self.P.v["kanallar"]):
             y = self.UST + i * self.SATIR
             secili = k["id"] == self.P.kanal_no
@@ -145,17 +218,13 @@ class KanalRafi(QWidget):
             c.setBrush(QColor(tema.GIRDI))
             c.drawRoundedRect(QRectF(81.5, y + 7.5, 23, 19), 3, 3)
             _yaz(c, QRectF(82, y + 7, 23, 20), str(k["iz"]) if k["iz"] else "A", 11, tema.YAZI2, Qt.AlignCenter)
-            v = self.vuran.get(k["id"], 0)
             c.setPen(QPen(QColor(tema.VURGU if secili else tema.KENAR), 1))
             c.setBrush(QColor("#353535"))
             c.drawRoundedRect(QRectF(110.5, y + 4.5, 119, 25), 4, 4)
             c.setPen(Qt.NoPen)
             c.setBrush(QColor(k["renk"]))
             c.drawRoundedRect(QRectF(111, y + 5, 5, 24), 2, 2)
-            if v > 0.02:
-                c.setBrush(_saydam(k["renk"], int(min(1, v) * 110)))
-                c.drawRoundedRect(QRectF(111, y + 5, 118, 24), 4, 4)
-            _yaz(c, QRectF(122, y + 5, 104, 24), k["ad"], 12, tema.YAZI if acik else tema.KAPALI, kalin=secili)
+            self._adi(c, y, k, solo)
             c.setRenderHint(QPainter.Antialiasing, False)
             c.drawPixmap(QRectF(236, y + 9, 16, 16), self.P.simgeler["piyano"], QRectF(self.P.simgeler["piyano"].rect()))
             notalar = d["nota"].get(str(k["id"]), [])
@@ -166,8 +235,6 @@ class KanalRafi(QWidget):
                 c.setClipRect(r)
                 mini_notalar(c, QRectF(self.SOL - bas * w, y + 6, n * w, self.SATIR - 12), [x for x in notalar if x[0] < d["uzun"]], d["uzun"], k["renk"] if acik else tema.SIFIR)
                 c.restore()
-                if tik is not None and bas <= tik < son:
-                    c.fillRect(QRectF(self.SOL + (tik - bas) * w, y + 4, w, self.SATIR - 8), QColor(255, 255, 255, 26))
                 continue
             dolu = {x[0] // ADIM: x for x in notalar}
             c.setRenderHint(QPainter.Antialiasing)
@@ -181,9 +248,6 @@ class KanalRafi(QWidget):
                     g = 0.35 + 0.65 * x[3] / 127
                     c.setBrush(QColor(k["renk"] if acik else tema.SIFIR))
                     c.drawRoundedRect(QRectF(r.x(), r.bottom() - r.height() * g, r.width(), r.height() * g), 3, 3)
-                if a == tik:
-                    c.setBrush(QColor(255, 255, 255, 70 if x else 36))
-                    c.drawRoundedRect(r, 3, 3)
             c.setRenderHint(QPainter.Antialiasing, False)
 
     def mousePressEvent(self, e):
@@ -230,7 +294,7 @@ class KanalRafi(QWidget):
         var = next((x for x in l if x[0] == a * ADIM), None)
         if koy and not var:
             l.append([a * ADIM, 0, 60, 100, 0])
-            if not self.P.motor.caliyor:
+            if not self.P.caliyor:
                 self.P.motor.bas(k["id"], 60, 100, 5000)
         elif not koy and var:
             l.remove(var)
@@ -299,17 +363,17 @@ class KanalRafi(QWidget):
             e.ignore()
 
 
-class ZamanIzgarasi(QWidget):
+class ZamanIzgarasi(Resimli):
     """Yatayda zaman, dikeyde satır olan düzenleyicilerin ortağı: yakınlık, kaydırma, seçme, taşıma, boyutlandırma, silme.
     Alt sınıf öğelerini ogeler() ile verir; öğe al() ile okunur, koy() ile yazılır."""
-    SOL, UST, ALT, SATIRLAR = 60, 22, 0, 10
+    SOL, UST, ALT, SATIRLAR, SARKI = 60, 22, 0, 10, False
     konum = pyqtSignal(float)
 
     def __init__(self, P):
         super().__init__()
         self.P = P
         self.px, self.satir = 0.5, 18  # vuruş başına piksel, satır yüksekliği
-        self.secim, self.is_, self.cerceve, self.uzeri = [], None, None, None
+        self.secim, self.is_, self.cerceve, self.uzeri, self.cizgi = [], None, None, None, None
         self.son_uzun = ADIM
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -402,8 +466,20 @@ class ZamanIzgarasi(QWidget):
             i += 1
         c.restore()
 
-    def calan(self, c, t):
+    def yurut(self):
+        """Çalma çizgisi yer değiştirdiyse eski ve yeni yerini yeniler."""
+        t = self.P.calan_tik(self.SARKI)
+        x = None if t is None else int(self.x(t))
+        if x != self.cizgi:
+            for i in (x, self.cizgi):
+                if i is not None:
+                    self.kipirda(QRect(i - 7, 0, 16, self.height()))
+            self.cizgi = x
+
+    def ustu(self, c):
         """Çalma çizgisi."""
+        t = self.P.calan_tik(self.SARKI)
+        self.cizgi = None if t is None else int(self.x(t))
         if t is not None and self.x(t) >= self.SOL:
             x = self.x(t)
             c.fillRect(QRectF(x, 0, 1.6, self.height() - self.ALT), QColor(tema.VURGU))
@@ -659,7 +735,7 @@ class PiyanoRulosu(ZamanIzgarasi):
     def dokunuldu(self, o, cal):
         if o[1]:
             self.son_uzun = o[1]
-        if cal and not self.P.motor.caliyor:
+        if cal and not self.P.caliyor:
             self._cal(o[2], o[3])
 
     def _cal(self, p, guc=100):
@@ -706,8 +782,7 @@ class PiyanoRulosu(ZamanIzgarasi):
     def leaveEvent(self, _):
         self.uzerinde(QPoint(0, 0))
 
-    def paintEvent(self, _):
-        c = QPainter(self)
+    def ciz(self, c):
         a, P, d = self.alan(), self.P, self.P.desen()
         c.fillRect(self.rect(), QColor(tema.TUVAL))
         kok, gam = P.v["gam"][0], GAMLAR.get(P.v["gam"][1])
@@ -773,11 +848,10 @@ class PiyanoRulosu(ZamanIzgarasi):
         c.fillRect(QRectF(self.SOL - 1, self.UST, 1, a.height()), QColor(tema.GIRDI))
         c.setClipping(False)
         self.cetvel(c)
-        self.calan(c, P.calan_tik(False))
 
 
 class SarkiDuzeni(ZamanIzgarasi):
-    SOL, SATIRLAR = 130, 20
+    SOL, SATIRLAR, SARKI = 130, 20, True
     ac = pyqtSignal(int)  # desenin no'su
 
     def __init__(self, P):
@@ -847,8 +921,7 @@ class SarkiDuzeni(ZamanIzgarasi):
         else:
             self.mousePressEvent(e)
 
-    def paintEvent(self, _):
-        c = QPainter(self)
+    def ciz(self, c):
         P, a = self.P, self.alan()
         c.fillRect(self.rect(), QColor(tema.TUVAL))
         izler, desenler = P.v["izler"], {d["id"]: d for d in P.v["desenler"]}
@@ -900,10 +973,9 @@ class SarkiDuzeni(ZamanIzgarasi):
         self.cetvel(c, P.v["dongu"])
         if not P.v["parcalar"]:
             _yaz(c, QRectF(a), "Deseni buraya koymak için tıkla. Kanallardaki ritim ve notalar bir desendir.", 13, tema.YAZI3, Qt.AlignCenter)
-        self.calan(c, P.calan_tik(True))
 
 
-class MikserGorunumu(QWidget):
+class MikserGorunumu(Resimli):
     """Mikser izleri yan yana. Seçilen izin efektleri sağ panelde."""
     EN, ANA = 66, 84
 
@@ -936,11 +1008,22 @@ class MikserGorunumu(QWidget):
             d = np.clip((20 * np.log10(tepe + 1e-6) + 60) / 66, 0, 1.0)
             yeni = np.maximum(d, self.gosterge - 0.035)
             if (np.abs(yeni - self.gosterge) > 0.002).any():
+                for i in np.flatnonzero((np.abs(yeni - self.gosterge) > 0.002).any(1)):
+                    self.kipirda(self._parcalar(int(i))["olcer"])
                 self.gosterge = yeni
-                self.update()
 
-    def paintEvent(self, _):
-        c = QPainter(self)
+    def ustu(self, c):
+        for i in range(len(self.P.v["mikser"])):
+            o = self._parcalar(i)["olcer"]
+            g = QLinearGradient(0, o.bottom(), 0, o.y())
+            for yer, x in ((0, "#2f8f5b"), (0.62, "#4fae60"), (0.8, "#e8c33d"), (0.91, "#e8743d"), (1, "#e04a3a")):
+                g.setColorAt(yer, QColor(x))
+            for y in (0, 1):
+                h = o.height() * float(self.gosterge[i, y])
+                c.fillRect(QRectF(o.x() + y * 8 + 0.5, o.bottom() + 1 - h, 7, h), g)
+            c.fillRect(QRectF(o.x(), o.bottom() - o.height() * 60 / 66, o.width(), 1), QColor(255, 255, 255, 90))  # 0 dB
+
+    def ciz(self, c):
         c.fillRect(self.rect(), QColor(tema.TUVAL))
         M = self.P.v["mikser"]
         for i, m in enumerate(M):
@@ -965,13 +1048,6 @@ class MikserGorunumu(QWidget):
                 _yaz(c, QRectF(p[ad]), harf, 10, "#1a1a1a" if acik else tema.YAZI2, Qt.AlignCenter, True)
             o = p["olcer"]
             c.fillRect(o, QColor(tema.GIRDI))
-            g = QLinearGradient(0, o.bottom(), 0, o.y())
-            for yer, x in ((0, "#2f8f5b"), (0.62, "#4fae60"), (0.8, "#e8c33d"), (0.91, "#e8743d"), (1, "#e04a3a")):
-                g.setColorAt(yer, QColor(x))
-            for y in (0, 1):
-                h = o.height() * float(self.gosterge[i, y])
-                c.fillRect(QRectF(o.x() + y * 8 + 0.5, o.bottom() + 1 - h, 7, h), g)
-            c.fillRect(QRectF(o.x(), o.bottom() - o.height() * 60 / 66, o.width(), 1), QColor(255, 255, 255, 90))  # 0 dB
             k = p["kol"]
             c.fillRect(QRectF(k.center().x() - 1, k.y() + 8, 3, k.height() - 16), QColor(tema.GIRDI))
             sifir = k.bottom() - 8 - (k.height() - 16) * 80 / 125

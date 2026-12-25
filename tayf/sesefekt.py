@@ -4,6 +4,8 @@
 
 AYARLAR biçimi calgi.py'deki gibidir. isle(x, yan) (2, BLOK) float32 alır, aynısını döndürür; yan: yan zincir kaynağının sesi ya da None.
 """
+from functools import lru_cache
+
 import numpy as np
 
 import ses
@@ -45,9 +47,12 @@ class Biquad:
         self.a1, self.a2 = a1, a2
         kok = np.sqrt(complex(a1 * a1 - 4 * a2))
         p1, p2 = (-a1 + kok) / 2, (-a1 - kok) / 2
-        if abs(p1 - p2) < 1e-6:
-            p1 += 1e-6
-        g = ((p1 ** (_T + 1) - p2 ** (_T + 1)) / (p1 - p2)).real  # 1/A'nın dürtü yanıtı
+        if p1.imag > 1e-4:  # eşlenik çift: aynı formülün kısası
+            g = np.exp(np.log(p1) * (_T + 1)).imag / p1.imag  # 1/A'nın dürtü yanıtı
+        else:
+            if abs(p1 - p2) < 1e-6:
+                p1 += 1e-6
+            g = ((p1 ** (_T + 1) - p2 ** (_T + 1)) / (p1 - p2)).real
         self.g0, self.g1 = g[:BLOK], np.concatenate([[0], g[:BLOK - 1]])
         h = np.convolve(g[:BLOK], self.b)[:BLOK]
         self.H = np.fft.rfft(h, N2)
@@ -91,17 +96,39 @@ class Gecikme:
 
     def kay(self, geri):
         """geri: (2, m) ya da (m,) kesirli gecikme; yazılacak ilk örneğe göre."""
-        geri = np.broadcast_to(geri, (2, np.shape(geri)[-1]))
-        t = self.i + np.arange(geri.shape[1]) - geri
-        i = np.floor(t).astype(np.int64)
-        f = (t - i).astype(np.float32)
-        a = np.take_along_axis(self.b, i % self.n, 1)
-        return a + (np.take_along_axis(self.b, (i + 1) % self.n, 1) - a) * f
+        return self.al(*self.yer(geri))
+
+    def yer(self, geri):
+        """kay()'ın okuyacağı iki yer (düz bellekte) ve aradaki oran."""
+        t = self.i + self.n + np.arange(np.shape(geri)[-1]) - np.atleast_2d(geri)
+        i = t.astype(np.int64)
+        f, kanal = (t - i).astype(np.float32), np.array([[0], [self.n]])
+        i %= self.n
+        j = i + 1
+        j[j == self.n] = 0
+        return i + kanal, j + kanal, f
+
+    def al(self, i, j, f):
+        a = self.b.take(i)
+        return a + (self.b.take(j) - a) * f
 
 
 def _rampa(a, b):
     """Parça boyunca a'dan b'ye düz geçiş; ayar değişince çıtlamasın."""
     return b if a == b else np.linspace(a, b, BLOK, dtype=np.float32)
+
+
+@lru_cache(64)
+def _donus(f):
+    w = 2 * np.pi * f * np.arange(BLOK) / HIZ
+    return np.sin(w), np.cos(w)
+
+
+def _dalga(f, *faz):
+    """f Hz'lik sinüsün parça boyunca hâli, her başlangıç fazı (0-1) için bir satır."""
+    s, c = _donus(f)
+    w = 2 * np.pi * np.array(faz)[:, None]
+    return np.sin(w) * c + np.cos(w) * s
 
 
 class Efekt:
@@ -113,6 +140,9 @@ class Efekt:
 
     def kur(self):
         pass
+
+    def hazirla(self, a):
+        """Bu ayarların uzun süren hesabını önceden yapar; ses üretilen iş parçacığından çağrılmaz."""
 
     def yumusak(self, ad, v):
         """Değerin önceki parçadaki hâlinden şimdikine geçişi."""
@@ -317,7 +347,16 @@ class Yankilanim(Efekt):
                ("gen", "Genişlik", 0, 100, 100), ("kar", "Oda düzeyi", 0, 100, 25)]
 
     def kur(self):
-        self.k, self.I = None, None
+        self.k, self.I, self.hazir = None, None, (None, None)
+
+    @staticmethod
+    def _anahtar(a):
+        return a["sure"], a["on"], a["tiz"], a["alt"]
+
+    def hazirla(self, a):
+        k = self._anahtar(a)
+        if k not in (self.k, self.hazir[0]):
+            self.hazir = k, self._oda(k[0] / 10, *k[1:])
 
     def _oda(self, sn, on, tiz, alt):
         """Oda yanıtı: her sıklıkta ayrı hızla sönen gürültü, başında birkaç erken yansıma."""
@@ -347,9 +386,10 @@ class Yankilanim(Efekt):
 
     def isle(self, x, yan=None):
         a = self.a
-        k = a["sure"], a["on"], a["tiz"], a["alt"]
+        k = self._anahtar(a)
         if k != self.k:
-            self.k, I = k, self._oda(a["sure"] / 10, a["on"], a["tiz"], a["alt"])
+            self.hazirla(a)
+            self.k, I = self.hazir
             X = np.zeros_like(I)
             if self.I is not None:  # çalan yankı kesilmesin
                 m = min(len(X), len(self.X))
@@ -378,15 +418,13 @@ class Koro(Efekt):
         self.g, self.faz = Gecikme(0.08), 0.0
 
     def isle(self, x, yan=None):
-        a = self.a
-        t = self.faz + np.arange(BLOK) * a["hiz"] / 10 / HIZ
+        a, faz = self.a, self.faz
         self.faz = (self.faz + BLOK * a["hiz"] / 10 / HIZ) % 1
         self.g.yaz(x)
         self.g.i -= BLOK  # okuma yeri bu parçaya göre
         y, n = 0, int(a["ses"])
         for j in range(n):
-            f = np.stack([t + j / n, t + j / n + 0.25])
-            y = y + self.g.kay((9 + 4 * j + a["der"] / 100 * 5 * (1 + np.sin(2 * np.pi * f))) / 1000 * HIZ)
+            y = y + self.g.kay((9 + 4 * j + a["der"] / 100 * 5 * (1 + _dalga(a["hiz"] / 10, faz + j / n, faz + j / n + 0.25))) / 1000 * HIZ)
         self.g.i = (self.g.i + BLOK) % self.g.n
         k = self.yumusak("kar", a["kar"] / 100)
         return x * (1 - k * 0.4) + y / n ** 0.6 * k
@@ -403,13 +441,11 @@ class Flanger(Efekt):
     def isle(self, x, yan=None):
         a, K = self.a, self.K
         f = a["hiz"] / 100
-        t = self.faz + np.arange(BLOK) * f / HIZ
+        i0, i1, o = self.g.yer(K + 6 + a["der"] / 100 * 0.0035 * HIZ * (1 + _dalga(f, self.faz, self.faz + 0.25)))
         self.faz = (self.faz + BLOK * f / HIZ) % 1
-        s = np.stack([t, t + 0.25])
-        geri = K + 6 + a["der"] / 100 * 0.0035 * HIZ * (1 + np.sin(2 * np.pi * s))
         y, b = np.empty_like(x), a["geri"] / 100
         for i in range(0, BLOK, K):
-            y[:, i:i + K] = self.g.kay(geri[:, i:i + K])
+            y[:, i:i + K] = self.g.al(i0[:, i:i + K], i1[:, i:i + K], o[:, i:i + K])
             self.g.yaz(np.tanh(x[:, i:i + K] + y[:, i:i + K] * b))
         return x + y * self.yumusak("kar", a["kar"] / 100)
 

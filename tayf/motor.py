@@ -88,13 +88,20 @@ class Plan:
             acik = set(n)
         return {i for i in acik if not M[i]["sessiz"]}
 
-    def nota(self, depo, kanal, perde, tut):
-        """Notanın sesi; saklanmamışsa hesaplanır."""
+    def nota(self, depo, kanal, perde, tut, son=None, bekleme=False):
+        """Notanın sesi; saklanmamışsa hesaplanır. son: {(kanal, perde): en son çalınanın anahtarı}.
+        bekleme: yenisi arka planda hazırlanıyorsa aynı tuşun önceki sesiyle yetin."""
         tur, a, anahtar, _, _, kay, _ = self.kanal[kanal]
         perde = min(max(perde + kay, 0), 127)
         tut = 0 if tur in calgi.KISA or tur == "ornek" and a["tam"] == "Hayır" and a["don"] == "Hayır" else max(256, round(tut / 256) * 256)
         k = anahtar, perde, tut
         x = depo.al(k)
+        if x is None and bekleme:
+            x = depo.al(son.get((kanal, perde)))
+            if x is not None:
+                return x
+        if son is not None:
+            son[kanal, perde] = k
         if x is None:
             x = calgi.uret(tur, a, perde, tut, self.ornekler)
             depo.koy(k, x)
@@ -120,6 +127,7 @@ class Motor:
         self.kanal_tepe = {}
         self.metronom, self.durunca_sus = False, True
         self.oran, self.sessizlik = {}, {}
+        self.mesgul, self.son, self.no = False, {}, 0  # notalar arka planda hazırlanıyor, nota()'daki son, çal/dur/git emirlerinin sayısı
         self.yuk = 0.0
         t = np.arange(1800) / HIZ
         self.tik_sesi = [(np.sin(2 * np.pi * f * t) * np.exp(-t * 160) * 0.35).astype(np.float32) for f in (1600, 1050)]
@@ -134,8 +142,7 @@ class Motor:
         yeni = Plan(v, sarki, desen, ornekler, e if ayni else None)
         for m in v["mikser"]:
             for x in m["efekt"]:
-                if x["id"] not in self.efekt:  # ilk parçada hesaplananlar (odanın yankısı gibi) çalmayı bekletmesin
-                    self._efekt(x)
+                self._efekt(x).hazirla(x["ayar"])  # uzun hesaplar (odanın yankısı gibi) çalmayı bekletmesin
         self.plan = yeni
 
     def _efekt(self, e):
@@ -184,6 +191,10 @@ class Motor:
                 for s in self.sesler:
                     if not s.canli:
                         self._sustur(s, 0, 600)
+            elif ad == "no":
+                self.no = a[0]
+            elif ad == "sustur":
+                self.sesler = []
             elif ad == "bas" and a[0] in p.kanal:
                 self._baslat(p, a[0], a[1], a[2], 0, 0, a[3], True)
             elif ad == "birak":
@@ -223,7 +234,7 @@ class Motor:
                     break
                 if kanal in p.kanal and p.kanal[kanal][3].any():
                     n = min(int(n0 + (b - self.tik) / hiz), BLOK - 1)
-                    self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz))
+                    self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul))
             if self.metronom:
                 for v in range(int(np.ceil(self.tik / PPQ)), int(np.ceil(son / PPQ))):
                     self.tiklar.append([-min(int(n0 + (v * PPQ - self.tik) / hiz), BLOK - 1), self.tik_sesi[v % 4 > 0]])
@@ -285,7 +296,7 @@ class Motor:
         for i in p.sira:
             m, x = M[i], yol[i]
             if x is None:
-                if self.sessizlik.get(i, 9999) > 850:  # en uzun yankıdan uzun süredir sessiz: efektleri boşuna çalıştırma
+                if self.sessizlik.get(i, 9999) > 850:  # en uzun yankıdan uzun süredir sessiz ya da sesi sönmüş: efektleri boşuna çalıştırma
                     continue
                 self.sessizlik[i] += 1
                 x = np.zeros((2, BLOK), np.float32)
@@ -299,6 +310,8 @@ class Motor:
                         ef.yer = basta / PPQ
                     y = e["yan"]
                     x = ef.isle(x, None if not y or y == i or not ef.YAN or y >= len(M) else cikti[y] if cikti[y] is not None else np.zeros((2, BLOK), np.float32))
+            if self.sessizlik[i] > 40 and np.abs(x).max() < 1e-5 and not any(e["tur"] == "yanki" for e in m["efekt"]):  # yankının tekrarları arasında uzun boşluk olabilir
+                self.sessizlik[i] = 9999
             cikti[i] = x = x * self._yumusak(i, kazanc(m["duzey"]) * ses.yay(1, m["pan"] / 100) * np.float32(i in p.duyulan))
             np.maximum(self.tepe[i], np.abs(x).max(1), out=self.tepe[i])
             for h, g in m["gonder"]:
@@ -369,7 +382,7 @@ class Hazirlayici(threading.Thread):
             if not p:
                 continue
             hiz = p.v["tempo"] * PPQ / 60 / HIZ
-            i = bisect_left(p.yer, self.m.tik)
+            i = bisect_left(p.yer, self.m.tik)  # önce sırası yakın olanlar
             gorulen = set()
             for b, u, kanal, perde, _, _ in p.olay[i:] + p.olay[:i]:
                 if self.uyan.is_set() or self.kapan:
@@ -383,6 +396,8 @@ class Hazirlayici(threading.Thread):
                     except Exception:  # noqa: BLE001  aynı hata çalarken görünür
                         break
                     time.sleep(0.001)
+            if not self.uyan.is_set():
+                self.m.mesgul = False
             for perde in range(60, 77):
                 if self.uyan.is_set() or self.kapan or self.kanal not in p.kanal:
                     break
@@ -404,14 +419,15 @@ class Calar(QThread):
         super().__init__(ebeveyn)
         self.m, self.ms, self.kapan, self.yeniden = motor, ms, False, False
         self.yazilan, self.bekleyen, self.iz, self.aygit = 0, 0, deque(maxlen=400), ""
+        self.no = 0
 
     def duyulan(self):
-        """Şu an kulağa gelen vuruş konumu."""
+        """Şu an kulağa gelen vuruş konumu ve onu başlatan emrin sayısı."""
         n = self.yazilan - self.bekleyen
-        for y, tik in reversed(self.iz):
+        for y, tik, no in list(self.iz)[::-1]:
             if y <= n:
-                return tik
-        return self.m.tik
+                return tik, no
+        return self.m.tik, self.m.no
 
     def _ac(self):
         from PyQt5.QtMultimedia import QAudio, QAudioDeviceInfo, QAudioFormat, QAudioOutput
@@ -434,9 +450,10 @@ class Calar(QThread):
         return c, g
 
     def _parca(self):
-        self.iz.append((self.yazilan, self.m.tik))
-        t = time.perf_counter()
+        t, tik = time.perf_counter(), self.m.tik
         x = self.m.uret()
+        self.iz.append((self.yazilan, tik if self.m.no == self.no else self.m.tik, self.m.no))
+        self.no = self.m.no
         self.m.yuk = 0.95 * self.m.yuk + 0.05 * (time.perf_counter() - t) / (BLOK / HIZ)
         self.yazilan += BLOK
         return x

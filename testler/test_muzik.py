@@ -193,6 +193,9 @@ def calma(w):
     assert w.caliyor
     QTest.qWait(600)
     assert w.tik > 0 and w.raf.vuran
+    kare = w.raf.resim
+    QTest.qWait(300)
+    assert kare is not None and kare is w.raf.resim, "çalarken yalnız çizgi ve ışıklar yeniden çizilir"
     w.kanal_sec(6)
     w.e_kayit.trigger()
     n = len(w.piyano.notalar())
@@ -263,7 +266,7 @@ def uygulamada(d):
     m.kanal_ekle("Def")
     m.cal()
     m.menu_d.click()
-    assert w.menu.isVisible() and kart.is_["durum"] == "Kaydedilmedi" and m.calar is None and not m.caliyor
+    assert w.menu.isVisible() and kart.is_["durum"] == "Kaydedilmedi" and not m.motor.acik and not m.caliyor
     m.kurtarma_yaz()
     bekle(lambda: muzik.Muzik.kurtarma.exists(), 5)
     n = len(m.v["kanallar"])
@@ -308,7 +311,7 @@ def main(d):
     print("tamam dosyalar")
     w.kayitli = w.gecmis[w.sira]
     w.close()
-    assert w.calar is None
+    assert not w.motor.acik
     uygulamada(d)
     print("tamam uygulamada")
     del uyg

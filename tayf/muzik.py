@@ -17,6 +17,7 @@ import calgi
 import motor
 import ses
 import sesefekt
+import seshizmet
 import tema
 from beste import ADIM, OLCU, PPQ
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MikserGorunumu, PiyanoRulosu, SarkiDuzeni
@@ -149,8 +150,9 @@ class Muzik(AnaPencere):
         self.sarki, self.konumlar, self.tik, self.caliyor = False, {False: 0.0, True: 0.0}, 0.0, False
         self.oktav, self.basili, self.kayitta, self.pano = 0, {}, False, None
         self.aktar_dur = False
-        self.motor = motor.Motor()
-        self.calar = self.hazirlayici = None
+        self.motor = seshizmet.SesMotoru(self)
+        self.motor.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
+        self.motor.hata.connect(self._ses_hatasi)
         self.simgeler = {"piyano": tema._ciz("piyano", tema.YAZI3, 32)}
         self.kurtar_isci = None
         if self.kurtarma:
@@ -446,7 +448,7 @@ class Muzik(AnaPencere):
         E(m, "Klavye bir oktav yukarı", lambda: self._oktav(1), "Ctrl+Up")
         m.addSeparator()
         E(m, "Bütün sesleri sustur", self.sustur, "Ctrl+H")
-        E(m, "Ses aygıtını yeniden bul", lambda: self.calar and self.calar.aygiti_yenile())
+        E(m, "Ses aygıtını yeniden bul", self.motor.aygiti_yenile)
 
         m = cubuk.addMenu("&Görünüm")
         for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"))):
@@ -589,8 +591,6 @@ class Muzik(AnaPencere):
     def _motora_ver(self):
         self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler, self.yeni_nota)
         self.yeni_nota = False
-        if self.hazirlayici:
-            self.hazirlayici.uyan.set()
 
     def adim(self):
         """Projenin şimdiki hâlini geçmişe yazar; değişiklik yoksa bir şey yapmaz."""
@@ -660,14 +660,13 @@ class Muzik(AnaPencere):
             if self.sarki and not self.v["parcalar"]:
                 self.haber("Şarkı düzeni boş. Üstteki alana tıklayıp deseni yerleştir ya da L ile yalnız deseni çal.")
                 return
-            if self.calar and not self.calar.aygit:
-                self.calar.aygiti_yenile()
+            if not self.motor.aygit:
+                self.motor.aygiti_yenile()
             if self.yukle_t.isActive():
                 self.yukle_t.stop()
                 self._motora_ver()
             son = beste.sarki_sonu(self.v) if self.sarki else self.desen()["uzun"]
             self.tik = 0.0 if self.tik >= son else self.tik
-            self.motor.bitti = False
             self.motor.cal(self.tik)
             self.caliyor = True
         self._kip_goster()
@@ -716,7 +715,7 @@ class Muzik(AnaPencere):
         self.konum_yazi.setText(f"{t // OLCU + 1}:{t % OLCU // PPQ + 1}:{t % PPQ // ADIM + 1}")
 
     def _metronom_ac(self, v):
-        self.motor.metronom = v
+        self.motor.metronom(v)
 
     def _kayit_ac(self, v):
         self.kayitta = v
@@ -727,8 +726,7 @@ class Muzik(AnaPencere):
     def sustur(self):
         if self.caliyor:
             self.cal()
-        self.motor.sesler = []
-        self.motor.efekt = {}
+        self.motor.sifirla()
         self._motora_ver()
 
     def _yurut(self):
@@ -738,53 +736,47 @@ class Muzik(AnaPencere):
             if m.bitti:
                 self.dur()
             else:
-                eski, self.tik = self.calan_adim(), self.calar.duyulan() if self.calar else m.tik
+                self.tik = m.tik
                 self._konum_goster()
-                self.duzen.update() if self.sarki else None
-                if self.piyano.isVisible():
-                    self.piyano.update()
-                if self.calan_adim() != eski:
-                    self.raf.update()
-        tepe, m.tepe = m.tepe, np.zeros_like(m.tepe)
-        self.olcer.yurut(tepe[0])
-        if self.mikser.isVisible():
-            self.mikser.yurut(tepe)
-        vuran, m.kanal_tepe = m.kanal_tepe, {}
-        if self.raf.isVisible() and (vuran or self.raf.vuran):
-            v = {k: max(vuran.get(k, 0) * 1.6, self.raf.vuran.get(k, 0) - 0.12) for k in {*vuran, *self.raf.vuran}}
-            self.raf.vuran = {k: x for k, x in v.items() if x > 0.02}
-            self.raf.update()
+        for o in (self.duzen, self.piyano):
+            if o.isVisible():
+                o.yurut()
+        tepe, vuran = m.tepeler()
+        if tepe is not None:
+            self.olcer.yurut(tepe[0])
+            if self.mikser.isVisible():
+                self.mikser.yurut(tepe)
+            if self.raf.isVisible():
+                v = {k: max(vuran.get(k, 0) * 1.6, self.raf.vuran.get(k, 0) - 0.12) for k in {*vuran, *self.raf.vuran}}
+                self.raf.yurut({k: x for k, x in v.items() if x > 0.02}, self.calan_adim())
         e = self.efekt()
-        if e and self.panel.currentIndex() and hasattr(m.efekt.get(e["id"]), "kisma"):
-            self.e_kisma.setText(f"Şu an kıstığı: {abs(m.efekt[e['id']].kisma):.1f} dB")
+        if e and self.panel.currentIndex() and e["id"] in m.kisma:
+            self.e_kisma.setText(f"Şu an kıstığı: {abs(m.kisma[e['id']]):.1f} dB")
         self.yuk_yazi.setText(f"İşlemci %{min(m.yuk, 9.99) * 100:.0f}")
 
     def showEvent(self, e):
         super().showEvent(e)
-        if not self.calar:
-            self.calar, self.hazirlayici = motor.Calar(self.motor, self), motor.Hazirlayici(self.motor)
-            self.hazirlayici.kanal = self.kanal_no
-            self.calar.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
-            self.calar.hata.connect(self._ses_hatasi)
-            self.calar.start()
-            self.hazirlayici.uyan.set()
+        if not self.motor.acik:
+            self.motor.ac()
+            self.motor.metronom(self.e_metronom.isChecked())
+            self.motor.kanal(self.kanal_no)
+            self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler)
+            self.motor.git(self.tik)
             self.ekran_t.start()
             self.raf.setFocus()
 
     def hideEvent(self, e):
         """Başka modüle geçince ses aygıtı bırakılır."""
         super().hideEvent(e)
-        if self.calar and not e.spontaneous():
+        if not e.spontaneous():
             self.sesi_kapat()
 
     def sesi_kapat(self):
-        if self.calar:
+        if self.motor.acik:
             if self.caliyor:
                 self.cal()
             self.ekran_t.stop()
-            self.calar.kapat()
-            self.hazirlayici.kapat()
-            self.calar = self.hazirlayici = None
+            self.motor.kapat()
 
     def _ses_hatasi(self, m):
         self.sesi_kapat()
@@ -793,8 +785,6 @@ class Muzik(AnaPencere):
         self.bildir(f"Ses motoru durdu: {m}", dugme=("Yeniden başlat", self._sesi_ac))
 
     def _sesi_ac(self):
-        self.motor.sesler, self.motor.efekt = [], {}
-        self.motor.istek.clear()
         self.showEvent(QEvent(QEvent.Show))
 
     # --- bilgisayar klavyesi ---
@@ -825,7 +815,7 @@ class Muzik(AnaPencere):
         if self.kayitta and self.caliyor and not self.sarki:
             g, d = self.izgara(self.piyano), self.desen()
             davul = self.kanal()["tur"] == "davul"
-            t = self.calar.duyulan() if self.calar else self.tik
+            t = self.motor.tik
             nota = [int(round(t / g) * g) % d["uzun"], 0 if davul and g % ADIM == 0 else g, p, guc, 0]
             d["nota"].setdefault(str(self.kanal_no), []).append(nota)
             self.degisti(sonra=True)
@@ -837,7 +827,7 @@ class Muzik(AnaPencere):
         if nota:
             if nota[1]:
                 g, uzun = self.izgara(self.piyano), self.desen()["uzun"]
-                t = self.calar.duyulan() if self.calar else self.tik
+                t = self.motor.tik
                 nota[1] = int(min(max(g, round(((t - nota[0]) % uzun) / g) * g), uzun - nota[0]))
                 self.degisti(sonra=True)
             self.adim()
@@ -960,9 +950,7 @@ class Muzik(AnaPencere):
             self._birak_hepsi()
             self.kanal_no = no
             self.piyano.secim = []
-            if self.hazirlayici:
-                self.hazirlayici.kanal = no
-                self.hazirlayici.uyan.set()
+            self.motor.kanal(no)
         self.kanal_goster(True)
         if self.sekme.currentIndex() == 2:
             self.iz_sec(self.kanal()["iz"])
@@ -1340,7 +1328,7 @@ class Muzik(AnaPencere):
         self.v, self.ornekler, self.ad, self.proje, self.acik = v, ornekler, ad, proje, True
         self.gecmis, self.sira = [json.dumps(v)], 0
         self.kayitli = self.gecmis[0]
-        self.motor.efekt, self.motor.sesler = {}, []
+        self.motor.sifirla()
         self.tik, self.konumlar = 0.0, {False: 0.0, True: 0.0}
         self.iz_no = 0
         self.sarki = bool(v["parcalar"])
@@ -1478,12 +1466,12 @@ class Muzik(AnaPencere):
         def is_():
             izler = [i for i in range(1, len(v["mikser"])) if any(k["iz"] == i for k in v["kanallar"]) or any(g[0] == i for m in v["mikser"] for g in m["gonder"])] \
                 if "izleri" in ne else [None]
-            n = 0
+            n, depo = 0, motor.Depo()
             for j, i in enumerate(izler):
                 def ilerle(a, j=j):
                     self.ilerledi.emit((j + a) / len(izler))
                     return not self.aktar_dur
-                x = motor.dok(v, o, ne != "Açık desen", desen, self.motor.depo, ilerle, i)
+                x = motor.dok(v, o, ne != "Açık desen", desen, depo, ilerle, i)
                 if x is None:
                     return None
                 if i is not None and np.abs(x).max() < 1e-4:

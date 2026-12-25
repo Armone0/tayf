@@ -18,6 +18,7 @@ import calgi
 import motor
 import ses
 import sesefekt
+import seshizmet
 from beste import ADIM, OLCU, PPQ
 from ses import BLOK, HIZ
 
@@ -244,9 +245,81 @@ def calma():
     assert c.isFinished() and not h.is_alive()
 
 
+def beklemeden():
+    """Çalgı ayarı değişince yeni ses arka planda hazırlanırken motor hesap yapmaz, eskisiyle sürer; odanın yankısı da önceden hesaplanır."""
+    v = bir_vurus()
+    v["mikser"][0]["efekt"] = [beste.efekt(v, "oda")]
+    m = motor.Motor()
+    m.yukle(v, False, 1, {})
+    m.cal(0)
+    a = m.uret()
+    asil, oda, sayi = calgi.uret, sesefekt.Yankilanim._oda, []
+    calgi.uret = lambda *x: sayi.append(x) or asil(*x)
+    try:
+        v = json.loads(json.dumps(v))
+        v["kanallar"][0]["ayar"] = {k: x + 1 if isinstance(x, int) else x for k, x in v["kanallar"][0]["ayar"].items()}
+        v["mikser"][0]["efekt"][0]["ayar"]["sure"] += 9
+        m.mesgul = True
+        m.yukle(v, False, 1, {})
+        sesefekt.Yankilanim._oda = lambda *x: sayi.append(x)
+        m.cal(0)
+        b = m.uret()
+        assert not sayi and m.sesler and np.abs(b).max() > 0.01 and np.abs(a).max() > 0.01
+        m.mesgul = False
+        m.cal(0)
+        m.uret()
+        assert len(sayi) == 1, "hazırlık bitince eksik nota hesaplanır"
+    finally:
+        calgi.uret, sesefekt.Yankilanim._oda = asil, oda
+    m.dur()
+    for _ in range(9 * HIZ // BLOK):
+        m.uret()
+    assert m.sessizlik[0] == 9999, "sönmüş izde efekt çalışmaz"
+
+
+def ayri_islem():
+    """Pencerenin kullandığı motor: ayrı işlemde, o açılmazsa burada çalışır; işlem ölürse haber verir, yeniden açılır."""
+    v = bir_vurus()
+    v["tempo"] = 240
+
+    def bekle(f, ne, sn=20):
+        son = time.time() + sn
+        while not f():
+            assert time.time() < son, ne
+            QCoreApplication.processEvents()
+            time.sleep(0.01)
+
+    def dene(s):
+        s.ac()
+        s.yukle(v, False, 1, {})
+        s.cal(0)
+        bekle(lambda: s.tik > 5, "çalmıyor")
+        bekle(lambda: (s.tepeler()[0] if s._tepe is not None else np.zeros(1)).max() > 0.05, "ses yok")
+        s.dur()
+        s.git(50)
+        assert s.tik == 50
+        time.sleep(0.3)
+        assert s.tik == 50 and s.yuk > 0, "eski konum geri gelmez"
+    s, hatalar = seshizmet.SesMotoru(), []
+    s.hata.connect(hatalar.append)
+    dene(s)
+    assert s.surec.poll() is None and not s.yerel
+    s.surec.kill()
+    bekle(lambda: hatalar, "işlemin kapandığı görülmedi")
+    s.kapat()
+    dene(s)
+    p = s.surec
+    s.kapat()
+    bekle(lambda: p.poll() is not None, "ses işlemi açık kaldı")
+    s = seshizmet.SesMotoru(ayri=False)
+    dene(s)
+    s.kapat()
+    assert s.yerel.c.isFinished() and len(hatalar) == 1
+
+
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, calma):
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()
