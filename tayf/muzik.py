@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QEvent, QRect, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QEvent, QRect, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QLinearGradient, QPainter
 from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
                              QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
@@ -23,7 +23,7 @@ import sesefekt
 import seshizmet
 import tema
 from beste import ADIM, OLCU, PPQ
-from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MikserGorunumu, PiyanoRulosu, SarkiDuzeni
+from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni
 from parcalar import AnaPencere, Isci, Kaydirici, ayrac
 
 IZGARALAR = {"Yakınlığa göre": 0, "Ölçü": OLCU, "Vuruş": PPQ, "1/2 vuruş": PPQ // 2, "1/3 vuruş": PPQ // 3, "Adım": ADIM, "1/6 vuruş": PPQ // 6, "1/2 adım": ADIM // 2, "Serbest": 1}
@@ -31,6 +31,8 @@ IZGARALAR = {"Yakınlığa göre": 0, "Ölçü": OLCU, "Vuruş": PPQ, "1/2 vuru�
 TUSLAR = [(0x2C, "Z"), (0x1F, "S"), (0x2D, "X"), (0x20, "D"), (0x2E, "C"), (0x2F, "V"), (0x22, "G"), (0x30, "B"), (0x23, "H"), (0x31, "N"), (0x24, "J"), (0x32, "M"),
           (0x10, "Q"), (0x03, "2"), (0x11, "W"), (0x04, "3"), (0x12, "E"), (0x13, "R"), (0x06, "5"), (0x14, "T"), (0x07, "6"), (0x15, "Y"), (0x08, "7"), (0x16, "U"),
           (0x17, "I"), (0x0A, "9"), (0x18, "O"), (0x0B, "0"), (0x19, "P")]
+ILK_YERLESIM = [230, 490], False, False, False
+OLCULER = ((2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (3, 8), (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (10, 8), (12, 8))
 GRUPLAR = {"sentez": {"o1": "1. dalga", "o2": "2. dalga", "o3": "3. dalga", "gur": "Karışım", "a": "Ses zarfı", "suz": "Süzgeç", "lh": "Dalgalanma", "kay": "Perde"},
            "fm": {"oran": "Titreştiriciler", "a": "Ses zarfı"}, "org": {"c0": "Çekmeler", "tik": "Karakter"}, "ornek": {"temel": "Perde", "bas": "Kayıt", "a": "Ses zarfı"},
            "eko": {"ak": "Uçlar", "b1f": "Bantlar"}}
@@ -114,7 +116,8 @@ class AracPenceresi(QDialog):
         yeni = besteci.uygula(self.ad, self.hedef, self.ayar, {"uzun": self.uzun, "bas": 0, **self.P.gam_ortami()})
         if self.bostan:  # yazılan ezgi desene sığsın
             son = max((n[0] + n[1] for n in yeni), default=0)
-            self.desen["uzun"] = max(self.uzun, min(-(-son // OLCU), 64) * OLCU)
+            o = self.P.olcu(False)[1]
+            self.desen["uzun"] = max(self.uzun, min(-(-son // o), 64) * o)
         self._koy(self.kalan + yeni)
         p.secim = yeni if self.secili else []
         p.olc()
@@ -257,6 +260,10 @@ class Muzik(AnaPencere):
         for o in (self.tempo, self.salinim, self.uzun):
             o.lineEdit().returnPressed.connect(self.setFocus)
         self.k_ad.returnPressed.connect(self.setFocus)
+        try:
+            self.yerles(self._yerlesimler().get("", ILK_YERLESIM))
+        except (TypeError, ValueError, IndexError):  # elle bozulmuş ayar dosyası
+            self.yerles(ILK_YERLESIM)
         self._her_seyi_goster()
 
     @staticmethod
@@ -371,14 +378,92 @@ class Muzik(AnaPencere):
         self.mikser.setToolTip("S: sustur · T: tek başına çal · Çift tıkla: sıfırla · Sağ tık: menü")
         self.sekme.addTab(mk, "Mikser")
         self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
-        ust = alan(serit(QLabel("Şarkı düzeni", objectName="altbaslik"), None,
-                         QLabel("Tıkla: açık deseni koy. Cetvelde Ctrl ile sürükle: döngü.", objectName="ipucu"), "Yapışma", izgara(self.duzen, "Yakınlığa göre")), self.duzen)
+        self.duzen_d = QPushButton("Düzen 1")
+        self.duzen_d.setMenu(QMenu(self.duzen_d))
+        self.duzen_d.menu().aboutToShow.connect(self._duzen_menusu)
+        self.duzen_d.setToolTip("Aynı desenlerle birkaç ayrı diziliş")
+        isaret = QPushButton("İşaret")
+        isaret.setMenu(QMenu(isaret))
+        isaret.menu().aboutToShow.connect(lambda: self._isaret_menusu(isaret.menu()))
+        isaret.setToolTip("Çalma çizgisinin olduğu yere bölüm adı ya da tempo değişimi koy")
+        self.klip_d, self.klip_g = {}, QButtonGroup(self)
+        for ad, etiket, ipucu in (("ciz", "Çiz", "Tıkla koy, sürükle taşı"), ("bicak", "Böl", "Parçayı tıkladığın yerden böler"), ("sustur", "Sustur", "Parçayı silmeden susturur"),
+                                  ("kaydir", "İçini kaydır", "Parça yerinde kalır, içindeki desen sağa sola kayar")):
+            b = self.klip_d[ad] = QPushButton(etiket, checkable=True, checked=ad == "ciz")
+            b.setToolTip(ipucu)
+            b.clicked.connect(lambda _, ad=ad: (setattr(self.duzen, "arac", ad), self.duzen.setFocus()))
+            self.klip_g.addButton(b)
+        self.mini = MiniHarita(self.duzen)
+        ust = alan(serit(self.duzen_d, *self.klip_d.values(), isaret, None, "Yapışma", izgara(self.duzen, "Yakınlığa göre")), alan(self.mini, self.duzen))
+        self.duzen.setToolTip("Tıkla: açık deseni koy. Cetvelde Ctrl ile sürükle: döngü.")
         self.bolen = QSplitter(Qt.Vertical)
         self.bolen.addWidget(ust)
         self.bolen.addWidget(self.sekme)
         self.bolen.setChildrenCollapsible(False)
-        self.bolen.setSizes([230, 490])
+        self.bolen.setSizes(ILK_YERLESIM[0])
+        self.bolen.splitterMoved.connect(lambda *_: self._yerlesim_kaydet())
         self.bolen.setStretchFactor(1, 1)
+
+    # ================= yerleşim =================
+
+    def yerlesim(self):
+        """Panellerin yeri: üst ve alt bölümün boyu, düzen altta mı, ayarlar solda mı, ayarlar gizli mi."""
+        return [self.bolen.sizes(), *(e.isChecked() for e in (self.e_ters, self.e_solda, self.e_genis))]
+
+    def yerles(self, y):
+        for e, x in zip((self.e_ters, self.e_solda, self.e_genis), y[1:]):
+            e.setChecked(bool(x))
+        self._yerlesim_uygula()
+        self.bolen.setSizes([int(x) for x in y[0]])
+        self._yerlesim_kaydet()
+
+    def _yerlesim_uygula(self):
+        duzen = self.bolen.widget(1 - self.bolen.indexOf(self.sekme))
+        self.bolen.insertWidget(int(self.e_ters.isChecked()), duzen)
+        self.govde.setDirection(QHBoxLayout.RightToLeft if self.e_solda.isChecked() else QHBoxLayout.LeftToRight)
+        self.panel.setHidden(self.e_genis.isChecked())
+
+    def _yerlesim_degisti(self):
+        boy, ters = self.bolen.sizes(), self.bolen.indexOf(self.sekme) == 0
+        self._yerlesim_uygula()
+        self.bolen.setSizes(boy[::-1] if ters != self.e_ters.isChecked() else boy)
+        self._yerlesim_kaydet()
+
+    def _yerlesimler(self, yeni=None):
+        """Kayıtlı yerleşimler {ad: yerleşim}; "" en son kullanılandır. yeni verilirse yazılır."""
+        if not self.VERI:
+            return {}
+        a = QSettings(str(self.VERI / "ayarlar.ini"), QSettings.IniFormat)
+        if yeni is not None:
+            a.setValue("muzik/yerlesim", json.dumps(yeni))
+        try:
+            return json.loads(a.value("muzik/yerlesim") or "{}")
+        except ValueError:
+            return {}
+
+    def _yerlesim_kaydet(self, ad=""):
+        if min(self.bolen.sizes()) > 0:  # pencere daha gösterilmediyse boylar belli değildir
+            self._yerlesimler({**self._yerlesimler(), ad: self.yerlesim()})
+
+    def _yerlesim_menusu(self):
+        m, l = self.yer_menu, self._yerlesimler()
+        m.clear()
+        m.addAction("İlk hâli", lambda: self.yerles(ILK_YERLESIM))
+        for ad in l:
+            if ad:
+                m.addAction(ad, lambda ad=ad: self.yerles(l[ad]))
+        m.addSeparator()
+        m.addAction("Şimdikini kaydet...", self._yerlesim_adla)
+        if any(l):
+            sil = m.addMenu("Sil")
+            for ad in l:
+                if ad:
+                    sil.addAction(ad, lambda ad=ad: self._yerlesimler({a: x for a, x in l.items() if a != ad}))
+
+    def _yerlesim_adla(self):
+        ad, tamam = QInputDialog.getText(self, "Yerleşimi kaydet", "Adı:")
+        if tamam and ad.strip():
+            self._yerlesim_kaydet(ad.strip()[:40])
 
     def _panel_kur(self):
         def kaydir(w):
@@ -500,7 +585,7 @@ class Muzik(AnaPencere):
         self.panel.addWidget(kaydir(w))
         self.panel.setFixedWidth(338)
         w = QWidget()
-        d = QHBoxLayout(w)
+        d = self.govde = QHBoxLayout(w)
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(0)
         d.addWidget(self.bolen, 1)
@@ -541,6 +626,7 @@ class Muzik(AnaPencere):
 
         m = cubuk.addMenu("D&esen")
         E(m, "Yeni desen", self.desen_ekle, "F4")
+        E(m, "Seçili parçalara ayrı desen", self.parcalari_ayir, "Ctrl+Shift+U")
         E(m, "Desenin kopyası", lambda: self.desen_ekle(True), "Ctrl+Shift+D")
         E(m, "Adını değiştir...", self.desen_adlandir, "F2")
         self.desen_renk = m.addMenu("Rengi")
@@ -574,6 +660,12 @@ class Muzik(AnaPencere):
         m = cubuk.addMenu("&Görünüm")
         for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"))):
             E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus)
+        m.addSeparator()
+        self.e_ters = E(m, "Düzen altta", lambda _: self._yerlesim_degisti(), secmeli=True)
+        self.e_solda = E(m, "Ayarlar solda", lambda _: self._yerlesim_degisti(), secmeli=True)
+        self.e_genis = E(m, "Ayarları gizle", lambda _: self._yerlesim_degisti(), "Ctrl+F9", True)
+        self.yer_menu = m.addMenu("Yerleşimler")
+        self.yer_menu.aboutToShow.connect(self._yerlesim_menusu)
         self.arac_menu = m
         m = cubuk.addMenu("&Yardım")
         E(m, "Müzik eğitimi", self.egitim, "F1")
@@ -623,12 +715,16 @@ class Muzik(AnaPencere):
                 o.setKeyboardTracking(False)
                 o.setButtonSymbols(QAbstractSpinBox.NoButtons)
                 o.setFixedWidth(64)
+        self.olcu_d = QPushButton()
+        self.olcu_d.setMenu(QMenu(self.olcu_d))
+        self.olcu_d.menu().aboutToShow.connect(self._olcu_menusu)
+        self.olcu_d.setToolTip("Açık desenin ve şarkının ölçüsü")
         arti = QToolButton(icon=tema.simge("yeni"), toolTip="Yeni desen (F4)")
         arti.setAccessibleName("Yeni desen")
         arti.clicked.connect(lambda: self.desen_ekle())
         self.olcer = Olcer()
         self.tempo.setToolTip("Tempo. F8'e ritimle bas: tempo vuruşlarından bulunur.")
-        for o in (self.kip_d, self.konum_yazi, QLabel(" Tempo ", objectName="ad"), self.tempo, QLabel("  Salınım ", objectName="ad"), self.salinim, None, self.desen_sec_k, arti, self.uzun):
+        for o in (self.kip_d, self.konum_yazi, QLabel(" Tempo ", objectName="ad"), self.tempo, QLabel("  Salınım ", objectName="ad"), self.salinim, None, self.desen_sec_k, arti, self.uzun, self.olcu_d):
             t.addSeparator() if o is None else t.addWidget(o)
         b = QWidget(objectName="bosluk")
         b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -682,10 +778,15 @@ class Muzik(AnaPencere):
     def izgara(self, gorunum):
         """Yapışma aralığı, vuruş."""
         g = IZGARALAR[self.izgaralar[gorunum].currentText()]
+        vurus, olcu = self.olcu(gorunum is self.duzen)
         if g:
-            return g
-        aralik = (ADIM, PPQ, OLCU) if gorunum is self.duzen else (6, 12, ADIM, PPQ, OLCU)
-        return next((g for g in aralik if g * gorunum.px >= 11), OLCU)
+            return olcu if g == OLCU else g
+        aralik = (ADIM, vurus, olcu) if gorunum is self.duzen else (6, 12, ADIM, vurus, olcu)
+        return next((g for g in aralik if g * gorunum.px >= 11), olcu)
+
+    def olcu(self, sarki):
+        """(vuruşun, ölçünün boyu): şarkıda ya da açık desende."""
+        return beste.olcu(self.v, None if sarki else self.desen())
 
     def calan_tik(self, sarki):
         """Çizgi nerede: şarkıda ya da açık desende. Görünmeyecekse None."""
@@ -715,7 +816,7 @@ class Muzik(AnaPencere):
             self.adim()
 
     def _ciz(self):
-        for o in (self.raf, self.piyano, self.duzen, self.mikser):
+        for o in (self.raf, self.piyano, self.duzen, self.mini, self.mikser):
             o.update()
 
     def _motora_ver(self):
@@ -767,6 +868,7 @@ class Muzik(AnaPencere):
         self.gam.setCurrentText(self.v["gam"][1])
         self._desenleri_goster()
         self._gruplari_goster()
+        self._duzen_goster()
         self.kanal_goster(True)
         self._iz_goster()
         self._kip_goster()
@@ -842,8 +944,8 @@ class Muzik(AnaPencere):
         self._konum_goster()
 
     def _konum_goster(self):
-        t = int(self.tik)
-        self.konum_yazi.setText(f"{t // OLCU + 1}:{t % OLCU // PPQ + 1}:{t % PPQ // ADIM + 1}")
+        t, (vurus, olcu) = int(self.tik), self.olcu(self.sarki)
+        self.konum_yazi.setText(f"{t // olcu + 1}:{t % olcu // vurus + 1}:{t % olcu % vurus // ADIM + 1}")
 
     def _metronom_ac(self, v):
         self.motor.metronom(v)
@@ -997,8 +1099,29 @@ class Muzik(AnaPencere):
             self.desen_sec_k.addItem(QIcon(p), d["ad"])
         self.desen_sec_k.setCurrentIndex(self.v["desenler"].index(self.desen()))
         self.uzun.blockSignals(True)
-        self.uzun.setValue(-(-self.desen()["uzun"] // OLCU))
+        self.uzun.setValue(-(-self.desen()["uzun"] // self.olcu(False)[1]))
         self.uzun.blockSignals(False)
+        self.olcu_d.setText("{}/{}".format(*self.desen().get("olcu") or self.v.get("olcu") or (4, 4)))
+
+    def _olcu_menusu(self):
+        m = self.olcu_d.menu()
+        m.clear()
+        for alt, x, ilk in ((m, self.desen(), self.desen().get("olcu") or self.v.get("olcu", [4, 4])), (m.addMenu("Bütün şarkı"), self.v, self.v.get("olcu", [4, 4]))):
+            for o in OLCULER:
+                a = alt.addAction("{}/{}".format(*o), lambda o=o, x=x: self.olcu_yaz(x, o))
+                a.setCheckable(True)
+                a.setChecked(list(o) == list(ilk))
+
+    def olcu_yaz(self, x, o):
+        """x: desen ya da projenin kendisi. Desenlerin ölçü sayısı korunur."""
+        sayi = [(d, max(1, round(d["uzun"] / beste.olcu(self.v, d)[1]))) for d in self.v["desenler"] if x is self.v or d is x]
+        x["olcu"] = list(o)
+        for d, n in sayi:
+            if x is self.v:
+                d.pop("olcu", None)
+            d["uzun"] = n * beste.olcu(self.v, d)[1]
+        self.degisti()
+        self._her_seyi_goster()
 
     def desen_sec(self, no):
         self.desen_no = no
@@ -1043,7 +1166,7 @@ class Muzik(AnaPencere):
             self.degisti(notalar=False)
 
     def _uzunluk(self, n):
-        self.desen()["uzun"] = n * OLCU
+        self.desen()["uzun"] = n * self.olcu(False)[1]
         self.raf.olc()
         self.piyano.olc()
         self.degisti(bekle=True)
@@ -1064,10 +1187,78 @@ class Muzik(AnaPencere):
         m.addAction("Aç" if z["sessiz"] else "Sustur", lambda: (z.update(sessiz=not z["sessiz"]), self.degisti()))
         m.addAction("Yalnız bunu çal" if not z.get("solo") else "Hepsini çal", lambda: (z.update(solo=not z.get("solo")), self.degisti()))
         m.addAction("Adını değiştir...", lambda: self.iz_adlandir(i))
+        self._renk_menusu(m.addMenu("Rengi"), lambda r: (z.update(renk=r), self.degisti(notalar=False)))
         m.addAction("Bu izdeki parçaları seç", lambda: (setattr(self.duzen, "secim", [p for p in self.v["parcalar"] if p["iz"] == i]), self.duzen.update()))
         m.addSeparator()
         m.addAction("Alta iz ekle", lambda: self._iz_ekle())
         m.exec_(yer)
+
+    def _duzen_menusu(self):
+        m = self.duzen_d.menu()
+        m.clear()
+        for i, x in enumerate(self.v.get("duzenler") or [{"ad": "Düzen 1"}]):
+            a = m.addAction(x["ad"], lambda i=i: self._duzen_isi(lambda: beste.duzen_sec(self.v, i)))
+            a.setCheckable(True)
+            a.setChecked(i == self.v.get("duzen", 0))
+        m.addSeparator()
+        m.addAction("Yeni boş düzen", lambda: self._duzen_isi(lambda: beste.duzen_ekle(self.v)))
+        m.addAction("Bu düzenin kopyası", lambda: self._duzen_isi(lambda: beste.duzen_ekle(self.v, True)))
+        if len(self.v.get("duzenler", ())) > 1:
+            m.addAction("Adını değiştir...", lambda: (self._adlandir(self.v["duzenler"][self.v["duzen"]], "Düzenin adı"), self._duzen_goster()))
+            m.addAction("Bu düzeni sil", lambda: self._duzen_isi(lambda: beste.duzen_sil(self.v)))
+
+    def _duzen_goster(self):
+        self.duzen_d.setText((self.v.get("duzenler") or [{"ad": "Düzen 1"}])[self.v.get("duzen", 0)]["ad"])
+
+    def _duzen_isi(self, f):
+        if self.caliyor:
+            self.dur()
+        f()
+        self.duzen.secim = []
+        self.degisti()
+        self._her_seyi_goster()
+
+    def _isaret_menusu(self, m):
+        m.clear()
+        t = int(round(self.tik / PPQ) * PPQ) if self.sarki else int(self.konumlar[True] // PPQ * PPQ)
+        olcu = self.olcu(True)[1]
+        m.addAction(f"{t // olcu + 1}. ölçüye bölüm adı...", lambda: self.isaret_koy(t))
+        m.addAction(f"{t // olcu + 1}. ölçüde tempo değişimi...", lambda: self.tempo_koy(t, 0))
+        m.addAction(f"{t // olcu + 1}. ölçüye kadar tempo geçişi...", lambda: self.tempo_koy(t, 1))
+        for baslik, ad, f in (("Git", "isaretler", lambda x: self.git(float(x[0]), True)), ("Bölüm adını sil", "isaretler", None), ("Tempo değişimini sil", "tempolar", None)):
+            if self.v.get(ad):
+                a = m.addMenu(baslik)
+                for x in self.v[ad]:
+                    a.addAction(f"{x[0] // olcu + 1}. ölçü: {x[1]}", (lambda x=x, f=f: f(x)) if f else lambda x=x, ad=ad: (self.v[ad].remove(x), self.degisti(notalar=False)))
+
+    def isaret_koy(self, t, ad=None):
+        if ad is None:
+            ad, _ = QInputDialog.getText(self, "Bölüm adı", "Ad (Giriş, Nakarat gibi):")
+        if ad.strip():
+            self.v["isaretler"] = sorted([x for x in self.v.get("isaretler", ()) if x[0] != t] + [[t, ad.strip()[:40]]])
+            self.degisti(notalar=False)
+
+    def tempo_koy(self, t, gecis, x=None):
+        """t'de tempoyu değiştirir. gecis: önceki değişimden buraya kadar yavaş yavaş."""
+        if t <= 0:
+            self.haber("Şarkının başındaki tempo üstteki kutudan ayarlanır. Çizgiyi ileri al.")
+            return
+        if x is None:
+            x, tamam = QInputDialog.getDouble(self, "Tempo", "Yeni tempo:", beste.tempo(self.v, t), 20, 400, 1)
+            if not tamam:
+                return
+        self.v["tempolar"] = sorted([y for y in self.v.get("tempolar", ()) if y[0] != t] + [[t, x, gecis]])
+        self.degisti()
+
+    def parcalari_ayir(self):
+        """Seçili parçalara kendi desenlerini verir."""
+        if not self.duzen.secim:
+            self.haber("Önce düzende parça seç: Ctrl ile sürükle ya da Ctrl ile tıkla.")
+            return
+        for p in self.duzen.secim:
+            d = beste.parca_ayir(self.v, p)
+        self.degisti()
+        self.desen_sec(d["id"])
 
     def _iz_ekle(self):
         self.v["izler"].append({"ad": f"İz {len(self.v['izler']) + 1}", "sessiz": False})
@@ -1189,6 +1380,9 @@ class Muzik(AnaPencere):
             d = beste.desen_ekle(self.v)
             self.desen_no = d["id"]
         d.update(ad=ad, uzun=uzun)
+        d.pop("olcu", None)
+        if "(" in ad:
+            d["olcu"] = [int(x) for x in ad[ad.index("(") + 1:-1].split("/")]
         for s, l in sesler.items():
             k = next((k for k in self.v["kanallar"] if k["ad"] == s), None) or beste.kanal_ekle(self.v, *calgi.hazir(s), s)
             d["nota"][str(k["id"])] = l
@@ -1844,6 +2038,7 @@ class Muzik(AnaPencere):
             "Piyano ve şarkı düzeni: tıkla, koy   Sürükle: taşı   Sağ kenar: uzat   Sağ tık: sil\n"
             "Ctrl ile sürükle: seç   Shift ile sürükle: kopyala   Alt: ızgaraya yapışma   Oklar: seçileni kaydır\n"
             "Piyanoda Alt+1 çiz, Alt+2 fırça, Alt+3 bıçak, Alt+4 sustur   F8: tempoyu vurarak gir\n"
+            "Düzende Böl, Sustur ve İçini kaydır üstteki düğmelerde   Ctrl+Shift+U: seçili parçalara ayrı desen\n"
             "Ctrl+Tekerlek: yakınlaş   Shift+Tekerlek: yana kay   Orta tuş: tutup kaydır\n"
             "Cetvelde Ctrl ile sürükle: döngü   Çift tıkla: parçanın desenini aç\n\n"
             "F6 kanallar, F7 piyano, F9 mikser   F4 yeni desen   Page Up / Page Down: desen değiştir"))

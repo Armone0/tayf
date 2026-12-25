@@ -12,6 +12,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, Gamda kal:** yeni ve taşınan notalar seçili gamın seslerine oturur. F8'e ritimle basınca tempo bulunur.
 - **Korkut, hazır ritimler ve usuller:** Kanallar'daki Ritimler menüsünde 10 Batı ritmi ve 13 usul (düyek, aksak, curcuna, devr-i hindî...). Desen doluysa yeni desene yazılır.
 - **Korkut, adım değerleri:** Alt ile sürükleyince adımın gücü, yönü, perdesi ya da çalma olasılığı değişir. Adımlar sağa sola kaydırılır, Öklid ritmi vuruşları eşit aralıkla dağıtır.
+- **Korkut, ölçüler:** 3/4, 5/8, 7/8, 9/8 ve öbürleri. Şarkının ölçüsü ayrı, her desenin kendi ölçüsü ayrı seçilebilir; cetvel, ızgara, konum ve metronom ona uyar. Hazır usuller kendi ölçüsüyle gelir.
+- **Korkut, düzen araçları:** parçayı böl, sustur, yeri değişmeden içini kaydır, ayrı desene çevir. Bölüm adları, şarkının ortasında tempo değişimi ve yavaş geçiş, izlere renk, şarkının tamamını gösteren küçük harita ve aynı desenlerle birkaç ayrı düzen.
+- **Korkut, yerleşim:** düzen alta, ayarlar sola alınabilir ya da gizlenebilir; yerleşimler adıyla kaydedilir.
 - **Korkut, kanallar arası bağlar:** kesme grubu (kapalı zil açık zili susturur), katman (bir kanalın notaları başka kanallarda da çalar), kanala ayrı salınım payı ve kanal grupları.
 
 ### Değişti

@@ -71,9 +71,14 @@ class Plan:
             self.olay = sorted(beste.sarki_olaylari(v) if sarki else beste.desen_olaylari(v, d))
             self.yer = [o[0] for o in self.olay]
             self.son = beste.sarki_sonu(v) if sarki else d["uzun"]
+        self.olcu = beste.olcu(v, None if sarki else beste.bul(v["desenler"], desen))
         self.dongu = v["dongu"] if sarki else [0, self.son]
         self.sira = beste.sira(v)
         self.duyulan = self._duyulan(v)
+
+    def hiz(self, t):
+        """t'de bir örneğin kaç vuruş ilerlettiği. Tempo değişimleri yalnız şarkıdadır."""
+        return (beste.tempo(self.v, t) if self.sarki else self.v["tempo"]) * PPQ / 60 / HIZ
 
     @staticmethod
     def _duyulan(v):
@@ -226,7 +231,7 @@ class Motor:
 
     def _notalar(self, p):
         """Bu parçada başlayan notaları başlatır, konumu ilerletir."""
-        hiz = p.v["tempo"] * PPQ / 60 / HIZ  # örnek başına vuruş
+        hiz = p.hiz(self.tik)
         kalan, n0 = BLOK * hiz, 0.0
         d = p.dongu
         if d and self.tik >= d[1]:
@@ -241,8 +246,9 @@ class Motor:
                     n = min(int(n0 + (b - self.tik) / hiz), BLOK - 1)
                     self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul))
             if self.metronom:
-                for v in range(int(np.ceil(self.tik / PPQ)), int(np.ceil(son / PPQ))):
-                    self.tiklar.append([-min(int(n0 + (v * PPQ - self.tik) / hiz), BLOK - 1), self.tik_sesi[v % 4 > 0]])
+                vurus, olcu = p.olcu
+                for v in range(int(np.ceil(self.tik / vurus)), int(np.ceil(son / vurus))):
+                    self.tiklar.append([-min(int(n0 + (v * vurus - self.tik) / hiz), BLOK - 1), self.tik_sesi[v * vurus % olcu > 0]])
             kalan -= son - self.tik
             n0 += (son - self.tik) / hiz
             self.tik = son
@@ -269,7 +275,7 @@ class Motor:
         basta = self.tik
         if self.caliyor:
             self._notalar(p)
-        yol = [None] * len(M)
+        yol, tempo = [None] * len(M), beste.tempo(p.v, basta) if p.sarki else p.v["tempo"]
         kanallar = {}
         kalan = []
         for s in self.sesler:
@@ -310,7 +316,7 @@ class Motor:
             for e in list(m["efekt"]):
                 if e["acik"]:
                     ef = self._efekt(e)
-                    ef.a, ef.tempo = e["ayar"], p.v["tempo"]
+                    ef.a, ef.tempo = e["ayar"], tempo
                     if e["tur"] == "titreme" and self.caliyor:
                         ef.yer = basta / PPQ
                     y = e["yan"]
@@ -351,7 +357,7 @@ def dok(v, ornekler, sarki=True, desen=None, depo=None, ilerle=None, izler=None)
         raise ValueError("Şarkı düzeni boş. Desenleri düzene yerleştir ya da yalnız deseni kaydet.")
     m.cal(0)
     c, i = [], 0
-    toplam = m.plan.son / PPQ * 60 / v["tempo"] * HIZ / BLOK
+    toplam = (beste.saniye(v, m.plan.son) if sarki else m.plan.son / PPQ * 60 / v["tempo"]) * HIZ / BLOK
     while not m.bitti:
         c.append(m.uret())
         i += 1
@@ -386,7 +392,6 @@ class Hazirlayici(threading.Thread):
             p = self.m.plan
             if not p:
                 continue
-            hiz = p.v["tempo"] * PPQ / 60 / HIZ
             i = bisect_left(p.yer, self.m.tik)  # önce sırası yakın olanlar
             gorulen = set()
             for b, u, kanal, perde, *_ in p.olay[i:] + p.olay[:i]:
@@ -397,7 +402,7 @@ class Hazirlayici(threading.Thread):
                     if self.m.depo.boy > SAKLA * 0.9:
                         break
                     try:
-                        p.nota(self.m.depo, kanal, perde, u / hiz)
+                        p.nota(self.m.depo, kanal, perde, u / p.hiz(b))
                     except Exception:  # noqa: BLE001  aynı hata çalarken görünür
                         break
                     time.sleep(0.001)

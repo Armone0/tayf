@@ -252,6 +252,54 @@ def besteleme(d):
     hata(lambda: beste.denetle(v))
 
 
+def zaman(d):
+    """Ölçü, tempo değişimi ve geçişi, parça bölme, düzenler; bozuk dosya; metronom; MIDI."""
+    v = beste.bos()
+    assert beste.olcu(v) == (PPQ, OLCU) and beste.olcu(v, {"olcu": [7, 8]}) == (PPQ // 2, 336)
+    v["tempo"], v["tempolar"] = 120, [[OLCU, 60, 0], [2 * OLCU, 120, 1]]
+    assert [beste.tempo(v, t) for t in (0, OLCU - 1, OLCU, OLCU * 1.5, 2 * OLCU, 9 * OLCU)] == [120, 120, 60, 90, 120, 120]
+    ara = np.linspace(OLCU, 2 * OLCU, 20001)
+    sayisal = np.mean([60 / beste.tempo(v, t) for t in (ara[1:] + ara[:-1]) / 2]) * 4
+    assert abs(beste.saniye(v, OLCU) - 2) < 1e-9 and abs(beste.saniye(v, 2 * OLCU) - 2 - sayisal) < 1e-4 and abs(beste.saniye(v, 3 * OLCU) - 4 - sayisal) < 1e-4
+    v["desenler"][0]["nota"] = {"1": [[0, ADIM, 60, 100, 0]]}
+    v["parcalar"] = [{"id": 90, "iz": 0, "bas": 0, "uzun": 4 * OLCU, "ofset": 0, "desen": v["desenler"][0]["id"]}]
+    once = sorted(beste.sarki_olaylari(v))
+    v["parcalar"].append({**beste.parca_bol(v["parcalar"][0], OLCU + PPQ), "id": 91})
+    assert sorted(beste.sarki_olaylari(v)) == once and beste.parca_bol(v["parcalar"][0], 0) is None
+    # sesin yeri tempo haritasına uyar
+    m = motor.Motor()
+    m.yukle(v, True, v["desenler"][0]["id"], {})
+    m.cal(0)
+    yer, ornek = {}, 0
+    while m.tik < 3 * OLCU:
+        t0 = m.tik
+        m.uret()
+        ornek += BLOK
+        for o in range(1, 4):
+            if t0 < o * OLCU <= m.tik:
+                yer[o] = ornek / HIZ
+    assert all(abs(yer[o] - beste.saniye(v, o * OLCU)) < 0.03 for o in yer) and len(yer) == 3, yer
+    v["olcu"] = [6, 8]
+    beste.midi_yaz(d / "z.mid", v)
+    b = (d / "z.mid").read_bytes()
+    assert b"\xff\x58\x04\x06\x03" in b and b.count(b"\xff\x51\x03") == 6 and beste.midi_oku(d / "z.mid")[0] == 120  # ilk, 60, geçişte üç vuruş, 120
+    # düzenler
+    beste.duzen_ekle(v, True)
+    v["parcalar"] = []
+    beste.duzen_sec(v, 0)
+    assert len(v["parcalar"]) == 2 and [x["ad"] for x in v["duzenler"]] == ["Düzen 1", "Düzen 2"]
+    beste.kaydet(v, {}, d / "z.tmz")
+    assert beste.ac(d / "z.tmz")[0]["tempolar"] == v["tempolar"]
+    beste.duzen_sil(v)
+    assert v["parcalar"] == [] and len(v["duzenler"]) == 1 and v["duzen"] == 0
+    for ad, x in (("olcu", [7, 5]), ("olcu", [0, 4]), ("tempolar", [[10, 5000, 0]]), ("isaretler", [[-1, "a"]]), ("duzen", 5)):
+        try:
+            beste.denetle({**json.loads(json.dumps(v)), ad: x})
+        except (ValueError, TypeError, KeyError):
+            continue
+        raise AssertionError(ad)
+
+
 def ritim(d):
     """Olasılık, kanala ayrı salınım, kesme grubu, katman, Öklid, hazır ritimler ve usuller."""
     v = beste.bos()
@@ -415,7 +463,7 @@ def ayri_islem():
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, ritim, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, ritim, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

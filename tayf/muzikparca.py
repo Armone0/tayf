@@ -8,6 +8,7 @@ from PyQt5.QtCore import QPoint, QPointF, QRect, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import QMenu, QScrollBar, QToolTip, QWidget
 
+import beste
 import besteci
 import sesefekt
 import tema
@@ -213,9 +214,10 @@ class KanalRafi(Resimli):
         d, bas = self.P.desen(), self.kay.value()
         n, w = d["uzun"] // ADIM, self.adim
         son = min(n, bas + int((self.width() - self.SOL) / w) + 1)
+        vurus, olcu = (max(1, x // ADIM) for x in self.P.olcu(False))
         for a in range(bas, son):
-            if a % 4 == 0:
-                _yaz(c, QRectF(self.SOL + (a - bas) * w, 2, w * 4, 16), f"{a // 16 + 1}" if a % 16 == 0 else f"{a // 16 + 1}.{a % 16 // 4 + 1}", 10, tema.YAZI2 if a % 16 == 0 else tema.KAPALI)
+            if a % olcu % vurus == 0:
+                _yaz(c, QRectF(self.SOL + (a - bas) * w, 2, w * vurus, 16), f"{a // olcu + 1}" if a % olcu == 0 else f"{a // olcu + 1}.{a % olcu // vurus + 1}", 10, tema.YAZI2 if a % olcu == 0 else tema.KAPALI)
         solo = self._solo()
         for i, k in enumerate(self.kanallar()):
             y = self.UST + i * self.SATIR
@@ -258,7 +260,7 @@ class KanalRafi(Resimli):
                 r = QRectF(self.SOL + (a - bas) * w + 1, y + 5, w - 2, self.SATIR - 10)
                 x = dolu.get(a)
                 c.setPen(Qt.NoPen)
-                c.setBrush(QColor("#3a3a3a" if a // 4 % 2 == 0 else "#2f2f2f"))
+                c.setBrush(QColor("#3a3a3a" if a % olcu // vurus % 2 == 0 else "#2f2f2f"))
                 c.drawRoundedRect(r, 3, 3)
                 if x:
                     _, az, cok = self.DEGER[self.deger]
@@ -458,11 +460,12 @@ class ZamanIzgarasi(Resimli):
         """Dikey zaman çizgileri, cetvel ve döngü bölgesi."""
         a = self.alan()
         t0, t1 = max(0, self.t(self.SOL)), self.t(self.width())
-        adim = next((g for g in (self.izgara(), ADIM, PPQ, OLCU, OLCU * 4, OLCU * 16) if g * self.px >= 7), OLCU * 64)
+        vurus, olcu = self.P.olcu(self.SARKI)
+        adim = next((g for g in (self.izgara(), ADIM, vurus, olcu, olcu * 4, olcu * 16) if g * self.px >= 7 and (olcu % g == 0 or g % olcu == 0)), olcu * 64)
         i = int(t0 // adim)
         while i * adim <= t1:
             t = i * adim
-            renk = "#4b4b4b" if t % OLCU == 0 else "#3a3a3a" if t % PPQ == 0 else "#2e2e2e"
+            renk = "#4b4b4b" if t % olcu == 0 else "#3a3a3a" if t % olcu % vurus == 0 else "#2e2e2e"
             c.fillRect(QRectF(int(self.x(t)), a.top(), 1, a.height()), QColor(renk))
             i += 1
         if uzun is not None and self.x(uzun) < self.width():
@@ -474,12 +477,12 @@ class ZamanIzgarasi(Resimli):
         c.setClipRect(QRect(self.SOL, 0, self.width(), self.UST))
         if dongu:
             c.fillRect(QRectF(self.x(dongu[0]), 0, (dongu[1] - dongu[0]) * self.px, self.UST), _saydam(tema.VURGU, 70))
-        kat = 1
-        while OLCU * kat * self.px < 34:
+        kat, olcu = 1, self.P.olcu(self.SARKI)[1]
+        while olcu * kat * self.px < 34:
             kat *= 2
-        i = int(max(0, self.t(self.SOL)) // (OLCU * kat))
-        while self.x(i * OLCU * kat) < self.width():
-            x = self.x(i * OLCU * kat)
+        i = int(max(0, self.t(self.SOL)) // (olcu * kat))
+        while self.x(i * olcu * kat) < self.width():
+            x = self.x(i * olcu * kat)
             c.fillRect(QRectF(int(x), 6, 1, self.UST), QColor(tema.KENAR))
             _yaz(c, QRectF(x + 4, 0, 60, self.UST), str(i * kat + 1), 11, tema.YAZI2)
             i += 1
@@ -695,7 +698,8 @@ class ZamanIzgarasi(Resimli):
         if self.secim:
             bas = min(self.al(o)[0] for o in self.secim)
             uz = max(self.al(o)[0] + self.al(o)[1] for o in self.secim) - bas
-            g = next(g for g in (ADIM, PPQ, OLCU) if uz <= g * 4 or g == OLCU)
+            olcu = self.P.olcu(self.SARKI)[1]
+            g = next(g for g in (ADIM, PPQ, olcu) if uz <= g * 4 or g == olcu)
             self.pano_koy(self.pano_al(), bas // self.izgara() * self.izgara() + -(-uz // g) * g)
 
     def kenar_bas(self, e): pass  # noqa: E704
@@ -945,7 +949,45 @@ class SarkiDuzeni(ZamanIzgarasi):
     def __init__(self, P):
         super().__init__(P)
         self.px, self.satir = 0.16, 34
+        self.arac = "ciz"  # ciz, bicak, sustur, kaydir
         self.setAccessibleName("Şarkı düzeni")
+
+    # --- araçlar ---
+
+    def mousePressEvent(self, e):
+        if self.arac == "ciz" or e.button() != Qt.LeftButton or e.modifiers() & Qt.ControlModifier or not self.alan().contains(e.pos()):
+            super().mousePressEvent(e)
+            return
+        o, _ = self.bul(e.pos())
+        t = self.t(e.pos().x())
+        self.is_ = "arac", {"bicak": self.yapis(t, e), "sustur": not (o or {}).get("sessiz"), "kaydir": o and (o, o["ofset"], t)}[self.arac]
+        self._arac(e)
+
+    def _arac(self, e):
+        p, deger = e.pos(), self.is_[1]
+        if self.arac == "kaydir":  # parça yerinde durur, içindeki desen kayar
+            if deger:
+                o, ofset, t0 = deger
+                yeni = (ofset - self.yapis(abs(self.t(p.x()) - t0), e) * (1 if self.t(p.x()) > t0 else -1)) % beste.bul(self.P.v["desenler"], o["desen"])["uzun"]
+                if yeni != o["ofset"]:
+                    o["ofset"] = yeni
+                    self.P.degisti(sonra=True)
+            return
+        o, _ = self.bul(QPoint(int(self.x(deger)) if self.arac == "bicak" else p.x(), p.y()))
+        if o is None:
+            return
+        if self.arac == "bicak":
+            yeni = beste.parca_bol(o, deger)
+            if yeni:
+                self.ekle(yeni)
+                self.P.degisti(sonra=True)
+        elif bool(o.get("sessiz")) != deger:
+            o["sessiz"] = deger
+            self.P.degisti(sonra=True)
+
+    def kenar_suruk(self, e):
+        if self.is_[0] == "arac":
+            self._arac(e)
 
     def olc(self):
         self.SATIRLAR = len(self.P.v["izler"])
@@ -978,7 +1020,7 @@ class SarkiDuzeni(ZamanIzgarasi):
         return o
 
     def son(self):
-        return max((p["bas"] + p["uzun"] for p in self.P.v["parcalar"]), default=0) + 8 * OLCU
+        return max((p["bas"] + p["uzun"] for p in self.P.v["parcalar"]), default=0) + 8 * self.P.olcu(True)[1]
 
     def dokunuldu(self, o, _):
         if o["desen"] != self.P.desen_no:
@@ -1051,6 +1093,8 @@ class SarkiDuzeni(ZamanIzgarasi):
         for s in range(s0, s1 + 1):
             z, y = izler[s], self.y(s)
             c.fillRect(QRectF(0, y, self.SOL - 1, self.satir - 1), QColor(tema.CUBUK))
+            if z.get("renk"):
+                c.fillRect(QRectF(0, y, 4, self.satir - 1), QColor(z["renk"]))
             c.setRenderHint(QPainter.Antialiasing)
             c.setPen(QPen(QColor("#6fcf7f" if not z["sessiz"] else tema.SIFIR), 1))
             c.setBrush(QColor("#4fae60" if not z["sessiz"] else tema.GIRDI))
@@ -1059,8 +1103,54 @@ class SarkiDuzeni(ZamanIzgarasi):
             _yaz(c, QRectF(28, y, self.SOL - 36, self.satir), z["ad"], 12, tema.KAPALI if z["sessiz"] else tema.YAZI)
         c.setClipping(False)
         self.cetvel(c, P.v["dongu"])
+        c.setClipRect(QRect(self.SOL, 0, self.width(), self.height()))
+        for t, ad in P.v.get("isaretler", ()):
+            c.fillRect(QRectF(self.x(t), 0, 1, self.height()), _saydam(tema.YAZI, 90))
+            en = min(110, QFontMetrics(_font(10, True)).horizontalAdvance(ad) + 10)
+            c.fillRect(QRectF(self.x(t), 2, en, 13), QColor(tema.YAZI2))
+            _yaz(c, QRectF(self.x(t) + 5, 2, en - 5, 13), ad, 10, "#1a1a1a", kalin=True)
+        for t, b, gecis in P.v.get("tempolar", ()):
+            c.fillRect(QRectF(self.x(t), 0, 1, self.height()), _saydam(tema.VURGU, 90))
+            _yaz(c, QRectF(self.x(t) + 4, self.height() - 26, 90, 14), f"{'↗ ' if gecis else ''}{b:g} BPM", 10, tema.VURGU, kalin=True)
+        c.setClipping(False)
         if not P.v["parcalar"]:
             _yaz(c, QRectF(a), "Deseni buraya koymak için tıkla. Kanallardaki ritim ve notalar bir desendir.", 13, tema.YAZI3, Qt.AlignCenter)
+
+
+class MiniHarita(Resimli):
+    """Bütün şarkı ince bir şeritte; ekranda görünen yer çerçeveli. Tıkla ya da sürükle: oraya git."""
+
+    def __init__(self, duzen):
+        super().__init__()
+        self.duzen = duzen
+        self.setFixedHeight(20)
+        self.setAccessibleName("Şarkının tamamı")
+        self.setToolTip("Şarkının tamamı. Tıkla ya da sürükle: düzende oraya git.")
+        for k in (duzen.yatay, duzen.dikey):
+            k.valueChanged.connect(self.update)
+
+    def _oran(self):
+        return (self.width() - self.duzen.SOL) / max(self.duzen.son(), 1)
+
+    def ciz(self, c):
+        d, o = self.duzen, self._oran()
+        c.fillRect(self.rect(), QColor(tema.GIRDI))
+        renk = {x["id"]: x["renk"] for x in d.P.v["desenler"]}
+        h = (self.height() - 4) / max(1, max((p["iz"] for p in d.ogeler()), default=0) + 1)
+        for p in d.ogeler():
+            c.fillRect(QRectF(d.SOL + p["bas"] * o, 2 + p["iz"] * h, max(1, p["uzun"] * o - 0.5), max(1, h - 0.5)), QColor(tema.SIFIR if p.get("sessiz") else renk.get(p["desen"], tema.SIFIR)))
+        c.setPen(QPen(QColor(tema.YAZI2), 1))
+        x0, x1 = max(0, d.t(d.SOL)) * o, d.t(d.width()) * o
+        c.drawRect(QRectF(d.SOL + x0 + 0.5, 0.5, min(x1, self.width() - d.SOL - 1) - x0 - 1, self.height() - 1))
+
+    def mousePressEvent(self, e):
+        d = self.duzen
+        d.yatay.setValue(int((e.x() - d.SOL) / self._oran() * d.px - (d.width() - d.SOL) / 2))
+
+    mouseMoveEvent = mousePressEvent
+
+    def ustu(self, c):
+        pass
 
 
 class MikserGorunumu(Resimli):
