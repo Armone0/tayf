@@ -217,7 +217,7 @@ class KanalRafi(Resimli):
         vurus, olcu = (max(1, x // ADIM) for x in self.P.olcu(False))
         for a in range(bas, son):
             if a % olcu % vurus == 0:
-                _yaz(c, QRectF(self.SOL + (a - bas) * w, 2, w * vurus, 16), f"{a // olcu + 1}" if a % olcu == 0 else f"{a // olcu + 1}.{a % olcu // vurus + 1}", 10, tema.YAZI2 if a % olcu == 0 else tema.KAPALI)
+                _yaz(c, QRectF(self.SOL + (a - bas) * w, 2, w * vurus, 16), f"{a // olcu + 1}" if a % olcu == 0 else f"{a // olcu + 1}.{a % olcu // vurus + 1}", 10, tema.YAZI2 if a % olcu == 0 else tema.YAZI3)
         solo = self._solo()
         for i, k in enumerate(self.kanallar()):
             y = self.UST + i * self.SATIR
