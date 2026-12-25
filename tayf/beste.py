@@ -17,13 +17,14 @@ import numpy as np
 
 import calgi
 import dosya
+import klip
 import makam
 import otomasyon
 import ses
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 3, ".tmz"
+SURUM, UZANTI = 4, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 10
 VURUSLAR = ("Kendiliğinden", "Aşağı", "Yukarı", "Bağlı", "Tarama", "Parmak")  # notanın 9. değeri
@@ -155,16 +156,66 @@ def desen_sil(v, no):
     if len(v["desenler"]) > 1:
         v["desenler"] = [d for d in v["desenler"] if d["id"] != no]
         for x in (v, *v.get("duzenler", ())):
-            x["parcalar"] = [p for p in x.get("parcalar", ()) if p["desen"] != no]
+            x["parcalar"] = [p for p in x.get("parcalar", ()) if p.get("desen") != no]
 
 
-def parca_bol(p, t):
-    """Parçayı t vuruşunda ikiye böler, sağda kalanı (no'suz) döndürür; t içinde değilse None."""
+def parca_bol(p, t, v=None):
+    """Parçayı t vuruşunda ikiye böler, sağda kalanı (no'suz) döndürür; t içinde değilse None. Ses klibi için v gerekir."""
     n = t - p["bas"]
     if 0 < n < p["uzun"]:
         yeni = {**p, "bas": t, "uzun": p["uzun"] - n, "ofset": p["ofset"] + n}
+        if "klip" in p:
+            yeni["ofset"], yeni["klip"] = 0, {**p["klip"], "bas": klip_yeri(v, p, t), "giris": 0}
+            p["klip"] = {**p["klip"], "cikis": 0}
         p["uzun"] = n
         return yeni
+
+
+def klip_yeri(v, p, t):
+    """Şarkının t vuruşunda klibin kaydının kaçıncı saniyesi çalar."""
+    return p["klip"]["bas"] + (saniye(v, t) - saniye(v, p["bas"])) * klip.oran(p["klip"], tempo(v, p["bas"]))
+
+
+def vurus_bul(v, sn):
+    """saniye()'nin tersi."""
+    if not v.get("tempolar"):
+        return sn * v["tempo"] * PPQ / 60
+    az, cok = 0.0, sn * 400 * PPQ / 60
+    for _ in range(50):
+        o = (az + cok) / 2
+        az, cok = (o, cok) if saniye(v, o) < sn else (az, o)
+    return cok
+
+
+def klip_boyu(v, p, sn):
+    """Kaydın sn saniyesi p'nin yerinde kaç vuruş sürer."""
+    return max(1, round(vurus_bul(v, saniye(v, p["bas"]) + sn / klip.oran(p["klip"], tempo(v, p["bas"]))) - p["bas"]))
+
+
+def klip_ekle(v, k, iz, bas, sn):
+    """Kaydın sn saniyelik yerini düzene koyar; parçayı döndürür."""
+    p = {"id": yeni_no(v), "iz": iz, "bas": int(bas), "uzun": 1, "ofset": 0, "klip": k}
+    p["uzun"] = klip_boyu(v, p, sn)
+    v["parcalar"].append(p)
+    return p
+
+
+def klip_yaz(v, p, sure, **ayar):
+    """Klibin ayarlarını değiştirir. Hız değişince parça, kaydın aynı yerini kaplayacak kadar uzar ya da kısalır. sure: kaydın saniyesi."""
+    k, son = p["klip"], klip_yeri(v, p, p["bas"] + p["uzun"])
+    if ayar.get("ters", k["ters"]) != k["ters"]:
+        k["bas"] = max(0.0, sure - son)
+    r = klip.oran(k, 120), klip.oran({**k, "uy": 0}, 120)
+    boy = son - klip_yeri(v, p, p["bas"])
+    k.update(ayar)
+    if r != (klip.oran(k, 120), klip.oran({**k, "uy": 0}, 120)):
+        p["uzun"] = klip_boyu(v, p, boy)
+
+
+def calinanlar(v):
+    """Düzende susturulmamış parçalar."""
+    solo = [i for i, z in enumerate(v["izler"]) if z.get("solo")]
+    return [p for p in v["parcalar"] if not (p.get("sessiz") or v["izler"][p["iz"]]["sessiz"] or solo and p["iz"] not in solo)]
 
 
 def parca_ayir(v, p):
@@ -316,10 +367,10 @@ def desen_olaylari(v, d):
 
 def sarki_olaylari(v):
     """Düzendeki bütün parçaların notaları. Parça desenden uzunsa desen tekrarlanır; parçanın sonunu aşan nota kesilir."""
-    c, solo = [], [i for i, z in enumerate(v["izler"]) if z.get("solo")]
+    c = []
     hazir = {d["id"]: (d["uzun"], desen_olaylari(v, d)) for d in v["desenler"]}
-    for p in v["parcalar"]:
-        if p.get("sessiz") or v["izler"][p["iz"]]["sessiz"] or solo and p["iz"] not in solo or p["desen"] not in hazir:
+    for p in calinanlar(v):
+        if p.get("desen") not in hazir:
             continue
         uzun, olaylar = hazir[p["desen"]]
         for tur in range(p["ofset"] // uzun, (p["ofset"] + p["uzun"] - 1) // uzun + 1):
@@ -336,12 +387,13 @@ def kaydet(v, ornekler, yol):
     """Proje ve kullandığı ses dosyaları tek dosyada durur; taşınınca bozulmaz."""
     b = io.BytesIO()
     kullanilan = {k["ayar"].get("ses") for k in v["kanallar"] if k["tur"] == "ornek"}
+    klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
-        surum = 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        surum = 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
         z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
-            if ad in kullanilan:
+            if ad in kullanilan | klipler:
                 z.writestr(f"ses/{ad}.wav", ses.wav_bayt(x, 32), zipfile.ZIP_STORED)
     dosya.bayt_yaz(yol, b.getvalue())
 
@@ -377,6 +429,8 @@ def _duzen_denetle(x):
         raise ValueError("iz yok")
     for p in x["parcalar"]:
         _sayi(p["bas"], 0, 1e8), _sayi(p["uzun"], 1, 1e8), _sayi(p["ofset"], 0, 1e8), _sayi(p["iz"], 0, len(x["izler"]) - 1)
+        if "klip" in p:
+            p["klip"] = klip.denetle(p["klip"])
     for t, ad in x.get("isaretler", ()):
         _sayi(t, 0, 1e8), ad[:0]
     for t, b, g in x.get("tempolar", ()):

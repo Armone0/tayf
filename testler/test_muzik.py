@@ -10,7 +10,8 @@ from pathlib import Path
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
-from PyQt5.QtCore import QPoint, Qt
+from PyQt5.QtCore import QMimeData, QPoint, Qt, QTimer, QUrl
+from PyQt5.QtGui import QDropEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMenu, QMessageBox, QToolButton
 
@@ -18,8 +19,10 @@ import beste
 import besteci
 import gecis
 import makam
+import motor
 import muzik
 import muzikmakam
+import muzikses
 import ses
 import uygulama
 from beste import ADIM, OLCU, PPQ
@@ -569,6 +572,123 @@ def calma(w):
     assert w.kanal()["tur"] == "piyano" and w.kanal()["ad"] == "Piyano"
 
 
+def klipler(w, d):
+    """Ses klipleri: bırakma, bölme, panel, dalga düzenleyici, dilimleme, sese çevirme, mikrofon, Sesler sekmesi."""
+    w.belge(beste.ornek(), {}, "klipler")
+    dongu = motor.dok(beste.ornek(), {}, False, 1)[:, :int(4 * 60 / 104 * ses.HIZ)]
+    x = np.concatenate([dongu] * 2, 1)
+    ses.wav_yaz(d / "döngü.wav", x)
+    s = w.duzen
+    w.bolen.setSizes([420, 200])  # küçük ekranda da dördüncü iz görünsün
+    QTest.qWait(50)
+    s.yatay.setValue(0)
+    s.dikey.setValue(0)
+    yer = QPoint(int(s.x(OLCU)) + 4, int(s.y(3)) + 9)
+    assert s.alan().contains(yer) and s.mapFrom(w, s.mapTo(w, yer)) == yer, (yer, s.size(), w.size(), w.bolen.sizes())
+    yer = s.mapTo(w, yer)
+    m = QMimeData()
+    m.setUrls([QUrl.fromLocalFile(str(d / "döngü.wav"))] * 2)
+    w.dropEvent(QDropEvent(yer, Qt.CopyAction, m, Qt.LeftButton, Qt.NoModifier))
+    assert len(w.ornekler) == 2 and all("klip" in q for q in w.v["parcalar"][-2:]), (list(w.ornekler), len(w.v["kanallar"]), w.v["parcalar"][-2:], w.bildirim.isVisible())
+    a, b = w.v["parcalar"][-2:]
+    assert (a["bas"], a["iz"], a["uzun"], a["klip"]["ses"]) == (OLCU, 3, 2 * OLCU, "döngü") and b["bas"] == 3 * OLCU and b["klip"]["ses"] == "döngü 2"
+    assert w.sarki and w.panel.currentIndex() == 2 and a["klip"]["tempo"] == 104, "kaydın temposu kendiliğinden bulunur"
+    s.sil([b])
+    w.klip_sec(a)
+    # böl, içini kaydır, geri al
+    s.arac = "bicak"
+    QTest.mouseClick(s, Qt.LeftButton, pos=QPoint(int(s.x(2 * OLCU)), int(s.y(3)) + 20))
+    b = w.v["parcalar"][-1]
+    assert (a["uzun"], b["bas"]) == (OLCU, 2 * OLCU) and abs(b["klip"]["bas"] - 240 / 104) < 0.02
+    s.arac = "kaydir"
+    suruk(s, QPoint(int(s.x(2 * OLCU)) + 20, int(s.y(3)) + 20), QPoint(int(s.x(2 * OLCU)) + 80, int(s.y(3)) + 20))
+    assert 0 <= b["klip"]["bas"] < 240 / 104 - 0.1
+    s.arac = "ciz"
+    w.gecmise_git(-1)
+    w.gecmise_git(-1)
+    a = w.v["parcalar"][-1]
+    assert a["uzun"] == 2 * OLCU
+    # panel; seçili birkaç klip birlikte değişir
+    w.klip_sec(a)
+    w.c_kay["hiz"]._yeni(200)
+    assert a["uzun"] == OLCU and w.c_kay["hiz"].kutu.value() == 200
+    w.c_kay["hiz"]._yeni(100)
+    w.c_isaret["uy"].click()
+    w.c_isaret["ters"].click()
+    assert a["klip"]["uy"] == a["klip"]["ters"] == 1 and a["uzun"] == 2 * OLCU
+    w.c_isaret["ters"].click()
+    cek(w, "klip")
+    s.secim = [a]
+    s.setFocus()
+    s.pano_koy(s.pano_al(), 6 * OLCU)
+    k = w.v["parcalar"][-1]
+    assert k["klip"] == a["klip"] and k["klip"] is not a["klip"]
+    s.sil([k])
+    # dalga düzenleyici: aslı durur
+    p = muzikses.DalgaPenceresi(w, "döngü", w.ornekler["döngü"], a)
+    p.alan.secim = 0, ses.HIZ
+    p.kes()
+    p.yapistir()
+    assert np.array_equal(p.x, w.ornekler["döngü"]) and p.yer == 2
+    p.git(-1)
+    p.islem(muzikses.klip.duzeyle)
+    p.dilim.setChecked(True)
+    assert len(p.alan.isaretler) > 6
+    cek(p, "dalga")
+    w._dalga_uygula(p)
+    assert a["klip"]["ses"] == "döngü 3" and w.ornekler["döngü"].shape[1] == x.shape[1] and a["uzun"] < 2 * OLCU
+    n = len(w.v["parcalar"])
+    w.klibi_dilimle(a, None, p.alan.isaretler)
+    assert len(w.v["parcalar"]) > n + 5
+    w.gecmise_git(-1)
+    w.dilimleri_dagit(None, "döngü", muzikses.klip.vuruslar(x))
+    assert w.desen()["ad"] == "döngü" and w.desen()["uzun"] == 2 * OLCU and len(w.desen()["nota"]) == 16
+    w.gecmise_git(-1)
+    # sese çevirme: asılları susar
+    w.duzen.secim = [q for q in w.v["parcalar"] if q["iz"] == 0][:2]
+    w.parcalari_dok()
+    bekle(lambda: "Sese çevrilen" in w.ornekler, 20)
+    y = w.v["parcalar"][-1]
+    assert y["klip"]["ses"] == "Sese çevrilen" and (y["bas"], y["klip"]["bas"]) == (0, 0) and sum(bool(q.get("sessiz")) for q in w.v["parcalar"]) == 2
+
+    # mikrofon: şarkının başladığı ana göre yerine oturur
+    class Sahte:
+        hiz = 22050
+
+        def __init__(self, ad, veri):
+            self.t = QTimer(w, interval=20, timeout=lambda: veri(np.full((2, 441), 0.2, np.float32)))
+            self.t.start()
+
+        def kapat(self):
+            self.t.stop()
+
+        @staticmethod
+        def adlar():
+            return ["Deneme mikrofonu"]
+    w.mikrofon = Sahte
+    w.sekme.setCurrentIndex(5)
+    assert w.m_aygit.findData("Deneme mikrofonu") == 1 and w.s_liste.count() == len(w.ornekler)
+    w.git(float(OLCU), True)
+    w.m_kaydet.click()
+    assert w.m_kaydet.isChecked() and w.caliyor
+    QTest.qWait(1200)
+    w.m_kaydet.click()
+    y = w.v["parcalar"][-1]
+    assert not w.caliyor and not w.m_kaydet.isChecked() and y["bas"] == OLCU and y["klip"]["ses"] == "Kayıt" and w.ornekler["Kayıt"].shape[1] > ses.HIZ // 2
+    w.s_liste.setCurrentRow(0)
+    n = len(w.v["kanallar"])
+    w._kayit_isi("kanal")
+    assert len(w.v["kanallar"]) == n + 1
+    w._klasor_ac(str(d))
+    bekle(lambda: w.s_model.rowCount(w.s_agac.rootIndex()) > 0, 5)
+    cek(w, "sesler")
+    beste.kaydet(w.v, w.ornekler, d / "klipli.tmz")
+    w.kayitli = w.gecmis[w.sira]
+    w.proje_yukle(d / "klipli.tmz")
+    assert w.klip_no is None and {q["klip"]["ses"] for q in w.v["parcalar"] if "klip" in q} <= set(w.ornekler)
+    w.sekme.setCurrentIndex(0)
+
+
 def dosyalar(w, d):
     x = np.zeros((2, 20000), np.float32)
     x[:, :8000] = 0.4 * np.sin(np.arange(8000) * 0.06)
@@ -668,6 +788,8 @@ def main(d):
         print("tamam", f.__name__)
     dosyalar(w, d)
     print("tamam dosyalar")
+    klipler(w, d)
+    print("tamam klipler")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

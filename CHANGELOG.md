@@ -4,9 +4,21 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [2.11.1] - 2026-12-25
 
+Korkut gerçek seslerle çalışıyor: ses klipleri, mikrofon kaydı ve dalga düzenleyici geldi.
+
+### Eklendi
+
+- **Korkut, ses klipleri:** ses dosyasını şarkı düzenine bırak. Bölünür, kopyalanır, içi kaydırılır; düzeyi, yönü, perdesi, hızı, açılması ve kısılması sağdaki panelden değişir, ters çalar.
+- **Korkut, tempoya uydurma:** kaydın temposu kendiliğinden bulunur. Projenin temposuna uyan klip, tempo değişince perdesi bozulmadan uzar ya da kısalır.
+- **Korkut, dalga düzenleyici:** klibe çift tıkla. Kesme, yapıştırma, susturma, açma ve kısma, tavana yükseltme, ters çevirme. Dilimle, vuruşları bulur; klibi düzende böler ya da kanallara dağıtır.
+- **Korkut, mikrofon:** Ctrl+Shift+R ile şarkı çalarken kaydeder, kaydı düzende yerine koyar.
+- **Korkut, Sesler sekmesi:** bilgisayardaki ve projedeki sesleri dinle, düzene ya da kanala koy.
+- **Korkut, sese çevirme:** Ctrl+Shift+E seçili parçaları tek klibe çevirir; asılları susturulmuş olarak durur.
+
 ### Değişti
 
 - **Korkut, piyano:** tuşlar koyu ekrana uygun griye çekildi, alttaki güç çubukları yuvarlak uçlu ve daha kolay tutulur, kanalın rengi adının yanında.
+- **Korkut, hız:** ağır projede ses daha uzun önceden hazırlanır. Ses çalmazken ses işlemi hesap yapmaz.
 
 ### Düzeltildi
 

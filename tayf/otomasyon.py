@@ -172,7 +172,7 @@ class Harita:
         self.egriler, desenler = {}, {d["id"]: d for d in v["desenler"]}
         if sarki:
             solo = [i for i, z in enumerate(v["izler"]) if z.get("solo")]
-            parcalar = sorted((p for p in v["parcalar"] if p["desen"] in desenler and not p.get("sessiz") and not v["izler"][p["iz"]]["sessiz"] and (not solo or p["iz"] in solo)),
+            parcalar = sorted((p for p in v["parcalar"] if p.get("desen") in desenler and not p.get("sessiz") and not v["izler"][p["iz"]]["sessiz"] and (not solo or p["iz"] in solo)),
                               key=lambda p: p["bas"])
         else:
             parcalar = [{"desen": desen, "bas": 0, "uzun": desenler[desen]["uzun"], "ofset": 0}]
