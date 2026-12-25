@@ -1,0 +1,159 @@
+{"guncelleme":"2026-12-25","simdi":"menu","kollar":[
+  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "mockup": "Mockup"}},
+  {"id": "cizim", "ad": "Çizim", "alt": "Tulpar", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "arayuz": "Arayüz"}},
+  {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
+  {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "PDF"}},
+  {"id": "ses", "ad": "Ses ve video", "alt": "Yakında", "renk": "#3a9fa8", "moduller": {"sesvideo": "Ses ve video", "hareket": "Hareket"}}
+],"fazlar":[
+{"id":"s1-0","no":"1.0","ad":"İlk sürüm","tarih":"22 Aralık 2026","ozet":"Tayf fotoğraf düzenleyerek başladı, yanında Katman Stüdyosu vardı.","isler":[
+  {"id": "isik", "ad": "Işık, renk, maske ve kırpma", "m": "ayzit", "d": "bitti", "not": "Orijinal dosya hiç değişmez."},
+  {"id": "hdr", "ad": "Kolaj ve HDR birleştirme", "m": "ayzit", "d": "bitti"},
+  {"id": "katman", "ad": "Katman Stüdyosu", "m": "ulgen", "d": "bitti", "not": "Katmanlar, maskeler, seçim araçları ve yazı. Bugünkü adı Ülgen."},
+  {"id": "arkaplan", "ad": "Tek tıkla arka plan silme", "m": "ulgen", "d": "bitti"},
+  {"id": "egitim", "ad": "Uygulama içi eğitim", "m": "ortak", "d": "bitti"}
+]},
+{"id":"s1-9","no":"1.1–1.9","ad":"Dört modül oluyor","tarih":"22 Aralık 2026","ozet":"Çizim ve Sayfa eklendi, yapay zekâ bağlantısı kuruldu.","isler":[
+  {"id": "yzmaske", "ad": "Gökyüzünü ve konuyu bulan maskeler", "m": "ayzit", "d": "bitti", "ilgili": ["isik"]},
+  {"id": "kutuphane", "ad": "Kütüphane ve akıllı koleksiyonlar", "m": "ayzit", "d": "bitti"},
+  {"id": "ayarkatman", "ad": "Ayar katmanları ve katman efektleri", "m": "ulgen", "d": "bitti", "ilgili": ["katman"]},
+  {"id": "eklenti", "ad": "Kendi süzgecini yazma (eklentiler)", "m": "ulgen", "d": "bitti"},
+  {"id": "cizim", "ad": "Çizim bölümü: kalem, şekiller, SVG", "m": "tulpar", "d": "bitti", "not": "1.1 ile geldi. Bugünkü adı Tulpar."},
+  {"id": "ikon", "ad": "Hazır ikonlar", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"]},
+  {"id": "sayfa", "ad": "Sayfa bölümü: çok sayfalı belge ve PDF", "m": "ulukayin", "d": "bitti", "not": "1.4 ile geldi. Bugünkü adı Ulukayın."},
+  {"id": "sablon", "ad": "Hazır şablonlar", "m": "ulukayin", "d": "bitti", "ilgili": ["sayfa"]},
+  {"id": "mcp", "ad": "Yapay zekâyla kullanma (MCP)", "m": "ortak", "d": "bitti", "not": "1.9 ile geldi."}
+]},
+{"id":"s2-2","no":"2.0–2.2","ad":"Yeni adlar, yeni simge","tarih":"22 Aralık 2026","ozet":"Bölümler Ayzıt, Ülgen, Tulpar ve Ulukayın oldu; dört renkli T simgesi geldi.","isler":[
+  {"id": "nesne", "ad": "Nesneye tıkla maskesi", "m": "ayzit", "d": "bitti", "ilgili": ["yzmaske"]},
+  {"id": "kalite", "ad": "Yapay zekâyla gren silme ve netleştirme", "m": "ayzit", "d": "bitti"},
+  {"id": "listeden", "ad": "Listeden üretme: sertifika, kartvizit", "m": "ulukayin", "d": "bitti", "ilgili": ["sablon"]},
+  {"id": "qr", "ad": "QR kod", "m": "ulukayin", "d": "bitti"},
+  {"id": "canliyz", "ad": "Yapay zekâ açık pencerede çalışır", "m": "ortak", "d": "bitti", "ilgili": ["mcp"]},
+  {"id": "adlar", "ad": "Yeni bölüm adları ve simge", "m": "ortak", "d": "bitti"}
+]},
+{"id":"s2-3","no":"2.3","ad":"Ayzıt güçleniyor","tarih":"23 Aralık 2026","ozet":"Lightroom'a yaklaşan ilk büyük paket. Yalnız masaüstüne kuruldu, GitHub'da 2.4 ile birlikte çıktı.","isler":[
+  {"id": "maskebir", "ad": "Maskeleri birleştirme, parlaklık maskesi", "m": "ayzit", "d": "bitti", "ilgili": ["nesne"], "pr": 7},
+  {"id": "ayarkopya", "ad": "Ayarları seçerek kopyalama", "m": "ayzit", "d": "bitti", "pr": 8},
+  {"id": "egiklik", "ad": "Eğikliği kendisi düzeltme", "m": "ayzit", "d": "bitti", "pr": 9},
+  {"id": "beyaz", "ad": "Otomatik beyaz ayarı", "m": "ayzit", "d": "bitti", "pr": 11},
+  {"id": "panel", "ad": "Yenilenen sağ panel", "m": "ayzit", "d": "bitti", "pr": 10},
+  {"id": "webp", "ad": "WebP olarak dışa aktarma", "m": "ayzit", "d": "bitti"},
+  {"id": "kolaj", "ad": "Kolajda 16:9 boy", "m": "ayzit", "d": "bitti", "ilgili": ["hdr"], "pr": 6}
+]},
+{"id":"s2-4","no":"2.4","ad":"Kopyalar, geçmiş, karşılaştırma","tarih":"24 Aralık 2026","ozet":"GitHub'da yayında ve masaüstünde kurulu olan sürüm.","isler":[
+  {"id": "surukle", "ad": "Fotoğrafın üstünde sürükleyerek ayar", "m": "ayzit", "d": "bitti", "pr": 12},
+  {"id": "bayrak", "ad": "Bayraklar ve renk etiketleri", "m": "ayzit", "d": "bitti", "ilgili": ["kutuphane"], "pr": 13},
+  {"id": "sacak", "ad": "Mor ve yeşil saçak giderme", "m": "ayzit", "d": "bitti", "pr": 15},
+  {"id": "kopyalar", "ad": "Kopyalar ve geçmiş paneli", "m": "ayzit", "d": "bitti", "pr": 17},
+  {"id": "karsilastir", "ad": "İki fotoğrafı karşılaştırma", "m": "ayzit", "d": "bitti", "ilgili": ["bayrak"], "pr": 19},
+  {"id": "menuler", "ad": "Toparlanmış menüler", "m": "ortak", "d": "bitti", "pr": 20}
+]},
+{"id":"s2-5","no":"2.5","ad":"Ayzıt derinleşiyor","tarih":"Kurulmayı bekliyor","ozet":"İşler bitti. Sırada masaüstü kurulumu var.","isler":[
+  {"id": "cekimisigi", "ad": "RAW için çekim ışığı", "m": "ayzit", "d": "bitti", "ilgili": ["beyaz"], "pr": 22},
+  {"id": "maskeegri", "ad": "Maskede ton eğrisi ve renklendirme", "m": "ayzit", "d": "bitti", "ilgili": ["maskebir"], "pr": 25},
+  {"id": "keskin", "ad": "Dışa aktarırken keskinleştirme", "m": "ayzit", "d": "bitti", "pr": 26},
+  {"id": "toz", "ad": "Toz lekelerini gösterme", "m": "ayzit", "d": "bitti", "pr": 27},
+  {"id": "kalibrasyon", "ad": "Kamera kalibrasyonu", "m": "ayzit", "d": "bitti", "not": "Yol haritasında 6.3'tü, öne alındı.", "pr": 28},
+  {"id": "kisi", "ad": "Kişi maskesi: yüz, saç, ten, kıyafet", "m": "ayzit", "d": "bitti", "ilgili": ["maskebir"], "pr": 30},
+  {"id": "netlestir", "ad": "Netleştir ve büyüt penceresi", "m": "ayzit", "d": "bitti", "ilgili": ["kalite"], "pr": 31},
+  {"id": "parilti", "ad": "Yumuşak parıltı", "m": "ayzit", "d": "bitti", "pr": 32},
+  {"id": "vektorskop", "ad": "Vektörskop", "m": "ayzit", "d": "bitti", "pr": 33},
+  {"id": "lens", "ad": "Lense göre süzme", "m": "ayzit", "d": "bitti", "ilgili": ["kutuphane"], "pr": 34},
+  {"id": "mcpbilgi", "ad": "Yapay zekâya fotoğraf bilgisi", "m": "ortak", "d": "bitti", "ilgili": ["mcp"], "pr": 24},
+  {"id": "kur25", "ad": "2.5'i masaüstüne kurma", "m": "ortak", "d": "bekliyor", "not": "Önce masaüstünde denenecek, GitHub yayınına sonra karar verilecek."}
+]},
+{"id":"menu","no":"Şimdi","ad":"Ana menü ve ekosistem","tarih":"25 Aralık 2026","ozet":"Tayf açılınca hangi modülü istediğini soracak, modüller birbirine görsel gönderecek.","isler":[
+  {"id": "pulgen", "ad": "Yeni panel tasarımı", "m": "ulgen", "d": "bitti", "ilgili": ["panel"], "pr": 35},
+  {"id": "ptulpar", "ad": "Yeni panel tasarımı", "m": "tulpar", "d": "bitti", "ilgili": ["panel"], "pr": 35},
+  {"id": "pulukayin", "ad": "Yeni panel tasarımı", "m": "ulukayin", "d": "bitti", "ilgili": ["panel"], "pr": 35},
+  {"id": "anamenu", "ad": "Ana menü, sekmelerin kalkması", "m": "ortak", "d": "bitti", "ilgili": ["adlar"], "pr": 36},
+  {"id": "menuegitim", "ad": "Eğitim ve yapay zekâ uyarlaması", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["egitim", "mcp"], "pr": 36},
+  {"id": "gonder", "ad": "Gönder: modüller arası aktarma", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 38},
+  {"id": "anadal", "ad": "Menüde dört dal: görsel, çizim, yazı, ses ve video", "m": "ortak", "d": "simdi", "bekler": ["anamenu"], "pr": 39},
+  {"id": "projeac", "ad": "Proje dosyasıyla doğrudan açılış", "m": "ortak", "d": "simdi", "bekler": ["anamenu"]}
+]},
+{"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
+  {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
+  {"id": "lensprofil", "ad": "Hazır lens profilleri", "m": "ayzit", "d": "ertelendi", "ilgili": ["kalibrasyon"], "onay": "profil verisi ve lisansı"},
+  {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
+  {"id": "sesmodul", "ad": "Yeni modül: ses ve video", "m": "sesvideo", "d": "karar", "ilgili": ["anadal"], "not": "Ana menüde dalı var, içinde ne olacağı kararlaşmadı."},
+  {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
+]},
+{"id":"faz2","no":"Faz 2","ad":"Mockup ve toplu iş","tarih":"","ozet":"Tasarımı telefona, kupaya, tişörte oturtma ve çok fotoğrafı tek seferde işleme.","isler":[
+  {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "plan", "ilgili": ["katman"]},
+  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "plan", "bekler": ["2.1"], "onay": "mockup görselleri"},
+  {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "plan", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Ulukayın'dan da gönderilecek."},
+  {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "plan", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara."}
+]},
+{"id":"faz3","no":"Faz 3","ad":"Canva eksikleri","tarih":"","ozet":"Marka, şablon ve yazı stilleri.","isler":[
+  {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "ulukayin", "d": "plan"},
+  {"id": "3.2", "ad": "Boyuta uyarlama", "m": "ulukayin", "d": "plan", "not": "Gönderiyi hikâyeye ya da kapağa çevirme."},
+  {"id": "3.3", "ad": "Yeni şablonlar", "m": "ulukayin", "d": "plan", "ilgili": ["sablon"], "not": "YouTube, LinkedIn, X, davetiye, kitap ve albüm kapağı, sunum, takvim, duvar kâğıdı."},
+  {"id": "3.4", "ad": "Renk geçişli yazı, gölge ve dış çizgi", "m": "tulpar", "d": "plan", "ilgili": ["ayarkatman"]},
+  {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "ulukayin", "d": "plan", "bekler": ["3.1"]},
+  {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "plan"},
+  {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tulpar", "d": "plan", "ilgili": ["ikon"], "onay": "dış görsel kullanılırsa"},
+  {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "plan", "ilgili": ["gonder"]},
+  {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "ayzit", "d": "plan", "ilgili": ["3.1"]}
+]},
+{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"PDF ayrı bir modül olacak; ana menüde Ulukayın'ın altındaki kartta duracak.","isler":[
+  {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "plan", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Ana menüde Ulukayın'ın altında kendi kartı olacak. Adı henüz belli değil."},
+  {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "pdf", "d": "plan", "bekler": ["pdfmodul"], "onay": "paket ve lisansı"},
+  {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "pdf", "d": "plan", "bekler": ["4.1"]},
+  {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "ulukayin", "d": "plan", "bekler": ["2.1"]},
+  {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "plan"},
+  {"id": "4.5", "ad": "Sayfadan sayfaya akan metin", "m": "ulukayin", "d": "plan"},
+  {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "plan", "ilgili": ["qr"]},
+  {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "plan"},
+  {"id": "4.8", "ad": "CMYK ve baskı önizleme", "m": "ulukayin", "d": "plan", "onay": "renk profili"},
+  {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]}
+]},
+{"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Çizimin eksikleri, GIF ve kısa video.","isler":[
+  {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "plan", "ilgili": ["cizim"]},
+  {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "plan"},
+  {"id": "5.3", "ad": "Serbest yol üzerinde yazı", "m": "tulpar", "d": "plan"},
+  {"id": "5.4", "ad": "Vektör fırça", "m": "tulpar", "d": "plan"},
+  {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
+  {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
+  {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
+  {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
+]},
+{"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Bu fazın bir kısmı öne alındı; bayraklar, süzme ve kamera kalibrasyonu bitti.","isler":[
+  {"id": "6.1", "ad": "Başka fotoğrafın renklerini aktarma", "m": "ayzit", "d": "plan"},
+  {"id": "6.2", "ad": "Tilt-shift ve minyatür", "m": "ayzit", "d": "plan"},
+  {"id": "6.5", "ad": "Gökyüzü değiştirme", "m": "ayzit", "d": "plan", "ilgili": ["yzmaske"], "onay": "gökyüzü görselleri"},
+  {"id": "6.6", "ad": "Akıllı kırpma önerisi", "m": "ayzit", "d": "plan", "ilgili": ["egiklik"]},
+  {"id": "6.7", "ad": "Hareket izi, uzun pozlama, yıldız izi", "m": "ayzit", "d": "plan", "ilgili": ["hdr"]},
+  {"id": "6.9", "ad": "Telif bilgisi yazma, konumu silme", "m": "ayzit", "d": "plan"},
+  {"id": "6.10", "ad": "Kontakt baskı, moodboard, kayıp dosya", "m": "ayzit", "d": "plan", "ilgili": ["kutuphane"]},
+  {"id": "6.11", "ad": "360° görüntüleyici", "m": "ayzit", "d": "plan"},
+  {"id": "6.12", "ad": "RAW'ı daha çok gerçek dosyayla deneme", "m": "ayzit", "d": "plan", "ilgili": ["cekimisigi"], "not": "İlk örnek dosya geldi.", "onay": "örnek dosyalar"}
+]},
+{"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"Katmanlarla rahat çalışma ve Photoshop dosyaları.","isler":[
+  {"id": "7.1", "ad": "Katman grupları, kilit ve arama", "m": "ulgen", "d": "plan", "ilgili": ["pulgen"]},
+  {"id": "7.2", "ad": "Kabartma, iç parıltı, saten", "m": "ulgen", "d": "plan", "ilgili": ["ayarkatman"]},
+  {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "plan"},
+  {"id": "7.4", "ad": "Saç kenarı inceltme", "m": "ulgen", "d": "plan", "ilgili": ["arkaplan"]},
+  {"id": "7.5", "ad": "Kukla bükme, perspektifli klon", "m": "ulgen", "d": "plan", "bekler": ["2.1"]},
+  {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "plan"},
+  {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "plan", "not": "Denemek için tablet gerekir."},
+  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "plan", "bekler": ["7.1"], "onay": "paket"}
+]},
+{"id":"faz8","no":"Faz 8","ad":"Yeni yapay zekâ modelleri","tarih":"","ozet":"Her model ayrı onay ister, yavaş ya da kötü olan eklenmez.","isler":[
+  {"id": "8.1", "ad": "Ekran kartıyla hızlandırma", "m": "ortak", "d": "plan", "onay": "paket"},
+  {"id": "8.2", "ad": "Derinlik: bulanık arka plan, ışık", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "ilgili": ["kisi"], "onay": "model"},
+  {"id": "8.3", "ad": "Portre ve eski fotoğraf onarma", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
+  {"id": "8.4", "ad": "Siyah beyazı renklendirme", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
+  {"id": "8.5", "ad": "Kenarlardan genişletme, yansıma silme", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
+  {"id": "8.6", "ad": "İçerikle arama", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "ilgili": ["kutuphane"], "onay": "model"},
+  {"id": "8.7", "ad": "Taranmış yazıyı metne çevirme", "m": "ulukayin", "d": "plan", "bekler": ["4.3"], "onay": "model"},
+  {"id": "8.8", "ad": "Yapay zekâ nesneyi noktayla seçer", "m": "ortak", "d": "plan", "bekler": ["nesne"], "ilgili": ["mcp"], "not": "Bir tasarımın farklı hâllerini de üretecek."}
+]},
+{"id":"faz9","no":"Faz 9","ad":"Tayf 3.0: genel kullanım","tarih":"","ozet":"Bütün modülleri birleştiren rahatlıklar.","isler":[
+  {"id": "9.1", "ad": "Komut arama", "m": "ortak", "d": "plan"},
+  {"id": "9.2", "ad": "Kısayolları değiştirme", "m": "ortak", "d": "plan", "bekler": ["9.1"]},
+  {"id": "9.3", "ad": "Geçmiş ve proje sürümleri", "m": "ortak", "d": "plan", "bekler": ["9.2"], "ilgili": ["kopyalar"], "not": "Geçmiş paneli Ayzıt'ta var, öbür modüllere de gelecek."},
+  {"id": "9.4", "ad": "Eklenti izinleri ve paylaşım paketi", "m": "ortak", "d": "plan", "ilgili": ["eklenti"]},
+  {"id": "9.5", "ad": "Linux ve macOS sürümü", "m": "ortak", "d": "plan", "bekler": ["9.3"], "not": "Denemek için o sistemler gerekir."}
+]}
+]}
