@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Ana menü:** Tayf açılınca ne yapmak istediğini sorar, yalnız seçtiğin modül açılır. Açık işlerin kartlarında küçük resmiyle durur; kaydedilmemiş olan belli olur. Fotoğrafı ya da projeyi menüye sürükleyince doğru modülde açılır.
 - **Maskede ton eğrisi ve renklendirme** (Ayzıt): seçili maskenin ayarlarının altında iki düğme. Yalnız gökyüzünün eğrisini ya da yalnız yüzün rengini değiştirebilirsin.
 - **Dışa aktarırken keskinleştirme** (Ayzıt): ekran ya da baskı için. Fotoğraf küçüldükten sonra kenarları toparlar; seçmezsen dosya eskisi gibi çıkar.
 - **Toz lekelerini göster** (Ayzıt, Leke silme): fotoğraf siyaha döner, gökyüzünde zor görülen toz ve lekeler beyaz nokta olarak belirir; tıklayıp silersin.
@@ -19,6 +20,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Değişti
 
+- **Modüller tek pencerede:** üstteki dört modül sekmesi kalktı, yerine sol üstte Ana menü düğmesi (Ctrl+Home) geldi. Modül değiştirince işin açık kalır; Tayf'ı kapatırken kaydedilmemiş olanlar sorulur.
+- **Eğitim** her modülü ilk açtığında önerilir, kendiliğinden başlamaz.
+- **Yapay zekâ** (açık pencerede) yalnız ekrandaki modülü değiştirir; öbürlerinde açık olan işe bakabilir.
 - **Netleştir ve büyüt** (Ayzıt): Kalite menüsünün yerini aldı. Küçük bir pencere sonucun boyutunu gösterir; Başlat deyince çalışır.
 
 ### Düzeltildi

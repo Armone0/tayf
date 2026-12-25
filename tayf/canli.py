@@ -47,7 +47,6 @@ class Canli(QObject):
         self.acik.setSocketOptions(QLocalServer.UserAccessOption)
         self.acik.newConnection.connect(lambda: self.acik.nextPendingConnection().abort())
         self.acik.listen(self.kanal + yapay.ACIK)
-        QApplication.instance().focusChanged.connect(self._odak)
 
     def ac(self):
         """Dinlemeye başlar; olmazsa nedenini döndürür."""
@@ -64,10 +63,9 @@ class Canli(QObject):
         self.kapat()
         self.acik.close()
 
-    def _odak(self, _, yeni):
-        for b, p in self._pencereler():
-            if yeni and yeni.window() is p:
-                self.bolum = b
+    def one_geldi(self, pencere):
+        """Ekrana gelen modül not edilir; ana menüde en son kullanılan kalır."""
+        self.bolum = next((b for b, p in self._pencereler() if p is pencere), self.bolum)
 
     def _pencereler(self):
         return [("fotograf", self.p), *((b, p) for b in BOLUMLER if (p := getattr(self.p, b)))]
@@ -109,11 +107,17 @@ class Canli(QObject):
 
     # --- ortak ---
 
+    def _ekranda(self, bolum):
+        """Kullanıcının görmediği iş değiştirilmez."""
+        if not dict(self._pencereler())[bolum].isVisible():
+            ad = BOLUMLER.get(bolum, "Ayzıt")
+            raise Hata(f"{ad} şu an ekranda değil. Kullanıcıdan Tayf'ın ana menüsünden {ad} modülünü açmasını iste.")
+
     def _tuval(self, bolum):
         p = getattr(self.p, bolum)
         if not p or not p.s.w:
             raise Hata("Ülgen boş. Kullanıcıdan Ayzıt'ta Ctrl+L ile fotoğrafı göndermesini ya da Ülgen'de yeni tuval açmasını iste." if bolum == "studyo"
-                       else f"{BOLUMLER[bolum]} bölümünde açık belge yok. Kullanıcıdan Tayf'ta {BOLUMLER[bolum]} bölümünü açmasını iste.")
+                       else f"{BOLUMLER[bolum]} modülünde açık belge yok. Kullanıcıdan Tayf'ın ana menüsünden {BOLUMLER[bolum]} modülünü açmasını iste.")
         if bolum == "sayfa" and p.yer < 0:
             raise Hata("Kullanıcı ana sayfayı düzenliyor. Sıradan bir sayfaya geçmesini iste.")
         return p
@@ -192,6 +196,7 @@ class Canli(QObject):
 
     def _ayni_foto(self, surum):
         p = self._foto()
+        self._ekranda("fotograf")
         if surum != foto_surumu(p):
             raise Hata("Kullanıcı başka bir fotoğrafa geçmiş ya da kırpmayı değiştirmiş. Önce pencere_bak ile bak.")
         return p
@@ -219,6 +224,7 @@ class Canli(QObject):
     def degistir(self, surum, islemler):
         bolum = self._surumun_bolumu(surum)
         p = self._tuval(bolum)
+        self._ekranda(bolum)
         s = p.s
         if s.kalem or s.tut:
             raise Hata("Kullanıcı şu an çizim yapıyor. Birazdan yeniden dene.")
@@ -238,6 +244,7 @@ class Canli(QObject):
 
     def geri_al(self, bolum):
         p = self._foto() if bolum == "fotograf" else self._tuval(bolum)
+        self._ekranda(bolum)
         p._durdu() if bolum == "fotograf" else p._bekleyeni_yaz()
         if not any(p.gecmis[p.sira] is a for a in self.adimlar[bolum]):
             raise Hata("Son adım senin değil, kullanıcının; onu yalnız kullanıcı geri alır.")

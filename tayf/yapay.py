@@ -47,7 +47,7 @@ ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme, katman, çizim ve sa
 Önce klasor_listele ile dosyaları gör. Düzenlemeden önce foto_bak ile fotoğrafa bak; her araç sonucu resim olarak döndürür, bakıp gerekirse düzelt.
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
 pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
-Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan.
+Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan. Ekranda tek bölüm durur: öbürlerinde açık işe bakabilirsin ama yalnız ekrandakini değiştirebilirsin; kullanıcı bölümü ana menüden (Ctrl+Home) seçer.
 Her bölümün çalışma rehberi o bölüme ilk baktığında yanıta eklenir; işi ona göre yap. Rehber artık önünde değilse rehber aracıyla yeniden oku.
 Fotoğraf düzenlemeden önce rehber aracının konu alanıyla o tür fotoğrafın bilgisini de oku (portre, manzara, yemek, eski_foto gibi).
 Orijinal dosyalar değişmez; ad doluysa sonuç "ad (2)" olarak kaydedilir, gerçek yol yanıtta yazar."""

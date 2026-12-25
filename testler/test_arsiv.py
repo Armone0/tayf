@@ -397,7 +397,7 @@ def test_pencere(d, cek):
     # stüdyodaki bağlı fotoğrafın adı da değişmez
     w.konum_ac(dag)
     bekle(lambda: w.yol == dag)
-    w.bolum_dugmeleri[1].click()
+    w.studyoya_gonder()
     bekle(lambda: w.studyo and w.studyo.s.w)
     w.konum_ac(acik)
     bekle(lambda: w.yol == acik)

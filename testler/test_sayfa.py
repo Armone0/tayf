@@ -537,22 +537,23 @@ def test_bolum(cek):
     try:
         QMessageBox.exec_ = lambda k: next(b for b in k.buttons() if b.text() == yanit[0]).click()
         w = ac()
-        w.bolum_dugmeleri[3].click()
+        w.bolume_git(3)
         p = w.sayfa
-        assert p.s.w == 2480 and [b.isChecked() for b in p.bolum_dugmeleri] == [False, False, False, True]
+        assert p.s.w == 2480 and p.isVisible() and not w.isVisible()
         assert set(p.e_arac) == set(K.CIZIM_ARACLARI) and not p.maske_ekle_d.isVisible() and p.s.arac == "tasi"
-        assert p.close() and not p.s.w, "dokunulmamış belge sorulmaz"
-        w.bolum_dugmeleri[3].click()
+        p.belgeyi_kapat()
+        assert not p.s.w and w.menu.isVisible() and not p.isVisible(), "dokunulmamış belge sorulmaz, ana menüye dönülür"
+        w.bolume_git(3)
         assert w.sayfa is p and p.s.w == 2480 and len(p.sayfalar) == 1
         p.katman_ekle(kare())
         p.sayfa_ekle()
         p.katman_ekle(kare())
         p.numara_ekle()
         once = p.s.katmanlar[0]
-        p.bolum_dugmeleri[2].click()
-        w.cizim.bolum_dugmeleri[3].click()
-        p.bolum_dugmeleri[0].click()
-        w.bolum_dugmeleri[3].click()
+        w.bolume_git(2)
+        w.bolume_git(3)
+        w.bolume_git(0)
+        w.bolume_git(3)
         assert p.s.katmanlar[0] is once and p.yer == -1
         # kapanırken sorar: Vazgeç bütün uygulamayı açık tutar
         assert not w.close() and p.s.w

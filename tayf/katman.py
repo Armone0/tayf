@@ -1731,6 +1731,7 @@ class Studyo(AnaPencere):
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
     VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
+    uygulamayi_kapat = None  # pencere kapatılınca bütün Tayf'ı kapatan işlev; Fotoğraf penceresi verir
 
     def __init__(self):
         super().__init__()
@@ -1966,7 +1967,8 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
             self.e_gonder = E(m, "Şekil ve yazıları Ülgen'e gönder", self.gonder, "Ctrl+L")
         m.addSeparator()
-        E(m, "Pencereyi kapat", self.close, "Ctrl+W", foto=False)
+        E(m, "Kapat ve ana menüye dön", self.belgeyi_kapat, "Ctrl+W", foto=False)
+        E(m, "Çıkış", self.close, "Ctrl+Q", foto=False)
         m = cubuk.addMenu("Dü&zen")
         self.e_geri = E(m, "Geri al", lambda: self.git(-1), "Ctrl+Z")
         self.e_ileri = E(m, "İleri al", lambda: self.git(1), "Ctrl+Y")
@@ -2002,7 +2004,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         E(m, "Konum ve boyutu sıfırla", self.konum_sifirla)
         if not self.CIZIM:
             self._secim_menusu(cubuk.addMenu("&Seçim"))
-        m = cubuk.addMenu("&Araçlar")
+        m = self.arac_menu = cubuk.addMenu("&Araçlar")
         g = QActionGroup(self)
         self.arac_cubugu = QToolBar("Araçlar")
         self.arac_cubugu.setObjectName("ray")
@@ -2044,7 +2046,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         t.setIconSize(QSize(16, 16))
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
-        self.bolum_gecisi(t, self.BOLUM, self.bolume_git.emit)
+        self.menu_dugmesi(t, self.bolume_git.emit)
         for x in ((ac, "Aç", "ac"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
                   (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk",
                   (onizle, "Önizle", "goz"), (aktar, "Dışa aktar", "aktar")):
@@ -2166,10 +2168,21 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         self.adim()
         self._arac("tasi")
 
+    def kaydedilmemis(self):
+        self._bekleyeni_yaz()
+        return bool(self.s.w) and self.sira != self.kayitli
+
+    def ozet(self):
+        """Ana menüdeki kartta görünen iş; açık belge yoksa None."""
+        if not self.s.w:
+            return None
+        degisti = self.kaydedilmemis()
+        return {"resim": self._kapak_resmi(), "ad": self.ad, "uyari": degisti,
+                "durum": "Kaydedilmedi" if degisti else "Kaydedildi" if self.proje else "Değişiklik yok"}
+
     def birakilabilir(self):
         """Kaydedilmemiş değişiklik varsa sorar; devam edilebilirse True."""
-        self._bekleyeni_yaz()
-        if not self.s.w or self.sira == self.kayitli:
+        if not self.kaydedilmemis():
             return True
         k = QMessageBox(QMessageBox.Question, self.AD, "Katmanlardaki değişiklikler kaydedilmedi.", parent=self)
         kaydet = k.addButton("Projeyi kaydet", QMessageBox.AcceptRole)
@@ -2343,7 +2356,11 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
 
     def proje_ac(self):
         yol, _ = QFileDialog.getOpenFileName(self, "Proje aç", "", self.TUR)
-        if yol and self.birakilabilir():
+        if yol:
+            self.proje_yukle(yol)
+
+    def proje_yukle(self, yol):
+        if self.birakilabilir():
             self._dene("Açılamadı", lambda: self._projeyi_ac(yol, Path(yol).name, yol))
 
     def proje_kaydet(self, farkli=False):
@@ -3095,15 +3112,25 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         from egitim import studyo_egitimi
         studyo_egitimi(self)
 
-    def closeEvent(self, e):
+    def belge_birak(self):
+        """Belgeyi sormadan boşaltır. Geçmiş yüzlerce MB tutabilir."""
+        self.kurtarma_sil()
+        self.s.sec(None)
+        self.s.w = self.s.h = 0
+        self.s.katmanlar, self.gecmis, self.sira, self.kayitli = [], [], 0, 0
+        self.setWindowTitle(self.AD)
+        self._yenile()
+
+    def belgeyi_kapat(self):
         if self.birakilabilir():
-            self.kurtarma_sil()
-            # Geçmiş yüzlerce MB tutabilir; pencere kapanınca bırak.
-            self.s.sec(None)
-            self.s.w = self.s.h = 0
-            self.s.katmanlar, self.gecmis, self.sira, self.kayitli = [], [], 0, 0
-            self.setWindowTitle(self.AD)
-            self._yenile()
+            self.belge_birak()
+            self.bolume_git.emit(-1)
+
+    def closeEvent(self, e):
+        if self.uygulamayi_kapat:
+            e.setAccepted(self.uygulamayi_kapat())
+        elif self.birakilabilir():
+            self.belge_birak()
             e.accept()
         else:
             e.ignore()
