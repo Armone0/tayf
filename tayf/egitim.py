@@ -386,7 +386,6 @@ def piksel_egitimi(p):
 
     def ayna(v):
         p.kutular["ayna_x"].setChecked(v)
-        p._ayar(ayna_x=v)
 
     def dugme(k):
         return p.arac_cubugu.widgetForAction(p.e_arac[k])
@@ -397,7 +396,7 @@ def piksel_egitimi(p):
          lambda: [p.palet], basla("kalem"), lambda: p.s.renkler != ilk["renk"]),
         ("Çiz", "Tuvalde sürükle. Sağ tuş ikinci renkle çizer. <b>Shift</b> ile tıklarsan son noktadan düz çizgi çeker.",
          lambda: [p.s, dugme("kalem")], basla("kalem"), cizildi),
-        ("Aynalı çiz", "<b>Sağa sola ayna</b> açık: yarısını çiz, öbür yarısı kendisi çıkar. Karakterlerde çok işe yarar.",
+        ("Aynalı çiz", "Üstteki şeritte <b>ayna</b> açık: yarısını çiz, öbür yarısı kendisi çıkar. Kesikli çizgiyi yuvarlağından sürükleyip taşıyabilirsin.",
          lambda: [p.s, p.kutular["ayna_x"]], lambda: (basla("kalem")(), ayna(True)), cizildi),
         ("Doldur", "Kapalı bir alana tıkla, seçtiğin renkle dolsun.",
          lambda: [p.s, dugme("doldur")], lambda: (ayna(False), basla("doldur")()), cizildi),

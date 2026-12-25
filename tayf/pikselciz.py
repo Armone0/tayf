@@ -8,14 +8,14 @@ from PyQt5.QtCore import QBuffer, QEvent, QLineF, QMimeData, QPointF, QRectF, QS
 from PyQt5.QtGui import QBrush, QColor, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap
 from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget,
                              QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu,
-                             QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QVBoxLayout, QWidget)
+                             QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import dosya
 import piksel as P
 import tema
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, ayrac
+from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, ayrac
 
 ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle çizer. Shift ile tıkla: son noktadan düz çizgi."),
            ("silgi", "Silgi", "E", "Pikselleri saydam yapar."),
@@ -90,6 +90,7 @@ class Tuval(QWidget):
         self.n, self.kay = 1, (0, 0)  # fiziksel ekran pikseli: ekran %125 ölçekliyken de bütün pikseller eşit görünür
         self.is_ = self.imlec = self.son = self.yuzen = None
         self.zemin, self._secim, self._cevre = dama(), None, []
+        self.eksen = [None, None]  # ayna ekseninin yeri (piksel.aynala); None ortadadır
         self.a = self.im = None
 
     # --- görünüm ---
@@ -102,7 +103,7 @@ class Tuval(QWidget):
             self.a = P.birlestir(b)
             self.im = QImage(self.a.data, b.en, b.boy, b.en * 4, QImage.Format_RGBA8888)
         if yeni:
-            self.son = None
+            self.son, self.eksen = None, [None, None]
             self.sigdir()
         self._imlec_bicimi()
         self.update()
@@ -162,6 +163,39 @@ class Tuval(QWidget):
     def icinde(self, p):
         return 0 <= p[0] < self.b.en and 0 <= p[1] < self.b.boy
 
+    # --- ayna ekseni ---
+
+    def ayna(self, i):
+        """0 sağa sola, 1 yukarı aşağı aynanın ekseni; kapalıysa None."""
+        if not self.ayar[("ayna_x", "ayna_y")[i]]:
+            return None
+        return (self.b.en, self.b.boy)[i] - 1 if self.eksen[i] is None else self.eksen[i]
+
+    def tutamac(self, i):
+        """Ekseni taşıyan yuvarlağın pencerede durduğu yer; tuval pencereden taşsa da görünür. Ayna kapalıysa None."""
+        e, d = self.ayna(i), self.devicePixelRatioF()
+        if e is None:
+            return None
+        yer, kenar = (self.kay[i] + (e + 1) / 2 * self.n) / d, max(self.kay[1 - i] / d - 12, 12)
+        return QPointF(kenar, yer) if i else QPointF(yer, kenar)
+
+    def _tutulan(self, pos):
+        return next((i for i in (0, 1) if self.b and self.tutamac(i) and QLineF(self.tutamac(i), QPointF(pos)).length() <= 11), None)
+
+    def _eksen_tasi(self, i, pos):
+        d, boy = self.devicePixelRatioF(), (self.b.en, self.b.boy)[i]
+        e = min(max(round(2 * ((pos.y() if i else pos.x()) * d - self.kay[i]) / self.n - 1), 0), 2 * boy - 2)
+        self.eksen[i] = None if e == boy - 1 else e
+        self.update()
+
+    def mouseDoubleClickEvent(self, e):
+        i = self._tutulan(e.localPos())
+        if i is None:
+            self.mousePressEvent(e)  # hızlı tıklamalar da çizer
+        else:
+            self.eksen[i] = None
+            self.update()
+
     def arac_sec(self, k):
         self.vazgec()
         self.arac = k
@@ -197,17 +231,12 @@ class Tuval(QWidget):
         c.setPen(QPen(QColor(tema.KENAR), 1))
         c.drawRect(r.adjusted(-1, -1, 0, 0))
         c.translate(r.topLeft())
-        if self.izgara and n >= 8:
+        if self.izgara and n >= 4:
             W, H, _ = self._fiziksel()
             x0, x1 = max(0, -self.kay[0] // n), min(b.en, int((W - self.kay[0]) // n) + 1)
             y0, y1 = max(0, -self.kay[1] // n), min(b.boy, int((H - self.kay[1]) // n) + 1)
-            c.setPen(QPen(QColor(128, 128, 128, 70), 1))
+            c.setPen(QPen(QColor(128, 128, 128, 70 if n >= 8 else 40), 1))
             c.drawLines([QLineF(x * n, y0 * n, x * n, y1 * n) for x in range(x0, x1 + 1)] + [QLineF(x0 * n, y * n, x1 * n, y * n) for y in range(y0, y1 + 1)])
-        c.setPen(QPen(VURGU, max(1, round(d)), Qt.DashLine))
-        if self.ayar["ayna_x"]:
-            c.drawLine(QPointF(r.width() / 2, -12), QPointF(r.width() / 2, r.height() + 12))
-        if self.ayar["ayna_y"]:
-            c.drawLine(QPointF(-12, r.height() / 2), QPointF(r.width() + 12, r.height() / 2))
         s = self.is_["secim"] if self.is_ and "secim" in self.is_ else b.secim
         if s is not None:
             if s is not self._secim:
@@ -218,6 +247,27 @@ class Tuval(QWidget):
             k = P.firca_kalibi(self.ayar["boy"], self.ayar["yuvarlak"])
             o = self.ayar["boy"] // 2
             self._cizgiler(c, cevre(k > 0), self.imlec[0] - o, self.imlec[1] - o, False)
+        c.resetTransform()
+        c.setRenderHint(QPainter.Antialiasing)
+        for i in (0, 1):
+            t = self.tutamac(i)
+            if t:
+                self._eksen_ciz(c, t, i)
+
+    def _eksen_ciz(self, c, t, i):
+        renk = QColor(VURGU)
+        renk.setAlpha(170)
+        c.setPen(QPen(renk, 1.5, Qt.DashLine))
+        d = self.devicePixelRatioF()
+        son = (self.kay[1 - i] + (self.b.en if i else self.b.boy) * self.n) / d + 12
+        c.drawLine(t, QPointF(son, t.y()) if i else QPointF(t.x(), son))
+        c.setPen(QPen(QColor(tema.VURGU_YAZI), 1.5))
+        c.setBrush(VURGU)
+        c.drawEllipse(t, 9, 9)
+        for x in (-1, 1):  # iki yana ok
+            uc, a, b = QPointF(5.5 * x, 0), QPointF(2.5 * x, -3), QPointF(2.5 * x, 3)
+            c.drawPolyline(*(t + (QPointF(q.y(), q.x()) if i else q) for q in (a, uc, b)))
+        c.setBrush(Qt.NoBrush)
 
     def _cizgiler(self, c, L, x, y, kesik):
         """Açık ve koyu zeminde de görünen iki renkli çizgi."""
@@ -241,6 +291,10 @@ class Tuval(QWidget):
         p, sag, t = self.piksel(e.localPos()), e.button() == Qt.RightButton, e.modifiers()
         self.imlec = p
         a = "el" if e.button() == Qt.MiddleButton else self._gecerli(t)
+        i = self._tutulan(e.localPos())
+        if i is not None and a != "el":
+            self.is_ = {"tur": "eksen", "i": i}
+            return
         if a == "el":
             self.is_ = {"tur": "el", "pos": e.localPos(), "kay": self.kay}
         elif a == "damlalik":
@@ -282,6 +336,16 @@ class Tuval(QWidget):
             self.kay, self.sigdi = (round(s["kay"][0] + f.x() * d), round(s["kay"][1] + f.y() * d)), False
             self.update()
             return
+        if s and s["tur"] == "eksen":
+            self._eksen_tasi(s["i"], e.localPos())
+            return
+        i = None if s else self._tutulan(e.localPos())
+        if i is not None:
+            self.setCursor(Qt.SizeVerCursor if i else Qt.SizeHorCursor)
+            self.setToolTip("Ayna ekseni: sürükle, ortaya almak için çift tıkla")
+        elif self.toolTip():
+            self.setToolTip("")
+            self._imlec_bicimi()
         if not oynadi:
             return
         self.durum.emit()
@@ -350,7 +414,7 @@ class Tuval(QWidget):
 
     def _maske(self, yol):
         a = self.ayar
-        m = yol.maske(a["boy"], a["yuvarlak"], a["ayna_x"], a["ayna_y"], self.b.secim)
+        m = yol.maske(a["boy"], a["yuvarlak"], self.ayna(0), self.ayna(1), self.b.secim)
         return m & (self.b.katmanlar[self.i].im[..., 3] > 0) if a["yalniz_dolu"] else m
 
     def _vur(self, L):
@@ -383,9 +447,9 @@ class Tuval(QWidget):
     def _doldur(self, p, sag):
         a, k = self.ayar, self._kaynak()
         m = P.benzer(k, *p, a["tolerans"], a["bitisik"])
-        x, y = self.b.en - 1 - p[0], self.b.boy - 1 - p[1]
-        for q, acik in (((x, p[1]), a["ayna_x"]), ((p[0], y), a["ayna_y"]), ((x, y), a["ayna_x"] and a["ayna_y"])):
-            if acik:
+        x, y = self.ayna(0), self.ayna(1)
+        for q in ((None if x is None else x - p[0], p[1]), (p[0], None if y is None else y - p[1]), (None if x is None else x - p[0], None if y is None else y - p[1])):
+            if None not in q and self.icinde(q):
                 m = m | P.benzer(k, *q, a["tolerans"], a["bitisik"])
         im = self.b.katmanlar[self.i].im
         m = P.sinirla(m, self.b.secim)
@@ -495,7 +559,9 @@ class KucukGorunum(QWidget):
     def __init__(self, tuval):
         super().__init__()
         self.t, self.zemin = tuval, dama()
-        self.setFixedHeight(84)
+        self.setMinimumHeight(56)
+        self.setMaximumHeight(110)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setToolTip("Çizim küçükken böyle görünür")
         tuval.ciziliyor.connect(self.update)
 
@@ -517,11 +583,12 @@ class KucukGorunum(QWidget):
 class PaletIzgarasi(QWidget):
     """Renk kutuları: sol tık birinci, sağ tık ikinci renk."""
     secildi = pyqtSignal(int, bool)
-    SUTUN, KUTU = 10, 26
+    KUTU = 22
 
-    def __init__(self):
+    def __init__(self, sutun=10):
         super().__init__()
-        self.renkler, self.birinci, self.ikinci = (), None, None
+        self.SUTUN = sutun
+        self.renkler, self.birinci, self.ikinci, self.ek = (), None, None, ""
         self.setMouseTracking(True)
         self.setAccessibleName("Palet")
         self.setCursor(Qt.PointingHandCursor)
@@ -546,7 +613,7 @@ class PaletIzgarasi(QWidget):
     def event(self, e):
         if e.type() == QEvent.ToolTip:
             i = self.bul(QPointF(e.pos()))
-            self.setToolTip(f"{self.renkler[i]}\nSol tık: birinci renk · Sağ tık: ikinci renk" if i is not None else "")
+            self.setToolTip(f"{self.renkler[i]}{' · ' + self.ek if self.ek else ''}\nSol tık: birinci renk · Sağ tık: ikinci renk" if i is not None else "")
         return super().event(e)
 
     def paintEvent(self, _):
@@ -673,6 +740,7 @@ class PikselPenceresi(AnaPencere):
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
     uygulamayi_kapat = kaynak = None
 
+    SOL_PANEL = "Araç çubuğu", "Araç çubuğunu"
     _dene, closeEvent, belgeyi_kapat, kurtarma_sil = Studyo._dene, Studyo.closeEvent, Studyo.belgeyi_kapat, Studyo.kurtarma_sil
 
     def __init__(self):
@@ -692,11 +760,17 @@ class PikselPenceresi(AnaPencere):
         self.s.degisti.connect(self.adim)
         self.s.renk_alindi.connect(self.renk_yaz)
         self.s.mesaj.connect(lambda m: self.statusBar().showMessage(m, 6000))
-        self.durum = QLabel()
+        self.durum, self.ipucu = QLabel(), QLabel()
+        for q in (self.durum, self.ipucu):
+            q.setContentsMargins(8, 2, 8, 4)
+        self.ipucu.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # dar pencerede kesilir, pencereyi genişletmez
+        self.statusBar().setSizeGripEnabled(False)
+        self.statusBar().addWidget(self.ipucu, 1)
         self.statusBar().addPermanentWidget(self.durum)
         self.s.durum.connect(self._durum_yaz)
         self._sag_kur()
         self._menu_kur()
+        self._secenek_kur()
         for o in self.panel.findChildren((QComboBox, QAbstractSpinBox)):
             o.installEventFilter(self)
         self._arac("kalem")
@@ -714,6 +788,7 @@ class PikselPenceresi(AnaPencere):
         b = QPushButton(tema.simge(r), "")
         b.setToolTip(ad)
         b.setAccessibleName(ad)
+        b.setFixedWidth(38)
         b.clicked.connect(lambda _: f())
         s.addWidget(b)
         return b
@@ -722,27 +797,43 @@ class PikselPenceresi(AnaPencere):
         kap = self.panel = QWidget()
         d = QVBoxLayout(kap)
         d.setContentsMargins(12, 10, 12, 10)
-        d.setSpacing(6)
+        d.setSpacing(4)
         self.kucuk = KucukGorunum(self.s)
-        d.addWidget(self.kucuk)
+        d.addWidget(self.kucuk, 1)
         # renk
         s = QHBoxLayout()
         s.setSpacing(4)
         self.renk_d = [QPushButton(), QPushButton()]
-        for i, (b, ad) in enumerate(zip(self.renk_d, ("Birinci renk (sol tuş)", "İkinci renk (sağ tuş)"))):
-            b.setFixedHeight(30)
-            b.setToolTip(f"{ad}: değiştirmek için tıkla")
+        for i, (b, ad) in enumerate(zip(self.renk_d, ("Birinci renk: sol tuş", "İkinci renk: sağ tuş"))):
+            b.setFixedHeight(32)
+            b.setToolTip(f"{ad}\nDeğiştirmek için tıkla")
             b.setAccessibleName(ad)
             b.clicked.connect(lambda _, i=i: self._renk_sor(i))
             s.addWidget(b, 1)
-        self._dugme(s, "karsilastir", "Renkleri yer değiştir (X)", self.renk_takas)
+            if not i:
+                self._dugme(s, "takas", "Renkleri yer değiştir (X)", self.renk_takas)
         d.addLayout(s)
-        self.palet = PaletIzgarasi()
-        self.palet.secildi.connect(lambda i, sag: self.renk_yaz(self.b.palet[i], sag))
-        d.addWidget(self.palet)
+        self.hsv = []
+        for ad, cok in (("Ton", 359), ("Doygunluk", 100), ("Parlaklık", 100)):
+            k = Kaydirici(ad, 0, cok, 1, 0, ["#000000", "#ffffff"], arac=True)
+            k.ad.setFixedWidth(70)
+            k.sifirla.setFixedWidth(0)
+            k.cubuk.setToolTip("Birinci rengi ayarlar")
+            k.cubuk.sifirla.disconnect()  # rengin sıfırı yok
+            k.degisti.connect(self._hsv_degisti)
+            self.hsv.append(k)
+            d.addWidget(k)
+        self.ton = PaletIzgarasi(7)
+        self.ton.setAccessibleName("Gölge ve ışık tonları")
+        self.ton.ek = "Birinci rengin gölgesi ve ışığı"
+        self.ton.secildi.connect(lambda i, sag: self.renk_yaz(self.ton.renkler[i], sag))
+        d.addWidget(self.ton)
+        d.addSpacing(6)
+        # palet
         s = QHBoxLayout()
         s.setSpacing(4)
-        self.palet_sec = QPushButton("Palet")
+        self.palet_sec = QPushButton()
+        self.palet_sec.setStyleSheet("QPushButton { text-align: left; padding-right: 22px; }")
         self.palet_menu = QMenu(self.palet_sec)
         for ad in P.PALETLER:
             self.palet_menu.addAction(ad, lambda ad=ad: self.palet_yaz(P.PALETLER[ad]))
@@ -750,58 +841,40 @@ class PikselPenceresi(AnaPencere):
         for ad, f in (("Çizimdeki renklerden", self.palet_cizimden), ("Dosyadan aç (.gpl, .hex, .pal)...", self.palet_ac), ("Dosyaya kaydet...", self.palet_kaydet)):
             self.palet_menu.addAction(ad, f)
         self.palet_sec.setMenu(self.palet_menu)
+        self.palet_sec.setToolTip("Palet seç")
         s.addWidget(self.palet_sec, 1)
         self.palet_ekle_d = self._dugme(s, "yeni", "Birinci rengi palete ekle", self.palet_ekle)
         self.palet_sil_d = self._dugme(s, "sil", "Birinci rengi paletten çıkar", self.palet_sil)
         d.addLayout(s)
-        d.addSpacing(4)
-        ayrac(d, 2)
-        # araç
-        self.a_ad, self.a_ipucu = QLabel(objectName="altbaslik"), QLabel(objectName="ipucu", wordWrap=True)
-        d.addWidget(self.a_ad)
-        d.addWidget(self.a_ipucu)
-        self.boy = Kaydirici("Fırça boyu", 1, P.EN_BUYUK_FIRCA, 1, 1, arac=True)
-        self.boy.degisti.connect(lambda v: self._ayar(boy=int(v)))
-        self.tolerans = Kaydirici("Renk payı", 0, 255, 1, 0, arac=True)
-        self.tolerans.setToolTip("0: yalnız tam aynı renk")
-        self.tolerans.degisti.connect(lambda v: self._ayar(tolerans=int(v)))
-        d.addWidget(self.boy)
-        d.addWidget(self.tolerans)
-        self.kutular = {}
-        for k, ad, ipucu in (("yuvarlak", "Yuvarlak uç", "Kapalıyken uç karedir"),
-                             ("kusursuz", "Temiz çizgi", "1 piksellik çizgide köşelerde biriken fazla pikselleri siler"),
-                             ("dolu", "İçini doldur", ""), ("bitisik", "Yalnız bitişik alan", "Kapalıyken katmandaki bütün aynı renkler"),
-                             ("hepsi", "Bütün katmanlara bak", "Alanı görünen resme göre bulur; yine seçili katmanı boyar"),
-                             ("yalniz_dolu", "Yalnız dolu pikselleri boya", "Saydam yerlere taşmaz: gölge ve ışık eklerken işe yarar"),
-                             ("ayna_x", "Sağa sola ayna", "Çizdiğin, tuvalin öbür yarısında da çıkar"), ("ayna_y", "Yukarı aşağı ayna", "")):
-            c = self.kutular[k] = QCheckBox(ad)
-            c.setToolTip(ipucu)
-            c.setChecked(self.s.ayar[k])
-            c.clicked.connect(lambda v, k=k: self._ayar(**{k: v}))
-            d.addWidget(c)
-        d.addSpacing(4)
+        self.palet = PaletIzgarasi()
+        self.palet.secildi.connect(lambda i, sag: self.renk_yaz(self.b.palet[i], sag))
+        d.addWidget(self.palet)
+        d.addSpacing(6)
         ayrac(d, 2)
         # katmanlar
         d.addWidget(QLabel("Katmanlar", objectName="altbaslik"))
-        s = QHBoxLayout()
-        s.setSpacing(4)
-        for r, ad, f in (("yeni", "Yeni katman (Shift+N)", self.kat_ekle), ("kopyala", "Katmanı çoğalt (Ctrl+J)", self.kat_cogalt),
-                         ("yukari", "Bir üste al", lambda: self.kat_tasi(1)), ("asagi", "Bir alta al", lambda: self.kat_tasi(-1)),
-                         ("birlestir", "Alttakiyle birleştir (Ctrl+Shift+E)", self.kat_birlestir), ("sil", "Katmanı sil", self.kat_sil)):
-            self._dugme(s, r, ad, f)
-        d.addLayout(s)
         self.opaklik = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True)
+        self.opaklik.ad.setFixedWidth(70)
         self.opaklik.degisti.connect(lambda v: self.adim(self.b.kat(self.s.i, opaklik=v / 100), "opaklik"))
         d.addWidget(self.opaklik)
         self.liste = QListWidget(objectName="maskeler")
         self.liste.setIconSize(QSize(28, 28))
         self.liste.setAccessibleName("Katmanlar")
         self.liste.setToolTip("Göz: göster ya da gizle · Çift tık: adını değiştir")
-        self.liste.setMinimumHeight(110)
+        self.liste.setMinimumHeight(74)
         self.liste.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)  # sığmayınca panel değil liste kayar
         self.liste.currentRowChanged.connect(self._kat_sec)
         self.liste.itemChanged.connect(self._oge_degisti)
-        d.addWidget(self.liste, 1)
+        d.addWidget(self.liste, 2)
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        for r, ad, f in (("yeni", "Yeni katman (Shift+N)", self.kat_ekle), ("kopyala", "Katmanı çoğalt (Ctrl+J)", self.kat_cogalt),
+                         ("yukari", "Bir üste al", lambda: self.kat_tasi(1)), ("asagi", "Bir alta al", lambda: self.kat_tasi(-1)),
+                         ("birlestir", "Alttakiyle birleştir (Ctrl+Shift+E)", self.kat_birlestir)):
+            self._dugme(s, r, ad, f)
+        s.addStretch(1)
+        self._dugme(s, "sil", "Katmanı sil", self.kat_sil)
+        d.addLayout(s)
         alan = QScrollArea(widgetResizable=True)
         alan.setFrameShape(QScrollArea.NoFrame)
         alan.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -923,6 +996,90 @@ class PikselPenceresi(AnaPencere):
         self.ust_ana.setObjectName("ana")
         self._panel_dugmeleri(gorunum, t)
 
+    def _secenek_kur(self):
+        """Üst çubuğun altındaki şerit: seçili aracın ayarları. Araç değişince yalnız buradakiler değişir, sağ panel yerinde kalır."""
+        self.addToolBarBreak()
+        t = self.secenek = self.addToolBar("Araç seçenekleri")
+        t.setObjectName("secenek")
+        t.setMovable(False)
+        t.setContextMenuPolicy(Qt.PreventContextMenu)
+        t.setIconSize(QSize(18, 18))
+        self.a_simge, self.a_ad = QLabel(), QLabel(objectName="altbaslik")
+        self.a_ad.setContentsMargins(4, 0, 6, 0)
+        self.a_ad.setMinimumWidth(104)  # araç değişince sağındakiler yerinden oynamasın
+        t.addWidget(self.a_simge)
+        t.addWidget(self.a_ad)
+        self.sec_e = {}  # ayar -> şeritteki öğeleri
+
+        def koy(grup, w):
+            self.sec_e.setdefault(grup, []).append(t.addWidget(w))
+            return w
+
+        def dugme(grup, yazi, ipucu, f=None, simge=None):
+            b = QToolButton(text=yazi, checkable=f is None)
+            if simge:
+                b.setIcon(tema.simge(simge))
+            b.setToolTip(ipucu)
+            b.setAccessibleName(ipucu.split("\n")[0])
+            b.setFocusPolicy(Qt.TabFocus)  # tıklayınca kısayollar tuvalde kalsın
+            if f:
+                b.clicked.connect(lambda _: f())
+            return koy(grup, b)
+
+        def ara(grup):
+            self.sec_e.setdefault(grup, []).append(t.addSeparator())
+        ara("boy")
+        koy("boy", QLabel("Boyut ", objectName="ad"))
+        self.boylar = {n: dugme("boy", str(n), f"{n} piksel", lambda n=n: self._boy(n)) for n in (1, 2, 3, 4)}
+        for b in self.boylar.values():
+            b.setCheckable(True)
+        self.boy_cubuk = koy("boy", _Cubuk(1, None))
+        self.boy_cubuk.setRange(1, P.EN_BUYUK_FIRCA)
+        self.boy_cubuk.setFixedWidth(96)
+        self.boy_cubuk.setAccessibleName("Fırça boyu")
+        self.boy_cubuk.valueChanged.connect(self._boy)
+        self.boy_cubuk.sifirla.connect(lambda: self._boy(1))
+        dugme("boy", "−", "Küçült (,)", lambda: self._boy_degistir(-1))
+        self.boy = koy("boy", QSpinBox(minimum=1, maximum=P.EN_BUYUK_FIRCA, suffix=" px"))
+        self.boy.setButtonSymbols(QSpinBox.NoButtons)
+        self.boy.setAlignment(Qt.AlignCenter)
+        self.boy.setFixedWidth(52)
+        self.boy.setKeyboardTracking(False)
+        self.boy.setAccessibleName("Fırça boyu")
+        self.boy.valueChanged.connect(self._boy)
+        dugme("boy", "+", "Büyüt (.)", lambda: self._boy_degistir(1))
+        ara("boy")
+        koy("boy", QLabel("Uç ", objectName="ad"))
+        self.uclar = [dugme("boy", yazi, ipucu, lambda v=v: self._uc(v)) for yazi, ipucu, v in (("■", "Kare uç", False), ("●", "Yuvarlak uç", True))]
+        for b in self.uclar:
+            b.setCheckable(True)
+        ara("alan")
+        self.alan_ad = koy("alan", QLabel("Renk payı ", objectName="ad"))
+        self.tolerans = koy("alan", QSpinBox(maximum=255))
+        self.tolerans.setToolTip("0: yalnız tam aynı renk")
+        self.tolerans.setAccessibleName("Renk payı")
+        self.tolerans.setButtonSymbols(QSpinBox.NoButtons)
+        self.tolerans.setFixedWidth(46)
+        self.tolerans.valueChanged.connect(lambda v: self._ayar(tolerans=v))
+        ara("ortak")
+        self.kutular = {}
+        for k, ad, simge, ipucu in (("kusursuz", "Temiz çizgi", None, "Temiz çizgi\n1 piksellik çizgide köşelerde biriken fazla pikselleri siler"),
+                                    ("dolu", "İçini doldur", None, "İçini doldur"),
+                                    ("bitisik", "Bitişik", None, "Yalnız bitişik alan\nKapalıyken katmandaki bütün aynı renkler"),
+                                    ("hepsi", "Bütün katmanlar", None, "Bütün katmanlara bak\nAlanı görünen resme göre bulur; yine seçili katmanı boyar"),
+                                    ("yalniz_dolu", "Saydamı koru", None, "Saydam pikselleri koru\nYalnız dolu pikselleri boyar: gölge ve ışık eklerken dışarı taşmaz"),
+                                    ("ayna_x", "", "ayna_x", "Sağa sola ayna\nÇizdiğin öbür yanda da çıkar. Ekseni tuvaldeki yuvarlaktan sürükle"),
+                                    ("ayna_y", "", "ayna_y", "Yukarı aşağı ayna\nEkseni tuvaldeki yuvarlaktan sürükle")):
+            if k == "ayna_x":
+                ara("ayna")
+                koy("ayna", QLabel("Ayna ", objectName="ad"))
+            b = self.kutular[k] = dugme(k, ad, ipucu, None, simge)
+            b.setChecked(self.s.ayar[k])
+            b.toggled.connect(lambda v, k=k: self._ayar(**{k: v}))
+        t.setFixedHeight(38)  # içi boşalsa da alçalmasın
+        self._boy(1)
+        self._uc(False)
+
     # --- geçmiş ---
 
     @property
@@ -1011,34 +1168,58 @@ class PikselPenceresi(AnaPencere):
         return s
 
     def _durum_yaz(self):
-        b, p = self.b, self.s.imlec
-        yer = f"{p[0]}, {p[1]}   ·   " if b and p and self.s.icinde(p) else ""
-        self.durum.setText(f"{yer}{b.en} x {b.boy} piksel   ·   %{self.s.n * 100}" if b else "")
+        s, b, L = self.s, self.b, []
+        if not b:
+            self.durum.setText("")
+            self.ipucu.setText("")
+            return
+        if s.imlec and s.icinde(s.imlec):
+            L.append("X: %d, Y: %d" % s.imlec)
+        secim = s.is_["secim"] if s.is_ and "secim" in s.is_ else b.secim
+        k = P.kutusu(secim) if secim is not None else None
+        if k:
+            L.append(f"Seçim: {k[2] - k[0]} × {k[3] - k[1]}")
+        L.append(next(x[3] for x in ARACLAR if x and x[0] == s.arac))
+        self.ipucu.setText("   ·   ".join(L))
+        self.durum.setText(f"{b.en} × {b.boy} piksel   ·   %{s.n * 100}")
 
     # --- araç ve renk ---
 
     def _arac(self, k):
         self.s.arac_sec(k)
         self.e_arac[k].setChecked(True)
-        _, ad, _, ipucu = next(x for x in ARACLAR if x and x[0] == k)
-        self.a_ad.setText(ad)
-        self.a_ipucu.setText(ipucu)
-        alan = k in ("doldur", "degnek")
-        self.boy.setVisible(k in CIZEN)
-        self.tolerans.setVisible(alan)
-        for ad, v in (("yuvarlak", k in CIZEN), ("kusursuz", k in ("kalem", "silgi")), ("dolu", k in ("dikdortgen", "elips")), ("bitisik", alan), ("hepsi", alan),
-                      ("yalniz_dolu", k in CIZEN and k != "silgi" or k == "doldur"), ("ayna_x", k in CIZEN or k == "doldur"), ("ayna_y", k in CIZEN or k == "doldur")):
-            self.kutular[ad].setVisible(v)
+        self.a_ad.setText(next(x[1] for x in ARACLAR if x and x[0] == k))
+        self.a_simge.setPixmap(self.e_arac[k].icon().pixmap(18, 18))
+        cizer, alan = k in CIZEN, k in ("doldur", "degnek")
+        gorunur = {"boy": cizer, "alan": alan, "ortak": cizer or alan, "kusursuz": k in ("kalem", "silgi"), "dolu": k in ("dikdortgen", "elips"), "bitisik": alan,
+                   "hepsi": alan, "yalniz_dolu": cizer and k != "silgi" or k == "doldur"}
+        for ad, L in self.sec_e.items():
+            for e in L:
+                e.setVisible(gorunur.get(ad, cizer or k == "doldur"))  # gerisi ayna
+        self._durum_yaz()
         self.s.setFocus()
 
     def _ayar(self, **d):
         self.s.ayar.update(d)
         self.s.update()
 
-    def _boy_degistir(self, yon):
-        v = min(max(self.s.ayar["boy"] + yon, 1), P.EN_BUYUK_FIRCA)
-        self.boy.yaz(v)
+    def _boy(self, v):
+        for o in (self.boy, self.boy_cubuk):
+            o.blockSignals(True)
+            o.setValue(v)
+            o.blockSignals(False)
+        self.boy_cubuk.update()
+        for n, b in self.boylar.items():
+            b.setChecked(n == v)
         self._ayar(boy=v)
+
+    def _boy_degistir(self, yon):
+        self._boy(min(max(self.s.ayar["boy"] + yon, 1), P.EN_BUYUK_FIRCA))
+
+    def _uc(self, yuvarlak):
+        for b, v in zip(self.uclar, (False, True)):
+            b.setChecked(v == yuvarlak)
+        self._ayar(yuvarlak=yuvarlak)
 
     def _izgara(self, v):
         self.s.izgara = v
@@ -1052,15 +1233,36 @@ class PikselPenceresi(AnaPencere):
         self.s.renkler.reverse()
         self._renk_yenile()
 
+    def _hsv_degisti(self, _):
+        h, d, p = (k.deger() for k in self.hsv)
+        self.renk_yaz(QColor.fromHsvF(h / 360, d / 100, p / 100).name())
+
+    def _hsv_yaz(self, r):
+        """Kaydırıcıları renge getirir. Zaten o rengi gösteriyorlarsa dokunmaz: gri ve siyahta ton kaybolmasın."""
+        h, d, p = (k.deger() for k in self.hsv)
+        if QColor.fromHsvF(h / 360, d / 100, p / 100).name() != r:
+            q = QColor(r)
+            h, d, p = q.hsvHueF() * 360 if q.hsvHueF() >= 0 else h, q.hsvSaturationF() * 100, q.valueF() * 100
+            for k, v in zip(self.hsv, (h, d, p)):
+                k.yaz(min(round(v), k.kutu.maximum()))
+        h, d, p = h / 360 % 1, d / 100, p / 100
+        for k, L in zip(self.hsv, ([(i / 6 % 1, 1, 1) for i in range(7)], [(h, 0, p), (h, 1, p)], [(h, d, 0), (h, d, 1)])):
+            k.cubuk.renkler = [QColor.fromHsvF(*x).name() for x in L]
+            k.cubuk.update()
+
     def _renk_yenile(self):
-        for b, r in zip(self.renk_d, self.s.renkler):
-            b.setText(r)
-            yazi = "#000000" if QColor(r).lightness() > 130 else "#ffffff"
-            b.setStyleSheet(f"QPushButton {{ background: {r}; color: {yazi}; }}")
+        r = self.s.renkler
+        for b, x, ad in zip(self.renk_d, r, ("Sol", "Sağ")):
+            b.setText(f"{ad}  {x}")
+            yazi = "#000000" if QColor(x).lightness() > 130 else "#ffffff"
+            b.setStyleSheet(f"QPushButton {{ background: {x}; color: {yazi}; }}")
+        self._hsv_yaz(r[0])
+        self.ton.yaz(self.ton.renkler if r[0] in self.ton.renkler else P.tonlar(r[0]), *r)
         palet = self.b.palet if self.b else ()
-        self.palet.yaz(palet, *self.s.renkler)
-        self.palet_ekle_d.setEnabled(self.s.renkler[0] not in palet and len(palet) < 256)
-        self.palet_sil_d.setEnabled(self.s.renkler[0] in palet and len(palet) > 1)
+        self.palet.yaz(palet, *r)
+        self.palet_sec.setText("  " + next((ad for ad, L in P.PALETLER.items() if L == palet), f"Kendi paletin ({len(palet)} renk)"))
+        self.palet_ekle_d.setEnabled(r[0] not in palet and len(palet) < 256)
+        self.palet_sil_d.setEnabled(r[0] in palet and len(palet) > 1)
 
     def _renk_sor(self, i):
         r = QColorDialog.getColor(QColor(self.s.renkler[i]), self, "Renk seç")

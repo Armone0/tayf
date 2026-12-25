@@ -76,10 +76,14 @@ def test_cizgi_ve_firca():
     assert yol(4, 2, L=[(-1, 0)], boy=3) == ["#...", "#..."], "tuvalin dışındaki kalın fırça içeri taşar"
     assert yol(4, 2, L=[(500, 500), (-90, 0)]) == ["....", "...."]
     # ayna ve seçim
-    assert yol(5, 3, L=[(0, 0)], ayna_x=True, ayna_y=True) == ["#...#", ".....", "#...#"]
+    assert yol(5, 3, L=[(0, 0)], ayna_x=4, ayna_y=2) == ["#...#", ".....", "#...#"]
     s = np.zeros((3, 5), bool)
     s[:, :2] = True
-    assert yol(5, 3, L=[(0, 0)], ayna_x=True, secim=s) == ["#....", ".....", "....."]
+    assert yol(5, 3, L=[(0, 0)], ayna_x=4, secim=s) == ["#....", ".....", "....."]
+    # ortada olmayan eksen; eşi tuvale sığmayan piksel yalnız kalır
+    assert yol(5, 1, L=[(0, 0)], ayna_x=2) == ["#.#.."] and yol(5, 1, L=[(4, 0)], ayna_x=2) == ["....#"]
+    assert yol(5, 1, L=[(4, 0)], ayna_x=7) == ["...##"] and yol(1, 4, L=[(0, 3)], ayna_y=4) == [".", "#", ".", "#"]
+    assert yol(5, 1, L=[(0, 0)], ayna_x=0) == ["#...."]
 
 
 def test_sekiller():
@@ -182,6 +186,10 @@ def test_dosyalar(d):
     assert P.palet_oku(d / "p.pal") == (KIRMIZI, YESIL)
     (d / "bos.gpl").write_text("GIMP Palette\n#\n")
     assert hata_mi(lambda: P.palet_oku(d / "bos.gpl"))
+    for r in ("#e8a33d", "#000000", "#ffffff", "#808080", "#3a9fa8"):
+        t = P.tonlar(r)
+        isik = [max(P.renk(x)[:3]) for x in t]
+        assert len(t) == 7 and t[3] == r and isik == sorted(isik), (r, t)
     assert P.resimden_palet(np.concatenate([dolu(2, 2, "#ffffff"), dolu(1, 2, "#000000"), np.zeros((2, 1, 4), np.uint8)], 1)) == ("#000000", "#ffffff")
 
 
@@ -271,6 +279,72 @@ def test_cizme():
     n = p.sira
     surukle(s, (5, 5))
     assert p.sira == n and p.statusBar().currentMessage()
+    p.kayitli = p.b
+    p.close()
+
+
+def test_ayna_ve_secenekler():
+    p = pencere()
+    s = p.s
+    p.kutular["ayna_x"].click()
+    assert s.ayna(0) == 15 and s.ayna(1) is None and s.tutamac(1) is None
+    surukle(s, (1, 1))
+    assert dolular(p, KIRMIZI) == {(1, 1), (14, 1)}
+
+    def tut(tur, q, dugme=Qt.LeftButton):
+        s.event(QMouseEvent(tur, q, s.mapToGlobal(q.toPoint()), Qt.NoButton if tur == QEvent.MouseMove else dugme, dugme, Qt.NoModifier))
+    n = p.sira
+    tut(QEvent.MouseButtonPress, s.tutamac(0))
+    tut(QEvent.MouseMove, QPointF(s.yeri(5, 0).x(), 3))
+    tut(QEvent.MouseButtonRelease, QPointF(s.yeri(5, 0).x(), 3))
+    assert s.ayna(0) == 10 and p.sira == n and s.is_ is None, "eksen 5. pikselin ortasında, çizim değişmez"
+    surukle(s, (3, 3))
+    assert {(3, 3), (7, 3)} <= dolular(p, KIRMIZI) and (12, 3) not in dolular(p, KIRMIZI)
+    p._arac("doldur")
+    s.renkler[0] = YESIL
+    surukle(s, (3, 3))
+    assert dolular(p, YESIL) == {(3, 3), (7, 3)}, "doldurma da eksene uyar"
+    for _ in range(4):  # tuval pencereden taşınca da tutulur
+        s.yakinlas(1)
+    assert s.rect().contains(s.tutamac(0).toPoint())
+    tut(QEvent.MouseButtonDblClick, s.tutamac(0))
+    assert s.ayna(0) == 15
+    s.sigdir()
+    # şerit: araç değişince yalnız kendi ayarları görünür, sağ panel oynamaz
+    yer = p.liste.geometry()
+    for k, var, yok in (("kalem", p.boy, p.tolerans), ("doldur", p.tolerans, p.boy), ("elips", p.kutular["dolu"], p.kutular["kusursuz"]), ("el", p.a_ad, p.boy)):
+        p._arac(k)
+        QTest.qWait(20)
+        assert var.isVisible() and not yok.isVisible() and p.liste.geometry() == yer, k
+        assert next(x[3] for x in C.ARACLAR if x and x[0] == k) in p.ipucu.text()
+    p.resize(1000, 700)
+    for k in ("kalem", "elips", "doldur"):
+        p._arac(k)
+        QTest.qWait(20)
+        assert p.kutular["ayna_y"].isVisible(), "dar pencerede de şeridin tamamı sığar"
+    p._arac("kalem")
+    p.boylar[3].click()
+    assert s.ayar["boy"] == p.boy.value() == p.boy_cubuk.value() == 3 and p.boylar[3].isChecked() and not p.boylar[1].isChecked()
+    p._boy_degistir(4)
+    assert s.ayar["boy"] == 7 and not any(b.isChecked() for b in p.boylar.values())
+    p.uclar[1].click()
+    assert s.ayar["yuvarlak"] and not p.uclar[0].isChecked()
+    # renk: kaydırıcı rengi, renk kaydırıcıyı değiştirir; gride ton kaybolmaz
+    p.renk_yaz("#ff0000")
+    assert [k.deger() for k in p.hsv] == [0, 100, 100]
+    p.hsv[0]._yeni(120)
+    assert s.renkler[0] == "#00ff00" and p.ton.renkler[3] == "#00ff00"
+    p.hsv[1]._yeni(0)
+    p.hsv[1]._yeni(100)
+    assert s.renkler[0] == "#00ff00"
+    t = p.ton.renkler
+    p.renk_yaz(t[1])
+    assert p.ton.renkler == t, "tondan seçince şerit yerinde kalır"
+    p.palet_yaz(P.PALETLER["Orman"])
+    assert p.palet_sec.text().strip() == "Orman"
+    p._arac("secim")
+    surukle(s, (2, 2), (5, 3))
+    assert "X: 5, Y: 3" in p.ipucu.text() and "Seçim: 4 × 2" in p.ipucu.text()
     p.kayitli = p.b
     p.close()
 
@@ -511,7 +585,6 @@ def ekranlar(d):
     p._arac("secim")
     surukle(p.s, (4, 5), (9, 9))
     p._arac("elips")
-    p._ayar(ayna_x=True)
     p.kutular["ayna_x"].setChecked(True)
     QTest.qWait(200)
     p.grab().save(str(d / "piksel-secim.png"))
