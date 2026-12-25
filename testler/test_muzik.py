@@ -268,8 +268,7 @@ def calma(w):
     w.dur()
     QTest.keyClick(w, Qt.Key_Space)
     assert w.caliyor
-    QTest.qWait(600)
-    assert w.tik > 0 and w.raf.vuran
+    bekle(lambda: w.tik > 0 and w.raf.vuran, 10)  # ışıklar sönüp yanar, belli bir ana bakılmaz
     kare = w.raf.resim
     QTest.qWait(300)
     assert kare is not None and kare is w.raf.resim, "çalarken yalnız çizgi ve ışıklar yeniden çizilir"
