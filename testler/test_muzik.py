@@ -122,6 +122,83 @@ def piyano(w):
     cek(w, "piyano")
 
 
+def araclar(w):
+    """Fırça, bıçak, susturma, gamda kal, alt şerit, Araçlar penceresi, tempo vurma."""
+    w.piyano_ac(6)
+    p = w.piyano
+    p.sil(list(p.notalar()))
+    w.degisti()
+    w.izgaralar[p].setCurrentText("Vuruş")
+
+    def yer(t, perde):
+        return QPoint(int(p.x(t)) + 2, int(p.y(127 - perde)) + p.satir // 2)
+    p.dikey.setValue((127 - 72) * p.satir)
+    w.arac_d["firca"].click()
+    suruk(p, yer(0, 69), yer(3 * PPQ, 69))
+    n = p.notalar()
+    assert [x[:3] for x in n] == [[i * PPQ, PPQ, 69] for i in range(4)], n
+    w.izgaralar[p].setCurrentText("1/2 vuruş")
+    w.arac_d["bicak"].click()
+    QTest.mouseClick(p, Qt.LeftButton, pos=yer(PPQ // 2, 69))
+    assert sorted(x[:2] for x in n)[:3] == [[0, 48], [48, 48], [PPQ, PPQ]]
+    w.arac_d["sustur"].click()
+    suruk(p, yer(0, 69), yer(2 * PPQ, 69))
+    assert sum(beste.nota_al(x, 6) for x in n) >= 3
+    QTest.mouseClick(p, Qt.LeftButton, pos=yer(0, 69))
+    assert not beste.nota_al(n[0], 6)
+    p.serit_sec("İnce")
+    QTest.mouseClick(p, Qt.LeftButton, pos=QPoint(int(p.x(0)) + 3, p.height() - 14))
+    assert n[0][5] < -80
+    cek(w, "araclar")
+    QTest.mouseClick(p, Qt.RightButton, pos=QPoint(int(p.x(0)) + 3, p.height() - 14))
+    assert n[0][5] == 0
+    p.serit_sec("Güç")
+    w.arac_d["ciz"].click()
+    w.kok.setCurrentIndex(0)
+    w.gam.setCurrentText("Majör")
+    w._gam_yaz()
+    w.gama_yapis.setChecked(True)
+    QTest.mouseClick(p, Qt.LeftButton, pos=yer(3 * PPQ, 66))
+    assert n[-1][2] == 65, "Fa# yerine Fa"
+    w.gama_yapis.setChecked(False)
+    # pencere: vazgeçince eski hâl, uygulayınca tek adımda geri alınır
+    p.sil(list(n))
+    p.ekle([0, OLCU, 60, 100, 0])
+    w.degisti()
+    ilk, sira, eski = json.dumps(p.notalar()), w.sira, muzik.AracPenceresi.exec_
+
+    def vazgec(x):
+        x.panel.o["tur"].activated[str].emit("Minör")
+        assert [y[2] for y in p.notalar()] == [60, 63, 67], "önizleme"
+        x.reject()
+
+    def uygula(x):
+        x.cesit()
+        cek(x, "arac_penceresi")
+        x.accept()
+    try:
+        muzik.AracPenceresi.exec_ = vazgec
+        w.arac_ac("Akor kur")
+        assert json.dumps(p.notalar()) == ilk and w.sira == sira
+        muzik.AracPenceresi.exec_ = uygula
+        w.arac_ac("Ezgi üret")
+    finally:
+        muzik.AracPenceresi.exec_ = eski
+    assert len(p.notalar()) > 10 and w.desen()["uzun"] == 4 * OLCU == w.uzun.value() * OLCU and w.sira == sira + 1
+    w.gecmise_git(-1)
+    assert json.dumps(p.notalar()) == ilk and w.desen()["uzun"] == OLCU
+    tempo, asil = w.tempo.value(), muzik.time.monotonic
+    try:
+        for i in range(5):
+            muzik.time.monotonic = lambda i=i: 100 + i * 0.4
+            w.tempo_vur()
+    finally:
+        muzik.time.monotonic = asil
+    assert w.tempo.value() == 150
+    w.tempo.setValue(tempo)
+    w.izgaralar[p].setCurrentText("Yakınlığa göre")
+
+
 def duzen(w):
     d = w.duzen
     yer = lambda t, iz: QPoint(int(d.x(t)) + 3, int(d.y(iz)) + d.satir // 2)  # noqa: E731
@@ -304,7 +381,7 @@ def main(d):
     w.yeni()
     QTest.qWait(100)
     assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
-    for f in (raf, piyano, duzen, mikser, calma):
+    for f in (raf, piyano, araclar, duzen, mikser, calma):
         f(w)
         print("tamam", f.__name__)
     dosyalar(w, d)

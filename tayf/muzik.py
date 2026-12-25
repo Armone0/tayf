@@ -2,17 +2,20 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Müzik modülü: desenler, piyano rulosu, şarkı düzeni ve mikser. Ses motor.py'de, proje beste.py'de."""
 import json
+import random
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
 from PyQt5.QtCore import QEvent, QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QLinearGradient, QPainter
-from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
+from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
                              QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import beste
+import besteci
 import calgi
 import motor
 import ses
@@ -61,6 +64,76 @@ class AyarPaneli(QWidget):
     def yaz(self, ayar):
         for ad, o in self.o.items():
             o.setCurrentText(ayar[ad]) if isinstance(o, QComboBox) else o.yaz(ayar[ad])
+
+
+class AracPenceresi(QDialog):
+    """Piyano aracının ayarları. Sonuç hemen piyanoda görünür ve çalınır; vazgeçince notalar eski hâline döner."""
+
+    def __init__(self, P, ad):
+        super().__init__(P)
+        self.P, self.ad, self.desen = P, ad, P.desen()
+        self.setWindowTitle(ad)
+        p = P.piyano
+        self.secili = bool(p.secim)
+        self.hedef = [list(n) for n in p.secim or p.notalar()]
+        self.kalan = [list(n) for n in p.notalar() if not p.secili(n)] if self.secili else []
+        self.eski, self.uzun = [list(n) for n in p.notalar()], self.desen["uzun"]
+        _, tanim, self.bostan = besteci.ARACLAR[ad]
+        self.ayar = {**besteci.ilk_ayar(ad), **P.arac_ayar.get(ad, {})}
+        d = QVBoxLayout(self)
+        d.addWidget(QLabel(f"Seçili {len(self.hedef)} notaya uygulanır." if self.secili else "Kanalda olan notalar kalır, yenileri eklenir." if self.bostan else "Kanalın bu desendeki bütün notalarına uygulanır.", objectName="ipucu"))
+        self.panel = AyarPaneli("arac", tanim)
+        self.panel.yaz(self.ayar)
+        self.panel.degisti.connect(self._yaz)
+        d.addWidget(self.panel)
+        s = QHBoxLayout()
+        if "tohum" in self.ayar:
+            zar = QPushButton("Başka çeşit")
+            zar.clicked.connect(self.cesit)
+            s.addWidget(zar)
+        s.addStretch(1)
+        for etiket, islev, ne in (("Vazgeç", self.reject, ""), ("Uygula", self.accept, "ana")):
+            b = QPushButton(etiket, objectName=ne)
+            b.setDefault(ne == "ana")
+            b.clicked.connect(islev)
+            s.addWidget(b)
+        d.addLayout(s)
+        self.setMinimumWidth(360)
+        self.goster()
+
+    def cesit(self):
+        self._yaz("tohum", random.choice([i for i in range(1, 100) if i != self.ayar["tohum"]]))
+        self.panel.yaz(self.ayar)
+
+    def _yaz(self, ad, x):
+        self.ayar[ad] = x
+        self.goster()
+
+    def goster(self):
+        p = self.P.piyano
+        yeni = besteci.uygula(self.ad, self.hedef, self.ayar, {"uzun": self.uzun, "bas": 0, **self.P.gam_ortami()})
+        if self.bostan:  # yazılan ezgi desene sığsın
+            son = max((n[0] + n[1] for n in yeni), default=0)
+            self.desen["uzun"] = max(self.uzun, min(-(-son // OLCU), 64) * OLCU)
+        self._koy(self.kalan + yeni)
+        p.secim = yeni if self.secili else []
+        p.olc()
+
+    def _koy(self, l):
+        self.desen["nota"][str(self.P.kanal_no)] = l
+        self.P.degisti(sonra=True)
+
+    def done(self, sonuc):
+        if sonuc:
+            self.P.arac_ayar[self.ad] = self.ayar
+        else:
+            self.desen["uzun"], self.P.piyano.secim = self.uzun, []
+            self._koy(self.eski)
+        self.P.adim()
+        self.P._desenleri_goster()
+        self.P.raf.olc()
+        self.P.piyano.olc()
+        super().done(sonuc)
 
 
 class Olcer(QWidget):
@@ -149,7 +222,7 @@ class Muzik(AnaPencere):
         self.kanal_no, self.desen_no, self.iz_no, self.efekt_no = self.v["kanallar"][0]["id"], 1, 0, None
         self.sarki, self.konumlar, self.tik, self.caliyor = False, {False: 0.0, True: 0.0}, 0.0, False
         self.oktav, self.basili, self.kayitta, self.pano = 0, {}, False, None
-        self.aktar_dur = False
+        self.aktar_dur, self.arac_ayar, self.vurulan = False, {}, []
         self.motor = seshizmet.SesMotoru(self)
         self.motor.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
         self.motor.hata.connect(self._ses_hatasi)
@@ -252,9 +325,23 @@ class Muzik(AnaPencere):
         for o in (self.kok, self.gam):
             o.setToolTip("Seçilen gamın sesleri açık renkte görünür")
             o.activated.connect(lambda _: self._gam_yaz())
+        self.gama_yapis = QCheckBox("Gamda kal")
+        self.gama_yapis.setToolTip("Yeni ve taşınan notalar en yakın gam sesine oturur")
+        self.gama_yapis.toggled.connect(lambda x: setattr(self.piyano, "gama_yapis", x))
+        araclar = QPushButton("Araçlar")
+        araclar.setMenu(self._arac_menusu(QMenu(araclar)))
+        araclar.setToolTip("Seçili notalara, seçim yoksa kanalın bütün notalarına uygulanır")
+        self.arac_d, self.arac_g = {}, QButtonGroup(self)
+        for no, (ad, etiket, ipucu) in enumerate((("ciz", "Çiz", "Tıkla koy, sürükle taşı"), ("firca", "Fırça", "Sürükledikçe ızgara boyunda nota yazar"),
+                                                  ("bicak", "Bıçak", "Notayı tıkladığın yerden böler; aşağı yukarı sürükleyince akoru böler"), ("sustur", "Sustur", "Notayı silmeden susturur, yeniden tıkla: aç")), 1):
+            b = self.arac_d[ad] = QPushButton(etiket, checkable=True, checked=no == 1)
+            b.setToolTip(f"{ipucu} (Alt+{no})")
+            b.setShortcut(f"Alt+{no}")
+            b.clicked.connect(lambda _, ad=ad: self.arac_sec(ad))
+            self.arac_g.addButton(b)
         self.sekme = QTabWidget()
         self.sekme.addTab(alan(serit(kanal_ekle, doldur, None, QLabel("Alt basılıyken sürükle: adımın gücü. Sağ tık: sil ya da menü.", objectName="ipucu")), self.raf_kay), "Kanallar")
-        self.sekme.addTab(alan(serit(self.p_kanal, None, "Gam", self.kok, self.gam, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
+        self.sekme.addTab(alan(serit(self.p_kanal, *self.arac_d.values(), araclar, None, "Gam", self.kok, self.gam, self.gama_yapis, "Yapışma", izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
         mk = QScrollArea(widgetResizable=True)
         mk.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         mk.setFrameShape(QScrollArea.NoFrame)
@@ -418,6 +505,7 @@ class Muzik(AnaPencere):
         m.addSeparator()
         E(m, "Notaları ızgaraya oturt", self.oturt, "Ctrl+Q")
         E(m, "Notaları uç uca uzat", self.uzat, "Ctrl+L")
+        self._arac_menusu(m.addMenu("Piyano araçları"))
 
         m = cubuk.addMenu("D&esen")
         E(m, "Yeni desen", self.desen_ekle, "F4")
@@ -437,6 +525,7 @@ class Muzik(AnaPencere):
         basa = E(m, "Durdur ve başa dön", self.dur, "Home")
         self.e_kayit = E(m, "Çalarken notaları kaydet", self._kayit_ac, "Ctrl+R", secmeli=True)
         self.e_metronom = E(m, "Metronom", self._metronom_ac, "Ctrl+M", secmeli=True)
+        E(m, "Tempoyu vurarak gir", self.tempo_vur, "F8")
         m.addSeparator()
         g = QActionGroup(self)
         self.e_kip = {False: E(m, "Yalnız açık desen", lambda _: self.kip(False), secmeli=True, grup=g), True: E(m, "Bütün şarkı", lambda _: self.kip(True), secmeli=True, grup=g)}
@@ -506,6 +595,7 @@ class Muzik(AnaPencere):
         arti.setAccessibleName("Yeni desen")
         arti.clicked.connect(lambda: self.desen_ekle())
         self.olcer = Olcer()
+        self.tempo.setToolTip("Tempo. F8'e ritimle bas: tempo vuruşlarından bulunur.")
         for o in (self.kip_d, self.konum_yazi, QLabel(" Tempo ", objectName="ad"), self.tempo, QLabel("  Salınım ", objectName="ad"), self.salinim, None, self.desen_sec_k, arti, self.uzun):
             t.addSeparator() if o is None else t.addWidget(o)
         b = QWidget(objectName="bosluk")
@@ -527,6 +617,14 @@ class Muzik(AnaPencere):
         if dosyali:
             m.addSeparator()
             m.addAction(tema.simge("ac"), "Ses dosyası...", lambda: islev(None))
+        return m
+
+    def _arac_menusu(self, m):
+        for ad in besteci.ARACLAR:
+            m.addAction(ad + "...", lambda ad=ad: self.arac_ac(ad))
+        m.addSeparator()
+        m.addAction("Bitişikleri birleştir", lambda: self.arac_uygula(besteci.birlestir))
+        m.addAction("Gamın dışındakileri gama çek", lambda: self.arac_uygula(besteci.gama))
         return m
 
     @staticmethod
@@ -1141,6 +1239,50 @@ class Muzik(AnaPencere):
             n[0] = int(round(n[0] / g) * g)
         self.degisti()
 
+    def gam_ortami(self):
+        return {"kok": self.v["gam"][0], "gam": GAMLAR.get(self.v["gam"][1])}
+
+    def arac_sec(self, ad):
+        self.piyano.arac = ad
+        self.arac_d[ad].setChecked(True)
+        self.piyano.setFocus()
+
+    def arac_ac(self, ad):
+        """Aracın penceresini açar; notasız çalışamayan araç boş kanalda uyarır."""
+        if not self.kanal_no:
+            return
+        self._birak_hepsi()
+        self.sekme.setCurrentIndex(1)
+        if not besteci.ARACLAR[ad][2] and not self.piyano.notalar():
+            self.haber("Bu kanalda nota yok. Önce nota yaz ya da Araçlar'dan Ezgi üret'i dene.")
+            return
+        self.adim()
+        p = AracPenceresi(self, ad)
+        p.setAttribute(Qt.WA_DeleteOnClose)
+        yer = self.panel.mapToGlobal(self.panel.rect().topLeft())  # sağ panelin üstüne: notalar görünür kalsın
+        p.move(yer.x() - max(0, p.sizeHint().width() - self.panel.width()), yer.y())
+        p.exec_()
+        self.piyano.setFocus()
+
+    def arac_uygula(self, islev):
+        p = self.piyano
+        l = p.secim or p.notalar()
+        if l:
+            yeni = islev(l, None, self.gam_ortami())
+            kalan = [n for n in p.notalar() if not p.secili(n)] if p.secim else []
+            p.secim = yeni if p.secim else []
+            self.desen()["nota"][str(self.kanal_no)] = kalan + yeni
+            self.degisti()
+
+    def tempo_vur(self):
+        """Ritimle basılan tuşun aralığından tempo; iki saniye durunca baştan başlar."""
+        t = time.monotonic()
+        self.vurulan = [*(self.vurulan[-7:] if self.vurulan and t - self.vurulan[-1] < 2 else []), t]
+        if len(self.vurulan) > 2:
+            self.tempo.setValue(round(60 * (len(self.vurulan) - 1) / (t - self.vurulan[0]), 1))
+        else:
+            self.statusBar().showMessage("Ritimle basmayı sürdür: üçüncü vuruştan sonra tempo değişir.", 2000)
+
     def uzat(self):
         """Her notayı kendinden sonra başlayan notaya kadar uzatır."""
         l = sorted(self.piyano.secim or self.piyano.notalar(), key=lambda n: n[0])
@@ -1596,6 +1738,7 @@ class Muzik(AnaPencere):
             "Yeşil ışık: sustur, sağ tık: yalnız onu çal   Düğmeler: yukarı aşağı sürükle, çift tıkla sıfırla\n\n"
             "Piyano ve şarkı düzeni: tıkla, koy   Sürükle: taşı   Sağ kenar: uzat   Sağ tık: sil\n"
             "Ctrl ile sürükle: seç   Shift ile sürükle: kopyala   Alt: ızgaraya yapışma   Oklar: seçileni kaydır\n"
+            "Piyanoda Alt+1 çiz, Alt+2 fırça, Alt+3 bıçak, Alt+4 sustur   F8: tempoyu vurarak gir\n"
             "Ctrl+Tekerlek: yakınlaş   Shift+Tekerlek: yana kay   Orta tuş: tutup kaydır\n"
             "Cetvelde Ctrl ile sürükle: döngü   Çift tıkla: parçanın desenini aç\n\n"
             "F6 kanallar, F7 piyano, F9 mikser   F4 yeni desen   Page Up / Page Down: desen değiştir"))

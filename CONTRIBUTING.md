@@ -57,6 +57,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `belge_pdf.py`, `pdf.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor |
 | `pikselciz.py`, `pikselkare.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; araçların ve karelerin hesabı, paletler ve dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
+| `besteci.py` | Piyano araçları: akor, arpej, ezgi... Nota listesi alır, yenisini döndürür |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |
 | `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |

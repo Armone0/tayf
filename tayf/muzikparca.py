@@ -6,11 +6,12 @@ import math
 import numpy as np
 from PyQt5.QtCore import QPoint, QPointF, QRect, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import QScrollBar, QToolTip, QWidget
+from PyQt5.QtWidgets import QMenu, QScrollBar, QToolTip, QWidget
 
+import besteci
 import sesefekt
 import tema
-from beste import ADIM, OLCU, PPQ
+from beste import ADIM, OLCU, PPQ, nota_al, nota_yaz
 
 NOTA_AD = ("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
 GAMLAR = {"Yok": None, "Majör": (0, 2, 4, 5, 7, 9, 11), "Minör": (0, 2, 3, 5, 7, 8, 10), "Armonik minör": (0, 2, 3, 5, 7, 8, 11), "Hicaz": (0, 1, 4, 5, 7, 8, 10),
@@ -136,7 +137,7 @@ class KanalRafi(Resimli):
 
     def adimli(self, notalar):
         """Notalar adım dizicide gösterilebilir mi: hepsi ızgarada ve aynı perdede, uzatılmamış."""
-        return all(not n[1] and n[2] == 60 and n[0] % ADIM == 0 for n in notalar)
+        return all(not n[1] and n[2] == 60 and n[0] % ADIM == 0 and not any(n[5:]) for n in notalar)
 
     def _yer(self, p):
         """(kanal sırası, bölge, adım)"""
@@ -689,10 +690,12 @@ class ZamanIzgarasi(Resimli):
 
 class PiyanoRulosu(ZamanIzgarasi):
     SOL, ALT, SATIRLAR = 62, 78, 128
+    SERIT = {"Güç": (3, 1, 127, 100), "Yön": (4, -100, 100, 0), "İnce": (5, -100, 100, 0)}  # alttaki şerit: notadaki yeri, en az, en çok, ilk değer
 
     def __init__(self, P):
         super().__init__(P)
         self.px, self.satir, self.basili = 1.1, 15, None
+        self.arac, self.gama_yapis, self.serit = "ciz", False, "Güç"  # araç: ciz, firca, bicak, sustur
         self.setAccessibleName("Piyano rulosu")
 
     def notalar(self):
@@ -706,7 +709,13 @@ class PiyanoRulosu(ZamanIzgarasi):
     def koy(self, o, b, u, s):
         if u != (o[1] or ADIM) or o[1]:
             o[1] = int(u)
-        o[0], o[2] = int(b), 127 - s
+        if s != 127 - o[2]:
+            o[2] = self.gamda(127 - s)
+        o[0] = int(b)
+
+    def gamda(self, p):
+        """Gama yapışma açıksa en yakın gam sesi."""
+        return besteci.gama_oturt(p, self.P.gam_ortami()) if self.gama_yapis else p
 
     def kopya(self, o):
         return list(o)
@@ -718,7 +727,7 @@ class PiyanoRulosu(ZamanIzgarasi):
         self.notalar()[:] = [x for x in self.notalar() if not any(x is y for y in l)]
 
     def yeni(self, t, s):
-        o = [t, self.son_uzun, 127 - s, 100, 0]
+        o = [t, self.son_uzun, self.gamda(127 - s), 100, 0]
         self.ekle(o)
         self.P.degisti(sonra=True)
         return o
@@ -751,10 +760,49 @@ class PiyanoRulosu(ZamanIzgarasi):
             self.basili = None
             self.update()
 
+    # --- araçlar ---
+
+    def mousePressEvent(self, e):
+        if self.arac == "ciz" or e.button() != Qt.LeftButton or e.modifiers() & Qt.ControlModifier or not self.alan().contains(e.pos()):
+            super().mousePressEvent(e)
+            return
+        o, _ = self.bul(e.pos())
+        # bıçak hep basılan yerden keser; susturma ilk notada ne yaptıysa öbürlerinde de onu yapar
+        self.is_ = "arac", self.yapis(self.t(e.pos().x()), e) if self.arac == "bicak" else 0 if o is not None and nota_al(o, 6) else 1
+        self.secim = []
+        self._arac(e)
+
+    def _arac(self, e):
+        p, deger = e.pos(), self.is_[1]
+        if not self.alan().contains(p):
+            return
+        if self.arac == "firca":
+            g = max(self.izgara(), 6)
+            t, perde = int(self.t(p.x()) // g * g), self.gamda(127 - self.satiri(p.y()))
+            if t >= 0 and not any(n[2] == perde and n[0] < t + g and t < n[0] + (n[1] or ADIM) for n in self.notalar()):
+                self.ekle([t, g, perde, 100, 0])
+                self.dokunuldu(self.notalar()[-1], True)
+                self.P.degisti(sonra=True)
+            return
+        o, _ = self.bul(QPoint(int(self.x(deger)) if self.arac == "bicak" else p.x(), p.y()))
+        if o is None:
+            return
+        if self.arac == "bicak":
+            uz = o[1] or ADIM
+            if o[0] < deger < o[0] + uz:
+                o[1] = deger - o[0]
+                self.ekle([deger, uz - o[1], *o[2:]])
+                self.P.degisti(sonra=True)
+        elif nota_al(o, 6) != deger:
+            nota_yaz(o, 6, deger)
+            self.P.degisti(sonra=True)
+
     def kenar_bas(self, e):
         if e.y() >= self.height() - self.ALT and e.x() >= self.SOL:
-            self.is_ = "guc",
+            self.is_ = "guc", e.button() == Qt.RightButton
             self.kenar_suruk(e)
+        elif e.y() >= self.height() - self.ALT:
+            self.serit_menusu(e.globalPos())
         elif self.UST <= e.y() < self.height() - self.ALT:
             self.is_ = "tus",
             self._cal(127 - self.satiri(e.y()), min(127, 50 + e.x() * 80 // self.SOL))
@@ -763,15 +811,33 @@ class PiyanoRulosu(ZamanIzgarasi):
         if self.is_[0] == "tus":
             self._cal(127 - self.satiri(e.y()))
             return
+        if self.is_[0] == "arac":
+            self._arac(e)
+            return
+        yer, az, cok, ilk = self.SERIT[self.serit]
         ust, alt = self.height() - self.ALT + 6, self.height() - 10
-        g = max(1, min(127, round((alt - e.y()) / (alt - ust) * 127)))
+        en_az = min(az, 0)
+        g = ilk if self.is_[1] else max(az, min(cok, round(en_az + (alt - e.y()) / (alt - ust) * (cok - en_az))))
+        g = 0 if en_az and abs(g) < 6 else g  # ortayı bulmak kolay olsun
         t, l = self.t(e.x()), self.secim or self.notalar()
         yakin = [n for n in l if abs(self.x(n[0]) + 3 - e.x()) < 7] or [n for n in l if n[0] <= t < n[0] + max(self.izgara() / 2, 1)]
         for n in yakin:
-            n[3] = g
+            nota_yaz(n, yer, g)
         if yakin:
-            QToolTip.showText(e.globalPos(), f"Güç {g}")
+            QToolTip.showText(e.globalPos(), f"{self.serit} {g}" + (" sent" if yer == 5 else ""))
             self.P.degisti(sonra=True)
+
+    def serit_menusu(self, yer):
+        m = QMenu(self)
+        for ad in self.SERIT:
+            a = m.addAction(ad, lambda ad=ad: self.serit_sec(ad))
+            a.setCheckable(True)
+            a.setChecked(ad == self.serit)
+        m.popup(yer)
+
+    def serit_sec(self, ad):
+        self.serit = ad
+        self.update()
 
     def uzerinde(self, p):
         s = self.satiri(p.y()) if self.UST <= p.y() < self.height() - self.ALT else None
@@ -811,12 +877,12 @@ class PiyanoRulosu(ZamanIzgarasi):
             r = self.kutu(n)
             if r.right() < self.SOL or r.x() > self.width():
                 continue
-            sec = self.secili(n)
-            c.setPen(QPen(QColor("#ffffff" if sec else renk.darker(170)), 1.4 if sec else 1))
-            c.setBrush(renk.lighter(125) if sec else renk.darker(round(165 - 65 * n[3] / 127)))
+            sec, sus = self.secili(n), nota_al(n, 6)
+            c.setPen(QPen(QColor("#ffffff" if sec else tema.SIFIR if sus else renk.darker(170)), 1.4 if sec else 1))
+            c.setBrush(QColor("#3a3a3a") if sus else renk.lighter(125) if sec else renk.darker(round(165 - 65 * n[3] / 127)))
             c.drawRoundedRect(r, 2.5, 2.5)
             if r.width() > 26 and self.satir >= 13:
-                _yaz(c, r.adjusted(4, 0, -2, 0), nota_adi(n[2]), 10, "#1a1a1a", kalin=True)
+                _yaz(c, r.adjusted(4, 0, -2, 0), nota_adi(n[2]) + (f" {nota_al(n, 5):+d}" if nota_al(n, 5) else ""), 10, tema.YAZI3 if sus else "#1a1a1a", kalin=True)
         c.setRenderHint(QPainter.Antialiasing, False)
         self.cerceve_ciz(c)
         # güç şeridi
@@ -824,13 +890,17 @@ class PiyanoRulosu(ZamanIzgarasi):
         c.setClipRect(QRect(0, ust, self.width(), self.ALT))
         c.fillRect(QRect(0, ust, self.width(), self.ALT), QColor(tema.PANEL))
         c.fillRect(QRect(0, ust, self.width(), 1), QColor(tema.KENAR))
-        _yaz(c, QRectF(8, ust + 6, self.SOL - 10, 16), "Güç", 11, tema.YAZI2)
+        _yaz(c, QRectF(8, ust + 6, self.SOL - 10, 16), f"{self.serit} ▾", 11, tema.YAZI2)
         c.setClipRect(QRect(self.SOL, ust + 1, self.width(), self.ALT))
-        alt = self.height() - 10
+        yer, az, cok, _ = self.SERIT[self.serit]
+        alt, en_az = self.height() - 10, min(az, 0)
+        orta = alt - (alt - ust - 6) * -en_az / (cok - en_az)
+        if en_az:
+            c.fillRect(QRectF(self.SOL, orta, self.width(), 1), QColor(tema.KENAR))
         for n in sorted(self.notalar(), key=self.secili):
-            h = (alt - ust - 6) * n[3] / 127
-            r = QColor("#ffffff") if self.secili(n) else renk
-            c.fillRect(QRectF(self.x(n[0]), alt - h, 2, h), r)
+            h = (alt - ust - 6) * (nota_al(n, yer) - en_az) / (cok - en_az)
+            r = QColor("#ffffff") if self.secili(n) else QColor(tema.SIFIR) if nota_al(n, 6) else renk
+            c.fillRect(QRectF(self.x(n[0]), min(orta, alt - h), 2, abs(orta - alt + h)), r)
             c.fillRect(QRectF(self.x(n[0]) - 1, alt - h, 7, 4), r)
         # tuşlar
         c.setClipRect(QRect(0, self.UST, self.SOL, a.height()))

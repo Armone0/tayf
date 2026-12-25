@@ -4,6 +4,13 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Korkut, piyano araçları:** Araçlar menüsünde akor kurma, akor ilerleyişi, ezgi üretme, arpej, strum, doğrama, flam, insanlaştırma, ızgaraya oturtma, ters çevirme, gücü biçimleme ve rastgele bozma. Ayarı değiştirdikçe sonuç piyanoda görünür ve duyulur; vazgeçince eski hâline döner.
+- **Korkut, fırça, bıçak ve susturma:** Alt+1'den Alt+4'e. Fırça sürükledikçe nota yazar, bıçak notayı böler, susturma notayı silmeden kapatır.
+- **Korkut, nota başına yön ve ince perde:** piyanonun altındaki şeridin adına tıklayınca Güç, Yön ve İnce arasında değişir; sağ tık ilk değere döner.
+- **Korkut, Gamda kal:** yeni ve taşınan notalar seçili gamın seslerine oturur. F8'e ritimle basınca tempo bulunur.
+
 ### Değişti
 
 - **Korkut hızlandı:** ses artık pencereden ayrı bir işlemde üretiliyor; çalarken nota eklemek, efekt denemek ya da ayar sürüklemek sesi bekletmiyor. Çalarken ekranda yalnız çizgi, ışıklar ve göstergeler yeniden çiziliyor. Koro, Flanger ve Fazer iki kattan hızlı, sesleri aynı. Durunca, yankılar sönünce işlemci boşta kalıyor.
