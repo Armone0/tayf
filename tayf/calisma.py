@@ -10,6 +10,7 @@ import ctypes
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +26,7 @@ def _yukle():
         return True
     try:
         asil = yeni_kitaplik()
-        hedef = Path.home() / ".foto_duzenleyici" / "calisma" / asil.stem / "msvcp140.dll"
+        hedef = Path(tempfile.gettempdir()) / f"tayf-{asil.stem}" / "msvcp140.dll"
         if not hedef.exists():
             hedef.parent.mkdir(parents=True, exist_ok=True)
             gecici = hedef.with_suffix(f".{os.getpid()}")
