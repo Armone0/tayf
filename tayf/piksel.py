@@ -20,7 +20,10 @@ import dosya
 EN_COK = 1024      # tuvalin bir kenarı
 EN_BUYUK_FIRCA = 32
 PAY = EN_BUYUK_FIRCA  # yol, tuvalin dışında bu kadar daha izlenir: kalın fırçanın ucu içeri taşabilir
-SURUM = 1
+SURUM = 2             # 2: birden çok kare. Tek kareli çizim 1 yazılır, eski Tayf da açar
+KARE_COK = 500
+BELLEK_COK = 600_000_000  # bütün karelerin pikselleri
+YONLER = {"ileri": "Baştan sona", "geri": "Sondan başa", "gidipgel": "Gidip gel"}
 ARTI = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], np.uint8)
 
 
@@ -29,15 +32,28 @@ class Kat(NamedTuple):
     im: np.ndarray
     gorunur: bool = True
     opaklik: float = 1.0
+    imler: tuple = (None,)  # öbür karelerdeki pikseller, her kare için bir tane; açık karenin yeri None, onunki im'dedir
+
+
+class Etiket(NamedTuple):
+    """Birlikte oynayan kareler: yürüme, zıplama. ilk ve son içindedir."""
+    ad: str
+    ilk: int
+    son: int
+    yon: str = "ileri"
 
 
 class Belge(NamedTuple):
-    """Katmanlar alttan üste dizilir. secim: seçili pikseller (bool dizi) ya da None."""
+    """Katmanlar alttan üste dizilir. secim: seçili pikseller (bool dizi) ya da None.
+    kareler: her karenin süresi (ms); kare: açık olan. Araçlar yalnız açık kareyi görür."""
     en: int
     boy: int
     katmanlar: tuple
     palet: tuple
     secim: np.ndarray | None = None
+    kareler: tuple = (100,)
+    kare: int = 0
+    etiketler: tuple = ()
 
     def kat(self, i, **d):
         """i. katmanı değişmiş yeni belge."""
@@ -319,6 +335,131 @@ def ust_uste(alt, ust, opaklik=1.0):
     return s
 
 
+# ---------- kareler ----------
+
+def tum(b, k):
+    """Katmanın bütün karelerdeki pikselleri."""
+    return (*k.imler[:b.kare], k.im, *k.imler[b.kare + 1:])
+
+
+def _dagit(b, imler, kareler, kare):
+    """imler: her katman için kare kare pikseller."""
+    return b._replace(kareler=tuple(kareler), kare=kare, katmanlar=tuple(
+        k._replace(im=L[kare], imler=(*L[:kare], None, *L[kare + 1:])) for k, L in zip(b.katmanlar, imler)))
+
+
+def kareye(b, j):
+    """j. kare açık."""
+    return b if j == b.kare else _dagit(b, [tum(b, k) for k in b.katmanlar], b.kareler, j)
+
+
+def bellek(b):
+    """Farklı resimlerin tuttuğu bayt; aynı resmi paylaşan kareler bir kez sayılır."""
+    return sum({id(im): im.nbytes for k in b.katmanlar for im in tum(b, k)}.values())
+
+
+def _sigar(b, n, bayt):
+    if len(b.kareler) + n > KARE_COK:
+        raise ValueError(f"Bir çizimde en çok {KARE_COK} kare olabilir.")
+    if bellek(b) + bayt > BELLEK_COK:
+        raise ValueError("Çizim çok büyüdü, bu kadar kare belleğe sığmaz. Tuvali küçült ya da kare sil.")
+
+
+def kare_ekle(b, ilk, son, kopya=True):
+    """ilk..son karelerinin kopyasını ya da bir boş kareyi son'un arkasına koyar; yenilerin ilki açılır."""
+    n = son - ilk + 1 if kopya else 1
+    _sigar(b, n, 0)
+    bosluk = bos(b.en, b.boy)
+    L = []
+    for k in b.katmanlar:
+        t = tum(b, k)
+        L.append((*t[:son + 1], *(t[ilk:son + 1] if kopya else (bosluk,)), *t[son + 1:]))
+    sureler = b.kareler[ilk:son + 1] if kopya else (b.kareler[son],)
+    e = tuple(x._replace(ilk=x.ilk + n * (x.ilk > son), son=x.son + n * (x.son >= son)) for x in b.etiketler)
+    return _dagit(b, L, (*b.kareler[:son + 1], *sureler, *b.kareler[son + 1:]), son + 1)._replace(etiketler=e)
+
+
+def kare_sil(b, ilk, son):
+    n = son - ilk + 1
+    if n >= len(b.kareler):
+        raise ValueError("Son kare silinmez.")
+    e = []
+    for x in b.etiketler:
+        a, z = (q if q < ilk else max(q - n, ilk - bitis) for q, bitis in ((x.ilk, 0), (x.son, 1)))
+        if a <= z:
+            e.append(x._replace(ilk=a, son=z))
+    L = [(*tum(b, k)[:ilk], *tum(b, k)[son + 1:]) for k in b.katmanlar]
+    kare = b.kare if b.kare < ilk else max(b.kare - n, ilk)
+    kareler = b.kareler[:ilk] + b.kareler[son + 1:]
+    return _dagit(b, L, kareler, min(kare, len(kareler) - 1))._replace(etiketler=tuple(e))
+
+
+def kare_sirala(b, sira):
+    """sira: karelerin yeni dizilişi. Açık kare aynı kalır, etiketler yerinde durur."""
+    return _dagit(b, [tuple(tum(b, k)[i] for i in sira) for k in b.katmanlar], [b.kareler[i] for i in sira], list(sira).index(b.kare))
+
+
+def kare_tasi(b, ilk, son, hedef):
+    """ilk..son'u, şimdi hedef'te duran karenin önüne alır; hedef kare sayısıysa sona."""
+    if ilk <= hedef <= son + 1:
+        return b
+    L = [i for i in range(len(b.kareler)) if not ilk <= i <= son]
+    y = hedef if hedef < ilk else hedef - (son - ilk + 1)
+    return kare_sirala(b, L[:y] + list(range(ilk, son + 1)) + L[y:])
+
+
+def kare_sure(b, ilk, son, ms):
+    ms = min(max(int(ms), 10), 60000)
+    return b._replace(kareler=tuple(ms if ilk <= i <= son else x for i, x in enumerate(b.kareler)))
+
+
+def uydur(b, k):
+    """Yeni katmana, açık kare dışındakilerde boş piksel verir."""
+    n = len(b.kareler)
+    if len(k.imler) == n:
+        return k
+    a = bos(b.en, b.boy)
+    return k._replace(imler=tuple(None if i == b.kare else a for i in range(n)))
+
+
+def katman_birlestir(b, i):
+    """i. katmanı bütün karelerde altındakine ekler."""
+    iki, L = b._replace(katmanlar=b.katmanlar[i - 1:i + 1]), []
+    for j in range(len(b.kareler)):
+        L.append(dondur(birlestir(kareye(iki, j))))
+    k = Kat(b.katmanlar[i - 1].ad, L[b.kare], imler=(*L[:b.kare], None, *L[b.kare + 1:]))
+    return b._replace(katmanlar=(*b.katmanlar[:i - 1], k, *b.katmanlar[i + 1:]))
+
+
+def oynatma(b, etiket=None):
+    """Oynarken karelerin sırası; başa dönünce aynı kare iki kez görünmez."""
+    L = list(range(etiket.ilk, etiket.son + 1)) if etiket else list(range(len(b.kareler)))
+    yon = etiket.yon if etiket else "ileri"
+    return L[::-1] if yon == "geri" else L + L[-2:0:-1] if yon == "gidipgel" else L
+
+
+def ayni_is(a, b):
+    """Kaydedilecek bir fark yok: yalnız açık kare ya da seçim değişmiş olabilir."""
+    return (a.palet is b.palet and a.kareler == b.kareler and a.etiketler == b.etiketler and len(a.katmanlar) == len(b.katmanlar)
+            and (a.katmanlar is b.katmanlar or all(
+                x.ad == y.ad and x.gorunur == y.gorunur and x.opaklik == y.opaklik and all(p is q for p, q in zip(tum(a, x), tum(b, y)))
+                for x, y in zip(a.katmanlar, b.katmanlar))))
+
+
+def dolu_alan(b):
+    """Görünen katmanlarda, karelerin herhangi birinde dolu olan pikseller."""
+    m = np.zeros((b.boy, b.en), bool)
+    for im in {id(im): im for k in b.katmanlar if k.gorunur and k.opaklik > 0 for im in tum(b, k)}.values():
+        m |= im[..., 3] > 0
+    return m
+
+
+def kareli(resimler, sureler, ad, palet):
+    """Kare kare resimlerden tek katmanlı çizim."""
+    h, w = resimler[0].shape[:2]
+    return Belge(w, h, (Kat(ad, resimler[0], imler=(None, *resimler[1:])),), palet, kareler=tuple(sureler))
+
+
 # ---------- seçili pikselleri taşıma ----------
 
 class Yuzen(NamedTuple):
@@ -358,7 +499,13 @@ def kaldir(im, secim, kopya=False):
 # ---------- bütün tuval ----------
 
 def _hepsine(b, f, en, boy, secim=None):
-    return b._replace(en=en, boy=boy, katmanlar=tuple(k._replace(im=dondur(np.ascontiguousarray(f(k.im)))) for k in b.katmanlar), secim=secim)
+    yeni = {}  # aynı resmi paylaşan kareler yine paylaşsın
+
+    def g(im):
+        if im is not None and id(im) not in yeni:
+            yeni[id(im)] = dondur(np.ascontiguousarray(f(im)))
+        return im if im is None else yeni[id(im)]
+    return b._replace(en=en, boy=boy, secim=secim, katmanlar=tuple(k._replace(im=g(k.im), imler=tuple(map(g, k.imler))) for k in b.katmanlar))
 
 
 def cevir(b, is_):
@@ -385,7 +532,7 @@ def olcekle(b, en, boy):
 
 
 def renk_degistir(b, eski, yeni):
-    """Bütün katmanlarda bir rengin yerine öbürü; saydamlık korunur."""
+    """Bütün katmanlarda ve karelerde bir rengin yerine öbürü; saydamlık korunur."""
     e, y = np.array(renk(eski)[:3], np.uint8), renk(yeni)[:3]
 
     def f(a):
@@ -418,21 +565,79 @@ def resim_oku(yol_ya_da_bayt):
         return dondur(np.array(im.convert("RGBA")))
 
 
+def kareleri_oku(yol):
+    """Hareketli GIF, PNG ya da WebP -> (kareler, süreleri ms). Hareketsiz resim tek karedir."""
+    L, sureler = [], []
+    with Image.open(yol) as im:
+        _boyu_denetle(*im.size)
+        n = getattr(im, "n_frames", 1)
+        if n > KARE_COK or n * im.size[0] * im.size[1] * 4 > BELLEK_COK:
+            raise ValueError(f"Bu dosyada {n} kare var, hepsi belleğe sığmaz." if n <= KARE_COK else f"Bu dosyada {n} kare var. En çok {KARE_COK} kare açılır.")
+        for i in range(n):
+            im.seek(i)
+            a = np.array(im.convert("RGBA"))
+            L.append(L[-1] if L and np.array_equal(a, L[-1]) else dondur(a))
+            sureler.append(min(max(int(im.info.get("duration") or 100), 10), 60000))
+    return L, sureler
+
+
+def gif(b, etiket=None, kat=1):
+    """(GIF baytları, renkler azaldı mı). 255 renge kadar hepsi aynen kalır; GIF'te yarı saydam piksel olmaz."""
+    sira = oynatma(b, etiket)
+    kareler = {j: birlestir(kareye(b, j)) for j in set(sira)}
+    renkler = np.unique(np.concatenate([np.unique(_sayi(a)[a[..., 3] > 127]) for a in kareler.values()]))
+    azaldi = len(renkler) > 255
+    if azaldi:
+        ornek = np.concatenate([a[a[..., 3] > 127][:, :3][::max(1, a.size // 4 // 40000)] for a in kareler.values()])
+        q = Image.fromarray(ornek[None]).quantize(255, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        palet = q.getpalette()[:765]
+    else:
+        palet = np.stack([renkler >> 16, renkler >> 8 & 255, renkler & 255], 1).ravel().tolist()
+    palet += [0] * (768 - len(palet))
+    es = Image.new("P", (1, 1))
+    es.putpalette(palet[:765] + palet[:3])  # saydamın yerine hiçbir renk düşmesin
+    resimler = {}
+    for j, a in kareler.items():
+        d = np.array(Image.fromarray(a[..., :3].copy()).quantize(palette=es, dither=Image.Dither.NONE)) if azaldi else np.searchsorted(renkler, _sayi(a))
+        d = np.where(a[..., 3] > 127, np.where(d == 255, 0, d) if azaldi else d, 255).astype(np.uint8)
+        im = resimler[j] = Image.fromarray(d.repeat(kat, 0).repeat(kat, 1), "P")
+        im.putpalette(palet)
+        im.info["transparency"] = 255
+    # GIF süreyi yüzde bir saniyeyle sayar; yuvarlama birikmesin
+    son = np.rint(np.cumsum([b.kareler[j] for j in sira]) / 10).astype(int)
+    sureler = [max(2, int(x)) * 10 for x in np.diff(son, prepend=0)]
+    t = io.BytesIO()
+    L = [resimler[j] for j in sira]
+    L[0].save(t, "GIF", save_all=True, append_images=L[1:], duration=sureler if len(L) > 1 else sureler[0], loop=0, disposal=2, transparency=255, optimize=False)
+    return t.getvalue(), azaldi
+
+
+def _sayi(a):
+    a = a.astype(np.int32)
+    return a[..., 0] << 16 | a[..., 1] << 8 | a[..., 2]
+
+
 def _boyu_denetle(en, boy):
     if not (1 <= en <= EN_COK and 1 <= boy <= EN_COK):
         raise ValueError(f"Resim {en} x {boy} piksel. Piksel çizimi en çok {EN_COK} x {EN_COK} olabilir.")
 
 
 def yaz(b):
-    """Proje dosyasının (.tpx) baytları. Kareler listesi animasyon için ayrıldı; şimdilik tek karedir."""
-    t = io.BytesIO()
+    """Proje dosyasının (.tpx) baytları. Kareler arasında aynı kalan resim bir kez yazılır."""
+    t, adlar = io.BytesIO(), {}
     with zipfile.ZipFile(t, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("piksel.json", json.dumps({
-            "surum": SURUM, "en": b.en, "boy": b.boy, "palet": b.palet, "kareler": [100],
-            "katmanlar": [{"ad": k.ad, "gorunur": k.gorunur, "opaklik": k.opaklik, "kareler": [f"{i}-0.png"]} for i, k in enumerate(b.katmanlar)]},
-            ensure_ascii=False))
+        katmanlar = []
         for i, k in enumerate(b.katmanlar):
-            z.writestr(f"{i}-0.png", png(k.im), zipfile.ZIP_STORED)
+            L = []
+            for j, im in enumerate(tum(b, k)):
+                if id(im) not in adlar:
+                    adlar[id(im)] = f"{i}-{j}.png"
+                    z.writestr(f"{i}-{j}.png", png(im), zipfile.ZIP_STORED)
+                L.append(adlar[id(im)])
+            katmanlar.append({"ad": k.ad, "gorunur": k.gorunur, "opaklik": k.opaklik, "kareler": L})
+        z.writestr("piksel.json", json.dumps({
+            "surum": 2 if len(b.kareler) > 1 else 1, "en": b.en, "boy": b.boy, "palet": b.palet, "kareler": b.kareler, "kare": b.kare,
+            "etiketler": [e._asdict() for e in b.etiketler], "katmanlar": katmanlar}, ensure_ascii=False))
     return t.getvalue()
 
 
@@ -444,15 +649,25 @@ def oku(yol):
                 raise ValueError("Bu dosya Tayf'ın daha yeni bir sürümüyle yapılmış.")
             en, boy = int(v["en"]), int(v["boy"])
             _boyu_denetle(en, boy)
-            L = []
+            kareler = tuple(min(max(int(x), 10), 60000) for x in v["kareler"][:KARE_COK]) or (100,)
+            n, resimler, L = len(kareler), {}, []
+            kare = min(max(int(v.get("kare", 0)), 0), n - 1)
             for k in v["katmanlar"][:500]:
-                im = resim_oku(z.read(k["kareler"][0]))
-                if im.shape != (boy, en, 4):
-                    raise KeyError("boy")
-                L.append(Kat(str(k["ad"]), im, bool(k["gorunur"]), min(max(float(k["opaklik"]), 0.0), 1.0)))
+                for ad in k["kareler"][:n]:
+                    if ad not in resimler:
+                        if (len(resimler) + 1) * en * boy * 4 > 2 * BELLEK_COK:
+                            raise ValueError("Bu çizim belleğe sığmayacak kadar büyük.")
+                        im = resimler[ad] = resim_oku(z.read(ad))
+                        if im.shape != (boy, en, 4):
+                            raise KeyError("boy")
+                imler = [resimler[k["kareler"][j]] for j in range(n)]
+                L.append(Kat(str(k["ad"]), imler[kare], bool(k["gorunur"]), min(max(float(k["opaklik"]), 0.0), 1.0),
+                             (*imler[:kare], None, *imler[kare + 1:])))
             palet = tuple(r.lower() for r in v["palet"][:256] if re.fullmatch(r"#[0-9a-fA-F]{6}", r))
             if not L:
                 raise KeyError("katmanlar")
-            return Belge(en, boy, tuple(L), palet)
+            etiketler = tuple(Etiket(str(e["ad"])[:60], int(e["ilk"]), int(e["son"]), e["yon"] if e["yon"] in YONLER else "ileri")
+                              for e in v.get("etiketler", ())[:KARE_COK] if 0 <= int(e["ilk"]) <= int(e["son"]) < n)
+            return Belge(en, boy, tuple(L), palet, None, kareler, kare, etiketler)
     except (zipfile.BadZipFile, KeyError, TypeError, IndexError, json.JSONDecodeError, Image.UnidentifiedImageError) as e:
         raise ValueError(f"{Path(yol).name} bir piksel çizimi değil ya da bozuk.") from e

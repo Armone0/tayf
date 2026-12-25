@@ -195,6 +195,82 @@ def test_dosyalar(d):
 
 # ---------- pencere ----------
 
+def test_kareler(d):
+    a = [dolu(4, 3, P.onalti((i * 20, 0, 0))) for i in range(5)]
+    b = P.kareli([P.dondur(x) for x in a], [100, 50, 50, 200, 100], "K", P.PALETLER["Dört yeşil"])
+    kirmizi = lambda b: [int(im[0, 0, 0]) // 20 for im in P.tum(b, b.katmanlar[0])]
+    assert kirmizi(b) == [0, 1, 2, 3, 4] and P.kareye(b, 3).katmanlar[0].im is b.katmanlar[0].imler[3]
+    c = P.kareye(b, 3)
+    assert kirmizi(c) == [0, 1, 2, 3, 4] and P.ayni_is(b, c) and kirmizi(P.kareye(c, 0)) == [0, 1, 2, 3, 4]
+    c = c.kat(0, im=dolu(4, 3, "#b40000"))
+    assert kirmizi(P.kareye(c, 1)) == [0, 1, 2, 9, 4] and not P.ayni_is(b, c)
+    b = b._replace(etiketler=(P.Etiket("yürü", 1, 3), P.Etiket("dur", 4, 4, "geri")))
+    e = lambda b: [(x.ilk, x.son) for x in b.etiketler]
+    c = P.kare_ekle(b, 1, 2)
+    assert kirmizi(c) == [0, 1, 2, 1, 2, 3, 4] and c.kare == 3 and c.kareler == (100, 50, 50, 50, 50, 200, 100) and e(c) == [(1, 5), (6, 6)]
+    c = P.kare_ekle(b, 3, 3, False)
+    assert not P.tum(c, c.katmanlar[0])[4].any() and c.kare == 4 and c.kareler[4] == 200 and e(c) == [(1, 4), (5, 5)]
+    c = P.kare_sil(P.kareye(b, 4), 0, 1)
+    assert kirmizi(c) == [2, 3, 4] and c.kare == 2 and e(c) == [(0, 1), (2, 2)]
+    assert e(P.kare_sil(b, 1, 3)) == [(1, 1)] and e(P.kare_sil(b, 3, 4)) == [(1, 2)] and P.kare_sil(P.kareye(b, 4), 4, 4).kare == 3
+    assert hata_mi(lambda: P.kare_sil(b, 0, 4)) and hata_mi(lambda: P.kare_ekle(b._replace(kareler=(100,) * P.KARE_COK), 0, 0))
+    assert kirmizi(P.kare_tasi(b, 0, 1, 4)) == [2, 3, 0, 1, 4] and kirmizi(P.kare_tasi(b, 3, 4, 0)) == [3, 4, 0, 1, 2]
+    assert P.kare_tasi(b, 1, 2, 2) is b and P.kare_tasi(b, 0, 0, 5).kare == 4 and kirmizi(P.kare_tasi(b, 0, 0, 5)) == [1, 2, 3, 4, 0]
+    assert P.kare_sure(b, 1, 2, 5).kareler == (100, 10, 10, 200, 100)
+    assert P.oynatma(b) == [0, 1, 2, 3, 4] and P.oynatma(b, P.Etiket("x", 1, 3, "geri")) == [3, 2, 1]
+    assert P.oynatma(b, P.Etiket("x", 1, 4, "gidipgel")) == [1, 2, 3, 4, 3, 2] and P.oynatma(b, P.Etiket("x", 2, 2, "gidipgel")) == [2]
+    assert P.oynatma(b, P.Etiket("x", 1, 2, "gidipgel")) == [1, 2]
+    # bütün kareleri değiştiren işler; aynı resmi paylaşan kareler paylaşmayı sürdürür
+    c = P.kare_ekle(b, 0, 0)
+    c = P.renk_degistir(c, "#140000", "#280000")
+    assert kirmizi(c) == [0, 0, 2, 2, 3, 4] and c.katmanlar[0].im is c.katmanlar[0].imler[0]
+    c = P.cevir(b, "saga")
+    assert all(im.shape == (4, 3, 4) for im in P.tum(c, c.katmanlar[0]))
+    nokta = np.zeros((3, 4, 4), np.uint8)
+    nokta[0, 0] = 240, 0, 0, 255
+    ust = P.uydur(b, P.Kat("Üst", P.dondur(nokta)))
+    iki = b._replace(katmanlar=(*b.katmanlar, ust))
+    c = P.katman_birlestir(iki, 1)
+    assert kirmizi(c) == [12, 1, 2, 3, 4] and len(c.katmanlar) == 1 and P.dolu_alan(b).all()
+    # dosya
+    iki = P.kareye(iki, 2)
+    P.dosya.bayt_yaz(d / "k.tpx", P.yaz(iki))
+    o = P.oku(d / "k.tpx")
+    assert o.kare == 2 and o.kareler == iki.kareler and o.etiketler == iki.etiketler
+    assert all(np.array_equal(x, y) for k, m in zip(o.katmanlar, iki.katmanlar) for x, y in zip(P.tum(o, k), P.tum(iki, m)))
+    with zipfile.ZipFile(d / "k.tpx") as z:
+        assert len(z.namelist()) == 1 + 5 + 2 and json.loads(z.read("piksel.json"))["surum"] == 2, "boş kareler tek resim"
+    # GIF: renkler, saydamlık ve süreler aynen döner
+    kareler = []
+    for i in range(4):
+        x = np.zeros((6, 8, 4), np.uint8)
+        x[i, 1:4], x[5, i * 2] = (232, 163, 61 + i, 255), (0, 0, 0, 255)
+        kareler.append(P.dondur(x))
+    g = P.kareli(kareler, [100, 33, 33, 250], "K", ())
+    for kat in (1, 3):
+        v, azaldi = P.gif(g, None, kat)
+        (d / "a.gif").write_bytes(v)
+        L, sureler = P.kareleri_oku(d / "a.gif")
+        assert not azaldi and len(L) == 4 and all(np.array_equal(x, y.repeat(kat, 0).repeat(kat, 1)) for x, y in zip(L, kareler)), kat
+        assert sureler == [100, 30, 40, 250]
+    (d / "a.gif").write_bytes(P.gif(g, P.Etiket("x", 0, 2, "gidipgel"))[0])
+    assert [np.array_equal(x, kareler[i]) for x, i in zip(P.kareleri_oku(d / "a.gif")[0], (0, 1, 2, 1))] == [True] * 4
+    ton = np.dstack([*np.meshgrid(np.arange(40, dtype=np.uint8) * 6, np.arange(40, dtype=np.uint8) * 6), np.full((40, 40), 90, np.uint8), np.full((40, 40), 255, np.uint8)])
+    ton[:5, :5] = 0
+    v, azaldi = P.gif(P.kareli([P.dondur(ton), P.dondur(ton[::-1].copy())], [100, 100], "K", ()))
+    (d / "b.gif").write_bytes(v)
+    L = P.kareleri_oku(d / "b.gif")[0]
+    assert azaldi and len(L) == 2 and np.array_equal(L[0][..., 3], ton[..., 3]) and np.abs(L[0].astype(int) - ton).max() < 40
+    # tek kare de olur; hareketsiz resim tek karedir
+    (d / "c.gif").write_bytes(P.gif(P.kareli(kareler[:1], [100], "K", ()))[0])
+    assert np.array_equal(P.kareleri_oku(d / "c.gif")[0][0], kareler[0]) and len(P.kareleri_oku(d / "c.gif")[0]) == 1
+    P.Image.fromarray(kareler[0]).save(d / "a.webp", save_all=True, append_images=[P.Image.fromarray(x) for x in kareler[1:]], duration=[100, 40, 40, 250], lossless=True)
+    P.Image.fromarray(kareler[0]).save(d / "a.png", save_all=True, append_images=[P.Image.fromarray(x) for x in kareler[1:]], duration=[100, 40, 40, 250], disposal=1, blend=0)
+    for ad in ("a.webp", "a.png"):
+        L, sureler = P.kareleri_oku(d / ad)
+        assert [bool(np.array_equal(x[..., 3], y[..., 3])) for x, y in zip(L, kareler)] == [True] * 4 and sureler == [100, 40, 40, 250], (ad, sureler)
+
+
 def fare(s, tur, p, dugme=Qt.LeftButton, tus=Qt.NoModifier):
     q = s.yeri(*p)
     s.event(QMouseEvent(tur, q, s.mapToGlobal(q.toPoint()), Qt.NoButton if tur == QEvent.MouseMove else dugme,

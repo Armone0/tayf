@@ -16,6 +16,7 @@ import tema
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, ayrac
+from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
 
 ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle çizer. Shift ile tıkla: son noktadan düz çizgi."),
            ("silgi", "Silgi", "E", "Pikselleri saydam yapar."),
@@ -76,6 +77,8 @@ class Tuval(QWidget):
     mesaj = pyqtSignal(str)
     durum = pyqtSignal()
     ciziliyor = pyqtSignal()
+    kare_adimi = pyqtSignal(int)
+    oynat, dur = pyqtSignal(), pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -92,6 +95,8 @@ class Tuval(QWidget):
         self.zemin, self._secim, self._cevre = dama(), None, []
         self.eksen = [None, None]  # ayna ekseninin yeri (piksel.aynala); None ortadadır
         self.a = self.im = None
+        self.oynayan = None  # animasyon oynarken gösterilen kare
+        self.sogan, self.zar_sayisi, self.zarlar, self.opak = False, (1, 1), Ambar(100_000_000, _zar), False
 
     # --- görünüm ---
 
@@ -102,6 +107,7 @@ class Tuval(QWidget):
         if b:
             self.a = P.birlestir(b)
             self.im = QImage(self.a.data, b.en, b.boy, b.en * 4, QImage.Format_RGBA8888)
+            self.opak = bool((self.a[..., 3] > 0).mean() > 0.98)
         if yeni:
             self.son, self.eksen = None, [None, None]
             self.sigdir()
@@ -227,7 +233,12 @@ class Tuval(QWidget):
         r = QRectF(self.kay[0], self.kay[1], b.en * n, b.boy * n)
         c.setBrushOrigin(r.topLeft())
         c.fillRect(r, self.zemin)
-        c.drawImage(r, self.im, QRectF(0, 0, b.en, b.boy))
+        zar = self.sogan and self.oynayan is None
+        if zar and not self.opak:
+            self._zarlari_ciz(c, r, 1)
+        c.drawImage(r, self.oynayan or self.im, QRectF(0, 0, b.en, b.boy))
+        if zar and self.opak:  # zemini dolu karenin arkası görünmez
+            self._zarlari_ciz(c, r, 0.55)
         c.setPen(QPen(QColor(tema.KENAR), 1))
         c.drawRect(r.adjusted(-1, -1, 0, 0))
         c.translate(r.topLeft())
@@ -253,6 +264,16 @@ class Tuval(QWidget):
             t = self.tutamac(i)
             if t:
                 self._eksen_ciz(c, t, i)
+
+    def _zarlari_ciz(self, c, r, guc):
+        """Uzak kare daha soluk ve altta."""
+        b = self.b
+        for u in range(max(self.zar_sayisi), 0, -1):
+            for j, sayi, renk in ((b.kare - u, self.zar_sayisi[0], ONCE), (b.kare + u, self.zar_sayisi[1], SONRA)):
+                if u <= sayi and 0 <= j < len(b.kareler):
+                    c.setOpacity(guc * 0.55 / u)
+                    c.drawImage(r, self.zarlar.al(b, j, renk), QRectF(0, 0, b.en, b.boy))
+        c.setOpacity(1)
 
     def _eksen_ciz(self, c, t, i):
         renk = QColor(VURGU)
@@ -287,6 +308,9 @@ class Tuval(QWidget):
 
     def mousePressEvent(self, e):
         if not self.b or self.is_:
+            return
+        if self.oynayan is not None:
+            self.dur.emit()  # oynarken tıklamak yalnız durdurur: yanlış kareye çizilmesin
             return
         p, sag, t = self.piksel(e.localPos()), e.button() == Qt.RightButton, e.modifiers()
         self.imlec = p
@@ -537,6 +561,11 @@ class Tuval(QWidget):
         elif yon and (self.arac == "tasi" or self.b.secim is not None):
             k = 8 if e.modifiers() & Qt.ShiftModifier else 1
             self.it(yon[0] * k, yon[1] * k)
+        elif yon and yon[0]:
+            if not self.is_:
+                self.kare_adimi.emit(yon[0])
+        elif e.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self.oynat.emit()
         else:
             if e.key() == Qt.Key_Alt:
                 self._imlec_bicimi()
@@ -577,7 +606,7 @@ class KucukGorunum(QWidget):
         c.setRenderHint(QPainter.SmoothPixmapTransform, o < 1)
         r = QRectF(round((self.width() - b.en * o) / 2), round((self.height() - b.boy * o) / 2), b.en * o, b.boy * o)
         c.fillRect(r, self.zemin)
-        c.drawImage(r, self.t.im, QRectF(0, 0, b.en, b.boy))
+        c.drawImage(r, self.t.oynayan or self.t.im, QRectF(0, 0, b.en, b.boy))
 
 
 class PaletIzgarasi(QWidget):
@@ -711,24 +740,46 @@ class BoyPenceresi(QDialog):
 
 
 class AktarPenceresi(QDialog):
-    def __init__(self, ebeveyn, en, boy, kat):
+    TURLER = (("GIF, hareketli", "gif"), ("PNG, açık kare", "png"), ("PNG, her kare ayrı dosya", "kareler"))
+
+    def __init__(self, ebeveyn, b, kat, etiket=None):
         super().__init__(ebeveyn)
-        self.setWindowTitle("PNG olarak dışa aktar")
+        self.setWindowTitle("Dışa aktar")
         f = QFormLayout(self)
-        self.kat, self.ayri = QComboBox(), QCheckBox("Her katmanı ayrı dosyaya yaz")
+        self.tur, self.bolum, self.kat, self.ayri = QComboBox(), QComboBox(), QComboBox(), QCheckBox("Her katmanı ayrı dosyaya yaz")
+        for ad, k in self.TURLER if len(b.kareler) > 1 else ():
+            self.tur.addItem(ad, k)
+        self.bolum.addItem(f"Bütün kareler ({len(b.kareler)})")
+        for e in b.etiketler:
+            self.bolum.addItem(f"{e.ad} ({e.son - e.ilk + 1})", e)
+            if e == etiket:
+                self.bolum.setCurrentIndex(self.bolum.count() - 1)
         for k in KATLAR:
-            if max(en, boy) * k <= 16384:
-                self.kat.addItem(f"{k} kat: {en * k} x {boy * k}" if k > 1 else f"Gerçek boy: {en} x {boy}", k)
+            if max(b.en, b.boy) * k <= 16384:
+                self.kat.addItem(f"{k} kat: {b.en * k} x {b.boy * k}" if k > 1 else f"Gerçek boy: {b.en} x {b.boy}", k)
         self.kat.setCurrentIndex(max(0, self.kat.findData(kat)))
+        if self.tur.count():
+            f.addRow("Tür", self.tur)
+            if b.etiketler:
+                f.addRow("Kareler", self.bolum)
+            self.tur.currentIndexChanged.connect(self._tur)
         f.addRow("Boy", self.kat)
         f.addRow("", QLabel("Oyun için gerçek boyu, paylaşmak için büyük boyu seç.\nBüyütünce pikseller keskin kalır.", objectName="ipucu"))
         f.addRow("", self.ayri)
         f.addRow(_dugmeler(self))
+        self._tur()
+
+    def secilen(self):
+        return self.tur.currentData() or "png"
+
+    def _tur(self, *_):
+        self.ayri.setEnabled(self.secilen() == "png")
+        self.bolum.setEnabled(self.secilen() != "png")
 
 
 # ---------- ana pencere ----------
 
-class PikselPenceresi(AnaPencere):
+class PikselPenceresi(Kareler, AnaPencere):
     """Her iş yeni bir piksel.Belge'dir; geçmiş bunları tutar, değişmeyen katmanlar ortaktır."""
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
@@ -750,6 +801,7 @@ class PikselPenceresi(AnaPencere):
         self.setAcceptDrops(True)
         self.ad, self.proje, self.klasor, self.kat_boyu = "Yeni çizim", None, None, 8
         self.gecmis, self.sira, self.kayitli, self.anahtar = [], -1, None, ""
+        self.agir = []  # geçmişteki her adımın getirdiği yeni piksellerin baytı
         self.pano, self.e_gonderler, self.kurtarilan, self.kurtar_isci = None, {}, None, None
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
@@ -769,6 +821,7 @@ class PikselPenceresi(AnaPencere):
         self.statusBar().addPermanentWidget(self.durum)
         self.s.durum.connect(self._durum_yaz)
         self._sag_kur()
+        self._kare_kur()
         self._menu_kur()
         self._secenek_kur()
         for o in self.panel.findChildren((QComboBox, QAbstractSpinBox)):
@@ -894,7 +947,7 @@ class PikselPenceresi(AnaPencere):
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
-        aktar = E(m, "PNG olarak dışa aktar...", self.disa_aktar, "Ctrl+E")
+        aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
@@ -933,6 +986,7 @@ class PikselPenceresi(AnaPencere):
         E(m, "Katmanı çoğalt", self.kat_cogalt, "Ctrl+J")
         E(m, "Alttakiyle birleştir", self.kat_birlestir, "Ctrl+Shift+E")
         E(m, "Katmanı sil", self.kat_sil)
+        self._kare_menusu(cubuk)
         m = self.arac_menu = cubuk.addMenu("&Araçlar")
         g = QActionGroup(self)
         ray = self.arac_cubugu = QToolBar("Araçlar")
@@ -960,6 +1014,8 @@ class PikselPenceresi(AnaPencere):
         onizle = E(m, "Önizle", self.onizle, "F5")
         self.e_izgara = E(m, "Izgara", self._izgara, "Ctrl+G", True)
         self.e_izgara.setChecked(True)
+        self.e_kareler = E(m, "Kare şeridi", self.kare_dok.setVisible, "F6", True)
+        self.e_kareler.setChecked(True)
         E(m, "Tuvali sığdır", self.s.sigdir, "Ctrl+0")
         E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
         E(m, "Yakınlaştır", lambda: self.s.yakinlas(1), "Ctrl++")
@@ -1093,19 +1149,24 @@ class PikselPenceresi(AnaPencere):
 
     def adim(self, b, anahtar="", i=None):
         """Yeni hâli geçmişe yazar. Aynı anahtarla art arda gelenler (ok tuşu, kaydırıcı) tek adım olur. i: seçili katman."""
+        self.dur()
         i = min(self.s.i if i is None else i, len(b.katmanlar) - 1)
         if anahtar and anahtar == self.anahtar and self.sira == len(self.gecmis) - 1 and self.b is not self.kayitli:
             self.gecmis[self.sira] = b, i
         else:
-            del self.gecmis[self.sira + 1:]
+            eski = {id(im) for k in self.b.katmanlar for im in P.tum(self.b, k)}
+            del self.gecmis[self.sira + 1:], self.agir[self.sira + 1:]
             self.gecmis.append((b, i))
-            del self.gecmis[:-max(20, min(500, GECMIS_BELLEK // (b.en * b.boy * 4)))]
+            self.agir.append(sum({id(im): im.nbytes for k in b.katmanlar for im in P.tum(b, k) if id(im) not in eski}.values()))
+            while len(self.gecmis) > 500 or len(self.gecmis) > 3 and sum(self.agir) > GECMIS_BELLEK:
+                del self.gecmis[0], self.agir[0]
             self.sira = len(self.gecmis) - 1
         self.anahtar = anahtar
         self.s.yaz(b, i)
         self._yenile()
 
     def git(self, yon):
+        self.dur()
         if self.s.vazgec():
             return  # çizerken Ctrl+Z yalnız o çizgiyi bırakır
         s = self.sira + yon
@@ -1114,10 +1175,16 @@ class PikselPenceresi(AnaPencere):
             self.s.yaz(*self.gecmis[s])
             self._yenile()
 
+    def _belge_yerine(self, b):
+        """Açık kareyi değiştirir; çizim aynı olduğu için geçmişe adım yazılmaz."""
+        if b is not self.b:
+            self.gecmis[self.sira], self.anahtar = (b, self.s.i), ""
+            self.s.yaz(b, self.s.i)
+        self._yenile()
+
     def kaydedilmemis(self):
-        """Yalnız seçim değiştiyse iş değişmiş sayılmaz."""
-        b, k = self.b, self.kayitli
-        return bool(b) and not (k and b.katmanlar is k.katmanlar and b.palet is k.palet)
+        """Yalnız seçim ya da açık kare değiştiyse iş değişmiş sayılmaz."""
+        return bool(self.b) and not (self.kayitli and P.ayni_is(self.b, self.kayitli))
 
     def _yenile(self):
         acik = bool(self.b)
@@ -1129,6 +1196,7 @@ class PikselPenceresi(AnaPencere):
         self.setWindowTitle(f"{self.ad}{' *' if self.kaydedilmemis() else ''} - {self.AD}" if acik else self.AD)
         self._liste_yenile()
         self._renk_yenile()
+        self._kare_yenile()
         self._durum_yaz()
         self.kucuk.update()
 
@@ -1181,7 +1249,8 @@ class PikselPenceresi(AnaPencere):
             L.append(f"Seçim: {k[2] - k[0]} × {k[3] - k[1]}")
         L.append(next(x[3] for x in ARACLAR if x and x[0] == s.arac))
         self.ipucu.setText("   ·   ".join(L))
-        self.durum.setText(f"{b.en} × {b.boy} piksel   ·   %{s.n * 100}")
+        kare = f"Kare {b.kare + 1}/{len(b.kareler)}   ·   " if len(b.kareler) > 1 else ""
+        self.durum.setText(f"{kare}{b.en} × {b.boy} piksel   ·   %{s.n * 100}")
 
     # --- araç ve renk ---
 
@@ -1279,7 +1348,7 @@ class PikselPenceresi(AnaPencere):
         self.palet_yaz(r for r in self.b.palet if r != self.s.renkler[0])
 
     def palet_cizimden(self):
-        r = P.resimden_palet(P.birlestir(self.b), 256)
+        r = P.resimden_palet(np.concatenate([P.birlestir(P.kareye(self.b, j)) for j in range(len(self.b.kareler))]), 256)
         if r:
             self.palet_yaz(r)
         else:
@@ -1317,6 +1386,7 @@ class PikselPenceresi(AnaPencere):
     def _araya(self, k, b=None):
         """Katmanı seçilinin üstüne koyar."""
         b, i = b or self.b, self.s.i + 1
+        k = P.uydur(b, k)
         self.adim(b._replace(katmanlar=(*b.katmanlar[:i], k, *b.katmanlar[i:])), i=i)
 
     def kat_ekle(self):
@@ -1340,8 +1410,7 @@ class PikselPenceresi(AnaPencere):
         elif not (L[i].gorunur and L[i - 1].gorunur):
             self.statusBar().showMessage("Birleştirmek için iki katman da görünür olmalı.", 6000)
         else:
-            im = P.birlestir(self.b._replace(katmanlar=L[i - 1:i + 1]))
-            self.adim(self.b._replace(katmanlar=(*L[:i - 1], P.Kat(L[i - 1].ad, P.dondur(im)), *L[i + 1:])), i=i - 1)
+            self.adim(P.katman_birlestir(self.b, i), i=i - 1)
 
     def kat_sil(self):
         L, i = self.b.katmanlar, self.s.i
@@ -1388,7 +1457,7 @@ class PikselPenceresi(AnaPencere):
     def renk_degistir(self):
         a, y = self.s.renkler
         b = P.renk_degistir(self.b, a, y)
-        if all(np.array_equal(k.im, e.im) for k, e in zip(b.katmanlar, self.b.katmanlar)):
+        if all(np.array_equal(x, y) for k, e in zip(b.katmanlar, self.b.katmanlar) for x, y in zip(P.tum(b, k), P.tum(self.b, e))):
             self.statusBar().showMessage(f"Çizimde {a} renginde piksel yok.", 6000)
         else:
             self.adim(b)
@@ -1448,7 +1517,7 @@ class PikselPenceresi(AnaPencere):
             self.adim(P.olcekle(self.b, *d.deger()[:2]))
 
     def kirp(self):
-        k = P.kutusu(self.b.secim) if self.b.secim is not None else P.kutusu(P.birlestir(self.b)[..., 3] > 0)
+        k = P.kutusu(self.b.secim) if self.b.secim is not None else P.kutusu(P.dolu_alan(self.b))
         if k:
             self.adim(P.tuval_boyu(self.b, k[2] - k[0], k[3] - k[1], -k[0], -k[1]))
 
@@ -1456,7 +1525,9 @@ class PikselPenceresi(AnaPencere):
 
     def _baslat(self, b, ad, proje=None, degisti=False):
         self.kurtarma_sil()
-        self.ad, self.proje, self.anahtar = ad, proje, ""
+        self.dur()
+        self.ad, self.proje, self.anahtar, self.agir, self.kare_secim = ad, proje, "", [0] if b else [], (0, 0)
+        self.aralik.setCurrentIndex(0)
         self.gecmis, self.sira = [(b, len(b.katmanlar) - 1)] if b else [], 0 if b else -1
         self.kayitli = None if degisti else b
         self.s.b = self.s.yuzen = None  # tuval yeniden sığsın
@@ -1483,9 +1554,9 @@ class PikselPenceresi(AnaPencere):
             if yol.suffix.lower() == ".tpx":
                 self._baslat(P.oku(yol), yol.name, str(yol))
             else:
-                im = P.resim_oku(yol)
-                h, w = im.shape[:2]
-                self._baslat(P.Belge(w, h, (P.Kat(yol.stem[:60], im),), P.resimden_palet(im) or P.PALETLER["Tayf 32"]), yol.name)
+                L, sureler = P.kareleri_oku(yol)
+                palet = P.resimden_palet(np.concatenate(L[::max(1, len(L) // 16)])) or P.PALETLER["Tayf 32"]
+                self._baslat(P.kareli(L, sureler, yol.stem[:60], palet), yol.name)
             self.klasor = str(yol.parent)
         self._dene("Açılamadı", f)
 
@@ -1529,27 +1600,59 @@ class PikselPenceresi(AnaPencere):
     proje_kaydet = kaydet  # öbür modüllerdeki adı
 
     def disa_aktar(self):
-        d = AktarPenceresi(self, self.b.en, self.b.boy, self.kat_boyu)
+        self.dur()
+        d = AktarPenceresi(self, self.b, self.kat_boyu, self.aralik.currentData())
         if d.exec_() != QDialog.Accepted:
             return
-        self.kat_boyu = d.kat.currentData()
-        yol = self._hedef_sor("PNG olarak dışa aktar", ".png", "PNG (*.png)")
-        if yol:
+        self.kat_boyu, tur, etiket = d.kat.currentData(), d.secilen(), d.bolum.currentData()
+        yol = self._hedef_sor("GIF olarak dışa aktar", ".gif", "GIF (*.gif)") if tur == "gif" else self._hedef_sor("PNG olarak dışa aktar", ".png", "PNG (*.png)")
+        if not yol:
+            return
+        if tur == "gif":
+            self.gif_aktar(yol, self.kat_boyu, etiket)
+        elif tur == "kareler":
+            self.kareleri_aktar(yol, self.kat_boyu, etiket)
+        else:
             self.aktar(yol, self.kat_boyu, d.ayri.isChecked())
 
+    def gif_aktar(self, yol, kat=1, etiket=None):
+        L = []
+
+        def f():
+            kareler = len(P.oynatma(self.b, etiket))
+            if kareler * self.b.en * self.b.boy * kat * kat > 1_500_000_000:
+                raise ValueError("Bu boyda GIF belleğe sığmaz. Daha küçük bir kat seç.")
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                veri, azaldi = P.gif(self.b, etiket, kat)
+            finally:
+                QApplication.restoreOverrideCursor()
+            dosya.bayt_yaz(yol, veri)
+            L.append(azaldi)
+        if self._dene("Dışa aktarılamadı", f):
+            self.bildir(f"✓ Aktarıldı: {yol.name}" + (". GIF en çok 255 renk taşır, benzer renkler birleştirildi." if L[0] else ""), yol)
+
+    def kareleri_aktar(self, yol, kat=1, etiket=None):
+        kareler = range(etiket.ilk, etiket.son + 1) if etiket else range(len(self.b.kareler))
+        self._pngler([(yol.with_name(f"{yol.stem}-{i:03d}.png"), P.kareye(self.b, j)) for i, j in enumerate(kareler, 1)], kat)
+
     def aktar(self, yol, kat=1, ayri=False):
+        if ayri:
+            self._pngler([(yol.with_name(f"{yol.stem}-{i + 1}.png"), self.b._replace(katmanlar=(k._replace(gorunur=True),)))
+                          for i, k in enumerate(self.b.katmanlar)], kat)
+        else:
+            self._pngler([(yol, self.b)], kat, False)
+
+    def _pngler(self, isler, kat, denetle=True):
+        """isler: (dosya, belge). denetle: var olan dosyaların üstüne sormadan yazmaz."""
         yazilan = []
 
         def f():
-            isler = [(yol, P.birlestir(self.b))]
-            if ayri:
-                isler = [(yol.with_name(f"{yol.stem}-{i + 1}.png"), P.birlestir(self.b._replace(katmanlar=(k._replace(gorunur=True),))))
-                         for i, k in enumerate(self.b.katmanlar)]
-                var = next((y for y, _ in isler if y.exists()), None)
-                if var:
-                    raise OSError(f"{var.name} zaten var. Başka bir ad ver.")
-            for y, im in isler:
-                dosya.bayt_yaz(y, P.png(im, kat))
+            var = next((y for y, _ in isler if y.exists()), None) if denetle else None
+            if var:
+                raise OSError(f"{var.name} zaten var. Başka bir ad ver.")
+            for y, b in isler:
+                dosya.bayt_yaz(y, P.png(P.birlestir(b), kat))
                 yazilan.append(y)
         if self._dene("Dışa aktarılamadı", f):
             self.bildir(f"✓ Aktarıldı: {yazilan[0].name}" + (f" ve {len(yazilan) - 1} dosya daha" if len(yazilan) > 1 else ""), yazilan[0])
