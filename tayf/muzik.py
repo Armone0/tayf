@@ -18,11 +18,14 @@ import beste
 import besteci
 import calgi
 import motor
+import otomasyon
 import ses
 import sesefekt
 import seshizmet
 import tema
 from beste import ADIM, OLCU, PPQ
+from midigiris import MidiGiris
+from muzikoto import Otomasyonlu
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni
 from parcalar import AnaPencere, Isci, Kaydirici, ayrac
 
@@ -42,7 +45,8 @@ class AyarPaneli(QWidget):
     """Çalgının ya da efektin ayarları; tanımı calgi.py'deki AYARLAR biçimindedir."""
     degisti = pyqtSignal(str, object)
 
-    def __init__(self, tur, tanim):
+    def __init__(self, tur, tanim, menu=None):
+        """menu(ad, yer): kaydırıcıya sağ tıklanınca."""
         super().__init__(objectName="bosluk")
         self.o, d = {}, QVBoxLayout(self)
         d.setContentsMargins(0, 0, 0, 0)
@@ -60,6 +64,9 @@ class AyarPaneli(QWidget):
                 az, cok, ilk = g
                 o = Kaydirici(etiket, az, cok, 1, ilk, arac=not az < 0 < cok)
                 o.degisti.connect(lambda v, ad=ad: self.degisti.emit(ad, int(v)))
+                if menu:
+                    o.setContextMenuPolicy(Qt.CustomContextMenu)
+                    o.customContextMenuRequested.connect(lambda yer, o=o, ad=ad: menu(ad, o.mapToGlobal(yer)))
                 d.addWidget(o)
             self.o[ad] = o
 
@@ -187,6 +194,8 @@ class DisaAktar(QDialog):
         d.addLayout(f)
         d.addWidget(self.tavan)
         s, tamam, vazgec = QHBoxLayout(), QPushButton("Yer seç...", objectName="ana"), QPushButton("Vazgeç")
+        tamam.setDefault(True)  # yoksa Enter ilk eklenen düğmeye, Vazgeç'e gider
+        vazgec.setAutoDefault(False)
         tamam.clicked.connect(self.accept)
         vazgec.clicked.connect(self.reject)
         s.addStretch(1)
@@ -211,7 +220,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(AnaPencere):
+class Muzik(Otomasyonlu, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -239,6 +248,9 @@ class Muzik(AnaPencere):
         self.aktar_isci.bitti.connect(self._aktarildi)
         self.aktar_isci.hata.connect(self._aktarilamadi)
         self.ilerledi.connect(lambda o: self.bildir(f"Dışa aktarılıyor: %{o * 100:.0f}", dugme=("Durdur", self._aktarmayi_durdur)) or self.bildirim_sure.stop())
+        self.midi, self._oynayan = MidiGiris(self), set()
+        self.midi.nota.connect(self._midi_nota)
+        self.midi.dugme.connect(self._midi_dugme)
         self.yukle_t = QTimer(self, singleShot=True, interval=25, timeout=self._motora_ver)
         self.yeni_nota = False
         self.bekle = QTimer(self, singleShot=True, interval=500, timeout=self.adim)
@@ -377,6 +389,8 @@ class Muzik(AnaPencere):
         mk.setWidget(self.mikser)
         self.mikser.setToolTip("S: sustur · T: tek başına çal · Çift tıkla: sıfırla · Sağ tık: menü")
         self.sekme.addTab(mk, "Mikser")
+        for w, ad in zip(self._oto_kur(serit, izgara, alan), ("Otomasyon", "Denetçiler")):
+            self.sekme.addTab(w, ad)
         self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
         self.duzen_d = QPushButton("Düzen 1")
         self.duzen_d.setMenu(QMenu(self.duzen_d))
@@ -502,6 +516,9 @@ class Muzik(AnaPencere):
         for ad, etiket, az, cok, ilk in (("duzey", "Düzey", 0, 125, 78), ("pan", "Yön", -100, 100, 0), ("perde", "Perde (yarım ses)", -48, 48, 0), ("salinim", "Salınım payı", 0, 200, 100)):
             o = self.k_kay[ad] = Kaydirici(etiket, az, cok, 1, ilk, arac=ad == "duzey")
             o.degisti.connect(lambda x, ad=ad: self._kanal_yaz(ad, int(x)))
+            if ad in otomasyon.SESLER:
+                o.setContextMenuPolicy(Qt.CustomContextMenu)
+                o.customContextMenuRequested.connect(lambda yer, o=o, ad=ad: self.ayar_menusu(["kanal", self.kanal_no, ad], o.mapToGlobal(yer)))
             d.addWidget(o)
         self.k_kay["salinim"].setToolTip("Üstteki salınımın yüzde kaçı bu kanala uygulansın")
         self.k_iz = QComboBox()
@@ -656,9 +673,10 @@ class Muzik(AnaPencere):
         m.addSeparator()
         E(m, "Bütün sesleri sustur", self.sustur, "Ctrl+H")
         E(m, "Ses aygıtını yeniden bul", self.motor.aygiti_yenile)
+        E(m, "MIDI klavyeyi bul", self.midi_yenile)
 
         m = cubuk.addMenu("&Görünüm")
-        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"))):
+        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"))):
             E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus)
         m.addSeparator()
         self.e_ters = E(m, "Düzen altta", lambda _: self._yerlesim_degisti(), secmeli=True)
@@ -816,7 +834,7 @@ class Muzik(AnaPencere):
             self.adim()
 
     def _ciz(self):
-        for o in (self.raf, self.piyano, self.duzen, self.mini, self.mikser):
+        for o in (self.raf, self.piyano, self.duzen, self.mini, self.mikser, self.egriler):
             o.update()
 
     def _motora_ver(self):
@@ -871,6 +889,7 @@ class Muzik(AnaPencere):
         self._duzen_goster()
         self.kanal_goster(True)
         self._iz_goster()
+        self._oto_goster()
         self._kip_goster()
         self.yeni_nota = True
         self._motora_ver()
@@ -971,7 +990,8 @@ class Muzik(AnaPencere):
             else:
                 self.tik = m.tik
                 self._konum_goster()
-        for o in (self.duzen, self.piyano):
+        self._oto_yurut()
+        for o in (self.duzen, self.piyano, self.egriler):
             if o.isVisible():
                 o.yurut()
         tepe, vuran = m.tepeler()
@@ -996,6 +1016,7 @@ class Muzik(AnaPencere):
             self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler)
             self.motor.git(self.tik)
             self.ekran_t.start()
+            self.midi_ac()
             self.raf.setFocus()
 
     def hideEvent(self, e):
@@ -1009,6 +1030,7 @@ class Muzik(AnaPencere):
             if self.caliyor:
                 self.cal()
             self.ekran_t.stop()
+            self.midi.kapat()
             self.motor.kapat()
 
     def _ses_hatasi(self, m):
@@ -1127,6 +1149,7 @@ class Muzik(AnaPencere):
         self.desen_no = no
         self.piyano.secim = []
         self._desenleri_goster()
+        self._oto_goster()
         self.raf.olc()
         self.piyano.ortala()
         if not self.sarki:
@@ -1306,13 +1329,18 @@ class Muzik(AnaPencere):
     def _panel(self, paneller, yigin, tur, tanimlar, islev):
         """Türün ayar panelini gösterir; panel ilk istenişte kurulur."""
         if tur and tur not in paneller:
-            p = paneller[tur] = AyarPaneli(tur, tanimlar[tur])
-            p.degisti.connect(islev)
-            self._odaksiz(p)
+            p = paneller[tur] = self.ayar_paneli(tur, tanimlar[tur], islev, (lambda ad: ["efekt", self.efekt_no, ad]) if paneller is self.e_paneller else None)
             yigin.addWidget(p)
         for t, p in paneller.items():
             p.setVisible(t == tur)
         return paneller.get(tur)
+
+    def ayar_paneli(self, tur, tanim, islev, hedef=None):
+        """hedef(ad): ayarın otomasyondaki karşılığı; verilirse sağ tıkta otomasyon menüsü çıkar."""
+        p = AyarPaneli(tur, tanim, hedef and (lambda ad, yer: self.ayar_menusu(hedef(ad), yer)))
+        p.degisti.connect(islev)
+        self._odaksiz(p)
+        return p
 
     def _dalga_ciz(self):
         k = self.kanal()
@@ -1326,6 +1354,7 @@ class Muzik(AnaPencere):
 
     def _kanal_yaz(self, ad, x):
         self.kanal()[ad] = x
+        self.oynandi(["kanal", self.kanal_no, ad])
         self.degisti(notalar=ad == "salinim", bekle=True)
 
     def _katman_menusu(self):
@@ -1679,6 +1708,7 @@ class Muzik(AnaPencere):
     def _efekt_yaz(self, ad, x):
         e = self.efekt()
         e["ayar"][ad] = x
+        self.oynandi(["efekt", e["id"], ad])
         if e["tur"] == "eko":
             self.e_egri.yaz(e["ayar"])
         self.degisti(notalar=False, bekle=True)
@@ -1744,6 +1774,8 @@ class Muzik(AnaPencere):
         z, m = self.v["mikser"][i], QMenu(self)
         m.addAction("Adını değiştir...", lambda: self.mikser_adlandir(i))
         m.addAction("Düzeyini ve yönünü sıfırla", lambda: (z.update(duzey=80, pan=0), self.degisti(notalar=False)))
+        for ad, (etiket, *_) in otomasyon.SESLER.items():
+            m.addAction(f"{etiket} otomasyonu ve bağları...", lambda ad=ad: self.ayar_menusu(["iz", i, ad], yer))
         m.addAction("Efektlerini kaldır", lambda: (z.update(efekt=[]), self.degisti(notalar=False), self._iz_goster()))
         m.addSeparator()
         m.addAction("Mikser izi ekle", self._mikser_ekle)
@@ -2037,6 +2069,7 @@ class Muzik(AnaPencere):
             "Yeşil ışık: sustur, sağ tık: yalnız onu çal   Düğmeler: yukarı aşağı sürükle, çift tıkla sıfırla\n\n"
             "Piyano ve şarkı düzeni: tıkla, koy   Sürükle: taşı   Sağ kenar: uzat   Sağ tık: sil\n"
             "Ctrl ile sürükle: seç   Shift ile sürükle: kopyala   Alt: ızgaraya yapışma   Oklar: seçileni kaydır\n"
+            "Bir ayara sağ tıkla: otomasyon eğrisi, denetçi ya da MIDI düğmesi bağla   F10: otomasyon   F11: denetçiler\n"
             "Piyanoda Alt+1 çiz, Alt+2 fırça, Alt+3 bıçak, Alt+4 sustur   F8: tempoyu vurarak gir\n"
             "Düzende Böl, Sustur ve İçini kaydır üstteki düğmelerde   Ctrl+Shift+U: seçili parçalara ayrı desen\n"
             "Ctrl+Tekerlek: yakınlaş   Shift+Tekerlek: yana kay   Orta tuş: tutup kaydır\n"

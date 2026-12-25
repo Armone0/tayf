@@ -15,11 +15,15 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, ölçüler:** 3/4, 5/8, 7/8, 9/8 ve öbürleri. Şarkının ölçüsü ayrı, her desenin kendi ölçüsü ayrı seçilebilir; cetvel, ızgara, konum ve metronom ona uyar. Hazır usuller kendi ölçüsüyle gelir.
 - **Korkut, düzen araçları:** parçayı böl, sustur, yeri değişmeden içini kaydır, ayrı desene çevir. Bölüm adları, şarkının ortasında tempo değişimi ve yavaş geçiş, izlere renk, şarkının tamamını gösteren küçük harita ve aynı desenlerle birkaç ayrı düzen.
 - **Korkut, yerleşim:** düzen alta, ayarlar sola alınabilir ya da gizlenebilir; yerleşimler adıyla kaydedilir.
+- **Korkut, otomasyon:** kanal, mikser ve efekt ayarları şarkı boyunca kendiliğinden değişir. Ayara sağ tıkla, eğriyi Otomasyon sekmesinde çiz ya da kayıt açıkken çalarken ayarı oynat. Eğri desende ya da düzende ayrı parça olarak durur.
+- **Korkut, denetçiler:** dalga, tepe izleyici, zarf, formül ve X-Y alanı bir ya da birkaç ayarı birden oynatır.
+- **Korkut, Dışa aktar:** Enter artık pencereyi kapatmıyor, kayıt yerini soruyor.
+- **Korkut, MIDI klavye:** takılı klavye kendiliğinden bulunur; vuruş gücü ve pedal çalışır, düğmeleri istediğin ayara bağlanır.
 - **Korkut, kanallar arası bağlar:** kesme grubu (kapalı zil açık zili susturur), katman (bir kanalın notaları başka kanallarda da çalar), kanala ayrı salınım payı ve kanal grupları.
 
 ### Değişti
 
-- **Korkut hızlandı:** ses artık pencereden ayrı bir işlemde üretiliyor; çalarken nota eklemek, efekt denemek ya da ayar sürüklemek sesi bekletmiyor. Çalarken ekranda yalnız çizgi, ışıklar ve göstergeler yeniden çiziliyor. Koro, Flanger ve Fazer iki kattan hızlı, sesleri aynı. Durunca, yankılar sönünce işlemci boşta kalıyor.
+- **Korkut hızlandı:** ses artık pencereden ayrı bir işlemde üretiliyor; çalarken nota eklemek, efekt denemek ya da ayar sürüklemek sesi bekletmiyor. Çalarken ekranda yalnız çizgi, ışıklar ve göstergeler yeniden çiziliyor. Koro, Flanger ve Fazer iki kattan hızlı, sesleri aynı. Durunca, yankılar sönünce ses işlemi seyrek uyanır.
 
 ## [2.8.1] - 2026-12-25
 

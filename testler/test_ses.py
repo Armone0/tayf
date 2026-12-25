@@ -17,6 +17,7 @@ import beste
 import besteci
 import calgi
 import motor
+import otomasyon
 import ses
 import sesefekt
 import seshizmet
@@ -300,6 +301,83 @@ def zaman(d):
         raise AssertionError(ad)
 
 
+def otomasyonlar(d):
+    """Eğriler, denetçiler, formül süzgeci, motorun eğriyi uygulaması, dosya."""
+    n = [[0, 0, 0], [100, 1, 0], [100, 0.5, 60], [200, 1, 0]]
+    assert [otomasyon.egri(n, t) for t in (-5, 0, 50, 100, 200, 999)] == [0, 0, 0.5, 0.5, 1, 1] and 0.5 < otomasyon.egri(n, 150) < 0.75
+    for ad in otomasyon.BICIMLER:
+        b = otomasyon.bicim(ad, OLCU, PPQ)
+        assert b == sorted(b, key=lambda x: x[0]) and b[-1][0] <= OLCU and all(0 <= y <= 1 for _, y, _ in b), ad
+    f = otomasyon.formul("0.5 + 0.5*sin(v/4) if a > 0.2 else 9**9**9")
+    assert f(v=1, s=0, a=1, b=0, c=0, t=0) == 1 and f(v=1, s=0, a=0, b=0, c=0, t=0) == 0
+    for kotu in ("__import__('os')", "v.real", "[1][0]", "(lambda: 1)()", "sin(x=1)", "'a'*9", "q", "sin", "", "v("):
+        try:
+            otomasyon.formul(kotu)
+        except ValueError:
+            continue
+        raise AssertionError(kotu)
+    v = beste.bos()
+    v["mikser"][0]["efekt"] = [{"id": 70, "tur": "suzgec", "acik": True, "yan": 0, "ayar": sesefekt.Suzgec().a}, {"id": 71, "tur": "oda", "acik": True, "yan": 0, "ayar": sesefekt.Yankilanim().a}]
+    assert otomasyon.aralik(v, ["efekt", 70, "kesim"]) and not otomasyon.aralik(v, ["efekt", 70, "tur"]) and not otomasyon.aralik(v, ["efekt", 71, "sure"]) and not otomasyon.aralik(v, ["efekt", 5, "a"])
+    desen, k = v["desenler"][0], v["kanallar"][0]["id"]
+    desen["nota"] = {str(k): [[i * ADIM, ADIM, 40, 100, 0] for i in range(16)]}
+    ses1 = motor.dok(v, {}, False, desen["id"])
+    # kanal düzeyi yarıda sıfıra iner
+    desen["oto"] = [{"hedef": ["kanal", k, "duzey"], "nokta": [[0, 0.62, 0], [OLCU // 2, 0.62, 0], [OLCU // 2, 0, 0]]}]
+    v["mikser"][0]["efekt"] = []
+    ses2 = motor.dok(v, {}, False, desen["id"])
+    yari = ses2.shape[1] // 2
+    assert np.abs(ses2[:, :yari // 2]).max() > 0.05 and np.abs(ses2[:, int(HIZ * 1.1):int(HIZ * 1.9)]).max() < 1e-3 and np.abs(ses1).max() > 0.05
+    # kısık kanal eğriyle açılır, susturulan açılmaz
+    v["kanallar"][0]["duzey"] = 0
+    assert np.abs(motor.dok(v, {}, False, desen["id"])).max() > 0.05
+    v["kanallar"][0]["sessiz"] = True
+    assert np.abs(motor.dok(v, {}, False, desen["id"])).max() == 0
+    v["kanallar"][0].update(sessiz=False, duzey=80)
+    desen["oto"] = []
+    # her denetçi çalışır, sınırlar içinde kalır; ters bağ ters gider
+    v["denetim"] = []
+    for i, tur in enumerate(otomasyon.ADLAR):
+        x = otomasyon.denetci(80 + i, tur, 1)
+        x.update(kanal=k, hedef=[[["iz", 1 + i, "duzey"], 0, 80, 20]])
+        v["denetim"].append(x)
+    v["denetim"][0]["ayar"]["sure"] = "1/4"
+    m = motor.Motor()
+    m.yukle(v, False, desen["id"], {})
+    m.cal(0)
+    gor = []
+    for _ in range(170):
+        m.uret()
+        gor.append([m.oto["iz", 1 + i, "duzey"] for i in range(5)])
+    gor = np.array(gor)
+    assert gor.min() >= 25 - 1e-6 and gor.max() <= 100 + 1e-6 and (np.ptp(gor[:, :4], 0) > 10).all() and np.ptp(gor[:, 4]) == 0, (gor.min(0), gor.max(0))
+    # şarkıda: ilk parçadan önce ayarın kendisi, parça bitince son değer
+    v["denetim"], desen["oto"] = [], [{"hedef": ["iz", 0, "pan"], "nokta": [[0, 0, 0], [OLCU, 1, 0]]}]
+    v["parcalar"] = [{"id": 90, "iz": 0, "bas": OLCU, "uzun": OLCU, "ofset": 0, "desen": desen["id"]}]
+    h = otomasyon.Harita(v, True, desen["id"])
+    assert h.degerler(0) == {} and abs(h.degerler(OLCU * 1.5)["iz", 0, "pan"]) < 1e-6 and h.degerler(9 * OLCU)["iz", 0, "pan"] > 99
+    v["izler"][0]["sessiz"] = True
+    assert not otomasyon.Harita(v, True, desen["id"])
+    # dosya
+    v["denetim"], v["midi"] = [otomasyon.denetci(80, "formul", 1)], [[7, ["iz", 0, "duzey"]]]
+    beste.kaydet(v, {}, d / "o.tmz")
+    y = beste.ac(d / "o.tmz")[0]
+    assert y["denetim"] == v["denetim"] and y["desenler"][0]["oto"] == desen["oto"] and y["midi"] == v["midi"]
+    for bozuk in ({"midi": [[200, ["iz", 0, "duzey"]]]}, {"denetim": [{**v["denetim"][0], "tur": "yok"}]}, {"denetim": [{**v["denetim"][0], "hedef": [[["os", 1, "a"], 0, 0, 1]]}]}):
+        try:
+            beste.denetle({**json.loads(json.dumps(v)), **bozuk})
+        except (ValueError, TypeError, KeyError):
+            continue
+        raise AssertionError(bozuk)
+    # sayısal her efekt ayarı ara değer alabilir
+    for tur, sinif in sesefekt.EFEKTLER.items():
+        e = sinif()
+        for oran in (0, 0.333, 0.77, 1):
+            e.a = {a: g[-1] if isinstance(g[0], tuple) or a in sinif.OTOSUZ else g[0] + (g[1] - g[0]) * oran for a, _, *g in sinif.AYARLAR}
+            x = e.isle(np.random.default_rng(1).normal(0, 0.1, (2, BLOK)).astype(np.float32), None)
+            assert np.isfinite(x).all(), (tur, oran)
+
+
 def ritim(d):
     """Olasılık, kanala ayrı salınım, kesme grubu, katman, Öklid, hazır ritimler ve usuller."""
     v = beste.bos()
@@ -463,7 +541,7 @@ def ayri_islem():
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, ritim, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

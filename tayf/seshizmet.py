@@ -76,7 +76,7 @@ class Hizmet:
         while self.uyari:
             u.append(self.uyari.popleft())
         tik, no = self.c.duyulan() if self.c else (m.tik, m.no)
-        return {"no": no, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "aygit": self.c.aygit if self.c else "", "tepe": tepe, "vuran": vuran, "uyari": u,
+        return {"no": no, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "oto": m.oto, "aygit": self.c.aygit if self.c else "", "tepe": tepe, "vuran": vuran, "uyari": u,
                 "kisma": {no: e.kisma for no, e in list(m.efekt.items()) if hasattr(e, "kisma")}}
 
     def kapat(self):
@@ -98,7 +98,7 @@ class SesMotoru(QObject):
         self._bosalt()
 
     def _bosalt(self):
-        self.tik, self.bitti, self.yuk, self.aygit, self.kisma = 0.0, False, 0.0, "", {}
+        self.tik, self.bitti, self.yuk, self.aygit, self.kisma, self.oto = 0.0, False, 0.0, "", {}, {}
         self.no, self._tepe, self._vuran, self._giden = 0, None, {}, {}
         self.kilit, self.sira, self.yerel, self.surec = threading.Lock(), queue.Queue(), None, None
         self.tur, self.bitis = object(), threading.Event()  # bu açılışın kimliği; yerelde çalışan bittiğinde
@@ -191,7 +191,7 @@ class SesMotoru(QObject):
         with self.kilit:
             if d["no"] == self.no:  # daha eskiyse son çal, dur ya da git emrinden öncesini anlatıyor
                 self.tik, self.bitti = d["tik"], d["bitti"]
-            self.yuk, self.aygit, self.kisma = d["yuk"], d["aygit"], d["kisma"]
+            self.yuk, self.aygit, self.kisma, self.oto = d["yuk"], d["aygit"], d["kisma"], d["oto"]
             t = self._tepe
             self._tepe = np.maximum(t, d["tepe"]) if t is not None and t.shape == d["tepe"].shape else d["tepe"]
             for k, x in d["vuran"].items():
@@ -266,7 +266,7 @@ def calis(adres):
     with Listener(adres, authkey=os.environ.pop(ANAHTAR).encode()) as l:
         b = l.accept()
     bekci.cancel()
-    h, bitti, hata = Hizmet(), threading.Event(), []
+    h, bitti, uyan, hata = Hizmet(), threading.Event(), threading.Event(), []
 
     def dinle():
         try:
@@ -279,15 +279,20 @@ def calis(adres):
                         break
                     e, sonraki = (*sonraki[:4], sonraki[4] or e[4]), None
                 h.komut(*e)
+                uyan.set()
                 e = sonraki or b.recv()
         except (EOFError, OSError):
             pass
         except Exception as x:  # noqa: BLE001
             hata.append(("hata", f"{type(x).__name__}: {x}"))
         bitti.set()
+        uyan.set()
     threading.Thread(target=dinle, daemon=True).start()
     try:
         while not bitti.wait(0.016):
+            if not h.m.canli():  # sessizken saniyede sekiz kez yeter; emir gelince hemen uyanır
+                uyan.wait(0.12)
+            uyan.clear()
             b.send(h.durum())
         if hata:
             b.send({**h.durum(), "uyari": hata})
