@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.5.3] - 2026-12-25
+
+Ana menüde ışık kolları yeniden uzun ve pürüzsüz.
 
 ### Düzeltildi
 
