@@ -22,10 +22,19 @@ Ayrı bir test aracı yok, dosyalar doğrudan çalışır:
 ```powershell
 $env:PYTHONUTF8 = 1
 python testler/test_islem.py                                    # tek dosya
+python testler/sec.py canli                                     # değişikliğine bağlı testleri listeler
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
 `test_uygulama.py`, `test_arsiv.py`, `test_menu.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+
+GitHub'da testler gruplar hâlinde yan yana çalışır:
+
+- **PR'da ve `canli` dalında** yalnız değişen dosyaya bağlı testler. Bağları `testler/sec.py` import satırlarından okur, elle liste tutulmaz. Bağı bilinmeyen bir dosya değişirse hepsi çalışır.
+- **Yalnız belge** (`docs/`, `.md`) değişince hiçbiri.
+- **`main`'e giden PR'da ve `main`'de** hepsi; sürümden önce bunun geçmesi beklenir.
+
+Ana pencere bütün modülleri açtığı için `tayf/` içindeki çoğu dosya testlerin çoğuna bağlıdır. Yeni test dosyası kendiliğinden çalışır; uzun sürüyorsa `sec.py` içindeki `GRUPLAR`'a yerleştir.
 
 ## Hangi dosya ne yapıyor?
 
@@ -76,7 +85,7 @@ python exe_yap.py
 
 - `main` üzerinden kısa adlı bir dal aç: `webp-kaydetme`, `kolaj-16-9` gibi.
 - Her commit tek bir işi anlatsın.
-- PR açmadan önce dört test dosyasını da çalıştır. Görünen değişikliklere ekran görüntüsü ekle.
+- PR açmadan önce değişikliğine bağlı testleri çalıştır. Görünen değişikliklere ekran görüntüsü ekle.
 - Yol haritasındaki bir iş başlarsa ya da biterse aynı PR'da `docs/yol-haritasi/yol.json` içindeki durumunu (`d`) da güncelle: `simdi`, `bitti`.
 
 Katkın GPL-3.0 ile yayınlanır.

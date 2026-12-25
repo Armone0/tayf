@@ -4,12 +4,50 @@ on:
   push:
     branches: [main, canli]
   pull_request:
+  workflow_dispatch:
+
+# Aynı PR'a yeni gönderim gelince eskisi durur
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  sec:
+    name: Testleri seç
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      gruplar: ${{ steps.sec.outputs.gruplar }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      # main'e giden PR'da, main'de ve elle çalıştırınca hepsi; öbürlerinde yalnız değişene bağlı olanlar
+      - id: sec
+        env:
+          HEPSI: ${{ github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
+          ONCEKI: ${{ github.event.before }}
+        run: |
+          taban=HEAD^1
+          if [ "$HEPSI" = true ]; then
+            taban=hepsi
+          elif [ -n "$ONCEKI" ]; then
+            taban=$ONCEKI
+            git fetch --depth=1 origin "$ONCEKI" || taban=hepsi
+          fi
+          python3 testler/sec.py "$taban"
+
   test:
+    name: ${{ matrix.ad }}
+    needs: sec
+    if: needs.sec.outputs.gruplar != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.sec.outputs.gruplar) }}
     runs-on: windows-latest
     timeout-minutes: 20
     env:
@@ -20,8 +58,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-          cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install uv==0.9.18 && uv pip install --system -r requirements.txt  # pip'ten hızlı kurar
+        shell: bash
       - name: Yapay zekâ modelleri (önbellek)
         id: model
         uses: actions/cache@v6
@@ -45,16 +83,15 @@ jobs:
           echo "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749 *tayf/model/tikla-kodlayici.onnx" | sha256sum -c
           curl -fsSL --retry 3 -o tayf/model/tikla-cozucu.onnx https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_single.onnx
           echo "93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d *tayf/model/tikla-cozucu.onnx" | sha256sum -c
-      - run: python testler/test_islem.py
-      - run: python testler/test_coklu.py
-      - run: python testler/test_uygulama.py
-      - run: python testler/test_arsiv.py
-      - run: python testler/test_sayfa.py
-      - run: python testler/test_duzen.py
-      - run: python testler/test_zeka.py
-      - run: python testler/test_sistem.py
-      - run: python testler/test_yapay.py
-      - run: python testler/test_canli.py
-      - run: python testler/test_onizle.py
-      - run: python testler/test_menu.py
-      - run: python -u -X faulthandler testler/test_katman.py  # Qt ve onnxruntime çökerse yeri görünsün
+      - name: Testler
+        shell: bash
+        env:
+          TESTLER: ${{ matrix.testler }}
+        run: |
+          hata=0
+          while read -r t; do
+            echo "::group::$t"
+            python -u -X faulthandler testler/$t < /dev/null || { hata=1; echo "::error::$t geçmedi"; }  # Qt ve onnxruntime çökerse yeri görünsün
+            echo "::endgroup::"
+          done <<< "$TESTLER"
+          exit $hata

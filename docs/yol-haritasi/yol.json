@@ -40,7 +40,7 @@
   {"id": "webp", "ad": "WebP olarak dışa aktarma", "m": "ayzit", "d": "bitti"},
   {"id": "kolaj", "ad": "Kolajda 16:9 boy", "m": "ayzit", "d": "bitti", "ilgili": ["hdr"], "pr": 6}
 ]},
-{"id":"s2-4","no":"2.4","ad":"Kopyalar, geçmiş, karşılaştırma","tarih":"24 Aralık 2026","ozet":"GitHub'da yayında ve masaüstünde kurulu olan sürüm.","isler":[
+{"id":"s2-4","no":"2.4","ad":"Kopyalar, geçmiş, karşılaştırma","tarih":"24 Aralık 2026","ozet":"2.3 ile birlikte GitHub'da yayınlandı.","isler":[
   {"id": "surukle", "ad": "Fotoğrafın üstünde sürükleyerek ayar", "m": "ayzit", "d": "bitti", "pr": 12},
   {"id": "bayrak", "ad": "Bayraklar ve renk etiketleri", "m": "ayzit", "d": "bitti", "ilgili": ["kutuphane"], "pr": 13},
   {"id": "sacak", "ad": "Mor ve yeşil saçak giderme", "m": "ayzit", "d": "bitti", "pr": 15},
@@ -48,7 +48,7 @@
   {"id": "karsilastir", "ad": "İki fotoğrafı karşılaştırma", "m": "ayzit", "d": "bitti", "ilgili": ["bayrak"], "pr": 19},
   {"id": "menuler", "ad": "Toparlanmış menüler", "m": "ortak", "d": "bitti", "pr": 20}
 ]},
-{"id":"s2-5","no":"2.5","ad":"Ayzıt derinleşiyor","tarih":"Kurulmayı bekliyor","ozet":"İşler bitti. Sırada masaüstü kurulumu var.","isler":[
+{"id":"s2-5","no":"2.5","ad":"Ayzıt derinleşiyor, ana menü geliyor","tarih":"25 Aralık 2026","ozet":"Tayf artık ana menüyle açılıyor, modüller birbirine görsel gönderiyor. GitHub'da yayında ve masaüstünde kurulu olan sürüm.","isler":[
   {"id": "cekimisigi", "ad": "RAW için çekim ışığı", "m": "ayzit", "d": "bitti", "ilgili": ["beyaz"], "pr": 22},
   {"id": "maskeegri", "ad": "Maskede ton eğrisi ve renklendirme", "m": "ayzit", "d": "bitti", "ilgili": ["maskebir"], "pr": 25},
   {"id": "keskin", "ad": "Dışa aktarırken keskinleştirme", "m": "ayzit", "d": "bitti", "pr": 26},
@@ -60,9 +60,6 @@
   {"id": "vektorskop", "ad": "Vektörskop", "m": "ayzit", "d": "bitti", "pr": 33},
   {"id": "lens", "ad": "Lense göre süzme", "m": "ayzit", "d": "bitti", "ilgili": ["kutuphane"], "pr": 34},
   {"id": "mcpbilgi", "ad": "Yapay zekâya fotoğraf bilgisi", "m": "ortak", "d": "bitti", "ilgili": ["mcp"], "pr": 24},
-  {"id": "kur25", "ad": "2.5'i masaüstüne kurma", "m": "ortak", "d": "bekliyor", "not": "Önce masaüstünde denenecek, GitHub yayınına sonra karar verilecek."}
-]},
-{"id":"menu","no":"Şimdi","ad":"Ana menü ve ekosistem","tarih":"25 Aralık 2026","ozet":"Tayf açılınca hangi modülü istediğini soracak, modüller birbirine görsel gönderecek.","isler":[
   {"id": "pulgen", "ad": "Yeni panel tasarımı", "m": "ulgen", "d": "bitti", "ilgili": ["panel"], "pr": 35},
   {"id": "ptulpar", "ad": "Yeni panel tasarımı", "m": "tulpar", "d": "bitti", "ilgili": ["panel"], "pr": 35},
   {"id": "pulukayin", "ad": "Yeni panel tasarımı", "m": "ulukayin", "d": "bitti", "ilgili": ["panel"], "pr": 35},
@@ -70,7 +67,12 @@
   {"id": "menuegitim", "ad": "Eğitim ve yapay zekâ uyarlaması", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["egitim", "mcp"], "pr": 36},
   {"id": "gonder", "ad": "Gönder: modüller arası aktarma", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 38},
   {"id": "anadal", "ad": "Menüde dört dal: görsel, çizim, yazı, ses ve video", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 39},
-  {"id": "projeac", "ad": "Proje dosyasıyla doğrudan açılış", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 40}
+  {"id": "projeac", "ad": "Proje dosyasıyla doğrudan açılış", "m": "ortak", "d": "bitti", "bekler": ["anamenu"], "pr": 40},
+  {"id": "kur25", "ad": "2.5'i yayınlama ve masaüstüne kurma", "m": "ortak", "d": "bitti", "pr": 41}
+]},
+{"id":"menu","no":"Şimdi","ad":"2.5'ten sonraki düzeltmeler","tarih":"25 Aralık 2026","ozet":"2.5 denendikten sonra çıkan istekler. Sıradaki sürüme girecek.","isler":[
+  {"id": "menuduz", "ad": "Koyu başlık çubuğu, titremesiz geçiş, ferah Gönder", "m": "ortak", "d": "simdi", "ilgili": ["anamenu", "gonder"], "pr": 43},
+  {"id": "testhiz", "ad": "Daha hızlı testler", "m": "ortak", "d": "bitti", "not": "Yalnız değişen yerle ilgili testler, yan yana çalışır.", "pr": 42}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
