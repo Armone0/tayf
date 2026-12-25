@@ -30,11 +30,12 @@ Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
-- **PR'da ve `canli` dalında** yalnız değişen dosyaya bağlı testler. Bağları `testler/sec.py` import satırlarından okur, elle liste tutulmaz. Bağı bilinmeyen bir dosya değişirse hepsi çalışır.
+- **Her PR'da ve gönderimde** yalnız değişen modülün testleri; birkaç modülün kullandığı ortak dosya değişince onların hepsi. Bağları `testler/sec.py` import satırlarından okur, elle liste tutulmaz. Bağı bilinmeyen bir dosya değişirse hepsi çalışır.
 - **Yalnız belge** (`docs/`, `.md`) değişince hiçbiri.
-- **`main`'e giden PR'da ve `main`'de** hepsi; sürümden önce bunun geçmesi beklenir.
+- **Sürümde** (`main`'e giden PR) son sürümden beri değişen modüllerin testleri.
+- **Hepsi** yalnız elle: Actions > CI > Run workflow. Modüller arası bir bozulma seçilen testlerde görülmeyebilir; büyük bir değişiklikten sonra bunu çalıştır.
 
-Ana pencere bütün modülleri açtığı için `tayf/` içindeki çoğu dosya testlerin çoğuna bağlıdır. Yeni test dosyası kendiliğinden çalışır; uzun sürüyorsa `sec.py` içindeki `GRUPLAR`'a yerleştir.
+Yeni test dosyası kendiliğinden çalışır; uzun sürüyorsa `sec.py` içindeki `GRUPLAR`'a yerleştir.
 
 ## Hangi dosya ne yapıyor?
 

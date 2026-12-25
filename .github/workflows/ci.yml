@@ -25,19 +25,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-      # main'e giden PR'da, main'de ve elle çalıştırınca hepsi; öbürlerinde yalnız değişene bağlı olanlar
+      # PR'da hedef dala göre bütün fark: main'e giden PR'da bu, son sürümden beri değişen her şeydir.
+      # Dala gönderimde o gönderimin getirdikleri. Elle başlatınca hepsi.
       - id: sec
         env:
-          HEPSI: ${{ github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
+          OLAY: ${{ github.event_name }}
           ONCEKI: ${{ github.event.before }}
         run: |
-          taban=HEAD^1
-          if [ "$HEPSI" = true ]; then
-            taban=hepsi
-          elif [ -n "$ONCEKI" ]; then
-            taban=$ONCEKI
-            git fetch --depth=1 origin "$ONCEKI" || taban=hepsi
-          fi
+          case "$OLAY" in
+            pull_request) taban=HEAD^1 ;;  # ONCEKI burada yalnız son gönderimi gösterir, öncekiler denenmeden kalırdı
+            push) taban=$ONCEKI; git fetch --depth=1 origin "$ONCEKI" || taban=hepsi ;;
+            *) taban=hepsi ;;
+          esac
           python3 testler/sec.py "$taban"
 
   test:
