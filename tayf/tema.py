@@ -225,6 +225,7 @@ QToolBar#ray QToolButton {{ padding: 7px; }}
 QToolBar#ray QToolButton#bolum {{ padding: 7px 2px 5px 2px; min-width: 56px; font-size: 11px; color: {YAZI2}; }}
 QToolBar#ray QToolButton#bolum:checked {{ color: {VURGU}; }}
 QToolBar#ray QToolButton:checked {{ border: 1px solid transparent; border-left: 2px solid {VURGU}; }}
+QWidget#kareler {{ background: {PANEL}; border-top: 1px solid {CIZGI}; }}
 QToolBar#secenek {{ background: {PANEL}; padding: 3px 8px; spacing: 3px; }}
 QToolBar#secenek QToolButton {{ padding: 3px 6px; }}
 QToolBar#secenek QToolButton:checked {{ color: {VURGU}; }}

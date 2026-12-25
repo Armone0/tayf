@@ -195,6 +195,82 @@ def test_dosyalar(d):
 
 # ---------- pencere ----------
 
+def test_kareler(d):
+    a = [dolu(4, 3, P.onalti((i * 20, 0, 0))) for i in range(5)]
+    b = P.kareli([P.dondur(x) for x in a], [100, 50, 50, 200, 100], "K", P.PALETLER["Dört yeşil"])
+    kirmizi = lambda b: [int(im[0, 0, 0]) // 20 for im in P.tum(b, b.katmanlar[0])]
+    assert kirmizi(b) == [0, 1, 2, 3, 4] and P.kareye(b, 3).katmanlar[0].im is b.katmanlar[0].imler[3]
+    c = P.kareye(b, 3)
+    assert kirmizi(c) == [0, 1, 2, 3, 4] and P.ayni_is(b, c) and kirmizi(P.kareye(c, 0)) == [0, 1, 2, 3, 4]
+    c = c.kat(0, im=dolu(4, 3, "#b40000"))
+    assert kirmizi(P.kareye(c, 1)) == [0, 1, 2, 9, 4] and not P.ayni_is(b, c)
+    b = b._replace(etiketler=(P.Etiket("yürü", 1, 3), P.Etiket("dur", 4, 4, "geri")))
+    e = lambda b: [(x.ilk, x.son) for x in b.etiketler]
+    c = P.kare_ekle(b, 1, 2)
+    assert kirmizi(c) == [0, 1, 2, 1, 2, 3, 4] and c.kare == 3 and c.kareler == (100, 50, 50, 50, 50, 200, 100) and e(c) == [(1, 5), (6, 6)]
+    c = P.kare_ekle(b, 3, 3, False)
+    assert not P.tum(c, c.katmanlar[0])[4].any() and c.kare == 4 and c.kareler[4] == 200 and e(c) == [(1, 4), (5, 5)]
+    c = P.kare_sil(P.kareye(b, 4), 0, 1)
+    assert kirmizi(c) == [2, 3, 4] and c.kare == 2 and e(c) == [(0, 1), (2, 2)]
+    assert e(P.kare_sil(b, 1, 3)) == [(1, 1)] and e(P.kare_sil(b, 3, 4)) == [(1, 2)] and P.kare_sil(P.kareye(b, 4), 4, 4).kare == 3
+    assert hata_mi(lambda: P.kare_sil(b, 0, 4)) and hata_mi(lambda: P.kare_ekle(b._replace(kareler=(100,) * P.KARE_COK), 0, 0))
+    assert kirmizi(P.kare_tasi(b, 0, 1, 4)) == [2, 3, 0, 1, 4] and kirmizi(P.kare_tasi(b, 3, 4, 0)) == [3, 4, 0, 1, 2]
+    assert P.kare_tasi(b, 1, 2, 2) is b and P.kare_tasi(b, 0, 0, 5).kare == 4 and kirmizi(P.kare_tasi(b, 0, 0, 5)) == [1, 2, 3, 4, 0]
+    assert P.kare_sure(b, 1, 2, 5).kareler == (100, 10, 10, 200, 100)
+    assert P.oynatma(b) == [0, 1, 2, 3, 4] and P.oynatma(b, P.Etiket("x", 1, 3, "geri")) == [3, 2, 1]
+    assert P.oynatma(b, P.Etiket("x", 1, 4, "gidipgel")) == [1, 2, 3, 4, 3, 2] and P.oynatma(b, P.Etiket("x", 2, 2, "gidipgel")) == [2]
+    assert P.oynatma(b, P.Etiket("x", 1, 2, "gidipgel")) == [1, 2]
+    # bütün kareleri değiştiren işler; aynı resmi paylaşan kareler paylaşmayı sürdürür
+    c = P.kare_ekle(b, 0, 0)
+    c = P.renk_degistir(c, "#140000", "#280000")
+    assert kirmizi(c) == [0, 0, 2, 2, 3, 4] and c.katmanlar[0].im is c.katmanlar[0].imler[0]
+    c = P.cevir(b, "saga")
+    assert all(im.shape == (4, 3, 4) for im in P.tum(c, c.katmanlar[0]))
+    nokta = np.zeros((3, 4, 4), np.uint8)
+    nokta[0, 0] = 240, 0, 0, 255
+    ust = P.uydur(b, P.Kat("Üst", P.dondur(nokta)))
+    iki = b._replace(katmanlar=(*b.katmanlar, ust))
+    c = P.katman_birlestir(iki, 1)
+    assert kirmizi(c) == [12, 1, 2, 3, 4] and len(c.katmanlar) == 1 and P.dolu_alan(b).all()
+    # dosya
+    iki = P.kareye(iki, 2)
+    P.dosya.bayt_yaz(d / "k.tpx", P.yaz(iki))
+    o = P.oku(d / "k.tpx")
+    assert o.kare == 2 and o.kareler == iki.kareler and o.etiketler == iki.etiketler
+    assert all(np.array_equal(x, y) for k, m in zip(o.katmanlar, iki.katmanlar) for x, y in zip(P.tum(o, k), P.tum(iki, m)))
+    with zipfile.ZipFile(d / "k.tpx") as z:
+        assert len(z.namelist()) == 1 + 5 + 2 and json.loads(z.read("piksel.json"))["surum"] == 2, "boş kareler tek resim"
+    # GIF: renkler, saydamlık ve süreler aynen döner
+    kareler = []
+    for i in range(4):
+        x = np.zeros((6, 8, 4), np.uint8)
+        x[i, 1:4], x[5, i * 2] = (232, 163, 61 + i, 255), (0, 0, 0, 255)
+        kareler.append(P.dondur(x))
+    g = P.kareli(kareler, [100, 33, 33, 250], "K", ())
+    for kat in (1, 3):
+        v, azaldi = P.gif(g, None, kat)
+        (d / "a.gif").write_bytes(v)
+        L, sureler = P.kareleri_oku(d / "a.gif")
+        assert not azaldi and len(L) == 4 and all(np.array_equal(x, y.repeat(kat, 0).repeat(kat, 1)) for x, y in zip(L, kareler)), kat
+        assert sureler == [100, 30, 40, 250]
+    (d / "a.gif").write_bytes(P.gif(g, P.Etiket("x", 0, 2, "gidipgel"))[0])
+    assert [np.array_equal(x, kareler[i]) for x, i in zip(P.kareleri_oku(d / "a.gif")[0], (0, 1, 2, 1))] == [True] * 4
+    ton = np.dstack([*np.meshgrid(np.arange(40, dtype=np.uint8) * 6, np.arange(40, dtype=np.uint8) * 6), np.full((40, 40), 90, np.uint8), np.full((40, 40), 255, np.uint8)])
+    ton[:5, :5] = 0
+    v, azaldi = P.gif(P.kareli([P.dondur(ton), P.dondur(ton[::-1].copy())], [100, 100], "K", ()))
+    (d / "b.gif").write_bytes(v)
+    L = P.kareleri_oku(d / "b.gif")[0]
+    assert azaldi and len(L) == 2 and np.array_equal(L[0][..., 3], ton[..., 3]) and np.abs(L[0].astype(int) - ton).max() < 40
+    # tek kare de olur; hareketsiz resim tek karedir
+    (d / "c.gif").write_bytes(P.gif(P.kareli(kareler[:1], [100], "K", ()))[0])
+    assert np.array_equal(P.kareleri_oku(d / "c.gif")[0][0], kareler[0]) and len(P.kareleri_oku(d / "c.gif")[0]) == 1
+    P.Image.fromarray(kareler[0]).save(d / "a.webp", save_all=True, append_images=[P.Image.fromarray(x) for x in kareler[1:]], duration=[100, 40, 40, 250], lossless=True)
+    P.Image.fromarray(kareler[0]).save(d / "a.png", save_all=True, append_images=[P.Image.fromarray(x) for x in kareler[1:]], duration=[100, 40, 40, 250], disposal=1, blend=0)
+    for ad in ("a.webp", "a.png"):
+        L, sureler = P.kareleri_oku(d / ad)
+        assert [bool(np.array_equal(x[..., 3], y[..., 3])) for x, y in zip(L, kareler)] == [True] * 4 and sureler == [100, 40, 40, 250], (ad, sureler)
+
+
 def fare(s, tur, p, dugme=Qt.LeftButton, tus=Qt.NoModifier):
     q = s.yeri(*p)
     s.event(QMouseEvent(tur, q, s.mapToGlobal(q.toPoint()), Qt.NoButton if tur == QEvent.MouseMove else dugme,
@@ -505,6 +581,125 @@ def test_katman_palet_dosya(d):
         C.PikselPenceresi.kurtarma = None
 
 
+def test_animasyon(d):
+    p = pencere()
+    s = p.s
+    sol = lambda j: [int(im[0, 0, 0]) for im in P.tum(p.b, p.b.katmanlar[0])][j]
+    surukle(s, (0, 0))
+    ilk = p.sira
+    tus = lambda k, m=Qt.NoModifier: QTest.keyClick(s, k, m)
+    p.kare_ekle()
+    assert len(p.b.kareler) == 2 and p.b.kare == 1 and p.sira == ilk + 1 and sol(1) == 255
+    surukle(s, (3, 3), (5, 3))
+    assert not P.tum(p.b, p.b.katmanlar[0])[0][3, 3, 3], "yalnız açık kareye çizilir"
+    tus(Qt.Key_Left)
+    assert p.b.kare == 0 and p.sira == ilk + 2 and not dolular(p, KIRMIZI) & {(3, 3)}
+    tus(Qt.Key_Left)
+    assert p.b.kare == 1 and (3, 3) in dolular(p, KIRMIZI), "baştan sona döner"
+    tus(Qt.Key_Left)
+    p.git(-1)
+    assert p.b.kare == 1 and (3, 3) not in dolular(p, KIRMIZI)
+    p.git(1)
+    p.kare_git(1)
+    # katman işleri bütün karelerde
+    p.kat_ekle()
+    surukle(s, (8, 8))
+    p.kat_birlestir()
+    assert len(p.b.katmanlar) == 1 and (8, 8) in dolular(p, KIRMIZI) and not P.tum(p.b, p.b.katmanlar[0])[0][8, 8, 3]
+    p.kare_ekle(False)
+    assert p.b.kare == 2 and not p.im.any()
+    p.kare_ekle(False)
+    # kaydetme: gezinmek değişiklik sayılmaz, süre değiştirmek sayılır
+    p.kayitli = p.b
+    p.kare_git(0)
+    assert not p.kaydedilmemis()
+    p.fps.setValue(20)
+    assert p.kaydedilmemis() and set(p.b.kareler) == {50}
+    p.git(-1)
+    assert p.b.kareler == (100,) * 4 and p.fps.value() == 10 and not p.kaydedilmemis()
+    # şerit: tıkla, Shift ile uzat, sürükle
+    S = p.serit
+    yer = lambda i: S.yeri(i).center().toPoint()
+    QTest.mouseClick(S, Qt.LeftButton, Qt.NoModifier, yer(0))
+    QTest.mouseClick(S, Qt.LeftButton, Qt.ShiftModifier, yer(1))
+    assert p.kare_secim == (0, 1) and p.b.kare == 0
+    onceki = [id(im) for im in P.tum(p.b, p.b.katmanlar[0])]
+    QTest.mousePress(S, Qt.LeftButton, Qt.NoModifier, yer(1))
+    for x in (yer(2), QPoint(int(S.yeri(3).right()) - 2, 40)):
+        S.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, QPointF(x), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    QTest.mouseRelease(S, Qt.LeftButton, Qt.NoModifier, yer(3))
+    assert [id(im) for im in P.tum(p.b, p.b.katmanlar[0])] == onceki[2:] + onceki[:2] and p.kare_secim == (2, 3) and p.b.kare == 2
+    p.kare_ters()
+    assert [id(im) for im in P.tum(p.b, p.b.katmanlar[0])] == onceki[2:] + onceki[1::-1] and p.kare_secim == (2, 3)
+    p.git(-1)
+    p.git(-1)
+    p._etiket_sor = lambda e: e._replace(ad="yürü")
+    p.kare_git(1)
+    p._kare_tikla(2, True)
+    p.etiket_ekle()
+    assert p.b.etiketler == (P.Etiket("yürü", 1, 2),) and p.aralik.count() == 2 and not p.aralik.isHidden()
+    QTest.mouseClick(S, Qt.LeftButton, Qt.NoModifier, QPoint(int(S.yeri(1).x()) + 10, 6))
+    assert p.aralik.currentData().ad == "yürü" and p.kare_secim == (1, 2)
+    # oynatma: yalnız etiketin kareleri; tıklayınca durur ve o kare açık kalır
+    p.kare_menu.actions()
+    n = p.sira
+    p._kare_isi(lambda b: P.kare_sure(b, 0, 3, 20))
+    tus(Qt.Key_Return)
+    gorulen = []
+    for _ in range(12):
+        gorulen.append(p.calan)
+        QTest.qWait(15)
+    assert set(gorulen) == {1, 2} and s.oynayan is not None
+    once = p.b.katmanlar
+    surukle(s, (6, 6))
+    assert p.calan is None and s.oynayan is None and p.b.kare in (1, 2) and all(P.tum(p.b, p.b.katmanlar[0])[i] is P.tum(p.b._replace(kare=1), once[0])[i] for i in (0, 3))
+    assert p.sira == n + 1, "oynatmak ve durdurmak geçmişe yazılmaz"
+    p.aralik.setCurrentIndex(0)
+    p.oynat()
+    p.kare_ekle()
+    assert p.calan is None and len(p.b.kareler) == 5
+    p.oynat()
+    p.git(-1)
+    assert p.calan is None and len(p.b.kareler) == 4
+    # soğan zarı: önceki kare kırmızı, sonraki mavi görünür; kaydedilen resme karışmaz
+    p.yeni(16, 16)
+    s.renkler[0] = "#808080"
+    for x in (2, 7, 12):
+        surukle(s, (x, 4))
+        if x < 12:
+            p.kare_ekle(False)
+    p.kare_git(1)
+    renk = lambda x: s.grab().toImage().pixelColor((s.yeri(x, 4) * s.devicePixelRatioF()).toPoint())
+    assert abs(renk(2).red() - renk(2).blue()) < 5
+    p.sogan_d.setChecked(True)
+    assert renk(2).red() > renk(2).blue() + 30 and renk(12).blue() > renk(12).red() + 30 and renk(7).name() == "#808080"
+    assert p.e_sogan.isChecked() and not P.birlestir(p.b)[4, 2].any()
+    # dosyalar
+    p.gif_aktar(d / "oynar.gif", 4)
+    L, sureler = P.kareleri_oku(d / "oynar.gif")
+    assert len(L) == 3 and L[0].shape == (64, 64, 4) and sureler == [100] * 3
+    p.kareleri_aktar(d / "kare.png")
+    assert [P.kutusu(P.resim_oku(d / f"kare-00{i}.png")[..., 3] > 0)[0] for i in (1, 2, 3)] == [2, 7, 12]
+    p.kayitli = p.b
+    p.proje_yukle(d / "oynar.gif")
+    assert len(p.b.kareler) == 3 and p.b.en == 64 and not p.kaydedilmemis()
+    pen = C.AktarPenceresi(p, p.b._replace(etiketler=(P.Etiket("a", 0, 1),)), 8)
+    assert pen.secilen() == "gif" and pen.bolum.count() == 2 and not pen.ayri.isEnabled()
+    pen.tur.setCurrentIndex(1)
+    assert pen.secilen() == "png" and pen.ayri.isEnabled()
+    # kırpma öbür karelerdeki çizimi kesmez
+    p.kirp()
+    assert p.b.en == 44 and p.b.boy == 4
+    p.kare_sil()
+    p.kare_git(0)
+    p._kare_tikla(1, True)
+    p.kare_sil()
+    assert len(p.b.kareler) == 2, "bütün kareler silinmez"
+    p.belge_birak()
+    assert not p.kare_kap.isEnabled() and not s.oynayan
+    p.close()
+
+
 def test_uygulamada(d):
     """Ana menüden açılır, işi öbür modüllere gider, kapanışta sorulur."""
     w = uygulama.Pencere()
@@ -513,7 +708,7 @@ def test_uygulamada(d):
     p = w.piksel
     assert p.isVisible() and p.b.en == 32 and p.bildirim.goster.text() == "Eğitimi başlat"
     p.bildirim.goster.click()
-    for i in range(7):
+    for i in range(8):
         p.acik_egitim.git(i)
     p.acik_egitim.kapat()
     p.s.renkler[:] = [KIRMIZI, YESIL]
@@ -564,7 +759,18 @@ def ornek(p):
     zemin[np.hypot(x - 15, y - 4) < 3.6] = P.renk("#f8dca6")
     for q in ((1, 1), (8, 0), (18, 10), (0, 13), (11, 2)):
         zemin[q[1], q[0]] = P.renk("#f6f2ea")
-    p._baslat(P.Belge(20, 20, (P.Kat("Gece", P.dondur(zemin)), P.Kat("Baykuş", P.dondur(a))), P.PALETLER["Tayf 32"]), "baykuş.tpx")
+    zemin, L = P.dondur(zemin), []
+    for i, kay in enumerate((0, 0, 0, -1, 0, -1)):  # göz kırpar, sonra zıplar
+        k = a.copy()
+        if i == 1:
+            k[6:9, 5:8] = k[6:9, 11:14] = P.renk(renkler["b"])
+            k[7, 5:8] = k[7, 11:14] = P.renk(renkler["k"])
+        if kay:
+            k[:19] = np.roll(k[:19], kay, 0)
+        L.append(P.dondur(k))
+    b = P.Belge(20, 20, (P.Kat("Gece", zemin, imler=(None, *[zemin] * 5)), P.Kat("Baykuş", L[0], imler=(None, *L[1:]))), P.PALETLER["Tayf 32"],
+                kareler=(600, 120, 300, 90, 120, 90), etiketler=(P.Etiket("göz kırp", 0, 2), P.Etiket("zıpla", 3, 5)))
+    p._baslat(b, "baykuş.tpx")
     p.s.renkler[:] = ["#e8a33d", "#2b2836"]
     p._renk_yenile()
 
@@ -582,6 +788,13 @@ def ekranlar(d):
     ornek(p)
     QTest.qWait(500)
     p.grab().save(str(d / "piksel-cizim.png"))
+    p.gif_aktar(d / "baykus.gif", 10)
+    p.statusBar().clearMessage()
+    p.sogan_d.setChecked(True)
+    p.kare_git(4)
+    p.liste.item(1).setCheckState(Qt.Unchecked)
+    QTest.qWait(300)
+    p.grab().save(str(d / "piksel-sogan.png"))
     p._arac("secim")
     surukle(p.s, (4, 5), (9, 9))
     p._arac("elips")
