@@ -8,8 +8,8 @@ import cv2
 import numpy as np
 from PyQt5.QtCore import QEvent, QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import (QAction, QApplication, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
-                             QSlider, QToolButton, QWidget)
+from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
+                             QSlider, QToolBar, QToolButton, QWidget)
 
 import islem
 import tema
@@ -119,6 +119,7 @@ class AnaPencere(QMainWindow):
 
     _menuler_ferah = False
     ust_cubuk = ust_ana = None
+    e_panel = {}  # Korkut'ta yok
     _cubuk_genis = 0
 
     def resizeEvent(self, e):
@@ -156,6 +157,38 @@ class AnaPencere(QMainWindow):
         cubuk.addAction(e)
         self.menu_d = cubuk.widgetForAction(e)
         cubuk.addSeparator()
+
+    def _panel_dugmeleri(self, menu, cubuk):
+        """Yan panelleri gizleyen eylemler: menüde ikisi de, üst çubukta her biri kendi tarafındaki uçta durur."""
+        self.e_panel = {}
+        menu.addSeparator()
+        for yan, ad, tus in (("sol", "Sol panel", "F8"), ("sag", "Sağ panel", "F7")):
+            e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self.panel_goster(y, any(o.isHidden() for o in self._yan(y))), tus, True, foto=False)
+            s = tema.simge(f"panel_{yan}", tema.YAZI2)
+            for boy in (16, 32):
+                s.addPixmap(tema.simge(f"panel_{yan}_acik", tema.YAZI2).pixmap(boy), QIcon.Normal, QIcon.On)
+            e.setIcon(s)
+            e.setPriority(QAction.LowPriority)  # yalnız simge
+            if yan == "sol":
+                cubuk.insertAction(cubuk.actions()[1], e)  # Ana menü düğmesinin yanına
+            else:
+                cubuk.addAction(e)
+            cubuk.widgetForAction(e).setObjectName("panel")
+            self.panel_goster(yan, True)
+
+    def _yan(self, yan):
+        """O kenardaki paneller; solda araç çubuğu da sayılır."""
+        dok, cubuk = (Qt.LeftDockWidgetArea, Qt.LeftToolBarArea) if yan == "sol" else (Qt.RightDockWidgetArea, Qt.RightToolBarArea)
+        return ([o for o in self.findChildren(QDockWidget) if self.dockWidgetArea(o) == dok]
+                + [o for o in self.findChildren(QToolBar) if self.toolBarArea(o) == cubuk])
+
+    def panel_goster(self, yan, acik):
+        """Kenardaki panelleri birlikte açar ya da gizler; çalışma alanı boşalan yere yayılır."""
+        for o in self._yan(yan):
+            o.setVisible(acik)
+        e = self.e_panel[yan]
+        e.setChecked(acik)
+        e.setToolTip(f"{e.text()}i {'gizle' if acik else 'göster'} ({e.shortcut().toString()})")
 
 
 def ayrac(d, bosluk=10):

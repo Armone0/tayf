@@ -2054,7 +2054,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         if not self.CIZIM:
             E(m, "Fırçayı büyüt", lambda: self._firca(boy=min(600, self.s.boy * 1.2 + 1)), "+")
             E(m, "Fırçayı küçült", lambda: self._firca(boy=max(2, self.s.boy / 1.2 - 1)), "-")
-        m = cubuk.addMenu("&Görünüm")
+        m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
         sigdir = E(m, "Ekrana sığdır", lambda: self.s.yakinlas(None), "Ctrl+0")
         E(m, "Gerçek boyut (%100)", lambda: self.s.yakinlas(1 / self.devicePixelRatioF()), "Ctrl+1")
@@ -2090,6 +2090,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
             e.setPriority(QAction.LowPriority)
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
+        self._panel_dugmeleri(gorunum, t)
 
     def _secim_menusu(self, m):
         E = self._eylem

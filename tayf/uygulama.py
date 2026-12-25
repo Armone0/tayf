@@ -291,10 +291,9 @@ class Pencere(AnaPencere):
         E(m, "Yakınlaş", lambda: self.tuval.yakinlas(self.tuval.simdiki_oran() * 1.25), "Ctrl++")
         E(m, "Uzaklaş", lambda: self.tuval.yakinlas(self.tuval.simdiki_oran() / 1.25), "Ctrl+-")
         m.addSeparator()
-        for dok, tus in ((self.panel_dok, "F7"), (self.serit_dok, "F6")):
-            e = dok.toggleViewAction()
-            e.setShortcut(tus)
-            m.addAction(e)
+        e, gorunum = self.serit_dok.toggleViewAction(), m
+        e.setShortcut("F6")
+        m.addAction(e)
         y, g = m.addMenu("Şeritte göster"), QActionGroup(self)
         self.e_en_az = [E(y, f"En az {'★' * n}" if n else "Hepsi", lambda _, n=n: self._suz("yildiz", n), None, True, foto=False, grup=g) for n in range(6)]
         self.e_suz = {}
@@ -356,10 +355,11 @@ class Pencere(AnaPencere):
             e.setIcon(tema.simge(ad))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
+        self._panel_dugmeleri(gorunum, t)
         for e, ad in ((ac, "Aç"), (self.e_geri, "Geri"), (self.e_ileri, "İleri"), (self.e_bolme, "Yan yana"), (onizle, "Önizle")):
             e.setIconText(ad)
         for e in t.actions() + self.ray.actions():
-            if e.shortcut():
+            if e.shortcut() and e not in self.e_panel.values():
                 e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
 
     def _bos_kur(self):
@@ -1246,6 +1246,7 @@ class Pencere(AnaPencere):
     # ================= kopyalar =================
 
     def _bolume_kaydir(self, bolum):
+        self.panel_goster("sag", True)
         bolum.baslik.setChecked(True)
         QTimer.singleShot(0, lambda: self.panel_alan.verticalScrollBar().setValue(bolum.baslik.y()))
 
@@ -2838,7 +2839,7 @@ class Pencere(AnaPencere):
     def _alan_uygula(self, a):
         for b, _ in self.bolumler:
             b.setChecked(b.text() in a["acik"])
-        self.panel_dok.setVisible(a["panel"])
+        self.panel_goster("sag", a["panel"])
         self.serit_dok.setVisible(a["serit"])
 
     def _alan_sec(self, ad):
@@ -2899,7 +2900,7 @@ class Pencere(AnaPencere):
             "J: leke sil   W: beyaz ayarı damlalığı   Ctrl+U: otomatik ışık   Ctrl+Shift+U: otomatik beyaz ayarı\n"
             "K: öncesi ve sonrası yan yana   P: patlayan yerler   1-5: yıldız ver   0: yıldızı kaldır\n"
             "S: seçildi   X: reddedildi   U: bayrağı kaldır   6-9: renk etiketi ver, yeniden basınca kaldır\n"
-            "Shift+K: iki fotoğrafı karşılaştır\n"
+            "Shift+K: iki fotoğrafı karşılaştır   F8 / F7: sol / sağ paneli gizle, göster\n"
             "Page Up / Page Down: önceki / sonraki fotoğraf\n"
             "Şeritte Ctrl ya da Shift ile tıkla: birkaç fotoğraf seç, sonra yapıştır ya da dışa aktar\n\n"
             "Ayarlar kendiliğinden kaydedilir. Orijinal fotoğraf değişmez."))

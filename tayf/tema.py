@@ -87,6 +87,10 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "hiza_alt": "M3 17h14 M6 3v11h3V3z M12 8v6h3V8z",
     "dagit_x": "M3 3v14 M17 3v14 M8 6h4v8H8z",
     "dagit_y": "M3 3h14 M3 17h14 M6 8h8v4H6z",
+    "panel_sol": "M3 4h14v12H3z M8 4v12",
+    "panel_sag": "M3 4h14v12H3z M12 4v12",
+    "panel_sol_acik": "M3 4h14v12H3z M8 4v12 M4.500 4v12 M5.500 4v12 M6.700 4v12",
+    "panel_sag_acik": "M3 4h14v12H3z M12 4v12 M13.300 4v12 M14.500 4v12 M15.500 4v12",
     "menu": "M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z",
     "metin_duzenle": "M2.500 5V3h10v2 M7.500 3v9.500 M5.500 12.500h4 M11 17.500l.7-2.900 4.800-4.800 2.200 2.200-4.800 4.800z",
     "metin_sec": "M7 3c1.800 0 3 .6 3 1.800v10.400c0 1.200-1.200 1.800-3 1.800 M13 3c-1.800 0-3 .6-3 1.800 M13 17c-1.800 0-3-.6-3-1.800 M8 10h4",
@@ -221,6 +225,8 @@ QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; borde
 QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}
 QPushButton#ana:focus, QToolButton#ana:focus {{ border: 2px solid {VURGU_YAZI}; }}
 QToolButton#ana:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QToolButton#panel:checked {{ background: transparent; border-color: transparent; }}
+QToolButton#panel:checked:hover {{ background: {UZERI}; }} QToolButton#panel:focus {{ border-color: {VURGU}; }}
 QToolButton#sifirla {{ padding: 0; }}
 QToolButton#baslik {{ font-weight: 600; text-align: left; background: {CUBUK}; border: 1px solid {CUBUK};
     border-top-color: {CIZGI}; border-radius: 0; padding: 4px 8px; }}

@@ -146,6 +146,9 @@ class Tuval(QWidget):
         super().resizeEvent(e)
         if self.sigdi:
             self.sigdir()
+        elif e.oldSize().isValid():  # yakınlaşmışken ortadaki yer ortada kalır
+            d, f = self.devicePixelRatioF(), e.size() - e.oldSize()
+            self.kay = self.kay[0] + round(f.width() * d / 2), self.kay[1] + round(f.height() * d / 2)
 
     def piksel(self, pos):
         d = self.devicePixelRatioF()
@@ -879,7 +882,7 @@ class PikselPenceresi(AnaPencere):
         E(m, "Fırçayı küçült", lambda: self._boy_degistir(-1), ",")
         E(m, "Fırçayı büyüt", lambda: self._boy_degistir(1), ".")
         E(m, "Renkleri yer değiştir", self.renk_takas, "X")
-        m = cubuk.addMenu("&Görünüm")
+        m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
         self.e_izgara = E(m, "Izgara", self._izgara, "Ctrl+G", True)
         self.e_izgara.setChecked(True)
@@ -917,6 +920,7 @@ class PikselPenceresi(AnaPencere):
             e.setPriority(QAction.LowPriority)
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
+        self._panel_dugmeleri(gorunum, t)
 
     # --- geçmiş ---
 

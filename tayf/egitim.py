@@ -66,6 +66,8 @@ class Egitim(QFrame):
         if eski:
             eski.kapat()
         pencere.acik_egitim = self
+        for yan in pencere.e_panel:  # adımların gösterdiği yerler görünsün
+            pencere.panel_goster(yan, True)
         self.pencere, self.adimlar, self.bitince, self.i = pencere, adimlar, bitince, 0
         self.perde = _Perde(pencere)
         self.setFixedWidth(420)
