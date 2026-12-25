@@ -430,7 +430,10 @@ def dosyalar(w, d):
     v = json.loads(json.dumps(w.v))
     w.sese_cevir(d / "cikti.mp3", "MP3, 192 kbit/sn", tavan=True)
     bekle(lambda: "cikti" in w.bildirim.yazi.text(), 60)
-    assert abs(np.abs(ses.oku(d / "cikti.mp3")).max() - 0.966) < 0.06
+    assert abs(np.abs(ses.oku(d / "cikti.mp3")).max() - 0.966) < 0.12  # MP3 tepeyi içeriğe göre biraz değiştirir
+    w.sese_cevir(d / "kayipsiz.wav", "WAV, 16 bit", tavan=True)
+    bekle(lambda: "kayipsiz" in w.bildirim.yazi.text(), 60)
+    assert abs(np.abs(ses.oku(d / "kayipsiz.wav")).max() - 0.966) < 0.001
     w.sese_cevir(d / "izler.wav", "WAV, 16 bit", "Mikser izleri ayrı ayrı")
     bekle(lambda: "ayrı ayrı" in w.bildirim.yazi.text(), 90)
     assert len(list(d.glob("izler *.wav"))) >= 3
