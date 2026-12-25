@@ -40,7 +40,7 @@
   {"id": "webp", "ad": "WebP olarak dışa aktarma", "m": "ayzit", "d": "bitti"},
   {"id": "kolaj", "ad": "Kolajda 16:9 boy", "m": "ayzit", "d": "bitti", "ilgili": ["hdr"], "pr": 6}
 ]},
-{"id":"s2-4","no":"2.4","ad":"Kopyalar, geçmiş, karşılaştırma","tarih":"24 Aralık 2026","ozet":"GitHub'da yayında ve masaüstünde kurulu olan sürüm.","isler":[
+{"id":"s2-4","no":"2.4","ad":"Kopyalar, geçmiş, karşılaştırma","tarih":"24 Aralık 2026","ozet":"2.3 ile birlikte GitHub'da yayınlandı.","isler":[
   {"id": "surukle", "ad": "Fotoğrafın üstünde sürükleyerek ayar", "m": "ayzit", "d": "bitti", "pr": 12},
   {"id": "bayrak", "ad": "Bayraklar ve renk etiketleri", "m": "ayzit", "d": "bitti", "ilgili": ["kutuphane"], "pr": 13},
   {"id": "sacak", "ad": "Mor ve yeşil saçak giderme", "m": "ayzit", "d": "bitti", "pr": 15},
@@ -48,7 +48,7 @@
   {"id": "karsilastir", "ad": "İki fotoğrafı karşılaştırma", "m": "ayzit", "d": "bitti", "ilgili": ["bayrak"], "pr": 19},
   {"id": "menuler", "ad": "Toparlanmış menüler", "m": "ortak", "d": "bitti", "pr": 20}
 ]},
-{"id":"s2-5","no":"2.5","ad":"Ayzıt derinleşiyor","tarih":"Kurulmayı bekliyor","ozet":"İşler bitti. Sırada masaüstü kurulumu var.","isler":[
+{"id":"s2-5","no":"2.5","ad":"Ayzıt derinleşiyor","tarih":"25 Aralık 2026","ozet":"GitHub'da yayında ve masaüstünde kurulu olan sürüm. Ana menü ve Gönder de bu sürümle çıktı.","isler":[
   {"id": "cekimisigi", "ad": "RAW için çekim ışığı", "m": "ayzit", "d": "bitti", "ilgili": ["beyaz"], "pr": 22},
   {"id": "maskeegri", "ad": "Maskede ton eğrisi ve renklendirme", "m": "ayzit", "d": "bitti", "ilgili": ["maskebir"], "pr": 25},
   {"id": "keskin", "ad": "Dışa aktarırken keskinleştirme", "m": "ayzit", "d": "bitti", "pr": 26},
@@ -60,7 +60,7 @@
   {"id": "vektorskop", "ad": "Vektörskop", "m": "ayzit", "d": "bitti", "pr": 33},
   {"id": "lens", "ad": "Lense göre süzme", "m": "ayzit", "d": "bitti", "ilgili": ["kutuphane"], "pr": 34},
   {"id": "mcpbilgi", "ad": "Yapay zekâya fotoğraf bilgisi", "m": "ortak", "d": "bitti", "ilgili": ["mcp"], "pr": 24},
-  {"id": "kur25", "ad": "2.5'i masaüstüne kurma", "m": "ortak", "d": "bekliyor", "not": "Önce masaüstünde denenecek, GitHub yayınına sonra karar verilecek."}
+  {"id": "kur25", "ad": "2.5'i yayınlama ve masaüstüne kurma", "m": "ortak", "d": "bitti", "pr": 41}
 ]},
 {"id":"menu","no":"Şimdi","ad":"Ana menü ve ekosistem","tarih":"25 Aralık 2026","ozet":"Tayf açılınca hangi modülü istediğini soracak, modüller birbirine görsel gönderecek.","isler":[
   {"id": "pulgen", "ad": "Yeni panel tasarımı", "m": "ulgen", "d": "bitti", "ilgili": ["panel"], "pr": 35},
