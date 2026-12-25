@@ -18,7 +18,7 @@ Korkut gerçek seslerle çalışıyor: ses klipleri, mikrofon kaydı ve dalga d�
 ### Değişti
 
 - **Korkut, piyano:** tuşlar koyu ekrana uygun griye çekildi, alttaki güç çubukları yuvarlak uçlu ve daha kolay tutulur, kanalın rengi adının yanında.
-- **Korkut, hız:** ağır projede ses daha uzun önceden hazırlanır, nota eklerken takılma azalır. Ses çalmazken ses işlemi hesap yapmaz.
+- **Korkut, hız:** ağır projede ses daha uzun önceden hazırlanır. Ses çalmazken ses işlemi hesap yapmaz.
 
 ### Düzeltildi
 
