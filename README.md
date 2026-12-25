@@ -13,6 +13,8 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 <img src="docs/screenshots/demo.gif" alt="Tayf'ın dört bölümü: ışık ayarı, arka plan silme, logo çizimi ve sayfa tasarımı" width="100%">
 
+**[Animasyonlu yol haritası](https://armone0.github.io/tayf/yol-haritasi/):** ne bitti, şu an ne yapılıyor, sırada ne var?
+
 </div>
 
 ## Neler yapıyor?

@@ -75,5 +75,6 @@ python exe_yap.py
 - `main` üzerinden kısa adlı bir dal aç: `webp-kaydetme`, `kolaj-16-9` gibi.
 - Her commit tek bir işi anlatsın.
 - PR açmadan önce dört test dosyasını da çalıştır. Görünen değişikliklere ekran görüntüsü ekle.
+- Yol haritasındaki bir iş başlarsa ya da biterse aynı PR'da `docs/yol-haritasi/yol.json` içindeki durumunu (`d`) da güncelle: `simdi`, `bitti`.
 
 Katkın GPL-3.0 ile yayınlanır.
