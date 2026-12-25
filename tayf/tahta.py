@@ -1,0 +1,702 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Akana'nın hesabı: tahtadaki öğeler, elle çizilmiş görünüm, şekle bağlanan oklar ve dosyası. Arayüzü bilmez."""
+import base64
+import json
+import math
+import random
+import re
+from functools import lru_cache
+from typing import NamedTuple
+
+SEKILLER = ("kutu", "baklava", "elips")
+CIZGILER = ("cizgi", "ok", "kalem")
+TURLER = (*SEKILLER, *CIZGILER, "yazi", "resim")
+DOKULAR, STILLER, UCLAR, HIZALAR = ("tarama", "capraz", "duz"), ("duz", "kesik", "nokta"), ("", "ok", "ucgen"), ("sol", "orta", "sag")
+YAZI_TIPLERI = {"el": "Caveat", "duz": "Poppins", "kitap": "Lora"}
+# Mürekkepler, açık ve koyu zeminde; zemin değişince aynı sıradaki karşılığına döner. İlki varsayılandır.
+KOYULAR = "#22252b", "#c2412d", "#c77d12", "#2f7d4f", "#23767f", "#3b5fc0", "#8a4aa8"
+ACIKLAR = "#f1efe9", "#f08a78", "#f0b658", "#7fcb9b", "#74c7d1", "#98b1f5", "#d09ce6"
+DOLGULAR = "#f6c5b8", "#f8dd9e", "#bfe3c8", "#b5dfe3", "#c6d3f7", "#e3cdf0"
+KOYU_DOLGULAR = "#7a3b30", "#6b5120", "#2f5c40", "#28575c", "#3a4a7d", "#5c3f70"  # koyu zeminde üstündeki açık yazı okunsun
+KOYU, ACIK = KOYULAR[0], ACIKLAR[0]
+SINIR = 1_000_000  # tahta bundan uzağa gitmez
+BOSLUK = 7  # okun ucu ile şekil arası
+EN_COK_OGE, EN_COK_NOKTA = 20_000, 20_000
+
+
+class Bag(NamedTuple):
+    """Okun ucunun bağlı olduğu öğe; u, v okun o öğenin içinde baktığı yer (0..1)."""
+    id: int
+    u: float = 0.5
+    v: float = 0.5
+
+
+class Oge(NamedTuple):
+    """x, y, w, h öğenin dönmemiş kutusudur; açı kutunun ortasında döndürür (derece). Çizgilerin noktaları kutunun köşesine göredir ve açıları yoktur."""
+    id: int
+    tur: str
+    x: float = 0.0
+    y: float = 0.0
+    w: float = 0.0
+    h: float = 0.0
+    aci: float = 0.0
+    cizgi: str = KOYU
+    dolgu: str = ""
+    doku: str = "tarama"
+    kalinlik: float = 2.0
+    stil: str = "duz"
+    puruz: int = 1
+    yuvarlak: bool = True
+    opaklik: float = 1.0
+    tohum: int = 1
+    noktalar: tuple = ()
+    bas: Bag = None
+    son: Bag = None
+    uc_bas: str = ""
+    uc_son: str = ""
+    metin: str = ""
+    tip: str = "el"
+    boy: float = 28.0
+    hiza: str = "orta"
+    grup: int = 0
+    resim: bytes = b""
+
+
+class Belge(NamedTuple):
+    ogeler: tuple = ()  # alttan üste
+    zemin: str = "#ffffff"
+
+
+class Vurus(NamedTuple):
+    """Çizilecek tek parça. yol: ("M", x, y), ("L", x, y), ("C", x1, y1, x2, y2, x, y) komutları. kalinlik 0 ise içi doldurulur."""
+    yol: tuple
+    renk: str
+    kalinlik: float = 0.0
+    kesik: tuple = ()
+
+
+def yeni_id(b):
+    return max((o.id for o in b.ogeler), default=0) + 1
+
+
+def koyu_mu(renk):
+    r, g, b = (int(renk[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.299 * r + 0.587 * g + 0.114 * b < 110
+
+
+def zemin_yaz(b, renk):
+    """Zemini değiştirir. Açıktan koyuya geçerken hazır renkler okunur kalsın diye karşılıklarına döner."""
+    return Belge(tuple(o._replace(cizgi=uyan(o.cizgi, renk), dolgu=uyan(o.dolgu, renk)) for o in b.ogeler), renk)
+
+
+def uyan(r, zemin):
+    """Hazır rengin o zemindeki karşılığı; başka renk olduğu gibi kalır."""
+    acikta, koyuda = KOYULAR + DOLGULAR, ACIKLAR + KOYU_DOLGULAR
+    eski, yeni = (acikta, koyuda) if koyu_mu(zemin) else (koyuda, acikta)
+    return yeni[eski.index(r)] if r in eski else r
+
+
+def yazi_rengi(o):
+    """Düz boyalı şeklin içindeki yazı, çizgi rengiyle okunmayacaksa siyaha ya da beyaza döner."""
+    if o.tur in SEKILLER and o.dolgu and o.doku == "duz" and koyu_mu(o.dolgu) == koyu_mu(o.cizgi):
+        return ACIK if koyu_mu(o.dolgu) else KOYU
+    return o.cizgi
+
+
+# ---------- yer ----------
+
+def dondur(p, orta, derece):
+    if not derece:
+        return p
+    a = math.radians(derece)
+    x, y = p[0] - orta[0], p[1] - orta[1]
+    return orta[0] + x * math.cos(a) - y * math.sin(a), orta[1] + x * math.sin(a) + y * math.cos(a)
+
+
+def orta(o):
+    return o.x + o.w / 2, o.y + o.h / 2
+
+
+def yerel(o, p):
+    """Tahtadaki nokta -> öğenin dönmemiş hâlindeki yeri."""
+    return dondur(p, orta(o), -o.aci)
+
+
+def kutusu(o):
+    """Dönmüş öğeyi saran x0, y0, x1, y1."""
+    L = [dondur(p, orta(o), o.aci) for p in ((o.x, o.y), (o.x + o.w, o.y), (o.x + o.w, o.y + o.h), (o.x, o.y + o.h))]
+    if o.tur in ("cizgi", "ok") and len(o.noktalar) > 2:
+        L += [(o.x + x, o.y + y) for x, y in ornekle(o)]  # eğri, noktalarının dışına taşabilir
+    return min(x for x, _ in L), min(y for _, y in L), max(x for x, _ in L), max(y for _, y in L)
+
+
+def kapsam(ogeler):
+    L = [kutusu(o) for o in ogeler]
+    return (min(k[0] for k in L), min(k[1] for k in L), max(k[2] for k in L), max(k[3] for k in L)) if L else None
+
+
+def mutlak(o):
+    return [(o.x + x, o.y + y) for x, y in o.noktalar]
+
+
+def noktali(o, L):
+    """Noktaları tahtadaki yerleriyle değiştirir; kutuyu yeniden hesaplar."""
+    x, y = min(p[0] for p in L), min(p[1] for p in L)
+    return o._replace(x=x, y=y, w=max(p[0] for p in L) - x, h=max(p[1] for p in L) - y, noktalar=tuple((p[0] - x, p[1] - y) for p in L))
+
+
+def _koseler(o):
+    """Köşeli şeklin her köşesi için (giriş, köşe, çıkış); köşe keskinse üçü aynı."""
+    w, h = o.w, o.h
+    if o.tur == "baklava":
+        L, r = [(w / 2, 0), (w, h / 2), (w / 2, h), (0, h / 2)], min(math.hypot(w, h) * 0.08, 32)
+    else:
+        L, r = [(0, 0), (w, 0), (w, h), (0, h)], min(min(w, h) * 0.25, 32)
+    if not o.yuvarlak or o.tur not in SEKILLER or r < 1:
+        return [(p, p, p) for p in L]
+    sonuc = []
+    for i, p in enumerate(L):
+        uclar = []
+        for q in (L[i - 1], L[(i + 1) % 4]):
+            t = min(r / (math.dist(p, q) or 1), 0.5)
+            uclar.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        sonuc.append((uclar[0], p, uclar[1]))
+    return sonuc
+
+
+def cevre(o):
+    """Şeklin çevresi, kutunun köşesine göre noktalar."""
+    if o.tur == "elips":
+        return [(o.w / 2 * (1 + math.cos(i * math.tau / 60)), o.h / 2 * (1 + math.sin(i * math.tau / 60))) for i in range(60)]
+    L = []
+    for a, k, b in _koseler(o):
+        L += [a] if a == b else [tuple((1 - t) ** 2 * a[j] + 2 * t * (1 - t) * k[j] + t * t * b[j] for j in (0, 1)) for t in (0, 0.2, 0.4, 0.6, 0.8, 1)]
+    return L
+
+
+def _egri(L):
+    """Noktalardan geçen yumuşak eğrinin komutları; ilk nokta yazılmaz."""
+    yol = []
+    for i in range(len(L) - 1):
+        a, b, c, d = L[max(i - 1, 0)], L[i], L[i + 1], L[min(i + 2, len(L) - 1)]
+        yol.append(("C", b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, *c))
+    return yol
+
+
+@lru_cache(2048)
+def _ornekle(L, egri):
+    if not egri or len(L) < 3:
+        return L
+    sonuc, a = [L[0]], L[0]
+    for _, x1, y1, x2, y2, x, y in _egri(L):
+        for i in range(1, 11):
+            t = i / 10
+            k = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+            sonuc.append((k[0] * a[0] + k[1] * x1 + k[2] * x2 + k[3] * x, k[0] * a[1] + k[1] * y1 + k[2] * y2 + k[3] * y))
+        a = x, y
+    return tuple(sonuc)
+
+
+def ornekle(o):
+    """Çizginin göründüğü yol, kutunun köşesine göre sık noktalar."""
+    return _ornekle(o.noktalar, o.yuvarlak and o.tur != "kalem")
+
+
+def yol_ortasi(o):
+    """Çizginin uzunluğunun ortasındaki nokta; yazısı oraya gelir."""
+    L = ornekle(o)
+    kalan = sum(math.dist(a, b) for a, b in zip(L, L[1:])) / 2
+    for a, b in zip(L, L[1:]):
+        d = math.dist(a, b)
+        if d and d >= kalan:
+            return a[0] + (b[0] - a[0]) * kalan / d, a[1] + (b[1] - a[1]) * kalan / d
+        kalan -= d
+    return L[-1]
+
+
+def _uzaklik(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def _icinde(p, L):
+    ic = False
+    for a, b in zip(L, L[1:] + L[:1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]:
+            ic = not ic
+    return ic
+
+
+def degdi(o, p, pay):
+    """2: çizginin ya da dolu yerin üstünde, 1: boş şeklin içinde, 0: değmiyor."""
+    x, y = yerel(o, p)
+    q = x - o.x, y - o.y
+    if o.tur in CIZGILER:
+        L = ornekle(o)
+        return 2 * (min((_uzaklik(q, a, b) for a, b in zip(L, L[1:])), default=math.dist(q, L[0])) <= pay + o.kalinlik)
+    if not (-pay <= q[0] <= o.w + pay and -pay <= q[1] <= o.h + pay):
+        return 0
+    if o.tur in ("yazi", "resim"):
+        return 2
+    L = cevre(o)
+    if any(_uzaklik(q, a, b) <= pay + o.kalinlik / 2 for a, b in zip(L, L[1:] + L[:1])):
+        return 2
+    return (2 if o.dolgu or o.metin else 1) if _icinde(q, L) else 0
+
+
+def bul(b, p, pay):
+    """Noktadaki öğe: önce üstte duran çizgi ya da dolu yer, yoksa içi boş şekillerin en küçüğü."""
+    bos = []
+    for o in reversed(b.ogeler):
+        d = degdi(o, p, pay)
+        if d == 2:
+            return o
+        if d:
+            bos.append(o)
+    return min(bos, key=lambda o: o.w * o.h, default=None)
+
+
+def alandakiler(b, x0, y0, x1, y1):
+    """Bütünüyle alanın içinde kalan öğeler."""
+    return [o for o in b.ogeler if (k := kutusu(o))[0] >= x0 and k[1] >= y0 and k[2] <= x1 and k[3] <= y1]
+
+
+# ---------- bağlı oklar ----------
+
+def bag_bul(b, p, pay, haric=()):
+    """Okun ucunun bağlanacağı öğe. Ortasına yakın bırakılan ok tam ortaya bakar."""
+    for o in reversed(b.ogeler):
+        if o.id in haric or o.tur in CIZGILER or not degdi(o, p, pay):
+            continue
+        x, y = yerel(o, p)
+        u, v = (x - o.x) / (o.w or 1) - 0.5, (y - o.y) / (o.h or 1) - 0.5
+        return Bag(o.id) if math.hypot(u, v) < 0.2 else Bag(o.id, 0.5 + max(-0.5, min(0.5, u)) * 0.6, 0.5 + max(-0.5, min(0.5, v)) * 0.6)
+    return None
+
+
+def bag_yeri(o, bag):
+    return dondur((o.x + o.w * bag.u, o.y + o.h * bag.v), orta(o), o.aci)
+
+
+def _kenar(o, dis, hedef):
+    """dis noktasından hedefe giden çizginin şekle değdiği yerin biraz dışı."""
+    a, b, L = yerel(o, dis), yerel(o, hedef), [(o.x + x, o.y + y) for x, y in cevre(o)]
+    if _icinde(a, L):
+        return hedef
+    ilk, rx, ry = 1.0, b[0] - a[0], b[1] - a[1]
+    for c, d in zip(L, L[1:] + L[:1]):
+        sx, sy = d[0] - c[0], d[1] - c[1]
+        payda = rx * sy - ry * sx
+        if payda:
+            t, u = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / payda, ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / payda
+            if 0 <= t < ilk and 0 <= u <= 1:
+                ilk = t
+    t = max(0.0, ilk - (BOSLUK + o.kalinlik / 2) / (math.hypot(rx, ry) or 1))
+    return dondur((a[0] + rx * t, a[1] + ry * t), orta(o), o.aci)
+
+
+def ok_oturt(o, ogeler):
+    """Bağlı uçları şekillerinin kenarına getirir. ogeler: id -> öğe."""
+    bas, son = (x and ogeler.get(x.id) for x in (o.bas, o.son))
+    if not (bas or son):
+        return o._replace(bas=None, son=None) if o.bas or o.son else o
+    L = mutlak(o)
+    A, B = bas and bag_yeri(bas, o.bas), son and bag_yeri(son, o.son)
+    iki = len(L) == 2
+    ilk, sonki = L[0], L[-1]
+    if bas:
+        ilk = _kenar(bas, (B or sonki) if iki else L[1], A)
+    if son:
+        sonki = _kenar(son, (A or L[0]) if iki else L[-2], B)
+    return noktali(o, [ilk, *L[1:-1], sonki])._replace(bas=o.bas if bas else None, son=o.son if son else None)
+
+
+def oturt(b, idler=None):
+    """Verilen öğelere bağlı okları (idler None ise hepsini) yeniden oturtur."""
+    d = {o.id: o for o in b.ogeler}
+    L = tuple(ok_oturt(o, d) if (o.bas or o.son) and (idler is None or o.id in idler or any(x and x.id in idler for x in (o.bas, o.son))) else o for o in b.ogeler)
+    return b._replace(ogeler=L)
+
+
+# ---------- işler ----------
+
+def degistir(b, yeniler):
+    """Aynı numaralı öğelerin yerine yenilerini koyar ve onlara bağlı okları düzeltir."""
+    d = {o.id: o for o in yeniler}
+    return oturt(b._replace(ogeler=tuple(d.get(o.id, o) for o in b.ogeler)), set(d))
+
+
+def tasi(b, idler, dx, dy):
+    """Ok tek başına taşınırsa taşınmayan şekillerden kopar; şekliyle birlikte taşınırsa bağlı kalır."""
+    L = []
+    for o in b.ogeler:
+        if o.id in idler:
+            o = o._replace(x=o.x + dx, y=o.y + dy, bas=o.bas if o.bas and o.bas.id in idler else None, son=o.son if o.son and o.son.id in idler else None)
+            L.append(o)
+    return degistir(b, L)
+
+
+def sil(b, idler):
+    return oturt(b._replace(ogeler=tuple(o for o in b.ogeler if o.id not in idler)))
+
+
+def ekle(b, ogeler, dx=0, dy=0):
+    """Öğelerin kopyasını yeni numaralarla en üste koyar; aralarındaki bağlar ve gruplar korunur. (belge, yeni numaralar) döner."""
+    n, g = yeni_id(b), max((o.grup for o in b.ogeler), default=0) + 1
+    yeni = {o.id: n + i for i, o in enumerate(ogeler)}
+    gruplar = {k: g + i for i, k in enumerate(sorted({o.grup for o in ogeler if o.grup}))}
+    bag = lambda x: x._replace(id=yeni[x.id]) if x and x.id in yeni else None
+    L = [o._replace(id=yeni[o.id], x=o.x + dx, y=o.y + dy, grup=gruplar.get(o.grup, 0), bas=bag(o.bas), son=bag(o.son), tohum=o.tohum + 1) for o in ogeler]
+    return b._replace(ogeler=b.ogeler + tuple(L)), frozenset(yeni.values())
+
+
+def sirala(b, idler, yon):
+    """yon: 2 en öne, 1 bir öne, -1 bir arkaya, -2 en arkaya."""
+    L = list(b.ogeler)
+    if abs(yon) == 2:
+        L.sort(key=lambda o: (o.id in idler) == (yon > 0))
+    else:
+        for i in range(len(L) - 2, -1, -1) if yon > 0 else range(1, len(L)):
+            if L[i].id in idler and L[i + yon].id not in idler:
+                L[i], L[i + yon] = L[i + yon], L[i]
+    return b._replace(ogeler=tuple(L))
+
+
+def grupla(b, idler, coz=False):
+    g = 0 if coz else max((o.grup for o in b.ogeler), default=0) + 1
+    return b._replace(ogeler=tuple(o._replace(grup=g) if o.id in idler else o for o in b.ogeler))
+
+
+def grubuyla(b, idler):
+    g = {o.grup for o in b.ogeler if o.id in idler and o.grup}
+    return frozenset(o.id for o in b.ogeler if o.id in idler or o.grup in g)
+
+
+def olcekle(o, k, sabit):
+    """Sabit noktaya göre her yönde k kat."""
+    return o._replace(x=sabit[0] + (o.x - sabit[0]) * k, y=sabit[1] + (o.y - sabit[1]) * k, w=o.w * k, h=o.h * k, boy=o.boy * k,
+                      noktalar=tuple((x * k, y * k) for x, y in o.noktalar))
+
+
+def boyla(o, sx, sy, p, oranli=False):
+    """Kutunun (sx, sy) tutamacını p noktasına çeker; karşı kenar yerinde kalır. sx, sy: -1, 0 ya da 1."""
+    q = yerel(o, p)
+    kenar = [o.x, o.y, o.x + o.w, o.y + o.h]
+    for i, s in enumerate((sx, sy)):
+        if s:
+            kenar[i if s < 0 else i + 2] = q[i]
+    w, h = kenar[2] - kenar[0], kenar[3] - kenar[1]
+    if oranli and o.w and o.h:
+        k = max(abs(w) / o.w if sx else 0, abs(h) / o.h if sy else 0, 0.01)
+        w, h = math.copysign(o.w * k, w), math.copysign(o.h * k, h)
+        if sx:
+            kenar[0], kenar[2] = (kenar[2] - w, kenar[2]) if sx < 0 else (kenar[0], kenar[0] + w)
+        else:
+            kenar[0], kenar[2] = o.x + o.w / 2 - abs(w) / 2, o.x + o.w / 2 + abs(w) / 2
+        if sy:
+            kenar[1], kenar[3] = (kenar[3] - h, kenar[3]) if sy < 0 else (kenar[1], kenar[1] + h)
+        else:
+            kenar[1], kenar[3] = o.y + o.h / 2 - abs(h) / 2, o.y + o.h / 2 + abs(h) / 2
+    x0, x1, y0, y1 = min(kenar[0], kenar[2]), max(kenar[0], kenar[2]), min(kenar[1], kenar[3]), max(kenar[1], kenar[3])
+    w, h = max(x1 - x0, 1), max(y1 - y0, 1)
+    c = dondur((x0 + w / 2, y0 + h / 2), orta(o), o.aci)  # dönmüş öğe ortasında döner: yeni ortası da birlikte dönsün
+    if o.noktalar:
+        ters = [(-1 if (kenar[i + 2] < kenar[i]) else 1) for i in (0, 1)]
+        kx, ky = w / (o.w or 1), h / (o.h or 1)
+        o = o._replace(noktalar=tuple((x * kx if ters[0] > 0 else w - x * kx, y * ky if ters[1] > 0 else h - y * ky) for x, y in o.noktalar))
+    return o._replace(x=c[0] - w / 2, y=c[1] - h / 2, w=w, h=h, boy=o.boy * h / o.h if o.tur == "yazi" and o.h else o.boy)
+
+
+# ---------- elle çizilmiş görünüm ----------
+
+def _el_cizgisi(rnd, a, b, g):
+    """a'dan b'ye, elle çekilmiş gibi hafif bükülen çizgi. g: titremenin gücü, piksel."""
+    uz = math.dist(a, b)
+    g *= min(1.0, uz / 40) * (1 if uz < 250 else max(0.5, 250 / uz))
+    j = lambda k=1.0: rnd.uniform(-g, g) * k
+    nx, ny = (b[1] - a[1]) / (uz or 1), (a[0] - b[0]) / (uz or 1)
+    bukum, t = rnd.uniform(-1, 1) * min(uz * 0.012, 5) * min(g, 1.5), rnd.uniform(0.3, 0.45)
+    orta1 = a[0] + (b[0] - a[0]) * t + nx * bukum + j(0.5), a[1] + (b[1] - a[1]) * t + ny * bukum + j(0.5)
+    orta2 = a[0] + (b[0] - a[0]) * (t + 0.3) + nx * bukum + j(0.5), a[1] + (b[1] - a[1]) * (t + 0.3) + ny * bukum + j(0.5)
+    return [("M", a[0] + j(), a[1] + j()), ("C", *orta1, *orta2, b[0] + j(), b[1] + j())]
+
+
+def _cevre_yolu(rnd, o, g):
+    """Şeklin çevresinden bir geçiş; g 0 ise cetvelle çizilmiş gibi düzgün."""
+    j = lambda: rnd.uniform(-g, g) if g else 0.0
+    if o.tur == "elips":
+        rx, ry = o.w / 2, o.h / 2
+        if not g:
+            k = 0.5523
+            L = [("M", 2 * rx, ry)]
+            for (cx, cy), (sx, sy) in zip(((1, 0), (0, 1), (-1, 0), (0, -1)), ((0, 1), (-1, 0), (0, -1), (1, 0))):
+                L.append(("C", rx * (1 + cx + k * sx), ry * (1 + cy + k * sy), rx * (1 + sx + k * cx), ry * (1 + sy + k * cy), rx * (1 + sx), ry * (1 + sy)))
+            return L
+        ilk, n = rnd.uniform(0, math.tau), 10
+        s = min(g, min(rx, ry) * 0.12)
+        P = [(rx + (rx + rnd.uniform(-s, s)) * math.cos(ilk + i * math.tau / n), ry + (ry + rnd.uniform(-s, s)) * math.sin(ilk + i * math.tau / n)) for i in range(n + 2)]
+        return [("M", *P[0]), *_egri(P)]
+    K = _koseler(o)
+    if all(a == b for a, _, b in K) and g:
+        return [x for i in range(4) for x in _el_cizgisi(rnd, K[i][1], K[(i + 1) % 4][1], g)]
+    L = [("M", K[0][2][0] + j(), K[0][2][1] + j())]
+    for i in range(4):
+        a, k, b = K[(i + 1) % 4]
+        if g:
+            L.append(_el_cizgisi(rnd, K[i][2], a, g)[1])
+        else:
+            L.append(("L", *a))
+        if a != b:
+            s = L[-1][-2:]
+            u = b[0] + j(), b[1] + j()
+            L.append(("C", s[0] + (k[0] - s[0]) * 2 / 3, s[1] + (k[1] - s[1]) * 2 / 3, u[0] + (k[0] - u[0]) * 2 / 3, u[1] + (k[1] - u[1]) * 2 / 3, *u))
+    return L
+
+
+def _tara(rnd, L, derece, ara, g):
+    """Çokgenin içini eğik çizgilerle doldurur."""
+    P = [dondur(p, (0, 0), -derece) for p in L]
+    y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
+    ara, yol = max(ara, (y1 - y0) / 400), []
+    y = y0 + ara / 2
+    while y < y1:
+        X = sorted(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in zip(P, P[1:] + P[:1]) if (a[1] > y) != (b[1] > y))
+        for x0, x1 in zip(X[::2], X[1::2]):
+            if x1 - x0 > 1:
+                yol += _el_cizgisi(rnd, dondur((x0, y), (0, 0), derece), dondur((x1, y), (0, 0), derece), g)
+        y += ara
+    return yol
+
+
+def _murekkep(L, kalinlik):
+    """Kalem izi: hızlı giden yerde incelen dolu şerit."""
+    r0 = kalinlik * 1.1
+    if len(L) < 3 and math.dist(L[0], L[-1]) < 1:
+        x, y = L[0]
+        return [("M", x + r0, y), *(("L", x + r0 * math.cos(i * math.tau / 16), y + r0 * math.sin(i * math.tau / 16)) for i in range(1, 17))]
+    P, r = [L[0]], [r0 * 0.7]
+    for p in L[1:]:  # titremeyi süz
+        q = P[-1][0] + (p[0] - P[-1][0]) * 0.6, P[-1][1] + (p[1] - P[-1][1]) * 0.6
+        d = math.dist(q, P[-1])
+        if d > 0.05:
+            P.append(q)
+            r.append(r[-1] + (r0 * (1.15 - 0.6 * min(1, d / (kalinlik * 8))) - r[-1]) * 0.3)
+    P.append(L[-1])
+    r.append(r[-1] * 0.7)
+    sol, sag, onceki = [], [], None
+    for i, p in enumerate(P):
+        a, b = P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]
+        d = math.dist(a, b)
+        if not d:
+            continue
+        aci = math.atan2(b[1] - a[1], b[0] - a[0])
+        if onceki is not None and abs(math.remainder(aci - onceki, math.tau)) > 1.2:  # keskin dönüşün dışı yuvarlak kalsın
+            for t in (0.33, 0.66):
+                ara = onceki + math.remainder(aci - onceki, math.tau) * t
+                sol.append((p[0] + r[i] * math.sin(ara), p[1] - r[i] * math.cos(ara)))
+                sag.append((p[0] - r[i] * math.sin(ara), p[1] + r[i] * math.cos(ara)))
+        sol.append((p[0] + r[i] * math.sin(aci), p[1] - r[i] * math.cos(aci)))
+        sag.append((p[0] - r[i] * math.sin(aci), p[1] + r[i] * math.cos(aci)))
+        onceki = aci
+    if not sol:
+        return _murekkep([L[0]], kalinlik)
+
+    def yay(m, bas, yari):  # uçları yuvarla
+        return [(m[0] + yari * math.cos(bas + i * math.pi / 6), m[1] + yari * math.sin(bas + i * math.pi / 6)) for i in range(1, 6)]
+    son, ilk = math.atan2(sol[-1][1] - P[-1][1], sol[-1][0] - P[-1][0]), math.atan2(sag[0][1] - P[0][1], sag[0][0] - P[0][0])
+    tum = sol + yay(P[-1], son, r[-1]) + sag[::-1] + yay(P[0], ilk, r[0])
+    ort = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    bas = ort(tum[-1], tum[0])
+    yol = [("M", *bas)]
+    for i, k in enumerate(tum):
+        u, s = ort(k, tum[(i + 1) % len(tum)]), yol[-1][-2:]
+        yol.append(("C", s[0] + (k[0] - s[0]) * 2 / 3, s[1] + (k[1] - s[1]) * 2 / 3, u[0] + (k[0] - u[0]) * 2 / 3, u[1] + (k[1] - u[1]) * 2 / 3, *u))
+    return yol
+
+
+def _cizgi_yolu(rnd, o, g):
+    L = o.noktalar
+    if o.yuvarlak and len(L) > 2:
+        P = [(x + rnd.uniform(-g, g), y + rnd.uniform(-g, g)) for x, y in L] if g else L
+        return [("M", *P[0]), *_egri(P)]
+    if g:
+        return [x for a, b in zip(L, L[1:]) for x in _el_cizgisi(rnd, a, b, g)]
+    return [("M", *L[0]), *(("L", *p) for p in L[1:])]
+
+
+def _uc(o, bas):
+    """Ok ucunun üç noktası: iki kanat ve ortada uç."""
+    L = ornekle(o)
+    L = L if bas else L[::-1]
+    boy = min(12 + o.kalinlik * 4, sum(math.dist(a, b) for a, b in zip(L, L[1:])) * 0.5)
+    geri = next((p for p in L if math.dist(p, L[0]) >= boy * 0.7), L[-1])
+    aci = math.atan2(geri[1] - L[0][1], geri[0] - L[0][0])
+    return [(L[0][0] + boy * math.cos(aci + s), L[0][1] + boy * math.sin(aci + s)) for s in (-0.42, 0.42)], L[0]
+
+
+@lru_cache(8192)
+def _cizim(o):
+    if o.tur in ("yazi", "resim"):
+        return ()
+    if o.tur == "kalem":
+        return (Vurus(tuple(_murekkep(o.noktalar, o.kalinlik)), o.cizgi),)
+    rnd, g, k = random.Random(o.tohum), o.puruz * 1.1, o.kalinlik
+    kesik = {"duz": (), "kesik": (4.0, 3.5), "nokta": (0.1, 2.5)}[o.stil]  # çizgi kalınlığının katı
+    kat = range(2 if g and not kesik else 1)
+    if o.tur in SEKILLER:
+        sonuc = []
+        if o.dolgu and o.doku == "duz":
+            sonuc.append(Vurus(tuple(_cevre_yolu(rnd, o, 0)), o.dolgu))
+        elif o.dolgu:
+            L = cevre(o)
+            for derece in (-41, 49) if o.doku == "capraz" else (-41,):
+                sonuc.append(Vurus(tuple(_tara(rnd, L, derece, 5 + k * 2.2, g * 0.8)), o.dolgu, max(1.2, k * 0.8)))
+        return (*sonuc, *(Vurus(tuple(_cevre_yolu(rnd, o, g)), o.cizgi, k, kesik) for _ in kat))
+    sonuc = [Vurus(tuple(_cizgi_yolu(rnd, o, g)), o.cizgi, k, kesik) for _ in kat]
+    for bas, tur in ((True, o.uc_bas), (False, o.uc_son)):
+        if tur:
+            (a, b), u = _uc(o, bas)
+            if tur == "ucgen":
+                sonuc.append(Vurus((("M", *u), ("L", *a), ("L", *b), ("L", *u)), o.cizgi))
+                sonuc.append(Vurus((("M", *u), ("L", *a), ("L", *b), ("L", *u)), o.cizgi, k))
+            else:
+                for _ in kat:
+                    sonuc.append(Vurus((*_el_cizgisi(rnd, a, u, g * 0.6), *_el_cizgisi(rnd, u, b, g * 0.6)), o.cizgi, k))
+    return tuple(v for v in sonuc if v.yol)
+
+
+def cizim(o):
+    """Öğenin çizilecek parçaları, kutusunun köşesine göre. Aynı öğe her seferinde aynı çizilir; yeri değişince yeniden hesaplanmaz."""
+    return _cizim(o._replace(id=0, x=0.0, y=0.0, aci=0.0, opaklik=1.0, bas=None, son=None, metin="", tip="", boy=0.0, hiza="", grup=0, resim=b""))
+
+
+def svg_yolu(yol):
+    return " ".join(k[0] + " ".join(f"{x:.2f}".rstrip("0").rstrip(".") for x in k[1:]) for k in yol)
+
+
+# ---------- dosya ----------
+
+def yaz(b):
+    L = []
+    for o in b.ogeler:
+        d = {k: v for k, v in o._asdict().items() if k in ("id", "tur") or v != Oge._field_defaults[k]}
+        if o.resim:
+            d["resim"] = base64.b64encode(o.resim).decode()
+        L.append(d)
+    return json.dumps({"tur": "tayf-tahta", "surum": 1, "zemin": b.zemin, "ogeler": L}, ensure_ascii=False).encode()
+
+
+def _sayi(x, az=-SINIR, cok=SINIR):
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+        raise ValueError("sayı bekleniyordu")
+    return min(max(float(x), az), cok)
+
+
+def _renk(x, yoksa=KOYU):
+    x = x.lower() if isinstance(x, str) else ""
+    if re.fullmatch(r"#[0-9a-f]{3}", x):
+        x = "#" + "".join(c * 2 for c in x[1:])
+    return x[:7] if re.fullmatch(r"#[0-9a-f]{6}([0-9a-f]{2})?", x) else yoksa
+
+
+def _noktalar(L):
+    if not 1 <= len(L) <= EN_COK_NOKTA:
+        raise ValueError("nokta sayısı")
+    return [(_sayi(p[0]), _sayi(p[1])) for p in L]
+
+
+def _duzelt(o):
+    """Dosyadan gelen öğeyi denetler; anlaşılmayan ayarın yerine varsayılanı koyar."""
+    V = Oge._field_defaults
+    sec = lambda x, L, k: x if x in L else V[k]
+    if o.tur not in TURLER:
+        raise ValueError("bilinmeyen öğe")
+    bag = lambda x: Bag(int(x[0]), _sayi(x[1], 0, 1), _sayi(x[2], 0, 1)) if x and o.tur == "ok" else None
+    o = o._replace(id=int(o.id), x=_sayi(o.x), y=_sayi(o.y), w=_sayi(o.w, 0), h=_sayi(o.h, 0), aci=_sayi(o.aci) % 360, cizgi=_renk(o.cizgi), dolgu=_renk(o.dolgu, ""),
+                   doku=sec(o.doku, DOKULAR, "doku"), kalinlik=_sayi(o.kalinlik, 0.5, 100), stil=sec(o.stil, STILLER, "stil"), puruz=int(_sayi(o.puruz, 0, 3)),
+                   yuvarlak=bool(o.yuvarlak), opaklik=_sayi(o.opaklik, 0, 1), tohum=int(_sayi(o.tohum, 0, 2 ** 31)), bas=bag(o.bas), son=bag(o.son),
+                   uc_bas=sec(o.uc_bas, UCLAR, "uc_bas"), uc_son=sec(o.uc_son, UCLAR, "uc_son"), metin=str(o.metin)[:20_000], tip=sec(o.tip, YAZI_TIPLERI, "tip"),
+                   boy=_sayi(o.boy, 1, 5000), hiza=sec(o.hiza, HIZALAR, "hiza"), grup=int(o.grup))
+    if o.tur in CIZGILER:
+        L = _noktalar(o.noktalar)
+        if len(L) < 2 and o.tur != "kalem":
+            raise ValueError("nokta sayısı")
+        return noktali(o._replace(aci=0.0), [dondur((o.x + x, o.y + y), orta(o), o.aci) for x, y in L])
+    return o._replace(noktalar=(), w=max(o.w, 1.0), h=max(o.h, 1.0))
+
+
+def oku(veri):
+    """Kendi dosyamız. Bozuksa ValueError."""
+    try:
+        d = json.loads(veri)
+        if d["tur"] != "tayf-tahta" or not isinstance(d["ogeler"], list):
+            raise ValueError
+        if d["surum"] > 1:
+            raise ArithmeticError
+        L = []
+        for x in d["ogeler"][:EN_COK_OGE]:
+            x = {k: v for k, v in x.items() if k in Oge._fields}
+            x["resim"] = base64.b64decode(x.get("resim", ""))
+            L.append(_duzelt(Oge(**x)))
+        if len({o.id for o in L}) != len(L):
+            raise ValueError
+        return Belge(tuple(L), _renk(d.get("zemin"), "#ffffff"))
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError, OverflowError):
+        raise ValueError("Dosya bozuk ya da bir Tayf tahtası değil.") from None
+    except ArithmeticError:
+        raise ValueError("Bu tahta Tayf'ın daha yeni bir sürümünde kaydedilmiş.") from None
+
+
+def excalidraw_oku(veri):
+    """.excalidraw dosyası -> (belge, alınamayan öğe sayısı). Biçim herkese açık JSON'dur."""
+    try:
+        d = json.loads(veri)
+        if d["type"] != "excalidraw" or not isinstance(d["elements"], list):
+            raise ValueError
+        ham = [e for e in d["elements"][:EN_COK_OGE] if not e.get("isDeleted")]
+        no = {e["id"]: i for i, e in enumerate(ham, 1)}
+        dosyalar, gruplar = d.get("files") or {}, {}
+        zemin = _renk((d.get("appState") or {}).get("viewBackgroundColor"), "#ffffff")
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        raise ValueError("Dosya bozuk ya da bir .excalidraw çizimi değil.") from None
+    turler = {"rectangle": "kutu", "diamond": "baklava", "ellipse": "elips", "arrow": "ok", "line": "cizgi", "freedraw": "kalem", "text": "yazi", "image": "resim"}
+    sonuc, yazilar, eksik = {}, [], 0
+    for e in ham:
+        try:
+            tur = turler[e["type"]]
+            uc = lambda k: {None: "", "triangle": "ucgen"}.get(e.get(k), "ok") if tur == "ok" else ""
+            bag = lambda k: (no[e[k]["elementId"]], 0.5, 0.5) if e.get(k) and e[k].get("elementId") in no else None
+            g = e.get("groupIds") or []
+            o = Oge(no[e["id"]], tur, e["x"], e["y"], abs(e.get("width") or 0), abs(e.get("height") or 0), math.degrees(_sayi(e.get("angle") or 0)),
+                    e.get("strokeColor"), e.get("backgroundColor"), {"cross-hatch": "capraz", "solid": "duz"}.get(e.get("fillStyle"), "tarama"),
+                    e.get("strokeWidth") or 2, {"dashed": "kesik", "dotted": "nokta"}.get(e.get("strokeStyle"), "duz"), e.get("roughness") or 0, bool(e.get("roundness")),
+                    (100 if e.get("opacity") is None else e["opacity"]) / 100, abs(int(e.get("seed") or 1)) % 2 ** 31, e.get("points") or (),
+                    bag("startBinding"), bag("endBinding"), uc("startArrowhead"), uc("endArrowhead"),
+                    grup=gruplar.setdefault(g[-1], len(gruplar) + 1) if g else 0)
+            if tur == "resim":
+                o = o._replace(resim=base64.b64decode(dosyalar[e["fileId"]]["dataURL"].split(",", 1)[1]))
+            elif tur == "yazi":
+                tip = {2: "duz", 6: "duz", 3: "duz", 8: "duz"}.get(e.get("fontFamily"), "el")
+                o = o._replace(metin=e.get("originalText") or e["text"], tip=tip, boy=e["fontSize"] * (1.25 if tip == "el" else 0.9),
+                               hiza={"left": "sol", "right": "sag"}.get(e.get("textAlign"), "orta"))
+                if e.get("containerId") in no:
+                    yazilar.append((no[e["containerId"]], _duzelt(o)))
+                    continue
+            elif tur == "kalem":
+                o = o._replace(kalinlik=o.kalinlik * 1.6)
+            elif tur in ("ok", "cizgi"):  # noktalar ilk noktaya göredir; kutunun ortası öyle bulunur
+                L = _noktalar(o.noktalar)
+                m = (min(p[0] for p in L) + max(p[0] for p in L)) / 2 + o.x, (min(p[1] for p in L) + max(p[1] for p in L)) / 2 + o.y
+                o = noktali(o, [dondur((o.x + x, o.y + y), m, o.aci) for x, y in L])._replace(aci=0)
+            sonuc[o.id] = _duzelt(o)
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError, OverflowError):
+            eksik += 1
+    for kap, y in yazilar:
+        if kap in sonuc and sonuc[kap].tur != "kalem":
+            sonuc[kap] = sonuc[kap]._replace(metin=y.metin, tip=y.tip, boy=y.boy, hiza=y.hiza)
+        else:
+            sonuc[y.id] = y
+    var = lambda x: x if x and x.id in sonuc and sonuc[x.id].tur not in CIZGILER else None
+    return Belge(tuple(o._replace(bas=var(o.bas), son=var(o.son)) for o in sonuc.values()), zemin), eksik

@@ -1,0 +1,501 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Beyaz tahta bölümünün kontrolleri. Çalıştır: python testler/test_tahta.py [ekran görüntüsü klasörü]"""
+import faulthandler
+import json
+import math
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+from PyQt5.QtCore import QByteArray, QEvent, QPointF, Qt
+from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter
+from PyQt5.QtSvg import QSvgRenderer
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication, QMessageBox
+
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import tahta as T
+import tahtaciz as C
+import uygulama
+
+
+def O(no, tur="kutu", x=0, y=0, w=100, h=60, **d):
+    return T.Oge(no, tur, float(x), float(y), float(w), float(h), **d)
+
+
+def ok(no, a, b, **d):
+    return T.noktali(T.Oge(no, "ok", uc_son="ok", **d), [a, b])
+
+
+def yakin(a, b, pay=0.01):
+    return all(abs(x - y) <= pay for x, y in zip(a, b))
+
+
+def hata_mi(f):
+    try:
+        f()
+    except ValueError as e:
+        return str(e)
+    raise AssertionError("hata vermeliydi")
+
+
+# ---------- hesap ----------
+
+def test_dokunma():
+    b = T.Belge((O(1, w=400, h=300), O(2, x=100, y=100), O(3, "elips", 500, 0, dolgu="#ffffff"), O(4, "cizgi")._replace(noktalar=((0, 0), (0, 200)), x=700)))
+    bul = lambda x, y: (o := T.bul(b, (x, y), 5)) and o.id
+    assert bul(0, 150) == 1 and bul(300, 250) == 1 and bul(150, 130) == 2, "iç içe boş şekillerde küçük olan seçilir"
+    assert bul(550, 30) == 3 and bul(502, 3) is None, "elipsin köşesi boştur"
+    assert bul(703, 100) == 4 and bul(720, 100) is None
+    d = O(5, w=200, h=20, aci=90)
+    assert T.degdi(d, (100, -80), 2) and not T.degdi(d, (10, 10), 2) and yakin(T.kutusu(d), (90, -90, 110, 110))
+    assert [o.id for o in T.alandakiler(b, -10, -10, 410, 310)] == [1, 2]
+
+
+def test_bagli_ok():
+    b = T.Belge((O(1), O(2, "elips", 300, 0), ok(3, (50, 30), (350, 30), bas=T.Bag(1), son=T.Bag(2))))
+    b = T.oturt(b)
+    a, u = T.mutlak(b.ogeler[2])
+    bos = T.BOSLUK + 1
+    assert yakin(a, (100 + bos, 30)) and yakin(u, (300 - bos, 30)), (a, u)
+    b = T.tasi(b, {2}, 0, 400)  # ok peşinden gelir
+    a, u = T.mutlak(b.ogeler[2])
+    assert 60 < a[1] < 80 and 380 < u[1] < 400 and 50 < a[0] < 100, (a, u)
+    # ikisi birlikte taşınınca ok da taşınır, tek başına taşınınca kopar
+    c = T.tasi(b, {1, 2, 3}, 10, 10)
+    assert c.ogeler[2].bas and yakin(T.mutlak(c.ogeler[2])[0], (a[0] + 10, a[1] + 10))
+    c = T.tasi(b, {3}, 10, 10).ogeler[2]
+    assert not c.bas and not c.son and yakin(T.mutlak(c)[1], (u[0] + 10, u[1] + 10))
+    c = T.sil(b, {1})
+    assert [o.id for o in c.ogeler] == [2, 3] and c.ogeler[1].bas is None and c.ogeler[1].son.id == 2
+    # dönmüş şeklin kenarı da doğru bulunur
+    c = T.degistir(b, [b.ogeler[1]._replace(tur="kutu", x=300.0, y=0.0, aci=90.0)])
+    assert yakin(T.mutlak(c.ogeler[2])[1], (320 - bos, 30))
+    # kopyanın bağları kopyalara gider
+    c, idler = T.ekle(b, b.ogeler, 5, 5)
+    assert idler == {4, 5, 6} and c.ogeler[5].bas.id == 4 and c.ogeler[5].son.id == 5
+    c, _ = T.ekle(b, b.ogeler[2:])
+    assert c.ogeler[3].bas is None
+    assert T.bag_bul(b, (52, 33), 5) == T.Bag(1) and T.bag_bul(b, (52, 33), 5, {1}) is None
+    kenar = T.bag_bul(b, (-3, 30), 5)
+    assert kenar.id == 1 and yakin(kenar[1:], (0.2, 0.5))
+
+
+def test_boyutlar():
+    o = O(1)
+    assert T.boyla(o, 1, 1, (200, 90))[2:6] == (0, 0, 200, 90)
+    assert T.boyla(o, -1, 0, (150, 999))[2:6] == (100, 0, 50, 60), "öbür yana geçince ters döner"
+    assert T.boyla(o, 1, 1, (200, 0), True)[2:6][2:] == (200, 120)
+    d = O(1, aci=30.0)
+    y = T.boyla(d, 1, 1, T.dondur((160, 100), T.orta(d), 30))
+    assert yakin(T.dondur((y.x, y.y), T.orta(y), 30), T.dondur((0, 0), T.orta(d), 30)) and yakin((y.w, y.h), (160, 100)), "karşı köşe yerinde kalır"
+    k = T.noktali(O(1, "kalem"), [(0, 0), (10, 20), (30, 5)])
+    assert yakin(T.boyla(k, 1, 1, (60, 40)).noktalar[1], (20, 40)) and yakin(T.boyla(k, 1, 0, (-30, 0)).noktalar[0], (30, 0))
+    assert T.olcekle(O(1, x=10, y=10, boy=20.0), 2, (0, 0))[2:6] == (20, 20, 200, 120)
+    b = T.Belge(tuple(O(i) for i in range(1, 5)))
+    sira = lambda s, y: [o.id for o in T.sirala(b, s, y).ogeler]
+    assert sira({1}, 2) == [2, 3, 4, 1] and sira({4, 2}, -2) == [2, 4, 1, 3] and sira({1, 2}, 1) == [3, 1, 2, 4] and sira({3, 4}, 1) == [1, 2, 3, 4]
+    assert sira({3, 4}, -1) == [1, 3, 4, 2]
+    g = T.grupla(b, {1, 3})
+    assert T.grubuyla(g, {1}) == {1, 3} and T.grubuyla(T.grupla(g, {1, 3}, True), {1}) == {1}
+
+
+def test_gorunum():
+    for tur in T.SEKILLER:
+        for d in ({}, {"puruz": 0}, {"puruz": 2, "yuvarlak": False, "stil": "kesik"}, {"dolgu": "#ff0000", "doku": "capraz"}, {"dolgu": "#ff0000", "doku": "duz"}):
+            o = O(1, tur, w=200, h=120, **d)
+            V = T.cizim(o)
+            assert V == T.cizim(o._replace(x=90, y=-5, id=7)), "yeri değişince çizgisi değişmez"
+            assert o.puruz == 0 or V != T.cizim(o._replace(tohum=2))
+            for v in V:
+                for k in v.yol:
+                    assert all(math.isfinite(x) for x in k[1:]) and -8 < k[-2] < 208 and -8 < k[-1] < 128, (tur, d, k)
+    kucuk = T.cizim(O(1, w=1, h=1, dolgu="#ff0000"))
+    assert kucuk
+    tek = T.noktali(O(1, "kalem"), [(5, 5)])
+    assert T.cizim(tek) and T.cizim(T.noktali(tek, [(0, 0), (0, 0), (0, 0), (0, 0)])) and T.cizim(T.noktali(tek, [(0, 0), (50, 0), (0, 0), (50, 1)]))
+    for uc in T.UCLAR:
+        assert T.cizim(ok(1, (0, 0), (0, 0))._replace(uc_bas=uc))
+    assert T.yol_ortasi(ok(1, (0, 0), (100, 0))) == (50, 0)
+    b = T.zemin_yaz(T.Belge((O(1), O(2, cizgi="#ff0000"))), "#101010")
+    assert [o.cizgi for o in b.ogeler] == [T.ACIK, "#ff0000"] and T.zemin_yaz(b, "#ffffff").ogeler[0].cizgi == T.KOYU
+    assert T.zemin_yaz(T.Belge((O(1, dolgu=T.DOLGULAR[2]), O(2))), "#101010").ogeler[0].dolgu == T.KOYU_DOLGULAR[2]
+    d = O(1, dolgu="#f6c5b8", doku="duz", cizgi=T.ACIK)
+    assert T.yazi_rengi(d) == T.KOYU and T.yazi_rengi(d._replace(doku="tarama")) == T.ACIK and T.yazi_rengi(d._replace(dolgu="#101010")) == T.ACIK
+
+
+def test_dosya():
+    b = T.oturt(T.Belge((O(1, metin="Merhaba ğüşıöç", aci=20.0, grup=2), O(2, "resim", 300, 0, resim=b"\x00\x01"), ok(3, (0, 0), (1, 1), bas=T.Bag(1), son=T.Bag(2, 0.2, 0.7)),
+                         T.noktali(O(4, "kalem"), [(0, 0), (3.5, 4)])), "#faf6ec"))
+    assert T.oku(T.yaz(b)) == b
+    for bozuk in (b"", b"[]", b"{}", b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"yok"}]}', b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"kutu","x":"a"}]}',
+                  b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"ok","noktalar":[[0,0]]}]}', b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"kutu","w":NaN}]}',
+                  b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"kutu"},{"id":1,"tur":"kutu"}]}', b"\xff\xfe"):
+        assert "bozuk" in hata_mi(lambda: T.oku(bozuk)), bozuk
+    assert "yeni" in hata_mi(lambda: T.oku(b'{"tur":"tayf-tahta","surum":2,"ogeler":[]}'))
+    o = T.oku(b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"kutu","cizgi":"red\\"/>","stil":"x","kalinlik":1e9,"yabanci":3}]}').ogeler[0]
+    assert o.cizgi == T.KOYU and o.stil == "duz" and o.kalinlik == 100, "bilinmeyen ayar SVG'ye sızmaz"
+
+
+EXCALIDRAW = {"type": "excalidraw", "version": 2, "source": "", "appState": {"viewBackgroundColor": "#fff"}, "files": {}, "elements": [
+    {"id": "a", "type": "rectangle", "x": 10, "y": 20, "width": 200, "height": 100, "angle": 0, "strokeColor": "#1e1e1e", "backgroundColor": "#ffc9c9", "fillStyle": "cross-hatch",
+     "strokeWidth": 2, "strokeStyle": "dashed", "roughness": 1, "opacity": 50, "roundness": {"type": 3}, "seed": 9, "groupIds": ["g"], "boundElements": [{"id": "t", "type": "text"}]},
+    {"id": "t", "type": "text", "x": 50, "y": 60, "width": 80, "height": 25, "angle": 0, "strokeColor": "#1e1e1e", "text": "Selam", "originalText": "Selam", "fontSize": 20,
+     "fontFamily": 5, "textAlign": "center", "containerId": "a", "groupIds": ["g"]},
+    {"id": "b", "type": "ellipse", "x": 400, "y": 20, "width": 100, "height": 100, "angle": math.pi / 2, "strokeColor": "transparent", "backgroundColor": "transparent", "groupIds": []},
+    {"id": "c", "type": "arrow", "x": 215, "y": 70, "width": 180, "height": 0, "angle": 0, "points": [[0, 0], [180, 0]], "startBinding": {"elementId": "a", "focus": 0, "gap": 5},
+     "endBinding": {"elementId": "b", "fixedPoint": [0, 0.5]}, "endArrowhead": "arrow", "startArrowhead": None, "strokeColor": "#e03131"},
+    {"id": "l", "type": "line", "x": 100, "y": 300, "angle": math.pi / 2, "points": [[0, 0], [100, 0]]},
+    {"id": "f", "type": "freedraw", "x": 0, "y": 0, "points": [[0, 0], [-5, 3], [4, 9]]},
+    {"id": "s", "type": "rectangle", "isDeleted": True}, {"id": "r", "type": "frame", "x": 0, "y": 0}, {"id": "i", "type": "image", "x": 0, "y": 0, "fileId": "yok"}]}
+
+
+def test_excalidraw():
+    b, eksik = T.excalidraw_oku(json.dumps(EXCALIDRAW).encode())
+    a, elips, o, cizgi, kalem = b.ogeler
+    assert eksik == 2 and b.zemin == "#ffffff"
+    assert (a.tur, a.metin, a.doku, a.stil, a.opaklik, a.dolgu, a.x, a.w) == ("kutu", "Selam", "capraz", "kesik", 0.5, "#ffc9c9", 10, 200) and a.grup
+    assert elips.aci == 90 and elips.dolgu == "" and o.bas.id == a.id and o.son.id == elips.id and (o.uc_bas, o.uc_son) == ("", "ok") and o.cizgi == "#e03131"
+    assert yakin(T.mutlak(cizgi)[0], (150, 250)) and yakin(T.mutlak(cizgi)[1], (150, 350)) and T.mutlak(kalem)[1] == (-5, 3)
+    assert T.oku(T.yaz(b)) == b
+    for bozuk in (b"", b"{}", b'{"type":"excalidraw","elements":[1]}', b'{"type":"excalidraw","elements":[{"type":"x"}]}'):
+        assert "bozuk" in hata_mi(lambda: T.excalidraw_oku(bozuk)), bozuk
+
+
+# ---------- pencere ----------
+
+def fare(s, tur, q, tus=Qt.LeftButton, tuslar=Qt.NoModifier):
+    q = QPointF(q)
+    QApplication.sendEvent(s, QMouseEvent(tur, q, QPointF(s.mapToGlobal(q.toPoint())), Qt.NoButton if tur == QEvent.MouseMove else tus,
+                                          Qt.NoButton if tur == QEvent.MouseButtonRelease else tus, tuslar))
+
+
+def surukle(s, *L, **d):
+    """L: tahtadaki noktalar."""
+    Q = [s.ekranda(p) for p in L]
+    fare(s, QEvent.MouseButtonPress, Q[0], **d)
+    for a, b in zip(Q, Q[1:]):
+        for i in range(1, 6):
+            fare(s, QEvent.MouseMove, a + (b - a) * i / 5, **d)
+    fare(s, QEvent.MouseButtonRelease, Q[-1], **d)
+
+
+def tikla(s, p, **d):
+    surukle(s, p, **d)
+
+
+def cift(s, p):
+    tikla(s, p)
+    fare(s, QEvent.MouseButtonDblClick, s.ekranda(p))
+    fare(s, QEvent.MouseButtonRelease, s.ekranda(p))
+
+
+def ac():
+    w = uygulama.Pencere()
+    w.bolume_git(8)
+    p = w.tahta
+    p.resize(1280, 820)
+    QTest.qWait(50)
+    p.s.n, p.s.kay = 1.0, QPointF(0, 0)
+    return w, p, p.s
+
+
+def beklenmeyen_uyari(_, baslik, metin, *a):
+    """Uyarı penceresi testi bekletir; onun yerine hemen düşsün."""
+    print(f"beklenmeyen uyarı: {baslik}: {metin}", flush=True)
+    os._exit(1)
+
+
+def kapat(w, p):
+    p.kayitli = p.b
+    w.close()
+
+
+def test_cizmek():
+    w, p, s = ac()
+    assert not p.kaydedilmemis() and p.zemin.isVisible() and not p.isler.isVisible()
+    p._arac("kutu")
+    assert p.p["dolgu"].isVisible() and not p.p["doku"].isVisible() and not p.p["tip"].isVisible()
+    surukle(s, (100, 100), (300, 200))
+    o = p.b.ogeler[0]
+    assert (o.x, o.y, o.w, o.h) == (100, 100, 200, 100) and s.arac == "sec" and s.secim == {o.id} and p.kaydedilmemis()
+    p._arac("elips")
+    tikla(s, (400, 400))
+    assert len(p.b.ogeler) == 1 and s.arac == "elips", "sürüklemeden tıklamak şekil bırakmaz"
+    surukle(s, (500, 100), (600, 150), tuslar=Qt.ShiftModifier)
+    assert p.b.ogeler[1].w == p.b.ogeler[1].h == 100
+    p._arac("ok")
+    surukle(s, (200, 150), (550, 150))
+    k = p.b.ogeler[2]
+    assert k.bas.id == 1 and k.son.id == 2 and k.uc_son == "ok" and T.mutlak(k)[0][0] > 300 and s.hedef is None
+    # şekli taşı: ok gelir, tek geri alma ikisini de döndürür
+    n = len(p.gecmis)
+    surukle(s, (560, 160), (560, 460))
+    assert s.secim == {2} and p.b.ogeler[1].y == 400 and T.mutlak(p.b.ogeler[2])[1][1] > 300 and len(p.gecmis) == n + 1
+    p.git(-1)
+    assert p.b.ogeler[1].y == 100 and p.b.ogeler[2] == k
+    # ortasından bükme, komşusunun üstüne bırakınca noktanın silinmesi
+    s.sec({3})
+    ara = next(q for t, q in s.tutamaclar() if t == ("ara", 0))
+    surukle(s, s.tahtada(ara), (400, 300))
+    assert len(p.b.ogeler[2].noktalar) == 3 and p.b.ogeler[2].bas
+    surukle(s, (400, 300), T.mutlak(p.b.ogeler[2])[2])
+    assert len(p.b.ogeler[2].noktalar) == 2
+    # okun ucunu boşluğa çekince bağ kopar
+    surukle(s, T.mutlak(p.b.ogeler[2])[1], (450, 400))
+    assert p.b.ogeler[2].son is None and p.b.ogeler[2].bas.id == 1
+    p._arac("kalem")
+    surukle(s, (100, 400), (200, 450), (150, 500))
+    surukle(s, (300, 400), (320, 450))
+    assert [o.tur for o in p.b.ogeler[3:]] == ["kalem"] * 2 and s.arac == "kalem"
+    p._arac("silgi")
+    surukle(s, (310, 380), (310, 470))
+    assert len(p.b.ogeler) == 4
+    p.e_kilit.setChecked(True)
+    p._arac("baklava")
+    surukle(s, (700, 100), (800, 200))
+    assert s.arac == "baklava"
+    # Esc süren çizimi bırakır
+    fare(s, QEvent.MouseButtonPress, QPointF(700, 400))
+    fare(s, QEvent.MouseMove, QPointF(800, 500))
+    assert len(s.b.ogeler) == 6
+    QTest.keyClick(s, Qt.Key_Escape)
+    fare(s, QEvent.MouseButtonRelease, QPointF(800, 500))
+    assert s.b is p.b and len(p.b.ogeler) == 5
+    kapat(w, p)
+
+
+def test_secmek():
+    w, p, s = ac()
+    p.adim(T.Belge((O(1, x=100, y=100), O(2, x=300, y=100), O(3, "elips", 100, 300))))
+    surukle(s, (50, 50), (450, 200))
+    assert s.secim == {1, 2} and p.baslik.text() == "2 öğe seçili"
+    p.grupla()
+    s.sec(())
+    tikla(s, (100, 130))
+    assert s.secim == {1, 2}
+    tikla(s, (150, 300), tuslar=Qt.ShiftModifier)
+    assert s.secim == {1, 2, 3}
+    p.grupla(True)
+    tikla(s, (150, 130))
+    assert s.secim == {1}
+    surukle(s, (150, 130), (150, 230), tuslar=Qt.AltModifier)
+    assert [o.y for o in p.b.ogeler] == [100, 100, 300, 200] and s.secim == {4}, "Alt kopyasını taşır"
+    QTest.keyClick(s, Qt.Key_Right, Qt.ShiftModifier)
+    QTest.keyClick(s, Qt.Key_Right)
+    n = len(p.gecmis)
+    assert p.b.ogeler[3].x == 111
+    p.git(-1)
+    assert p.b.ogeler[3].x == 100 and len(p.gecmis) == n
+    # köşeden boyla, döndür
+    s.sec({1})
+    q = dict(s.tutamaclar())
+    surukle(s, s.tahtada(q["boy", 1, 1]), (305, 255))
+    assert yakin(p.b.ogeler[0][2:6], (100, 100, 200, 150), 0.6), p.b.ogeler[0]
+    surukle(s, s.tahtada(dict(s.tutamaclar())["dondur",]), (400, 175))
+    assert p.b.ogeler[0].aci == 90
+    s.sec({1, 2})
+    surukle(s, s.tahtada(dict(s.tutamaclar())["boy", 1, 1]), (900, 700))
+    assert p.b.ogeler[1].w > 150
+    # ayar seçililere işler ve sonrakilere kalır
+    p.ayarla("dolgu", "#ff0000")
+    assert [bool(o.dolgu) for o in p.b.ogeler] == [True, True, False, False] and p.p["doku"].isVisible() and s.stil["dolgu"] == "#ff0000"
+    for v in (90, 70, 40):
+        p.p["opaklik"].degisti.emit(v)
+    assert p.b.ogeler[0].opaklik == 0.4
+    p.git(-1)
+    assert p.b.ogeler[0].opaklik == 1
+    p.kopyala()
+    n = len(p.b.ogeler)
+    p.yapistir()
+    assert len(p.b.ogeler) == n + 2 and s.secim == {5, 6}
+    p.sil()
+    assert len(p.b.ogeler) == n
+    QApplication.clipboard().setText("iki\nsatır")
+    p.yapistir()
+    assert p.b.ogeler[-1].metin == "iki\nsatır" and p.b.ogeler[-1].h > 50
+    p.zemin.secildi.emit("#22252b")
+    assert p.b.zemin == "#22252b" and p.b.ogeler[2].cizgi == T.ACIK
+    # yakınlaşma imlecin altındaki yeri korur
+    once = s.tahtada(QPointF(200, 300))
+    s.yakinlas(2, QPointF(200, 300))
+    assert yakin(once, s.tahtada(QPointF(200, 300))) and s.n == 2
+    kapat(w, p)
+
+
+def test_yazmak():
+    w, p, s = ac()
+    p._arac("yazi")
+    tikla(s, (200, 200))
+    k = s.yazan["kutu"]
+    QTest.keyClicks(k, "rvt")
+    assert s.arac == "yazi" and k.toPlainText() == "rvt", "yazarken harfler araç değiştirmez"
+    QTest.keyClick(k, Qt.Key_Escape)
+    o = p.b.ogeler[0]
+    assert o.tur == "yazi" and o.metin == "rvt" and o.w > 10 and s.arac == "sec" and not s.yazan
+    p.ayarla("boy", 64.0)
+    assert p.b.ogeler[0].h > o.h * 2
+    p._arac("yazi")
+    tikla(s, (600, 600))
+    s.yazmayi_bitir()
+    assert len(p.b.ogeler) == 1, "boş yazı eklenmez"
+    p.adim(p.b._replace(ogeler=p.b.ogeler + (O(2, x=400, y=100, w=120, h=40), ok(3, (400, 400), (700, 400)))))
+    cift(s, (450, 120))
+    assert s.yazan["id"] == 2
+    s.yazan["kutu"].setPlainText("uzunca bir yazı kutunun içine sığmaz")
+    tikla(s, (800, 700))
+    assert p.b.ogeler[1].metin and p.b.ogeler[1].h > 60 and p.b.ogeler[1].w == 120, "kutu yazıya göre uzar"
+    cift(s, (550, 400))
+    s.yazan["kutu"].setPlainText("evet")
+    s.yazmayi_bitir()
+    assert p.b.ogeler[2].metin == "evet"
+    cift(s, T.orta(p.b.ogeler[0]))
+    s.yazan["kutu"].setPlainText("")
+    s.yazmayi_bitir()
+    assert [o.id for o in p.b.ogeler] == [2, 3], "yazısı silinen yazı öğesi kalkar"
+    kapat(w, p)
+
+
+def ornek():
+    r = lambda i: ("#f8dd9e", "#c6d3f7", "#bfe3c8", "#f6c5b8")[i]
+    L = [O(1, "elips", 60, 60, 220, 110, metin="Fikir", dolgu=r(0), tohum=3), O(2, "kutu", 420, 60, 230, 110, metin="Taslak çiz", dolgu=r(1), tohum=4),
+         O(3, "baklava", 420, 290, 230, 170, metin="Beğendik mi?", dolgu=r(2), doku="capraz", tohum=5), O(4, "kutu", 800, 320, 200, 110, metin="Paylaş", dolgu=r(3), doku="duz", tohum=6),
+         ok(5, (0, 0), (1, 1), bas=T.Bag(1), son=T.Bag(2), tohum=7), ok(6, (0, 0), (1, 1), bas=T.Bag(2), son=T.Bag(3), tohum=8),
+         ok(7, (0, 0), (1, 1), bas=T.Bag(3), son=T.Bag(4), metin="evet", tohum=9, cizgi="#2f7d4f"),
+         T.noktali(T.Oge(8, "ok", uc_son="ok", bas=T.Bag(3), son=T.Bag(1), metin="hayır", tohum=10, cizgi="#c2412d", stil="kesik"), [(420, 375), (170, 380), (170, 170)]),
+         T.Oge(9, "yazi", 60.0, 500.0, metin="Not: ışığı, gölgeyi ve şekli\nönce kâğıtta dene", hiza="sol", boy=34.0, cizgi="#3b5fc0"),
+         T.noktali(T.Oge(10, "kalem", kalinlik=3.0, cizgi="#c77d12"), [(700 + i * 3, 560 + 28 * math.sin(i / 6) * (1 - i / 130)) for i in range(100)])]
+    return T.oturt(T.Belge(tuple(C.sigdir(o) for o in L)))
+
+
+def test_disa_aktarma(d):
+    w, p, s = ac()
+    p.disa_aktar()  # boş tahtada pencere açılmaz
+    p.adim(ornek())
+    s.sigdir()
+    p.aktar(d / "a.png", 2)
+    p.aktar(d / "a.svg")
+    p.aktar(d / "saydam.png", 1, False)
+    im, saydam = QImage(str(d / "a.png")), QImage(str(d / "saydam.png"))
+    assert abs(im.width() - 2 * saydam.width()) <= 1 and saydam.pixelColor(0, 0).alpha() == 0 and im.pixelColor(0, 0) == QColor("#ffffff")
+    # SVG ile PNG aynı görünür
+    r = QSvgRenderer(QByteArray((d / "a.svg").read_bytes()))
+    assert r.isValid()
+    v = QImage(im.size(), QImage.Format_RGB32)
+    v.fill(Qt.white)
+    c = QPainter(v)
+    c.setRenderHint(QPainter.Antialiasing)
+    r.render(c)
+    c.end()
+    dizi = lambda x: np.frombuffer(x.convertToFormat(QImage.Format_RGB32).scaled(200, 140, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).constBits().asstring(200 * 140 * 4), np.uint8)
+    fark = np.abs(dizi(im).astype(int) - dizi(v)).mean()
+    assert fark < 4, fark
+    # kaydet, aç
+    p.proje = str(d / "a.tht")
+    assert p.kaydet() and not p.kaydedilmemis()
+    b = p.b
+    w.dosya_ac(d / "a.tht")
+    assert p.b == b and p.b is not b and p.ad == "a.tht"
+    (d / "x.excalidraw").write_text(json.dumps(EXCALIDRAW), "utf-8")
+    w.dosya_ac(d / "x.excalidraw")
+    assert len(p.b.ogeler) == 5 and p.kaydedilmemis() and p.proje is None and p.ad == "x"
+    p.kayitli = p.b
+    hatalar = []
+    eski, QMessageBox.warning = QMessageBox.warning, lambda *a: hatalar.append(a[2])
+    (d / "bozuk.tht").write_bytes(b"{}")
+    w.dosya_ac(d / "bozuk.tht")
+    QMessageBox.warning = eski
+    assert len(hatalar) == 1 and len(p.b.ogeler) == 5
+    # resim
+    n = len(p.b.ogeler)
+    foto = QImage(3000, 1500, QImage.Format_RGB32)
+    foto.fill(QColor("#336699"))
+    foto.save(str(d / "foto.png"))
+    p.resim_koy((d / "foto.png").read_bytes())
+    o = p.b.ogeler[n]
+    assert (o.w, o.h) == (600, 300) and C._resim(o.resim).width() == 2400 and T.oku(T.yaz(p.b)) == p.b
+    # Gönder: koyu olmayan tahta sayfaya saydam gider
+    gelen = []
+    p.resim_gonderildi.connect(lambda *a: gelen.append(a))
+    p.gonder("tasarim")
+    assert gelen[0][0] == "tasarim" and gelen[0][1].pixelColor(0, 0).alpha() == 0 and w.tasarim.isVisible()
+    w.tasarim.kayitli = w.tasarim.sira  # kapanırken sormasın
+    w.bolume_git(8)
+    # ara kayıt
+    p.kurtarma = d / "k.tht"
+    p.kurtarma.write_bytes(T.yaz(b))
+    p.kurtar()
+    assert p.b == b and p.kaydedilmemis()
+    p.kurtarma = None
+    kapat(w, p)
+
+
+def test_kalabalik():
+    """Bin öğelik tahtada tek şekli sürüklemek akıcı kalır: duranlar hazır resimden gelir."""
+    w, p, s = ac()
+    p.adim(T.Belge(tuple(O(i + 1, T.SEKILLER[i % 3], (i % 40) * 130, i // 40 * 90, dolgu="#f8dd9e", tohum=i, metin=f"Öğe {i}") for i in range(1000))))
+    s.sigdir()
+    s.repaint()
+    a = s.ekranda((50, 30))
+    fare(s, QEvent.MouseButtonPress, a)
+    sureler = []
+    for i in range(1, 12):
+        t = time.perf_counter()
+        fare(s, QEvent.MouseMove, a + QPointF(i * 6, i * 6))
+        s.repaint()
+        sureler.append(time.perf_counter() - t)
+    fare(s, QEvent.MouseButtonRelease, a + QPointF(66, 66))
+    orta = sorted(sureler)[5]
+    print(f"   bin öğede sürükleme karesi {orta * 1000:.0f} ms")
+    assert orta < 0.1, sureler
+    kapat(w, p)
+
+
+def ekranlar(d):
+    w, p, s = ac()
+    p.showNormal()
+    QTest.qWait(300)
+    p.adim(ornek())
+    s.sigdir()
+    s.sec({3})
+    QTest.qWait(300)
+    p.grab().save(str(d / "tahta-cizim.png"))
+    p.zemin.secildi.emit("#22252b")
+    p.e_izgara.trigger()
+    s.sec(())
+    QTest.qWait(200)
+    p.grab().save(str(d / "tahta-koyu.png"))
+    p.kayitli = p.b
+    p.yeni()
+    p.egitim()
+    p.acik_egitim.git(1)
+    QTest.qWait(500)
+    p.grab().save(str(d / "tahta-egitim.png"))
+    p.acik_egitim.kapat()
+    w.menu_goster()
+    w.menu.resize(1280, 820)
+    QTest.qWait(900)
+    w.menu.grab().save(str(d / "tahta-menu.png"))
+    kapat(w, p)
+
+
+if __name__ == "__main__":
+    faulthandler.dump_traceback_later(600, exit=True)  # takılırsa yeri görünsün
+    sys.excepthook = lambda *a: (sys.__excepthook__(*a), os._exit(1))
+    gecici = Path(tempfile.mkdtemp())
+    uygulama.VERI = gecici / "veri"  # kullanıcının gerçek ayarlarına dokunma
+    a = uygulama.uygulama()
+    QMessageBox.warning = beklenmeyen_uyari
+    cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if cikti:
+        cikti.mkdir(parents=True, exist_ok=True)
+    for ad, f in list(globals().items()):
+        if ad.startswith("test_") and callable(f):
+            f(gecici) if f.__code__.co_argcount else f()
+            print("tamam", ad, flush=True)
+    if cikti:
+        ekranlar(cikti)

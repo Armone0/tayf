@@ -28,6 +28,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Umay** | Hazır tasarım: gönderi, hikâye, afiş | Bereket tanrıçası |
 | **Tulpar** | Vektör çizim: logo, ikon | Kanatlı at |
 | **Mergen** | Piksel çizim: oyun karakteri, simge | Okunu şaşırmayan bilge nişancı |
+| **Akana** | Beyaz tahta: akış şeması, kroki, not | Sonsuz sudan çıkıp yaratma ilhamı veren Ak Ana |
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
 | **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
@@ -112,6 +113,17 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Katmanlar:** sırala, gizle, birleştir, saydamlaştır; dış çizgi ekle, bir rengi her yerde değiştir
 - **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösteren soğan zarı, yürüme ve zıplama gibi bölümlere etiket
 - **GIF ve PNG:** hareketli GIF açar ve verir; gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
+
+### Akana: beyaz tahta
+
+<img src="docs/ekran/tahta.jpg" alt="Akana: elle çizilmiş gibi duran bir akış şeması; seçili eşkenar dörtgen, ona bağlı oklar ve sağda rengi, dokusu, yazısı" width="100%">
+
+- **Sonsuz tahta:** istediğin yöne kay, yakınlaş; beyaz, krem ya da koyu zemin
+- **Elle çizilmiş görünüm:** kutu, eşkenar dörtgen, elips, ok, çizgi; titremeyi kapatınca cetvelle çizilmiş gibi durur
+- **Bağlanan oklar:** bir şekilden ötekine sürükle; şekli taşıyınca ok peşinden gelir, ortasından çekince bükülür
+- **Yazı:** şekle ya da oka çift tıkla ve yaz; kutu yazıya göre uzar
+- **Kalem ve silgi:** hızlıca karala, üstünden geçerek sil; resim yapıştır ya da sürükle
+- **Dosyalar:** PNG ve SVG verir, `.excalidraw` çizimlerini açar; projesi `.tht` dosyasıdır
 
 ### Ulukayın: sayfalar
 
@@ -232,6 +244,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
 - Umay daha ilk aşamasında: hareketli gönderi ve marka seti yok. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen henüz oyunlar için sprite tablosu vermez. Tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
+- Akana daha ilk aşamasında: hizalama kılavuzu ve dik açılı ok yok, çizim öbür modüllere resim olarak gider. `.excalidraw` dosyasını açar ama o biçimde kaydetmez; çerçeveler gelmez, yazı tipi değişir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.

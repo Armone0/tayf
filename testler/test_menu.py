@@ -296,7 +296,7 @@ def paneller():
     """Korkut dışında her modülün sol ve sağ paneli ayrı ayrı gizlenir; iş ortada kalır, eğitim panelleri geri açar."""
     w = uygulama.Pencere()
     w.menu_goster()
-    for i in (0, 1, 2, 3, 5, 7, 6):
+    for i in (0, 1, 2, 3, 5, 7, 8, 6):
         w.bolume_git(i)
         p = w.ekrandaki()
         p.setWindowState(Qt.WindowNoState)
