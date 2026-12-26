@@ -352,7 +352,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.18</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 2.19</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
