@@ -719,7 +719,7 @@ SVG = '''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/
 <polyline points="170,130 190,180 210,130" fill="none" stroke="crimson" stroke-width="8" stroke-linejoin="bevel"/>
 <text x="260" y="150" font-size="20" text-anchor="middle" font-family="DejaVu Sans" fill="#222">Ab<tspan fill="red" font-weight="bold">Cd</tspan></text>
 <text x="225" y="185" font-size="14" font-family="DejaVu Sans" transform="rotate(-10 225 185)">eğik yazı</text>
-</svg>'''
+</svg>'''.replace("DejaVu Sans", "Segoe UI" if sys.platform == "win32" else "DejaVu Sans")
 
 
 def test_svg_ac(d, cek):
