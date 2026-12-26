@@ -541,7 +541,7 @@ def mikser(w):
     assert w.v["mikser"][2]["solo"]
     w.gecmise_git(-1)
     w.iz_sec(5)
-    turler = [t for t in muzik.sesefekt.EFEKTLER if t != "eklenti"]
+    turler = [t for t in muzik.sesefekt.EFEKTLER if t not in ("eklenti", "modul")]  # ikisinin kendi testi var
     for tur in turler:  # her efektin paneli açılır
         w.efekt_ekle(tur)
     e = w.v["mikser"][5]["efekt"]
@@ -925,6 +925,98 @@ def eklentiler(w, d):
     w.kayitli = w.gecmis[w.sira]
 
 
+def moduller(w):
+    """Kutular: ekleme, kablo çekme, seçilenin paneli, makro, kanal kutusu, saklama, geri alma."""
+    w.yeni()
+    w.sekme.setCurrentIndex(2)
+    w.iz_sec(5)
+    w.modul_ekle(None)
+    k = w.kutular
+    g = w.modul()["ayar"]["graf"]
+    assert w.mikser_yigin.currentIndex() == 1 and k.isVisible() and w.efekt() is w.modul() and w.e_paneller["modul"].isVisible()
+    a, b = g["kutu"][:2]
+    w.kutu_ekle("suzgec")
+    s = g["kutu"][-1]
+    assert [c[:2] for c in g["bag"]] == [[a["id"], s["id"]], [s["id"], b["id"]]] and w.efekt() is s and w.e_paneller["suzgec"].isVisible() and w.e_cik.isVisible()
+    w.e_paneller["suzgec"].o["kesim"]._yeni(33)
+    w.e_cik._yeni(70)
+    assert s["ayar"]["kesim"] == 33 and s["cik"] == 70 and w.e_ad.text() == "Süzgeç"
+    # girişten çıkışa kuru yol: kablo fareyle çekilir
+    suruk(k, k.uc(a, "cik").toPoint(), k.uc(b, "gir").toPoint())
+    assert [a["id"], b["id"], 100, False] in g["bag"]
+    suruk(k, k.uc(s, "cik").toPoint(), k.uc(s, "gir").toPoint())
+    suruk(k, k.uc(a, "cik").toPoint(), k.uc(b, "gir").toPoint())
+    assert len(g["bag"]) == 3, "aynı kablo iki kez çekilmez"
+    # kutuyu taşı, kapat, geri al
+    y = s["x"], s["y"]
+    p = k.kare(s).center().toPoint()
+    suruk(k, p, p + QPoint(40, 60))
+    assert (s["x"], s["y"]) == (round((y[0] + 40) / 10) * 10, round((y[1] + 60) / 10) * 10)
+    QTest.mouseClick(k, Qt.LeftButton, pos=k._dugme(k.kare(s)).center().toPoint())
+    assert not s["acik"]
+    w.gecmise_git(-1)
+    g = w.modul()["ayar"]["graf"]
+    a, b, s = g["kutu"]
+    assert s["acik"] and w.mikser_yigin.currentIndex() == 1, "geri alınca kutular açık kalır"
+    # kablo seçilir, düzeyi değişir, arasına efekt girer
+    kablo = next(x for x in k.kablolar() if x[0][1:3] == (a["id"], b["id"]))
+    QTest.mouseClick(k, Qt.LeftButton, pos=kablo[1].pointAtPercent(0.5).toPoint())
+    assert w.kablo_no == kablo[0] and w.e_kutu.isVisible() and w.e_ad.text() == "Kablo"
+    w.kutu_ekle("vokoder")
+    x = g["kutu"][-1]
+    assert not any(c[:2] == [a["id"], b["id"]] for c in g["bag"]) and not w.e_yan_satir.isVisible()
+    suruk(k, k.uc(a, "cik").toPoint(), k.uc(x, "yan").toPoint())
+    assert [a["id"], x["id"], 100, True] in g["bag"], "yan uca bırakılan kablo yan girişe bağlanır"
+    # makro: bağla, adlandır, modülün panelinde görünür
+    w.kutu_ekle("makro")
+    m = g["kutu"][-1]
+    n = QMenu()
+    w.hedef_menusu(n, m["id"])
+    assert "Süzgeç" in [z.text() for z in n.actions()]
+    w.ayar_bagla(m["id"], s["id"], "kesim")
+    assert g["kon"] == [[m["id"], s["id"], "kesim", 0, 100]] and w.e_kutu.isVisible()
+    w.makro_adla(1, "Açılma")
+    QTest.mouseClick(k, Qt.LeftButton, pos=QPoint(3, 3))
+    p = w.e_paneller["modul"]
+    assert p.o["m1"].isVisible() and p.o["m1"].ad.text() == "Açılma" and not p.o["m2"].isVisible()
+    p.o["m1"]._yeni(80)
+    assert w.modul()["ayar"]["m1"] == 80
+    # kanal kutusu kanalı bu ize yönlendirir
+    w.kutu_ekle("kanal", {"kanal": 6})
+    assert beste.bul(w.v["kanallar"], 6)["iz"] == 5
+    w.kutulari_diz()
+    for z in g["kutu"]:
+        w.kutu_sec(z["id"])
+        assert not w.panel.grab().isNull()
+    assert not k.grab().isNull()
+    w._oto_goster()
+    # sakla ve başka projede aç: kanalıyla gelir, numaralar çakışmaz
+    w.modul_kapat()
+    assert w.mikser_yigin.currentIndex() == 0
+    w.zincir_sakla("Benimki", [w.efekt()], "moduller")
+    y, = w.sakli_zincirler("moduller")
+    w._modul_menusu(n)
+    assert {"Boş modül", *muzik.beste.modul.HAZIR, "Benim modüllerim"} <= {z.text() for z in n.actions()}
+    eski = len(w.v["kanallar"])
+    w.iz_sec(7)
+    w.zincir_ac(y)
+    e = w.efekt()
+    no = next(z["ayar"]["kanal"] for z in e["ayar"]["graf"]["kutu"] if z["tur"] == "kanal")
+    hepsi = [z["id"] for m in w.v["mikser"] for f in m["efekt"] for z in ((f, *f["ayar"]["graf"]["kutu"]) if f["tur"] == "modul" else (f,))]
+    assert len(w.v["kanallar"]) == eski + 1 and beste.bul(w.v["kanallar"], no)["iz"] == 7 and len(set(hepsi)) == len(hepsi)
+    # silme: kutu, sonra modül
+    w.modul_ac()
+    g = w.modul()["ayar"]["graf"]
+    n = len(g["kutu"])
+    w.kutu_sec(next(z["id"] for z in g["kutu"] if z["tur"] == "vokoder"))
+    QTest.keyClick(k, Qt.Key_Delete)
+    assert len(g["kutu"]) == n - 1 and w.efekt() is w.modul()
+    w.efekt_sil()
+    assert w.mikser_yigin.currentIndex() == 0 and not w.modul_no
+    beste.denetle(json.loads(json.dumps(w.v)))
+    w.kayitli = w.gecmis[w.sira]
+
+
 def olcerler(w):
     """Ölçerler sekmesi: çalan sesi alır, kapanınca bırakır; mikrofondan akort; bütün şarkının yüksekliği."""
     w.belge(beste.ornek(), {}, "örnek")
@@ -1101,6 +1193,8 @@ def main(d):
     print("tamam derin_ses")
     eklentiler(w, d)
     print("tamam eklentiler")
+    moduller(w)
+    print("tamam moduller")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

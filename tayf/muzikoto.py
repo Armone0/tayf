@@ -319,7 +319,7 @@ class Otomasyonlu:
             b = a.addMenu(self._iz_adi(i))
             for ad in otomasyon.SESLER:
                 ekle(b, ["iz", i, ad])
-            for e in z["efekt"]:
+            for e in (e for j, e in sesefekt.efektler(v) if j == i):
                 e_m = b.addMenu(sesefekt.adi(e))
                 for ad, *_ in sesefekt.EFEKTLER[e["tur"]].AYARLAR:
                     if otomasyon.aralik(v, ["efekt", e["id"], ad]):

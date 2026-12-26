@@ -24,6 +24,7 @@ import vst
 import kayitli
 import klip
 import makam
+import modul
 import motor
 import olcum
 import otomasyon
@@ -1069,9 +1070,114 @@ def klipler(d):
     hata(lambda: beste.denetle(v2))
 
 
+def moduller(d):
+    """Kutu kutu bağlama: yolların hizası, kanal kutusu, denetçiler, dosya, halka."""
+    def proje(*efektler):
+        v = beste.bos()
+        v["mikser"][0]["efekt"] = []
+        v["desenler"][0]["nota"] = {"5": [[0, 96, 40, 100, 0], [192, 96, 45, 100, 0]]}
+        v["mikser"][5]["efekt"] = list(efektler)
+        return v
+
+    def cal(v):
+        return motor.dok(v, {}, sarki=False, desen=1)
+
+    def ayni(a, b):
+        n = min(a.shape[1], b.shape[1])
+        return np.abs(a[:, :n] - b[:, :n]).max() < 1e-6
+
+    def yeni(v, ad=None):
+        e = beste.efekt(v, "modul", **(modul.hazir(ad, lambda: beste.yeni_no(v)) if ad else {}))
+        v["mikser"][5]["efekt"].append(e)
+        g = e["ayar"]["graf"]
+        return e, g, g["kutu"][0]["id"], g["kutu"][1]["id"]
+
+    def ekle(v, g, tur, **ayar):
+        k = modul.kutu(beste.yeni_no(v), tur, 0, 0, ayar)
+        g["kutu"].append(k)
+        return k
+    kuru = cal(proje())
+    v = proje()
+    yeni(v)
+    assert ayni(cal(v), kuru), "boş modül sesi değiştirmez"
+    # sesi geciktiren kutunun yanındaki kuru yol onu bekler, bütün iz de öbür izlerle aynı anda duyulur
+    for tur in ("perdekay", "akort"):
+        v = proje()
+        e, g, a, b = yeni(v)
+        k = ekle(v, g, tur)
+        modul.bagla(g, a, k["id"])
+        modul.bagla(g, k["id"], b)
+        k["cik"] = 0
+        assert ayni(cal(v), kuru), tur
+        k["cik"] = 100
+        k["acik"] = False
+        assert ayni(cal(v), kuru * 2), "kapalı kutu sesi olduğu gibi geçirir"
+    # kanal kutusu: kanalın sesi izin girişinden değil kutudan gelir, önündeki efektin gecikmesini bekler
+    v = proje(beste.efekt(proje(), "perdekay"))
+    v["mikser"][5]["efekt"][0]["kar"] = 0
+    e, g, a, b = yeni(v)
+    k = ekle(v, g, "kanal", kanal=5)
+    assert ayni(cal(v), kuru), "bağlanmamış kanal kutusu kanalı susturmaz"
+    modul.bagla(g, k["id"], b, duzey=50)
+    assert ayni(cal(v), kuru * 0.25)
+    v["kanallar"][4]["iz"] = 3
+    assert ayni(cal(v), kuru), "başka ize giden kanal kutuya gelmez"
+    # denetçiler: makro, dalga, tepe izleyici
+    v = proje()
+    e, g, a, b = yeni(v)
+    k, m = ekle(v, g, "genislik"), ekle(v, g, "makro", no=2)
+    g["bag"] = []
+    modul.bagla(g, a, k["id"])
+    modul.bagla(g, k["id"], b)
+    modul.denetle_bagla(g, m["id"], k["id"], "cik", 0, 50)
+    e["ayar"]["m2"] = 0
+    assert np.abs(cal(v)).max() < 1e-6
+    e["ayar"]["m2"] = 100
+    assert ayni(cal(v), kuru * 0.25), "makro ayarı kendi aralığında oynatır"
+    assert otomasyon.aralik(v, ["efekt", e["id"], "m2"]) == ("Makro 2", 0, 100) and otomasyon.aralik(v, ["efekt", k["id"], "gen"]), "makro da kutunun ayarı da otomasyona açık"
+    t = ekle(v, g, "takip", guc=400, a=0, r=2000)
+    modul.bagla(g, a, t["id"])
+    modul.denetle_bagla(g, t["id"], k["id"], "cik", 100, 0)
+    assert len(g["kon"]) == 1 and np.sqrt((cal(v) ** 2).mean()) < np.sqrt((kuru ** 2).mean()) * 0.3, "ses gelince kısar"
+    o = ekle(v, g, "lfo", bicim="Kare", sure="1/8")
+    modul.denetle_bagla(g, o["id"], k["id"], "cik")
+    x = np.abs(cal(v)[0])
+    assert x[BLOK * 4:5000].max() > 0.1 and x[7000:10700].max() < 1e-4, "sekizliğin ilk yarısı açık, ikincisi kapalı"
+    # yanlış bağlar
+    hata(lambda: modul.bagla(g, k["id"], k["id"]))
+    hata(lambda: modul.bagla(g, b, k["id"]))
+    hata(lambda: modul.bagla(g, a, k["id"]))
+    hata(lambda: modul.denetle_bagla(g, o["id"], k["id"], "yok"))
+    s = ekle(v, g, "suzgec")
+    modul.bagla(g, k["id"], s["id"])
+    n = len(g["bag"])
+    hata(lambda: modul.bagla(g, s["id"], k["id"]))
+    assert len(g["bag"]) == n, "olmayan bağ geri alınır"
+    g["bag"] = [c for c in g["bag"] if c[1] != b]
+    modul.bagla(g, s["id"], b)
+    modul.sil(g, s["id"])
+    assert [k["id"], b, 100, False] in g["bag"], "aradan çıkan kutunun iki yanı birleşir"
+    # hazır modüller: sesi taşar ya da susturur mu, dosyadan aynı döner mi, kutular üst üste gelir mi
+    for ad in modul.HAZIR:
+        v = proje()
+        e, g, *_ = yeni(v, ad)
+        x = cal(v)
+        assert 0.1 < np.abs(x).max() < 1.2 and np.isfinite(x).all(), ad
+        beste.kaydet(v, {}, d / "m.tmz")
+        v2, _ = beste.ac(d / "m.tmz")
+        assert v2["surum"] == 8 and v2["mikser"][5]["efekt"][0] == e, ad
+        l = [(k["x"], k["y"]) for k in g["kutu"]]
+        assert all(abs(p[0] - q[0]) >= modul.EN or abs(p[1] - q[1]) >= modul.BOY for i, p in enumerate(l) for q in l[:i]), ad
+    # bozuk dosya
+    for boz in (lambda g: g["kutu"].pop(1), lambda g: g["bag"].append([g["bag"][0][1], g["bag"][0][0], 100, False]), lambda g: g["bag"][0].__setitem__(2, 500), lambda g: g["kutu"][0].__setitem__("id", "x")):
+        v2 = json.loads(json.dumps(v))
+        boz(v2["mikser"][5]["efekt"][0]["ayar"]["graf"])
+        hata(lambda: beste.denetle(v2))
+
+
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, moduller, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

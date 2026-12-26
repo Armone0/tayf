@@ -68,6 +68,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `olcum.py`, `muzikolcum.py` | Ses ölçümleri (LUFS, gerçek tepe); Ölçerler sekmesi |
 | `derin.py`, `muzikderin.py` | Dalga tablosu, toplamalı, dörtlü FM, tanecikli ve yaylı çalgılar; üstünde sürüklenen resimleri |
 | `vst.py`, `muzikeklenti.py` | VST3 eklentileri: her biri kendi işleminde çalışır; arama, menü ve paneli. Testlerde yerine `testler/sahte_eklenti.py` geçer |
+| `modul.py`, `muzikmodul.py` | Modüller: kutu kutu bağlanan efekt, kanal ve denetçilerin hesabı; kutuların görünümü, makrolar, saklanan modüller |
 | `muzikefekt.py` | Mikserin efekt yanı: sürüklenen eğriler, efekt zincirleri |
 | `kayitli.py`, `muzikkit.py` | Çok kayıtlı çalgılar (perde ve güç bölgeleri, SF2 ve SFZ okuma); ped ekranı, seslerde arama, saklanan sesler |
 | `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |

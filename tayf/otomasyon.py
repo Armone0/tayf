@@ -36,11 +36,11 @@ def _bul(v, h):
     if tur == "iz":
         return (v["mikser"][no], SESLER) if 0 <= no < len(v["mikser"]) else None
     if tur in ("efekt", "kanal"):  # VST3 eklentisinde yalnız bağlanmış denetimler, eklentinin ayarının adıyla
-        e = next((e for e in (v["kanallar"] if tur == "kanal" else (e for m in v["mikser"] for e in m["efekt"])) if e["id"] == no and e["tur"] == "eklenti"), None)
+        e = next((e for e in (v["kanallar"] if tur == "kanal" else (e for _, e in sesefekt.efektler(v))) if e["id"] == no and e["tur"] == "eklenti"), None)
         if e and (tur == "efekt" or h[2] not in SESLER):
             return e["ayar"], {f"p{i}": [ad.replace("_", " ").capitalize(), 0, 1000] for i, ad in enumerate(e["ayar"].get("bag") or (), 1) if ad}
     if tur == "efekt":
-        e = next((e for m in v["mikser"] for e in m["efekt"] if e["id"] == no), None)
+        e = next((e for _, e in sesefekt.efektler(v) if e["id"] == no), None)
         return e and (e["ayar"], {a: x for a, *x in sesefekt.EFEKTLER[e["tur"]].AYARLAR if not isinstance(x[1], tuple) and a not in sesefekt.EFEKTLER[e["tur"]].OTOSUZ})
     k = next((k for k in v["kanallar" if tur == "kanal" else "denetim"] if k["id"] == no), None) if tur == "kanal" or v.get("denetim") else None
     return k and ((k, SESLER) if tur == "kanal" else (k["ayar"], {a: x for a, *x in AYARLAR[k["tur"]] if not isinstance(x[1], tuple)}))
@@ -60,7 +60,7 @@ def ad(v, h):
     if tur == "iz":
         kim = f"Mikser, {v['mikser'][no]['ad']}"
     elif tur == "efekt":
-        i, e = next((i, e) for i, m in enumerate(v["mikser"]) for e in m["efekt"] if e["id"] == no)
+        i, e = next((i, e) for i, e in sesefekt.efektler(v) if e["id"] == no)
         kim = f"{v['mikser'][i]['ad']}, {sesefekt.adi(e)}"
     else:
         kim = next(k["ad"] for k in v["kanallar" if tur == "kanal" else "denetim"] if k["id"] == no)
@@ -165,8 +165,16 @@ def formul(metin):
 
 # --- çalarken ---
 
-def _oran(ms):
+def oran(ms):
     return math.exp(-BLOK / HIZ / (max(ms, 0.05) / 1000))
+
+
+def dalga(a, vurus, no):
+    """Dalga denetçisinin 0-1 arası değeri. no: rastgele biçimin tohumu."""
+    x = vurus / SURELER[a["sure"]] + a["faz"] / 100
+    i, x = math.floor(x), x % 1
+    return {"Sinüs": 0.5 + 0.5 * math.sin(2 * math.pi * x), "Üçgen": 1 - abs(2 * x - 1), "Testere": x, "Ters testere": 1 - x, "Kare": float(x < 0.5),
+            "Rastgele": random.Random(i * 7919 + no).random()}[a["bicim"]]
 
 
 class Harita:
@@ -233,10 +241,7 @@ class Isleyici:
         return c
 
     def _lfo(self, m, d, a, f):
-        x = self.vurus / SURELER[a["sure"]] + a["faz"] / 100
-        i, x = math.floor(x), x % 1
-        return {"Sinüs": 0.5 + 0.5 * math.sin(2 * math.pi * x), "Üçgen": 1 - abs(2 * x - 1), "Testere": x, "Ters testere": 1 - x, "Kare": float(x < 0.5),
-                "Rastgele": random.Random(i * 7919 + d["id"]).random()}[a["bicim"]],
+        return dalga(a, self.vurus, d["id"]),
 
     @staticmethod
     def _iz_tepe(m, i):
@@ -244,7 +249,7 @@ class Isleyici:
 
     def _tepe(self, m, d, a, f):
         x, son = self._iz_tepe(m, d["iz"]) * a["guc"] / 100, self.hal.get(d["id"], 0.0)
-        x = self.hal[d["id"]] = x + (son - x) * _oran(a["a"] if x > son else a["r"])
+        x = self.hal[d["id"]] = x + (son - x) * oran(a["a"] if x > son else a["r"])
         return x,
 
     def _zarf(self, m, d, a, f):
@@ -260,9 +265,9 @@ class Isleyici:
             if y >= 1:
                 y, evre = 1.0, "d"
         elif evre == "d":
-            y = a["s"] / 100 + (y - a["s"] / 100) * _oran(a["d"] / 3)
+            y = a["s"] / 100 + (y - a["s"] / 100) * oran(a["d"] / 3)
         elif evre == "r":
-            y *= _oran(a["r"] / 3)
+            y *= oran(a["r"] / 3)
             if y < 1e-3:
                 y, evre = 0.0, "bos"
         self.hal[d["id"]] = y, evre

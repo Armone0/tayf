@@ -18,6 +18,7 @@ import beste
 import calgi
 import vst
 import klip
+import modul
 import otomasyon
 import ses
 import sesefekt
@@ -105,6 +106,13 @@ class Plan:
         self.duyulan = self._duyulan(v)
         self.oto = otomasyon.Harita(v, sarki, desen)
         self.klip = {p["id"]: self._klip(p) for p in beste.calinanlar(v) if "klip" in p and p["klip"]["ses"] in ornekler} if sarki else {}
+        self.kutu = {}  # {kanal: (iz, modül)}: sesi izin girişine değil modülün kutusuna giden kanallar
+        for i, m in enumerate(v["mikser"]):
+            for e in m["efekt"]:
+                if e["tur"] == "modul" and e["acik"]:
+                    for no in modul.kanallari(e["ayar"]["graf"]):
+                        if no in self.kanal and self.kanal[no][4] == i:
+                            self.kutu.setdefault(no, (i, e["id"]))
         self.kapali = {k["id"] for k in v["kanallar"] if k["sessiz"] or solo and not k["solo"]}
         self.kazanc = {k["id"]: k for k in v["kanallar"] if k["id"] not in self.kapali and any(h[:2] == ("kanal", k["id"]) for h in self.oto.hedefler)}  # sesi otomasyonla değişenler
 
@@ -202,6 +210,7 @@ class Motor:
         self.tik_sesi = [(np.sin(2 * np.pi * f * t) * np.exp(-t * 160) * 0.35).astype(np.float32) for f in (1600, 1050)]
         self.acik, self.klip_iste = {}, None  # çalan klipler {parça: (Ses, tanımı)}; hazır değilse çağrılır, yoksa o an hesaplanır
         self.tiklar, self.zar = [], random.Random()
+        self.once = {}  # {efekt: girişine gelen sesin gecikmesi}
         self.calgilar, self.bek, self.gecikme, self.sure, self.hepsini_sus = {}, {}, 0, 0.5, False  # {kanal: VST3 çalgısı}, gecikmesi az olan yolların bekleyen sesi, ana çıkışın gecikmesi
 
     # --- arayüzden çağrılır ---
@@ -211,11 +220,10 @@ class Motor:
         e = self.plan
         ayni = e and not notalar and e.sarki == sarki and e.desen == desen
         yeni = Plan(v, sarki, desen, ornekler, e if ayni else None)
-        for m in v["mikser"]:
-            for x in m["efekt"]:
-                ef = self._efekt(x)
-                ef.ornekler = ornekler
-                ef.hazirla(x["ayar"])  # uzun hesaplar (odanın yankısı gibi) çalmayı bekletmesin
+        for _, x in sesefekt.efektler(v):
+            ef = self._efekt(x)
+            ef.ornekler = ornekler
+            ef.hazirla(x["ayar"])  # uzun hesaplar (odanın yankısı gibi) çalmayı bekletmesin
         self._eklentiler(v)
         self.plan = yeni
 
@@ -229,7 +237,7 @@ class Motor:
             self.calgilar[no] = b
         for no in set(self.calgilar) - set(kanal):
             self.calgilar.pop(no).kapat()
-        kalan = {e["id"] for m in v["mikser"] for e in m["efekt"] if e["tur"] == "eklenti"}
+        kalan = {e["id"] for _, e in sesefekt.efektler(v) if e["tur"] == "eklenti"}
         for no in [no for no, e in self.efekt.items() if type(e) is sesefekt.Eklenti and no not in kalan]:
             self.efekt.pop(no).b.kapat()
 
@@ -259,6 +267,8 @@ class Motor:
             ef = sinif()
             ef.a, ef.tempo = e["ayar"], 120
             ef.isle(np.zeros((2, BLOK), np.float32), None)
+            if sinif is modul.Modul:
+                ef.m = self
             self.efekt[e["id"]] = ef
         return ef
 
@@ -467,24 +477,16 @@ class Motor:
             if b.gecikme and no in p.kanal and p.kanal[no][4] < len(M):
                 gir[p.kanal[no][4]] = max(gir[p.kanal[no][4]], b.gecikme)
         for i in p.sira:
-            cik[i] = gir[i] + sum(self.efekt[e["id"]].gecikme() for e in M[i]["efekt"] if e["acik"] and e["id"] in self.efekt)
+            n = gir[i]
+            for e in M[i]["efekt"]:
+                if e["acik"] and e["id"] in self.efekt:
+                    self.once[e["id"]] = n
+                    n += self.efekt[e["id"]].gecikme()
+            cik[i] = n
             for h in beste.baglar(p.v, i):
                 gir[h] = max(gir[h], cik[i])
         self.gecikme = cik[0]
         return gir, cik
-
-    def _beklet(self, k, x, n):
-        """Sesi n örnek geciktirir; k: (gittiği iz, geldiği yer)."""
-        b = self.bek.get(k)
-        if b is None or b.shape[1] != n:
-            y = np.zeros((2, n), np.float32)
-            if b is not None and n:
-                m = min(n, b.shape[1])
-                y[:, n - m:] = b[:, b.shape[1] - m:]
-            b = y
-        x = np.concatenate([b, x], 1)
-        self.bek[k] = x[:, BLOK:]
-        return x[:, :BLOK]
 
     def tayf(self):
         """İzlenen efektin çıkışının tayfı: TAYF_F sıklıklarında dB; izlenen yoksa None."""
@@ -520,8 +522,16 @@ class Motor:
             k, n = (h, kaynak), gir[h] - gecik
             if n > 0 or k in self.bek:
                 beslenen.add(k)
-                x = self._beklet(k, x, max(n, 0))
+                x = sesefekt.beklet(self.bek, k, x, max(n, 0))
             yol[h] = x if yol[h] is None else yol[h] + x
+
+        def kutuya(k, x, n):
+            """Kanalın sesini modüldeki kutusuna, modülün girişine gelen sesle aynı anda verir."""
+            a = "kutu", k
+            if n > 0 or a in self.bek:
+                beslenen.add(a)
+                x = sesefekt.beklet(self.bek, a, x, max(n, 0))
+            self.efekt[p.kutu[k][1]].kanal[k] = x
         for s in self.sesler:
             if s.iz is None and s.kanal not in p.kanal:
                 continue
@@ -564,14 +574,25 @@ class Motor:
             if type(k) is int:
                 self.kanal_tepe[k] = max(self.kanal_tepe.get(k, 0), float(np.abs(b).max()))
             iz = iz if iz < len(M) else 0
-            kat(iz, ("kanal", k), b, self.calgilar[k].gecikme if k in self.calgilar else 0)
+            gecik = self.calgilar[k].gecikme if k in self.calgilar else 0
+            if k in p.kutu and p.kutu[k][1] in self.efekt:
+                if yol[iz] is None:
+                    yol[iz] = np.zeros((2, BLOK), np.float32)
+                kutuya(k, b, self.once[p.kutu[k][1]] - gecik)
+            else:
+                kat(iz, ("kanal", k), b, gecik)
+        for a in [a for a in self.bek if a[0] == "kutu" and a not in beslenen]:  # susan kanalın bekleyen sesi
+            if a[1] in p.kutu and self.bek[a].any():
+                kutuya(a[1], np.zeros((2, BLOK), np.float32), self.bek[a].shape[1])
+            else:
+                del self.bek[a]
         if len(self.tepe) != len(M):
             self.tepe = np.zeros((len(M), 2), np.float32)
         cikti = [None] * len(M)
         tepe = [0.0] * len(M)
         for i in p.sira:
             for k in [k for k in self.bek if k[0] == i and k not in beslenen]:  # kaynağı susmuş yolda kalan ses
-                x = self._beklet(k, np.zeros((2, BLOK), np.float32), self.bek[k].shape[1])
+                x = sesefekt.beklet(self.bek, k, np.zeros((2, BLOK), np.float32), self.bek[k].shape[1])
                 yol[i] = x if yol[i] is None else yol[i] + x
                 if not self.bek[k].any():
                     del self.bek[k]
@@ -590,6 +611,8 @@ class Motor:
                     ef = self._efekt(e)
                     ek = ekler.get(("efekt", e["id"]))
                     ef.a, ef.tempo = {**e["ayar"], **ek} if ek else e["ayar"], tempo
+                    if e["tur"] == "modul":
+                        ef.ekler = ekler
                     if self.caliyor and hasattr(ef, "yer"):
                         ef.yer = basta / PPQ
                     y = e["yan"]
