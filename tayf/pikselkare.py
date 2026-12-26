@@ -65,7 +65,8 @@ def _kucuk(b, j, boy):
 
 def _zar(b, j, renk):
     """Kare, kendi çizgileri seçilecek kadar tek renge boyanmış."""
-    a = P.birlestir(P.kareye(b, j))
+    b = P.kareye(b, j)
+    a = P.birlestir(b._replace(katmanlar=tuple(k for k in b.katmanlar if not P.duz_zemin(k))))  # düz zemin boyanıp öbür kareyi örtmesin
     a[..., :3] = (a[..., :3].astype(np.uint16) * 2 + np.array(renk, np.uint16) * 3) // 5
     return _qresim(a)
 
@@ -77,6 +78,7 @@ class KareSeridi(QWidget):
     menu = pyqtSignal(QPoint)
     cift = pyqtSignal()
     etiket = pyqtSignal(int, bool)      # etiketin sırası, sağ tuş mu
+    boylandi = pyqtSignal(int)
     EN, RESIM, UST = 52, 42, 16
 
     def __init__(self):
@@ -92,6 +94,7 @@ class KareSeridi(QWidget):
     def yaz(self, b, secim):
         self.b, self.secim = b, secim
         self.setFixedWidth((len(b.kareler) if b else 0) * self.EN + 4)
+        self.boylandi.emit(self.width())
         self.update()
 
     def yeri(self, i):
@@ -216,7 +219,7 @@ class Kareler:
     """Pencerenin animasyon yarısı: PikselPenceresi bundan da türer."""
 
     def _kare_kur(self):
-        """Tuvalin altındaki şerit: solda oynatma, ortada kareler, sağda kare düğmeleri."""
+        """Tuvalin altındaki şerit: solda oynatma, yanında kareler, son karenin yanında kare düğmeleri."""
         self.kare_secim, self.calan, self.cal_sira, self.cal_yer = (0, 0), None, [], 0
         self.cal_saat, self.cal_sure = QElapsedTimer(), 0
         self.cal_zaman = QTimer(self, singleShot=True, timerType=Qt.PreciseTimer, timeout=self._sonraki_an)
@@ -231,7 +234,7 @@ class Kareler:
         d.setSpacing(8)
 
         def dugme(simge, ipucu, f, yazi=""):
-            b = QToolButton(text=yazi)
+            b = QToolButton(text=yazi, objectName="anahtar" if yazi else "")
             if simge:
                 b.setIcon(tema.simge(simge))
                 b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if yazi else Qt.ToolButtonIconOnly)
@@ -261,7 +264,7 @@ class Kareler:
         sol.addLayout(s)
         s = QHBoxLayout()
         s.setSpacing(6)
-        self.sogan_d = QToolButton(text="Soğan zarı", checkable=True)
+        self.sogan_d = QToolButton(text="Soğan zarı", checkable=True, objectName="anahtar")
         self.sogan_d.setFocusPolicy(Qt.TabFocus)
         self.sogan_d.setToolTip("Önceki kareleri kırmızı, sonrakileri mavi ve soluk gösterir (F3)\nKaç kare görüneceği Kareler menüsünde")
         self.sogan_d.toggled.connect(self._sogan)
@@ -289,10 +292,12 @@ class Kareler:
         a.setWidget(self.serit)
         a.setFixedHeight(self.serit.height() + 12)
         a.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        d.addWidget(a, 1)
+        self.serit.boylandi.connect(a.setMaximumWidth)
+        d.addWidget(a, 1000)  # kare az iken düğmeler son karenin yanında durur
         for k in (("yeni", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap", self.kare_ekle, "Yeni kare"),
                   (None, "Boş kare (Alt+B)", lambda: self.kare_ekle(False), "Boş"), ("sil", "Seçili kareleri sil (Alt+Delete)", self.kare_sil)):
             d.addWidget(dugme(*k))
+        d.addStretch(1)
         dok = self.kare_dok = QDockWidget("Kareler", self)
         dok.setTitleBarWidget(QWidget())
         dok.setWidget(kap)

@@ -30,6 +30,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Şekil birleştirme:** Birleştir, Çıkar ve Kesiştir simgeleri tek biçimde, "Alttaki şekille" başlığı altında.
 - **Boş ekran:** Ülgen, Tulpar ve Ulukayın'da açık iş yokken ortada "Yeni" ve açma düğmeleri var.
 - **Ulukayın ve Bitig, sayfa kartları:** resim ortada, numara altında.
+- **Mergen, beyaz zemin:** yeni çizim beyaz açılıyor. Zemin ayrı katman: silgi ona dokunmaz, gizlenince arka saydam olur. Yeni çizim penceresinde "Saydam" da seçilir.
+- **Mergen, düzen:** kare düğmeleri son karenin yanında, şeritteki aç-kapa düğmeleri çerçeveli, kaydırıcıların hangi rengi ayarladığı yazılı; boş ekranda "Yeni" ve "Aç" var.
+- **Umay:** yeni sayfa düğmesi son sayfanın yanında, yazı kutusu içeriği kadar, öğe aramasında büyüteç, boş katman listesinde açıklama. "Resim ekle" artık "Fotoğraf ekle".
 - **Ana menü:** eğitim listesi yukarı açılıyor, kartlarla aynı sırada; logonun ışık çubuğu inceldi, "Yakında" kartları soluk.
 - **Mergen, palet:** renkler 8 sütunda; 32 renk eşit bölünüyor.
 

@@ -372,7 +372,7 @@ def pdf_egitimi(p):
 def piksel_egitimi(p):
     """Boş tuvalde ya da açık çizimin üstünde yapılır; her adım geri alınabilir."""
     if not p.b:
-        p.yeni()
+        p.yeni(beyaz=True)
     ilk = {"adim": p.sira, "renk": None}
 
     def cizildi():

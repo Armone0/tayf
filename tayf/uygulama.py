@@ -2657,7 +2657,7 @@ class Pencere(AnaPencere):
     def _piksel_goster(self):
         self._goster(self._modul(6))
         if not self.piksel.b:
-            self.piksel.yeni()
+            self.piksel.yeni(beyaz=True)
 
     def _tasarim_goster(self):
         self._goster(self._modul(7))

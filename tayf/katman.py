@@ -1810,6 +1810,7 @@ class SecimPenceresi(QDialog):
 
 class Studyo(AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
+    BOS_LISTE = "Henüz katman yok."
     ACMA = ("Fotoğraf aç", "ac")  # boş ekrandaki ikinci düğme
     bolume_git = pyqtSignal(int)
     resim_gonderildi = pyqtSignal(str, QImage, str)  # GONDER'deki hedef, işin tek resmi, adı
@@ -1973,6 +1974,8 @@ class Studyo(AnaPencere):
         self.opaklik = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         self.opaklik.degisti.connect(self._opaklik_yaz)
         self.liste = QListWidget(objectName="maskeler")
+        self.liste_bos = QLabel(self.BOS_LISTE, objectName="ipucu", alignment=Qt.AlignCenter)
+        QVBoxLayout(self.liste.viewport()).addWidget(self.liste_bos)
         self.liste.setIconSize(QSize(88, 24))  # kırpma oku, resim ve maskesi yan yana sığar
         self.liste.currentRowChanged.connect(self._secildi)
         self.liste.itemChanged.connect(self._oge_degisti)
@@ -2640,6 +2643,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             e.setEnabled(s.secim is not None)
         self.panel.setEnabled(var)
         self.bos.setVisible(not var)
+        self.liste_bos.setVisible(not s.katmanlar)
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         if var:
