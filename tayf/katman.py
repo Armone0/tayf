@@ -34,7 +34,7 @@ import islem
 import tema
 import zeka
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, ayrac
+from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, ayrac
 
 BICIM = QImage.Format_ARGB32_Premultiplied
 KARISIM = {
@@ -73,7 +73,7 @@ IPUCU = {
     "sekil": "Sürükleyerek çiz; her şekil ayrı katman olur · Shift: kare, daire ya da 45° adım",
     "kalem": "Tıkla: köşe · Tıkla-sürükle: eğri · İlk noktaya tıkla: kapat · Enter: bitir · Noktayı sürükle: taşı · "
              "Çizgiye tıkla: nokta ekle · Alt + tıkla: köşe/eğri · Sağ tık: noktayı sil",
-    "damlalik": "Fırça rengini fotoğraftan almak için tıkla."}
+    "damlalik": "Tıkladığın yerin rengini alır."}
 SEKIL_ISLEM = [("Birleştir", "united", "Alttaki şekille tek şekil yapar"),
                ("Çıkar", "subtracted", "Alttaki şekilden bu şekli keser"),
                ("Kesiştir", "intersected", "Yalnızca iki şeklin ortak yerini bırakır")]
@@ -1708,13 +1708,13 @@ class YaziPenceresi(QDialog):
             self.font_.setCurrentFont(QFont(aile))
 
     def _renk_dugmesi(self, ad, alan, baslik):
-        b = QPushButton(renk_simgesi(getattr(self, alan)), ad)
+        b = QPushButton(tema.renk_simgesi(getattr(self, alan)), f" {ad}")
 
         def sec():
             r = QColorDialog.getColor(QColor(getattr(self, alan)), self, baslik)
             if r.isValid():
                 setattr(self, alan, r.name())
-                b.setIcon(renk_simgesi(r.name()))
+                b.setIcon(tema.renk_simgesi(r.name()))
         b.clicked.connect(sec)
         return b
 
@@ -1737,7 +1737,7 @@ class EfektPenceresi(QDialog):
         for tur, (ad, _, alanlar) in efekt.STIL.items():
             e, kutu_ = d[tur], QCheckBox(ad)
             kutu_.setChecked(e["ac"])
-            renk = QPushButton(renk_simgesi(e["renk"]), "Renk")
+            renk = QPushButton(tema.renk_simgesi(e["renk"]), " Renk")
             renk.clicked.connect(lambda _, t=tur, b=renk: self._renk(t, b))
             s = QHBoxLayout()
             s.addWidget(kutu_, 1)
@@ -1760,7 +1760,7 @@ class EfektPenceresi(QDialog):
     def _renk(self, tur, b):
         r = QColorDialog.getColor(QColor(self.d[tur]["renk"]), self, "Renk")
         if r.isValid():
-            b.setIcon(renk_simgesi(r.name()))
+            b.setIcon(tema.renk_simgesi(r.name()))
             self._yaz(tur, "renk", r.name())
 
 
@@ -1787,12 +1787,6 @@ class SecimPenceresi(QDialog):
         self.bekle.stop()
         m, r = secim_genislet(self.once, int(self.genis.deger())), self.yumusak.deger()
         self.s.sec(cv2.GaussianBlur(m, (0, 0), r / 2) if r else m)
-
-
-def renk_simgesi(renk):
-    p = QPixmap(16, 16)
-    p.fill(QColor(renk))
-    return QIcon(p)
 
 
 # ---------- pencere ----------
@@ -1871,9 +1865,9 @@ class Studyo(AnaPencere):
         self.arac_panel, self.arac_ic, self.arac_simge, self.arac_baslik = baslikli()
         self.secili_panel, self.secili_ic, self.secili_simge, self.secili_ad = baslikli()
         d, dis = self.arac_ic, d
-        self.boy = Kaydirici("Boyut", 2, 600, 1, 60, arac=True)
+        self.boy = Kaydirici("Boyut", 2, 600, 1, 60, arac=True, birim=" px")
         self.boy.degisti.connect(lambda v: self._firca(boy=v))
-        self.yumusak = Kaydirici("Yumuşaklık", 0, 100, 1, 50, arac=True)
+        self.yumusak = Kaydirici("Yumuşaklık", 0, 100, 1, 50, arac=True, birim="%")
         self.yumusak.degisti.connect(lambda v: self._firca(yumusak=v / 100))
         self.renk = QPushButton(self.RENK_ADI)
         self.renk.clicked.connect(self._renk_sec)
@@ -1887,7 +1881,7 @@ class Studyo(AnaPencere):
             self.sekil_tur.addItem(ad, tur)
         self.sekil_tur.setAccessibleName("Şekil türü")
         self.sekil_tur.currentIndexChanged.connect(self._sekil_ayar)
-        self.kalinlik = Kaydirici("Çizgi kalınlığı", 1, 200, 1, 6, arac=True)
+        self.kalinlik = Kaydirici("Çizgi kalınlığı", 1, 200, 1, 6, arac=True, birim=" px")
         self.kalinlik.degisti.connect(self._sekil_ayar)
         self.dolu = QCheckBox("İçini doldur")
         self.dolu.toggled.connect(self._sekil_ayar)
@@ -1901,7 +1895,7 @@ class Studyo(AnaPencere):
         v.addWidget(QLabel("Şekil", objectName="grup"))
         self.vektor_renk = {}
         for alan, ad in (("dolgu", "Dolgu"), ("cizgi", "Kenar")):
-            kutu_, b = QCheckBox(ad), QPushButton("Renk")
+            kutu_, b = QCheckBox(ad), QPushButton(" Renk")
             kutu_.clicked.connect(lambda ac, a=alan: self._vektor_yaz(**{a: self.s.renk.name() if ac else None}))
             b.setAccessibleName(f"{ad} rengi")
             b.clicked.connect(lambda _, a=alan, t=f"{ad} rengi": self._vektor_renk(a, t))
@@ -1910,7 +1904,7 @@ class Studyo(AnaPencere):
             s.addWidget(kutu_, 1)
             s.addWidget(b, 1)
             v.addLayout(s)
-        self.gecis_ac, self.gecis_renk = QCheckBox("Renk geçişi"), QPushButton("Renk")
+        self.gecis_ac, self.gecis_renk = QCheckBox("Renk geçişi"), QPushButton(" Renk")
         self.gecis_ac.setToolTip("Dolgu renginden ikinci bir renge yumuşak geçiş")
         self.gecis_ac.clicked.connect(lambda ac: self._vektor_yaz(gecis={"renk": "#ffffff", "aci": 90, "daire": False} if ac else None))
         self.gecis_renk.setAccessibleName("Geçişin ikinci rengi")
@@ -1923,17 +1917,17 @@ class Studyo(AnaPencere):
         s.addWidget(self.gecis_renk)
         v.addLayout(s)
         self.gecis_daire.clicked.connect(lambda ac: self._gecis_yaz(daire=ac))
-        self.gecis_aci = Kaydirici("Geçiş açısı", 0, 359, 1, 90, arac=True)
+        self.gecis_aci = Kaydirici("Geçiş açısı", 0, 359, 1, 90, arac=True, birim="°")
         self.gecis_aci.degisti.connect(lambda x: self._gecis_yaz(aci=x))
         v.addWidget(self.gecis_aci)
-        self.vektor_kalin = Kaydirici("Kenar kalınlığı", 1, 200, 1, 6, arac=True)
+        self.vektor_kalin = Kaydirici("Kenar kalınlığı", 1, 200, 1, 6, arac=True, birim=" px")
         self.vektor_kalin.degisti.connect(lambda x: self._vektor_yaz(kalinlik=x))
         v.addWidget(self.vektor_kalin)
         s = QHBoxLayout()
         s.setSpacing(4)
         self.islem_d = []
         for (ad, f, ipucu), simge in zip(SEKIL_ISLEM, ISLEM_SIMGE):
-            b = QPushButton(tema.simge(simge), ad)
+            b = QPushButton(tema.simge(simge), f" {ad}")
             b.setStyleSheet("padding: 5px 4px")
             b.setToolTip(ipucu)
             b.clicked.connect(lambda _, f=f: self.sekil_islem(f))
@@ -1954,7 +1948,7 @@ class Studyo(AnaPencere):
         self.karisim.setToolTip("Karışım: katmanın alttakilerle nasıl birleşeceği")
         self.karisim.setAccessibleName("Karışım")
         self.karisim.activated[str].connect(self._karisim_yaz)
-        self.opaklik = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True)
+        self.opaklik = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         self.opaklik.degisti.connect(self._opaklik_yaz)
         self.liste = QListWidget(objectName="maskeler")
         self.liste.setIconSize(QSize(88, 24))  # kırpma oku, resim ve maskesi yan yana sığar
@@ -1962,8 +1956,8 @@ class Studyo(AnaPencere):
         self.liste.itemChanged.connect(self._oge_degisti)
         self.liste.setToolTip("Göz: göster / gizle · Çift tık: adını değiştir")
         self.maske_ekle_d, self.maske_boya, self.maske_sil_d = (
-QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"), "Maskeyi boya", checkable=True),
-            QPushButton(tema.simge("sil"), "Maskeyi sil"))
+QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca"), " Maskeyi boya", checkable=True),
+            QPushButton(tema.simge("sil"), " Maskeyi sil"))
         self.maske_ekle_d.setToolTip("Katmanın bir kısmını silmeden gizler. Seçim varsa yalnızca seçili yer görünür kalır.")
         self.maske_boya.setToolTip("Açıkken silgi gizler, fırça geri getirir")
         self.maske_ekle_d.clicked.connect(lambda: self.maske_ekle())
@@ -1979,16 +1973,16 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         s.addWidget(self.karisim, 1)
         for o in (self.karisim_satir, self.opaklik):
             d.addWidget(o)
-        self.arka_sil_d = QPushButton(tema.simge("konu"), "Arka planı sil")
+        self.arka_sil_d = QPushButton(tema.simge("konu"), " Arka planı sil")
         self.arka_sil_d.setToolTip("Konuyu kendisi bulur, gerisini maskeyle gizler. Pikseller silinmez; maskeyi boyayarak düzeltebilirsin.")
         self.arka_sil_d.clicked.connect(lambda: self.arka_plan_sil())
-        self.ayar_ekle_d, self.efekt_d = QPushButton(tema.simge("ayarlar"), "Ayar katmanı"), QPushButton(tema.simge("degnek"), "Efektler...")
+        self.ayar_ekle_d, self.efekt_d = QPushButton(tema.simge("ayarlar"), " Ayar katmanı"), QPushButton(tema.simge("degnek"), " Efektler...")
         self.ayar_ekle_d.setToolTip("Altındaki bütün katmanların rengini değiştirir; istediğin an düzeltir ya da silersin")
         self.efekt_d.setToolTip("Seçili katmana gölge, iç gölge, dış çizgi, parıltı ya da renk kaplama ekler")
         m = QMenu(self)
         for tur, (ad, _) in efekt.AYARLAR.items():
             m.addAction(ad, lambda t=tur: self.ayar_ekle(t))
-        self.ayar_ekle_d.setMenu(m)
+        tema.menu_tak(self.ayar_ekle_d, m)
         self.efekt_d.clicked.connect(lambda: self.efektler())
         kap_, self.dugme_yeri = QWidget(), QGridLayout()
         kap_.setLayout(self.dugme_yeri)
@@ -2115,7 +2109,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
                 continue
             if uye[0] not in self.arac_grubu:
                 b = QToolButton(popupMode=QToolButton.InstantPopup)
-                b.setMenu(QMenu(b))
+                tema.menu_tak(b, YerliMenu(b, "sag"))
                 b.setDefaultAction(e)
                 self.arac_cubugu.addWidget(b)
                 self.arac_grubu.update(dict.fromkeys(uye, b))
@@ -2138,7 +2132,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.menu_dugmesi(t, self.bolume_git.emit)
-        for x in ((ac, "Aç", "ac"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
+        for x in ((ac, "Aç", "klasor"), (resim, "Resim ekle", "yeni"), (kaydet, "Kaydet", "kaydet"), None,
                   (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), "bosluk",
                   (onizle, "Önizle", "goz"), "gonder", (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
@@ -2153,7 +2147,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
                 e, ad, r = x
                 if e is not aktar:  # onunkiler hazır
                     e.setIcon(tema.simge(r))
-                    e.setIconText(ad)
+                    e.setIconText(f" {ad}")  # boşluk: Qt yazıyı simgeye yapıştırıyor
                     e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
         for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge
@@ -2642,14 +2636,14 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
             for alan, (kutu_, b) in self.vektor_renk.items():
                 kutu_.setChecked(bool(v[alan]))
                 b.setEnabled(bool(v[alan]))
-                b.setIcon(renk_simgesi(v[alan] or "#00000000"))
+                b.setIcon(tema.renk_simgesi(v[alan] or "#00000000"))
             g = v["dolgu"] and v.get("gecis")
             self.gecis_ac.setEnabled(bool(v["dolgu"]))
             self.gecis_ac.setChecked(bool(g))
             for o, var in ((self.gecis_renk, g), (self.gecis_daire, g), (self.gecis_aci, g and not g["daire"]), (self.vektor_kalin, v["cizgi"])):
                 o.setVisible(bool(var))
             if g:
-                self.gecis_renk.setIcon(renk_simgesi(g["renk"]))
+                self.gecis_renk.setIcon(tema.renk_simgesi(g["renk"]))
                 self.gecis_daire.setChecked(g["daire"])
                 self.gecis_aci.yaz(g["aci"])
             self.vektor_kalin.yaz(v["kalinlik"])
@@ -2716,6 +2710,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         self.arac_panel.setVisible(ad != "tasi")
         self.arac_simge.setPixmap(tema.simge(ad, tema.VURGU).pixmap(16, 16))
         self.arac_baslik.setText(ARAC_AD[ad])
+        self._renk_yaz(self.s.renk)
         self.renk.setVisible(ad not in ("tasi", "silgi", "leke", "klon", "sivi"))
         self.boy.setVisible(ad in ("firca", "silgi", "leke", "klon", "sivi", "hizli"))
         self.yumusak.setVisible(ad in ("firca", "silgi", "klon"))
@@ -2740,14 +2735,19 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
         s.sekil_tur, s.kalinlik, s.dolu = self.sekil_tur.currentData(), self.kalinlik.deger(), self.dolu.isChecked()
         self.dolu.setEnabled(s.sekil_tur in ("dikdortgen", "elips"))
 
+    def _renk_adi(self):
+        """Aynı renk her araçta başka işe yarar; seçim araçlarında Alt+Backspace bununla doldurur."""
+        return {"yazi": "Yazı rengi", "sekil": "Şekil rengi", "kalem": "Şekil rengi",
+                **dict.fromkeys(("dikdortgen", "elips", "kement", "degnek", "hizli"), "Doldurma rengi")}.get(self.s.arac, self.RENK_ADI)
+
     def _renk_yaz(self, r):
         r = QColor(r.red(), r.green(), r.blue())
         self.s.renk = r
-        self.renk.setIcon(renk_simgesi(r.name()))
-        self.renk.setText(f"{self.RENK_ADI}  {r.name()}")
+        self.renk.setIcon(tema.renk_simgesi(r.name()))
+        self.renk.setText(f" {self._renk_adi()}  {r.name()}")
 
     def _renk_sec(self):
-        r = QColorDialog.getColor(self.s.renk, self, self.RENK_ADI)
+        r = QColorDialog.getColor(self.s.renk, self, self._renk_adi())
         if r.isValid():
             self._renk_yaz(r)
 
@@ -2895,7 +2895,7 @@ QPushButton(tema.simge("maske"), "Maske ekle"), QPushButton(tema.simge("firca"),
                 b.clicked.connect(lambda _, a=alan, t=ad: self._ayar_renk(a, t))
                 d.addWidget(b)
         for alan, b in self.ayar_kutulari.items():
-            b.yaz(k.ayar[alan]) if isinstance(b, Kaydirici) else b.setIcon(renk_simgesi(k.ayar[alan]))
+            b.yaz(k.ayar[alan]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(k.ayar[alan]))
 
     def _ayar_yaz(self, alan, v):
         self.s.katman().ayar[alan] = v

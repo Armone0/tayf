@@ -6,7 +6,7 @@ import random
 from pathlib import Path
 
 from PyQt5.QtCore import QTimer, Qt
-from PyQt5.QtGui import QColor, QIcon, QPixmap
+from PyQt5.QtGui import QColor, QPixmap
 from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
                              QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QRadioButton, QSpinBox,
                              QVBoxLayout)
@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialo
 import coklu
 import dosya
 import islem
+import tema
 import zeka
 from parcalar import klasorde_goster, qresim
 
@@ -39,19 +40,17 @@ def _sayi(az, cok, v, ek=""):
 
 class RenkDugmesi(QPushButton):
     def __init__(self, ad, renk, degisti):
-        super().__init__(ad)
+        super().__init__(f" {ad}")
         self.degisti = degisti
         self.ayarla(renk)
         self.clicked.connect(self._sec)
 
     def ayarla(self, renk):
         self.renk = renk
-        p = QPixmap(16, 16)
-        p.fill(QColor(renk))
-        self.setIcon(QIcon(p))
+        self.setIcon(tema.renk_simgesi(renk))
 
     def _sec(self):
-        r = QColorDialog.getColor(QColor(self.renk), self, self.text())
+        r = QColorDialog.getColor(QColor(self.renk), self, self.text().strip())
         if r.isValid():
             self.ayarla(r.name())
             self.degisti()

@@ -14,12 +14,24 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Umay, Ulukayın, Tulpar, çoklu seçim:** opaklık, karışım, renk, kenar, efekt ve yazı ayarları seçililerin hepsine uygulanır; değerler farklıysa "karışık" yazar.
 - **Umay:** "Birleştir" artık "Tek şekil" adını taşır ve yalnız birkaç şekil seçiliyken görünür; seçili şekillerin hepsine işler.
+- **Bütün modüller, okunurluk:** sayı kutularının okları görünüyor; renk kareleri koyu zeminde kaybolmuyor, saydam renk damalı görünüyor. Kapalı düğmelerin yazısı açıldı, birimler (%, px, °) kutuda yazıyor.
+- **Bütün modüller, simgeler:** "Aç" klasör simgesi taşıyor; fotoğraf simgesi yalnız fotoğraf işinde.
+- **Bütün modüller, düzen:** menü oku ve simge yazıya yapışmıyor, işaretlenen menü satırları öbürleriyle aynı hizada, açılır listede seçili olan amber, seçili sekme her yerde aynı biçimde.
+- **Korkut, efekt birimleri:** oda süresi saniye, dalgalanma hızı Hz, karışım yüzde olarak yazıyor. Eski projelerin sesi değişmez.
+- **Ana menü:** eğitim listesi yukarı açılıyor, kartlarla aynı sırada; logonun ışık çubuğu inceldi, "Yakında" kartları soluk.
+- **Mergen, palet:** renkler 8 sütunda; 32 renk eşit bölünüyor.
 
 ### Düzeltildi
 
 - **Çerçevedeki fotoğraf:** bir kez döndürülünce düz hâline getirilemiyordu; açı kutusu artık açık, tutamaçlar çerçeveyle birlikte döner.
 - **Ekrandan taşan öğe:** tutamaçları görünen kenarda durur, küçültülebilir (Ülgen'de de).
 - **Umay:** uzayan yazı altındakinin üstüne binmez, onu aşağı iter; kısalınca geri döner.
+- **Ayzıt, beyaz ayarı damlalığı:** araç çubuğunda da var, eldeyken düğmesi basılı duruyor; eski aracın ipucu altta takılı kalmıyor.
+- **Ülgen, Tulpar, Ulukayın ve Akana:** renk düğmesinin adı araca göre değişiyor (yazı, şekil, doldurma).
+- **Mergen:** belge yokken FPS kutusunda "Karışık" yazmıyor.
+- **Akana, aracı bırakma:** kapalıyken açık kilit görünüyor.
+- **Bitig, Ülgen:** araç ve sayfa ekleme menüleri başka düğmelerin üstüne binmiyor.
+- **Korkut, ekolayzer:** bantlar kendi başlığının altında.
 - **Korkut, soru pencereleri:** düğmeler Türkçe (Tamam, Vazgeç), başlık kesilmiyor.
 
 ## [2.12.1] - 2026-12-25

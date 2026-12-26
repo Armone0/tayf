@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from PyQt5.QtCore import QBuffer, QByteArray, QMimeData, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QImage, QImageReader, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QTransform
+from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget, QFileDialog, QFormLayout,
                              QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QVBoxLayout, QWidget)
 
@@ -900,7 +900,8 @@ class Renkler(QWidget):
         d = QVBoxLayout(self)
         d.setContentsMargins(0, 0, 0, 6)
         d.setSpacing(3)
-        d.addWidget(QLabel(ad, objectName="ad"))
+        self.baslik = QLabel(ad, objectName="ad")
+        d.addWidget(self.baslik)
         s = QHBoxLayout()
         s.setSpacing(4)
         d.addLayout(s)
@@ -912,6 +913,10 @@ class Renkler(QWidget):
             b.clicked.connect(lambda _, i=i: self._tik(i))
             s.addWidget(b, 1)
             self.d.append(b)
+
+    def adlandir(self, ad):
+        self.ad = ad
+        self.baslik.setText(ad)
 
     def yaz(self, deger, L=None):
         self.L, self.deger = list(L or self.L), deger
@@ -1028,7 +1033,7 @@ class TahtaPenceresi(AnaPencere):
         for k, w in self.p.items():
             w.secildi.connect(lambda v, k=k: self.ayarla(k, v))
             d.addWidget(w)
-        o = self.p["opaklik"] = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True)
+        o = self.p["opaklik"] = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         o.degisti.connect(lambda v: self.ayarla("opaklik", v / 100))
         d.addWidget(o)
         self.isler = QWidget()
@@ -1116,7 +1121,10 @@ class TahtaPenceresi(AnaPencere):
         ray.addSeparator()
         m.addSeparator()
         self.e_kilit = E(m, "Aracı bırakma", lambda _: None, "Q", True)
-        self.e_kilit.setIcon(tema.simge("kilit"))
+        s = tema.simge("kilitacik")
+        for boy in (20, 40):
+            s.addPixmap(tema._ciz("kilit", tema.VURGU, boy), QIcon.Normal, QIcon.On)
+        self.e_kilit.setIcon(s)
         self.e_kilit.setToolTip("Aracı bırakma (Q)\nAçıkken arka arkaya çizersin; kapalıyken her şekilden sonra Seç aracına döner.")
         ray.addAction(self.e_kilit)
         m = gorunum = cubuk.addMenu("&Görünüm")
@@ -1136,7 +1144,7 @@ class TahtaPenceresi(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.menu_dugmesi(t, self.bolume_git.emit)
-        for x in ((yeni, "Yeni", "yeni"), (ac, "Aç", "ac"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
+        for x in ((yeni, "Yeni", "yeni"), (ac, "Aç", "klasor"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
                   "bosluk", (onizle, "Önizle", "goz"), "gonder", (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
                 b = QWidget(objectName="bosluk")
@@ -1150,7 +1158,7 @@ class TahtaPenceresi(AnaPencere):
                 e, ad, r = x
                 if e is not aktar:  # onunkiler hazır
                     e.setIcon(tema.simge(r))
-                    e.setIconText(ad)
+                    e.setIconText(f" {ad}")  # boşluk: Qt yazıyı simgeye yapıştırıyor
                     e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
         for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge
@@ -1226,6 +1234,7 @@ class TahtaPenceresi(AnaPencere):
             if k == "opaklik":
                 w.yaz(round((1.0 if deger is None else deger) * 100))
             elif k == "cizgi":
+                w.adlandir("Yazı rengi" if turler == {"yazi"} else "Çizgi rengi")
                 w.yaz(deger, T.ACIKLAR if koyu else T.KOYULAR)
             elif k == "dolgu":
                 w.yaz(deger, ("", *(T.KOYU_DOLGULAR if koyu else T.DOLGULAR)))

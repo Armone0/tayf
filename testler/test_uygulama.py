@@ -254,7 +254,7 @@ def main(cikti):
         w.e_aktar.setEnabled(False)
         assert not w.ust_ana.isEnabled()
         w.e_aktar.setEnabled(True)
-        assert w.ust_ana.isEnabled() and w.ust_ana.text() == "Dışa aktar"
+        assert w.ust_ana.isEnabled() and w.ust_ana.text().strip() == "Dışa aktar"
 
         # leke silme: tıkla kapat, alt + tıkla kaldır
         w._kirp_sifirla()

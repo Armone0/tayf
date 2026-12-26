@@ -614,7 +614,7 @@ class PaletIzgarasi(QWidget):
     secildi = pyqtSignal(int, bool)
     KUTU = 22
 
-    def __init__(self, sutun=10):
+    def __init__(self, sutun=8):
         super().__init__()
         self.SUTUN = sutun
         self.renkler, self.birinci, self.ikinci, self.ek = (), None, None, ""
@@ -867,8 +867,8 @@ class PikselPenceresi(Kareler, AnaPencere):
                 self._dugme(s, "takas", "Renkleri yer değiştir (X)", self.renk_takas)
         d.addLayout(s)
         self.hsv = []
-        for ad, cok in (("Ton", 359), ("Doygunluk", 100), ("Parlaklık", 100)):
-            k = Kaydirici(ad, 0, cok, 1, 0, ["#000000", "#ffffff"], arac=True)
+        for ad, cok, birim in (("Ton", 359, "°"), ("Doygunluk", 100, "%"), ("Parlaklık", 100, "%")):
+            k = Kaydirici(ad, 0, cok, 1, 0, ["#000000", "#ffffff"], arac=True, birim=birim)
             k.ad.setFixedWidth(70)
             k.sifirla.setFixedWidth(0)
             k.cubuk.setToolTip("Birinci rengi ayarlar")
@@ -893,7 +893,7 @@ class PikselPenceresi(Kareler, AnaPencere):
         self.palet_menu.addSeparator()
         for ad, f in (("Çizimdeki renklerden", self.palet_cizimden), ("Dosyadan aç (.gpl, .hex, .pal)...", self.palet_ac), ("Dosyaya kaydet...", self.palet_kaydet)):
             self.palet_menu.addAction(ad, f)
-        self.palet_sec.setMenu(self.palet_menu)
+        tema.menu_tak(self.palet_sec, self.palet_menu)
         self.palet_sec.setToolTip("Palet seç")
         s.addWidget(self.palet_sec, 1)
         self.palet_ekle_d = self._dugme(s, "yeni", "Birinci rengi palete ekle", self.palet_ekle)
@@ -906,7 +906,7 @@ class PikselPenceresi(Kareler, AnaPencere):
         ayrac(d, 2)
         # katmanlar
         d.addWidget(QLabel("Katmanlar", objectName="altbaslik"))
-        self.opaklik = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True)
+        self.opaklik = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         self.opaklik.ad.setFixedWidth(70)
         self.opaklik.degisti.connect(lambda v: self.adim(self.b.kat(self.s.i, opaklik=v / 100), "opaklik"))
         d.addWidget(self.opaklik)
@@ -1029,7 +1029,7 @@ class PikselPenceresi(Kareler, AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.menu_dugmesi(t, self.bolume_git.emit)
-        for x in ((yeni, "Yeni", "yeni"), (ac, "Aç", "ac"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
+        for x in ((yeni, "Yeni", "yeni"), (ac, "Aç", "klasor"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
                   "bosluk", (onizle, "Önizle", "goz"), "gonder", (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
                 b = QWidget(objectName="bosluk")
@@ -1043,7 +1043,7 @@ class PikselPenceresi(Kareler, AnaPencere):
                 e, ad, r = x
                 if e is not aktar:  # onunkiler hazır
                     e.setIcon(tema.simge(r))
-                    e.setIconText(ad)
+                    e.setIconText(f" {ad}")  # boşluk: Qt yazıyı simgeye yapıştırıyor
                     e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
         for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge

@@ -336,6 +336,7 @@ class Kareler:
         self.fps.blockSignals(True)
         self.fps.setValue(round(1000 / b.kareler[0]) if b and len(set(b.kareler)) == 1 else 0)
         self.fps.blockSignals(False)
+        self.fps.setSpecialValueText("Karışık" if b else " ")
         self.e_kare_sil.setEnabled(n > 1)
         self.e_kare_ters.setEnabled(self.kare_secim[0] < self.kare_secim[1])
         etiketler = b.etiketler if b else ()

@@ -16,7 +16,7 @@ import tasarimal
 import tema
 from arsiv import duz
 from duzen import DuzenTuvali, kutusu
-from katman import Katman, bos, katmanlari_ciz, renk_simgesi, resim_oku, taban
+from katman import Katman, bos, katmanlari_ciz, resim_oku, taban
 from parcalar import VURGU, Kaydirici
 from sayfa import KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimsablon import SABLONLAR
@@ -395,9 +395,9 @@ class Tasarim(Sayfa):
         f.addLayout(s)
         s = QHBoxLayout()
         s.setSpacing(4)
-        self.y_renk = QPushButton("Yazı rengi")
+        self.y_renk = QPushButton(" Yazı rengi")
         self.y_renk.clicked.connect(self._yazi_rengi)
-        self.y_efekt = QPushButton(tema.simge("degnek"), "Efekt...")
+        self.y_efekt = QPushButton(tema.simge("degnek"), " Efekt...")
         self.y_efekt.setToolTip("Kenar çizgisi, gölge, kavis, harf aralığı ve yazı tipi ekleme")
         self.y_efekt.clicked.connect(lambda: super(Tasarim, self)._yazi_duzenle(self.s.katman()))
         s.addWidget(self.y_renk, 1)
@@ -509,7 +509,7 @@ class Tasarim(Sayfa):
 
     def _sablon_bolumu(self, d):
         self._baslik(d, "Hazır tasarımlar", "Birine tıkla, sonra yazısını ve fotoğrafını değiştir.")
-        b = QPushButton(tema.simge("ac"), "PowerPoint ya da PDF içe aktar...")
+        b = QPushButton(tema.simge("klasor"), " PowerPoint ya da PDF içe aktar...")
         b.setToolTip("Canva'da yaptığın tasarımı da alır: orada Paylaş, İndir, PPTX")
         b.clicked.connect(lambda: self.ice_aktar())
         d.addWidget(b)
@@ -603,7 +603,7 @@ class Tasarim(Sayfa):
 
     def _foto_bolumu(self, d):
         self._baslik(d, "Fotoğraflar", "Çerçevenin üstüne bırakılan fotoğraf içine oturur. Bilgisayarından doğrudan tasarıma da sürükleyebilirsin.")
-        b = QPushButton(tema.simge("yeni"), "Fotoğraf seç...")
+        b = QPushButton(tema.simge("yeni"), " Fotoğraf seç...")
         b.clicked.connect(self.foto_sec)
         d.addWidget(b)
         d.addSpacing(6)
@@ -1032,7 +1032,7 @@ class Tasarim(Sayfa):
             o.blockSignals(False)
         self.y_kalin.setChecked(y["kalin"])
         self.y_italik.setChecked(y["italik"])
-        self.y_renk.setIcon(renk_simgesi(y["renk"]))
+        self.y_renk.setIcon(tema.renk_simgesi(y["renk"]))
         for a, b in self.y_hiza.items():
             b.setChecked(y["hiza"] == a)
             b.setEnabled(k.kutulu())
