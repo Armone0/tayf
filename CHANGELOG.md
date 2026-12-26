@@ -9,6 +9,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
 - **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.
 - **Ayzıt, HDR ve odak birleştirmede hareket izi:** çekimler arasında yürüyen insan, sallanan dal gibi şeyler artık yarı saydam iz bırakmaz, tek çekimden alınır.
+- **Ayzıt, mercek bulanıklığı ve minyatür (tilt-shift):** maskelerin "Daha fazla ayar" bölümünde Bulanıklık var; konuyu seçip maskeyi ters çevirince arka plan bulanıklaşır, ışıklar yuvarlak büyür. Araçlar > Yeni maske > Minyatür, sokağı ve manzarayı maket gibi gösterir.
 - **Ayzıt, tek renk ayarı:** Renk karışımındaki "Nokta rengi" ile fotoğrafta bir renge tıkla; yalnız o rengin tonu, doygunluğu, parlaklığı ve yayılımı değişir. En çok 8 renk seçilir, ayarlar hazır ayara ve kopyalamaya da girer.
 - **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
 - **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.

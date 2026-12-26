@@ -285,6 +285,8 @@ class Pencere(AnaPencere):
         for ad, sim, islev in (("Gökyüzünü seç", "gokyuzu", lambda: self.maske_bul("Gökyüzü")), ("Konuyu seç", "konu", lambda: self.maske_bul("Konu")),
                                ("Nesneye tıklayarak seç", "tikla", self.nesne_sec)):
             E(y, ad, islev).setIcon(tema.simge(sim))
+        y.addSeparator()
+        E(y, "Minyatür: ortası net, üstü ve altı bulanık", self.minyatur).setIcon(tema.simge(MASKE_SIMGE["dogrusal"]))
         E(m, "Seçili maskeyi sil", self.maske_sil, "Delete")
         m.addSeparator()
         self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
@@ -2158,6 +2160,13 @@ class Pencere(AnaPencere):
             self.statusBar().showMessage("Fotoğrafta değiştirmek istediğin renge tıkla.", 15000)
         elif tur == "parlaklik":
             self.statusBar().showMessage("Parlak yerler seçildi. Fotoğrafta bir yere tıkla ya da En koyu ve En açık ile aralığı değiştir.", 15000)
+
+    def minyatur(self):
+        h, w = self.foto["orta"].shape[:2]
+        self._maske_koy(islem.minyatur(w, h, self.p))
+        self._arac("maske")
+        self.degisti()
+        self.statusBar().showMessage("Net kuşağı değiştirmek için maskenin noktalarını sürükle. Bulanıklık sağda, Daha fazla ayar altında.", 12000)
 
     def _kisi_ekle(self, menu, birles=""):
         for yer in arkaplan.KISI_YERI:
