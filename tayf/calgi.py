@@ -610,7 +610,7 @@ HAZIR = {
             "Gerçek yöresel kit": _k(("Düm", _v("Gerçek düm"), 0), ("Tek", _v("Gerçek tek"), 0), ("Ke", _v("Gerçek ke"), 0), ("Kapalı", _v("Kapalı darbuka"), 0), ("Def", _v("Gerçek def"), 0),
                                      ("Küçük def", _v("Küçük def"), 0), ("Kısık def", _v("Kısık def"), 0), ("Tef", _v("Tef"), 0), ("Tef sallama", _v("Tef sallama"), 0), ("Parmak zili", _v("Parmak zili"), 0),
                                      ("Davul", _v("Orkestra davulu"), 0))},
-    "Gerçek çalgılar": {ad: ("gercek", {"calgi": ad}) for ad in gercek.CALGILAR},
+    **{grup: {ad: ("gercek", {"calgi": ad}) for ad in l} for grup, l in gercek.GRUPLAR.items()},
     "Gerçek davullar": {ad: _v(ad) for ad in gercek.DAVULLAR},
     "Davul": {"Kick": _d("Kick"), "Derin kick": _d("Kick", perde=-5, sonum=190, vurus=30, surus=35), "Sert kick": _d("Kick", perde=2, sonum=70, vurus=95, surus=55),
               "Trampet": _d("Trampet"), "Kısa trampet": _d("Trampet", perde=3, sonum=55, parlak=80), "Alkış": _d("Alkış"), "Kapalı zil": _d("Kapalı zil"),
@@ -662,6 +662,7 @@ _TANIT = {"Davul": ((60, 0, 0.1),), "Bas": ((36, 0, 0.28), (36, 0.32, 0.14), (43
           "Tuşlu": ((60, 0, 0.9), (64, 0.12, 0.8), (67, 0.24, 0.7), (72, 0.36, 0.6)),
           "Yaylı": ((60, 0, 0.6), (62, 0.55, 0.3), (64, 0.8, 1.1)), "Tanecikli": ((60, 0, 1.4), (67, 0, 1.4)),
           "Telli": tuple((p, i * 0.09, 1.3 - i * 0.09) for i, p in enumerate((48, 55, 60, 64, 67, 72)))}
+_TANIT.update({"Gerçek yaylılar": _TANIT["Yaylı"], "Gerçek üflemeliler": _TANIT["Yaylı"], "Gerçek org ve çanlar": _TANIT["Tuşlu"]})
 _TANIT_TUR = {"davul": _TANIT["Davul"], "vurma": _TANIT["Davul"], "gercek": _TANIT["Telli"], "kit": tuple((60 + p, i * 0.22, 0.1) for i, p in enumerate((0, 4, 2, 5, 0, 2))), "baglama": ((62, 0, 0.3), (65, 0.26, 0.2), (64, 0.42, 0.2), (62, 0.58, 0.8)), "ney": ((69, 0, 0.55), (72, 0.5, 0.35), (71, 0.8, 0.8))}
 
 
@@ -672,7 +673,7 @@ def tanit(ad):
 
 
 def tanit_ses(tur, ayar, grup="", ornekler=None):
-    notalar = _TANIT["Bas"] if "bas" in str(ayar.get("calgi")) and tur == "gercek" else _TANIT_TUR.get(tur) or _TANIT.get(grup, _EZGI)
+    notalar = _TANIT["Bas"] if "bas" in str(ayar.get("calgi")) and tur == "gercek" else tur == "gercek" and _TANIT.get(grup) or _TANIT_TUR.get(tur) or _TANIT.get(grup, _EZGI)
     sesler = [(int(b * HIZ), uret(tur, ayar, p, int(s * HIZ), ornekler)) for p, b, s in notalar]
     n = min(max(b + x.shape[1] for b, x in sesler), int(2.4 * HIZ))
     c = np.zeros((2, n), np.float32)

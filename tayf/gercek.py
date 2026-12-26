@@ -14,15 +14,25 @@ import kayitli
 import ses
 
 KLASOR = Path(__file__).parent / "kayitlar"
-CALGILAR = ("Naylon gitar", "Çelik gitar", "Parmakla bas", "Penayla bas", "Kuyruklu piyano", "Duvar piyanosu", "Konser arpı", "Fransız klavseni")
+GRUPLAR = {"Gerçek çalgılar": ("Naylon gitar", "Çelik gitar", "Parmakla bas", "Penayla bas", "Kuyruklu piyano", "Duvar piyanosu", "Konser arpı", "Fransız klavseni"),
+           "Gerçek yaylılar": ("Solo keman", "Keman grubu", "Viyola grubu", "Viyolonsel grubu", "Solo kontrbas", "Titrek kemanlar", "Çekme keman", "Çekme kontrbas"),
+           "Gerçek üflemeliler": ("Flüt", "Blok flüt", "Obua", "Klarnet", "Fagot", "Tenor saksafon", "Trompet", "Trombon", "Korno", "Tuba"),
+           "Gerçek org ve çanlar": ("Boru orgu", "Akordeon", "Boru çanlar", "Marimba", "Vibrafon", "Ksilofon", "Glockenspiel", "Kalimba")}
+CALGILAR = tuple(ad for l in GRUPLAR.values() for ad in l)
 DAVULLAR = ("Bas davul", "Orkestra davulu", "Telli trampet", "Telsiz trampet", "Trampet kenarı", "Kapalı hi-hat", "Açık hi-hat", "Tiz tom", "Pes tom", "Asma zil", "Çubukla zil",
-            "Zil çanı", "Tef", "Tef sallama", "Parmak zili", "Gerçek düm", "Gerçek tek", "Gerçek ke", "Kapalı darbuka", "Gerçek def", "Küçük def", "Kısık def")
+            "Zil çanı", "Tef", "Tef sallama", "Parmak zili", "Gerçek düm", "Gerçek tek", "Gerçek ke", "Kapalı darbuka", "Gerçek def", "Küçük def", "Kısık def",
+            "El çırpma", "Gerçek marakas", "İnek çanı", "Çarpışan zil", "Üçgen zil", "Tiz bongo", "Pes bongo", "Konga", "Kahon bas", "Kahon tiz", "Timpani")
 # kayıt açılamazsa çalan hesaplanmış ses
 YEDEK = {"Naylon gitar": "Gitar", "Çelik gitar": "Çelik telli gitar", "Parmakla bas": "Parmak bas", "Penayla bas": "Parmak bas", "Kuyruklu piyano": "Piyano", "Duvar piyanosu": "Piyano",
          "Konser arpı": "Arp", "Fransız klavseni": "Klavsen", "Bas davul": "Kick", "Orkestra davulu": "Derin kick", "Telli trampet": "Trampet", "Telsiz trampet": "Trampet",
          "Trampet kenarı": "Kenar", "Kapalı hi-hat": "Kapalı zil", "Açık hi-hat": "Açık zil", "Tiz tom": "Tom", "Pes tom": "Tom", "Asma zil": "Çarpma zili", "Çubukla zil": "Ride",
          "Zil çanı": "Ride", "Tef": "Def", "Tef sallama": "Marakas", "Parmak zili": "Çıngırak", "Gerçek düm": "Darbuka düm", "Gerçek tek": "Darbuka tek", "Gerçek ke": "Darbuka tek",
-         "Kapalı darbuka": "Darbuka tek", "Gerçek def": "Def", "Küçük def": "Def", "Kısık def": "Def"}
+         "Kapalı darbuka": "Darbuka tek", "Gerçek def": "Def", "Küçük def": "Def", "Kısık def": "Def",
+         "Solo keman": "Keman", "Keman grubu": "Yaylı topluluğu", "Viyola grubu": "Viyola", "Viyolonsel grubu": "Viyolonsel", "Solo kontrbas": "Kontrbas", "Titrek kemanlar": "Titrek yaylılar",
+         "Çekme keman": "Parmakla keman", "Çekme kontrbas": "Parmakla kontrbas", **dict.fromkeys(GRUPLAR["Gerçek üflemeliler"], "Üflemeliler"), "Boru orgu": "Kilise orgu", "Akordeon": "Org",
+         "Boru çanlar": "Çan", "Vibrafon": "Elektrikli piyano", **dict.fromkeys(("Marimba", "Ksilofon", "Glockenspiel", "Kalimba"), "Ağaç tokmak"),
+         "El çırpma": "Alkış", "Gerçek marakas": "Marakas", "İnek çanı": "Çıngırak", "Çarpışan zil": "Çarpma zili", "Üçgen zil": "Ride", "Tiz bongo": "Darbuka tek", "Pes bongo": "Darbuka düm",
+         "Konga": "Darbuka düm", "Kahon bas": "Kick", "Kahon tiz": "Trampet", "Timpani": "Derin kick"}
 _kilit, _sesler = threading.Lock(), {}
 
 
