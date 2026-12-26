@@ -13,7 +13,7 @@ import otomasyon
 import sesefekt
 import tema
 from beste import PPQ
-from muzikparca import MenuDugmesi, Resimli, ZamanIzgarasi, _saydam, _yaz
+from muzikparca import MenuDugmesi, Resimli, ZamanIzgarasi, _saydam, _yaz, cizgi, virgul
 
 
 def egri_ciz(c, r, nokta, bas, px, renk, dolgu=True):
@@ -141,7 +141,7 @@ class EgriGorunumu(ZamanIzgarasi):
         c.fillRect(QRectF(0, self.UST, self.SOL - 1, self.height()), QColor(tema.CUBUK))
         x = e and otomasyon.aralik(self.P.v, e["hedef"])
         for v in (0, 0.5, 1) if x else ():
-            _yaz(c, QRectF(0, r.bottom() - v * r.height() - 8, self.SOL - 8, 16), f"{x[1] + (x[2] - x[1]) * v:g}", 11, tema.YAZI2, Qt.AlignRight | Qt.AlignVCenter)
+            _yaz(c, QRectF(0, r.bottom() - v * r.height() - 8, self.SOL - 8, 16), virgul(f"{x[1] + (x[2] - x[1]) * v:g}"), 11, tema.YAZI2, Qt.AlignRight | Qt.AlignVCenter)
         self.cetvel(c)
 
 
@@ -197,7 +197,7 @@ class Otomasyonlu:
         self.o_sec.setMinimumWidth(240)
         self.o_sec.setAccessibleName("Eğri")
         self.o_sec.activated.connect(lambda i: (setattr(self, "egri_no", i), self.egriler.update()))
-        ekle, self.o_bicim = MenuDugmesi("Ekle"), MenuDugmesi("Biçim")
+        ekle, self.o_bicim = MenuDugmesi(tema.simge("yeni"), "Ekle"), MenuDugmesi("Biçim")
         tema.menu_tak(ekle, QMenu(ekle))
         ekle.menu().aboutToShow.connect(lambda: self._hedef_menusu(ekle.menu(), self.egri_ekle))
         ekle.setToolTip("Bu desende bir ayarı zamanla değiştir")
@@ -212,7 +212,7 @@ class Otomasyonlu:
         tema.menu_tak(self.o_bicim, m)
         self.o_sil = QToolButton(icon=tema.simge("sil"), toolTip="Eğriyi kaldır")
         self.o_sil.clicked.connect(self.egri_sil)
-        oto = alan(serit(self.o_sec, ekle, self.o_bicim, self.o_sil, None, QLabel("Halkayı sürükle: bük", objectName="ipucu"), "Yapışma", izgara(self.egriler, "Yakınlığa göre")), self.egriler)
+        oto = alan(serit(self.o_sec, ekle, self.o_bicim, self.o_sil, None, QLabel("Halkayı sürükle: bük", objectName="ipucu"), cizgi(), "Yapışma", izgara(self.egriler, "Yakınlığa göre")), self.egriler)
         return oto, self._denetci_kur(serit)
 
     def _denetci_kur(self, serit):
@@ -220,7 +220,7 @@ class Otomasyonlu:
         d = QHBoxLayout(w)
         d.setContentsMargins(8, 8, 8, 8)
         sol = QVBoxLayout()
-        ekle = MenuDugmesi("Denetçi ekle")
+        ekle = MenuDugmesi(tema.simge("yeni"), "Denetçi ekle")
         m = QMenu(ekle)
         for tur, ad in otomasyon.ADLAR.items():
             m.addAction(ad, lambda tur=tur: self.denetci_ekle(tur))
@@ -248,9 +248,19 @@ class Otomasyonlu:
         self.d_paneller = {}
         self.d_xy = XYAlani()
         self.d_xy.oynadi.connect(self._xy_yaz)
-        sil = QPushButton("Denetçiyi sil")
+        sil = QToolButton(icon=tema.simge("sil"), toolTip="Denetçiyi sil")
+        sil.setAccessibleName("Denetçiyi sil")
         sil.clicked.connect(self.denetci_sil)
-        for o in (self.d_ad, self.d_kaynak_ad, self.d_kaynak, self.d_metin, self.d_hata, self.d_yigin, self.d_xy, sil):
+        bas, kaynak = QHBoxLayout(), QHBoxLayout()
+        bas.addWidget(self.d_ad, 1)
+        bas.addWidget(sil)
+        self.d_kaynak_ad.setFixedWidth(108)  # kaydırıcıların adlarıyla aynı hizada
+        kaynak.setSpacing(4)
+        kaynak.addWidget(self.d_kaynak_ad)
+        kaynak.addWidget(self.d_kaynak, 1)
+        orta.addLayout(bas)
+        orta.addLayout(kaynak)
+        for o in (self.d_metin, self.d_hata, self.d_yigin, self.d_xy):
             orta.addWidget(o)
         orta.addStretch(1)
         ic = QWidget(objectName="bosluk")
@@ -259,7 +269,7 @@ class Otomasyonlu:
         orta.setContentsMargins(0, 0, 0, 0)
         s.addWidget(ic)
         sag = QVBoxLayout()
-        self.d_bag = MenuDugmesi("Ayar bağla")
+        self.d_bag = MenuDugmesi(tema.simge("yeni"), "Ayar bağla")
         tema.menu_tak(self.d_bag, QMenu(self.d_bag))
         self.d_bag.menu().aboutToShow.connect(lambda: self._hedef_menusu(self.d_bag.menu(), lambda h: self.bagla(self.denetci(), h)))
         self.d_baglar = QVBoxLayout()

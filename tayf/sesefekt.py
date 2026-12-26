@@ -576,5 +576,10 @@ EFEKTLER = {"eko": Ekolayzer, "suzgec": Suzgec, "komp": Kompresor, "sinir": Sini
             "flanger": Flanger, "fazer": Fazer, "bozma": Bozma, "bit": Bit, "genislik": Genislik, "titreme": Titreme}
 
 
+# Ekleme menüsündeki bölümler; her efekt birinde olur
+GRUPLAR = (("Ton", ("eko", "suzgec")), ("Dinamik", ("komp", "sinir", "kapi", "vurus")), ("Mekân ve hareket", ("yanki", "oda", "koro", "flanger", "fazer", "titreme")),
+           ("Karakter", ("bozma", "bit", "genislik")))
+
+
 def varsayilan(tur):
     return {a[0]: a[-1] for a in EFEKTLER[tur].AYARLAR}

@@ -29,7 +29,7 @@ from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikoto import Otomasyonlu
-from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor
+from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
 from muzikses import Klipli
 from parcalar import AnaPencere, Isci, Kaydirici
 
@@ -88,7 +88,7 @@ class AracPenceresi(QDialog):
     def __init__(self, P, ad):
         super().__init__(P)
         self.P, self.ad, self.desen = P, ad, P.desen()
-        self.setWindowTitle(ad)
+        self.setWindowTitle(ARAC_AD.get(ad, ad))
         p = P.piyano
         self.secili = bool(p.secim)
         self.hedef = [list(n) for n in p.secim or p.notalar()]
@@ -241,12 +241,13 @@ class MenuKutusu(QComboBox):
 # Araçlar paneli: (başlık, ((ad, kısa ad, simge), ...)); besteci.ARACLAR'daki her araç burada da olur
 ARAC_KAROLARI = (
     ("Yaz", (("Akor kur", "Akor", "akor"), ("Akor ilerleyişi", "İlerleyiş", "akor_yol"), ("Ezgi üret", "Ezgi", "ezgi"))),
-    ("Çalış", (("Arpej", "Arpej", "arpej"), ("Strum", "Strum", "strum"), ("Flam", "Flam", "flam"), ("Doğra", "Doğra", "dogra"))),
+    ("Çalış", (("Arpej", "Arpej", "arpej"), ("Strum", "Tel tarama", "strum"), ("Flam", "Çift vuruş", "flam"), ("Doğra", "Doğra", "dogra"))),
     ("Zaman", (("Oturt", "Oturt", "oturt"), ("İnsanlaştır", "İnsanlaştır", "kisi"), ("Kesik ya da bağlı", "Kesik, bağlı", "kesik"), ("Bitişikleri birleştir", "Birleştir", "bitistir"))),
     ("Perde ve güç", (("Ters çevir", "Ters çevir", "takas"), ("Aralığa sığdır", "Aralık", "aralik"), ("Gamın dışındakileri gama çek", "Gama çek", "gam"), ("Gücü biçimle", "Güç", "guc"),
                       ("Rastgele boz", "Rastgele", "zar"))),
-    ("Türk müziği", (("Makam ezgisi", "Makam ezgisi", "nota"), ("Tezene vuruşu", "Tezene", "tel"), ("Süsle", "Süsle", "imza"), ("Koma seslerine çek", "Komala", "aralik"), ("Makamlar", "Makamlar", "kitap"))),
+    ("Türk müziği", (("Makam ezgisi", "Makam ezgisi", "nota"), ("Tezene vuruşu", "Tezene", "tel"), ("Süsle", "Süsle", "imza"), ("Koma seslerine çek", "Komala", "koma"), ("Makamlar", "Makamlar", "kitap"))),
 )
+ARAC_AD = {"Strum": "Tel tarama", "Flam": "Çift vuruş"}  # ekrandaki adı; besteci.ARACLAR'daki anahtar değişmez
 TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "ornek": "dalga"}
 HAZIR_SIMGE = {"Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum"}
 
@@ -259,30 +260,22 @@ def karo_paneli(m, gruplar, islev):
     d.setSpacing(4)
     s = 0
     for baslik, l in gruplar:
-        d.addWidget(QLabel(baslik, objectName="ipucu"), s, 0, 1, 4)
+        d.addWidget(QLabel(baslik, objectName="ipucu"), s, 0, 1, 5)
         s += 1
         for i, (ad, kisa, simge) in enumerate(l):
-            b = QToolButton(w, text=kisa, icon=tema.simge(simge), toolTip=ad, autoRaise=True)
-            b.setAccessibleName(ad)
+            b = QToolButton(w, text=kisa, icon=tema.simge(simge), toolTip=ARAC_AD.get(ad, ad), autoRaise=True)
+            b.setAccessibleName(ARAC_AD.get(ad, ad))
             b.setProperty("karo", "true")
             b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             b.setIconSize(QSize(24, 24))
             b.setFixedSize(84, 58)
             b.clicked.connect(lambda _, ad=ad: (m.close(), islev(ad)))
-            d.addWidget(b, s + i // 4, i % 4)
-        s += -(-len(l) // 4)
+            d.addWidget(b, s + i // 5, i % 5)
+        s += -(-len(l) // 5)
     a = QWidgetAction(m)
     a.setDefaultWidget(w)
     m.addAction(a)
     return m
-
-
-def cizgi():
-    """Farklı düğme gruplarının arasındaki ince ayraç."""
-    o = QWidget()
-    o.setFixedSize(1, 20)
-    o.setStyleSheet(f"background: {tema.KENAR};")
-    return o
 
 
 def kart(d, baslik):
@@ -683,8 +676,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         d = kart(dis, "EFEKTLER")
         s, b = QHBoxLayout(), MenuDugmesi(tema.simge("yeni"), "Efekt ekle")
         m = QMenu(b)
-        for tur, sinif in sesefekt.EFEKTLER.items():
-            m.addAction(sinif.AD, lambda tur=tur: self.efekt_ekle(tur))
+        for grup, turler in sesefekt.GRUPLAR:
+            m.addAction(grup).setEnabled(False)  # bölüm başlığı
+            for tur in turler:
+                m.addAction(f"   {sesefekt.EFEKTLER[tur].AD}", lambda tur=tur: self.efekt_ekle(tur))
         tema.menu_tak(b, m)
         self.e_ekle_d = b
         s.addWidget(b, 1)
@@ -694,10 +689,12 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
             x.clicked.connect(islev)
             s.addWidget(x)
         d.addLayout(s)
-        self.e_liste = QListWidget()
+        self.e_liste = QListWidget(objectName="efektler")
+        self.e_bos = QLabel("Bu izde efekt yok.", objectName="ipucu", alignment=Qt.AlignCenter)
+        QVBoxLayout(self.e_liste.viewport()).addWidget(self.e_bos)
         self.e_liste.setAccessibleName("Efektler")
         self.e_liste.setFixedHeight(118)
-        self.e_liste.setToolTip("Ses yukarıdan aşağı sırayla geçer. Göz: aç ya da kapat.")
+        self.e_liste.setToolTip("Ses yukarıdan aşağı sırayla geçer. Baştaki işaret: aç ya da kapat.")
         self.e_liste.currentRowChanged.connect(self._efekt_sec)
         self.e_liste.itemChanged.connect(self._efekt_ac_kapa)
         d.addWidget(self.e_liste)
@@ -800,7 +797,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
 
         m = cubuk.addMenu("&Görünüm")
         for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"))):
-            E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus)
+            E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus).setIcon(self.sekme.tabIcon(i))
         m.addSeparator()
         self.e_ters = E(m, "Düzen altta", lambda _: self._yerlesim_degisti(), secmeli=True)
         self.e_solda = E(m, "Ayarlar solda", lambda _: self._yerlesim_degisti(), secmeli=True)
@@ -1170,7 +1167,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
                 self.raf.yurut({k: x for k, x in v.items() if x > 0.02}, self.calan_adim())
         e = self.efekt()
         if e and self.panel.currentIndex() == 1 and e["id"] in m.kisma:
-            self.e_kisma.setText(f"Şu an kıstığı: {abs(m.kisma[e['id']]):.1f} dB")
+            self.e_kisma.setText(virgul(f"Şu an kıstığı: {abs(m.kisma[e['id']]):.1f} dB"))
         self.yuk_yazi.setText(f"İşlemci %{min(m.yuk, 9.99) * 100:.0f}")
 
     def showEvent(self, e):
@@ -1850,11 +1847,13 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
     def _efekt_goster(self):
         e = self.efekt()
         sinif = sesefekt.EFEKTLER[e["tur"]] if e else None
-        self.e_ad.setText(sinif.AD if e else "Bu izde efekt yok.")
+        self.e_ad.setText(sinif.AD if e else "")
+        self.e_ad.setVisible(bool(e))
+        self.e_bos.setVisible(not self.e_liste.count())
         self.e_egri.setVisible(bool(e) and e["tur"] == "eko")
         self.e_yan_satir.setVisible(bool(e) and sinif.YAN)
         self.e_kisma.setVisible(bool(e) and e["tur"] in ("komp", "sinir"))
-        self.e_kisma.setText("Şu an kıstığı: 0.0 dB")
+        self.e_kisma.setText("Şu an kıstığı: 0,0 dB")
         p = self._panel(self.e_paneller, self.e_yigin, e and e["tur"], {t: s.AYARLAR for t, s in sesefekt.EFEKTLER.items()}, self._efekt_yaz)
         if not e:
             return
