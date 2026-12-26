@@ -100,9 +100,18 @@ def uyan(r, zemin):
     return yeni[eski.index(r)] if r in eski else r
 
 
+def kapali(o):
+    """Son noktası ilkine dönen çizgi: içi boyanır, yazılır ve ona ok bağlanır."""
+    return o.tur == "cizgi" and len(o.noktalar) > 3 and math.dist(o.noktalar[0], o.noktalar[-1]) < 0.5
+
+
+def cizgi_mi(o):
+    return o.tur in CIZGILER and not kapali(o)
+
+
 def yazi_rengi(o):
     """Düz boyalı şeklin içindeki yazı, çizgi rengiyle okunmayacaksa siyaha ya da beyaza döner."""
-    if o.tur in SEKILLER and o.dolgu and o.doku == "duz" and koyu_mu(o.dolgu) == koyu_mu(o.cizgi):
+    if not cizgi_mi(o) and o.dolgu and o.doku == "duz" and koyu_mu(o.dolgu) == koyu_mu(o.cizgi):
         return ACIK if koyu_mu(o.dolgu) else KOYU
     return o.cizgi
 
@@ -170,6 +179,8 @@ def _koseler(o):
 
 def cevre(o):
     """Şeklin çevresi, kutunun köşesine göre noktalar."""
+    if o.noktalar:
+        return list(ornekle(o))[:-1]
     if o.tur == "elips":
         return [(o.w / 2 * (1 + math.cos(i * math.tau / 60)), o.h / 2 * (1 + math.sin(i * math.tau / 60))) for i in range(60)]
     L = []
@@ -180,9 +191,9 @@ def cevre(o):
 
 def _egri(L):
     """Noktalardan geçen yumuşak eğrinin komutları; ilk nokta yazılmaz."""
-    yol = []
+    yol, tur = [], L[0] == L[-1]  # kapalı eğri başladığı yerden de yumuşak geçer
     for i in range(len(L) - 1):
-        a, b, c, d = L[max(i - 1, 0)], L[i], L[i + 1], L[min(i + 2, len(L) - 1)]
+        a, b, c, d = L[-2 if tur and not i else max(i - 1, 0)], L[i], L[i + 1], L[1 if tur and i == len(L) - 2 else min(i + 2, len(L) - 1)]
         yol.append(("C", b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, *c))
     return yol
 
@@ -236,7 +247,7 @@ def degdi(o, p, pay):
     """2: çizginin ya da dolu yerin üstünde, 1: boş şeklin içinde, 0: değmiyor."""
     x, y = yerel(o, p)
     q = x - o.x, y - o.y
-    if o.tur in CIZGILER:
+    if cizgi_mi(o):
         L = ornekle(o)
         return 2 * (min((_uzaklik(q, a, b) for a, b in zip(L, L[1:])), default=math.dist(q, L[0])) <= pay + o.kalinlik)
     if not (-pay <= q[0] <= o.w + pay and -pay <= q[1] <= o.h + pay):
@@ -329,7 +340,7 @@ def yasla(k, kutular, pay, x=(0, 0.5, 1), y=(0, 0.5, 1)):
 def bag_bul(b, p, pay, haric=()):
     """Okun ucunun bağlanacağı öğe. Ortasına yakın bırakılan ok tam ortaya bakar."""
     for o in reversed(b.ogeler):
-        if o.id in haric or o.tur in CIZGILER or not degdi(o, p, pay):
+        if o.id in haric or cizgi_mi(o) or not degdi(o, p, pay):
             continue
         x, y = yerel(o, p)
         u, v = (x - o.x) / (o.w or 1) - 0.5, (y - o.y) / (o.h or 1) - 0.5
@@ -705,6 +716,8 @@ def _cizgi_yolu(rnd, o, g):
         return yol
     if o.yuvarlak and not o.dik and len(L) > 2:
         P = [(x + rnd.uniform(-g, g), y + rnd.uniform(-g, g)) for x, y in L] if g else L
+        if kapali(o):
+            P = [*P[:-1], P[0]]
         return [("M", *P[0]), *_egri(P)]
     if g:
         return [x for a, b in zip(L, L[1:]) for x in _el_cizgisi(rnd, a, b, g)]
@@ -739,7 +752,15 @@ def _cizim(o):
             for derece in (-41, 49) if o.doku == "capraz" else (-41,):
                 sonuc.append(Vurus(tuple(_tara(rnd, L, derece, 5 + k * 2.2, g * 0.8)), o.dolgu, max(1.2, k * 0.8)))
         return (*sonuc, *(Vurus(tuple(_cevre_yolu(rnd, o, g)), o.cizgi, k, kesik) for _ in kat))
-    sonuc = [Vurus(tuple(_cizgi_yolu(rnd, o, g)), o.cizgi, k, kesik) for _ in kat]
+    sonuc = []
+    if o.dolgu and kapali(o):
+        L = cevre(o)
+        if o.doku == "duz":
+            sonuc.append(Vurus((("M", *L[0]), *(("L", *p) for p in L[1:])), o.dolgu))
+        else:
+            for derece in (-41, 49) if o.doku == "capraz" else (-41,):
+                sonuc.append(Vurus(tuple(_tara(rnd, L, derece, 5 + k * 2.2, g * 0.8)), o.dolgu, max(1.2, k * 0.8)))
+    sonuc += [Vurus(tuple(_cizgi_yolu(rnd, o, g)), o.cizgi, k, kesik) for _ in kat]
     for bas, tur in ((True, o.uc_bas), (False, o.uc_son)):
         if tur:
             (a, b), u = _uc(o, bas)
@@ -883,5 +904,5 @@ def excalidraw_oku(veri):
             sonuc[kap] = sonuc[kap]._replace(metin=y.metin, tip=y.tip, boy=y.boy, hiza=y.hiza)
         else:
             sonuc[y.id] = y
-    var = lambda x: x if x and x.id in sonuc and sonuc[x.id].tur not in CIZGILER else None
+    var = lambda x: x if x and x.id in sonuc and not cizgi_mi(sonuc[x.id]) else None
     return Belge(tuple(o._replace(bas=var(o.bas), son=var(o.son)) for o in sonuc.values()), zemin), eksik

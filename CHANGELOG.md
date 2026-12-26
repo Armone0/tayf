@@ -8,6 +8,7 @@ Korkut'a gerçek çalgı kayıtları, VST3 eklentileri ve Sahne geldi; bütün m
 
 ### Eklendi
 
+- **Akana, hazır şekiller:** `S` tuşu akış şeması, ekran taslağı ve simge şekillerini açar; seçtiğin öğeleri kendi şekillerine ekleyebilirsin. Ucu başına getirilen çizgi kapalı şekil olur: boyanır, içine yazılır, ok bağlanır.
 - **Akana, dik açılı ok:** sağdaki "Okun yolu" ile ok yalnız yatay ve dikey gider, bağlı olduğu şekillerin çevresinden dolaşır, şekil taşınınca yolunu yeniden bulur. Orta parçası yana çekilebilir.
 - **Akana, hizalama:** şekli taşırken ya da boyutlarken kenarı, ortası ve aralığı ötekilere yaslanır, kılavuz çizgileri görünür. İstersen her şey noktalı ızgaraya oturur. Ctrl basılıyken ikisi de bırakır.
 - **Mergen, fotoğrafı piksel çizime çevirme:** boyu, renk sayısını ya da paleti seç; parlaklık, kontrast, doygunluk ve titretmeyi canlı gör. Ayzıt, Ülgen ve Umay'daki iş de Gönder menüsünden gelir.
