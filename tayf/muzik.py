@@ -30,6 +30,7 @@ from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikolcum import Olcumlu
 from muzikoto import Otomasyonlu
+from muzikderin import Derinli
 from muzikefekt import BozmaEgrisi, Efektli, EkolayzerEgrisi
 from muzikkit import COK_KAYITLI, Kitli, PedPaneli
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
@@ -45,6 +46,10 @@ ILK_YERLESIM = [230, 490], False, False, False
 OLCULER = ((2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (3, 8), (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (10, 8), (12, 8))
 GRUPLAR = {"sentez": {"o1": "1. dalga", "o2": "2. dalga", "o3": "3. dalga", "gur": "Karışım", "a": "Ses zarfı", "suz": "Süzgeç", "lh": "Dalgalanma", "kay": "Perde"},
            "fm": {"oran": "Titreştiriciler", "a": "Ses zarfı"}, "org": {"c0": "Çekmeler", "tik": "Karakter"}, "kayit": {"perde": "Perde", "parlak": "Ses"}, "ornek": {"temel": "Perde", "bas": "Kayıt", "a": "Ses zarfı"},
+           "tablo": {"t1": "1. tablo", "t2": "2. tablo", "gezz": "Tabloda gezinme", "birlik": "Kopyalar", "suz": "Süzgeç", "a": "Ses zarfı"},
+           "topla": {"adet": "Üst sesler", "unlu": "Ünlü", "tizd": "Zamanla değişim", "a": "Ses zarfı"}, "fm4": {"o1": "1. işlemci", "o2": "2. işlemci", "o3": "3. işlemci", "o4": "4. işlemci", "r": "Hepsi"},
+           "tane": {"yer": "Kayıttaki yer", "boy": "Taneler", "perde": "Perde", "ters": "Dağılım", "a": "Ses zarfı"}, "yayli": {"baski": "Yay", "vib": "Vibrato", "kisi": "Topluluk", "a": "Zarf"},
+           "vokoder": {"bant": "Süzme"}, "akort": {"hiz": "Düzeltme", "koru": "Tını"},
            "eko": {"ak": "Alt uç", "b1": "Seçili bant", "ust": "Üst uç"}, "cokbant": {"f1": "Sınırlar", "aesik": "Alt bant", "oesik": "Orta bant", "uesik": "Üst bant", "gir": "Bütün bantlar"},
            "amfi": {"bas": "Ton", "kabin": "Çıkış"}, "kayitoda": {"on": "Yanıt", "alt": "Ton"}}
 BIRIM = {"Süre (sn)": " sn", "Hız (Hz)": " Hz", "Karışım": "%", "Tutma": "%", "Oda düzeyi": "%", "Yankı düzeyi": "%", "Uzunluk": "%", "Boyut": "%", "Genişlik": "%"}  # kutuda, sayının yanında
@@ -75,7 +80,7 @@ class AyarPaneli(QWidget):
                 az, cok, ilk = g
                 b = BIRIM.get(etiket, "")
                 o = Kaydirici(etiket.split(" (")[0] if b else etiket, az, cok, 1, ilk, arac=not az < 0 < cok, birim=b,
-                              bolen=getattr(sesefekt.EFEKTLER.get(tur), "BOLEN", {}).get(ad, 1))
+                              bolen=(calgi.BOLEN.get(tur) or getattr(sesefekt.EFEKTLER.get(tur), "BOLEN", {})).get(ad, 1))
                 o.degisti.connect(lambda v, ad=ad: self.degisti.emit(ad, int(v)))
                 if menu:
                     o.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -260,8 +265,8 @@ ARAC_KAROLARI = (
     ("Türk müziği", (("Makam ezgisi", "Makam ezgisi", "nota"), ("Tezene vuruşu", "Tezene", "tel"), ("Süsle", "Süsle", "imza"), ("Koma seslerine çek", "Komala", "koma"), ("Makamlar", "Makamlar", "kitap"))),
 )
 ARAC_AD = {"Strum": "Tel tarama", "Flam": "Çift vuruş"}  # ekrandaki adı; besteci.ARACLAR'daki anahtar değişmez
-TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "ornek": "dalga", "kayit": "nota", "kit": "davul"}
-HAZIR_SIMGE = {"Kit": "adimlar", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum"}
+TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "tablo": "dalga", "topla": "olcer", "fm4": "piyano", "tane": "dalga", "yayli": "strum", "ornek": "dalga", "kayit": "nota", "kit": "davul"}
+HAZIR_SIMGE = {"Kit": "adimlar", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum", "Yaylı": "strum", "Dalga tablosu": "dalga", "Derin sentez": "piyano", "Tanecikli": "sivi"}
 
 
 def karo_paneli(m, gruplar, islev):
@@ -320,7 +325,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -352,6 +357,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, AnaPencere):
         self.aktar_isci.bitti.connect(self._aktarildi)
         self.aktar_isci.hata.connect(self._aktarilamadi)
         self.ilerledi.connect(lambda o: self.bildir(f"Dışa aktarılıyor: %{o * 100:.0f}", dugme=("Durdur", self._aktarmayi_durdur)) or self.bildirim_sure.stop())
+        self.dalga_saat = QTimer(self, singleShot=True, interval=120, timeout=self._dalga_ciz)
         self.midi, self._oynayan = MidiGiris(self), set()
         self.midi.nota.connect(self._midi_nota)
         self.midi.dugme.connect(self._midi_dugme)
@@ -666,6 +672,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, AnaPencere):
         self.k_katman.setToolTip("Bu kanalın notaları seçilen kanallarda da çalar")
         d.addLayout(satir("Katman", self.k_katman))
         d = kart(dis, "SES")
+        self._derin_kur(d, satir, MenuKutusu())
         self.k_paneller, self.k_yigin = {}, QVBoxLayout()
         d.addLayout(self.k_yigin)
         dis.addStretch(1)
@@ -1608,13 +1615,18 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, AnaPencere):
 
     def _dalga_ciz(self):
         k = self.kanal()
+        if not k:
+            return
         x = calgi.uret(k["tur"], k["ayar"], min(127, max(0, 60 + k["perde"])), int(0.4 * ses.HIZ), self.ornekler)
         self.k_dalga.yaz(x[:, :2 * ses.HIZ], k["renk"])
+        self._derin_goster()
 
     def _calgi_yaz(self, ad, x):
         self.kanal()["ayar"][ad] = x
         self.degisti(notalar=False, bekle=True)
-        self._dalga_ciz()
+        self._derin_goster()
+        if not self.dalga_saat.isActive():  # sürüklerken ses her adımda baştan hesaplanmasın
+            self.dalga_saat.start()
 
     def _kanal_yaz(self, ad, x):
         self.kanal()[ad] = x

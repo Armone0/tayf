@@ -16,6 +16,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, efekt zincirleri:** 7 hazır zincir ("Vokal", "Elektro gitar"...). "Zinciri sakla" izin efektlerini her projede kullanılmak üzere saklar.
 - **Korkut, Ölçerler sekmesi:** ana çıkışın ya da bir izin spektrumu, spektrogramı ve dalgası; sağ sol uyumu, ses yüksekliği (LUFS) ve gerçek tepe. "Bütün şarkıyı ölç" çalmadan hesaplar.
 - **Korkut, akort aleti:** çalan notayı ve sapmasını gösterir. Kaynak Mikrofon seçilince kendi çalgını akort edersin; La sesi 400-480 Hz arasında ayarlanır.
+- **Korkut, yaylı çalgılar:** keman, viyola, viyolonsel, kontrbas, kabak kemane, klasik kemençe ve yaylı topluluğu. Yay baskısı, yeri, hışırtısı, sürdin, vibrato, titrek yay ve parmakla çekme ayarlanır.
+- **Korkut, yeni sentezleyiciler:** Dalga tablosu (8 hazır tablo ya da kendi kaydın), Toplamalı (üst sesler fareyle çizilir), Dörtlü FM (8 bağlantı biçimi) ve Tanecikli (sesi küçük tanelere bölüp dağıtır, kendi kaydınla da çalışır). Yaylılarla birlikte 27 hazır ses gelir.
+- **Korkut, perde efektleri:** Perde düzeltme (diziye ya da makama çeker), Perde kaydırma, Sıklık kaydırma ve Vokoder.
 - **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
 - **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
 - **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.

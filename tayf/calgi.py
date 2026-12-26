@@ -11,6 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 
+import derin
 import kayitli
 import ses
 from ses import HIZ, bantla, gurultu, hz, siklik, sure, zarf
@@ -55,11 +56,13 @@ AYARLAR = {
               ("tam", "Bırakınca sus", ("Hayır", "Evet"), "Hayır"), ("a", "Giriş", 0, 100, 0), ("d", "Düşüş", 0, 100, 50), ("s", "Tutma", 0, 100, 100), ("r", "Bırakış", 0, 100, 10)],
     "kayit": [("perde", "Perde", -24, 24, 0), ("ince", "İnce ayar", -100, 100, 0), ("parlak", "Parlaklık", 0, 100, 100), ("a", "Giriş", 0, 100, 0), ("birak", "Bırakış (%)", 10, 400, 100)],
     "kit": [],
+    **derin.AYARLAR,
 }
+BOLEN = derin.BOLEN  # ekranda bölünerek yazılan ayarlar
 PEDLER = 16
 PED_ILK = 60  # ilk pedin perdesi: adımların ve klavyenin Z tuşunun perdesi. MIDI pedlerinin gönderdiği 36-51 de aynı pedleri çalar
 PED = {"ad": "", "tur": "", "ayar": {}, "perde": 0, "duzey": 100, "pan": 0, "grup": 0}  # tur boşsa ped boştur
-ADLAR = {"davul": "Davul", "sentez": "Sentezleyici", "fm": "FM", "tel": "Telli çalgı", "baglama": "Bağlama", "ney": "Ney", "piyano": "Piyano", "org": "Org", "ornek": "Ses dosyası", "kayit": "Kayıtlı çalgı", "kit": "Davul kiti"}
+ADLAR = {"davul": "Davul", "sentez": "Sentezleyici", "fm": "FM", "tel": "Telli çalgı", "baglama": "Bağlama", "ney": "Ney", "piyano": "Piyano", "org": "Org", "ornek": "Ses dosyası", "kayit": "Kayıtlı çalgı", "kit": "Davul kiti", **derin.ADLAR}
 BICEMLI = ("baglama", "ney")  # notanın vuruş biçimini bilenler
 KISA = ("davul", "kit")  # tuşun ne kadar basılı kaldığına bakmayanlar
 
@@ -72,14 +75,14 @@ def sesleri(tur, ayar):
     """Çalgının kullandığı kayıtların adları."""
     if tur == "kit":
         return {s for p in ayar.get("pedler", ()) if p["tur"] for s in sesleri(p["tur"], p["ayar"])}
-    return {ayar["ses"]} if tur in ("ornek", "kayit") and ayar.get("ses") else set()
+    return {ayar["ses"]} if ayar.get("ses") and (tur in ("ornek", "kayit") or derin.kayitli_mi(tur, ayar)) else set()
 
 
 def sesleri_degistir(tur, ayar, yeni):
     """Ayarların kullandığı kayıt adlarını değiştirir. yeni: {eski ad: yeni ad}."""
     if tur == "kit":
         return {**ayar, "pedler": [{**p, "ayar": sesleri_degistir(p["tur"], p["ayar"], yeni)} for p in ayar.get("pedler", ())]}
-    return {**ayar, "ses": yeni.get(ayar["ses"], ayar["ses"])} if tur in ("ornek", "kayit") and "ses" in ayar else ayar
+    return {**ayar, "ses": yeni.get(ayar["ses"], ayar["ses"])} if (tur in ("ornek", "kayit") or tur in derin.SESLI) and "ses" in ayar else ayar
 
 
 def anahtar(tur, ayar, ornekler):
@@ -514,7 +517,7 @@ def kit(a, perde, tut, ornekler=None, secili=None):
     return x * ses.yay((p["duzey"] / 100) ** 2, p["pan"] / 100)[:, None]
 
 
-URETICI = {"davul": davul, "sentez": sentez, "fm": fm, "tel": tel, "baglama": baglama, "ney": ney, "piyano": piyano, "org": org, "ornek": ornek, "kayit": kayit, "kit": kit}
+URETICI = {"davul": davul, "sentez": sentez, "fm": fm, "tel": tel, "baglama": baglama, "ney": ney, "piyano": piyano, "org": org, "ornek": ornek, "kayit": kayit, "kit": kit, **derin.URETICI}
 
 
 def uret(tur, ayar, perde, tut, ornekler=None, bicem=(), katman=None):
@@ -593,6 +596,7 @@ HAZIR = {
               "Org": ("org", {}), "Kilise orgu": ("org", {"c0": 8, "c1": 0, "c2": 8, "c3": 8, "c4": 3, "c5": 7, "c7": 3, "c8": 5, "tik": 0, "don": 5})},
     "Telli": {"Gitar": ("tel", {}), "Çelik telli gitar": ("tel", {"sonum": 66, "parlak": 80, "yer": 12, "govde": 55, "tirnak": 50}), "Arp": ("tel", {"sonum": 80, "parlak": 40, "yer": 35, "govde": 25, "r": 60}),
               "Klavsen": ("tel", {"sonum": 50, "parlak": 100, "yer": 6, "cift": 40, "govde": 10, "r": 20})},
+    **derin.HAZIR,
 }
 
 
@@ -609,6 +613,7 @@ def hazir_adi(tur, ayar):
 _EZGI = ((60, 0, 0.3), (64, 0.24, 0.3), (67, 0.48, 0.9))
 _TANIT = {"Davul": ((60, 0, 0.1),), "Bas": ((36, 0, 0.28), (36, 0.32, 0.14), (43, 0.48, 0.6)), "Akor ve zemin": ((48, 0, 1.0), (60, 0, 1.0), (64, 0, 1.0)),
           "Tuşlu": ((60, 0, 0.9), (64, 0.12, 0.8), (67, 0.24, 0.7), (72, 0.36, 0.6)),
+          "Yaylı": ((60, 0, 0.6), (62, 0.55, 0.3), (64, 0.8, 1.1)), "Tanecikli": ((60, 0, 1.4), (67, 0, 1.4)),
           "Telli": tuple((p, i * 0.09, 1.3 - i * 0.09) for i, p in enumerate((48, 55, 60, 64, 67, 72)))}
 _TANIT_TUR = {"davul": _TANIT["Davul"], "kit": tuple((60 + p, i * 0.22, 0.1) for i, p in enumerate((0, 4, 2, 5, 0, 2))), "baglama": ((62, 0, 0.3), (65, 0.26, 0.2), (64, 0.42, 0.2), (62, 0.58, 0.8)), "ney": ((69, 0, 0.55), (72, 0.5, 0.35), (71, 0.8, 0.8))}
 

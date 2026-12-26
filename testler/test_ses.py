@@ -17,6 +17,7 @@ from PyQt5.QtCore import QCoreApplication
 import beste
 import besteci
 import calgi
+import derin
 import kayitli
 import klip
 import makam
@@ -83,6 +84,79 @@ def calgilar():
         x = calgi.uret("ornek", {**a, "tam": sus, "r": 0}, 72, HIZ // 8, {"a": kayit})
         assert abs(tepe_hz(x) - 880) < 8 and abs(x.shape[1] - uzun) < 600, (sus, x.shape)
     assert calgi.uret("ornek", {**a, "ses": "yok"}, 60, HIZ, {}).shape[0] == 2, "eksik ses dosyası çalmayı bozmaz"
+
+
+def derin_calgilar(d):
+    """Dalga tablosu, toplamalı, dörtlü FM, tanecikli ve yaylı tel; kendi kaydından beslenme ve dosya biçimi."""
+    for h in derin.HAZIR.values():
+        for ad, (tur, ayar) in h.items():
+            tanim = {x[0]: x for x in calgi.AYARLAR[tur]}
+            assert all(k in tanim and (v in tanim[k][2] if isinstance(tanim[k][2], tuple) else tanim[k][2] <= v <= tanim[k][3]) for k, v in ayar.items()), ad
+            for p in (24, 60, 108):
+                x = calgi.uret(tur, ayar, p, HIZ // 2)
+                assert x.dtype == np.float32 and np.isfinite(x).all() and 0.02 < np.abs(x).max() < 1.6, (ad, p)
+    for tur, ayar in (("tablo", {"gezz": 0}), ("topla", {}), ("fm4", {"acik": 0}), ("yayli", {"vib": 0}), ("yayli", {"vib": 0, "calgi": "Viyolonsel"}), ("tane", {"pdag": 0, "dagil": 0})):
+        f = ses.perde(calgi.uret(tur, ayar, 57, HIZ)[0][HIZ // 2:HIZ // 2 + 8192])
+        assert f and abs(12 * np.log2(f / ses.hz(57))) < 0.25, (tur, f)
+    # tiz notada üst sesler katlanmaz: harmoniklerin arası boştur
+    for tur, ayar in (("tablo", {"t1": "Eşzamanlı testere", "gezz": 0}), ("fm4", {"bag": "4 > 3 > 2 > 1", "acik": 0, "o4": 100, "g2": 60, "g3": 60, "g4": 60, "s1": 100, "s2": 100, "s3": 100, "s4": 100})):
+        y = calgi.uret(tur, ayar, 93, 2 * HIZ)[0][HIZ // 2:HIZ // 2 + 32768]
+        t, f = np.abs(np.fft.rfft(y * np.blackman(len(y)))) ** 2, np.fft.rfftfreq(len(y), 1 / HIZ) / ses.hz(93)
+        assert t[(np.abs(f - np.round(f)) > 0.05) | (f < 0.5)].sum() < 1e-5 * t.sum(), tur
+    # çizilen üst sesler
+    y = calgi.uret("topla", {"cubuk": [0, 0, 100] + [0] * 29, "oynak": 0}, 57, HIZ)
+    assert abs(tepe_hz(y[:, :HIZ]) - 660) < 3
+    # kendi kaydından: dalga tablosu kaydın tınısını, taneler kaydın sesini alır
+    kayit = calgi.uret("sentez", {"o1": "Kare", "o2duz": 0, "s": 100}, 52, HIZ)
+    for tur, ayar in (("tablo", {"t1": "Kendi sesim", "gezz": 0}), ("tane", {"kay": "Kendi sesim", "temel": 52, "pdag": 0, "dagil": 0})):
+        x = calgi.uret(tur, {**ayar, "ses": "a"}, 64, HIZ, {"a": kayit})
+        f = ses.perde(x[0][HIZ // 2:HIZ // 2 + 8192])
+        assert abs(12 * np.log2(f / ses.hz(64))) < 0.3, (tur, f)
+        assert np.isfinite(calgi.uret(tur, ayar, 64, 4000)).all(), "kayıt seçilmemişken de çalar"
+    assert calgi.sesleri("tane", {"kay": "Koro", "ses": "a"}) == set() and calgi.sesleri("tane", {"kay": "Kendi sesim", "ses": "a"}) == {"a"}
+    v = beste.bos()
+    beste.kanal_ekle(v, "tane", {"kay": "Kendi sesim", "ses": "a"}, "t")
+    beste.kanal_ekle(v, "topla", {"cubuk": [50] * 32}, "c")
+    beste.kaydet(v, {"a": kayit, "b": kayit}, d / "derin.tmz")
+    v2, o2 = beste.ac(d / "derin.tmz")
+    assert v2["surum"] == 7 and list(o2) == ["a"] and v2["kanallar"] == json.loads(json.dumps(v["kanallar"]))
+
+
+def _isle(e, x, yan=None):
+    n = x.shape[1] // BLOK
+    return np.concatenate([e.isle(x[:, i * BLOK:(i + 1) * BLOK], None if yan is None else yan[:, i * BLOK:(i + 1) * BLOK]) for i in range(n)], 1)
+
+
+def perde_efektleri():
+    x = sinus(440, 2 * HIZ, 0.3)
+    for yarim in (12, 7, -5, -12):
+        e = sesefekt.PerdeKaydirma()
+        e.a.update(yarim=yarim, kar=100)
+        y = _isle(e, x)[:, HIZ // 2:HIZ // 2 + 32768]
+        assert abs(tepe_hz(y) - 440 * 2 ** (yarim / 12)) < 1.5 and 0.18 < np.sqrt((y ** 2).mean()) < 0.24, yarim
+    e = sesefekt.PerdeKaydirma()
+    e.a.update(yarim=0, kar=50)
+    y = _isle(e, x)
+    assert np.abs(y[:, 4096:] - x[:, 4096 - e.GECIK:y.shape[1] - e.GECIK]).max() < 1e-4, "kuru ses efektliyle aynı anda çıkar"
+    e = sesefekt.SiklikKaydirma()
+    e.a.update(hz=100)
+    assert abs(tepe_hz(_isle(e, x)[:, HIZ // 2:]) - 540) < 1.5
+    # 40 sent tiz ses en yakın notaya, makamda koma sesine çekilir
+    f = ses.hz(57.4)
+    t = np.arange(2 * HIZ) / HIZ
+    x = np.stack([sum(np.sin(2 * np.pi * f * k * t) / k for k in range(1, 12)) * 0.2] * 2).astype(np.float32)
+    for ayar, hedef in (({}, 57), ({"kok": "Sol", "dizi": "Majör", "ek": 2}, 59), ({"kok": "Sol", "dizi": "Rast makamı", "guc": 0}, 57.4), ({"kok": "Fa", "dizi": "Rast makamı"}, 53 + 17 * 12 / 53)):
+        e = sesefekt.PerdeDuzeltme()
+        e.a.update(ayar)
+        p = 69 + 12 * np.log2(ses.perde(_isle(e, x)[0][HIZ:HIZ + 8192]) / 440)
+        assert abs(p - hedef) < 0.06, (ayar, p)
+    # vokoder: ses kesilince taşıyıcı da susar
+    x[:, HIZ:] = 0
+    for tas in sesefekt.TASIYICI:
+        e = sesefekt.Vokoder()
+        e.a["tas"] = tas
+        y = _isle(e, x, sinus(220, 2 * HIZ, 0.3))
+        assert np.sqrt((y[:, HIZ // 2:HIZ] ** 2).mean()) > 0.02 and np.abs(y[:, -HIZ // 4:]).max() < 1e-3 and np.isfinite(y).all(), tas
 
 
 def tanitim():
@@ -915,7 +989,7 @@ def klipler(d):
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()
