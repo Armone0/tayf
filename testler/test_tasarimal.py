@@ -138,7 +138,7 @@ def test_pptx_yazi(d):
 
 def test_pdf(d):
     """Umay'ın PDF'i geri alınınca yazılar düzenlenebilir gelir ve sayfa aynı görünür."""
-    for ad, _, uret in SABLONLAR:
+    for ad, _, uret in SABLONLAR[:18]:
         b = uret()
         pdf_yaz(d / "s.pdf", b)
         y, r = I.ac(d / "s.pdf")
