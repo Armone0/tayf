@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import piksel as P
 import pikselciz as C
+import pikselfoto as F
 import pikselkare as K
 import pikseltablo as T
 import pikselyazi as Y
@@ -452,6 +453,57 @@ def test_yazi():
     d.tip.setCurrentIndex(3)
     assert d.boy.suffix() == " piksel"
     Y.YaziPenceresi.exec_ = eski
+    p.kayitli = p.b
+    p.close()
+
+
+def test_foto(d):
+    """Fotoğraf istenen boya ve renge iner; saydam yer saydam kalır."""
+    y, x = np.mgrid[0:300, 0:400].astype(np.float32)
+    foto = np.dstack([x * 0.6, y * 0.8, 200 - x * 0.3, np.full_like(x, 255)]).astype(np.uint8)
+    foto[:60, :80, 3] = 0
+    foto[:60, :80, :3] = 255, 0, 255  # saydam yerin rengi kenara bulaşmaz
+    for titretme in ("yok", "desen", "dagit"):
+        im, palet = F.cevir(foto, 40, 30, 8, titretme)
+        renkler = set(P.resimden_palet(im))
+        assert im.shape == (30, 40, 4) and 2 < len(renkler) <= 8 and renkler <= set(palet), titretme
+        assert not im[:6, :8].any() and im[6:, 8:, 3].all()
+        assert np.array_equal(im, F.cevir(foto, 40, 30, 8, titretme)[0]), "aynı ayar aynı sonuç"
+        im, palet = F.cevir(foto, 40, 30, P.PALETLER["Sekiz gri"], titretme)
+        assert set(P.resimden_palet(im)) <= set(palet) == set(P.PALETLER["Sekiz gri"])
+    fark = lambda t: abs(float(F.cevir(foto, 80, 60, 4, t)[0][20:, 20:, :3].mean((0, 1)).sum()) - float(foto[100:, 100:, :3].mean((0, 1)).sum()))
+    assert fark("dagit") < 12
+    az = np.zeros((10, 10, 4), np.uint8)
+    az[:] = 10, 20, 30, 255
+    az[5:, :, 0] = 90
+    im, palet = F.cevir(az, 10, 10, 16)
+    assert np.array_equal(im, az) and set(palet) == {"#0a141e", "#5a141e"}, "zaten az renkliyse renkler değişmez"
+    assert not F.cevir(np.zeros((9, 9, 4), np.uint8), 3, 3)[0].any() and F.cevir(az, 1, 1, 2)[0].shape == (1, 1, 4)
+    gri = F.cevir(foto, 20, 15, 8, doygunluk=-100)[0]
+    assert int(np.ptp(gri[..., :3].astype(int), 2).max()) < 6
+    assert F.cevir(foto, 20, 15, 8, parlaklik=60)[0][8:, 8:, :3].mean() > F.cevir(foto, 20, 15, 8)[0][8:, 8:, :3].mean() + 20
+    # pencerede: büyük fotoğraf açınca boyu sorulur
+    buyuk = foto.repeat(5, 0).repeat(5, 1)
+    Image.fromarray(buyuk).save(d / "manzara.png")
+    p = pencere()
+    p.kayitli = p.b
+    L = []
+
+    def exec_(s):
+        L.append((s.en.value(), s.boy.value(), s.nereye.count()))
+        s.en.setValue(32)
+        s.renk.setCurrentIndex(s.renk.findText("Orman"))
+        s.nereye.setCurrentIndex(nereye)
+        s.accept()
+        return s.Accepted
+    eski, F.FotoPenceresi.exec_ = F.FotoPenceresi.exec_, exec_
+    nereye = 0
+    p.proje_yukle(d / "manzara.png")
+    assert L == [(64, 48, 2)] and (p.b.en, p.b.boy) == (32, 24) and p.b.palet == P.PALETLER["Orman"] and p.kaydedilmemis()
+    nereye, n = 1, p.sira
+    p.resim_al(C.qresim(foto).convertToFormat(QImage.Format_ARGB32_Premultiplied), "gelen")
+    assert p.sira == n + 1 and p.b.katmanlar[-1].ad == "gelen" and p.b.en == 32 and not p.im[0, 0, 3]
+    F.FotoPenceresi.exec_ = eski
     p.kayitli = p.b
     p.close()
 

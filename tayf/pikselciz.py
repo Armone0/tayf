@@ -4,6 +4,7 @@
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from PyQt5.QtCore import QBuffer, QEvent, QLineF, QMimeData, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap
 from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget,
@@ -16,6 +17,7 @@ import tema
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, ayrac
+from pikselfoto import Fotolar
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
 from pikseltablo import Tablolar
 from pikselyazi import YaziPenceresi
@@ -819,7 +821,7 @@ class AktarPenceresi(QDialog):
 
 # ---------- ana pencere ----------
 
-class PikselPenceresi(Kareler, Tablolar, AnaPencere):
+class PikselPenceresi(Kareler, Tablolar, Fotolar, AnaPencere):
     """Her iş yeni bir piksel.Belge'dir; geçmiş bunları tutar, değişmeyen katmanlar ortaktır."""
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
@@ -987,6 +989,7 @@ class PikselPenceresi(Kareler, Tablolar, AnaPencere):
         m = cubuk.addMenu("&Dosya")
         yeni = E(m, "Yeni çizim...", self.yeni_sor, "Ctrl+N", foto=False)
         ac = E(m, "Aç...", self.ac_sor, "Ctrl+O", foto=False)
+        E(m, "Fotoğrafı piksel çizime çevir...", self.foto_sor, "Ctrl+Shift+P", foto=False)
         E(m, "Sprite tablosu aç...", self.tablo_ac_sor, foto=False)
         E(m, "Resmi katman olarak ekle...", self.resim_ekle, "Ctrl+Shift+O")
         m.addSeparator()
@@ -1613,9 +1616,21 @@ class PikselPenceresi(Kareler, Tablolar, AnaPencere):
         if d.exec_() == QDialog.Accepted and self.birakilabilir():
             self.yeni(*d.deger()[:2], d.palet.currentText(), d.zemin.currentIndex() == 0)
 
+    @staticmethod
+    def _fotograf_mi(yol):
+        """Tuvalden büyük, hareketsiz resim."""
+        try:
+            with Image.open(yol) as im:
+                return max(im.size) > P.EN_COK and getattr(im, "n_frames", 1) == 1
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return False  # açarken nedeni yazılır
+
     def proje_yukle(self, yol):
         """.tpx projesini ya da bir resmi açar."""
         yol = Path(yol)
+        if yol.suffix.lower() != ".tpx" and self._fotograf_mi(yol):
+            self.foto_ac(yol)  # tuvale sığmaz: kaç piksele ineceği sorulur
+            return
         if not self.birakilabilir():
             return
 

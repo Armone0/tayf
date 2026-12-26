@@ -1816,6 +1816,7 @@ class Studyo(AnaPencere):
     resim_gonderildi = pyqtSignal(str, QImage, str)  # GONDER'deki hedef, işin tek resmi, adı
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Umay'daki tasarıma", "tasarim", "tasarim"),
               ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Tulpar'daki çizime", "cizim", "kalem"),
+              ("Mergen'e, piksel çizim olarak", "piksel", "pikseller"),
               ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
     VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
