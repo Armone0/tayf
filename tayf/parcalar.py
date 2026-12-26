@@ -44,6 +44,7 @@ def klasorde_goster(yol):
 
 class AnaPencere(Kisayollu, QMainWindow):
     """Fotoğraf, Katman Stüdyosu ve Çizim pencerelerinin ortak menü yardımcısı."""
+    VERI = None  # kullanıcının veri klasörü; Fotoğraf penceresi verir
     kurtarma_dk = 1  # ara kaydın aralığı; 0 kapalı
     ayarlari_ac = None  # Ayarlar penceresini açar; uygulama verir
 

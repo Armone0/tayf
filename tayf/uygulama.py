@@ -2914,8 +2914,8 @@ class Pencere(AnaPencere):
             return  # Tayf zaten açık: onun ara kaydına dokunma
         Studyo.kurtarma, Cizim.kurtarma = d / "studyo.fdk", d / "cizim.fdk"
         Sayfa.kurtarma, Muzik.kurtarma, PikselPenceresi.kurtarma = d / "sayfa.tsf", d / "muzik.tmz", d / "piksel.tpx"
-        Tasarim.kurtarma, TahtaPenceresi.kurtarma = d / "tasarim.tds", d / "tahta.tht"
-        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik, PikselPenceresi, Tasarim, TahtaPenceresi) if s.kurtarma.exists()]
+        Tasarim.kurtarma, TahtaPenceresi.kurtarma, PdfPenceresi.kurtarma = d / "tasarim.tds", d / "tahta.tht", d / "pdf.zip"
+        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik, PikselPenceresi, Tasarim, TahtaPenceresi, PdfPenceresi) if s.kurtarma.exists()]
         if not kalan:
             return
         if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
