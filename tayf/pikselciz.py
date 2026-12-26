@@ -614,7 +614,7 @@ class PaletIzgarasi(QWidget):
     secildi = pyqtSignal(int, bool)
     KUTU = 22
 
-    def __init__(self, sutun=10):
+    def __init__(self, sutun=8):
         super().__init__()
         self.SUTUN = sutun
         self.renkler, self.birinci, self.ikinci, self.ek = (), None, None, ""

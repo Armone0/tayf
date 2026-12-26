@@ -6,10 +6,11 @@ from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QMenu, QPushButton, QWidget
+from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QWidget
 
 import gecis
 import tema
+from parcalar import YerliMenu
 
 # Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta. (ad, simge, tür, ne işe yarar, adı nereden)
 MODULLER = (
@@ -27,7 +28,7 @@ IPUCU = "Fotoğrafı ya da projeyi bu pencereye sürükleyebilirsin; doğru mod�
 DALLAR = (("Görsel", (1, 0, 7, "Mockup")), ("Çizim", (2, 6, 8, "Arayüz")), ("Yazı", (3, 5)), ("Ses ve video", (4, "Hareket")))
 TEK = Qt.AlignLeft | Qt.AlignVCenter
 KART_BOY, KART_KISA, SATIR_ARA = 104, 84, 12  # yer daralınca önce kartlar KART_KISA'ya iner, sonra kollar kısalır
-ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 30
+ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 12
 SOLUK = 0.6  # seçili olmayan dalların ışık kolundaki parlaklık (1 tam)
 
 
@@ -139,7 +140,7 @@ class AnaMenu(QWidget):
         self.adimla = QTimer(self, interval=15, timeout=self._yumusat)
         self.birak = QTimer(self, singleShot=True, interval=180, timeout=self._vurguyu_birak)  # kartlar arasındaki boşlukta sönmesin
         self.setFocusPolicy(Qt.StrongFocus)  # açılınca hiçbir kart seçili görünmesin; Sekme tuşu ilk karta geçer
-        self.arti = [tema._ciz("yeni", r, 108, 1.4) for r in tema.LOGO]
+        self.arti = [tema._ciz("yeni", _karis(tema.PANEL, r, 0.45).name(), 108, 1.4) for r in tema.LOGO]  # soluk: daha yapılmadı
         self.kartlar = [Kart(self, i) for i in range(len(MODULLER))]
         for i, k in enumerate(self.kartlar):
             k.clicked.connect(lambda _, i=i: self.secildi.emit(i))
@@ -154,9 +155,10 @@ class AnaMenu(QWidget):
         self.ac_d.setShortcut("Ctrl+O")
         self.ac_d.setToolTip("Fotoğraf ya da proje aç (Ctrl+O)")
         self.ac_d.clicked.connect(self.dosya_istendi)
-        m = QMenu(self.egitim_d)
-        for i, (ad, simge, tur, *_) in enumerate(MODULLER):
-            m.addAction(tema.simge(simge), f"{ad}: {tur.lower()}", lambda i=i: self.egitim_istendi.emit(i))
+        m = YerliMenu(self.egitim_d, "ust")
+        for i in (x for _, dal in DALLAR for x in dal if isinstance(x, int)):  # kartların sırası
+            ad, simge, tur, *_ = MODULLER[i]
+            m.addAction(tema.simge(simge), f"{ad}: {tur if tur.isupper() else tur.lower()}", lambda i=i: self.egitim_istendi.emit(i))
         m.addSeparator()
         m.addAction("Yenilikler turu", lambda: self.egitim_istendi.emit(-1))
         tema.menu_tak(self.egitim_d, m)

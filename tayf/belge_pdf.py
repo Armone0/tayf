@@ -10,7 +10,7 @@ from PyQt5.QtCore import QBuffer, QEvent, QItemSelectionModel, QMimeData, QPoint
 from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QPolygonF, QTransform
 from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QColorDialog,
                              QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout,
-                             QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
+                             QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton,
                              QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import dosya
@@ -18,7 +18,7 @@ import pdf
 import tema
 from katman import Studyo, resim_oku
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, ayrac
+from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, ayrac
 
 ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle, köşesinden büyüt, üstteki yuvarlaktan döndür."),
            ("duzenle", "Yazıyı ve görseli değiştir", "D", "PDF'in kendi yazısına ya da görseline tıkla; düzenlenebilir hâle gelir."),
@@ -993,7 +993,7 @@ class PdfPenceresi(AnaPencere):
             if islev:
                 b.clicked.connect(lambda _, f=islev: f())
             else:
-                m = QMenu(b)
+                m = YerliMenu(b, "ust")
                 m.addAction("PDF ya da resim ekle...", self.dosya_ekle)
                 m.addAction("Boş sayfa ekle", self.bos_sayfa)
                 b.setStyleSheet("QPushButton::menu-indicator { image: none; }")
@@ -1226,7 +1226,7 @@ class PdfPenceresi(AnaPencere):
                 continue
             if uye[0] not in self.arac_grubu:
                 b = QToolButton(popupMode=QToolButton.InstantPopup)
-                tema.menu_tak(b, QMenu(b))
+                tema.menu_tak(b, YerliMenu(b, "sag"))
                 b.setDefaultAction(e)
                 ray.addWidget(b)
                 self.arac_grubu.update(dict.fromkeys(uye, b))

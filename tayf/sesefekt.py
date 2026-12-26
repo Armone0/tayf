@@ -133,6 +133,7 @@ def _dalga(f, *faz):
 
 class Efekt:
     AD, AYARLAR, YAN = "", [], False
+    BOLEN = {}  # ekranda bölünerek yazılan ayarlar; dosyada ve hesapta tam sayı kalır
     OTOSUZ = ()  # her değişimi uzun hesap isteyen, otomasyona kapalı ayarlar
 
     def __init__(self):
@@ -238,7 +239,7 @@ def _hiz(ms):
 class Kompresor(Efekt):
     AD, YAN = "Sıkıştırıcı", True
     AYARLAR = [("esik", "Eşik (dB)", -60, 0, -18), ("oran", "Oran", 1, 20, 4), ("a", "Giriş (ms)", 0, 200, 10), ("r", "Bırakış (ms)", 5, 1000, 120),
-               ("diz", "Yumuşaklık (dB)", 0, 24, 6), ("kaz", "Kazanç (dB)", 0, 24, 0), ("kar", "Karışım (%)", 0, 100, 100)]
+               ("diz", "Yumuşaklık (dB)", 0, 24, 6), ("kaz", "Kazanç (dB)", 0, 24, 0), ("kar", "Karışım", 0, 100, 100)]
 
     def kur(self):
         self.son = self.kisma = 0.0
@@ -344,7 +345,8 @@ class Yanki(Efekt):
 
 class Yankilanim(Efekt):
     AD, OTOSUZ = "Oda", ("sure", "on", "tiz", "alt")
-    AYARLAR = [("sure", "Süre (sn/10)", 2, 80, 20), ("on", "Ön gecikme (ms)", 0, 200, 15), ("tiz", "Tiz sönümü", 0, 100, 50), ("alt", "Alt kesim (Hz)", 20, 800, 180),
+    BOLEN = {"sure": 10}
+    AYARLAR = [("sure", "Süre (sn)", 2, 80, 20), ("on", "Ön gecikme (ms)", 0, 200, 15), ("tiz", "Tiz sönümü", 0, 100, 50), ("alt", "Alt kesim (Hz)", 20, 800, 180),
                ("gen", "Genişlik", 0, 100, 100), ("kar", "Oda düzeyi", 0, 100, 25)]
 
     def kur(self):
@@ -433,7 +435,8 @@ class Koro(Efekt):
 
 class Flanger(Efekt):
     AD = "Flanger"
-    AYARLAR = [("hiz", "Hız (1/100 Hz)", 2, 500, 25), ("der", "Derinlik", 0, 100, 70), ("geri", "Geri besleme", -95, 95, 50), ("kar", "Karışım", 0, 100, 50)]
+    BOLEN = {"hiz": 100}
+    AYARLAR = [("hiz", "Hız (Hz)", 2, 500, 25), ("der", "Derinlik", 0, 100, 70), ("geri", "Geri besleme", -95, 95, 50), ("kar", "Karışım", 0, 100, 50)]
     K = 32  # geri besleme bu kadar örnekte bir döner
 
     def kur(self):
@@ -453,7 +456,8 @@ class Flanger(Efekt):
 
 class Fazer(Efekt):
     AD = "Fazer"
-    AYARLAR = [("hiz", "Hız (1/100 Hz)", 2, 800, 40), ("alt", "Alt sıklık (Hz)", 80, 2000, 300), ("ust", "Üst sıklık (Hz)", 500, 10000, 3000), ("kat", "Basamak", 1, 6, 3),
+    BOLEN = {"hiz": 100}
+    AYARLAR = [("hiz", "Hız (Hz)", 2, 800, 40), ("alt", "Alt sıklık (Hz)", 80, 2000, 300), ("ust", "Üst sıklık (Hz)", 500, 10000, 3000), ("kat", "Basamak", 1, 6, 3),
                ("kar", "Karışım", 0, 100, 50)]
 
     def kur(self):

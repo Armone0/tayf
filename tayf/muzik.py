@@ -41,7 +41,8 @@ ILK_YERLESIM = [230, 490], False, False, False
 OLCULER = ((2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (3, 8), (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (10, 8), (12, 8))
 GRUPLAR = {"sentez": {"o1": "1. dalga", "o2": "2. dalga", "o3": "3. dalga", "gur": "Karışım", "a": "Ses zarfı", "suz": "Süzgeç", "lh": "Dalgalanma", "kay": "Perde"},
            "fm": {"oran": "Titreştiriciler", "a": "Ses zarfı"}, "org": {"c0": "Çekmeler", "tik": "Karakter"}, "ornek": {"temel": "Perde", "bas": "Kayıt", "a": "Ses zarfı"},
-           "eko": {"ak": "Uçlar", "b1f": "Bantlar"}}
+           "eko": {"ak": "Alt uç", "b1": "Bantlar", "ust": "Üst uç"}}
+BIRIM = {"Süre (sn)": " sn", "Hız (Hz)": " Hz", "Karışım": "%", "Tutma": "%", "Oda düzeyi": "%", "Yankı düzeyi": "%"}  # kutuda, sayının yanında
 
 
 class AyarPaneli(QWidget):
@@ -65,7 +66,9 @@ class AyarPaneli(QWidget):
                 d.addLayout(satir(etiket, o))
             else:
                 az, cok, ilk = g
-                o = Kaydirici(etiket, az, cok, 1, ilk, arac=not az < 0 < cok)
+                b = BIRIM.get(etiket, "")
+                o = Kaydirici(etiket.split(" (")[0] if b else etiket, az, cok, 1, ilk, arac=not az < 0 < cok, birim=b,
+                              bolen=getattr(sesefekt.EFEKTLER.get(tur), "BOLEN", {}).get(ad, 1))
                 o.degisti.connect(lambda v, ad=ad: self.degisti.emit(ad, int(v)))
                 if menu:
                     o.setContextMenuPolicy(Qt.CustomContextMenu)

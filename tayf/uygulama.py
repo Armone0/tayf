@@ -355,7 +355,7 @@ class Pencere(AnaPencere):
         self.ray.setContextMenuPolicy(Qt.PreventContextMenu)
         self.addToolBar(Qt.LeftToolBarArea, self.ray)
         for k, e in self.e_arac.items():
-            if k != "beyaz" and not k.startswith("ust_"):  # beyazın düğmesi Renk bölümünde, ötekiler menüde
+            if not k.startswith("ust_"):  # ötekiler menüde
                 self.ray.addAction(e)
         for e, ad in ((ac, "ac"), (klasor, "klasor"), (self.e_geri, "geri"), (self.e_ileri, "ileri"), (sol, "sola"),
                       (sag, "saga"), (sigdir, "sigdir"), (self.e_once, "oncesi"), (self.e_bolme, "karsilastir"),
@@ -740,6 +740,10 @@ class Pencere(AnaPencere):
             b = QPushButton(dugme)
             b.clicked.connect(lambda _, f=islev: f())
             d.addWidget(b)
+            d.addSpacing(6)
+            if tanim is islem.RENK:
+                b.setCheckable(True)
+                self.beyaz_d = b  # damlalık eldeyken basılı
             self._ayar_ekle(d, tanim)
         d = self.egri_bolum = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
         self.kanal, self.egri = self._egri_kur(d, self._egri_goster, self.degisti, self._egri_sifirla)
@@ -1810,7 +1814,10 @@ class Pencere(AnaPencere):
         onceki, self.tuval.arac = self.tuval.arac, ad
         self.tuval.nesne_bekle = False
         self.e_arac[ad].setChecked(True)
+        self.beyaz_d.setChecked(ad == "beyaz")
         self.tuval.setCursor(Qt.OpenHandCursor if ad == "el" else Qt.CrossCursor)
+        if ad != onceki:
+            self.statusBar().clearMessage()  # önceki aracın ipucu kalmasın
         if ad == "beyaz":
             self.statusBar().showMessage("Fotoğrafta gri ya da beyaz olması gereken bir yere tıkla.", 10000)
         if ad == "ust_egri":
