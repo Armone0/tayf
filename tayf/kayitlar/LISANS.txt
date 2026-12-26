@@ -3,7 +3,8 @@ Korkut'un gerçek çalgı kayıtları: kaynaklar ve lisanslar
 Kayıtlar Tayf için kırpıldı, 44,1 kHz'e çevrildi, düzeyleri eşitlendi ve çalgı başına tek FLAC dosyasında birleştirildi.
 Hangi notanın dosyanın neresinde olduğu kayitlar.json içindedir.
 
-1) kuyruklu-piyano, duvar-piyanosu, arp, klavsen, davullar
+1) kuyruklu-piyano, duvar-piyanosu, arp, klavsen, davullar, davullar-2, blok-flut, tenor-saksafon, boru-orgu, boru-canlar, marimba,
+   vibrafon, ksilofon, glockenspiel, kalimba
    Kaynak: Versilian Community Sample Library (VCSL), https://github.com/sgossner/VCSL
    Lisans: CC0 1.0 (kamu malı), https://creativecommons.org/publicdomain/zero/1.0/
 
@@ -15,7 +16,16 @@ Hangi notanın dosyanın neresinde olduğu kayitlar.json içindedir.
    Kaynak: FreePats, Electric Bass YR (2019-09-30), kaydeden Andrea Biasior, https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html
    Lisans: CC0 1.0
 
-4) celik-gitar
+4) solo-keman, keman-grubu, viyola-grubu, viyolonsel-grubu, solo-kontrbas, titrek-kemanlar, cekme-keman, cekme-kontrbas, flut, obua, klarnet,
+   fagot, trompet, trombon, korno, tuba
+   Kaynak: VS Chamber Orchestra 2 Community Edition, Versilian Studios, https://github.com/sgossner/VSCO-2-CE
+   Lisans: CC0 1.0
+
+5) akordeon
+   Kaynak: FreePats, Button Accordion HN (2024-03-21), kaydeden Jeff Stauffer, https://github.com/freepats/button-accordion-HN
+   Lisans: CC0 1.0
+
+6) celik-gitar
    Kaynak: FreePats, FSS Steel-String Acoustic Guitar (2020-05-21), https://freepats.zenvoid.org/Guitar/steel-acoustic-guitar.html
    Lisans: GNU GPL 3 ya da sonrası (metni deponun kökündeki LICENSE dosyasında) ve aşağıdaki özel istisna: bu seslerle yapılan
    beste yalnız bu yüzden GPL altına girmez. Bu dosyadaki değiştirilmiş kayıtlar için de aynı istisna geçerlidir.

@@ -271,7 +271,7 @@ ARAC_KAROLARI = (
 )
 ARAC_AD = {"Strum": "Tel tarama", "Flam": "Çift vuruş"}  # ekrandaki adı; besteci.ARACLAR'daki anahtar değişmez
 TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "tablo": "dalga", "topla": "olcer", "fm4": "piyano", "tane": "dalga", "yayli": "strum", "ornek": "dalga", "kayit": "nota", "gercek": "strum", "vurma": "davul", "kit": "davul", "eklenti": "tasarim"}
-HAZIR_SIMGE = {"Kit": "adimlar", "Gerçek çalgılar": "strum", "Gerçek davullar": "davul", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum", "Yaylı": "strum", "Dalga tablosu": "dalga", "Derin sentez": "piyano", "Tanecikli": "sivi"}
+HAZIR_SIMGE = {"Kit": "adimlar", "Gerçek çalgılar": "strum", "Gerçek yaylılar": "strum", "Gerçek üflemeliler": "ezgi", "Gerçek org ve çanlar": "piyano", "Gerçek davullar": "davul", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum", "Yaylı": "strum", "Dalga tablosu": "dalga", "Derin sentez": "piyano", "Tanecikli": "sivi"}
 
 
 def karo_paneli(m, gruplar, islev):

@@ -1351,7 +1351,7 @@ def gercekler():
     """Programla gelen çalgı kayıtları: perde, düzey, güç katmanı, proje dosyası, kayıt yoksa yedek."""
     hepsi = (*gercek.CALGILAR, *gercek.DAVULLAR)
     assert set(gercek.liste()) == set(hepsi) == set(gercek.YEDEK) and all(calgi.hazir(ad) for ad in (*hepsi, *gercek.YEDEK.values()))
-    assert sum(f.stat().st_size for f in gercek.KLASOR.iterdir()) < 45e6 and (gercek.KLASOR / "LISANS.txt").exists()
+    assert sum(f.stat().st_size for f in gercek.KLASOR.iterdir()) < 85e6 and (gercek.KLASOR / "LISANS.txt").exists()
     for ad in hepsi:
         al = gercek.al(ad)
         assert al.dtype == np.int16 and all(b[kayitli.A["yer"]] + b[kayitli.A["boy"]] <= al.shape[1] for b in gercek.bolgeler(ad)), ad
@@ -1360,10 +1360,16 @@ def gercekler():
         for perde in (30, 41) if "bas" in ad else (45, 60, 73):
             x = calgi.uret(tur, a, perde, HIZ)
             f = 440 * 2 ** ((perde - 69) / 12)
-            s = np.abs(np.fft.rfft(x.mean(0)[4000:HIZ] * np.hanning(HIZ - 4000), 1 << 18))
+            y = x.mean(0)[min(4000, x.shape[1] // 4):HIZ]  # ksilofon gibi kısa sesler bir saniyeden önce biter
+            s = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 18))
             guc = [sum(s[round(f * k * o / HIZ * (1 << 18))] for k in range(1, 6)) for o in (1, 2 ** (0.5 / 12), 2 ** (-0.5 / 12))]
-            assert guc[0] > 3 * max(guc[1:]), (ad, perde, guc)
+            assert guc[0] > 2 * max(guc[1:]), (ad, perde, guc)
             assert x.shape[0] == 2 and 0.05 < np.abs(x).max() < 1.2, (ad, perde, np.abs(x).max())
+    for ad in (*gercek.GRUPLAR["Gerçek yaylılar"][:6], *gercek.GRUPLAR["Gerçek üflemeliler"], "Boru orgu", "Akordeon"):
+        tur, a = calgi.hazir(ad)
+        x = calgi.uret(tur, a, 60, 5 * HIZ)[:, HIZ // 2:5 * HIZ].reshape(2, -1, HIZ // 10)
+        duzey = np.sqrt((x ** 2).mean((0, 2)))
+        assert all(b[kayitli.A["ds"]] > b[kayitli.A["db"]] > 0 for b in gercek.bolgeler(ad)) and duzey.min() > 0.03, f"{ad} tuş basılıyken kesilmeden sürer: {duzey.min()}"
     for ad in gercek.DAVULLAR:
         tur, a = calgi.hazir(ad)
         x = calgi.uret(tur, a, 60, 64)

@@ -10,13 +10,13 @@ from beste import OLCU
 
 # Şablon: tempo, salınım, (ritim grubu, ritim), kanallar (hazır ses, düzey, odaya gönderme)
 SABLONLAR = {
-    "Halk müziği": (96, 8, ("Usul", "Sofyan (4/4)"), (("Parmak bas", 72, 0), ("Bağlama", 76, 35), ("Kabak kemane", 68, 45), ("Ney", 68, 55), ("Sıcak zemin", 54, 30))),
+    "Halk müziği": (96, 8, ("Usul", "Sofyan (4/4)"), (("Parmakla bas", 72, 0), ("Bağlama", 76, 35), ("Kabak kemane", 68, 45), ("Ney", 68, 55), ("Sıcak zemin", 54, 30))),
     "Türk sanat müziği": (84, 0, ("Usul", "Düyek (8/8)"), (("Ut", 74, 35), ("Klasik kemençe", 70, 50), ("Ney", 70, 55), ("Viyolonsel", 66, 40))),
-    "Pop": (112, 0, ("Batı", "Pop"), (("Parmak bas", 74, 0), ("Piyano", 70, 25), ("Sıcak zemin", 58, 30), ("Yumuşak solo", 66, 35))),
-    "Rock grubu": (128, 0, ("Batı", "Rock"), (("Parmak bas", 76, 0), ("Çelik telli gitar", 72, 20), ("Gitar", 68, 25), ("Org", 60, 20))),
+    "Pop": (112, 0, ("Batı", "Pop"), (("Parmakla bas", 74, 0), ("Kuyruklu piyano", 70, 25), ("Sıcak zemin", 58, 30), ("Yumuşak solo", 66, 35))),
+    "Rock grubu": (128, 0, ("Batı", "Rock"), (("Penayla bas", 76, 0), ("Çelik gitar", 72, 20), ("Naylon gitar", 68, 25), ("Org", 60, 20))),
     "Hip hop": (90, 20, ("Batı", "Hip hop"), (("808 bas", 78, 0), ("Elektrikli piyano", 68, 25), ("Kısa vuruş", 62, 30))),
     "House": (124, 0, ("Batı", "House"), (("Testere bas", 72, 0), ("Kısa vuruş", 66, 25), ("Gezen zemin", 58, 35), ("Süper testere", 62, 30))),
-    "Film müziği": (76, 0, None, (("Kontrbas", 74, 40), ("Viyolonsel", 72, 45), ("Yaylı topluluğu", 70, 50), ("Pirinç üfleme", 64, 45), ("Uzak koro", 60, 55), ("Piyano", 68, 40))),
+    "Film müziği": (76, 0, None, (("Solo kontrbas", 74, 40), ("Viyolonsel grubu", 72, 45), ("Keman grubu", 70, 50), ("Korno", 64, 45), ("Uzak koro", 60, 55), ("Kuyruklu piyano", 68, 40))),
 }
 
 ROLLER = ("davul", "bas", "akor", "ezgi")
@@ -62,8 +62,8 @@ def sablon(ad):
     if not ritim:  # la minör, fa, do, sol
         no = {k["ad"]: str(k["id"]) for k in v["kanallar"]}
         akor = ((57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62))
-        d.update(uzun=4 * OLCU, nota={no["Yaylı topluluğu"]: [[i * OLCU, OLCU, p, 80, 0] for i, l in enumerate(akor) for p in l],
-                                      no["Kontrbas"]: [[i * OLCU, OLCU, p, 84, 0] for i, p in enumerate((33, 29, 36, 31))]})
+        d.update(uzun=4 * OLCU, nota={no["Keman grubu"]: [[i * OLCU, OLCU, p, 80, 0] for i, l in enumerate(akor) for p in l],
+                                      no["Solo kontrbas"]: [[i * OLCU, OLCU, p, 84, 0] for i, p in enumerate((33, 29, 36, 31))]})
     for ad_ in (ROL_ADI["bas"], *([ROL_ADI["akor"]] if ritim else []), ROL_ADI["ezgi"]):
         beste.desen_ekle(v).update(ad=ad_, uzun=4 * OLCU)
     tur = max(1, 4 * OLCU // d["uzun"])
