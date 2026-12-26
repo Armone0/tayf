@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.15] - 2026-12-26
+
+### Değişti
+
+- **Bütün modüller, tasarım:** sağ panellerdeki ayarlar kartlara bölündü, açılır listeler menülerle aynı görünüyor. Seçim yokken panelde belgenin özeti var.
+- **Menüler:** pencerenin kenarına yakın menüler taşmaz, öbür yana açılır.
+
 ## [2.14.1] - 2026-12-26
 
 ### Değişti
