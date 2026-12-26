@@ -70,6 +70,8 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `vst.py`, `muzikeklenti.py` | VST3 eklentileri: her biri kendi işleminde çalışır; arama, menü ve paneli. Testlerde yerine `testler/sahte_eklenti.py` geçer |
 | `modul.py`, `muzikmodul.py` | Modüller: kutu kutu bağlanan efekt, kanal ve denetçilerin hesabı; kutuların görünümü, makrolar, saklanan modüller |
 | `oneri.py`, `muzikyardim.py` | Korkut'un yardımcıları: şablonlar, desenlerden düzen kurma, geçmişteki adımların adı; notlar, geçmiş, kısayol ve ses ayarı pencereleri |
+| `sahne.py`, `muziksahne.py` | Sahne: canlı başlatılan kutular ve çalınanı düzene yazma; Sahne sekmesi. Çalması `motor.py` içindeki `_sahnede` |
+| `yapaymuzik.py` | Yapay zekânın açık müziği okuyup değiştirmesi; alan tanımları `yapay.py`, bağlantı `canli.py` |
 | `muzikefekt.py` | Mikserin efekt yanı: sürüklenen eğriler, efekt zincirleri |
 | `kayitli.py`, `muzikkit.py` | Çok kayıtlı çalgılar (perde ve güç bölgeleri, SF2 ve SFZ okuma); ped ekranı, seslerde arama, saklanan sesler |
 | `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |

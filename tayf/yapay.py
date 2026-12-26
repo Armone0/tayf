@@ -48,6 +48,7 @@ ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme, katman, çizim ve sa
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
 pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
 Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan. Ekranda tek bölüm durur: öbürlerinde açık işe bakabilirsin ama yalnız ekrandakini değiştirebilirsin; kullanıcı bölümü ana menüden (Ctrl+Home) seçer.
+Korkut müzik stüdyosudur; onun için pencere_muzik_bak ve pencere_muzik_degistir kullanılır, geri alma pencere_geri_al bolum=muzik iledir.
 Her bölümün çalışma rehberi o bölüme ilk baktığında yanıta eklenir; işi ona göre yap. Rehber artık önünde değilse rehber aracıyla yeniden oku.
 Fotoğraf düzenlemeden önce rehber aracının konu alanıyla o tür fotoğrafın bilgisini de oku (portre, manzara, yemek, eski_foto gibi).
 Orijinal dosyalar değişmez; ad doluysa sonuç "ad (1)" olarak kaydedilir, gerçek yol yanıtta yazar."""
@@ -925,6 +926,39 @@ ISLEM_LISTESI = {"type": "array", "minItems": 1, "maxItems": 100, "items": {"typ
 SURUM = metin("Son yanıttaki surum. Fotoğrafta başka fotoğrafa geçilince ya da kırpma değişince, öteki bölümlerde öğe listesi değişince yenilenir")
 BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa"])
 
+# Korkut'un işlemleri; yapanlar yapaymuzik.py'de
+NO = metin("Adı ya da numarası", maxLength=80)
+DUZEY, PAN, M_IZ = sayi(0, 125, "Düzey; 80 olağan"), sayi(-100, 100, "-100 sol, 100 sağ"), sayi(0, 199, "Mikser izi; 0 ana çıkış", "integer")
+OLCU_NO, D_IZ, KUTU_NO = sayi(1, 5000, "Kaçıncı ölçüde; ilk ölçü 1"), sayi(1, 500, "Düzen izi; ilki 1", "integer"), sayi(1, 8, tur="integer")
+KANAL = dict(ad=metin(maxLength=60), duzey=DUZEY, pan=PAN, sessiz=dogru("Sustur"), iz=M_IZ)
+E_AYAR = {"type": "object", "description": "Efektin ayarları, {ad: değer}; adlar liste=efektler ile gelir"}
+MUZIK = {
+    "proje": nesne(tempo=sayi(20, 400), salinim=sayi(0, 100), gam=metin("Gamın adı: Majör, Minör, Hicaz, Dor... ya da Yok", maxLength=40), kok=sayi(0, 11, "0 Do, 2 Re, 9 La", "integer"), notlar=metin("Proje notları", maxLength=20000)),
+    "kanal_ekle": nesne(("ses",), ses=metin("Hazır sesin adı (liste=sesler)", maxLength=80), **KANAL),
+    "kanal": nesne(("kanal",), kanal=NO, ses=metin("Başka hazır ses", maxLength=80), **KANAL),
+    "kanal_sil": nesne(("kanal",), kanal=NO),
+    "desen_ekle": nesne(("ad",), ad=metin(maxLength=60), olcu=sayi(0.25, 64, "Uzunluğu, ölçü"), kopya=NO),
+    "desen": nesne(("desen",), desen=NO, ad=metin(maxLength=60), olcu=sayi(0.25, 64, "Uzunluğu, ölçü")),
+    "desen_sil": nesne(("desen",), desen=NO),
+    "notalar": nesne(("desen", "kanal", "notalar"), desen=NO, kanal=NO, ekle=dogru("Kanaldaki notalar kalsın; verilmezse yenileri yerlerine geçer"),
+                     notalar={"type": "array", "maxItems": 2000, "description": "[başlangıç, uzunluk, perde, güç]: ilk ikisi dörtlük vuruş (0.25 on altılık), perde MIDI (60 orta Do), güç 1-127",
+                              "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 4}}),
+    "adimlar": nesne(("desen", "kanal", "adimlar"), desen=NO, kanal=NO, adimlar=metin("On altılık adımlar: x güçlü, o hafif, . boş; desen boyunca yinelenir. Vurmalılar için", maxLength=1024), perde=sayi(0, 127, "Boşsa 60", "integer")),
+    "ritim": nesne(("desen", "grup", "ad"), desen=NO, grup=metin(maxLength=40), ad=metin("Hazır ritim (liste=ritimler); eksik davul kanallarını ekler", maxLength=80)),
+    "parca": nesne(("desen", "iz", "bas"), desen=NO, iz=D_IZ, bas=OLCU_NO, olcu=sayi(0.25, 5000, "Uzunluğu; desenden uzunsa desen yinelenir. Boşsa desen kadar")),
+    "parcalari_sil": nesne(iz={**D_IZ, "description": "Düzendeki bu izi boşaltır; boşsa bütün düzeni"}),
+    "bolum_adi": nesne(("bas", "ad"), bas=OLCU_NO, ad=metin("Giriş, Nakarat gibi; boş yazı siler", maxLength=40)),
+    "duzen_oner": nesne(("bicim",), bicim=metin("Desenleri yeni bir düzene dizer, eskisi durur", enum=["Şarkı", "Türkü", "Dans", "Kat kat", "Kısa tanıtım"])),
+    "iz": nesne(("iz",), iz=M_IZ, duzey=DUZEY, pan=PAN, sessiz=dogru("Sustur")),
+    "efekt_ekle": nesne(("iz", "tur"), iz=M_IZ, tur=metin("Efektin kısa adı (liste=efektler)", maxLength=20), ayar=E_AYAR),
+    "efekt": nesne(("iz", "sira"), iz=M_IZ, sira=sayi(1, 25, "İzdeki sırası", "integer"), ayar=E_AYAR, acik=dogru("Açık mı")),
+    "efekt_sil": nesne(("iz", "sira"), iz=M_IZ, sira=sayi(1, 25, "İzdeki sırası", "integer")),
+    "sahne_kutu": nesne(("satir", "sutun"), satir=KUTU_NO, sutun=KUTU_NO, desen={**NO, "description": "Canlı çalma kutusuna konacak desen; boşsa kutu boşalır"}),
+}
+for ad, s in MUZIK.items():
+    s["properties"] = {"is": {"type": "string", "const": ad}, **s["properties"]}
+    s["required"] = ["is", *s["required"]]
+
 # ad: (işlev, yalnız okur mu, açıklama, girdi)
 ARACLAR = {
     "rehber": (rehber_oku, True, "Bölümün çalışma rehberi: hangi sırayla bakılır, iyi başlangıç değerleri, bitirmeden önce neler denetlenir. Bölüme ilk bakışta kendiliğinden gelir; yalnız artık önünde değilse çağır. "
@@ -978,7 +1012,13 @@ ARACLAR = {
                          "Ülgen'de, Tulpar'da ya da Ulukayın'da açık tuvalin öğelerini (katmanlarını) ekler, değiştirir, siler. Hangi bölüm olduğu surum'dan anlaşılır. Biri hatalıysa hiçbiri uygulanmaz. "
                          "Ülgen ve Tulpar'da yazı eklenirken en'e göre satırlara bölünür, satırlar ortalanır; sonra değiştirdiğin metni kendin böl. Kaydetmek kullanıcıya kalır.",
                          nesne(("surum", "islemler"), surum=SURUM, islemler=ISLEM_LISTESI)),
-    "pencere_geri_al": (pencereye("pencere_geri_al"), False, "Açık pencerede son adım senin değişikliğinse geri alır.", nesne(("bolum",), bolum=BOLUM)),
+    "pencere_geri_al": (pencereye("pencere_geri_al"), False, "Açık pencerede son adım senin değişikliğinse geri alır.", nesne(("bolum",), bolum=metin(enum=[*BOLUM["enum"], "muzik"]))),
+    "pencere_muzik_bak": (pencereye("pencere_muzik_bak"), True, "Kullanıcının Korkut'ta (müzik stüdyosu) açık projesini yazıyla anlatır: kanallar, desenler, düzen, mikser. desen verilirse notalarını da; liste verilirse seçilebilecek adları yazar.",
+                          nesne(desen=NO, liste=metin("Proje yerine adları göster", enum=["sesler", "efektler", "ritimler"]))),
+    "pencere_muzik_degistir": (pencereye("pencere_muzik_degistir"), False,
+                               "Korkut'ta açık müziğe kanal, desen, nota, ritim, düzen parçası, efekt ekler ya da değiştirir. İşlemler sırayla uygulanır, sonraki işlem yeni eklenene adıyla başvurabilir; biri hatalıysa hiçbiri uygulanmaz. "
+                               "Sesi duyamazsın: düzeyleri 60-90 arasında, basları 28-50, ezgiyi 60-84 perdelerinde tut, kullanıcıya nasıl duyulduğunu sor. Kullanıcı Ctrl+Z ile geri alabilir; kaydetmek ona kalır.",
+                               nesne(("surum", "islemler"), surum=metin("Son yanıttaki surum"), islemler={"type": "array", "minItems": 1, "maxItems": 200, "items": {"type": "object", "anyOf": list(MUZIK.values())}})),
 }
 
 TURLER = {"string": str, "boolean": bool, "integer": int, "number": (int, float), "array": list, "object": dict}
@@ -989,7 +1029,7 @@ def denetle(v, s, yer="girdi"):
     if "anyOf" in s:
         sec = [a for a in s["anyOf"] if isinstance(v, dict) and a["properties"]["is"]["const"] == v.get("is")]
         if not sec:
-            raise Hata(f"{yer}: is şunlardan biri olmalı: {', '.join(ISLEMLER)}")
+            raise Hata(f"{yer}: is şunlardan biri olmalı: {', '.join(a['properties']['is']['const'] for a in s['anyOf'])}")
         s = sec[0]
     if not isinstance(v, TURLER[s["type"]]) or isinstance(v, bool) and s["type"] != "boolean":
         raise Hata(f"{yer}: {s['type']} olmalı.")

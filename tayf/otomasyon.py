@@ -180,9 +180,11 @@ def dalga(a, vurus, no):
 class Harita:
     """Projedeki eğrilerin ve bağların çalmaya hazır hâli."""
 
-    def __init__(self, v, sarki, desen):
+    def __init__(self, v, sarki, desen, parcalar=None):
         self.egriler, desenler = {}, {d["id"]: d for d in v["desenler"]}
-        if sarki:
+        if parcalar is not None:
+            pass  # sahnede çalan kutular
+        elif sarki:
             solo = [i for i, z in enumerate(v["izler"]) if z.get("solo")]
             parcalar = sorted((p for p in v["parcalar"] if p.get("desen") in desenler and not p.get("sessiz") and not v["izler"][p["iz"]]["sessiz"] and (not solo or p["iz"] in solo)),
                               key=lambda p: p["bas"])

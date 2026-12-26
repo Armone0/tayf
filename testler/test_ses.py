@@ -1222,9 +1222,112 @@ def yardimcilar():
     assert oneri.adimlar(g, sakla) == a and len(sakla) == 4
 
 
+def sahneler():
+    """Sahne: kutu düzendekiyle aynı sesi verir, sırasını bekler, bitince ne yapacağını bilir; çalınan düzene yazılır."""
+    import sahne
+    v = beste.ornek()
+    assert sahne.duzenden(v) == 7
+    beste.denetle(json.loads(json.dumps(v)))
+    d, e = v["desenler"][:2]
+
+    def cal(v, sesler=None):
+        m = motor.Motor()
+        m.yukle(v, False, "sahne", sesler or {})
+        m.cal(0.0)
+        return m
+
+    def ilerle(m, tik):
+        c = []
+        while m.tik < tik:
+            c.append(m.uret())
+        return np.concatenate(c, 1)
+    v["sahne"] = {"hucre": [], "bekle": 2, "adlar": {}}
+    sahne.koy(v, 0, 0, {"desen": d["id"]})
+    m = cal(v)
+    m.hucre(0, 0, OLCU)
+    a = ilerle(m, 3 * d["uzun"])
+    w = json.loads(json.dumps(v))
+    w.update(dongu=None, parcalar=[{"id": beste.yeni_no(w), "iz": 0, "bas": 0, "uzun": 4 * d["uzun"], "ofset": 0, "desen": d["id"]}])
+    m = motor.Motor()
+    m.yukle(w, True, d["id"], {})
+    m.cal(0.0)
+    assert np.array_equal(a, ilerle(m, 3 * d["uzun"]))
+    # ikinci kutu ölçü başını bekler, aynı satırdakini susturur; olmayan kutu satırı susturur
+    sahne.koy(v, 0, 1, {"desen": e["id"]})
+    sahne.koy(v, 1, 1, {"desen": d["id"]})
+    m = cal(v)
+    m.hucre(0, 0, OLCU)
+    ilerle(m, 100)
+    m.hucre(0, 1, OLCU)
+    m.hucre(1, 1, OLCU)
+    m.uret()
+    assert m.sahne == {0: (0, 0.0)} and m.siradaki == {0: (1, OLCU), 1: (1, OLCU)}
+    ilerle(m, OLCU + 10)
+    assert m.sahne == {0: (1, OLCU), 1: (1, OLCU)}
+    m.hucre(0, None, 0)
+    m.uret()
+    assert list(m.sahne) == [1] and all(s.sus is not None for s in m.sesler if s.satir == 0)
+    # proje değişince çalan sürer, silinen kutu susar
+    m.yukle(v, False, "sahne", {})
+    m.uret()
+    assert list(m.sahne) == [1]
+    sahne.sil(v, 1, 1)
+    m.yukle(v, False, "sahne", {})
+    m.uret()
+    assert not m.sahne
+    olay = [x[:3] for x in m.sahne_olay]
+    m.dur()
+    # bitince: sıradaki, sonra dur
+    sahne.bul(v, 0, 0)["bitince"], sahne.bul(v, 0, 1)["bitince"] = 2, 1
+    m = cal(v)
+    m.hucre(0, 0, OLCU)
+    ilerle(m, d["uzun"] + e["uzun"] + 200)
+    assert [x[:3] for x in m.sahne_olay] == [(0.0, 0, 0), (d["uzun"], 0, 1), (d["uzun"] + e["uzun"], 0, None)] and not m.sahne
+    # taşıma, kopya, silinen desen
+    sahne.tasi(v, (0, 0), (3, 3))
+    sahne.tasi(v, (3, 3), (4, 4), True)
+    assert not sahne.bul(v, 0, 0) and sahne.bul(v, 3, 3)["desen"] == sahne.bul(v, 4, 4)["desen"] == d["id"]
+    beste.desen_sil(v, d["id"])
+    assert [h["yer"] for h in v["sahne"]["hucre"]] == [[0, 1]]
+    # ses klibi yinelenir, dosyayla saklanır, düzene yazılınca tekrar başına bir parça olur
+    x = np.zeros((2, HIZ * 3), np.float32)
+    x[:, :2000] = 0.5
+    k = {"klip": klip.yeni("vurus"), "uzun": OLCU}
+    v = beste.bos()
+    sahne.koy(v, 0, 0, k)
+    with tempfile.TemporaryDirectory() as t:
+        beste.kaydet(v, {"vurus": x}, Path(t) / "a.tmz")
+        v2, sesler = beste.ac(Path(t) / "a.tmz")
+        assert "vurus" in sesler and v2["sahne"] == v["sahne"]
+    m = cal(v, {"vurus": x})
+    m.hucre(0, 0, OLCU)
+    a = np.abs(ilerle(m, 2 * OLCU + 90)).max(0)
+    b = OLCU / PPQ * 60 / v["tempo"] * HIZ
+    assert all(a[int(i * b) + 400:int(i * b) + 1500].max() > 0.05 for i in range(3)) and a[int(b * 0.8):int(b * 0.95)].max() < 0.01
+    m = sahne.duzene(v, [(0.0, 0, 0)], 2 * OLCU + 90)
+    assert m == 3 and [p["bas"] for p in v["parcalar"]] == [0, OLCU, 2 * OLCU] and v["parcalar"][2]["uzun"] == 90
+    v = beste.ornek()
+    sahne.duzenden(v)
+    n = sahne.duzene(v, [(OLCU, 0, 0), (OLCU, 1, 0), (3 * OLCU, 0, None)], 5 * OLCU)
+    beste.denetle(json.loads(json.dumps(v)))
+    assert n == 2 and [(p["iz"], p["bas"], p["uzun"]) for p in v["parcalar"]] == [(0, 0, 2 * OLCU), (1, 0, 4 * OLCU)] and v["duzenler"][-1]["ad"] == "Canlı çalış"
+    assert olay[0] == (0.0, 0, 0)
+    # desendeki otomasyon sahnede de işler
+    v = beste.ornek()
+    v["desenler"][0]["oto"] = [{"hedef": ["iz", 1, "duzey"], "nokta": [[0, 0, 0], [v["desenler"][0]["uzun"], 1, 0]]}]
+    sahne.koy(v, 0, 0, {"desen": v["desenler"][0]["id"]})
+    m = cal(v)
+    m.uret()
+    assert not m.oto
+    m.hucre(0, 0, 0)
+    m.uret()
+    m.uret()
+    assert ("iz", 1, "duzey") in m.oto
+
+
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, moduller, yardimcilar, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, moduller, yardimcilar, sahneler, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

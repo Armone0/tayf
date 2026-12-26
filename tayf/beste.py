@@ -203,6 +203,8 @@ def desen_sil(v, no):
         v["desenler"] = [d for d in v["desenler"] if d["id"] != no]
         for x in (v, *v.get("duzenler", ())):
             x["parcalar"] = [p for p in x.get("parcalar", ()) if p.get("desen") != no]
+        if v.get("sahne"):
+            v["sahne"]["hucre"] = [h for h in v["sahne"]["hucre"] if h.get("desen") != no]
 
 
 def parca_bol(p, t, v=None):
@@ -433,7 +435,7 @@ def kaydet(v, ornekler, yol):
     """Proje ve kullandığı ses dosyaları tek dosyada durur; taşınınca bozulmaz."""
     b = io.BytesIO()
     kullanilan = {s for k in v["kanallar"] for s in calgi.sesleri(k["tur"], k["ayar"])} | {s for m in v["mikser"] for s in efekt_sesleri(m["efekt"])}
-    klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p}
+    klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p} | {h["klip"]["ses"] for h in (v.get("sahne") or {}).get("hucre", ()) if "klip" in h}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
         surum = 8 if any(e["tur"] == "modul" for _, e in sesefekt.efektler(v)) else 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
@@ -551,6 +553,9 @@ def denetle(v):
     if "makamlar" in v:
         v["makamlar"] = [makam.denetle(m) for m in v["makamlar"]][:100]
     otomasyon.denetle(v)
+    if v.get("sahne"):
+        import sahne
+        sahne.denetle(v)
     if "not" in v:
         v["not"] = str(v["not"])[:20000]
     _duzen_denetle(v)

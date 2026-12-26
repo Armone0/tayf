@@ -20,6 +20,7 @@ import besteci
 import calgi
 import dosya
 import motor
+import sahne
 import otomasyon
 import ses
 import sesefekt
@@ -37,6 +38,7 @@ from muzikeklenti import EklentiPaneli, Eklentili
 from muzikkit import COK_KAYITLI, Kitli, PedPaneli
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
 from muzikses import Klipli
+from muziksahne import Sahneli
 from muzikyardim import Yardimcili
 from parcalar import AnaPencere, Isci, Kaydirici
 
@@ -328,7 +330,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, Yardimcili, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, Yardimcili, Sahneli, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -535,7 +537,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.sekme.addTab(w, ad)
         self.sekme.addTab(self._sesler_kur(Olcer), "Sesler")
         self.sekme.addTab(self._olcum_kur(serit, dilimler, alan), "Ölçerler")
-        for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz", "dalga", "olcer")):
+        self.sekme.addTab(self._sahne_kur(serit, alan), "Sahne")
+        for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz", "dalga", "olcer", "kareler")):
             self.sekme.setTabIcon(i, tema.simge(r, tema.YAZI2))
         self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
         self.duzen_d = MenuDugmesi("Düzen 1")
@@ -889,7 +892,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         E(m, "Ses ayarları...", self.ses_ayarlari_ac)
 
         m = cubuk.addMenu("&Görünüm")
-        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"), ("Ölçerler", "Shift+F12"))):
+        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"), ("Ölçerler", "Shift+F12"), ("Sahne", "Shift+F11"))):
             E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus).setIcon(self.sekme.tabIcon(i))
         m.addSeparator()
         self.e_ters = E(m, "Düzen altta", lambda _: self._yerlesim_degisti(), secmeli=True)
@@ -1086,6 +1089,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
     def calan_tik(self, sarki):
         """Çizgi nerede: şarkıda ya da açık desende. Görünmeyecekse None."""
+        if self.sahnede:
+            x = next((y for y in self.motor.sahne.items() if (sahne.bul(self.v, y[0], y[1][0]) or {}).get("desen") == self.desen_no), None) if self.caliyor and not sarki else None
+            return x and max(self.tik - x[1][1], 0) % self.desen()["uzun"]
         if self.sarki == sarki:
             return self.tik
         if self.sarki and self.caliyor:  # şarkı çalarken açık desenin neresindeyiz
@@ -1112,11 +1118,11 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.adim()
 
     def _ciz(self):
-        for o in (self.raf, self.piyano, self.duzen, self.mini, self.mikser, self.kutular, self.egriler):
+        for o in (self.raf, self.piyano, self.duzen, self.mini, self.mikser, self.kutular, self.egriler, self.sahneler):
             o.update()
 
     def _motora_ver(self):
-        self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler, self.yeni_nota)
+        self.motor.yukle(self.v, self.sarki, "sahne" if self.sahnede else self.desen_no, self.ornekler, self.yeni_nota)
         self.yeni_nota = False
 
     def adim(self):
@@ -1169,6 +1175,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self._desenleri_goster()
         self._gruplari_goster()
         self._duzen_goster()
+        self._sahne_goster()
         self._yardimcilari_goster()
         self.kanal_goster(True)
         self._iz_goster()
@@ -1187,6 +1194,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
     # ================= çalma =================
 
     def cal(self, bos_da=False):
+        if self.sahnede and self.caliyor:
+            self.dur()
+            return
         if self.caliyor:
             self.caliyor = False
             self.motor.dur()
@@ -1213,10 +1223,14 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.tik = float(d[0]) if d and self.tik > d[0] else 0.0
         self.motor.git(self.tik)
         self._birak_hepsi()
+        if self.sahnede:
+            self._sahneden_cik()
         self._kip_goster()
         self._ciz()
 
     def git(self, tik, sarki):
+        if self.sahnede:
+            self.dur()
         if sarki != self.sarki:
             self.kip(sarki)
         self.tik = tik if sarki else min(tik, self.desen()["uzun"] - 1)
@@ -1226,6 +1240,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
     def kip(self, sarki):
         """Yalnız açık desen mi, bütün şarkı mı çalınsın."""
+        if self.sahnede:
+            self.dur()
         if sarki != self.sarki:
             self.konumlar[self.sarki] = self.tik
             self.sarki = sarki
@@ -1240,14 +1256,14 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self._ciz()
 
     def _kip_goster(self):
-        self.kip_d.setText("Şarkı" if self.sarki else "Desen")
-        self.kip_d.setIcon(tema.simge("zaman" if self.sarki else "dongu"))
+        self.kip_d.setText("Sahne" if self.sahnede else "Şarkı" if self.sarki else "Desen")
+        self.kip_d.setIcon(tema.simge("kareler" if self.sahnede else "zaman" if self.sarki else "dongu"))
         self.e_kip[self.sarki].setChecked(True)
         self.e_cal.setIcon(tema.simge("duraklat" if self.caliyor else "cal", tema.VURGU if self.caliyor else tema.YAZI))
         self._konum_goster()
 
     def _konum_goster(self):
-        t, (vurus, olcu) = int(self.tik), self.olcu(self.sarki)
+        t, (vurus, olcu) = int(self.tik), self.olcu(self.sarki or self.sahnede)
         self.konum_yazi.setText(f"{t // olcu + 1}:{t % olcu // vurus + 1}:{t % olcu % vurus // ADIM + 1}")
 
     def _metronom_ac(self, v):
@@ -1277,6 +1293,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self._oto_yurut()
         self._olcum_yurut()
         self._eklentileri_yurut()
+        self._sahne_yurut()
         for o in (self.duzen, self.piyano, self.egriler):
             if o.isVisible():
                 o.yurut()
@@ -1304,7 +1321,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.motor.ses_ayari(self.ses_ayari())
             self.motor.metronom(self.e_metronom.isChecked())
             self.motor.kanal(self.kanal_no)
-            self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler)
+            self.motor.yukle(self.v, self.sarki, "sahne" if self.sahnede else self.desen_no, self.ornekler)
             self.motor.git(self.tik)
             self.ekran_t.start()
             self.midi_ac()
@@ -1348,7 +1365,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         p = self._tus_perdesi(e) if self.e_klavye.isChecked() and not e.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier) else None
         if p is None or not 0 <= p <= 127 or not self.kanal_no:
             super().keyPressEvent(e)
-        elif not e.isAutoRepeat() and p not in self.basili:
+        elif not e.isAutoRepeat() and p not in self.basili and not self._sahne_notasi(p):
             self.nota_bas(p)
 
     def keyReleaseEvent(self, e):
@@ -1759,7 +1776,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self._gruplari_goster()
         self.kanal_sec(k["id"])
         QTimer.singleShot(0, lambda: self.raf_kay.verticalScrollBar().setValue(9999))
-        self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler)
+        self.motor.yukle(self.v, self.sarki, "sahne" if self.sahnede else self.desen_no, self.ornekler)
         self.motor.bas(k["id"], 60, 100, ses.HIZ // 2)
 
     def calgi_degistir(self, ad):
@@ -2197,7 +2214,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.kayitli = self.gecmis[0]
         self.motor.sifirla()
         self.tik, self.konumlar = 0.0, {False: 0.0, True: 0.0}
-        self.iz_no = 0
+        self.iz_no, self.son_calis = 0, None
         self.sarki = bool(v["parcalar"])
         self.desen_no, self.kanal_no = v["desenler"][0]["id"], v["kanallar"][0]["id"] if v["kanallar"] else 0
         self._yer_bul()

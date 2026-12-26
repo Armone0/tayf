@@ -21,6 +21,7 @@ import vst
 import klip
 import modul
 import otomasyon
+import sahne
 import ses
 import sesefekt
 from beste import PPQ
@@ -95,19 +96,32 @@ class Plan:
             self.kanal[k["id"]] = (k["tur"], a, calgi.anahtar(k["tur"], a, ornekler), g * ses.yay(1, k["pan"] / 100), k["iz"], k["perde"],
                                    frozenset(x["id"] for x in v["kanallar"] if (k["kes"] if x is k else k.get("kesgrup") and k["kesgrup"] == x.get("kesgrup"))))
         self.katman = {k["id"]: k["katman"] for k in v["kanallar"] if k.get("katman")}
+        self.sahne = eski.sahne if eski else {} if desen == "sahne" else None
         if eski:
             self.olay, self.yer, self.son = eski.olay, eski.yer, eski.son
+        elif self.sahne is not None:
+            hazir = {}
+            for h in sahne.al(v)["hucre"]:
+                if "desen" in h and h["desen"] not in hazir:
+                    d = beste.bul(v["desenler"], h["desen"])
+                    l = sorted(beste.desen_olaylari(v, d))
+                    hazir[h["desen"]] = d["uzun"], l, [o[0] for o in l]
+                self.sahne[tuple(h["yer"])] = (*(hazir[h["desen"]] if "desen" in h else (h["uzun"], (), ())), h["bitince"], h.get("desen"))
+            self.olay = sorted(o for _, l, _ in hazir.values() for o in l)  # yalnız önceden hazırlamak için
+            self.yer, self.son = [o[0] for o in self.olay], 1e18
         else:
             d = beste.bul(v["desenler"], desen)
             self.olay = sorted(beste.sarki_olaylari(v) if sarki else beste.desen_olaylari(v, d))
             self.yer = [o[0] for o in self.olay]
             self.son = beste.sarki_sonu(v) if sarki else d["uzun"]
-        self.olcu = beste.olcu(v, None if sarki else beste.bul(v["desenler"], desen))
-        self.dongu = v["dongu"] if sarki else [0, self.son]
+        self.olcu = beste.olcu(v, None if sarki or self.sahne is not None else beste.bul(v["desenler"], desen))
+        self.dongu = v["dongu"] if sarki else None if self.sahne is not None else [0, self.son]
         self.sira = beste.sira(v)
         self.duyulan = self._duyulan(v)
-        self.oto = otomasyon.Harita(v, sarki, desen)
+        self.oto = otomasyon.Harita(v, sarki, desen, None if self.sahne is None else [{"desen": d["id"], "bas": 0, "uzun": 1e12, "ofset": 0} for d in v["desenler"]])
         self.klip = {p["id"]: self._klip(p) for p in beste.calinanlar(v) if "klip" in p and p["klip"]["ses"] in ornekler} if sarki else {}
+        if self.sahne:
+            self.klip = {("sahne", *h["yer"]): self._klip({"bas": 0, "uzun": h["uzun"], "klip": h["klip"]}) for h in sahne.al(v)["hucre"] if "klip" in h and h["klip"]["ses"] in ornekler}
         self.kutu = {}  # {kanal: (iz, modül)}: sesi izin girişine değil modülün kutusuna giden kanallar
         for i, m in enumerate(v["mikser"]):
             for e in m["efekt"]:
@@ -184,11 +198,12 @@ class Plan:
 
 class Ses:
     """Çalan bir nota. i: sıradaki örnek; eksiyse o kadar örnek sonra başlar."""
-    __slots__ = ("x", "i", "kanal", "perde", "g", "sus", "sus_n", "canli", "iz", "giris", "guc")
+    __slots__ = ("x", "i", "kanal", "perde", "g", "sus", "sus_n", "canli", "iz", "giris", "guc", "satir")
 
     def __init__(self, x, i, kanal, perde, g, canli=False):
         self.x, self.i, self.kanal, self.perde, self.g, self.canli = x, i, kanal, perde, g, canli
         self.sus, self.sus_n = None, 0  # susmaya başlayacağı yer, sönme süresi
+        self.satir = None  # sahnenin hangi satırı çaldı
         self.guc = None  # VST3 çalgısında notanın gücü; çalmaya başlayınca eksiye döner
         self.iz, self.giris = None, None  # ses klibiyse mikser izi; (şimdiye dek geçen, giriş süresi)
 
@@ -213,6 +228,7 @@ class Motor:
         self.acik, self.klip_iste = {}, None  # çalan klipler {parça: (Ses, tanımı)}; hazır değilse çağrılır, yoksa o an hesaplanır
         self.tiklar, self.zar = [], random.Random()
         self.once = {}  # {efekt: girişine gelen sesin gecikmesi}
+        self.sahne, self.siradaki, self.sahne_olay, self.sahne_oto = {}, {}, deque(maxlen=20000), None  # {satır: (sütun, başladığı tik)}, {satır: (sütun ya da None, tik)}, olanlar, (plan, çalanlar, otomasyon haritası)
         self.calgilar, self.bek, self.gecikme, self.sure, self.hepsini_sus = {}, {}, 0, 0.5, False  # {kanal: VST3 çalgısı}, gecikmesi az olan yolların bekleyen sesi, ana çıkışın gecikmesi
 
     # --- arayüzden çağrılır ---
@@ -283,6 +299,10 @@ class Motor:
     def git(self, tik):
         self.istek.append(("git", tik))
 
+    def hucre(self, satir, sutun, bekle=0):
+        """Sahnede kutu başlatır; sutun None ise satır susar. bekle: bu kadar tik'in katında."""
+        self.istek.append(("hucre", satir, sutun, bekle))
+
     def bas(self, kanal, perde, guc=100, tut=CANLI_TUT):
         p = self.plan
         for k in (kanal, *p.katman.get(kanal, ())) if p else ():
@@ -309,6 +329,7 @@ class Motor:
                     self.tik = a[0]
             elif ad == "dur":
                 self.caliyor = False
+                self.sahne, self.siradaki = {}, {}
                 self.acik.clear()
                 for s in self.sesler:
                     self._sustur(s, 0, 2000)
@@ -318,6 +339,9 @@ class Motor:
                 for s in self.sesler:
                     if not s.canli:
                         self._sustur(s, 0, 600)
+            elif ad == "hucre":
+                satir, sutun, bekle = a
+                self.siradaki[satir] = sutun, float(np.ceil(self.tik / bekle - 1e-9) * bekle) if bekle and self.sahne else self.tik
             elif ad == "no":
                 self.no = a[0]
             elif ad == "sustur":
@@ -393,8 +417,91 @@ class Motor:
             self.acik[no] = s, t
             self.sesler.append(s)
 
+    def _sahnede(self, p):
+        """Sahnede çalarken: sırası gelen kutuları başlatır, çalanların notalarını yinelenerek dizer."""
+        hiz = p.hiz(self.tik)
+        bit, n0 = self.tik + BLOK * hiz, 0.0
+        for _ in range(64):
+            for i, (j, bas) in list(self.sahne.items()):
+                h = p.sahne.get((i, j))
+                if not h:  # kutu silindi
+                    self.siradaki.setdefault(i, (None, self.tik))
+                elif h[3] and i not in self.siradaki:
+                    k = max(int(np.ceil((self.tik - bas) / h[0] - 1e-9)), 1)  # yinelemenin sonu
+                    self.siradaki[i] = (next((y for y in (*range(j + 1, sahne.SUTUN), *range(j + 1)) if (i, y) in p.sahne), None) if h[3] == 2 else None), bas + k * h[0]
+            for i, (j, t) in list(self.siradaki.items()):
+                if t <= self.tik + 1e-6:
+                    del self.siradaki[i]
+                    n = min(int(n0), BLOK - 1)
+                    for s in self.sesler:
+                        if s.satir == i:
+                            self._sustur(s, n, 600)
+                    if j is not None and (i, j) in p.sahne:
+                        self.sahne[i] = j, self.tik
+                    elif i in self.sahne:
+                        del self.sahne[i]
+                    else:
+                        continue
+                    self.sahne_olay.append((self.tik, i, self.sahne[i][0] if i in self.sahne else None, self.no))
+            son = min([bit, *(t for _, t in self.siradaki.values() if t > self.tik + 1e-6)])
+            for i, (j, bas) in self.sahne.items():
+                if (i, j) not in p.sahne:
+                    continue
+                uzun, olay, yer, *_ = p.sahne[i, j]
+                b0 = bas + int((self.tik - bas) // uzun) * uzun
+                while b0 < son:
+                    if not olay:
+                        if b0 >= self.tik:
+                            self._sahne_klibi(p, i, j, min(int(n0 + (b0 - self.tik) / hiz), BLOK - 1), hiz)
+                    for x in range(bisect_left(yer, self.tik - b0), len(yer)):
+                        b, u, kanal, perde, guc, pan, atla, bicem = olay[x]
+                        if b0 + b >= son or b >= uzun:
+                            break
+                        if kanal in p.kanal and (p.kanal[kanal][3].any() or kanal in p.kazanc) and not (atla and self.zar.random() * 100 < atla):
+                            n = min(int(n0 + (b0 + b - self.tik) / hiz), BLOK - 1)
+                            self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul, bicem, hiz, guc, cesit(b)))
+                            self.sesler[-1].satir = i
+                    b0 += uzun
+            if self.metronom:
+                vurus, olcu = p.olcu
+                for x in range(int(np.ceil(self.tik / vurus)), int(np.ceil(son / vurus))):
+                    self.tiklar.append([-min(int(n0 + (x * vurus - self.tik) / hiz), BLOK - 1) - self.gecikme, self.tik_sesi[x * vurus % olcu > 0]])
+            n0 += (son - self.tik) / hiz
+            self.tik = son
+            if son >= bit - 1e-9:
+                break
+
+    def _sahne_klibi(self, p, i, j, n, hiz):
+        """Kutudaki ses klibini baştan çalar."""
+        no = "sahne", i, j
+        if no not in p.klip:
+            return
+        (_, uzun, k, yer, r, giris, cikis), _, iz = p.klip[no]
+        x = p.klip_sesi(self.depo, k, self.klip_iste is None)
+        if x is None:
+            self.klip_iste()
+            return
+        a, boy = round(yer / r * HIZ), max(round(uzun / hiz), 1)
+        s = Ses(x[:, a:a + boy], -n, ("klip", no), None, np.ones(2, np.float32))
+        s.iz, s.giris, s.satir = iz, (0, int(giris * HIZ / 1000)), i
+        if cikis:
+            s.sus_n = max(1, min(int(cikis * HIZ / 1000), boy))
+            s.sus = boy - s.sus_n
+        self.sesler.append(s)
+
+    def _oto_haritasi(self, p):
+        """Çalan kutuların desenlerindeki otomasyon; yalnız çalanlar ya da proje değişince yeniden kurulur."""
+        k = tuple(sorted(self.sahne.items()))
+        if not self.sahne_oto or self.sahne_oto[0] is not p or self.sahne_oto[1] != k:
+            l = sorted(({"desen": p.sahne[i, j][4], "bas": bas, "uzun": 1e12, "ofset": 0} for i, (j, bas) in self.sahne.items() if p.sahne.get((i, j), (None,) * 5)[4]), key=lambda x: x["bas"])
+            self.sahne_oto = p, k, otomasyon.Harita(p.v, False, None, l)
+        return self.sahne_oto[2]
+
     def _notalar(self, p):
         """Bu parçada başlayan notaları başlatır, konumu ilerletir."""
+        if p.sahne is not None:
+            self._sahnede(p)
+            return
         hiz = p.hiz(self.tik)
         kalan, n0 = BLOK * hiz, 0.0
         d = p.dongu
@@ -508,8 +615,9 @@ class Motor:
         if self.caliyor:
             self._notalar(p)
         oto, ekler = {}, {}
-        if p.oto:
-            oto = self.denetim.isle(self, p.oto, basta if self.caliyor or self.bitti else None, p.hiz(basta))
+        harita = p.oto if p.sahne is None else self._oto_haritasi(p)
+        if harita:
+            oto = self.denetim.isle(self, harita, basta if self.caliyor or self.bitti else None, p.hiz(basta))
             for (tur, no, ad), x in oto.items():
                 ekler.setdefault((tur, no), {})[ad] = x
         self.oto = oto

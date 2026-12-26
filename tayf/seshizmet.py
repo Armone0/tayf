@@ -108,7 +108,10 @@ class Hizmet:
         ek = {k: h for k, b in m.bagli().items() if (h := b.haber()) and (h["durum"] or self.giden.get(k) != h)}
         self.giden.update({k: {**h, "durum": ""} for k, h in ek.items()})
         tik, no = self.c.duyulan() if self.c else (m.tik, m.no)
-        return {"no": no, "eklenti": ek, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "oto": m.oto, "aygit": self.c.aygit if self.c else "", "tayf": m.tayf(), "ham": np.concatenate(ham, 1) if ham else None, "tepe": tepe, "vuran": vuran, "uyari": u,
+        olay = []
+        while m.sahne_olay:
+            olay.append(m.sahne_olay.popleft())  # (tik, satır, sütun, hangi çalışta)
+        return {"no": no, "sahne": (m.no, dict(m.sahne), dict(m.siradaki), olay), "eklenti": ek, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "oto": m.oto, "aygit": self.c.aygit if self.c else "", "tayf": m.tayf(), "ham": np.concatenate(ham, 1) if ham else None, "tepe": tepe, "vuran": vuran, "uyari": u,
                 "kisma": {no: e.kisma for no, e in list(m.efekt.items()) if hasattr(e, "kisma")}}
 
     def kapat(self):
@@ -135,6 +138,7 @@ class SesMotoru(QObject):
         self.tayf, self._izlenen = None, None
         self.dinlenen, self._ham = None, []
         self.eklenti, self._yeni_ek = {}, {}  # {hedef: eklentinin bilgisi}, pencerenin daha almadıkları
+        self.sahne, self.siradaki, self.sahne_olay = {}, {}, []  # sahnede çalanlar, sırada bekleyenler, bu çalışta olanlar
         self.no, self._tepe, self._vuran, self._giden = 0, None, {}, {}
         self.kilit, self.sira, self.yerel, self.surec = threading.Lock(), queue.Queue(), None, None
         self.tur, self.bitis = object(), threading.Event()  # bu açılışın kimliği; yerelde çalışan bittiğinde
@@ -227,6 +231,10 @@ class SesMotoru(QObject):
         with self.kilit:
             if d["no"] == self.no:  # daha eskiyse son çal, dur ya da git emrinden öncesini anlatıyor
                 self.tik, self.bitti = d["tik"], d["bitti"]
+            no, calan, siradaki, olay = d["sahne"]
+            if no == self.no:  # motorun o anki hâli; hoparlöre varması beklenmez
+                self.sahne, self.siradaki = calan, siradaki
+            self.sahne_olay += [x[:3] for x in olay if x[3] == self.no]
             self.yuk, self.aygit, self.kisma, self.oto = d["yuk"], d["aygit"], d["kisma"], d["oto"]
             self.tayf = d["tayf"]
             for k, h in d["eklenti"].items():
@@ -266,6 +274,10 @@ class SesMotoru(QObject):
 
     def dur(self):
         self._konumlu("dur")
+
+    def hucre(self, satir, sutun, bekle=0):
+        """Sahnede kutu başlatır ya da (sutun None) satırı susturur."""
+        self._yolla("hucre", satir, sutun, bekle)
 
     def git(self, tik):
         self.tik = tik
