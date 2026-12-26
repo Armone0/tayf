@@ -276,6 +276,9 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [MediaPipe Selfie Multiclass](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (kişi bulma modeli, ONNX'e çevrildi) | [Apache-2.0](tayf/model/kisi-LISANS.txt) |
 | [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](tayf/yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](tayf/model/buyut-LISANS.txt) |
+| [VCSL](https://github.com/sgossner/VCSL) (piyano, arp, klavsen, davul, darbuka ve def kayıtları) | [CC0-1.0](tayf/kayitlar/LISANS.txt) |
+| [FreePats](https://freepats.zenvoid.org) naylon gitar ve bas kayıtları | [CC0-1.0](tayf/kayitlar/LISANS.txt) |
+| [FreePats](https://freepats.zenvoid.org/Guitar/steel-acoustic-guitar.html) çelik gitar kayıtları (FlameStudios) | [GPL-3.0 ve sonrası, besteler için özel istisna](tayf/kayitlar/LISANS.txt) |
 
 </details>
 
