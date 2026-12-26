@@ -80,6 +80,8 @@ def cal(x, bolgeler, secili, perde, tut, perde_ek=0.0, r_kat=1.0):
         t = np.arange(n) * oran
         if donen:
             t = np.where(t < b["ds"], t, b["db"] + (t - b["db"]) % (b["ds"] - b["db"]))
+        if kayit.dtype == np.int16:  # programla gelen kayıtlar bellekte 16 bit durur, yalnız çalan yeri çevrilir
+            kayit = kayit[:, :int(t[-1]) + 4] / np.float32(32768)
         y = ses.yerden(kayit, t)
         if b["kesim"]:
             y = ses.bantla(y, lambda f: ses.suzgec_yanit("Alçak geçiren", f, b["kesim"], 0, 1))
