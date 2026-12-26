@@ -7,6 +7,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
+- **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
 - **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.
 - **Ayzıt, HDR ve odak birleştirmede hareket izi:** çekimler arasında yürüyen insan, sallanan dal gibi şeyler artık yarı saydam iz bırakmaz, tek çekimden alınır.
 - **Ayzıt, mercek bulanıklığı ve minyatür (tilt-shift):** maskelerin "Daha fazla ayar" bölümünde Bulanıklık var; konuyu seçip maskeyi ters çevirince arka plan bulanıklaşır, ışıklar yuvarlak büyür. Araçlar > Yeni maske > Minyatür, sokağı ve manzarayı maket gibi gösterir.
