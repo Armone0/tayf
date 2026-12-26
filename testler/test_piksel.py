@@ -954,6 +954,13 @@ def test_uygulamada(d):
         p.gonder(hedef)
         assert getattr(w, ad).isVisible(), hedef
     assert len(w.studyo.s.katmanlar) == 2 and len(w.pdf.sayfalar) == 1
+    # öbür modülden gelen resmin kaç piksele ineceği sorulur; vazgeçince çizim aynı kalır
+    L, n = [], p.sira
+    eski, F.FotoPenceresi.exec_ = F.FotoPenceresi.exec_, lambda s: L.append((s.im.shape, s.nereye.count())) or 0
+    w.bolume_git(1)
+    w.studyo.e_gonderler["piksel"].trigger()
+    F.FotoPenceresi.exec_ = eski
+    assert L == [((64, 64, 4), 2)] and p.isVisible() and p.sira == n
     w.menu_goster()
     assert w.menu.kartlar[6].is_["durum"] == "Kaydedilmedi"
     p.klasor = str(d)
