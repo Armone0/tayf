@@ -32,6 +32,7 @@ import efekt
 import eklenti
 import islem
 import tema
+import yaziefekt
 import zeka
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, ayrac
@@ -356,7 +357,7 @@ class Katman:
         self._kucuk = {}
 
     def kopya(self):
-        k = type(self)(self.ad, self.x, self.y, QImage(self.im) if self.im else None, dict(self.yazi) if self.yazi else None,
+        k = type(self)(self.ad, self.x, self.y, QImage(self.im) if self.im else None, copy.deepcopy(self.yazi),
                    copy.deepcopy(self.vektor))
         k.gorunur, k.opaklik, k.karisim, k.olcek, k.aci = self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci
         k.maske = QImage(self.maske) if self.maske else None
@@ -411,9 +412,9 @@ class Katman:
             c.strokePath(yol, QPen(QColor(v["cizgi"]), v["kalinlik"], Qt.SolidLine, Qt.RoundCap, Qt.MiterJoin))
 
     def _pay(self):
-        """Yazının çevresinde kenar çizgisi ve gölge için bırakılan yer."""
+        """Yazının çevresinde kenar çizgisi, gölge ve hazır efekt için bırakılan yer."""
         y = self.yazi
-        return y.get("kenar", 0) + (y["boy"] * 0.2 if y.get("golge") else 0)
+        return y.get("kenar", 0) + max(y["boy"] * 0.2 if y.get("golge") else 0, yaziefekt.pay(y))
 
     def _kavisli(self):
         y = self.yazi
@@ -429,6 +430,14 @@ class Katman:
             yol.addText(self.boyut()[0] / 2 - olcu.horizontalAdvance(satir) / 2,
                         self._pay() + olcu.ascent() + i * olcu.lineSpacing(), f, satir)
         return yol
+
+    def _satir_kutulari(self):
+        """Satırların kapladığı dikdörtgenler, katmanın kendi koordinatında; kavislide None."""
+        if self.yazi.get("kavis"):
+            return None
+        olcu, orta = QFontMetricsF(self._font()), self.boyut()[0] / 2
+        return [QRectF(orta - en / 2, self._pay() + i * olcu.lineSpacing(), en, olcu.height())
+                for i, s in enumerate(self.yazi["metin"].split("\n")) if (en := olcu.horizontalAdvance(s))]
 
     def isabet(self, q, pay):
         """Tuval noktası q katmanın görünen yerinde mi? pay: ince çizgide tıklama payı (tuval pikseli)."""
@@ -453,6 +462,10 @@ class Katman:
             return eski
         yol = self._yazi_yolu()
         im = bos(math.ceil(w * s), math.ceil(h * s))
+        if y.get("efekt"):
+            yaziefekt.ciz(im, yol, y, s, self._satir_kutulari())
+            self._kucuk["yazi"] = s, im
+            return s, im
 
         def ciz(kenar, ic, kay=0.0):
             c = QPainter(im)
@@ -851,6 +864,8 @@ def proje_oku(yol, sinif=Katman):
                          "kenar_renk": str(b["yazi"].get("kenar_renk", "#000000")),
                          "harf": min(max(int(b["yazi"].get("harf", 0)), -20), 200)}
                     y.update(metin_kutusu(b["yazi"]))
+                    if e := yaziefekt.oku(b["yazi"].get("efekt")):
+                        y["efekt"] = e
                 else:
                     im = QImage.fromData(z.read(f"{i}.png")).convertToFormat(BICIM)
                     if im.isNull():

@@ -16,7 +16,9 @@ import egitim
 import tasarim as T
 import tasarimciz as Z
 import uygulama
-from sayfa import Metin, belge_oku
+import yaziefekt as Y
+from katman import birlestir, dizi
+from sayfa import Metin, belge_oku, belge_yaz
 from tasarimsablon import SABLONLAR
 from test_uygulama import bekle, suruk
 
@@ -156,6 +158,77 @@ def test_uzayan_yazi():
     assert {k.yazi["renk"] for k in (ust, alt)} == {"#123456"} and {round(k.yazi["boy"] * k.olcek) for k in (ust, alt)} == {80}
     assert all(b.isHidden() for b in p.islem_d), "tek şekil varken birleştirme düğmesi çıkmaz"
     p._bekleyeni_yaz()
+    kapat(p)
+
+
+def test_efekt(d):
+    """Her hazır efekt çizilir, yazı yerinden oynamaz, dosyaya yazılır, renk değiştirme kopyayı bozmaz; bozuk değer başlangıca döner."""
+    p = pencere()
+    p.zemin_koy("#ffffff")
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+
+    def resim():
+        return dizi(birlestir(p.s.katmanlar, p.s.w, p.s.h)).copy()
+    duz, yer = resim(), k.matris().map(QPointF(k._pay(), k._pay()))
+    gorulen = [duz]
+    for tur, (ad, _, alanlar) in Y.TURLER.items():
+        next(x for x in p.efekt_izgara.kutucuklar if x.tur == tur).click()
+        assert k.yazi["efekt"]["tur"] == tur and yakin(k.matris().map(QPointF(k._pay(), k._pay())), yer, 0.01), ad
+        r = resim()
+        assert all((r != x).any() for x in gorulen), f"{ad}: görünüşü öbürlerinden ayrı olmalı"
+        gorulen.append(r)
+        for a, _, az, cok, _ in alanlar:
+            p.efekt_kutu[a]._yeni(cok)
+            assert k.yazi["efekt"][a] == cok
+            p.efekt_kutu[a]._yeni(az)
+        im = k._yazi_resmi(1.0)[1]
+        assert all(im.pixelColor(x, y).alpha() < 40 for x in (0, im.width() - 1) for y in (0, im.height() - 1)), f"{ad}: kenarda kesilmemeli"
+    p.efekt_sec("cift")
+    p._bekleyeni_yaz()
+    belge_yaz(d / "e.tds", p._belge())
+    k2 = belge_oku(d / "e.tds")["sayfalar"][0][-1]
+    assert k2.yazi["efekt"] == k.yazi["efekt"]
+    yeni = T.renk_degistir(p.sayfalar, {k.yazi["efekt"]["renk"]: "#010203"})
+    assert yeni[0][-1].yazi["efekt"]["renk"] == "#010203" != k.yazi["efekt"]["renk"]
+    assert Y.oku({"tur": "yok"}) is None and Y.oku({"tur": "golge", "renk": 5, "guc": float("nan"), "uzaklik": 999}) == {**Y.yeni("golge", "#000000"), "uzaklik": 40}
+    # kavis yazıyı ortasında tutar; kapanınca kutu metne yeniden uyar
+    orta = k.x, k.y
+    p.y_kavis._yeni(60)
+    assert not k.kutulu() and (k.x, k.y) == orta
+    p.y_boy.setValue(200)
+    p.y_kavis._yeni(0)
+    assert k.kutulu() and not k.tasti()
+    p.efekt_sec(None)
+    assert not k.yazi["efekt"] and p.efekt_panel.isHidden()
+    p._bekleyeni_yaz()
+    kapat(p)
+
+
+def test_tuvalde_yazma():
+    """Yazarken tuvale tıklamak imleci koyar, sürüklemek harf seçer, dışarı tıklamak bitirir; boş yazı kalmaz."""
+    p = pencere()
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+    p.y_metin.setPlainText("Bir 🙂 iki\nüç")
+    p.s.yazma(True)
+    for yer in (0, 4, 6, 9, 10, 13):
+        r = Z.imlec_yeri(k, yer)[0]
+        assert Z.imlec_bul(k, r.center()) == yer, yer
+        k.aci = 20
+        QTest.mouseClick(p.s, Qt.LeftButton, Qt.NoModifier, ekran(p, k.matris().map(r.center())))
+        k.aci = 0
+        assert p.y_metin.textCursor().position() == yer and p.s.aktif >= 0, yer
+    QTest.keyClicks(p.y_metin, "!")
+    assert k.yazi["metin"].endswith("üç!")
+    a, b = (k.matris().map(Z.imlec_yeri(k, y)[0].center()) for y in (0, 3))
+    cek(p.s, ekran(p, a), ekran(p, b))
+    assert p.y_metin.textCursor().selectedText() == "Bir" and len(Z.imlec_yeri(k, 0, 12)) == 2
+    p.y_metin.setPlainText("")
+    p.s.grab()
+    n = len(p.s.katmanlar)
+    QTest.mouseClick(p.s, Qt.LeftButton, Qt.NoModifier, ekran(p, QPointF(10, 10)))
+    assert not p.s.yaziliyor and len(p.s.katmanlar) == n - 1
     kapat(p)
 
 
@@ -313,7 +386,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, test_fare, test_renk_zemin, test_foto):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_fare, test_renk_zemin, test_foto):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)
