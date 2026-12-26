@@ -272,6 +272,12 @@ def kart(d, baslik="", *sagda):
     return k
 
 
+def bos_karti_gizle(*kartlar):
+    """İçinde görünen bir şey kalmayan kart yer kaplamaz."""
+    for w in kartlar:
+        w.setVisible(any(not o.isHidden() for o in w.findChildren(QWidget, options=Qt.FindDirectChildrenOnly) if o is not w.baslik))
+
+
 class RenkTekeri(QWidget):
     """Yön rengi, merkeze uzaklık miktarı verir. Çift tık sıfırlar."""
     degisti = pyqtSignal(float, float)  # ton 0..360, miktar 0..100

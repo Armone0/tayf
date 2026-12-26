@@ -17,7 +17,7 @@ import pikselarac as A
 import tema
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, ayrac
+from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, kart
 from pikseldonus import Donusturme
 from pikselfoto import Fotolar, PaletPenceresi, kaynak_oku, palete_uydur, renklere_indir
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
@@ -1046,10 +1046,14 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
     def _sag_kur(self):
         kap = self.panel = QWidget()
         d = QVBoxLayout(kap)
-        d.setContentsMargins(12, 10, 12, 10)
-        d.setSpacing(4)
+        d.setContentsMargins(8, 8, 8, 8)
+        d.setSpacing(8)
+        dis, d = d, kart(d, "Önizleme")
+        dis.setStretchFactor(d.parentWidget(), 1)
         self.kucuk = KucukGorunum(self.s)
         d.addWidget(self.kucuk, 1)
+        d = kart(dis, "Renk")
+        d.setSpacing(4)
         # renk
         s = QHBoxLayout()
         s.setSpacing(4)
@@ -1080,8 +1084,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.ton.ek = "Birinci rengin gölgesi ve ışığı"
         self.ton.secildi.connect(lambda i, sag: self.renk_yaz(self.ton.renkler[i], sag))
         d.addWidget(self.ton)
-        d.addSpacing(6)
-        # palet
+        d = kart(dis, "Palet")
         s = QHBoxLayout()
         s.setSpacing(4)
         self.palet_sec = QPushButton()
@@ -1107,10 +1110,9 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.palet.degissin.connect(self.palet_degistir)
         self.palet.ek = "çift tık: çizimde de değiştir"
         d.addWidget(self.palet)
-        d.addSpacing(6)
-        ayrac(d, 2)
-        # katmanlar
-        d.addWidget(QLabel("Katmanlar", objectName="altbaslik"))
+        d = kart(dis, "Katmanlar")
+        dis.setStretchFactor(d.parentWidget(), 2)
+        d.setSpacing(4)
         s = QHBoxLayout()
         ad = QLabel("Karışım", objectName="ad")
         ad.setFixedWidth(70)

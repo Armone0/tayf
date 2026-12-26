@@ -20,7 +20,7 @@ import yaziefekt
 from arsiv import duz
 from duzen import DuzenTuvali, kutusu
 from katman import Katman, resim_oku, taban
-from parcalar import VURGU, Kaydirici
+from parcalar import VURGU, Kaydirici, kart
 from sayfa import EN_COK, KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
@@ -352,9 +352,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.secenek.setVisible(ad != "tasi")  # araçlar menüde durur; şerit yalnız biri seçilince çıkar
 
     def _yazi_paneli(self):
-        self.yazi_panel = QWidget()
-        f = QVBoxLayout(self.yazi_panel)
-        f.setContentsMargins(0, 4, 0, 6)
+        f = kart(self.secili_ic, "Yazı")
+        self.yazi_panel = f.parentWidget()
         f.setSpacing(6)
         self.y_metin = self.s.kutu = MetinKutusu()
         self.y_metin.setPlaceholderText("Yazını buraya ya da tuvalin üstüne yaz")
@@ -436,7 +435,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 64, 43, True, pay=0, birak=False), tur)
                                                 for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 4)
         f.addWidget(self.efekt_izgara)
-        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(), None, {}
+        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(objectName="bosluk"), None, {}
         QVBoxLayout(self.efekt_panel).setContentsMargins(0, 0, 0, 0)
         f.addWidget(self.efekt_panel)
         self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yazi_panel)
@@ -461,7 +460,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         s.setSpacing(4)
         self._sayfa_dugmeleri(s)
         yeni = s.itemAt(0).widget()
-        for i, r in ((3, "sola_ok"), (4, "saga_ok")):  # şerit yatay
+        for i, r in ((2, "sola_ok"), (3, "saga_ok")):  # şerit yatay
             s.itemAt(i).widget().setIcon(tema.simge(r))
         s.removeWidget(yeni)
         d.insertWidget(1, yeni)  # son sayfanın yanında
@@ -1076,6 +1075,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         cok = sum(bool(k.vektor) for k in self._hedefler()) > 1 if self.s.katman() else False
         for b in self.islem_d:  # tek şekilde anlamsız; gruplamayla karışmasın
             b.setVisible(cok)
+        k = self.s.katman()
+        self.islem_kart.setVisible(cok or bool(k and k.vektor and k.vektor.get("parcalar")))
 
     # --- fotoğraf ---
 

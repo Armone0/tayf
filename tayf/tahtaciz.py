@@ -21,7 +21,7 @@ import tema
 from duzen import DAGIT, HIZALA
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
-from parcalar import AnaPencere, Isci, Kaydirici
+from parcalar import AnaPencere, Isci, Kaydirici, bos_karti_gizle, kart
 
 ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt ile sürükleyince kopyası taşınır. Çift tıkla: içine yaz. Ctrl hizalamayı bırakır."),
            ("el", "Tahtayı kaydır", "H", "Orta tuş ya da boşluk tuşu da kaydırır. Tekerlek yakınlaştırır."),
@@ -1547,11 +1547,11 @@ class TahtaPenceresi(AnaPencere):
     def _sag_kur(self):
         kap = self.panel = QWidget()
         d = QVBoxLayout(kap)
-        d.setContentsMargins(12, 12, 12, 10)
-        d.setSpacing(2)
+        d.setContentsMargins(8, 8, 8, 8)
+        d.setSpacing(8)
         self.baslik = QLabel(objectName="altbaslik")
+        self.baslik.setContentsMargins(4, 0, 4, 0)
         d.addWidget(self.baslik)
-        d.addSpacing(6)
         def uclar(bas):
             return [(u, ad, cizgi_simgesi(1.6, uc=u, bas=bas)) for u, ad in (("", "Yok"), ("ok", "Ok"), ("ucgen", "Üçgen"), ("daire", "Daire"), ("cubuk", "Çubuk"), ("baklava", "Eşkenar dörtgen"))]
         self.p = {"cizgi": Renkler("Çizgi rengi", T.KOYULAR), "dolgu": Renkler("Dolgu", ("", *T.DOLGULAR)),
@@ -1566,15 +1566,24 @@ class TahtaPenceresi(AnaPencere):
                   "boy": Secenekler("Yazı boyu", [(20.0, "Küçük", None), (28.0, "Orta", None), (40.0, "Büyük", None), (64.0, "Dev", None)]),
                   "hiza": Secenekler("Hiza", [("sol", "Sola", "metin_sol"), ("orta", "Ortaya", "metin_orta"), ("sag", "Sağa", "metin_sag")]),
                   "dikey": Secenekler("Dikey hiza", [("ust", "Üst", None), ("orta", "Orta", None), ("alt", "Alt", None)])}
+        bolum = {}
+        for ad, L in (("Renk", ("cizgi", "dolgu", "doku", "opaklik")), ("Çizgi", ("kalinlik", "stil", "puruz", "yuvarlak", "dik", "uc_bas", "uc_son")),
+                      ("Yazı", ("tip", "boy", "hiza", "dikey"))):
+            k = kart(d, ad)
+            k.setSpacing(3)
+            bolum.update(dict.fromkeys(L, k))
+        self.kartlar = [k.parentWidget() for k in dict.fromkeys(bolum.values())]
         for k, w in self.p.items():
             w.secildi.connect(lambda v, k=k: self.ayarla(k, v))
-            d.addWidget(w)
+            bolum[k].addWidget(w)
         o = self.p["opaklik"] = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         o.degisti.connect(lambda v: self.ayarla("opaklik", v / 100))
-        d.addWidget(o)
-        self.isler, self.is_d = QWidget(), {}
+        bolum["opaklik"].addWidget(o)
+        dis, d = d, kart(d, "Düzen")
+        self.kartlar.append(d.parentWidget())
+        self.isler, self.is_d = QWidget(objectName="bosluk"), {}
         s = QHBoxLayout(self.isler)
-        s.setContentsMargins(0, 8, 0, 0)
+        s.setContentsMargins(0, 0, 0, 0)
         s.setSpacing(4)
         for x in (("yukari", "Öne getir (Ctrl+])", lambda: self.sirala(1)), ("asagi", "Arkaya gönder (Ctrl+[)", lambda: self.sirala(-1)),
                   ("kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("grup", "Grupla (Ctrl+G)", self.grupla), ("kilit", "Kilitle ya da kilidini aç (Ctrl+Alt+L)", self.kilitle), None, ("sil", "Sil (Delete)", self.sil)):
@@ -1590,7 +1599,7 @@ class TahtaPenceresi(AnaPencere):
             self.is_d[x[0]] = b
         self.grup_d = self.is_d["grup"]
         d.addWidget(self.isler)
-        self.hiza_isler, self.dagit_d = QWidget(), []
+        self.hiza_isler, self.dagit_d = QWidget(objectName="bosluk"), []
         s = QHBoxLayout(self.hiza_isler)
         s.setContentsMargins(0, 4, 0, 0)
         s.setSpacing(4)
@@ -1606,10 +1615,14 @@ class TahtaPenceresi(AnaPencere):
         d.addWidget(self.hiza_isler)
         self.zemin = Renkler("Tahtanın rengi", ZEMINLER)
         self.zemin.secildi.connect(self._zemin_sec)
+        d = kart(dis, "Tahta özeti")
+        self.kartlar.append(d.parentWidget())
+        self.ozet_boyut = QLabel(objectName="ipucu")
+        d.addWidget(self.ozet_boyut)
         d.addWidget(self.zemin)
-        self.tahta_isler = QWidget()
+        self.tahta_isler = QWidget(objectName="bosluk")
         s = QVBoxLayout(self.tahta_isler)
-        s.setContentsMargins(0, 6, 0, 0)
+        s.setContentsMargins(0, 0, 0, 0)
         s.setSpacing(8)
         self.nokta_ac = QCheckBox("Noktalı zemin")
         self.nokta_ac.setChecked(True)
@@ -1623,8 +1636,17 @@ class TahtaPenceresi(AnaPencere):
         b.setToolTip("Hepsini sığdır (Ctrl+0)")
         b.clicked.connect(lambda: self.s.sigdir())
         s.addWidget(b)
+        h = QHBoxLayout()
+        h.setSpacing(4)
+        for ad, r, f, ipucu in (("Kutu", "kutu", lambda: self._arac("kutu"), "Kutu aracını seçer"), ("Yazı", "yazi", lambda: self._arac("yazi"), "Yazı aracını seçer"),
+                                ("Resim", "ac", self.resim_sor, "Diskten resim ekler")):
+            b = QPushButton(tema.simge(r), f" {ad}")
+            b.setToolTip(ipucu)
+            b.clicked.connect(lambda _, f=f: f())
+            h.addWidget(b, 1)
+        s.addLayout(h)
         d.addWidget(self.tahta_isler)
-        d.addStretch(1)
+        dis.addStretch(1)
         alan = QScrollArea(widgetResizable=True)
         alan.setFrameShape(QScrollArea.NoFrame)
         alan.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -1856,6 +1878,11 @@ class TahtaPenceresi(AnaPencere):
         self.e_bicim.setEnabled(bool(S and self.bicim) and not kilit)
         self.zemin.setVisible(not turler)
         self.tahta_isler.setVisible(not turler)
+        self.ozet_boyut.setVisible(not turler)
+        if self.b and not turler:
+            r = T.kapsam(self.b.ogeler) if self.b.ogeler else None
+            self.ozet_boyut.setText(f"{len(self.b.ogeler)} öğe, {round(r[2] - r[0])} × {round(r[3] - r[1])} px" if r else "Tahta boş, sınırı yok")
+        bos_karti_gizle(*self.kartlar)
         self.zemin.yaz(self.b.zemin if self.b else None)
         ad = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve"}
         self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else ad[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")

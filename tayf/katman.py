@@ -36,7 +36,7 @@ import tema
 import yaziefekt
 import zeka
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, ayrac
+from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, kart
 
 BICIM = QImage.Format_ARGB32_Premultiplied
 KARISIM = {
@@ -1645,9 +1645,14 @@ class Sahne(QWidget):
             for renk, kalin in (("#ffffff", 3), (VURGU, 1.3)):  # beyaz kenar: çerçeve turuncu şekilde de görünsün
                 c.setPen(QPen(QColor(renk), kalin))
                 c.drawPolygon(QPolygonF(kose))
-            c.setPen(QPen(QColor("#ffffff"), 3))
+            tepe = t["dondur"][0]
+            kok = min(((a + b) / 2 for a, b in zip(kose, [*kose[1:], kose[0]])), key=lambda q: (q - tepe).manhattanLength())
+            for renk, kalin in (("#ffffff", 3), (VURGU, 1.3)):  # halkayı çerçeveye bağlayan sap
+                c.setPen(QPen(QColor(renk), kalin))
+                c.drawLine(kok, tepe)
+            c.setPen(QPen(QColor("#ffffff"), 4))
             c.drawEllipse(t["dondur"][0], 5, 5)
-            c.setPen(QPen(VURGU, 1.3))
+            c.setPen(QPen(VURGU, 1.6))
             c.setBrush(Qt.white)
             for q in t["boyut"]:
                 c.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
@@ -1885,26 +1890,28 @@ class Studyo(AnaPencere):
             e.ignore()  # panel kaydırılırken değer yanlışlıkla değişmesin
             return True
         if o is self.panel_alan and e.type() == QEvent.Resize:
-            self.liste.setMaximumHeight(max(110, round(o.height() * 0.38)))
+            self.katman_kart.setMaximumHeight(max(190, round(o.height() * 0.38) + 80))  # üstteki ayarlar değişince yeri zıplamaz
         return super().eventFilter(o, e)
 
     def _panel_kur(self):
         kap = QWidget()
         d = QVBoxLayout(kap)
-        d.setContentsMargins(12, 10, 12, 10)
+        d.setContentsMargins(8, 8, 8, 8)
+        d.setSpacing(8)
         self.panel = kap
-        # Seçili katmanın simgeli başlığı ve ayarları. Bölüm gizlenince altındaki çizgi de gider.
+        # Seçili katmanın simgeli başlığı, altında kart kart ayarları.
         self.secili_panel, self.secili_simge, self.secili_ad = QWidget(), QLabel(), QLabel(objectName="altbaslik")
         self.secili_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
         b, s, self.secili_ic = QVBoxLayout(self.secili_panel), QHBoxLayout(), QVBoxLayout()
         b.setContentsMargins(0, 0, 0, 0)
+        b.setSpacing(8)
+        s.setContentsMargins(4, 0, 4, 0)
         s.setSpacing(8)
         s.addWidget(self.secili_simge)
         s.addWidget(self.secili_ad, 1)
         b.addLayout(s)
+        self.secili_ic.setSpacing(8)
         b.addLayout(self.secili_ic)
-        b.addSpacing(6)
-        ayrac(b, 4)
         d.addWidget(self.secili_panel)
         dis = d
         self.boy = Kaydirici("Boyut", 2, 600, 1, 60, arac=True, birim=" px")
@@ -1932,8 +1939,9 @@ class Studyo(AnaPencere):
         self._renk_yaz(QColor("#ffffff"))
         self.vektor_panel = QWidget()
         v = QVBoxLayout(self.vektor_panel)
-        v.setContentsMargins(0, 4, 0, 6)
-        v.addWidget(QLabel("Görünüm", objectName="grup"))
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(8)
+        kartlar, v = v, kart(v, "Görünüm")
         self.vektor_renk = {}
         for alan, ad in (("dolgu", "Dolgu"), ("cizgi", "Kenar")):
             kutu_, b = QCheckBox(ad), QPushButton(" Renk")
@@ -1978,13 +1986,17 @@ class Studyo(AnaPencere):
         self.geri_ayir_d.setToolTip("Tek şekil yapılmadan önceki şekilleri kendi renkleriyle geri getirir")
         self.geri_ayir_d.clicked.connect(lambda: self.sekil_ayir())
         if self.CIZIM:
-            v.addWidget(QLabel("Alttaki şekille", objectName="grup"))
+            v = kart(kartlar, "Alttaki şekille")
+            self.islem_kart = v.parentWidget()
             v.addLayout(s)
             v.addWidget(self.geri_ayir_d)
         d.addWidget(self.vektor_panel)
-        self.ayar_panel, self.ayar_kurulu, self.kanal = QWidget(), None, 0
-        QVBoxLayout(self.ayar_panel).setContentsMargins(0, 0, 0, 6)
-        d.addWidget(self.ayar_panel)
+        self.ayar_ic, self.ayar_kurulu, self.kanal = QVBoxLayout(), None, 0
+        self.ayar_ic.setSpacing(5)
+        v = kart(d, "Ayar")
+        v.addLayout(self.ayar_ic)
+        self.ayar_panel = v.parentWidget()
+        d = kart(d, "Karışım")
         self.karisim = QComboBox()
         self.karisim.addItems(KARISIM)
         self.karisim.setToolTip("Karışım: katmanın alttakilerle nasıl birleşeceği")
@@ -2007,11 +2019,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.maske_ekle_d.clicked.connect(lambda: self.maske_ekle())
         self.maske_boya.clicked.connect(self._maskeyi_boya)
         self.maske_sil_d.clicked.connect(lambda: self.maske_sil())
-        self.karisim_satir = QWidget()
+        self.karisim_satir = QWidget(objectName="bosluk")
         s = QHBoxLayout(self.karisim_satir)
         s.setContentsMargins(0, 0, 0, 0)
         s.setSpacing(4)
-        o = QLabel("Karışım", objectName="ad")
+        o = QLabel("Kip", objectName="ad")
         o.setFixedWidth(108)  # kaydırıcıların adlarıyla aynı hizada
         s.addWidget(o)
         s.addWidget(self.karisim, 1)
@@ -2028,7 +2040,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             m.addAction(ad, lambda t=tur: self.ayar_ekle(t))
         tema.menu_tak(self.ayar_ekle_d, m)
         self.efekt_d.clicked.connect(lambda: self.efektler())
-        kap_, self.dugme_yeri = QWidget(), QGridLayout()
+        kap_, self.dugme_yeri = QWidget(objectName="bosluk"), QGridLayout()
         kap_.setLayout(self.dugme_yeri)
         self.dugme_yeri.setContentsMargins(0, 4, 0, 0)
         self.dugme_yeri.setSpacing(4)
@@ -2038,14 +2050,13 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             self.dugme_yeri.addWidget(o)
         kap_.setHidden(self.CIZIM)
         d = dis
-        s = QHBoxLayout()
-        s.addWidget(QLabel("Katmanlar", objectName="altbaslik"), 1)
         self.ayar_ekle_d.setMinimumWidth(136)
-        s.addWidget(self.ayar_ekle_d)
         d.addStretch(1)
-        d.addLayout(s)
+        d = kart(d, "Katmanlar", self.ayar_ekle_d)
+        self.katman_kart = d.parentWidget()
+        dis.setStretchFactor(self.katman_kart, 1000)
         self.ayar_ekle_d.setHidden(self.CIZIM)  # düzene girdikten sonra: önce gösterilse ayrı pencere olarak açılırdı
-        d.addWidget(self.liste, 1000)  # payı _liste_boyu ile sınırlı: üstteki ayarlar değişince yeri zıplamaz
+        d.addWidget(self.liste, 1)
         s = QHBoxLayout()
         s.setSpacing(4)
         for ad, ipucu, islev in (
@@ -2661,7 +2672,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         for k in reversed(s.katmanlar):  # en üstteki katman listenin başında
             simge = QIcon()
             for kip, renk in ((QIcon.Normal, tema.YAZI), (QIcon.Selected, tema.YAZI if k.im else tema.VURGU)):
-                r = QPixmap.fromImage(k.im.scaled(32, 24, Qt.KeepAspectRatio)) if k.im else tema.simge(self._katman_simgesi(k), renk).pixmap(16, 16)
+                r = QPixmap.fromImage(k.im.scaled(32, 24, Qt.KeepAspectRatio)) if k.im else tema.simge(self._katman_simgesi(k), renk).pixmap(16, 16) if not k.vektor else self._kucuk(k)
                 if k.maske or k.kirp:
                     ok, sol = 20 if k.kirp else 0, r
                     r = QPixmap(ok + sol.width() * (2 if k.maske else 1) + (4 if k.maske else 0), sol.height())
@@ -2699,6 +2710,22 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             self.setWindowTitle(f"{'' if self.sira == self.kayitli else '* '}{self.ad} - {self.AD}")
         self._yakinlik_yaz()
         s.update()
+
+    @staticmethod
+    def _kucuk(k):
+        """Şeklin listedeki küçük resmi: kendi rengi ve biçimi."""
+        w, h = k.boyut()
+        oran = 1 if k.maske or k.kirp else 2  # işaretlerle yan yana gelen resim bir kat çizilir
+        r = QRectF(k.matris().mapRect(QRectF(0, 0, w, h)))
+        o = min(30 / max(r.width(), 1), 22 / max(r.height(), 1)) * oran
+        im = bos(32 * oran, 24 * oran)
+        gorunen = k.kopya()
+        gorunen.gorunur, gorunen.kirp, gorunen.stil = True, False, None
+        katmanlari_ciz(im, [gorunen], QTransform.fromTranslate(-r.center().x(), -r.center().y()) * QTransform.fromScale(o, o)
+                       * QTransform.fromTranslate(16 * oran, 12 * oran), None, lambda _: o)
+        p = QPixmap.fromImage(im)
+        p.setDevicePixelRatio(oran)
+        return p
 
     @staticmethod
     def _katman_simgesi(k):
@@ -2851,7 +2878,10 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
 
     def sekil_ekle(self, a, b):
         s = self.s
-        self.katman_ekle(sekil_katmani(self.sekil_tur.currentText(), s.sekil_tur, a, b, s.kalinlik, s.dolu, s.renk))
+        ad, adlar, n = self.sekil_tur.currentText(), {k.ad for k in s.katmanlar}, 1
+        while (yeni := f"{ad} {n}" if n > 1 else ad) in adlar:
+            n += 1
+        self.katman_ekle(sekil_katmani(yeni, s.sekil_tur, a, b, s.kalinlik, s.dolu, s.renk))
 
     def sekil_islem(self, islem_):
         """Seçili şekilleri, tek şekil seçiliyse onu altındaki en yakın şekille işler; sonuç en alttakinin yerini ve görünüşünü alır."""
@@ -2953,7 +2983,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.katman_ekle(k)
 
     def _ayar_goster(self, k):
-        d, tur = self.ayar_panel.layout(), k and k.ayar and k.ayar["tur"]
+        d, tur = self.ayar_ic, k and k.ayar and k.ayar["tur"]
         self.ayar_panel.setVisible(bool(tur))
         if not tur:
             return
