@@ -226,10 +226,11 @@ def yazi_maskesi(metin, tip=0, boy=1, aralik=1, satir=1, hiza=0):
         metin = metin.replace(a, b)
     satirlar = [_satir(s, tip, aralik) if isinstance(tip, int) else _qt_satir(s, tip, boy, aralik) for s in metin.replace("\t", "    ").split("\n")]
     en, h = max(m.shape[1] for m in satirlar), len(satirlar[0])
-    a = np.zeros((len(satirlar) * (h + satir), en), bool)
+    adim = max(1, h + satir)  # satırlar iç içe girebilir
+    a = np.zeros(((len(satirlar) - 1) * adim + h, en), bool)
     for i, m in enumerate(satirlar):
         x = (en - m.shape[1]) * hiza // 2
-        a[i * (h + satir):i * (h + satir) + h, x:x + m.shape[1]] = m
+        a[i * adim:i * adim + h, x:x + m.shape[1]] |= m
     k = P.kutusu(a)
     if not k:
         return None

@@ -91,6 +91,8 @@ def jsondan(im, metin):
         v = json.loads(metin)
         L = v["frames"]
         L = list(L.values()) if isinstance(L, dict) else list(L)
+        if not L:
+            raise ValueError("Bu tabloda kare bulunamadı.")
         boylar = [k.get("sourceSize") or k["frame"] for k in L]
         en, boy = max(int(k["w"]) for k in boylar), max(int(k["h"]) for k in boylar)
         _denetle(en, boy, len(L))

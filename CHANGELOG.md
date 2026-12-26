@@ -13,6 +13,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Mergen, katmanlar:** karışım modları (çarpma, ekran, toplama ve ötekiler) ve gruplar. Karışım modu ya da gizli grup kullanan `.tpx` dosyasını eski Tayf açmaz.
 - **Mergen, bağlı kareler:** Kareler menüsünden bağlanan karelerin birine çizince hepsi değişir.
 - **Mergen, örnek resim:** Görünüm menüsünden seçilen resim tuvalde soluk durur, çizime karışmaz (F4).
+- **Mergen, karo seti ve harita (Ctrl+K):** çizimden ya da hazır bir resimden karo topla, karoyu tuvale dize dize sahne kur (N). İstersen bir karoya çizince katmandaki bütün eşleri değişir. Sonuç Tiled haritası (`.tmj`) ve karo resmi olarak kaydedilir.
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
 - **Ayzıt, manzara ve derinlik maskesi:** Yapay zekâ yeşilliği, suyu, dağı, binayı ya da yolu bulur; Derinlik, seçtiğin uzaklıktaki yerleri seçer. Fotoğrafa tıklayınca o uzaklık alınır.
 - **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
@@ -39,6 +40,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- **Mergen:** satır arası eksi olan yazı hata veriyordu. Çokgen, eğri ya da dönüştürme sürerken başka bir işe geçince çizim kaybolmaz, yerine oturur. Hızı 60 yapınca kutu 59'a dönmez. Telefon fotoğrafı yan açılmaz.
 - Akana'da şekli sürüklerken silmek ya da geri almak, bırakınca eski hâli geri getiriyordu. Yazı yazarken başka araca geçince çubukta Seç aracı işaretli kalıyordu.
 - Program açılırken ve Umay'da bölüm değiştirirken bir an görünüp kapanan boş pencere artık çıkmaz.
 - **Umay, Ulukayın, Ülgen, Tulpar, hız:** fare gezerken tuval baştan çizilmez; çerçevedeki fotoğraf ve katman listesi daha hızlı yenilenir.

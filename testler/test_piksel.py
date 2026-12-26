@@ -23,6 +23,7 @@ import pikselarac as A
 import pikselciz as C
 import pikselfoto as F
 import pikselkare as K
+import pikselkaro as R
 import pikseltablo as T
 import pikselyazi as Y
 import uygulama
@@ -615,6 +616,49 @@ def test_palete_uydurma():
         assert np.array_equal(F.renklere_indir(tam, p, t), tam), "palette olan renk değişmez"
 
 
+def test_sikisik_satir_ve_birlestirme():
+    for tip in (0, 1):
+        a, b = Y.yazi_maskesi("AB\nCD", tip), Y.yazi_maskesi("AB\nCD", tip, satir=-3)
+        assert len(b) == len(a) - 4, "satır arası eksi olunca yazı kesilmez"
+    b = P.kare_ekle(belge(dolu(2, 2, KIRMIZI), dolu(2, 2, YESIL)), 0, 0)
+    b = P.katman_birlestir(P.kare_bagla(P.kare_bagla(b, 0, 0, 1), 1, 0, 1), 1)
+    k = b.katmanlar[0]
+    assert k.bag and k.im is k.imler[0] and P.onalti(k.im[0, 0]) == YESIL
+
+
+def test_karo_seti(d):
+    cim, su = dolu(4, 4, YESIL), dolu(4, 4, "#0000ff")
+    a = np.zeros((8, 14, 4), np.uint8)
+    for i, k in enumerate((cim, su, cim, None, cim, None)):
+        R.koy(a, 4, 4, i % 3, i // 3, k)
+    b = R.topla(belge(a), 0, 4, 4)
+    assert b.karo == (4, 4) and [P.onalti(k[0, 0]) for k in b.karolar] == [YESIL, "#0000ff"]
+    b = P.kare_ekle(b, 0, 0).kat(0, karo=True)
+    # iki çim hücresine çizilen farklar birleşir, bütün çimlere yayılır; boş hücre yayılmaz
+    y = b.katmanlar[0].im.copy()
+    y[0, 0] = y[1, 9] = y[4, 0] = P.renk(KIRMIZI)
+    c = R.yay(b, 0, y)
+    for im in P.tum(c, c.katmanlar[0]):
+        H = R.hucreler(im, 4, 4)
+        assert all(P.onalti(H[q][0, 0]) == P.onalti(H[q][1, 1]) == KIRMIZI and P.onalti(H[q][2, 2]) == YESIL for q in ((0, 0), (0, 2), (1, 1)))
+        assert np.array_equal(H[0, 1], su)
+    assert c.katmanlar[0].im[4, 0, 3] and not c.katmanlar[0].im[4:, 1:4].any() and not c.katmanlar[0].im[4:, 8:].any()
+    assert P.onalti(c.karolar[0][0, 0]) == KIRMIZI and len(c.karolar) == 2 and np.array_equal(b.katmanlar[0].im, a)
+    bagli = R.yay(P.kare_bagla(b, 0, 0, 1), 0, y).katmanlar[0]
+    assert bagli.im is bagli.imler[0], "bağlı kare boş hücreye çizileni de alır"
+    assert R.yay(b.kat(0, karo=False), 0, y).katmanlar[0].im is not None and P.onalti(R.yay(b.kat(0, karo=False), 0, y).katmanlar[0].im[4, 4]) == YESIL
+    # harita: 0 boş, 1'den başlar; yarım hücre saydamla tamamlanır
+    a[0:4, 12:] = P.renk(KIRMIZI)
+    resim, v = R.harita(b._replace(katmanlar=(P.Kat("yer", P.dondur(a)),), kareler=(100,), kare=0), "dunya-karolar.png")
+    assert (v["width"], v["height"]) == (4, 2) and v["layers"][0]["data"] == [1, 2, 1, 3, 0, 1, 0, 0] and v["tilesets"][0]["tilecount"] == 3
+    t = v["tilesets"][0]
+    assert resim.shape == (t["imageheight"], t["imagewidth"], 4) == (4, 12, 4) and np.array_equal(resim[:, 4:8], su) and not resim[:, 10:].any()
+    (d / "karo.tpx").write_bytes(P.yaz(b))
+    o = P.oku(d / "karo.tpx")
+    assert o.karo == (4, 4) and all(np.array_equal(x, y) for x, y in zip(o.karolar, b.karolar)) and len(o.karolar) == 2 and o.katmanlar[0].karo
+    hata_mi(lambda: R.harita(belge(P.bos(8, 8))._replace(karo=(4, 4)), "x.png"))
+
+
 def test_beyaz_zemin():
     """Yeni çizim beyaz açılır; zemin ayrı katmandır, silgi ona dokunmaz."""
     p = pencere()
@@ -984,6 +1028,82 @@ def test_grup_ve_palet_penceresi(d):
     p.palet_degistir(p.b.palet.index("#6d6d6d"))
     C.QColorDialog.getColor = eski
     assert "#123456" in p.b.palet and P.onalti(p.im[9, 9]) == "#123456" and s.renkler[0] == "#123456"
+    p.kayitli = p.b
+    p.close()
+
+
+def test_suren_is_kaybolmaz(d):
+    """Çokgen ya da dönüştürme sürerken başka iş yapılınca önce o iş yerine oturur."""
+    p = pencere()
+    s = p.s
+
+    def basla():
+        p._arac("cokgen")
+        for q in ((2, 2), (12, 2), (12, 12)):
+            QTest.mouseClick(s, Qt.LeftButton, pos=s.yeri(*q).toPoint())
+        assert s.is_
+    def menu(ad):
+        return lambda: next(e for e in p.foto_araclari if e.text() == ad).trigger()
+    for is_ in (menu("Yeni katman"), p.kare_ekle, lambda: p.kare_git(0), lambda: p.liste.setCurrentRow(1), lambda: p.palet_yaz(P.PALETLER["Orman"]),
+                menu("Katmanı çoğalt")):
+        p.yeni()
+        p.kat_ekle()
+        basla()
+        i, n = s.i, p.sira
+        is_()
+        QTest.qWait(20)
+        assert not s.is_ and p.sira > n - 1 and any(P.tum(p.b, p.b.katmanlar[i])[j][2, 7, 3] for j in range(len(p.b.kareler)))
+    # aynı renkle üstünden geçmek adım eklemez
+    p.yeni()
+    p._arac("kalem")
+    surukle(s, (4, 4))
+    n = p.sira
+    surukle(s, (4, 4))
+    assert p.sira == n
+    p.kare_ekle()
+    p.fps.setValue(60)
+    assert p.fps.value() == 60 and p.b.kareler == (17, 17)
+    p.kayitli = p.b
+    p.close()
+
+
+def test_karo_penceresi(d):
+    p = pencere(16, 16)
+    s = p.s
+    assert not p.arac_cubugu.widgetForAction(p.e_arac["karo"])
+    p._arac("dikdortgen")
+    p.kutular["dolu"].setChecked(True)
+    surukle(s, (0, 0), (3, 3))
+    p.karo_seti()
+    q = p.karo_pen
+    q.en.setValue(4)
+    q.boy.setValue(4)
+    q.dugmeler["topla"].click()
+    assert len(p.b.karolar) == 1 and p.arac_cubugu.widgetForAction(p.e_arac["karo"]) and not q.en.isEnabled()
+    q.karolar.secildi.emit(0)
+    assert s.arac == "karo" and s.karo_no == 0
+    surukle(s, (5, 5), (14, 5))
+    assert P.kutusu(p.im[4:8, :, 3] > 0) == (4, 0, 16, 4), "arada hücre atlanmaz"
+    ekran_dogru(p)
+    surukle(s, (9, 6), dugme=Qt.RightButton)
+    assert not p.im[4:8, 8:12].any() and p.im[4:8, 4:8, 3].all()
+    s.karo_no = None
+    surukle(s, (13, 6), tus=Qt.AltModifier)
+    assert s.karo_no == 0
+    q.katman.click()
+    p._arac("kalem")
+    s.renkler[0] = "#0000ff"
+    surukle(s, (1, 1))
+    assert P.onalti(p.im[5, 5]) == P.onalti(p.im[5, 13]) == P.onalti(p.b.karolar[0][1, 1]) == "#0000ff" and not p.im[9, 9].any()
+    ekran_dogru(p)
+    p.harita_aktar(d / "dunya.tmj")
+    v = json.loads((d / "dunya.tmj").read_text(encoding="utf-8"))
+    assert v["layers"][0]["data"][:8] == [1, 0, 0, 0, 0, 1, 0, 1] and Image.open(d / v["tilesets"][0]["image"]).size == (4, 4)
+    q.dugmeler["bosalt"].click()
+    assert not p.b.karolar and s.karo_no is None and not p.arac_cubugu.widgetForAction(p.e_arac["karo"])
+    p.karo_ac(d / "dunya-karolar.png")
+    assert len(p.b.karolar) == 1
+    s.grab()
     p.kayitli = p.b
     p.close()
 

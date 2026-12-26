@@ -3,12 +3,14 @@
 """Mergen'de birkaç tıklamada biten işler: çokgen, eğri ve seçileni tuvalde serbestçe döndürüp büyütme. Hesabı pikselarac.py'dedir."""
 import math
 
+import numpy as np
 from PyQt5.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QPen
 
 import piksel as P
 import pikselarac as A
 from parcalar import VURGU
+from pikselkaro import yay
 
 TUTAMACLAR = [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]
 
@@ -48,8 +50,8 @@ class Donusturme:
         self.is_ = None
         if s["tur"] == "donustur" and s["yeni"]:
             self._tasi_bitir(s, "")
-        elif s["tur"] != "donustur" and s["im"] is not self.b.katmanlar[self.i].im:
-            self.degisti.emit(self.b.kat(self.i, im=s["im"]), "")
+        elif s["tur"] != "donustur" and not np.array_equal(s["im"], self.b.katmanlar[self.i].im):
+            self.degisti.emit(yay(self.b, self.i, s["im"]), "")
         self._imlec_bicimi()
         self.durum.emit()
         self.update()
