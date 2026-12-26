@@ -254,7 +254,9 @@ class Pencere(AnaPencere):
         self.serit.addActions([E(y, "Seçili fotoğraflardan kolaj yap...", self.kolaj),
                                E(y, "Seçili fotoğrafları HDR olarak birleştir", self.hdr),
                                E(y, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
-                               E(y, "Seçili fotoğraflardan panorama yap", self.panorama)])
+                               E(y, "Seçili fotoğraflardan panorama yap", self.panorama),
+                               E(y, "Seçili fotoğraflardan uzun pozlama yap", self.uzun_pozlama),
+                               E(y, "Seçili gece çekimlerinden yıldız izi yap", self.yildiz_izi)])
         y = m.addMenu("Döndür ve çevir")
         sol = E(y, "Sola döndür", lambda: self._geometri(islem.dondur, -1), "Ctrl+Left")
         sag = E(y, "Sağa döndür", lambda: self._geometri(islem.dondur, 1), "Ctrl+Right")
@@ -2502,6 +2504,12 @@ class Pencere(AnaPencere):
     def odak(self):
         self._tek_kare("Netlik birleştirme", 12, "odak", coklu.odak)
 
+    def uzun_pozlama(self):
+        self._tek_kare("Uzun pozlama", 200, "uzun", coklu.uzun_pozlama)
+
+    def yildiz_izi(self):
+        self._tek_kare("Yıldız izi", 500, "yildiz", coklu.yildiz_izi)
+
     def _tek_kare(self, baslik, cok, ek, birlestir):
         yollar = self._coklu_secili(baslik, cok)
         if not yollar:
@@ -2509,7 +2517,7 @@ class Pencere(AnaPencere):
         hedef = dosya.bos_ad(yollar[0].with_name(f"{yollar[0].stem}_{ek}.tif"))
 
         def is_():
-            dosya.disa_aktar(None, hedef, birlestir([self._ac_adli(y) for y in yollar]), islem.varsayilan())
+            dosya.disa_aktar(None, hedef, birlestir(map(self._ac_adli, yollar)), islem.varsayilan())
         self.bildir(f"{len(yollar)} fotoğraf birleştiriliyor...")
         self.coklu_isci.ekle((ek, hedef), is_)
 

@@ -77,6 +77,47 @@ def test_hdr():
     assert coklu.hdr([duzluk, duzluk]).shape == duzluk.shape  # hizalanacak ayrıntı yok: çökmemeli
 
 
+def test_hareket_izi():
+    """Kareler arasında yer değiştiren nesne iz bırakmaz, yalnız ortadaki çekimdeki yerinde durur."""
+    r = np.random.default_rng(3)
+    s = cv2.normalize(cv2.GaussianBlur(r.random((500, 700)).astype(np.float32), (0, 0), 5), None, 0.1, 0.5, cv2.NORM_MINMAX)
+
+    def cek(ev, x):
+        k = np.dstack([s, s * 0.9, s * 0.8])
+        if x is not None:
+            k[200:300, x:x + 50] = (0.03, 0.05, 0.3)
+        return (np.clip(k * 2.0 ** ev, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
+    for ad, birlestir, evler in (("hdr", coklu.hdr, (-1.5, 0, 1.5)), ("odak", coklu.odak, (0, 0, 0))):
+        bos = birlestir([cek(e, None) for e in evler]) / 65535
+        dolu = birlestir([cek(e, x) for e, x in zip(evler, (100, 300, 500))]) / 65535
+        assert bos.shape == dolu.shape == (500, 700, 3), ad
+        iz = max(np.abs(dolu - bos)[210:290, x + 8:x + 42].mean() for x in (100, 500))
+        nesne = np.abs(dolu - bos)[210:290, 308:342].mean()
+        print(f"  {ad}: iz {iz:.3f}, nesne {nesne:.3f}")
+        assert iz < 0.03 and nesne > 0.15, ad
+
+
+def test_uzun_pozlama():
+    """Durağan yer aynı kalır, bir karede geçen silinir; yıldız izi en parlağı tutar."""
+    taban = ornek(300, 200)
+    kareler = [taban.copy() for _ in range(12)]
+    for i, k in enumerate(kareler):
+        k[90:100, 20 * i:20 * i + 20] = 0
+    y = coklu.uzun_pozlama(iter(kareler)) / 65535
+    assert np.abs(y - taban / 255)[:80].max() < 0.01 and np.abs(y - taban / 255)[90:100, :240].mean() < 0.04
+    gece = [np.full((60, 200, 3), 5, np.uint8) for _ in range(10)]
+    for i, k in enumerate(gece):
+        k[30, 20 * i:20 * i + 20] = 220
+    y = coklu.yildiz_izi(iter(gece)) >> 8
+    assert (y[30] >= 219).all() and (y[:29] == 5).all()
+    for f in (coklu.uzun_pozlama, coklu.yildiz_izi):
+        try:
+            f([taban, taban[:-4]])
+            raise SystemExit("farklı boyda fotoğrafları kabul etti")
+        except ValueError:
+            pass
+
+
 def test_odak():
     r = np.random.default_rng(5)
     net = cv2.resize(r.integers(0, 255, (300, 450, 3), np.uint8), (900, 600), interpolation=cv2.INTER_NEAREST)
@@ -177,6 +218,8 @@ def test_susle(d):
 if __name__ == "__main__":
     test_kolaj()
     test_hdr()
+    test_hareket_izi()
+    test_uzun_pozlama()
     test_odak()
     test_panorama()
     with tempfile.TemporaryDirectory() as d:

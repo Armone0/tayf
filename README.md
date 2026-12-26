@@ -42,7 +42,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 - **Onarım:** leke silme, otomatik ışık ve beyaz ayarı, beyaz ayarı damlalığı, eğiklik ve perspektif (istersen kendisi düzeltir), fıçı ve renk saçılması düzeltme
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; beğendiğin başka bir fotoğrafın renklerini alırsın; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
-- **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
+- **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), uzun pozlama, yıldız izi, ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla netleştirme ve büyütme:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
 - **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
@@ -242,7 +242,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Eğikliği kendisi düzeltirken düz çizgilere bakar: yukarı doğru daralan kule gibi gerçekten eğik yapıları da dikleştirmeye çalışabilir.
 - Başka fotoğraftan renk alırken konu tanınmaz, bütün karenin renk dağılımı eşlenir: iki fotoğraf çok ayrıysa ten ya da gök boyanmış görünebilir, gücünü azalt.
 - RAW açma ve çekim ışığı gerçek dosyalarla yalnız iki telefonun DNG'lerinde sınandı; Gün ışığı ve Bulutlu gece fotoğrafını çok sarartabilir.
-- HDR, odak birleştirme ve panorama yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
+- HDR, odak birleştirme, panorama, uzun pozlama ve yıldız izi yalnızca yapay görüntülerle denendi. HDR'de hareket eden şey ortadaki çekimde bembeyaz ya da simsiyahsa iz yine kalabilir.
 - Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer. Odağı kaçmış fotoğrafı düzeltmez; kumaş gibi çok sık desenleri değiştirebilir.
 - Kişi maskesi fotoğraftaki bütün kişileri birlikte seçer; saç telini tek tek, gözü ve dudağı ayrıca seçemez. Kedi gibi hayvanları da kişi sanabilir.
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
