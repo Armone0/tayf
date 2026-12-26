@@ -139,7 +139,7 @@ def main(d):
     print("tamam gönder")
     projeler(d)
     print("tamam projeler")
-    paneller()
+    paneller(d)
     ekran(d)
     print("tamam ekran")
     del uyg
@@ -303,7 +303,7 @@ def gonder(d, yol, im):
     w.close()
 
 
-def paneller():
+def paneller(d):
     """Korkut dışında her modülün sol ve sağ paneli ayrı ayrı gizlenir; iş ortada kalır, eğitim panelleri geri açar."""
     w = uygulama.Pencere()
     w.menu_goster()
