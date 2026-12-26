@@ -19,7 +19,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini seçersin. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
 | Modül | Ne işe yarar | Adı nereden |
 |---|---|---|
@@ -28,6 +28,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Umay** | Hazır tasarım: gönderi, hikâye, afiş | Bereket tanrıçası |
 | **Tulpar** | Vektör çizim: logo, ikon | Kanatlı at |
 | **Mergen** | Piksel çizim: oyun karakteri, simge | Okunu şaşırmayan bilge nişancı |
+| **Akana** | Beyaz tahta: akış şeması, kroki, not | Sonsuz sudan çıkıp yaratma ilhamı veren Ak Ana |
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
 | **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
@@ -36,15 +37,16 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 
 <img src="docs/ekran/duzenle.jpg" alt="Düzenleme ekranı: roket fotoğrafının öncesi ve sonrası yan yana" width="100%">
 
-- **Işık ve renk:** pozlama, kontrast, gölgeler, ton eğrisi, renk karışımı, renklendirme, sis giderme, gren azaltma
-- **Bölgesel ayar:** fırça, doğrusal, dairesel, renge ve parlaklığa göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur; maskeler birbirine eklenir, birbirinden çıkarılır
-- **Onarım:** leke silme, otomatik ışık ve beyaz ayarı, beyaz ayarı damlalığı, eğiklik ve perspektif (istersen kendisi düzeltir), fıçı ve renk saçılması düzeltme
-- **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
-- **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
-- **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), ayar kopyalama, toplu dışa aktarma
+- **Işık ve renk:** pozlama, kontrast, gölgeler, ton eğrisi, renk karışımı, tek renk ayarı, renklendirme, sis giderme, gren azaltma
+- **Bölgesel ayar:** fırça, doğrusal, dairesel, renge ve parlaklığa göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur; seçtiğin yeri mercek gibi bulanıklaştırır, minyatür (tilt-shift) yapar; maskeler birbirine eklenir, birbirinden çıkarılır
+- **Onarım:** leke silme, otomatik ışık ve beyaz ayarı, beyaz ayarı damlalığı, eğiklik ve perspektif (istersen kendisi düzeltir), kırpma önerisi, fıçı ve renk saçılması düzeltme
+- **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; beğendiğin başka bir fotoğrafın renklerini alırsın; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
+- **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma, etikete göre klasörleme, kontakt baskı, moodboard
+- **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), uzun pozlama, yıldız izi, başka fotoğrafın gökyüzünü koyma, ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla netleştirme ve büyütme:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
+- **360° fotoğraf:** önizlemede içinde sürükleyerek gezersin
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
-- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; sırayı gösteren kuyruk
+- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; çekim, yazar ve telif bilgisi, istersen konumsuz; sırayı gösteren kuyruk
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
 
@@ -64,13 +66,14 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 <img src="docs/ekran/studyo.jpg" alt="Ülgen: arka planı silinmiş bir fincan, uzay fotoğrafının üstünde" width="100%">
 
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
-- Katmanlar, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
+- Katmanlar, katman klasörleri, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
 - **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
 - Sıvılaştırma, hizalama kılavuzları
 - Çökmeye karşı kendiliğinden yedek
 - Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
-- Fırça, silgi, klon damga, leke silme, yazı
+- Fırça, silgi, klon damga, leke silme, yazı; çizim tabletinde kalem basıncı
+- **Photoshop dosyaları:** `.psd` ve `.psb` katmanlarıyla açılır, düz renkli şekiller ve yazılar düzenlenebilir gelir
 - **Yazı tipleri:** 8 hazır yazı tipi gelir, indirdiğini Windows'a kurmadan eklersin
 - Şekiller: rengi ve kenarı sonradan değişir
 - **Şablonlar:** gönderi, hikâye, video kapağı; kendi tasarımını da şablon yaparsın
@@ -84,6 +87,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Birkaç şekli birlikte seçme, gruplama, kilitleme, hizalama ve aralık eşitleme; ızgara ve cetvel
 - Tulpar ile Ulukayın arasında kopyala-yapıştır
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
+- Kesikli ve noktalı çizgi, ok uçları
+- SVG dosyası açma: şekil, yazı ve gruplar düzenlenebilir gelir
 - SVG, PNG ve JPEG olarak kaydetme
 - Şekilleri ve yazıları Ülgen'deki fotoğrafın üstüne (Ctrl+L) ya da Ulukayın'daki sayfaya gönderme
 
@@ -91,38 +96,68 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 <img src="docs/ekran/tasarim.jpg" alt="Umay: solda hazır tasarımlar, ortada seçili yazısıyla ürün gönderisi, sağda yazı ayarları, altta sayfa şeridi" width="100%">
 
-- **Şablonlar:** gönderi, hikâye, video kapağı, sunum, davetiye, afiş, kartvizit, albüm ve kitap kapağı; kendi tasarımını da şablon yaparsın
-- **Öğeler:** 80'den çok şekil, fotoğraf çerçevesi, çizgi, süs ve ikon; tıkla ya da sürükle, fotoğrafı çerçevenin üstüne bırak
-- **Yazı:** hazır yazı takımları; çift tıkla ve yaz, tipi, boyu ve rengi yanında
-- **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir
-- **Zemin:** düz renk, renk geçişi, desen ya da fotoğraf
+- **Şablonlar:** 52 hazır tasarım: gönderi, hikâye, video kapağı, sunum, davetiye, afiş, kartvizit, özgeçmiş, menü, takvim, duvar kâğıdı, albüm ve kitap kapağı; kendi tasarımını da şablon yaparsın
+- **Öğeler:** 160'tan çok şekil, fotoğraf çerçevesi, renkli çıkartma, çizgi, süs ve ikon; tıkla ya da sürükle, fotoğrafı çerçevenin üstüne bırak
+- **Görselden öğe çıkarma:** fotoğrafta bir nesneye tıkla, zemini saydam ayrı bir öğe olsun ve Öğelerim'de kalsın
+- **Yazı:** hazır yazı takımları; tuvalin üstünde çift tıkla ve yaz; gölge, neon, içi boş, yankı gibi tıklanan 9 efekt, kavis ve harf aralığı; beğendiğin yazının stilini sakla, birbirine yakışan yazı tiplerini tek tıkla uygula
+- **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir; paleti fotoğraftan da çıkarır
+- **Marka:** renklerini, yazı tiplerini ve logonu bir kez kaydet, her tasarıma tek tıkla uygula
+- **Zemin:** düz renk, renk geçişi, desen, doku ya da fotoğraf
+- **Her sayfada:** logo ve sayfa numarası gibi öğeler bir kez konur, bütün sayfalarda görünür
 - **Boyut:** gönderiyi hikâyeye, sunuma ya da afişe uyarlar
 - **İçe aktarma:** PowerPoint (`.pptx`) ve PDF, düzenlenebilir katmanlar olarak açılır; eksik ya da farklı gelen her şeyi listeler. Canva tasarımı da oradan PPTX ya da PDF indirilerek alınır
+- **Hareket:** öğelere giriş, çıkış ve sürekli hareket, sayfa geçişi; GIF ya da sessiz MP4
 - PNG, JPEG ve çok sayfalı PDF; projesi `.tds` dosyasıdır
 
 ### Mergen: piksel çizim
 
 <img src="docs/ekran/piksel.jpg" alt="Mergen: ortada ızgaralı tuvalde piksel piksel çizilmiş baykuş, üstte fırça ayarları, sağda renk kaydırıcıları, palet ve katmanlar, altta animasyonun kareleri" width="100%">
 
-- **Çizim:** kalem, silgi, doldurma, çizgi, dikdörtgen ve elips; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
+- **Çizim:** kalem, silgi, doldurma, çizgi, eğri, dikdörtgen, çokgen, elips ve sprey; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
 - **Ayna:** yarısını çiz, öbür yarısı kendisi çıkar; ekseni istediğin yere sürükle
-- **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, çevir, kopyala, başka uygulamadan resim yapıştır
+- **Karo seti ve harita:** çizimi karolara böl, karoları tuvale dizerek sahne kur; bir karoyu değiştirince bütün eşleri değişsin; Tiled haritası (`.tmj`) olarak aktar
+- **Yazı:** Türkçe harfli iki piksel yazı tipi ya da bilgisayarındaki yazı tipleri, bulanmadan
+- **Karo modu:** çizim yan yana döşenir, kenardan çıkan çizgi karşıdan girer; dikişsiz desen için
+- **Işık, gölge, geçiş:** gölge fırçası rengi paletteki komşu tona çeker; renk geçişi titretmeyle karışır; seçtiğin pikseller fırça ucu olur
+- **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, tuvalde serbestçe döndür ve büyüt, çevir, kopyala, başka uygulamadan resim yapıştır
 - **Renk:** ton, doygunluk ve parlaklık kaydırıcıları; seçili rengin gölge ve ışık tonları kendisi çıkar
-- **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç
-- **Katmanlar:** sırala, gizle, birleştir, saydamlaştır; dış çizgi ekle, bir rengi her yerde değiştir
-- **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösteren soğan zarı, yürüme ve zıplama gibi bölümlere etiket
-- **GIF ve PNG:** hareketli GIF açar ve verir; gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
+- **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç; çizimi titreterek az renge indir, yalnız paletle çiz, paletteki rengi değiştirince çizim de değişsin
+- **Katmanlar:** sırala, grupla, gizle, kilitle, birleştir, saydamlaştır; çarpma ve ekran gibi karışım modları; dış çizgi ekle, bir rengi her yerde değiştir
+- **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösterme, yürüme ve zıplama gibi bölümlere etiket, birine çizince hepsi değişen bağlı kareler
+- **Örnek resim:** bakarak çizmek için tuvalde soluk durur, çizime karışmaz
+- **GIF, WebP ve PNG:** hareketli GIF, WebP ve PNG açar ve verir; gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
+- **Fotoğraftan:** fotoğrafı istediğin boya ve renk sayısına indirir; Ayzıt, Ülgen ve Umay'dan da gönderilir
+- **Sprite tablosu:** kareleri tek resme dizer, oyun motoru için yanına JSON yazar; hazır tabloyu da karelere ayırıp açar
+
+### Akana: beyaz tahta
+
+<img src="docs/ekran/tahta.jpg" alt="Akana: elle çizilmiş gibi duran bir akış şeması; seçili eşkenar dörtgen, ona bağlı oklar ve sağda rengi, dokusu, yazısı" width="100%">
+
+- **Sonsuz tahta:** istediğin yöne kay, yakınlaş; beyaz, krem ya da koyu zemin
+- **Elle çizilmiş görünüm:** kutu, eşkenar dörtgen, elips, ok, çizgi; titremeyi kapatınca cetvelle çizilmiş gibi durur
+- **Bağlanan oklar:** bir şekilden ötekine sürükle; şekli taşıyınca ok peşinden gelir, ortasından çekince bükülür; istersen yalnız dik açılarla, aradaki şekillerin çevresinden dolaşarak gider. Ok ve çizgi tıklaya tıklaya da çizilir
+- **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
+- **Çerçeve:** öğeleri bir arada taşır, tek başına dışa aktarılır
+- **Düzenleme:** hizala, dağıt, çevir, kilitle, biçimi kopyala, resmi kırp, yazılarda ara; `Ctrl` + ok tuşu bağlı yeni şekil koyar
+- **Hizalama:** taşırken kılavuz çizgileri çıkar, istersen her şey noktalara oturur
+- **Yazı:** şekle ya da oka çift tıkla ve yaz; kutu yazıya göre uzar
+- **Kalem ve silgi:** hızlıca karala, üstünden geçerek sil; resim yapıştır ya da sürükle
+- **Gönder:** öbür modüllerden fotoğraf, tasarım ve sayfa alır; Tulpar'a ve Ulukayın'a şekilleri ve yazıları düzenlenebilir gider
+- **Öğe listesi:** sağda bütün öğeler sırasıyla durur; tıklayınca seçilir ve görünür, sürükleyince öne ya da arkaya gider
+- **Dosyalar:** PNG, SVG ve PDF verir (istersen her çerçeve ayrı sayfa), SVG'yi düzenlenebilir öğelerle açar, `.excalidraw` çizimlerini açar ve yazar; projesi `.tht` dosyasıdır
 
 ### Ulukayın: sayfalar
 
-- Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası
+- Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası. Kapak ya da bölüm başı için ayrı ana sayfalar da olur
 - Kendisi satır atlayan metin kutuları, kenar boşluğu, sütun ve taşma payı çizgileri
+- **Akan yazı:** kutuya sığmayan yazı başka kutuda ya da kendiliğinden açılan yeni sayfalarda sürer; bir yer değişince gerisi yeniden akar
 - Tulpar'daki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
 - Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
 - **Listeden üret:** yazının yerine `{Ad}` koy, CSV listeni seç; yüzlerce kişinin sertifikası ya da kartviziti tek belgede hazır
 - **QR kod:** bağlantı, Wi-Fi ya da kişi kartı; vektördür, listeden üretirken herkesin kodu ayrı olabilir
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
+- **Matbaa için CMYK PDF:** renkler matbaanın profiliyle çevrilir, siyah yazı tek mürekkeple basılır; istenirse taşma payı ve kesim çizgileri eklenir
 
 ### Bitig: PDF
 
@@ -130,10 +165,12 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Yazıyı değiştirme:** PDF'teki satıra tıkla, yeni metni yaz; görselleri taşı, değiştir, sil
 - **İşaretleme:** vurgu, altını ve üstünü çizme, kalem, ok, şekil, yazı ve görsel ekleme
-- **İmza:** fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını ver, zemini kendisi temizler
+- **İmza:** fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını ver, zemini kendisi temizler; sakla, sonra tek tıkla koy
 - **Karartma:** gizli bilgi yalnız örtülmez, dosyadan silinir
 - **Sayfalar:** PDF ve resimleri birleştir, sırala, döndür, çoğalt, sil; sayfa numarası ve filigran ekle
-- **Arama:** bulduklarını tek tıkla vurgula ya da karart
+- **Arama:** bulduklarını tek tıkla vurgula, karart ya da başka yazıyla değiştir
+- **Form:** doldurulabilir PDF'in alanlarına tıkla ve yaz
+- **Parola:** kaydettiğin PDF yalnız parolayla açılsın (AES-256)
 - **Dışa aktarma:** böl, küçült, sayfaları PNG ya da JPEG yap, yazıları ve görselleri çıkar
 
 Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
@@ -160,7 +197,7 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-2.8.1-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-2.8.1-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
+1. **[Tayf-2.19-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-2.19-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. Bir modülü ilk açtığında kısa bir eğitim önerir.
 
@@ -182,9 +219,9 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar ve Ulukayın'da açık olan işini görür, ekrandakini sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafın kalitesini artırır: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Ülgen'de yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Tulpar'da serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Ülgen, Tulpar ve Ulukayın'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar, Ulukayın ve Umay'da açık olan işini görür, ekrandakini sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafın kalitesini artırır: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Ülgen'de yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Tulpar'da serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Ülgen, Tulpar ve Ulukayın'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez. Korkut'ta açık müziğe kanal, nota, ritim, düzen ve efekt ekler; sesi duyamaz, nasıl duyulduğunu ona sen söylersin.
 
-- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen dört modülde açık olan işin bu klasörlerin dışında olsa da görünür.
+- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen bu beş modülde ve Korkut'ta açık olan işin bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
 - Tayf internete bağlanmaz, ama yapay zekânın baktığı resimler kullandığın yapay zekâ hizmetine gider.
 - Tayf'ı güncellemeden önce yapay zekâ uygulamasını kapat; arka planda çalışan Tayf dosyaları kilitler.
@@ -220,21 +257,26 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Fotoğrafın üstünde sürükleyerek renk değiştirme, o rengi fotoğrafın her yerinde değiştirir; yalnız bir yer için renk maskesi kullan.
 - Otomatik beyaz ayarı, tek rengin kapladığı fotoğrafta (yakın çekim çiçek, gün batımı) konunun rengini ışık sanıp biraz soldurabilir.
 - Eğikliği kendisi düzeltirken düz çizgilere bakar: yukarı doğru daralan kule gibi gerçekten eğik yapıları da dikleştirmeye çalışabilir.
+- Başka fotoğraftan renk alırken konu tanınmaz, bütün karenin renk dağılımı eşlenir: iki fotoğraf çok ayrıysa ten ya da gök boyanmış görünebilir, gücünü azalt.
 - RAW açma ve çekim ışığı gerçek dosyalarla yalnız iki telefonun DNG'lerinde sınandı; Gün ışığı ve Bulutlu gece fotoğrafını çok sarartabilir.
-- HDR, odak birleştirme ve panorama yalnızca yapay görüntülerle denendi; çekimler arasında hareket eden şeyler iz bırakabilir.
+- HDR, odak birleştirme, panorama, uzun pozlama ve yıldız izi yalnızca yapay görüntülerle denendi. HDR'de hareket eden şey ortadaki çekimde bembeyaz ya da simsiyahsa iz yine kalabilir.
 - Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer. Odağı kaçmış fotoğrafı düzeltmez; kumaş gibi çok sık desenleri değiştirebilir.
 - Kişi maskesi fotoğraftaki bütün kişileri birlikte seçer; saç telini tek tek, gözü ve dudağı ayrıca seçemez. Kedi gibi hayvanları da kişi sanabilir.
+- Manzara maskesi yeşilliği, suyu, dağı, binayı ve yolu kabaca ayırır: yakın çekimde ve iç mekânda yanılır, bulanık arka planı su sanabilir.
+- Derinlik tek fotoğraftan tahmin edilir; metre değil, fotoğrafın içindeki yakın ve uzak sırasıdır. Ayna ve cam yanıltabilir.
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
+- Gökyüzü değiştirme bu tanımaya dayanır. Kafes kule ve sık dal arasındaki gökyüzü eski hâliyle kalabilir, gökyüzünün önündeki açık renkli ince nesne silinebilir; sudaki yansıma değişmez.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video düzenlemez ([değerlendirme](docs/video-ses.md)).
-- Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
+- Korkut'ta çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
-- Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
-- Umay daha ilk aşamasında: hareketli gönderi ve marka seti yok. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
-- Mergen henüz oyunlar için sprite tablosu vermez. Tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
+- Bitig'de karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur.
+- Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
+- Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
+- Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
-- PSD dosyalarını açmaz.
+- PSD'de iç içe klasörler tek klasör olur; eğriler, seviyeler gibi bizde olmayan ayar katmanları, desen ve kabartma efektleri gelmez. PSD olarak kaydetmez.
 - WebP'nin bir kenarı en çok 16383 piksel olabilir; daha uzun fotoğrafı WebP olarak kaydetmez, nedenini söyler.
 
 ## Teşekkürler
@@ -257,8 +299,13 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
 | [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (tıklanan nesneyi bulma modeli, [ONNX kopyası](https://huggingface.co/Acly/MobileSAM) üzerinden) | Apache-2.0 |
 | [MediaPipe Selfie Multiclass](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (kişi bulma modeli, ONNX'e çevrildi) | [Apache-2.0](tayf/model/kisi-LISANS.txt) |
+| [DeepLabv3+](https://github.com/tensorflow/models/tree/master/research/deeplab) (manzara modeli, ONNX'e çevrildi) | [Apache-2.0](tayf/model/manzara-LISANS.txt) |
+| [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (derinlik modeli, [ONNX kopyası](https://github.com/fabio-sim/Depth-Anything-ONNX) üzerinden) | [Apache-2.0](tayf/model/derinlik-LISANS.txt) |
 | [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](tayf/yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](tayf/model/buyut-LISANS.txt) |
+| [VCSL](https://github.com/sgossner/VCSL) (piyano, arp, klavsen, davul, darbuka ve def kayıtları) | [CC0-1.0](tayf/kayitlar/LISANS.txt) |
+| [FreePats](https://freepats.zenvoid.org) naylon gitar ve bas kayıtları | [CC0-1.0](tayf/kayitlar/LISANS.txt) |
+| [FreePats](https://freepats.zenvoid.org/Guitar/steel-acoustic-guitar.html) çelik gitar kayıtları (FlameStudios) | [GPL-3.0 ve sonrası, besteler için özel istisna](tayf/kayitlar/LISANS.txt) |
 
 </details>
 

@@ -1,24 +1,36 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Tasarım bölümünün kontrolleri. Çalıştır: python testler/test_tasarim.py [ekran görüntüsü klasörü]"""
+import json
 import sys
 import tempfile
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import egitim
+import hareket as H
+import ogecikar
+import sayfa as S
 import tasarim as T
 import tasarimciz as Z
+import tasarimhareket as R
+import tasarimmarka as M
 import uygulama
-from sayfa import Metin, belge_oku
+import yaziefekt as Y
+import zeka
+from katman import birlestir, bos, dizi, qimage
+from sayfa import Metin, belge_oku, belge_yaz
 from tasarimsablon import SABLONLAR
 from test_uygulama import bekle, suruk
+from test_zeka import nesneler
 
 SABLON = {ad: uret for ad, _, uret in SABLONLAR}
 COK = "İpuçları, 3 sayfa"
@@ -61,7 +73,7 @@ def kutucuk(p, ad):
 
 def test_malzeme():
     """Her şablon, öğe ve hazır yazı kurulur; yazılar kutusuna sığar; boyut ve palet değişince de taşmaz."""
-    assert {t for _, t, _ in SABLONLAR} <= {b[1] for b in T.BOYUTLAR}
+    assert {t for _, t, _ in SABLONLAR} <= {*(b[1] for b in T.BOYUTLAR), "Takvim ve plan"} and len(SABLON) == len(SABLONLAR)
     for ad, _, uret in SABLONLAR:
         b = uret()
         w, h = b["bilgi"]["w"], b["bilgi"]["h"]
@@ -75,9 +87,14 @@ def test_malzeme():
         once = T.renkler(b["sayfalar"])
         yeni = T.renk_degistir(b["sayfalar"], T.palet_esle(once, T.PALETLER["Orman"]))
         assert set(T.renkler(yeni)) != set(once) == set(T.renkler(b["sayfalar"])), f"{ad}: palet kopyaya uygulanır"
+    for ad in (*T.DESENLER, *T.DOKULAR):
+        im = Z.ciz([T.zemin(600, 400, "#7d8f8a"), T.desen(ad, 600, 400, "#ffffff")], 600, 400, 150, 100, 1).toImage()
+        assert len({im.pixel(x, y) for x in range(0, 150, 3) for y in range(0, 100, 3)}) > 1, ad
     for tur, ogeler in T.OGELER.items():
         for ad in ogeler:
-            for k in T.oge(tur, ad, 500, 500, 200, "#123456"):
+            L = T.oge(tur, ad, 500, 500, 200, "#123456")
+            assert tur != "Çıkartmalar" or {k.grup for k in L} == {1} and not any(k.yazi and k.tasti() for k in L), ad
+            for k in L[:1] if tur == "Çıkartmalar" else L:  # çıkartmanın en altı bütününü taşır
                 assert QRectF(QPointF(0, 0), QSizeF(*k.boyut())).contains(k.matris().inverted()[0].map(QPointF(500, 500))) and k.boyut()[0] >= 10, ad
 
 
@@ -110,6 +127,8 @@ def test_yazi():
     p.y_metin.selectAll()
     QTest.keyClicks(p.y_metin, "Yeni sezon")
     assert k.yazi["metin"] == "Yeni sezon" and k.ad == p.liste.currentItem().text() == "Yeni sezon" and p.y_metin.textCursor().position() == 10
+    p.y_hiza["iki"].click()
+    assert k.yazi["hiza"] == "iki" and p.y_hiza["iki"].isChecked()
     p.y_hiza["sag"].click()
     sag = k.matris().map(QPointF(k.boyut()[0], 0))
     p.y_boy.setValue(700)
@@ -130,6 +149,203 @@ def test_yazi():
     p._yazi_tikla(QPointF(k.x, k.y))
     assert p.s.katman() is k and p.y_metin.textCursor().hasSelection(), "çift tık yazıyı sağdaki kutuda açar"
     kapat(p)
+
+
+def test_uzayan_yazi():
+    """Uzayan yazı altındakinin üstüne binmez, kısalınca alttaki yerine döner; ayar seçili bütün yazılara uygulanır."""
+    p = pencere()
+    p.hazir_yazi("Metin ekle")
+    ust = p.s.katman()
+    p.hazir_yazi("Metin ekle")
+    alt = p.s.katman()
+    alt.y = ust.y + ust.boyut()[1] + 10
+    p.oge_koy("Şekiller", "Kare", QPointF(540, 150))
+    kare_ = p.s.katman()
+    p.adim()
+    yer, kare_y = alt.y, kare_.y
+    p.s.tiklandi.emit(next(i for i, k in enumerate(p.s.katmanlar) if k is ust))
+    p.y_metin.setPlainText("bir\niki\nüç\ndört")
+    kutu = Z.kutusu
+    assert alt.y > yer + 50 and kutu([alt]).top() >= kutu([ust]).bottom() and kare_.y == kare_y
+    p.y_metin.setPlainText("bir")
+    assert abs(alt.y - yer) < 0.01
+    p.s._sec([ust, alt], next(i for i, k in enumerate(p.s.katmanlar) if k is alt))
+    p._yazi_yaz(renk="#123456")
+    p.y_boy.setValue(80)
+    assert {k.yazi["renk"] for k in (ust, alt)} == {"#123456"} and {round(k.yazi["boy"] * k.olcek) for k in (ust, alt)} == {80}
+    assert all(b.isHidden() for b in p.islem_d), "tek şekil varken birleştirme düğmesi çıkmaz"
+    p._bekleyeni_yaz()
+    kapat(p)
+
+
+def test_efekt(d):
+    """Her hazır efekt çizilir, yazı yerinden oynamaz, dosyaya yazılır, renk değiştirme kopyayı bozmaz; bozuk değer başlangıca döner."""
+    p = pencere()
+    p.zemin_koy("#ffffff")
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+
+    def resim():
+        return dizi(birlestir(p.s.katmanlar, p.s.w, p.s.h)).copy()
+    duz, yer = resim(), k.matris().map(QPointF(k._pay(), k._pay()))
+    gorulen = [duz]
+    for tur, (ad, _, alanlar) in Y.TURLER.items():
+        next(x for x in p.efekt_izgara.kutucuklar if x.tur == tur).click()
+        assert k.yazi["efekt"]["tur"] == tur and yakin(k.matris().map(QPointF(k._pay(), k._pay())), yer, 0.01), ad
+        r = resim()
+        assert all((r != x).any() for x in gorulen), f"{ad}: görünüşü öbürlerinden ayrı olmalı"
+        gorulen.append(r)
+        for a, _, az, cok, _ in alanlar:
+            p.efekt_kutu[a]._yeni(cok)
+            assert k.yazi["efekt"][a] == cok
+            p.efekt_kutu[a]._yeni(az)
+        im = k._yazi_resmi(1.0)[1]
+        assert all(im.pixelColor(x, y).alpha() < 40 for x in (0, im.width() - 1) for y in (0, im.height() - 1)), f"{ad}: kenarda kesilmemeli"
+    p.efekt_sec("cift")
+    p._bekleyeni_yaz()
+    belge_yaz(d / "e.tds", p._belge())
+    k2 = belge_oku(d / "e.tds")["sayfalar"][0][-1]
+    assert k2.yazi["efekt"] == k.yazi["efekt"]
+    yeni = T.renk_degistir(p.sayfalar, {k.yazi["efekt"]["renk"]: "#010203"})
+    assert yeni[0][-1].yazi["efekt"]["renk"] == "#010203" != k.yazi["efekt"]["renk"]
+    assert Y.oku({"tur": "yok"}) is None and Y.oku({"tur": "golge", "renk": 5, "guc": float("nan"), "uzaklik": 999}) == {**Y.yeni("golge", "#000000"), "uzaklik": 40}
+    # kavis yazıyı ortasında tutar; kapanınca kutu metne yeniden uyar
+    orta = k.x, k.y
+    p.y_kavis._yeni(60)
+    assert not k.kutulu() and (k.x, k.y) == orta
+    p.y_boy.setValue(200)
+    p.y_kavis._yeni(0)
+    assert k.kutulu() and not k.tasti()
+    p.efekt_sec(None)
+    assert not k.yazi["efekt"] and p.efekt_panel.isHidden()
+    p._bekleyeni_yaz()
+    kapat(p)
+
+
+def test_tuvalde_yazma():
+    """Yazarken tuvale tıklamak imleci koyar, sürüklemek harf seçer, dışarı tıklamak bitirir; boş yazı kalmaz."""
+    p = pencere()
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+    p.y_metin.setPlainText("Bir 🙂 iki\nüç")
+    p.s.yazma(True)
+    for yer in (0, 4, 6, 9, 10, 13):
+        r = Z.imlec_yeri(k, yer)[0]
+        assert Z.imlec_bul(k, r.center()) == yer, yer
+        k.aci = 20
+        QTest.mouseClick(p.s, Qt.LeftButton, Qt.NoModifier, ekran(p, k.matris().map(r.center())))
+        k.aci = 0
+        assert p.y_metin.textCursor().position() == yer and p.s.aktif >= 0, yer
+    QTest.keyClicks(p.y_metin, "!")
+    assert k.yazi["metin"].endswith("üç!")
+    a, b = (k.matris().map(Z.imlec_yeri(k, y)[0].center()) for y in (0, 3))
+    cek(p.s, ekran(p, a), ekran(p, b))
+    assert p.y_metin.textCursor().selectedText() == "Bir" and len(Z.imlec_yeri(k, 0, 12)) == 2
+    p.y_metin.setPlainText("")
+    p.s.grab()
+    n = len(p.s.katmanlar)
+    QTest.mouseClick(p.s, Qt.LeftButton, Qt.NoModifier, ekran(p, QPointF(10, 10)))
+    assert not p.s.yaziliyor and len(p.s.katmanlar) == n - 1
+    kapat(p)
+
+
+def test_akici():
+    """Panel kurulurken başka pencere açılıp kapanmaz; fareyle gezinmek tasarımı baştan çizdirmez."""
+    class Goz(QObject):
+        def eventFilter(self, o, e):
+            if e.type() == QEvent.Show and isinstance(o, QWidget) and o.isWindow():
+                acilan.append(type(o).__name__)
+            elif e.type() == QEvent.Paint and p and o is p.s:
+                cizilen.append(o)
+            return False
+    acilan, cizilen, p, goz = [], [], None, Goz()
+    QApplication.instance().installEventFilter(goz)
+    try:
+        p = pencere()
+        for kod, *_ in p.BOLUMLER:
+            p.bolum_ac(kod)
+        ana = uygulama.Pencere()
+        for i in range(1, len(ana._moduller())):
+            ana._modul(i)
+        assert acilan == ["Tasarim"], acilan
+        ana.close()
+        QTest.mouseMove(p.s, QPoint(190, 200))
+        QTest.qWait(200)
+        cizilen.clear()
+        for x in range(10):
+            QTest.mouseMove(p.s, QPoint(200 + 5 * x, 200))
+        QTest.qWait(50)
+        assert p.s.arac == "tasi" and not cizilen, len(cizilen)
+    finally:
+        QApplication.instance().removeEventFilter(goz)
+    kapat(p)
+
+
+def test_oge_cikar(d):
+    """Tıklanan nesne saydam zeminli, kırpılmış öğe olur; Öğelerim'de saklanır, tasarıma konur, silinir. Model yerine rengi seçen sahte bulucu var."""
+    im = bos(3000, 2000)
+    im.fill(QColor("#2050c0"))
+    c = QPainter(im)
+    c.fillRect(600, 400, 900, 700, QColor("#d02020"))
+    c.fillRect(2000, 1000, 500, 500, QColor("#20c030"))
+    c.end()
+
+    def bulucu(rgb, noktalar):
+        (x, y, ekle), = noktalar
+        r = rgb[int(y * 1024), int(x * 1024)]
+        m = (np.abs(rgb.astype(int) - r).sum(2) < 60).astype(np.uint8) * 255
+        return None if m.mean() > 128 or not ekle else m
+    eski, zeka.tiklanan = zeka.tiklanan, bulucu
+    p = pencere()
+    try:
+        p.VERI = d / "veri"
+        p.bolum_ac("oge")
+        assert p.oge_izgara[0].isHidden()
+        w = ogecikar.CikarPenceresi(p, im)
+        w.show()
+        assert not w.tamam.isEnabled()
+
+        def tikla(x, y, tus=Qt.NoModifier):
+            r = w.foto.alan()
+            QTest.mouseClick(w.foto, Qt.LeftButton, tus, QPoint(round(r.x() + r.width() * x / 3000), round(r.y() + r.height() * y / 2000)))
+        tikla(100, 100)
+        assert not w.adimlar and "bulunamadı" in w.bilgi.text()
+        tikla(1000, 700)
+        tikla(2200, 1200)
+        assert len(w.adimlar) == 2
+        tikla(2200, 1200, Qt.AltModifier)
+        tikla(1000, 700, Qt.AltModifier)
+        assert len(w.adimlar) == 3, "seçimi boşaltan tıklama sayılmaz"
+        w.geri()
+        assert w.adimlar[-1][int(1200 * 1024 / 3000), int(2200 * 1024 / 3000)] == 255
+        tikla(2200, 1200, Qt.AltModifier)
+        w.tamam.click()
+        o = w.sonuc
+        assert w.result() == w.Accepted and abs(o.width() - 900) < 12 and abs(o.height() - 700) < 12
+        for x, y in ((o.width() // 2, o.height() // 2), (3, 300), (o.width() - 4, 300), (300, 3)):
+            r = o.pixelColor(x, y)
+            assert r.alpha() < 20 or r.red() > 180 and r.blue() < 70, f"kenarda eski zeminin rengi kalmamalı: {r.getRgb()}"
+        n = len(p.s.katmanlar)
+        p.oge_al(o, 'kır: "mızı"')
+        p.oge_al(o, 'kır: "mızı"')
+        assert len(p.s.katmanlar) == n + 2 and p.s.katman().im.hasAlphaChannel()
+        assert {k.ad for k in p.oge_izgara[0].kutucuklar} == {"kır mızı", "kır mızı (1)"} and not p.oge_izgara[0].isHidden()
+        p.oge_izgara[0].kutucuklar[0].click()
+        assert len(p.s.katmanlar) == n + 3 and p.s.katman().im.size() == o.size()
+        for yol in sorted((d / "veri" / "ogelerim").glob("*.png")):
+            p.oge_sil(yol)
+        assert p.oge_izgara[0].isHidden() and len(p.s.katmanlar) == n + 3
+    finally:
+        zeka.tiklanan = eski
+        p.VERI = None
+    kapat(p)
+    if all(f.exists() for f in zeka.TIKLA):  # asıl model: çizilmiş bir fotoğraftaki kırmızı nesne
+        w = ogecikar.CikarPenceresi(None, qimage(nesneler()))
+        w.tikla(430 / 900, 200 / 900)
+        w.tamam.click()
+        r = w.sonuc.pixelColor(w.sonuc.width() // 2, w.sonuc.height() // 2)
+        assert r.alpha() == 255 and r.red() > 150 and r.blue() < 90 and abs(w.sonuc.width() - 180) < 15, (r.getRgb(), w.sonuc.size())
+        print("  asıl modelle", w.sonuc.width(), w.sonuc.height())
 
 
 def test_fare():
@@ -207,6 +423,15 @@ def test_foto():
         assert [k.ad for k in p.foto_izgara.kutucuklar] == ["manzara.png"] and yol.read_bytes() == once
         p.grab()
         kapat(p)
+        ikinci = Path(t) / "ikinci.png"
+        ikinci.write_bytes(once)
+        p = pencere()  # yeni açılışta bölüme girmeden eklenen fotoğraf eskilerini silmez
+        p.VERI = Path(t)
+        p._ayar_dosyasi().setValue("tasarim_foto", json.dumps([str(yol)]))
+        p.foto_ekle(ikinci)
+        p.bolum_ac("foto")
+        assert [k.ad for k in p.foto_izgara.kutucuklar] == ["ikinci.png", "manzara.png"]
+        kapat(p)
 
 
 def test_dosya(cevap):
@@ -243,6 +468,219 @@ def test_dosya(cevap):
         finally:
             kapat(p)
             Z.Tasarim.VERI = None
+
+
+def test_marka(d):
+    """Marka seti, yazı stilleri, yazı tipi eşleri ve fotoğraftan palet; hepsi yeniden açılınca yerinde."""
+    Z.Tasarim.VERI = d / "marka-veri"
+    p = pencere()
+    try:
+        p.sablon_koy(SABLON["İndirim"](), "İndirim")
+        p.bolum_ac("marka")
+        assert not p.m_uygula.isEnabled()
+        p.marka_ekle("Deneme")
+        m = p.marka()
+        assert m["renkler"] and p.m_uygula.isEnabled() and len(p.m_renk.kutucuklar) == len(m["renkler"])
+        m["renkler"] = []
+        for r in ("#101030", "#c02040", "#f8f0e0"):
+            p.marka_renk_ekle(r)
+        p._marka_font("baslik", "Oswald")
+        p._marka_font("govde", "Lora")
+        Image.new("RGB", (60, 40), "#c02040").save(d / "logo.png")
+        p.marka_logo_ekle(d / "logo.png")
+        p.marka_logo_ekle(d / "logo.png")
+        assert m["logolar"] == ["logo.png", "logo (1).png"] and len(p.m_logo.kutucuklar) == 2
+        p.marka_uygula()
+        assert {k.yazi["font"] for k in p.s.katmanlar if k.yazi} <= {"Oswald", "Lora"}
+        assert set(T.renkler(p.sayfalar)) >= {"#101030", "#c02040", "#f8f0e0"}, "markanın renkleri olduğu gibi geçer"
+        assert not any(k.tasti() for k in p.s.katmanlar if k.yazi)
+        p.git(-1)
+        assert "#c02040" not in T.renkler(p.sayfalar)
+        n = len(p.s.katmanlar)
+        p.m_logo.kutucuklar[0].click()
+        assert len(p.s.katmanlar) == n + 1 and p.s.katman().im
+        p._marka_cikar("logolar", 0)
+        assert [x.name for x in (p.VERI / "marka").iterdir()] == ["logo (1).png"]
+
+        p.bolum_ac("yazi")
+        i, j = [i for i, k in enumerate(p.s.katmanlar) if k.yazi][:2]
+
+        def sec(i):
+            p.s.ek, p.s.aktif = [], i
+            p._yenile()
+        sec(i)
+        k = p.s.katman()
+        k.yazi = {**k.yazi, "renk": "#123456", "font": "Pacifico", "harf": 5}
+        k.degisti()
+        p.stil_sakla()
+        p.stil_sakla()
+        assert len(p.depo["stiller"]) == 1
+        sec(j)
+        metin = p.s.katman().yazi["metin"]
+        p.stil_izgara.kutucuklar[0].click()
+        y = p.s.katman().yazi
+        assert (y["font"], y["renk"], y["harf"], y["metin"]) == ("Pacifico", "#123456", 5, metin) and not p.s.katman().tasti()
+        p.git(-1)
+        p.esi_uygula("Bebas Neue", "Montserrat")
+        assert {k.yazi["font"] for k in p.s.katmanlar if k.yazi} == {"Bebas Neue", "Montserrat"}
+
+        im = np.zeros((60, 100, 3), np.uint8)
+        im[:, :50], im[:, 50:] = (200, 40, 30), (20, 60, 160)
+        Image.fromarray(im).save(d / "iki.png")
+        paletler = T.foto_paletleri(Z.resim_oku(d / "iki.png"))
+        assert all(len(set(x)) == 5 for x in paletler.values()) and paletler == T.foto_paletleri(Z.resim_oku(d / "iki.png"))
+        ton = [Z.QColor(r) for r in paletler["Fotoğraftaki gibi"]]
+        assert any(r.red() > 150 > 100 > r.blue() for r in ton) and any(r.blue() > 130 > 60 > r.red() for r in ton)
+        p._resim_sor = lambda *_: str(d / "iki.png")
+        sec(i)
+        p.bolum_ac("renk")
+        p.fotodan_palet()
+        p.foto_palet.kutucuklar[1].click()
+        assert set(T.renkler(p.sayfalar)) <= set(paletler["Dengeli"])
+    finally:
+        kapat(p)
+    p = pencere()
+    try:
+        assert p.marka()["ad"] == "Deneme" and p.marka()["baslik"] == "Oswald" and len(p.depo["stiller"]) == 1
+        p.bolum_ac("marka")
+        p.marka_sil()
+        assert not p.marka() and not list((p.VERI / "marka").iterdir())
+    finally:
+        kapat(p)
+    (d / "marka-veri" / "marka.json").write_text("{bozuk")
+    assert M.depo_oku(d / "marka-veri" / "marka.json") == {"markalar": [], "secili": 0, "stiller": []}
+    assert (d / "marka-veri" / "marka.bozuk.json").exists(), "okunamayan dosya kenara ayrılır"
+    assert M.marka_oku({"ad": "a", "renkler": ["yok", 5, "#fff"], "logolar": ["../x.png", "y.png"]})["logolar"] == ["y.png"]
+    Z.Tasarim.VERI = None
+
+
+def test_hareket(d):
+    """Giriş, çıkış, sürekli hareket; önizleme; GIF ve MP4; proje dosyasında ve geri almada yerinde."""
+    kutu = (100, 100, 300, 200)
+    for ad in H.GIRISLER:
+        h = H.oku({"giris": ad, "bas": 1, "sure": 0.5})
+        assert H.hal(h, 0.5, 4, kutu, 1000, 1000)["opak"] == 0 and H.hal(h, 1.6, 4, kutu, 1000, 1000) == H.DURGUN != H.hal(h, 1.1, 4, kutu, 1000, 1000), ad
+        assert H.hal(H.oku({"cikis": ad}), 3.9, 4, kutu, 1000, 1000) != H.DURGUN == H.hal(H.oku({"cikis": ad}), 2, 4, kutu, 1000, 1000), ad
+    assert H.oku({"giris": "yok"}) is None and H.oku({"surekli": "Nabız", "sure": float("nan")})["sure"] == 0.7
+    p = pencere()
+    try:
+        p.sablon_koy(SABLON["Yeni ürün"](), "Yeni ürün")
+        p.bolum_ac("hareket")
+        p.hareketli_aktar()
+        assert "hareket yok" in p.statusBar().currentMessage()
+        p.hareket_ver("giris", "Yükselme")
+        hareketli = [k for k in p.s.katmanlar if k.hareket]
+        assert len(hareketli) == sum(not k.kilit for k in p.s.katmanlar) and len({k.hareket["bas"] for k in hareketli}) > 2
+        foto = next(k for k in p.s.katmanlar if k.kirp)
+        assert foto.hareket == p.s.katmanlar[p.s.katmanlar.index(foto) - 1].hareket, "fotoğraf çerçevesiyle birlikte gelir"
+        assert p.onizleme and p.onizleme.im.width() > 100 and not p.onizleme.grab().isNull()
+        QTest.keyClick(p.onizleme, Qt.Key_Escape)
+        assert p.onizleme is None
+        i = next(i for i, k in enumerate(p.s.katmanlar) if k.yazi and not k.grup)
+        p.s.aktif = i
+        p._yenile()
+        assert p.h_sec["giris"].currentText() == "Yükselme"
+        p.hareket_ver("giris", "Daktilo")
+        p.onizleme.kapat()
+        assert p.s.katmanlar[i].hareket["giris"] == "Daktilo" != p.s.katmanlar[i - 1].hareket["giris"]
+        p._hareket_alan("bas", 0.0)
+        p._hareket_bilgi(sure=1.0, gecis=1)
+        p._bekleyeni_yaz()
+        p.git(-1)
+        assert "sure" not in p.bilgi
+        p.git(1)
+        assert p.bilgi["sure"] == 1.0
+
+        o = R.Oynatici(p._belge(), 0.2)
+        duran = dizi(birlestir(p.sayfalar[0], p.s.w, p.s.h).scaled(216, 270, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)).astype(int)
+        son = dizi(o.resim(0.99)).astype(int)
+        assert abs(son - duran)[..., :3].mean() < 4 < abs(dizi(o.resim(0.02)).astype(int) - duran)[..., :3].mean() + 3, "sonunda tasarımın kendisi durur"
+        k = p.s.katmanlar[i].kopya()
+        k.harfler = 3
+        assert 0 < k._yazi_yolu().elementCount() < p.s.katmanlar[i]._yazi_yolu().elementCount()
+
+        yol = d / "hareketli.tds"
+        belge_yaz(yol, p._belge())
+        b = belge_oku(yol)
+        assert b["bilgi"]["sure"] == 1.0 and b["bilgi"]["gecis"] == 1 and [k.hareket for k in b["sayfalar"][0]] == [k.hareket for k in p.sayfalar[0]]
+
+        p._yeni_sayfa([k.kopya() for k in p.s.katmanlar])
+        cikti = d / "Çıktı ğüş"
+        cikti.mkdir()
+        assert R.gif_yaz(cikti / "a.gif", p._belge())
+        with Image.open(cikti / "a.gif") as im:
+            sure, renkler = 0, set()
+            for j in range(im.n_frames):
+                im.seek(j)
+                sure += im.info["duration"]
+                renkler.add(im.convert("RGB").tobytes())
+            assert im.size == (576, 720) and 1900 <= sure <= 2100 and len(renkler) > 10
+        assert R.video_yaz(cikti / "a.mp4", p._belge())
+        if sys.platform == "win32":  # pakette FFmpeg yok: video Windows kodlayıcısıyla yazılmalı
+            assert b"avc1" in (cikti / "a.mp4").read_bytes()
+        v = cv2.VideoCapture(str(cikti / "a.mp4"))
+        kareler = []
+        while (x := v.read())[0]:
+            kareler.append(x[1])
+        v.release()
+        print("video", (cikti / "a.mp4").stat().st_size // 1024, "KB,", len(kareler), "kare")
+        assert abs(len(kareler) - 60) <= 2 and kareler[0].shape[:2] == (1350, 1080)
+        son = dizi(birlestir(p.sayfalar[1], p.s.w, p.s.h))[..., :3].astype(int)
+        assert abs(kareler[-1].astype(int) - son).mean() < 8, "renkler ve yer aynı kalır"
+        assert not R.gif_yaz(cikti / "b.gif", p._belge(), lambda i, n: i < 2) and not R.video_yaz(cikti / "b.mp4", p._belge(), lambda i, n: i < 2)
+        assert sorted(x.name for x in cikti.iterdir()) == ["a.gif", "a.mp4"], "vazgeçince dosya kalmaz"
+        p.hareket_kaldir()
+        assert not any(k.hareket for s in p.sayfalar for k in s)
+    finally:
+        kapat(p)
+
+
+def test_her_sayfada(d):
+    """Her sayfada duran öğe üstte görünür, hareketi sayfa değişince baştan başlamaz; istenen sayfada gösterilmez."""
+    p = pencere()
+    try:
+        p.sablon_koy(SABLON["Yeni ürün"](), "Yeni ürün")
+        p.bolum_ac("hareket")
+        for _ in range(2):
+            p._yeni_sayfa([k.kopya() for k in p.s.katmanlar])
+        p.ana_d.click()
+        assert p.yer == -1 and not p.s.katmanlar and p.s.altlik, "düzenlerken ilk sayfa altta görünür"
+        p.oge_koy("Şekiller", next(iter(T.OGELER["Şekiller"])), QPointF(120, 120))
+        k = p.s.katmanlar[-1]
+        k.vektor["dolgu"] = "#ff00ff"
+        p.adim()
+        p.renk_degis("#ff00ff", "#00ff00")
+        p.hareket_ver("giris", "Yükselme")
+        if p.onizleme:
+            p.onizleme.kapat()
+        assert p.ana[0].hareket and not any(k.hareket for s in p.sayfalar for k in s)
+        p.ana_d.click()
+        assert p.yer == 0 and p.s.ustluk and not p.s.altlik
+
+        def yesil(im):
+            a = dizi(im).astype(int)
+            return bool(((a[..., 1] > 200) & (a[..., 0] < 90) & (a[..., 2] < 90)).any())
+        b = p._belge()
+        assert all(yesil(birlestir(S.sayfada(b, i), p.s.w, p.s.h)) for i in range(3))
+        o = R.Oynatici(b, 0.2)
+        assert R.hareketli(b) and not yesil(o.resim(0)) and yesil(o.resim(o.sayfa - 0.05)) and yesil(o.resim(o.sayfa + 0.01)), "ikinci sayfada yeniden girmez"
+        p.sayfaya_git(1)
+        p.e_ana_yok.trigger()
+        b = p._belge()
+        assert p.e_ana_yok.isChecked() and [yesil(birlestir(S.sayfada(b, i), p.s.w, p.s.h)) for i in range(3)] == [True, False, True]
+        belge_yaz(d / "her.tds", b)
+        b = belge_oku(d / "her.tds")
+        assert b["bilgi"]["ustte"] and b["hangi"] == [0, -1, 0] and b["ana"][0].hareket
+        p.sayfaya_git(-1)
+        p.grab()
+        p.zemin_koy("#112233")
+        assert p.yer == 0 and len(p.ana) == 1, "zemin sayfaya gider"
+        p.sayfaya_git(-1)
+        p.palet_uygula(next(iter(T.PALETLER)))
+        p.hareket_kaldir()
+        assert not p.ana[0].hareket
+    finally:
+        kapat(p)
 
 
 def test_uygulama(klasor):
@@ -286,7 +724,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_fare, test_renk_zemin, test_foto):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici)), lambda: test_hareket(Path(gecici)), lambda: test_her_sayfada(Path(gecici))):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

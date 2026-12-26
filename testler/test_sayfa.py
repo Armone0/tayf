@@ -7,10 +7,12 @@ import re
 import sys
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 
 import cv2
 import numpy as np
+import pypdfium2 as pdfium
 from PIL import Image
 from PyQt5.QtCore import QEvent, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QMouseEvent
@@ -19,6 +21,7 @@ from PyQt5.QtWidgets import QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import katman as K
+import liste
 import sayfa as S
 import uygulama
 from cizim import Cizim
@@ -362,7 +365,7 @@ def test_kilavuz(cek):
         r = k.matris().mapRect(QRectF(0, 0, *k.boyut()))
         QTest.mouseRelease(s, Qt.LeftButton, mod, ekran(p, x + 50, y + 50))
         if bx is None:
-            assert abs(r.left() - sol) > 1
+            assert abs(r.left() - sol) > 0.1  # yapışsa fark sıfır olurdu; ekran pikseline yuvarlama 3'ü azaltabilir
         else:
             assert abs(r.left() - bx) < 1e-6 and (by is None or abs(r.top() - by) < 1e-6), (r, bx, by)
     kapat(p)
@@ -501,6 +504,14 @@ def test_aktar(d, cek):
         assert oku("y.pdf")[2][0] == (0, 0, 612, 859) and not sorular
         with Image.open(d / "x-3.png") as im:
             assert im.size == (2480, 3508) and im.convert("RGB").getpixel((5, 5)) == (255, 255, 255)
+        # önerilen ad: son kullanılan türde, dolu adın sonunda (1), (2); her sayfası ayrı dosya olan çıktıda sayfalara bakılır
+        proje, p.proje, sorulan = p.proje, str(d / "x.tsf"), []
+        QFileDialog.getSaveFileName = lambda *a: sorulan.append(a) or ("", "")
+        for tur, ad in (("PNG, her sayfa ayrı dosya (*.png)", "x (1).png"), ("PDF, bütün sayfalar (*.pdf)", "x (1).pdf")):
+            p.son_tur = tur
+            p.disa_aktar()
+            assert sorulan[-1][2] == str(d / ad) and sorulan[-1][3].startswith(tur), sorulan[-1]
+        p.proje = proje
         p.sayfaya_git(0)
         p._kutu_yaz(yuk=60)
         QFileDialog.getSaveFileName = lambda *a: (str(d / "x.png"), "")
@@ -608,6 +619,169 @@ def test_gorunus(cek):
     kapat(p)
 
 
+def test_analar(d, cek):
+    """Birden çok ana sayfa: her sayfanın kendi ana sayfası, dosyada ve geçmişte."""
+    p = pencere(KUCUK)
+    p.sayfa_ekle()
+    p.sayfa_ekle()  # üç sayfa
+    p.sayfaya_git(-1)
+    p.katman_ekle(kare("#cc0000", 10, 10, 50))
+    p.sayfaya_git(1)
+    p.ana_yaz("Kapak", [])
+    assert p.yer == -2 and p.hangi == [0, 1, 0] and [ad for ad, _ in p.analar] == ["Kapak"]
+    p.katman_ekle(kare("#0000cc", 10, 10, 50))
+
+    def renk(i):
+        return p.sayfa_ciktisi(i).pixelColor(30, 30).name()
+    assert [renk(i) for i in range(3)] == ["#cc0000", "#0000cc", "#cc0000"]
+    p.sayfaya_git(2)
+    p.ana_sec.setCurrentIndex(p.ana_sec.findData(-1))
+    p.ana_sec.activated.emit(p.ana_sec.currentIndex())
+    assert p.hangi == [0, 1, -1] and renk(2) == "#ffffff" and p.ana_sec.currentText() == "Ana: yok"
+    p.sayfaya_git(1)
+    assert p.ana_sec.currentText() == "Ana: Kapak"
+    cek(p, "43_analar")
+    p.sayfa_tasi(-1)
+    assert p.hangi == [1, 0, -1]
+    p.sayfa_cogalt()
+    assert p.hangi == [1, 1, 0, -1]
+    p.sayfa_sil()
+    assert p.hangi == [1, 0, -1]
+    S.belge_yaz(d / "analar.tsf", p._belge())
+    b = S.belge_oku(d / "analar.tsf")
+    assert b["hangi"] == [1, 0, -1] and b["analar"][0][0] == "Kapak" and len(b["analar"][0][1]) == 1
+    S.pdf_yaz(d / "analar.pdf", b)
+    p.sayfaya_git(-2)
+    p.ana_sil()
+    assert p.hangi == [0, 0, -1] and not p.analar and p.yer == -1 and renk(0) == "#cc0000"
+    p.git(-1)
+    assert p.hangi == [1, 0, -1] and len(p.analar) == 1 and p.yer == -1
+    for _ in range(p.sira):
+        p.git(-1)
+    assert not p.analar and len(p.sayfalar) == 1
+    kapat(p)
+
+
+def test_akis(d, cek):
+    """Akan yazı: yeni sayfalara, yeni kutuya, seçili kutulara; hiçbir harf kaybolmaz."""
+    metin = "\n".join(f"{i}. " + UZUN for i in range(1, 9))
+    p = pencere({**KUCUK, "sutun": 1})
+    p.yazi_ekle(dict(YAZI, metin=metin, boy=24), QPointF(100, 60))
+    k = p.s.katman()
+    p._kutu_yaz(yuk=400)
+    p._bitir()
+    assert k.tasti()
+
+    def zincir():
+        L, = S.akis.zincirler(p._canli_sayfalar())[0].values()
+        assert "".join(x.yazi["metin"] for *_, x in L) == L[0][2].yazi["akis"]["tam"] and not any(x.tasti() for *_, x in L[:-1])
+        return L
+    p.akis_sayfalara()
+    L = zincir()
+    n = len(p.sayfalar)
+    assert n > 3 and [i for i, *_ in L] == list(range(n)) and not L[-1][2].tasti() and L[0][2].yazi["akis"]["tam"] == metin and p.yer == 0
+    # bölünen paragrafın son satırı da iki yana yaslanır
+    p._kutu_yaz(hiza="iki")
+    p._bitir()
+    if (x := zincir()[0][2]).yazi["akis"]["ek"]:
+        s = x.duzen()[0][-1]
+        assert s.naturalTextRect().right() > x.yazi["en"] * 0.97, (s.naturalTextRect(), x.yazi["en"])
+    cek(p, "44_akis")
+    # kutu küçülünce yazı ilerler, silinince öbürlerine geçer
+    once = L[1][2].yazi["metin"]
+    p.s.aktif = 0
+    p._kutu_yaz(yuk=200)
+    p._bitir()
+    assert p.sayfalar[1][0].yazi["metin"] != once and "".join(x.yazi["metin"] for *_, x in zincir()) == metin
+    p.sayfaya_git(1)
+    p.sayfa_sil()
+    assert len(zincir()) == n - 1 and zincir()[0][2].yazi["akis"]["tam"] == metin and zincir()[-1][2].tasti()
+    p.git(-1)
+    assert len(zincir()) == n
+    # bir kutudaki yazı elle değişince payı yerinde değişir
+    p.sayfaya_git(0)
+    x = p.s.katmanlar[0]
+    x.yazi = {**x.yazi, "metin": "BAŞ " + x.yazi["metin"]}
+    x.degisti()
+    p.adim()
+    assert zincir()[0][2].yazi["akis"]["tam"] == "BAŞ " + metin
+    # çoğaltılan sayfadaki kutu akışa girmez
+    p.sayfa_cogalt()
+    assert len(zincir()) == n and "akis" not in p.sayfalar[1][0].yazi
+    S.belge_yaz(d / "akis.tsf", p._belge())
+    b = S.belge_oku(d / "akis.tsf")
+    for x, y in zip((k.yazi for L in b["sayfalar"] for k in L), (k.yazi for L in p.sayfalar for k in L)):
+        assert all(x[a] == y[a] for a in y), {a: (x[a], y[a]) for a in y if x[a] != y[a]}  # okurken eksik alanlar varsayılanla dolar
+    # akıştan çıkan kutu kendi yazısını alır
+    p.sayfaya_git(2)
+    p.s.aktif = 0
+    pay = p.s.katman().yazi["metin"]
+    p.akis_cikar()
+    assert p.s.katman().yazi["metin"] == pay and "akis" not in p.s.katman().yazi and zincir()[0][2].yazi["akis"]["tam"] == ("BAŞ " + metin).replace(pay, "", 1)
+    kapat(p)
+    # aynı sayfada iki kutu
+    p = pencere(KUCUK)
+    for x, m in ((100, "Birinci " + UZUN), (400, "İkinci " + UZUN)):
+        p.yazi_ekle(dict(YAZI, metin=m, boy=20), QPointF(x, 60))
+        p._kutu_yaz(yuk=150)
+        p._bitir()
+    p.s.ek, p.s.aktif = [p.s.katmanlar[0]], 1
+    p.akis_bagla()
+    L = zincir()
+    assert [x.yazi["metin"][:7] for *_, x in L][0] == "Birinci" and L[0][2].yazi["akis"]["tam"].count("\n") == 1 and L[1][2].tasti()
+    p.s.aktif = 0
+    p.akis_kutuya()
+    assert len(zincir()) == 3 and p.s.akis_no[id(p.s.katman())] == 3
+    p.akis_git(-1)
+    assert p.s.akis_no[id(p.s.katman())] == 2
+    cek(p, "45_akis_kutu")
+    # listeden üretimde her satırın akışı ayrı
+    b = liste.uret({**p._belge(), "sayfalar": [[k.kopya() for k in p.s.katmanlar]]}, [{}, {}])
+    assert len(S.akis.zincirler(b["sayfalar"])[0]) == 2 and not S.akis.zincirler(b["sayfalar"])[1]
+    kapat(p)
+
+
+def test_cmyk(d):
+    """Matbaa PDF'i: bütün renkler CMYK, siyah yazı tek mürekkep, görüntü aynı, kesim kutuları yerinde."""
+    im = K.bos(200, 200)
+    im.fill(QColor("#cc7722"))
+    foto, yarim = K.Katman("foto", 50, 400, im), K.Katman("yarım", 300, 400, im.copy())
+    yarim.im.fill(QColor(0, 90, 200, 128))
+    gecisli = kare("#cc0000", 50, 50, 200)
+    gecisli.vektor["gecis"] = {"renk": "#ffff00", "aci": 90, "daire": False}
+    bilgi = {**KUCUK, "tasma": 5.0}
+    belge = {"bilgi": bilgi, "ana": [kare("#008800", 400, 50, 150)], "sayfalar": [[gecisli, foto, yarim, S.Metin("yazı", 60, 300, yazi={**YAZI, "metin": "Siyah yazı", "renk": "#000000"})], []]}
+    S.pdf_yaz(d / "rgb.pdf", belge)
+    S.pdf_yaz(d / "cmyk.pdf", belge, cmyk=True)
+    b = (d / "cmyk.pdf").read_bytes()
+    assert b"DeviceRGB" not in b and b.count(b"/TrimBox [0.0000") == 2
+    icerik = b"".join(zlib.decompress(x) for x in re.findall(rb"/Length \d+ 0 R\s*/Filter /FlateDecode\s*>>\s*stream\r?\n(.*?)\r?\nendstream", b, re.S))
+    assert b"0 0 0 1 scn" in icerik and not re.search(rb"(?<![\d.] )\b[\d.]+ [\d.]+ [\d.]+ (scn|SCN)", icerik)
+
+    def ciz(ad):
+        with pdfium.PdfDocument(d / ad) as p:
+            assert len(p) == 2
+            return p[0].get_size(), np.asarray(p[0].render().to_pil().convert("RGB")).astype(int)
+    (_, x), (_, y) = ciz("rgb.pdf"), ciz("cmyk.pdf")
+    assert x.shape == y.shape and np.abs(x - y).mean() < 12 and (y[5, 5] == 255).all(), np.abs(x - y).mean()
+    S.pdf_yaz(d / "kesim.pdf", belge, True, True, None, True)
+    (w, _), z = ciz("kesim.pdf")
+    kenar = (S.ISARET + 5) / 25.4 * 72
+    assert abs(w - 600 - 2 * kenar) < 2 and abs(float(re.search(rb"/TrimBox \[([\d.]+)", (d / "kesim.pdf").read_bytes())[1]) - kenar) < 1
+    assert z[round(kenar), 3:14].min() < 200 and (z[:20, :20][:12] == 255).all() and np.abs(z[100 + round(kenar), 100 + round(kenar)] - y[100, 100]).max() < 12
+    # profil: Windows'la gelen ya da seçilen; RGB profil alınmaz
+    (d / "rgb.icc").write_bytes(S.matbaa.SRGB.tobytes())
+    for kotu in ("rgb.icc", "rgb.pdf"):
+        try:
+            S.matbaa.profil_ac(d / kotu)
+            raise AssertionError(kotu)
+        except ValueError:
+            pass
+    if p := S.matbaa.profil_bul(d):
+        S.pdf_yaz(d / "profil.pdf", belge, cmyk=True, profil=p)
+        assert b"/OutputIntents" in (d / "profil.pdf").read_bytes() and np.abs(ciz("profil.pdf")[1] - x).mean() < 40
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -621,6 +795,6 @@ if __name__ == "__main__":
         for ad, f in (("sayfalar", test_sayfalar), ("fare", lambda: test_fare(cek)), ("ana sayfa", lambda: test_ana_sayfa(cek)),
                       ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
                       ("aktar", lambda: test_aktar(Path(d), cek)), ("pencere", test_pencere), ("bolum", lambda: test_bolum(cek)),
-                      ("gorunus", lambda: test_gorunus(cek))):
+                      ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("gorunus", lambda: test_gorunus(cek))):
             f()
             print("tamam", ad)

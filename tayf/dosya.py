@@ -5,6 +5,7 @@ import io
 import json
 import os
 import struct
+import time
 from pathlib import Path
 
 import cv2
@@ -73,6 +74,84 @@ def _exif(im):
     return e.tobytes() if len(e) else b""
 
 
+def bilgi_yaz(exif, ne="hepsi", yazar="", telif=""):
+    """Kaydedilecek dosyanın çekim bilgisi. ne: "hepsi", "konumsuz" ya da "yok"; yazar ve telif verilirse her durumda eklenir."""
+    e = Image.Exif()
+    if exif and ne != "yok":
+        e.load(exif)
+        if ne == "konumsuz":
+            e.pop(0x8825, None)
+    for t, v in ((315, yazar), (33432, telif)):  # UTF-8 baytı: Pillow yazıyı ASCII'ye çevirip Türkçe harfi "?" yapardı
+        if v.strip():
+            e[t] = v.strip().encode()
+    if yazar.strip():
+        e[40093] = yazar.strip().encode("utf-16-le") + b"\0\0"  # Windows'un Özellikler penceresi bunu okur
+    return e.tobytes() if len(e) else b""
+
+
+TIFF_BILGI = {270, 271, 272, 305, 306, 315, 316, 18246, 33432, 34665, 34853, *range(40091, 40096)}  # ötekiler pikselin dizilişini anlatır
+_TUR_BOY = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
+
+
+def _ifd_oku(b, yon, yer):
+    """TIFF dizinindeki girdiler: {etiket: (tür, sayı, küçük uçlu bayt)}. Bozuk girdi atlanır."""
+    n, sonuc = struct.unpack_from(yon + "H", b, yer)[0], {}
+    for i in range(n):
+        y = yer + 2 + 12 * i
+        t, tur, sayi = struct.unpack_from(yon + "HHI", b, y)
+        boy = _TUR_BOY.get(tur, 0) * sayi
+        if boy > 4:
+            y = struct.unpack_from(yon + "I", b, y + 8)[0] - 8
+        veri = b[y + 8:y + 8 + boy]
+        if not boy or len(veri) < boy:
+            continue
+        birim = {5: 4, 10: 4}.get(tur, _TUR_BOY[tur])  # kesirli sayı iki ayrı tam sayıdır
+        if yon == ">" and birim > 1:
+            veri = np.frombuffer(veri, f">u{birim}").astype(f"<u{birim}").tobytes()
+        sonuc[t] = tur, sayi, veri
+    return sonuc
+
+
+def tiff_bilgi(veri, exif=b""):
+    """OpenCV'nin yazdığı TIFF'e sRGB profilini ve çekim bilgisini ekler: pikseller yerinde kalır, yeni dizin sona yazılır.
+    Pillow 16 bit renkli TIFF yazamadığı için elle."""
+    veri = bytearray(veri)
+    if veri[:4] != b"II*\0":
+        return veri
+    ana = _ifd_oku(veri, "<", struct.unpack_from("<I", veri, 4)[0])
+    ana[34675] = 7, len(SRGB.tobytes()), SRGB.tobytes()
+
+    def ekle(b):
+        if len(veri) % 2:
+            veri.append(0)
+        yer = len(veri)
+        veri.extend(b)
+        return yer
+
+    def dizin(girdi):
+        satir = [struct.pack("<HHI", t, tur, sayi) + (b.ljust(4, b"\0") if len(b) <= 4 else struct.pack("<I", ekle(b)))
+                 for t, (tur, sayi, b) in sorted(girdi.items())]
+        return ekle(struct.pack("<H", len(satir)) + b"".join(satir) + bytes(4))
+
+    e = exif.removeprefix(b"Exif\0\0")
+    if e[:2] in (b"II", b"MM"):
+        yon = "<" if e[:2] == b"II" else ">"
+        try:
+            gelen = {t: v for t, v in _ifd_oku(e, yon, struct.unpack_from(yon + "I", e, 4)[0]).items() if t in TIFF_BILGI}
+            alt = {t: _ifd_oku(e, yon, struct.unpack("<I", gelen.pop(t)[2])[0]) for t in (34665, 34853) if t in gelen}
+        except struct.error:  # bozuk çekim bilgisi resmin kaydedilmesini engellemesin
+            gelen, alt = {}, {}
+        ana.update(gelen)
+        for t, g in alt.items():
+            g.pop(40965, None)  # birlikte çalışma dizini: yeri değişti, işe yarar bilgi taşımaz
+            if g:
+                ana[t] = 4, 1, struct.pack("<I", dizin(g))
+    yer = dizin(ana)
+    if len(veri) < 2 ** 32:
+        struct.pack_into("<I", veri, 4, yer)
+    return veri
+
+
 def _on_alti_bit(yol, a):
     """OpenCV'nin atladıkları: saydam yer beyaz olur, renk profili sRGB'ye çevrilir, çekim bilgisi okunur."""
     try:
@@ -83,7 +162,7 @@ def _on_alti_bit(yol, a):
             exif = _exif(im)
     except OSError:
         return a, b""  # Pillow bu türü tanımıyor; pikseller yine de sağlam
-    if icc:
+    if icc and icc != SRGB.tobytes():
         a = _srgbye(a, icc)
     if alfa is not None and alfa.shape[:2] == a.shape[:2]:
         a = (a * alfa + 65535 * (1 - alfa) + 0.5).astype(np.uint16)
@@ -179,7 +258,21 @@ def bayt_yaz(yol, veri):
     """Yarım dosya bırakmadan yazar."""
     gecici = Path(f"{yol}.tmp")
     gecici.write_bytes(veri)
-    os.replace(gecici, yol)
+    for kalan in range(9, -1, -1):
+        try:
+            os.replace(gecici, yol)
+            return
+        except PermissionError:  # Windows: dosya o an okunuyor olabilir (kütüphane taraması, virüs tarayıcı)
+            if not kalan:
+                raise
+            time.sleep(0.1)
+
+
+def pdf_yaz(yol, sayfalar, dpi):
+    """uint8 RGB sayfalardan PDF; sayfalar sırayla okunur."""
+    sayfalar, tampon = map(Image.fromarray, sayfalar), io.BytesIO()
+    next(sayfalar).save(tampon, "PDF", save_all=True, append_images=sayfalar, resolution=dpi, quality=90)
+    bayt_yaz(yol, tampon.getbuffer())
 
 
 def json_yaz(yol, veri):
@@ -232,7 +325,17 @@ SUS = {"cerceve": "yok", "kenar": 5, "renk": "#ffffff", "filigran": "yok", "yazi
 
 def sus_temizle(d):
     """Kayıtlı süs ayarını bilinen anahtar ve türlere indirger."""
-    return {k: d[k] if isinstance(d, dict) and type(d.get(k)) is type(v) else v for k, v in SUS.items()}
+    c = {k: d[k] if isinstance(d, dict) and type(d.get(k)) is type(v) else v for k, v in SUS.items()}
+    for k, secenek in (("cerceve", [x for _, x in CERCEVELER]), ("filigran", ("yok", "yazi", "logo")), ("yer", [x for _, x in YERLER])):
+        if c[k] not in secenek:
+            c[k] = SUS[k]
+    for k, az, cok in (("kenar", 0, 40), ("boy", 5, 100), ("saydam", 10, 100)):
+        c[k] = min(max(c[k], az), cok)
+    try:
+        ImageColor.getrgb(c["renk"])
+    except ValueError:
+        c["renk"] = SUS["renk"]
+    return c
 
 
 def _cerceve_boyut(w, h, s):
@@ -329,8 +432,8 @@ def _sikistir(c, tur, kalite, en_cok, **ek):
 
 
 def bos_ad(yol, alinmis=()):
-    """Var olan bir dosyayla çakışmayan yol: gerekirse sonuna (2), (3)... ekler."""
-    hedef, n = yol, 2
+    """Var olan bir dosyayla çakışmayan yol: gerekirse sonuna (1), (2)... ekler."""
+    hedef, n = yol, 1
     while hedef.exists() or str(hedef).lower() in alinmis:
         hedef, n = yol.with_name(f"{yol.stem} ({n}){yol.suffix}"), n + 1
     return hedef
@@ -375,7 +478,7 @@ def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, 
         ok, veri = cv2.imencode(".tif", cv2.cvtColor(c, cv2.COLOR_RGB2BGR, dst=c))
         if not ok:
             raise OSError("TIFF oluşturulamadı.")
-        bayt_yaz(hedef, veri)
+        bayt_yaz(hedef, tiff_bilgi(veri, exif))
         return
     else:
         r = Image.fromarray(c)

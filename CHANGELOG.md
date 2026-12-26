@@ -2,6 +2,343 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.19] - 2026-12-26
+
+### Eklendi
+
+- **Komut arama:** her modülde ve ana menüde Ctrl+K; menülerdeki komutları, modülleri ve son açtığın dosyaları yazarak bulur, Enter ile çalıştırır. Kütüphane ile Mergen'in karo seti Ctrl+Shift+K oldu.
+- **Son açılanlar:** ana menünün altında ve modüllerin Dosya menüsünde. Dosya, en son açıldığı modülde açılır.
+- **Seçimin üstünde araç çubuğu:** Akana, Umay, Ulukayın ve Tulpar'da seçili öğenin üstünde çoğaltma, sıralama, kilit ve silme; Akana'da renkler de. Görünüm menüsünden kapanır.
+- **Ayzıt, film şeridi süzgeci:** şeridin solundaki huniden yıldıza, bayrağa ya da renge göre süzersin; altında kaç fotoğrafın göründüğü yazar.
+- **Ayzıt, 16 bit TIFF:** çekim bilgisi, yazar, telif ve renk profili artık TIFF'e de yazılır.
+- **Ülgen, katman klasörleri:** katmanları Ctrl ya da Shift ile seç, Ctrl+G ile klasöre koy. Klasör birlikte gizlenir, solar, karışır, taşınır, çoğalır, silinir; Ctrl+M ile tek resim olur.
+- **Ülgen, PSD açma:** Photoshop dosyaları (`.psd`, `.psb`) katmanları, klasörleri, maskeleri ve efektleriyle açılır; düz renkli şekiller ve tek biçimli yazılar düzenlenebilir gelir. Karşılığı olmayanları söyler. Açık işe klasör olarak da eklenir.
+- **Ülgen, kalem basıncı:** çizim tabletinde bastıkça iz kalınlaşır; Araçlar > Kalem basıncı'ndan koyuluğu da değiştirebilir.
+- **Umay, her sayfada duranlar:** alttaki "Her sayfada" ile logo ve sayfa numarası gibi öğeleri bir kez koyarsın, bütün sayfalarda üstte görünür; istemediğin sayfada gizlersin. Hareket de verebilirsin: sayfa değişince baştan başlamaz.
+- **Umay, PowerPoint:** aşağı doğru birleşik tablo hücreleri tek kutu gelir; kesikli çizgi ve ok ucu korunur.
+- **Mergen, katman kilidi:** kilitli katmana çizilmez, silinmez, birleştirilmez (Ctrl+Alt+L).
+- **Mergen, hareketli WebP ve PNG:** Dışa aktar'da GIF'in yanında iki tür daha; renk sayısı sınırsızdır, yarı saydam pikseller korunur.
+- **Akana, PDF:** Dışa aktar'da PDF; çizgiler ve yazılar büyütünce bozulmaz. Çerçevelerin varsa her biri ayrı sayfa olur.
+- **Akana, SVG açma:** kutular, elipsler, çizgiler ve yazılar düzenlenebilir gelir; açık tahtaya da eklenir. Tahtanın çizemediği parça resim olur.
+- **Akana, öğe listesi:** sağda bütün öğeler sırayla durur; tıkla ve bul, sürükle ve öne ya da arkaya al.
+- **Ulukayın, akan yazı:** kutuya sığmayan yazı yeni sayfalara ya da başka kutulara akar. Yazıyı ya da kutuyu değiştirince gerisi kendiliğinden yeniden akar; bir kutuyu silince yazısı kaybolmaz.
+- **Ulukayın, birden çok ana sayfa:** kapak, bölüm başı gibi ayrı ana sayfalar yaparsın, her sayfa için hangisinin görüneceğini soldan seçersin.
+- **Ulukayın, matbaa PDF'i:** Dışa aktar'da CMYK PDF, istersen kesim çizgileriyle. Matbaanın renk profilini Dosya > Matbaa renk profili ile verirsin; vermezsen Windows'taki kullanılır.
+- **Kapatma:** modülün çarpısı artık yalnız o modülü kapatır; arkada açık işin varsa ona, yoksa ana menüye dönersin. Tayf'ı ana menünün çarpısı ya da Dosya > Çıkış kapatır.
+- **Saatin yanında bekleme:** Ayarlar > Genel ve Dosyalar'da açarsan ana menüyü kapatınca Tayf saatin yanında bekler, simgesine tıklayınca hemen açılır. Kapalı gelir; tamamen kapatmak için simgeye sağ tıkla, Çık'ı seç.
+
+## [2.18] - 2026-12-26
+
+### Eklendi
+
+- **Sayı kutuları:** bütün modüllerde kutuya basılı tutup sağa ya da sola çekince değer artar, azalır. Shift hızlandırır, Ctrl inceltir. Bütün çekiş tek Ctrl+Z ile geri alınır; yalnız tıklarsan eskisi gibi elle yazarsın.
+- **Korkut, elektro gitar:** gerçek kayıtlardan üç yeni çalgı: temiz, distorsiyonlu ve sert distorsiyonlu. "Rock grubu" şablonu artık bunlarla açılır.
+- **Tulpar, SVG açma:** SVG dosyaları şekilleri, yazıları, renk geçişleri ve gruplarıyla açılır, her parçası düzenlenir. Açık çizime de eklenir; dosyayı pencereye bırakman yeter.
+- **Tulpar, kesikli çizgi ve ok ucu:** çizgi kesikli ya da noktalı olur; başına ve sonuna ok, açık ok ya da yuvarlak konur. SVG'ye de öyle yazılır.
+- **Tulpar:** hazır yazı efektleri (ışıltı, yankı gibi) SVG'ye resim olarak yazılır; eskiden bu çizim SVG olarak kaydedilemiyordu.
+- **Bitig, form doldurma:** doldurulabilir PDF'lerde alanlar mavi görünür; tıkla ve yaz, kutuyu işaretle, listeden seç. Tab sıradaki alana geçer. Türkçe harfler doğru görünür.
+- **Bitig, parola:** Dosya > Parola koy. Kaydedilen PDF yalnız parolayla açılır (AES-256). Parolalı açılan PDF, kaydedilince de aynı parolayla kalır.
+- **Bitig, bul ve değiştir:** aranan yazıyı tek tek ya da hepsini birden değiştirir.
+- **Bitig, kayıtlı imza:** imzanı saklarsan sonra tek tıkla koyarsın. Yalnız senin bilgisayarında durur.
+- **Bitig, ara kayıt:** Tayf düzgün kapanmazsa kaydedilmemiş PDF işi de geri gelir.
+
+### Düzeltildi
+
+- **Ayarlar:** tema, vurgu ve tuval rengi seçince pencere takılmıyor; geçiş yaklaşık dört kat hızlı.
+- **Akana'dan Tulpar'a:** kesikli çizgi artık onlarca ayrı parça değil, tek çizgi olarak gider.
+- **Bitig:** başka bir PDF'in arkasına eklenen form sayfasında yazılı değerler kaybolmaz.
+
+## [2.17] - 2026-12-26
+
+### Eklendi
+
+- **Korkut, gerçek çalgılar:** 26 gerçek çalgı kaydı eklendi: keman, viyola, viyolonsel, kontrbas; flüt, obua, klarnet, fagot, saksafon, trompet, trombon, korno, tuba; boru orgu, akordeon, marimba, vibrafon ve başkaları. Tuşa bastıkça ses sürer. Alkış, marakas, bongo, konga, kahon, üçgen zil ve timpani gibi 11 gerçek vurmalı da var. Pop, Rock ve Film müziği şablonları gerçek çalgılarla açılır.
+- **Umay:** yazı iki yana yaslanabilir.
+- **Korkut, Sesler:** projedeki kayıt yeniden adlandırılır ve silinir. Kullanılan kayıt silinmez; geri alınca eski kayıt döner.
+- **Korkut, Ölçerler:** yükseklik hedefi seçilir: -14 (Spotify, YouTube), -16 (Apple Music), -23 LUFS (televizyon).
+- **Korkut, Sahne:** satırların adı var. "Düzenden doldur" izlerin adını yazar, satırın soluna sağ tıklayınca değişir.
+
+## [2.16.1] - 2026-12-26
+
+### Düzeltildi
+
+- **Bitig:** karartmanın altında kalan eklenmiş yazı artık aramada ve kopyalanan metinde çıkmaz.
+- **Bozuk dosyalar:** bozuk Ülgen ve Korkut projesi, PowerPoint, WAV, dışa aktarma ayarı ya da çekim tarihi programı hataya düşürmez; ne olduğu yazılır.
+- **Korkut:** projedeki VST3 eklentisi yalnız VST3 klasörlerinden ya da senin eklediğin klasörden açılır; başkasından gelen proje başka yerdeki bir dosyayı çalıştıramaz. Mikrofonla kaydederken başka modüle geçince kayıt biter ve düzene konur. Yapay zekâ izni menüsü burada da var.
+- **Korkut sesleri:** Pirinç üfleme ve Buzlu piyano daha temiz; dalga sıfırdan kaymıyor. Davul grubu zinciri ve beş hazır modülün dördü sesi patlatmaz.
+- **Korkut şablonları:** açılınca hemen çalar. Film müziği'nde dört ölçülük akor var, her şablonun ilk deseni şarkı düzeninde durur.
+- **Korkut, dar pencere:** Sesler'in düğmeleri ve Ölçerler'in yazıları kesilmez.
+- **Ayzıt:** art arda iki modüle gönderilen fotoğraf birbirinin yerine gitmez. Dışa aktarma iptal edilince kaynak fotoğraf kaydedilmiş gibi yazmaz.
+- **Umay:** seçim yokken katmanın gözüne tıklamak hata vermez, kalem yeni yolu en üste çizer. Tasarım dosyası pencereye bırakılınca açılır; Ülgen, Tulpar ve Ulukayın'da da öyle.
+- **Ulukayın:** en alttaki katmanın karışım modu PDF'te de ekrandaki gibi görünür.
+- **Tulpar:** yazı efekti SVG'ye sessizce atlanarak yazılmaz; gizlemeni ya da PNG seçmeni söyler.
+- **Mergen:** seçim tuvalin dışına taşınınca çizim kilitlenmez. Çok karolu haritada karo seti yeniden açılabilecek boyda kalır.
+- **Akana:** çerçeveyi kesmek içindeki kilitli öğeyi silmez. Arama açıkken geri alınca bulunanların sayısı yenilenir.
+
+## [2.16] - 2026-12-26
+
+### Eklendi
+
+- **Beş tema:** Obsidyen, Gece Kayası, Sıcak Kâğıt, Saf Stüdyo ve Yüksek Kontrast. Amber, Zümrüt, Turkuaz, Bakır ya da Kobalt vurgu seçilir; istersen vurgu her modülde kendi rengini alır. Tema seçilince bütün pencereler hemen değişir.
+- **Fotoğrafın arkası:** Ayzıt ve Ülgen'de tuval açık temada da nötr gri kalır; Ayarlar'dan kapatılır.
+- **Ayarlar penceresi:** ana menünün sağ üstünde ve her modülde Düzen > Ayarlar (Ctrl+,). Aranabilir; tema, arayüz boyutu, açılış, ara kayıt aralığı, ses çıkışı, yazı tipleri ve yedekleme burada. Ana menüde Ayarlar'ın yanındaki küçük düğme koyu ve açık tema arasında geçer.
+- **Kısayolları değiştirme:** Korkut'taki gibi artık her modülün menü komutlarına istediğin tuş verilir.
+
+### Değişti
+
+- **Araç şeridi:** Ülgen, Mergen ve Bitig'de altında başka araçlar olan düğmenin köşesinde küçük bir üçgen var.
+- **Ayzıt:** Nokta rengi seçilince Renk karışımı bölümü kendiliğinden açılır. Geçmiş, eklenen maskenin türünü yazar. "Renge göre" menüsünde renkler görünür.
+- **Korkut:** sekmeler sola yaslandı; desen seçimi yalnız desenle ilgili sekmelerde durur. Bilgisayardaki sesler listesinde programların kendi klasörleri görünmez.
+- **Akana:** sağ tık menüsünde yalnız o an işe yarayan komutlar var.
+- **Mergen:** gruptaki katmanlar bir çizgiyle birbirine bağlanır.
+- **Bitig:** kalın ve italik, yazı boyutunun yanında iki düğme.
+- Yüzdeler her yerde aynı yazılır: %100.
+
+## [2.15] - 2026-12-26
+
+### Değişti
+
+- **Bütün modüller, tasarım:** sağ panellerdeki ayarlar kartlara bölündü, açılır listeler menülerle aynı görünüyor. Seçim yokken panelde belgenin özeti var.
+- **Menüler:** pencerenin kenarına yakın menüler taşmaz, öbür yana açılır.
+
+## [2.14.1] - 2026-12-26
+
+### Değişti
+
+- **Akana, yapışan uçlar:** ok ya da çizginin ucu şekle yaklaşınca şeklin kenarı ve kenar ortaları görünür, ucun nereye bağlanacağı bırakmadan belli olur; uç kenara ya da kenar ortasına kendisi oturur ve şekil taşınınca orada kalır.
+
+### Düzeltildi
+
+- Akana'da çizgi şekle hiç bağlanmıyordu, okun ucuyla şekil arasında da boşluk kalıyordu. İkisi de artık şeklin kenarına birleşir; eski tahtalardaki bağlı oklar açılınca kendiliğinden oturur.
+
+## [2.14] - 2026-12-26
+
+### Eklendi
+
+- **Umay, hareketli gönderi:** yeni Hareket bölümünde öğelere giriş, çıkış ve sürekli hareket verirsin (belirme, yükselme, zıplama, daktilo, nabız...); sayfa süresi ve geçişi seçilir, tuvalde önizlenir. GIF ya da sessiz MP4 olarak kaydedilir.
+- **Umay, yapay zekâ:** bağladığın yapay zekâ uygulaması, izin verince Umay'da şablon açar, öğe ve yazı ekler, palet, marka ve hareket uygular; her şey Ctrl+Z ile geri alınır.
+- **Umay, marka seti:** yeni Marka bölümünde renklerini, başlık ve metin yazı tipini, logolarını bir kez kaydedersin; "Bu tasarıma uygula" bütün sayfaları markanın renklerine ve yazı tiplerine çevirir. Birden çok marka saklanır.
+- **Umay, yazı stilleri:** seçili yazının tipi, boyu, rengi, kavisi ve efekti saklanır, başka yazıya tek tıkla verilir. "Yakışan yazı tipleri" başlık ve metin için birbirine uyan ikilileri bütün tasarıma uygular.
+- **Umay, fotoğraftan palet:** Renk bölümünde fotoğraftan dört palet çıkar; tıklayınca tasarım o renklere geçer.
+- **Umay, 34 yeni tasarım:** aylık ve yıllık takvim, haftalık plan, masaüstü ve telefon duvar kâğıdı, özgeçmiş, menü, başarı belgesi, iş ilanı, kanal ve profil kapağı, tarif, müşteri yorumu, geri sayım, el ilanı, podcast ve roman kapağı ve başkaları.
+- **Umay, yeni öğeler:** 27 renkli çıkartma (gülen güneş, kedi, pasta, indirim rozeti, polaroid, telefon ekranı, yapışkan not...), yeni şekil, çizgi, süs, çerçeve ve ikonlar; 8 yeni desen ve kâğıt, keten, mermer gibi 6 doku.
+- **Mergen, yeni araçlar:** eğri (C), çokgen (P), sprey (J), titretmeli renk geçişi (Shift+G) ve gölge (K). Gölge aracı pikseli paletteki komşu tona çeker. Aynı düğmeyi paylaşan araçlar şeridin başındaki simgeden seçilir.
+- **Mergen, serbest dönüştürme (Ctrl+T):** seçili pikselleri tuvalde tutamaçlarından büyüt, döndür, taşı; renkler karışmaz.
+- **Mergen, resimli fırça (Ctrl+B):** seçtiğin pikseller kalemin ucu olur.
+- **Mergen, palet:** "Çizimi palete uydur" bütün katman ve kareleri seçtiğin palete ya da az sayıda renge indirir, istersen titretir. "Yalnız bu paletle çiz" açıkken başka renk kullanılmaz. Palette bir renge çift tıklayıp değiştirince çizimdeki pikselleri de değişir.
+- **Mergen, katmanlar:** karışım modları (çarpma, ekran, toplama ve ötekiler) ve gruplar. Karışım modu ya da gizli grup kullanan `.tpx` dosyasını eski Tayf açmaz.
+- **Mergen, bağlı kareler:** Kareler menüsünden bağlanan karelerin birine çizince hepsi değişir.
+- **Mergen, örnek resim:** Görünüm menüsünden seçilen resim tuvalde soluk durur, çizime karışmaz (F4).
+- **Mergen, karo seti ve harita (Ctrl+K):** çizimden ya da hazır bir resimden karo topla, karoyu tuvale dize dize sahne kur (N). İstersen bir karoya çizince katmandaki bütün eşleri değişir. Sonuç Tiled haritası (`.tmj`) ve karo resmi olarak kaydedilir.
+- **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
+- **Ayzıt, manzara ve derinlik maskesi:** Yapay zekâ yeşilliği, suyu, dağı, binayı ya da yolu bulur; Derinlik, seçtiğin uzaklıktaki yerleri seçer. Fotoğrafa tıklayınca o uzaklık alınır.
+- **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
+- **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.
+- **Ayzıt, HDR ve odak birleştirmede hareket izi:** çekimler arasında yürüyen insan, sallanan dal gibi şeyler artık yarı saydam iz bırakmaz, tek çekimden alınır.
+- **Ayzıt, mercek bulanıklığı ve minyatür (tilt-shift):** maskelerin "Daha fazla ayar" bölümünde Bulanıklık var; konuyu seçip maskeyi ters çevirince arka plan bulanıklaşır, ışıklar yuvarlak büyür. Araçlar > Yeni maske > Minyatür, sokağı ve manzarayı maket gibi gösterir.
+- **Ayzıt, kırpma önerisi:** Kırpma bölümündeki "Kırpma öner" konuya ve yüzlere bakıp en çok üç kırpma gösterir; seçtiğin orana uyar.
+- **Ayzıt, dışa aktarırken yazar, telif ve konum:** adını ve telif yazını dosyanın bilgilerine ekler; çekim bilgisini konum olmadan da yazabilirsin. Seçimlerin hatırlanır.
+- **Kütüphane, Araçlar:** seçtiklerinden adları yazılı kontakt baskı (PDF) ya da Akana'da ortak renkleriyle moodboard yapar; etiketlerine göre klasörlere ayırır (geri alınır); dışarıda taşıdığın fotoğrafın eski yerinde kalan ayarını bulup yanına götürür.
+- **Önizleme, 360° fotoğraf:** eni boyunun iki katı olan küre fotoğrafta "360°" düğmesi çıkar; içinde sürükleyerek gezer, tekerlekle yaklaşırsın.
+- **Ayzıt, tek renk ayarı:** Renk karışımındaki "Nokta rengi" ile fotoğrafta bir renge tıkla; yalnız o rengin tonu, doygunluğu, parlaklığı ve yayılımı değişir. En çok 8 renk seçilir, ayarlar hazır ayara ve kopyalamaya da girer.
+- **Akana, oklar ve çizgiler:** dik açılı ok artık aradaki öteki şekillerin de çevresinden dolaşır, şekil çekilince kısa yola döner. Ok ve çizgi tıklaya tıklaya da çizilir: her tıklama bir nokta, Enter bitirir, başladığın yere tıklarsan kapalı şekil olur. Ok uçlarına daire, çubuk ve eşkenar dörtgen eklendi.
+- **Akana, düzenleme:** birden çok öğeyi hizalama, aralıklarını eşitleme ve birlikte döndürme; yatay ve dikey çevirme (`Shift+H`, `Shift+V`); kilitleme (`Ctrl+Alt+L`, kilitli öğe sağ tıkla seçilir); biçimi kopyalayıp yapıştırma (`Ctrl+Alt+C`, `Ctrl+Alt+V`); şekli değiştirme; yeri, ölçüyü ve açıyı sayıyla yazma (`Ctrl+Alt+O`). Yazı şeklin üstünde ya da altında durabilir; yazıyı yandan çekince satırlara bölünür.
+- **Akana, çerçeve:** `F` ile öğelerin çevresine çerçeve çiz; içindekiler onunla taşınır ve kopyalanır, seçili çerçeve tek başına dışa aktarılır. `.excalidraw` dosyalarının çerçeveleri de açılır ve yazılır.
+- **Akana, resim kırpma, arama ve hızlı şema:** resme çift tıklayıp kenarlarını çekince kırpılır, kırpılan yer geri açılabilir. `Ctrl+F` tahtadaki yazıları arar. Seçili şekilde `Ctrl` + ok tuşu o yana bağlı yeni şekil koyar, `Alt` + ok tuşu bağlı şekle geçer.
+- **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
+- **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.
+- **Akana, `.excalidraw` olarak kaydetme:** Dışa aktar penceresinde tür olarak seçilir; şekiller, oklar, yazılar ve resimler öbür programda düzenlenebilir kalır.
+- **Akana, hazır şekiller:** `S` tuşu akış şeması, ekran taslağı ve simge şekillerini açar; seçtiğin öğeleri kendi şekillerine ekleyebilirsin. Ucu başına getirilen çizgi kapalı şekil olur: boyanır, içine yazılır, ok bağlanır.
+
+### Değişti
+
+- **Mergen:** "Yeni kare" ve "Boş" tek düğme oldu; boş kare düğmenin yanındaki okta. "Soğan zarı"nın adı "Önceki ve sonraki kare".
+
+### Düzeltildi
+
+- **Mergen:** satır arası eksi olan yazı hata veriyordu. Çokgen, eğri ya da dönüştürme sürerken başka bir işe geçince çizim kaybolmaz, yerine oturur. Hızı 60 yapınca kutu 59'a dönmez. Telefon fotoğrafı yan açılmaz.
+- Akana'da şekli sürüklerken silmek ya da geri almak, bırakınca eski hâli geri getiriyordu. Yazı yazarken başka araca geçince çubukta Seç aracı işaretli kalıyordu.
+- Program açılırken ve Umay'da bölüm değiştirirken bir an görünüp kapanan boş pencere artık çıkmaz.
+- **Umay, Ulukayın, Ülgen, Tulpar, hız:** fare gezerken tuval baştan çizilmez; çerçevedeki fotoğraf ve katman listesi daha hızlı yenilenir.
+
+## [2.13] - 2026-12-26
+
+Korkut'a gerçek çalgı kayıtları, VST3 eklentileri ve Sahne geldi; bütün modüllerin tasarımı elden geçti.
+
+### Eklendi
+
+- **Akana, dik açılı ok:** sağdaki "Okun yolu" ile ok yalnız yatay ve dikey gider, bağlı olduğu şekillerin çevresinden dolaşır, şekil taşınınca yolunu yeniden bulur. Orta parçası yana çekilebilir.
+- **Akana, hizalama:** şekli taşırken ya da boyutlarken kenarı, ortası ve aralığı ötekilere yaslanır, kılavuz çizgileri görünür. İstersen her şey noktalı ızgaraya oturur. Ctrl basılıyken ikisi de bırakır.
+- **Mergen, fotoğrafı piksel çizime çevirme:** boyu, renk sayısını ya da paleti seç; parlaklık, kontrast, doygunluk ve titretmeyi canlı gör. Ayzıt, Ülgen ve Umay'daki iş de Gönder menüsünden gelir.
+- **Mergen, yazı aracı:** Türkçe harfleri olan iki kendi piksel yazı tipi ve bilgisayardaki bütün yazı tipleri, yumuşatılmadan. Harf ve satır arası, hizalama, çevresine çizgi; ayrı katmana gelir.
+- **Mergen, sprite tablosu:** animasyonun kareleri tek PNG'ye dizilir, yanına oyun motorlarının okuduğu JSON yazılır (yerler, süreler, etiketler). Var olan tablo JSON'uyla ya da kare boyu sorularak animasyon olarak açılır.
+- **Mergen, karo modu:** çizim yan yana döşenmiş görünür, kenardan çıkan çizgi karşı kenardan girer; dikişsiz desen böyle çizilir. Doldurma da kenarı aşar. "Deseni yarım kaydır" ek yerini ortaya getirir.
+- **Korkut, çalgı örnekleri:** çalgı menülerinde bir sesin üstünde durunca kısa örneği çalar, ayrılınca susar.
+- **Korkut, davul kiti:** 16 pedli yeni çalgı. Her pedin sesi, düzeyi, yönü, perdesi ve kesme grubu ayrıdır; pede ses dosyası bırakılabilir. Üç hazır kit gelir: Stüdyo, Elektronik, Yöresel.
+- **Korkut, çok kayıtlı çalgılar:** SoundFont (SF2) ve SFZ dosyaları açılır; güce göre başka kayıt çalar. "Kayıtlardan çalgı kur" dosya adlarındaki notaları okuyup kendi çalgını yapar.
+- **Korkut, Benim seslerim:** kanalın sesi etiketiyle saklanır, her projede kullanılır. "Seslerde ara" bütün sesleri tek listede arar ve çalar.
+- **Korkut, yeni efektler:** Kayıtlı oda (tabak, yaylı, telefon, radyo ya da kendi oda kaydın), Üç bantlı sıkıştırıcı, Çizilen bozma (eğrisi fareyle çizilir), Gitar amfisi, Zaman oyunu (kekeme, ters, yarım hız, geri sarma, plak durması) ve tek düğmeli Parlatıcı.
+- **Korkut, ekolayzer:** 7 bant. Noktalar eğrinin üstünde sürüklenir, tekerlek darlığı değiştirir, arkada çalan sesin tayfı görünür.
+- **Korkut, mikser:** izde 25 efekt yuvası, her yuvada karışım, izde genişlik, faz çevirme ve sağ sol değiştirme.
+- **Korkut, efekt zincirleri:** 7 hazır zincir ("Vokal", "Elektro gitar"...). "Zinciri sakla" izin efektlerini her projede kullanılmak üzere saklar.
+- **Korkut, Ölçerler sekmesi:** ana çıkışın ya da bir izin spektrumu, spektrogramı ve dalgası; sağ sol uyumu, ses yüksekliği (LUFS) ve gerçek tepe. "Bütün şarkıyı ölç" çalmadan hesaplar.
+- **Korkut, akort aleti:** çalan notayı ve sapmasını gösterir. Kaynak Mikrofon seçilince kendi çalgını akort edersin; La sesi 400-480 Hz arasında ayarlanır.
+- **Korkut, yaylı çalgılar:** keman, viyola, viyolonsel, kontrbas, kabak kemane, klasik kemençe ve yaylı topluluğu. Yay baskısı, yeri, hışırtısı, sürdin, vibrato, titrek yay ve parmakla çekme ayarlanır.
+- **Korkut, yeni sentezleyiciler:** Dalga tablosu (8 hazır tablo ya da kendi kaydın), Toplamalı (üst sesler fareyle çizilir), Dörtlü FM (8 bağlantı biçimi) ve Tanecikli (sesi küçük tanelere bölüp dağıtır, kendi kaydınla da çalışır). Yaylılarla birlikte 27 hazır ses gelir.
+- **Korkut, perde efektleri:** Perde düzeltme (diziye ya da makama çeker), Perde kaydırma, Sıklık kaydırma ve Vokoder.
+- **Korkut, VST3 eklentileri:** bilgisayardaki VST3 çalgı ve efektleri bulunur, kanal ve efekt menülerinden eklenir, kendi pencereleri açılır. Ayarları projeyle saklanır; sekiz ayarı panele getirilip otomasyona ya da MIDI düğmesine bağlanabilir. Her eklenti ayrı işlemde çalışır: biri çökerse Korkut ve öbür sesler sürer, "Yeniden yükle" onu geri getirir.
+- **Korkut, gecikme dengeleme:** sesi geciktiren efektlerin olduğu izlerle öbürleri aynı anda duyulur. Dışa aktarılan dosyanın başındaki boşluk da atılır.
+- **Korkut, modüller:** efektler, kanallar ve denetçiler kutu kutu bağlanır. Bir kutudan birkaç kablo çekince ses paralel yollara ayrılır; yollar aynı anda duyulur. Makro düğmesi birkaç kutunun ayarını birden oynatır. 5 hazır modül var, kendi modülün kanallarıyla birlikte saklanır.
+- **Korkut, şablonlar:** Dosya > "Şablondan yeni" 7 hazır başlangıç açar (Halk müziği, Türk sanat müziği, Pop, Rock grubu, Hip hop, House, Film müziği). Kendi projen de şablon olarak saklanır.
+- **Korkut, desenlerden düzen kurma:** düzen menüsündeki öneriler desenleri şarkı, türkü ya da dans biçiminde dizer, bölümleri adlandırır. Eski düzen yerinde kalır.
+- **Korkut, geçmiş listesi ve proje notları:** yapılan adımlar adlarıyla listelenir, tıklanan adıma dönülür (Ctrl+Alt+Z). Notlar projeyle birlikte saklanır (Ctrl+Shift+N).
+- **Korkut, kısayolları değiştirme:** Yardım menüsünden her komuta kendi kısayolun verilir.
+- **Korkut, ses ayarları:** Çalma menüsünden ses çıkışı ve gecikme seçilir.
+- **Korkut, Sahne sekmesi:** desenler ve ses klipleri kutulara konur, tıklayınca ölçü başında başlar; sütun başlığı hepsini birden başlatır. Kutuya MIDI ya da klavye tuşu atanır, bitince yinelenir, durur ya da sıradakine geçer. "Düzenden doldur" kutuları şarkından kurar, "Çalınanı düzene yaz" canlı çalışını yeni bir düzene dizer.
+- **Korkut, yapay zekâyla kullanma:** izin verilince Claude gibi uygulamalar açık müziği okur; kanal, nota, ritim, düzen ve efekt ekler. Her değişiklik Ctrl+Z ile geri alınır.
+- **Korkut, gerçek çalgı kayıtları:** çalgı menüsünde "Gerçek çalgılar" (naylon ve çelik gitar, iki bas, kuyruklu piyano, duvar piyanosu, konser arpı, klavsen) ve "Gerçek davullar" (davul takımı, darbuka, def, tef, ziller; 22 ses), ayrıca iki kit: Gerçek kit ve Gerçek yöresel kit. Kayıtlar yalnız kullanılınca belleğe alınır, proje dosyasını büyütmez.
+- **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
+- **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
+- **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.
+- **Umay, Ulukayın, Tulpar, döndürme:** Sola ve sağa 90° çevirme ile Düzelt düğmeleri. Döndürürken 0, 90, 180 ve 270 dereceye kendiliğinden oturur (Ctrl: serbest); açı imlecin yanında görünür.
+- **Umay, Ulukayın, Tulpar, gruplama:** birkaç öğe seçilince Grupla, grup seçilince Grubu çöz düğmesi çıkar. Tek şekil yapılanlar "Şekilleri geri ayır" ile kendi renklerine döner.
+- **Umay, Ulukayın, Tulpar, Sayfaya sığdır:** sayfadan taşan öğe seçiliyken çıkar.
+
+### Değişti
+
+- **Ülgen, Tulpar, Ulukayın:** seçili aracın ayarları (boyut, renk, kalınlık, tolerans) sağ panelden üst çubuğun altındaki şeride taşındı; araç değişince katman listesi yerinden oynamaz. Umay'da şerit yalnız bir çizim aracı seçilince çıkar.
+- **Korkut, telli çalgılar ve ney:** gitar, ut, kopuz, arp, klavsen, bağlama ve cura yeni bir hesapla çalıyor: tizler çabuk sönüyor, gövde ve tırnak duyuluyor, cızırtı kalktı. Neyin nefesi dalgalanıyor. Bu çalgıları kullanan eski projelerin sesi de değişir.
+- **Bütün modüller, aynı ad:** dışa aktarırken o adda dosya varsa önerilen adın sonuna (1), (2) eklenir. Projeyi kaydet yine aynı dosyaya yazar. Ülgen, Tulpar, Ulukayın ve Umay son kullandığın dosya türünü önerir.
+- **Umay, Ulukayın, Tulpar, çoklu seçim:** opaklık, karışım, renk, kenar, efekt ve yazı ayarları seçililerin hepsine uygulanır; değerler farklıysa "karışık" yazar.
+- **Umay:** "Birleştir" artık "Tek şekil" adını taşır ve yalnız birkaç şekil seçiliyken görünür; seçili şekillerin hepsine işler.
+- **Bütün modüller, okunurluk:** sayı kutularının okları görünüyor; renk kareleri koyu zeminde kaybolmuyor, saydam renk damalı görünüyor. Kapalı düğmelerin yazısı açıldı, birimler (%, px, °) kutuda yazıyor.
+- **Bütün modüller, simgeler:** "Aç" klasör simgesi taşıyor; fotoğraf simgesi yalnız fotoğraf işinde.
+- **Bütün modüller, düzen:** menü oku ve simge yazıya yapışmıyor, işaretlenen menü satırları öbürleriyle aynı hizada, açılır listede seçili olan amber, seçili sekme her yerde aynı biçimde.
+- **Korkut, efekt birimleri:** oda süresi saniye, dalgalanma hızı Hz, karışım yüzde olarak yazıyor. Eski projelerin sesi değişmez.
+- **Ayzıt, boş hâli:** fotoğraf yokken sağda soluk ayarlar yerine kısa bir açıklama var.
+- **Ayzıt, küçük düzenlemeler:** Hazır ayarlar menüsünde "Ayarsız", renk etiketlerinin yanında rengi, Renklendirme'de seçili tekerleğin çevresinde çizgi. Tekerleğe basınca altındaki sekme de ona geçiyor. Geçmiş listesi içindeki kadar yer kaplıyor.
+- **Ülgen, Tulpar, Ulukayın, panel:** araç değişince katman listesi daha az oynuyor; "Yeni şekil", "Seçili" ve "Görünüm" başlıkları ayrı. Panelin genişliği kenarından ayarlanır.
+- **Ülgen, Tulpar, Ulukayın, seçim çerçevesi:** ince beyaz kenarıyla turuncu şeklin üstünde de görünüyor.
+- **Tulpar ve Ulukayın:** kilitli ve gruplu katmanlar listede simgeyle, Hizala menüsü simgeli; arka plan seçiliyken yer ayarları gizli.
+- **Şekil birleştirme:** Birleştir, Çıkar ve Kesiştir simgeleri tek biçimde, "Alttaki şekille" başlığı altında.
+- **Boş ekran:** Ülgen, Tulpar ve Ulukayın'da açık iş yokken ortada "Yeni" ve açma düğmeleri var.
+- **Ulukayın ve Bitig, sayfa kartları:** resim ortada, numara altında.
+- **Mergen, beyaz zemin:** yeni çizim beyaz açılıyor. Zemin ayrı katman: silgi ona dokunmaz, gizlenince arka saydam olur. Yeni çizim penceresinde "Saydam" da seçilir.
+- **Mergen, düzen:** kare düğmeleri son karenin yanında, şeritteki aç-kapa düğmeleri çerçeveli, kaydırıcıların hangi rengi ayarladığı yazılı; boş ekranda "Yeni" ve "Aç" var.
+- **Umay:** yeni sayfa düğmesi son sayfanın yanında, yazı kutusu içeriği kadar, öğe aramasında büyüteç, boş katman listesinde açıklama. "Resim ekle" artık "Fotoğraf ekle".
+- **Akana:** noktalı zeminle açılıyor (dışa aktarılan resme girmez); sağdan kapatılır. Kalınlık, çizgi biçimi ve ok uçları resimli, Seç aracının simgesi ok, el aracında seçim çerçevesi gizli.
+- **Bitig:** Belge düğmeleri her araçta aynı yerde ve sola yaslı; aramayı kapatma en sağda, arama açıkken "Ara" basılı duruyor. Metin kutusunun sağ tutamacı son harfi örtmüyor.
+- **Korkut, düzen:** efektler menüde dört bölümde, aç-kapa işareti göz yerine güç simgesi; Araçlar karoları beşerli. Denetçi silme düğmesi başlık satırında. "Gamda kal" gam seçilince açılıyor.
+- **Korkut, adlar:** Strum "Tel tarama", Flam "Çift vuruş", İnce "İnce akort"; ondalıklar virgüllü.
+- **Ana menü:** eğitim listesi yukarı açılıyor, kartlarla aynı sırada; logonun ışık çubuğu inceldi, "Yakında" kartları soluk.
+- **Mergen, palet:** renkler 8 sütunda; 32 renk eşit bölünüyor.
+
+### Düzeltildi
+
+- Korkut, dar pencere: Dışa aktar düğmesi kaybolmaz; sekmelere yer kalmayınca yalnız açık sekmenin adı yazılır, öbürleri simge olur. Vuruş numaraları daha açık renkte, kanalın renk kutusunun adı ve kenarı var.
+- **Korkut, ses motoru:** durduğunda çıkan "Yeniden başlat" düğmesi hata veriyordu, artık çalışıyor.
+- **Çerçevedeki fotoğraf:** bir kez döndürülünce düz hâline getirilemiyordu; açı kutusu artık açık, tutamaçlar çerçeveyle birlikte döner.
+- **Ekrandan taşan öğe:** tutamaçları görünen kenarda durur, küçültülebilir (Ülgen'de de).
+- **Umay:** uzayan yazı altındakinin üstüne binmez, onu aşağı iter; kısalınca geri döner.
+- **Ayzıt, beyaz ayarı damlalığı:** araç çubuğunda da var, eldeyken düğmesi basılı duruyor; eski aracın ipucu altta takılı kalmıyor.
+- **Ülgen, Tulpar, Ulukayın ve Akana:** renk düğmesinin adı araca göre değişiyor (yazı, şekil, doldurma).
+- **Mergen:** belge yokken FPS kutusunda "Karışık" yazmıyor.
+- **Akana, aracı bırakma:** kapalıyken açık kilit görünüyor.
+- **Bitig, Ülgen:** araç ve sayfa ekleme menüleri başka düğmelerin üstüne binmiyor.
+- **Korkut, ekolayzer:** bantlar kendi başlığının altında.
+- **Korkut, soru pencereleri:** düğmeler Türkçe (Tamam, Vazgeç), başlık kesilmiyor.
+
+## [2.12.1] - 2026-12-25
+
+### Değişti
+
+- **Korkut, desenin uzunluğu:** açılır listeden seçilir: 1, 2, 4, 8, 16 ölçü ya da Başka ile 64'e kadar istenen sayı.
+
+## [2.12] - 2026-12-25
+
+Korkut gerçek seslerle çalışıyor: ses klipleri, mikrofon kaydı ve dalga düzenleyici geldi.
+
+### Eklendi
+
+- **Korkut, ses klipleri:** ses dosyasını şarkı düzenine bırak. Bölünür, kopyalanır, içi kaydırılır; düzeyi, yönü, perdesi, hızı, açılması ve kısılması sağdaki panelden değişir, ters çalar.
+- **Korkut, tempoya uydurma:** kaydın temposu kendiliğinden bulunur. Projenin temposuna uyan klip, tempo değişince perdesi bozulmadan uzar ya da kısalır.
+- **Korkut, dalga düzenleyici:** klibe çift tıkla. Kesme, yapıştırma, susturma, açma ve kısma, tavana yükseltme, ters çevirme. Dilimle, vuruşları bulur; klibi düzende böler ya da kanallara dağıtır.
+- **Korkut, mikrofon:** Ctrl+Shift+R ile şarkı çalarken kaydeder, kaydı düzende yerine koyar.
+- **Korkut, Sesler sekmesi:** bilgisayardaki ve projedeki sesleri dinle, düzene ya da kanala koy.
+- **Korkut, sese çevirme:** Ctrl+Shift+E seçili parçaları tek klibe çevirir; asılları susturulmuş olarak durur.
+
+### Değişti
+
+- **Korkut, hız:** ağır projede ses daha uzun önceden hazırlanır. Ses çalmazken ses işlemi hesap yapmaz.
+
+## [2.11.1] - 2026-12-25
+
+### Değişti
+
+- **Korkut, piyano:** tuşlar koyu ekrana uygun griye çekildi, alttaki güç çubukları yuvarlak uçlu ve daha kolay tutulur, kanalın rengi adının yanında.
+
+### Düzeltildi
+
+- **Korkut, menü düğmeleri:** İşaret, Doldur ve Ritimler gibi düğmelerde yazının son harfi büyütülmüş ekranda kesilmiyor.
+
+## [2.11] - 2026-12-25
+
+Korkut'a Türk müziği geldi: makamlar, bağlama ve ney.
+
+### Eklendi
+
+- **Korkut, makamlar:** 23 makam karar, güçlü ve yedeniyle piyanoda işaretli; makamın dışında kalan nota kırmızı çerçeveli. Koma açıkken notalar gerçek perdesine yazılır. Makam ezgisi aracı seyre uygun ezgi yazar, Makamlar penceresinde kendi makamını kurabilirsin.
+- **Korkut, bağlama:** altı akort düzeni, tezene yönü ve sertliği, tarama, şelpe, bam teli ve boş tellerin demi. Cura, divan sazı ve şelpe bağlama hazır seslerde.
+- **Korkut, ney:** Mansur, Kız, Şah ve öbür boylar; nefes yoğunluğu, hava sesi, geç başlayan vibrato ve bitişik notalarda kesintisiz geçiş.
+- **Korkut, kayan notalar:** nota öncekinden süzülerek gelebilir (piyanonun altındaki şeritte Kayma). Tezene ve Süsle araçları vuruş yönü, çarpma ve kayma ekler.
+- **Korkut, ritim kitaplığı:** kendi desenini Ritimler menüsüne ekle, her projede kullan. Ritmi doldur aracı ara vuruş ekler ya da eksiltir.
+
+### Değişti
+
+- **Korkut, görünüm:** çalma düğmeleri, konum ve tempo tek çerçevede; sağ panel Çalgı, Kanal ve Ses kartlarına ayrıldı; sekmeler ve araçlar simgeli; adımlar vuruş vuruş aralıklı ve ped gibi. Dolu amber yalnız Dışa aktar düğmesinde.
+- **Korkut, menüler:** Araçlar menüsü simgeli bir panel oldu, çizim araçları ve kanal ekleme menüsü simge aldı. Bütün modüllerde menülerin köşeleri yuvarlak.
+
+## [2.10] - 2026-12-25
+
+Yeni modül: beyaz tahta için Akana. Korkut'a otomasyon ve MIDI klavye geldi.
+
+### Eklendi
+
+- **Yeni modül, Akana (beyaz tahta):** ucu olmayan tahtada elle çizilmiş gibi duran kutu, eşkenar dörtgen, elips, ok, çizgi, kalem ve yazı. Oklar şekillere bağlanır ve onları izler; şekle ya da oka çift tıklayınca içine yazılır. PNG ve SVG verir, `.excalidraw` dosyalarını açar, çizimi öbür modüllere gönderir. Ana menüde Çizim dalında.
+- **Korkut, otomasyon:** kanal, mikser ve efekt ayarları şarkı boyunca kendiliğinden değişir. Ayara sağ tıkla, eğriyi Otomasyon sekmesinde çiz ya da kayıt açıkken çalarken ayarı oynat. Eğri desende ya da düzende ayrı parça olarak durur.
+- **Korkut, denetçiler:** dalga, tepe izleyici, zarf, formül ve X-Y alanı bir ya da birkaç ayarı birden oynatır.
+- **Korkut, MIDI klavye:** takılı klavye kendiliğinden bulunur; vuruş gücü ve pedal çalışır, düğmeleri istediğin ayara bağlanır.
+
+### Değişti
+
+- **Korkut, hizalama:** menü düğmelerinde ok yazıya binmiyor; sağ paneldeki kutular aynı biçimde ve aynı kenarda; çizme araçları tek parça, seçili olan belli. Üst satır ferahladı, desen kutuları sekmelerin yanına indi.
+- Korkut'ta durunca, yankılar sönünce ses işlemi seyrek uyanır.
+
+### Düzeltildi
+
+- **Korkut, Dışa aktar:** Enter artık pencereyi kapatmıyor, kayıt yerini soruyor.
+
+## [2.9] - 2026-12-25
+
+Korkut hızlandı; piyano, ritim, ölçü ve düzen araçları geldi.
+
+### Eklendi
+
+- **Korkut, piyano araçları:** Araçlar menüsünde akor kurma, akor ilerleyişi, ezgi üretme, arpej, strum, doğrama, flam, insanlaştırma, ızgaraya oturtma, ters çevirme, gücü biçimleme ve rastgele bozma. Ayarı değiştirdikçe sonuç piyanoda görünür ve duyulur; vazgeçince eski hâline döner.
+- **Korkut, fırça, bıçak ve susturma:** Alt+1'den Alt+4'e. Fırça sürükledikçe nota yazar, bıçak notayı böler, susturma notayı silmeden kapatır.
+- **Korkut, nota başına yön ve ince perde:** piyanonun altındaki şeridin adına tıklayınca Güç, Yön ve İnce arasında değişir; sağ tık ilk değere döner.
+- **Korkut, Gamda kal:** yeni ve taşınan notalar seçili gamın seslerine oturur. F8'e ritimle basınca tempo bulunur.
+- **Korkut, hazır ritimler ve usuller:** Kanallar'daki Ritimler menüsünde 10 Batı ritmi ve 13 usul (düyek, aksak, curcuna, devr-i hindî...). Desen doluysa yeni desene yazılır.
+- **Korkut, adım değerleri:** Alt ile sürükleyince adımın gücü, yönü, perdesi ya da çalma olasılığı değişir. Adımlar sağa sola kaydırılır, Öklid ritmi vuruşları eşit aralıkla dağıtır.
+- **Korkut, ölçüler:** 3/4, 5/8, 7/8, 9/8 ve öbürleri. Şarkının ölçüsü ayrı, her desenin kendi ölçüsü ayrı seçilebilir; cetvel, ızgara, konum ve metronom ona uyar. Hazır usuller kendi ölçüsüyle gelir.
+- **Korkut, düzen araçları:** parçayı böl, sustur, yeri değişmeden içini kaydır, ayrı desene çevir. Bölüm adları, şarkının ortasında tempo değişimi ve yavaş geçiş, izlere renk, şarkının tamamını gösteren küçük harita ve aynı desenlerle birkaç ayrı düzen.
+- **Korkut, yerleşim:** düzen alta, ayarlar sola alınabilir ya da gizlenebilir; yerleşimler adıyla kaydedilir.
+- **Korkut, kanallar arası bağlar:** kesme grubu (kapalı zil açık zili susturur), katman (bir kanalın notaları başka kanallarda da çalar), kanala ayrı salınım payı ve kanal grupları.
+
+### Değişti
+
+- **Korkut hızlandı:** ses artık pencereden ayrı bir işlemde üretiliyor; çalarken nota eklemek, efekt denemek ya da ayar sürüklemek sesi bekletmiyor. Çalarken ekranda yalnız çizgi, ışıklar ve göstergeler yeniden çiziliyor. Koro, Flanger ve Fazer iki kattan hızlı, sesleri aynı. Durunca, yankılar sönünce işlemci boşta kalıyor.
+
 ## [2.8.1] - 2026-12-25
 
 Mergen'de animasyon ve yeni ekran düzeni.
@@ -384,6 +721,7 @@ Yapay zekâ Tayf'ı arka planda kullanabiliyor.
 - Katman Stüdyosu: katmanlar, maskeler, seçim araçları, yazı, şekiller, tek tıkla arka plan silme
 - Uygulama içi eğitim
 
+[2.19]: https://github.com/Armone0/tayf/releases/tag/v2.19
 [2.8.1]: https://github.com/Armone0/tayf/releases/tag/v2.8.1
 [2.6]: https://github.com/Armone0/tayf/releases/tag/v2.6
 [2.5.3]: https://github.com/Armone0/tayf/releases/tag/v2.5.3

@@ -1,13 +1,15 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Çizim ve Sayfa'nın ortak düzenleme araçları. Çalıştır: python testler/test_duzen.py [görüntü klasörü]"""
+import io
+import math
 import sys
 import tempfile
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QMimeData, QPoint, QPointF, Qt
-from PyQt5.QtGui import QColor, QImage, QPainter, QWheelEvent
+from PyQt5.QtCore import QEvent, QMimeData, QPoint, QPointF, QRectF, Qt
+from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter, QPainterPath, QWheelEvent
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QAction, QApplication
@@ -17,6 +19,7 @@ import duzen as D
 import ikon
 import katman as K
 import sayfa as S
+import svgal as V
 import uygulama
 from cizim import Cizim
 from test_sayfa import ekran, kapat, pencere
@@ -147,6 +150,108 @@ def test_toplu_donusum():
     kapat(p)
 
 
+def test_dondurme():
+    """Düz açılara oturur, 90 derece çevrilir ve sıfırlanır; çerçevedeki fotoğraf çerçevesiyle birlikte döner."""
+    p = kur(kare("a", 900, 700, 400, 200))
+    orta = QPointF(p.s.katman().x, p.s.katman().y)
+
+    def dondur(aci, tus=Qt.NoModifier):
+        T = p.s.gorunus()
+        m, r = T.map(orta), math.radians(aci - 90)
+        hedef = m + QPointF(math.cos(r), math.sin(r)) * 200
+        q = p.s.tutamaclar()[1]["dondur"][0].toPoint()
+        QTest.mousePress(p.s, Qt.LeftButton, tus, q)
+        suruk(p.s, hedef, tus)
+        QTest.mouseRelease(p.s, Qt.LeftButton, tus, hedef.toPoint())
+        return p.s.secililer()
+    assert dondur(93)[0].aci == 90 and 35 < dondur(38)[0].aci < 41 and dondur(4)[0].aci == 0
+    assert 2 < dondur(4, Qt.ControlModifier)[0].aci < 6, "Ctrl ile oturmaz"
+    p.aci_sifirla()
+    p.foto_koy(foto(), "f", p._cerceve())
+    assert len(p.s.secililer()) == 2 and p.yer_kutu["aci"].isEnabled()
+    p.yer_kutu["aci"].setValue(33)
+    assert [round(k.aci) for k in p.s.secililer()] == [33, 33] and len({(round(k.x), round(k.y)) for k in p.s.secililer()}) == 1
+    assert [k.aci for k in dondur(178)] == [180, 180]
+    p.cevir(-90)
+    assert [k.aci for k in p.s.secililer()] == [90, 90]
+    p.aci_sifirla()
+    assert [k.aci for k in p.s.secililer()] == [0, 0] and not p.don_d[2].isEnabled()
+    kapat(p)
+
+
+def test_tasan():
+    """Ekrandan büyük öğenin tutamaçları görünen kenarda durur ve tutulur; Sayfaya sığdır onu sayfaya alır."""
+    p = kur(kare("a", 100, 100, 300, 200))
+    k = p.s.katman()
+    assert p.sigdir_d.isHidden()
+    p.yer_kutu["olcek"].setValue(3000)
+    assert not p.sigdir_d.isHidden()
+    n = [q for q in (x for t in p.s.tutamaclar()[1].values() for x in t)]
+    assert all(p.s.rect().contains(q.toPoint()) for q in n)
+    q, m = p.s.tutamaclar()[1]["boyut"][2], p.s.gorunus().map(QPointF(k.x, k.y))
+    QTest.mousePress(p.s, Qt.LeftButton, Qt.NoModifier, q.toPoint())
+    suruk(p.s, (q + m) / 2)
+    QTest.mouseRelease(p.s, Qt.LeftButton, Qt.NoModifier, ((q + m) / 2).toPoint())
+    assert 14 < k.olcek < 16, k.olcek
+    p.sayfaya_sigdir()
+    r = D.kutusu([k])
+    assert QRectF(-1, -1, p.s.w + 2, p.s.h + 2).contains(r) and p.sigdir_d.isHidden() and max(r.width() / p.s.w, r.height() / p.s.h) > 0.99
+    kapat(p)
+
+
+def test_toplu_ayar():
+    """Sağdaki ayar seçililerin hepsine tek geri alma adımıyla uygulanır; çerçevede yalnız çerçeveye."""
+    p = kur(*uc())
+    a, b, c = p.s.katmanlar[-3:]
+    a.opaklik = 0.5
+    p.adim()
+    bas(p, 400, 400)
+    bas(p, 1000, 600, Qt.ShiftModifier)
+    assert p.secili_ad.text() == "Seçili: 2 öğe" and "karışık" in p.opaklik.ad.text() and not p.grupla_d.isHidden() and p.grup_coz_d.isHidden()
+    sira = p.sira
+    p.opaklik._yeni(30)
+    p._vektor_yaz(dolgu="#00ff00")
+    p._bekleyeni_yaz()
+    assert [k.opaklik for k in (a, b, c)] == [0.3, 0.3, 1] and [k.vektor["dolgu"] for k in (a, b, c)] == ["#00ff00", "#00ff00", "#cc0000"]
+    assert p.sira == sira + 1 and "karışık" not in p.opaklik.ad.text()
+    p.gecis_ac.click()
+    p._gecis_yaz(aci=10)
+    assert a.vektor["gecis"]["aci"] == b.vektor["gecis"]["aci"] == 10 and a.vektor["gecis"] is not b.vektor["gecis"]
+    p.grupla_d.click()
+    assert p.grupla_d.isHidden() and not p.grup_coz_d.isHidden()
+    p.grup_coz_d.click()
+    assert not p.s.katmanlar[-3].grup and not p.grupla_d.isHidden()
+    bas(p, 1800, 1300)
+    p.foto_koy(foto(), "f", p._cerceve())
+    p.opaklik._yeni(40)
+    p._bekleyeni_yaz()
+    assert c.opaklik == 0.4 and p.s.katman().opaklik == 1
+    kapat(p)
+
+
+def test_geri_ayir(d):
+    """Tek şekil yapılanlar projeden açıldıktan, taşınıp döndürüldükten sonra da kendi renkleriyle ayrılır."""
+    p = kur(kare("a", 300, 300, 200, 200, "#ff0000"), kare("b", 400, 400, 200, 200, "#0000ff"))
+    p.hepsini_sec()
+    n = len(p.s.katmanlar)
+    p.sekil_islem("united")
+    assert len(p.s.katmanlar) == n - 1 and not p.geri_ayir_d.isHidden()
+    k = p.s.katman()
+    D.donustur([k], QPointF(k.x + 100, k.y), 90, 2)
+    p.adim()
+    w, h, L = K.proje_oku(io.BytesIO(K.proje_bayt(p.s.w, p.s.h, p.s.katmanlar)))
+    p.s.katmanlar[:] = L
+    p.adim()
+    p.sekil_ayir()
+    assert secili(p) == ["a", "b"] and len(p.s.katmanlar) == n
+    a, b = p.s.secililer()
+    assert (a.vektor["dolgu"], b.vektor["dolgu"]) == ("#ff0000", "#0000ff") and a.aci == b.aci == 90 and a.olcek == b.olcek == 2
+    assert abs(b.x - a.x + 200) < 1 and abs(b.y - a.y - 200) < 1, (a.x, a.y, b.x, b.y)
+    p.git(-1)
+    assert len(p.s.katmanlar) == n - 1
+    kapat(p)
+
+
 def test_grup_kilit(d, cek):
     p = kur(*uc())
     p.hepsini_sec()
@@ -246,7 +351,7 @@ def test_hizala():
     p.yer_kutu["x"].setValue(50)
     p.yer_kutu["y"].setValue(60)
     r = D.kutusu(p.s.secililer())
-    assert (round(r.left(), 3), round(r.top(), 3)) == (50, 60) and not p.yer_kutu["aci"].isEnabled()
+    assert (round(r.left(), 3), round(r.top(), 3)) == (50, 60) and not p.yer_kutu["olcek"].isEnabled()
     bas(p, 1800, 1300)
     p.yer_kutu["olcek"].setValue(50)
     p.yer_kutu["aci"].setValue(-90)
@@ -567,6 +672,140 @@ def test_gecis(d, cek):
     kapat(c)
 
 
+def test_cizgi(d, cek):
+    """Kesikli çizgi ve ok ucu: çizimde, SVG'de ve projede aynı."""
+    yol = QPainterPath(QPointF(200, 300))
+    yol.cubicTo(300, 100, 500, 500, 700, 300)
+    c = kur(K.vektor_katmani("eğri", K.yoldan(yol), None, "#cc0000", 12), sinif=Cizim)
+    k = c.s.katman()
+    en = k.vektor["w"]
+    assert c.uclar[0].isVisible() and c.kesik.isVisible() and c.kesik.currentData() is None
+    for o, deger in ((c.uclar[1], "ok"), (c.uclar[0], "daire"), (c.kesik, "kesik")):
+        o.setCurrentIndex(o.findData(deger))
+        o.activated.emit(o.currentIndex())
+    assert k.vektor["uc"] == ["daire", "ok"] and k.vektor["kesik"] == "kesik" and k.vektor["w"] > en and abs(k.matris().map(QPointF(*k.vektor["yollar"][0]["n"][0][:2])).x() - 200) < 0.01
+    dolu = K.dizi(K.birlestir([k], 1000, 800))[:, :, 3] > 128
+    assert not dolu[:, 702:].any() and dolu[312, 688] and dolu[300, 200 - 15] and not dolu[:, 200 - 25].any(), "okun ucu yolun ucunda biter"
+    cek(c, "76_ok")
+    for uc in ("ok", "acik", "daire"):
+        c._vektor_yaz(uc=[uc, uc])
+        fark = np.abs(K.dizi(K.birlestir(c.s.katmanlar, 1000, 800)).astype(int) - K.dizi(svg_ciz(c)))
+        assert fark.mean() < 0.15, (uc, fark.mean())
+    K.proje_yaz(d / "c.fdk", 1000, 800, c.s.katmanlar)
+    v = K.proje_oku(d / "c.fdk")[2][-1].vektor
+    assert v["uc"] == ["daire", "daire"] and v["kesik"] == "kesik"
+    assert K._cizgi_oku({"kesik": "yok", "uc": ["x", 5], "kap": 3}) == {"uc": ["", ""]} and K._cizgi_oku({"kesik": [0, 0]}) == {}
+    c.katman_ekle(kare("kapalı", 100, 100))
+    assert c.kesik.isHidden() and c.uclar[0].isHidden()
+    kapat(c)
+
+
+SVG = '''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="400" viewBox="0 0 300 200">
+<style>.k{fill:#c33;stroke:navy} #z{fill:rgb(20,160,90)}</style>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff0"/><stop offset="1" stop-color="#00f"/></linearGradient>
+<radialGradient id="r"><stop offset="0" stop-color="white"/><stop offset="1" stop-color="purple"/></radialGradient>
+<clipPath id="c"><circle cx="40" cy="160" r="25"/></clipPath><g id="u"><rect width="14" height="14"/><circle cx="7" cy="7" r="4" fill="orange"/></g></defs>
+<rect width="300" height="200" fill="#eee"/>
+<rect class="k" x="10" y="10" width="50" height="30" rx="8" stroke-width="3"/>
+<ellipse id="z" cx="100" cy="30" rx="28" ry="15" transform="rotate(20 100 30)"/>
+<path d="M150 10h40v30h-40z M160 18h20v14h-20z" fill="url(#g)"/>
+<path d="M150 50h40v30h-40z M160 58h20v14h-20z" fill="url(#g)" fill-rule="evenodd"/>
+<circle cx="230" cy="35" r="25" fill="url(#r)"/>
+<path d="M10 90a20 12 30 1 0 30 0c5 20 20 20 30 0s20-20 30 0q10 20 20 0t20 0" fill="none" stroke="#080" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 6"/>
+<g opacity=".5" transform="translate(200 90) skewX(20) scale(1.5)"><use xlink:href="#u"/><use xlink:href="#u" x="20" fill="teal"/></g>
+<g clip-path="url(#c)"><rect x="10" y="130" width="60" height="30" fill="red"/><path d="M10 170H80" stroke="blue" stroke-width="8"/></g>
+<path d="M150 10" transform="translate(-20 130)"/>
+<polygon points="120,130 140,180 95,150 145,150 100,180" fill="#444"/>
+<polyline points="170,130 190,180 210,130" fill="none" stroke="crimson" stroke-width="8" stroke-linejoin="bevel"/>
+<text x="260" y="150" font-size="20" text-anchor="middle" font-family="DejaVu Sans" fill="#222">Ab<tspan fill="red" font-weight="bold">Cd</tspan></text>
+<text x="225" y="185" font-size="14" font-family="DejaVu Sans" transform="rotate(-10 225 185)">eğik yazı</text>
+</svg>'''.replace("DejaVu Sans", "Segoe UI" if sys.platform == "win32" else "DejaVu Sans")
+
+
+def test_svg_ac(d, cek):
+    w, h, L, uyari = V.oku(SVG.encode())
+    assert (w, h, len(L), uyari) == (600, 400, 18, []) and [k.ad for k in L if k.grup == L[-3].grup] == ["Ab", "Cd"]
+    im = K.birlestir(L, w, h)
+    for x, y, renk in ((60, 50, "#cc3333"), (60, 18, "#000080"), (200, 60, "#14a05a"), (340, 45, None), (340, 130, "#eeeeee"), (460, 70, "#ffffff"), (30, 270, "#eeeeee"), (80, 300, "#ff0000"), (80, 340, "#0000ff"), (240, 310, "#444444")):
+        r = im.pixelColor(x, y)
+        assert renk is None and r.name() != "#eeeeee" or max(abs(a - b) for a, b in zip(r.getRgb(), QColor(renk or r).getRgb())) < 12, (x, y, r.name())
+    yeniden = V.oku(K.svg(L, w, h).encode())[2]  # kendi yazdığımız SVG aynı görünümle geri açılır
+    fark = np.abs(K.dizi(im).astype(int) - K.dizi(K.birlestir(yeniden, w, h))).max(axis=2)
+    print("svg farkı", fark.mean(), fark[260:, 400:].mean())  # ikincisi yazıların yeri: yazı geri açılınca yol olur, Windows'ta kenarları biraz oynar
+    assert fark[:, :400].mean() < 0.6 and fark.mean() < 1.5, (fark.mean(), fark[:, :400].mean(), [round(float(x.mean()), 2) for x in np.hsplit(fark, 6)])
+    # yolun bitişik yazımı, yay bayrakları, kısaltılmış komutlar
+    r = V.yol_oku("m10 10h10v10H10zm20-5a5 5 0 0110 0q5 5 10 0t10 0s1-1 2 0").boundingRect()
+    assert abs(r.right() - 62) < 0.01 and abs(r.top()) < 0.1, r
+    assert V.renk("#f008") == ("#ff0000", 0x88 / 255) and V.renk("rgba(0, 128, 255, .5)") == ("#0080ff", 0.5) and V.renk("hsl(120 100% 50%)") == ("#00ff00", 1.0) and V.renk("none") is None
+    for bozuk in (b"<svg", b"<html/>", b"<svg xmlns='http://www.w3.org/2000/svg'/>"):
+        try:
+            V.oku(bozuk)
+            raise SystemExit("bozuk SVG açıldı")
+        except ValueError:
+            pass
+    dongu = b"<svg xmlns='http://www.w3.org/2000/svg'><g id='a'><use href='#a'/></g></svg>"
+    try:
+        V.oku(dongu)
+        raise SystemExit("sonsuz döngü")
+    except ValueError:
+        pass
+    assert "resimler" in V.oku(b"<svg xmlns='http://www.w3.org/2000/svg'><image href='file:///c:/a.png' width='5' height='5'/><rect width='9' height='9'/></svg>")[3][0]
+    # pencerede: aç, çizime ekle, geri al; SVG'nin üstüne yazılmaz
+    (d / "ornek.svg").write_text(SVG, encoding="utf-8")
+    c = Cizim()
+    c.setAttribute(Qt.WA_DontShowOnScreen)
+    c.resize(1280, 800)
+    c.show()
+    c.proje_yukle(str(d / "ornek.svg"))
+    assert (c.s.w, c.s.h, len(c.s.katmanlar), c.proje) == (600, 400, 18, None) and c.s.katmanlar[0].ad == "Arka plan" and c.s.katmanlar[0].im
+    cek(c, "77_svg")
+    c._resim_ekle(str(d / "ornek.svg"))
+    assert len(c.s.katmanlar) == 36 and len({k.grup for k in c.s.katmanlar[18:]}) == 1
+    c.git(-1)
+    assert len(c.s.katmanlar) == 18
+    kapat(c)
+
+
+def test_kutu_cek():
+    """Sayı kutusu basılı tutulup çekilince değer akar; bütün çekiş tek geri alma adımıdır."""
+    c = kur(kare("a", 100, 100), sinif=Cizim)
+    k, o = c.s.katman(), c.yer_kutu["x"]
+    L, ilk, sira = o.lineEdit(), o.value(), c.sira
+
+    def fare(tur, x, dugme=Qt.NoButton, tus=Qt.NoModifier):
+        # ekrandaki yeri biz veririz: GitHub'ın dar ekranında kutu ekranın dışında kalır, orada imleç öbür kenara atlar
+        QApplication.sendEvent(L, QMouseEvent(tur, QPointF(20 + x, 8), QPointF(400 + x, 300), dugme, Qt.LeftButton, tus))
+
+    def cek(*xler, tus=Qt.NoModifier):
+        fare(QEvent.MouseButtonPress, 0, Qt.LeftButton)
+        for x in xler:
+            fare(QEvent.MouseMove, x, tus=tus)
+            QTest.qWait(450)  # beklenirse de adım bölünmez
+        assert c.sira == sira
+        fare(QEvent.MouseButtonRelease, xler[-1], Qt.LeftButton)
+    cek(5, 25, 45)
+    assert o.value() == ilk + 40 and abs(k.x - 190) < 1, (o.value(), ilk, k.x)
+    assert c.sira == sira + 1 and not o.hasFocus() and not L.hasSelectedText(), (c.sira, sira, o.hasFocus(), L.selectedText())
+    c.git(-1)
+    assert o.value() == ilk and c.sira == sira
+    cek(-5, -25, tus=Qt.ShiftModifier)
+    assert o.value() == ilk - 200
+    c.git(-1)
+    cek(5, 25, tus=Qt.ControlModifier)
+    assert abs(o.value() - ilk - 2) < 0.01
+    c.git(-1)
+    # yalnız tıklanınca elle yazılır, çift tıklama seçer
+    QTest.mouseClick(L, Qt.LeftButton, Qt.NoModifier, QPoint(20, 8))
+    assert o.value() == ilk and c.sira == sira
+    o.selectAll()
+    QTest.keyClicks(L, "300")
+    QTest.keyClick(L, Qt.Key_Return)
+    assert o.value() == 300
+    QTest.qWait(500)
+    assert c.sira == sira + 1
+    kapat(c)
+
+
 def test_harf(d):
     y = {"metin": "Aralık", "font": "Segoe UI", "boy": 60, "renk": "#000000", "kalin": False, "italik": False}
     for ek in ({}, {"kenar": 3}, {"kavis": 40}):
@@ -616,6 +855,13 @@ def test_gonder(d):
     w.sayfaya_gonder()
     bekle(lambda: len(p.s.katmanlar) == 3)
     assert p.s.katman().kirp and p.s.katman().grup == p.s.katmanlar[1].grup > 0
+    gelen = []
+    w._gonder(False, "a", lambda yol, im: gelen.append("a"))
+    QTest.qWait(1)
+    w._gonder(False, "b", lambda yol, im: gelen.append("b"))
+    bekle(lambda: "b" in gelen)
+    QTest.qWait(200)
+    assert gelen in (["b"], ["a", "b"]), "art arda gönderilen fotoğraf başka yere gitmez"
     w.studyoya_gonder()
     bekle(lambda: w.studyo and w.studyo.s.w)
     assert len(p.s.katmanlar) == 3
@@ -635,10 +881,11 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("grup", lambda: test_grup_kilit(Path(d), cek)),
+        for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("dondurme", test_dondurme), ("tasan", test_tasan), ("toplu_ayar", test_toplu_ayar), ("geri_ayir", lambda: test_geri_ayir(Path(d))), ("grup", lambda: test_grup_kilit(Path(d), cek)),
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
-                      ("gecis", lambda: test_gecis(Path(d), cek)), ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
+                      ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kutu_cek", test_kutu_cek),
+                       ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

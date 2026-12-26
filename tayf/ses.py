@@ -149,13 +149,43 @@ def hizlandir(x, oran, n=None):
     """Sesi `oran` hızında okur (2 = bir oktav tiz, yarı süre). Dört noktalı eğriyle ara değer bulur."""
     m = x.shape[-1]
     n = int((m - 1) / oran) + 1 if n is None else n
-    t = np.arange(n) * oran
+    return yerden(x, np.arange(n) * oran)
+
+
+def yerden(x, t):
+    """Sesin t (örnek, kesirli olabilir) yerlerindeki değerleri."""
+    m = x.shape[-1]
     i = t.astype(np.int64)
     f = (t - i).astype(np.float32)
     y = np.concatenate([x[..., :1], x, np.zeros(x.shape[:-1] + (3,), np.float32)], -1)
     i = np.minimum(i, m)
     a, b, c, d = (y[..., i + j] for j in range(4))
     return (b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))).astype(np.float32)
+
+
+def perde(x, az=30.0, cok=2200.0):
+    """Tek sesin sıklığı (Hz); belirgin bir perde yoksa None. x: tek kanal, en az 4096 örnek."""
+    x = x.astype(np.float64) - x.mean()
+    n = len(x)
+    if np.sqrt((x ** 2).mean()) < 1e-3:
+        return None
+    W = 2 ** int(np.ceil(np.log2(2 * n)))
+    r = np.fft.irfft(np.abs(np.fft.rfft(x, W)) ** 2)[:n // 2]
+    k = np.concatenate([[0], np.cumsum(x ** 2)])
+    j = np.arange(n // 2)
+    m = k[n - j] + k[n] - k[j]
+    d = 2 * r / np.maximum(m, 1e-12)  # 1: o kadar kayınca kendisiyle aynı
+    ilk = np.flatnonzero(d < 0)
+    if not len(ilk):
+        return None
+    d[:max(ilk[0], int(HIZ / cok))] = 0
+    d[int(HIZ / az):] = 0
+    tepe = np.flatnonzero((d[1:-1] > d[:-2]) & (d[1:-1] >= d[2:]) & (d[1:-1] > 0)) + 1
+    if not len(tepe) or d[tepe].max() < 0.8:
+        return None
+    i = tepe[d[tepe] > 0.93 * d[tepe].max()][0]  # en yükseğe yakın ilk tepe: bir oktav altına düşmesin
+    a, b, c = d[i - 1:i + 2]
+    return float(HIZ / (i + 0.5 * (a - c) / (a - 2 * b + c)))
 
 
 def ikili(x):
@@ -179,8 +209,10 @@ def wav_oku(yol):
     while i + 8 <= len(b):
         ad, n = b[i:i + 4], struct.unpack("<I", b[i + 4:i + 8])[0]
         if ad == b"fmt ":
+            if n < 16 or len(b) < i + 24:
+                raise ValueError("WAV dosyası bozuk.")
             tur, kanal, hiz, _, _, bit = struct.unpack("<HHIIHH", b[i + 8:i + 24])
-            if tur == 0xFFFE and n >= 26:
+            if tur == 0xFFFE and n >= 26 and len(b) >= i + 34:
                 tur = struct.unpack("<H", b[i + 32:i + 34])[0]
             bicim = tur, kanal, hiz, bit
         elif ad == b"data":
@@ -206,6 +238,8 @@ def wav_oku(yol):
     x = np.stack([x[0], x[min(1, kanal - 1)]])
     if not x.shape[1]:
         raise ValueError("WAV dosyasında ses yok.")
+    if hiz != HIZ and x.shape[1] * HIZ / hiz > EN_UZUN:  # çok düşük hız yazan bozuk dosya belleği doldurmasın
+        raise ValueError("Ses 20 dakikadan uzun.")
     return x if hiz == HIZ else hizlandir(x, hiz / HIZ)
 
 

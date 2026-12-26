@@ -2,13 +2,81 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Önizleme: dört bölümün de çıktısını panelsiz, kılavuzsuz, tam ekran gösterir. Resim, dışa aktarmadakiyle aynı yoldan üretilir;
 aktarma penceresinde seçilen çerçeve, filigran ve boy burada yoktur."""
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QKeySequence, QPixmap
-from PyQt5.QtWidgets import QApplication, QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QShortcut, QVBoxLayout
+import math
+
+import cv2
+import numpy as np
+from PyQt5.QtCore import QRectF, Qt, QTimer
+from PyQt5.QtGui import QColor, QImage, QKeySequence, QPainter, QPixmap
+from PyQt5.QtWidgets import QApplication, QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QShortcut, QVBoxLayout, QWidget
 
 import tema
 
 ZEMINLER = (("Koyu", "#1b1b1b"), ("Gri", "#8a8a8a"), ("Beyaz", "#ffffff"))
+
+
+def kure_bak(a, w, h, yon, egim, aci):
+    """360° fotoğrafın (eni boyunun iki katı, RGB) içinden w x h görünüş. yon, egim: bakılan yer (derece); aci: yatay görüş açısı."""
+    H, W = a.shape[:2]
+    f = w / 2 / math.tan(math.radians(aci) / 2)
+    x, y = np.arange(w, dtype=np.float32)[None] + 0.5 - w / 2, np.arange(h, dtype=np.float32)[:, None] + 0.5 - h / 2
+    c, s = math.cos(math.radians(egim)), math.sin(math.radians(egim))  # artı eğim yukarı bakar
+    asagi, ileri = y * c - f * s, y * s + f * c
+    boylam = np.arctan2(x, ileri) + math.radians(yon)
+    enlem = np.arctan2(asagi, np.hypot(x, ileri))
+    mx = (boylam / (2 * math.pi) + 0.5) % 1 * W - 0.5
+    my = np.clip((enlem / math.pi + 0.5) * H - 0.5, 0, H - 1)
+    mx, my = np.broadcast_arrays(mx, my)
+    return cv2.remap(a, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+
+
+class Kure(QWidget):
+    """360° fotoğrafın içinde sürükleyerek gezme."""
+    def __init__(self):
+        super().__init__(cursor=Qt.OpenHandCursor)
+        self.a = self.son = None
+        self.yon, self.egim, self.aci = 0.0, 0.0, 90.0
+        self.netles = QTimer(self, singleShot=True, interval=120, timeout=self.update)
+
+    def yaz(self, im):
+        """im: QImage ya da None. Büyük fotoğraf küçültülür: ekranda fazlası görünmez."""
+        if im is not None:
+            if im.width() > 8192:
+                im = im.scaled(8192, 4096, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            im = im.convertToFormat(QImage.Format_RGB888)
+            im = np.frombuffer(im.constBits().asarray(im.sizeInBytes()), np.uint8).reshape(im.height(), im.bytesPerLine())[:, :im.width() * 3].reshape(im.height(), -1, 3).copy()  # QImage silinince belleği de gider
+        self.a = im
+        self.update()
+
+    def paintEvent(self, _):
+        if self.a is None:
+            return
+        k = self.devicePixelRatioF() * (0.5 if self.netles.isActive() else 1)  # gezerken yarım boyda çizilir, durunca netleşir
+        r = kure_bak(self.a, max(1, round(self.width() * k)), max(1, round(self.height() * k)), self.yon, self.egim, self.aci)
+        c = QPainter(self)
+        c.setRenderHint(QPainter.SmoothPixmapTransform)
+        c.drawImage(QRectF(self.rect()), QImage(r.tobytes(), r.shape[1], r.shape[0], 3 * r.shape[1], QImage.Format_RGB888))
+
+    def _bak(self, yon, egim, aci):
+        self.yon, self.egim, self.aci = (yon + 180) % 360 - 180, min(max(egim, -90), 90), min(max(aci, 30), 120)
+        self.netles.start()
+        self.update()
+
+    def mousePressEvent(self, e):
+        self.son = e.localPos()
+        self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, e):
+        if self.son is not None:
+            d, self.son, k = e.localPos() - self.son, e.localPos(), self.aci / max(1, self.width())
+            self._bak(self.yon - d.x() * k, self.egim + d.y() * k, self.aci)
+
+    def mouseReleaseEvent(self, _):
+        self.son = None
+        self.setCursor(Qt.OpenHandCursor)
+
+    def wheelEvent(self, e):
+        self._bak(self.yon, self.egim, self.aci * 0.9 ** (e.angleDelta().y() / 120))
 
 
 class Onizleme(QDialog):
@@ -21,6 +89,8 @@ class Onizleme(QDialog):
         self.alan = QScrollArea(alignment=Qt.AlignCenter)
         self.alan.setFrameShape(QScrollArea.NoFrame)
         self.alan.setWidget(self.resim)
+        self.kure = Kure()
+        self.kure.hide()
         self.bilgi = QLabel()
         d = QVBoxLayout(self)
         d.setContentsMargins(0, 0, 0, 0)
@@ -30,6 +100,7 @@ class Onizleme(QDialog):
         s.setSpacing(6)
         d.addLayout(s)
         d.addWidget(self.alan, 1)
+        d.addWidget(self.kure, 1)
         s.addWidget(self.bilgi)
         s.addStretch(1)
         if adet > 1:
@@ -39,7 +110,9 @@ class Onizleme(QDialog):
                     QShortcut(QKeySequence(t), self, lambda y=yon: self.sayfa(y))
             s.addSpacing(16)
         self.olculer = self._grup(s, [("Sığdır", "sigdir", "Ekrana sığdır"), ("%100", "tam", "Her piksel ekranda bir nokta: netliği böyle denetle")]
-                                  + ([("Baskı boyu", "baski", "Kâğıttaki gerçek boyu. Ekranın kendi ölçüsünü yanlış bildiriyorsa yaklaşık olur")] if dpi else []), self.olcu_sec)
+                                  + ([("Baskı boyu", "baski", "Kâğıttaki gerçek boyu. Ekranın kendi ölçüsünü yanlış bildiriyorsa yaklaşık olur")] if dpi else [])
+                                  + [("360°", "kure", "Telefonun ya da 360° kameranın küre fotoğrafının içinde gez: sürükle, tekerlekle yaklaş")], self.olcu_sec)
+        self.kure_d = self.olculer.buttons()[-1]
         s.addSpacing(16)
         self.zeminler = self._grup(s, [(a, r, "Arkadaki renk; saydam yerler de bu renkte görünür") for a, r in ZEMINLER], self.zemin_sec)
         s.addSpacing(16)
@@ -52,6 +125,7 @@ class Onizleme(QDialog):
         """Pencere, sahibi kapanana dek yaşar; tam boy resim bellekte kalmasın."""
         self.ciz = self.im = None
         self.resim.clear()
+        self.kure.yaz(None)
 
     def _dugme(self, s, ad, f, **ek):
         b = QPushButton(ad, autoDefault=False, **ek)
@@ -85,6 +159,18 @@ class Onizleme(QDialog):
                 self.im = self.ciz(self.no)
             finally:
                 QApplication.restoreOverrideCursor()
+        kure = abs(self.im.width() / self.im.height() - 2) < 0.02 and self.im.width() >= 1000  # tam küre fotoğrafının eni boyunun iki katıdır
+        self.kure_d.setVisible(kure)
+        if self.olcu == "kure" and not kure:  # öteki sayfaya geçildi
+            self.olculer.buttons()[0].click()
+            return
+        self.alan.setVisible(self.olcu != "kure")
+        self.kure.setVisible(self.olcu == "kure")
+        if self.olcu == "kure":
+            self.kure.yaz(self.im)
+            self.bilgi.setText("Gezmek için sürükle, yaklaşmak için tekerleği çevir")
+            return
+        self.kure.yaz(None)
         w, h, o, ekran = self.im.width(), self.im.height(), self.devicePixelRatioF(), self.alan.maximumViewportSize()
         k = {"sigdir": min(1, (ekran.width() - 48) * o / w, (ekran.height() - 48) * o / h), "tam": 1,
              "baski": self.physicalDpiX() * o / (self.dpi or 1)}[self.olcu]

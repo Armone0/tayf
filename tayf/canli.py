@@ -16,12 +16,14 @@ from PyQt5.QtNetwork import QLocalServer, QLocalSocket
 from PyQt5.QtWidgets import QApplication, QMenu
 
 import islem
+import tasarimyapay
 import yapay
+import yapaymuzik
 import zeka
 from egitim import Egitim
 from yapay import Hata
 
-BOLUMLER = {"studyo": "Ülgen", "cizim": "Tulpar", "sayfa": "Ulukayın"}  # Pencere'deki adı: görünen adı
+BOLUMLER = {"studyo": "Ülgen", "cizim": "Tulpar", "sayfa": "Ulukayın", "tasarim": "Umay"}  # Pencere'deki adı: görünen adı
 EN_BUYUK = 5_000_000  # bir isteğin bayt sınırı
 
 
@@ -38,7 +40,7 @@ class Canli(QObject):
     def __init__(self, pencere, veri):
         super().__init__(pencere)
         self.p, self.kanal, self.bolum = pencere, yapay.kanal(veri), "fotograf"  # bolum: en son kullanılan
-        self.adimlar = {b: [] for b in ("fotograf", *BOLUMLER)}  # yapay zekânın geçmişte bıraktığı adımlar
+        self.adimlar = {b: [] for b in ("fotograf", "muzik", *BOLUMLER)}  # yapay zekânın geçmişte bıraktığı adımlar
         self.sunucu = QLocalServer(self)
         self.sunucu.setSocketOptions(QLocalServer.UserAccessOption)
         self.sunucu.newConnection.connect(self._baglandi)
@@ -91,7 +93,7 @@ class Canli(QObject):
                 raise Hata(f"Bu Tayf sürümünde {ad} yok; Tayf'ı güncelle.")
             yapay.denetle(girdi, yapay.ARACLAR[ad][3])
             yapay.KOKLER[:] = [Path(k) for k in d["kokler"]]
-            if ad != "pencere_bak":
+            if ad not in ("pencere_bak", "pencere_muzik_bak"):
                 self._bos_mu()
             return ISLEVLER[ad](self, **girdi)
         return yapay.guvenli(f)
@@ -99,7 +101,7 @@ class Canli(QObject):
     def _bos_mu(self):
         """Kullanıcının işinin ortasına girilmez."""
         w = QApplication.activeModalWidget() or QApplication.activePopupWidget()
-        if w or any(e.isVisible() for _, p in self._pencereler() for e in p.findChildren(Egitim)):
+        if w or any(e.isVisible() for p in (*(p for _, p in self._pencereler()), self.p.muzik) if p for e in p.findChildren(Egitim)):
             ad = w and (w.title() if isinstance(w, QMenu) else w.windowTitle()).replace("&", "")
             raise Hata(f"Tayf'ta bir menü, soru ya da eğitim açık{f' ({ad})' if ad else ''}. Kullanıcıdan kapatmasını iste.")
         if QApplication.mouseButtons():
@@ -118,7 +120,7 @@ class Canli(QObject):
         if not p or not p.s.w:
             raise Hata("Ülgen boş. Kullanıcıdan Ayzıt'ta Ctrl+L ile fotoğrafı göndermesini ya da Ülgen'de yeni tuval açmasını iste." if bolum == "studyo"
                        else f"{BOLUMLER[bolum]} modülünde açık belge yok. Kullanıcıdan Tayf'ın ana menüsünden {BOLUMLER[bolum]} modülünü açmasını iste.")
-        if bolum == "sayfa" and p.yer < 0:
+        if bolum in ("sayfa", "tasarim") and p.yer < 0:
             raise Hata("Kullanıcı ana sayfayı düzenliyor. Sıradan bir sayfaya geçmesini iste.")
         return p
 
@@ -163,7 +165,7 @@ class Canli(QObject):
     def _belge(self, bolum):
         """Bölümün başlığı, belgesi ve açık sayfası: yapay.belge_yaniti'nin girdisi."""
         p, ad = self._tuval(bolum), f"Açık {BOLUMLER[bolum]} belgesi"
-        if bolum != "sayfa":
+        if bolum not in ("sayfa", "tasarim"):
             return ad, {"bilgi": {"w": p.s.w, "h": p.s.h}, "ana": [], "sayfalar": [p.s.katmanlar], "bolum": bolum}, 1
         b, no = p._belge(), p.yer + 1
         b["sayfalar"] = [*b["sayfalar"][:p.yer], p.s.katmanlar, *b["sayfalar"][no:]]  # daha adım olmamış değişiklik de görünsün
@@ -242,7 +244,60 @@ class Canli(QObject):
         self._yazildi(bolum, p, once)
         return self._tuval_yaniti(bolum)
 
+    def tasarla(self, surum, islemler):
+        if self._surumun_bolumu(surum) != "tasarim":
+            raise Hata("Bu sürüm Umay'ın değil. Önce pencere_bak bolum=tasarim ile bak.")
+        p = self._tuval("tasarim")
+        self._ekranda("tasarim")
+        if p.s.kalem or p.s.tut:
+            raise Hata("Kullanıcı şu an çizim yapıyor. Birazdan yeniden dene.")
+        p._bekleyeni_yaz()
+        once = p.gecmis[p.sira]
+        p.tasarimi_yaz(*tasarimyapay.uygula(p.bilgi, p.sayfalar, p.yer, p.depo["markalar"], islemler))
+        self._yazildi("tasarim", p, once)
+        return self._tuval_yaniti("tasarim")
+
+    # --- Korkut ---
+
+    def _muzik(self):
+        p = self.p.muzik
+        if not p or not p.acik:
+            raise Hata("Korkut'ta açık müzik yok. Kullanıcıdan Tayf'ın ana menüsünden Korkut'u açmasını iste.")
+        return p
+
+    def _muzik_yaz(self):
+        """Ekrandaki Korkut, değiştirilmeye hazır."""
+        p = self._muzik()
+        if not p.isVisible():
+            raise Hata("Korkut şu an ekranda değil. Kullanıcıdan Tayf'ın ana menüsünden Korkut'u açmasını iste.")
+        if p.kaydeden or p.kayitta and p.caliyor or p.basili:
+            raise Hata("Kullanıcı şu an çalıyor ya da kayıt yapıyor. Birazdan yeniden dene.")
+        p.adim()  # kullanıcının bekleyen değişikliği kendi adımı olsun
+        return p
+
+    def muzik_bak(self, desen=None, liste=None):
+        p = self._muzik()
+        metin = yapaymuzik.oku(p.v, desen, liste)
+        return yapay.yanit(metin if liste else f"Korkut'ta açık müzik: {p.ad}. surum: {ozet(json.dumps(p.v))}\n{metin}")
+
+    def muzik_degistir(self, surum, islemler):
+        p = self._muzik_yaz()
+        if surum != ozet(json.dumps(p.v)):
+            raise Hata("Müzik son bakışından beri değişmiş. Önce pencere_muzik_bak ile bak.")
+        once, p.v = p.gecmis[p.sira], yapaymuzik.uygula(p.v, islemler)
+        p._yer_bul()
+        p.degisti()
+        p._her_seyi_goster()
+        self._yazildi("muzik", p, once)
+        return self.muzik_bak()
+
     def geri_al(self, bolum):
+        if bolum == "muzik":
+            p = self._muzik_yaz()
+            if not any(p.gecmis[p.sira] is a for a in self.adimlar["muzik"]):
+                raise Hata("Son adım senin değil, kullanıcının; onu yalnız kullanıcı geri alır.")
+            p.gecmise_git(-1)
+            return self.muzik_bak()
         p = self._foto() if bolum == "fotograf" else self._tuval(bolum)
         self._ekranda(bolum)
         p._durdu() if bolum == "fotograf" else p._bekleyeni_yaz()
@@ -252,5 +307,5 @@ class Canli(QObject):
         return self._foto_yaniti(p) if bolum == "fotograf" else self._tuval_yaniti(bolum)
 
 
-ISLEVLER = {"pencere_bak": Canli.bak, "pencere_duzenle": Canli.duzenle, "pencere_degistir": Canli.degistir, "pencere_geri_al": Canli.geri_al,
-            "pencere_buyut": Canli.buyut}
+ISLEVLER = {"pencere_bak": Canli.bak, "pencere_duzenle": Canli.duzenle, "pencere_degistir": Canli.degistir, "pencere_geri_al": Canli.geri_al, "pencere_tasarim": Canli.tasarla,
+            "pencere_buyut": Canli.buyut, "pencere_muzik_bak": Canli.muzik_bak, "pencere_muzik_degistir": Canli.muzik_degistir}

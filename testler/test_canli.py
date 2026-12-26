@@ -45,10 +45,10 @@ def main(d):
     izinli = d / "izinli"
     izinli.mkdir()
     mcp = subprocess.Popen([*([os.environ["TAYF_EXE"]] if os.environ.get("TAYF_EXE") else [sys.executable, str(ortam.KOK / "uygulama.py")]), "--mcp", str(izinli)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                           env={**os.environ, "USERPROFILE": str(d)})
+                           env={**os.environ, "USERPROFILE": str(d), "HOME": str(d)})
     havuz = ThreadPoolExecutor(1)
 
-    def arac(ad, hata=False, **girdi):
+    def arac(ad, hata=False, resimsiz=False, **girdi):
         def f():
             mcp.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": ad, "arguments": girdi}}).encode() + b"\n")
             mcp.stdin.flush()
@@ -57,7 +57,7 @@ def main(d):
         bekle(i.done, 30)  # pencere bu sırada olay döngüsünde çalışır
         r = i.result()
         metin = r["content"][0]["text"]
-        assert r["isError"] == hata and (hata or r["content"][1]["type"] == "image"), metin
+        assert r["isError"] == hata and (hata or resimsiz or r["content"][1]["type"] == "image"), metin
         return metin
 
     def surum(metin):
@@ -194,6 +194,30 @@ def main(d):
     w.bolume_git(3)
     print("tamam sayfa")
 
+    # Umay: şablon, palet, hareket tek adımda; öteki araçlar da tanır
+    from tasarimciz import Tasarim
+    Tasarim.show, goster = lambda s, g=Tasarim.show: (s.setAttribute(Qt.WA_DontShowOnScreen), g(s)), Tasarim.show
+    w.bolume_git(7)
+    Tasarim.show = goster
+    u = w.tasarim
+    v = surum(arac("pencere_bak", bolum="tasarim"))
+    n = len(u.gecmis)
+    m = arac("pencere_tasarim", True, surum=v, islemler=[{"is": "sablon", "ad": "İndirim"}, {"is": "marka", "ad": "yok"}])
+    assert "marka yok" in m and len(u.gecmis) == n and not u.s.katmanlar, "hatalı istek hiçbir şey değiştirmez"
+    m = arac("pencere_tasarim", surum=v, islemler=[{"is": "sablon", "ad": "Yolculuk"}, {"is": "palet", "ad": "Deniz"}, {"is": "oge", "ad": "Kedi", "x": 300, "y": 1300, "boy": 200},
+                                                   {"is": "yazi_takimi", "ad": "Not", "x": 540, "y": 900, "en": 600}, {"is": "yazi_tipleri", "baslik": "Oswald", "metin": "Lora"},
+                                                   {"is": "hareket", "giris": "Yükselme", "sayfa_suresi": 3, "gecis": "Solma"}, {"is": "sayfa", "ne": "cogalt"}, {"is": "zemin", "renk": "#112233"},
+                                                   {"is": "desen", "ad": "Keten"}, {"is": "boyut", "en": 1080, "yuk": 1080}])
+    assert len(u.gecmis) == n + 1 and len(u.sayfalar) == 2 and u.yer == 1 and (u.s.w, u.s.h, u.bilgi["sure"], u.bilgi["gecis"]) == (1080, 1080, 3.0, 1)
+    assert '"hareket"' in m and "Sayfa 2/2" in m and {k.yazi["font"] for k in u.s.katmanlar if k.yazi} == {"Oswald", "Lora"}
+    i = next(i for i, k in enumerate(u.s.katmanlar) if k.yazi)
+    arac("pencere_degistir", surum=surum(m), islemler=[{"is": "degistir", "oge": i, "metin": "Yeni söz"}])
+    assert u.s.katmanlar[i].yazi["metin"] == "Yeni söz" and u.s.katmanlar[i].hareket
+    arac("pencere_geri_al", bolum="tasarim")
+    arac("pencere_geri_al", bolum="tasarim")
+    assert not u.s.katmanlar and len(u.sayfalar) == 1 and (u.s.w, u.s.h) == (1080, 1350)
+    print("tamam tasarim")
+
     # Ülgen ve Tulpar: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
     assert "Ülgen boş" in arac("pencere_bak", True, bolum="studyo")
     for bolum in ("studyo", "cizim"):
@@ -254,6 +278,34 @@ def main(d):
         assert len(q.s.katmanlar) == taban_ and "senin değil" in arac("pencere_geri_al", True, bolum=bolum)
         q.kayitli = q.sira
         print("tamam", bolum)
+
+    # Korkut
+    def muzik(ad, hata=False, **girdi):
+        return arac(ad, hata, resimsiz=True, **girdi)
+    assert "açık müzik yok" in muzik("pencere_muzik_bak", True)
+    w.ayar.setValue("ornek_sarki", 1)
+    w._muzik_goster()
+    q = w.muzik
+    bekle(q.isVisible)
+    v = surum(muzik("pencere_muzik_bak"))
+    assert "Darbuka düm" in muzik("pencere_muzik_bak", liste="sesler") and "Sofyan" in muzik("pencere_muzik_bak", liste="ritimler") and "oda, Oda" in muzik("pencere_muzik_bak", liste="efektler")
+    islemler = [{"is": "proje", "tempo": 92, "gam": "Hicaz", "kok": 2}, {"is": "desen_ekle", "ad": "Usulüm", "olcu": 2}, {"is": "ritim", "desen": "Usulüm", "grup": "Usul", "ad": "Sofyan (4/4)"},
+                {"is": "kanal_ekle", "ses": "Ney", "ad": "Neyim", "duzey": 70}, {"is": "desen_ekle", "ad": "Ezgim", "olcu": 2}, {"is": "notalar", "desen": "Ezgim", "kanal": "Neyim", "notalar": [[0, 1, 74], [1, 1, 75, 90], [2, 2, 78]]},
+                {"is": "parca", "desen": "Usulüm", "iz": 1, "bas": 1, "olcu": 8}, {"is": "parca", "desen": "Ezgim", "iz": 2, "bas": 3, "olcu": 4}, {"is": "efekt_ekle", "iz": 0, "tur": "oda", "ayar": {"sure": 40}},
+                {"is": "sahne_kutu", "satir": 1, "sutun": 1, "desen": "Usulüm"}]
+    m = muzik("pencere_muzik_degistir", surum=v, islemler=islemler)
+    assert q.v["tempo"] == 92 and q.v["gam"] == [2, "Hicaz"] and len(q.v["parcalar"]) == 2 and [e["tur"] for e in q.v["mikser"][0]["efekt"]] == ["oda", "sinir"] and "Neyim" in m
+    assert "[1,1,75,90]" in muzik("pencere_muzik_bak", desen="Ezgim")
+    assert "değişmiş" in muzik("pencere_muzik_degistir", True, surum=v, islemler=islemler[:1])
+    v, n = surum(muzik("pencere_muzik_bak")), len(q.gecmis)
+    for kotu in ({"is": "kanal_ekle", "ses": "Yok böyle ses"}, {"is": "notalar", "desen": "Ezgim", "kanal": "Neyim", "notalar": [[99, 1, 60]]}, {"is": "parca", "desen": "Ezgim", "iz": 2, "bas": 4},
+                 {"is": "efekt_ekle", "iz": 1, "tur": "oda", "ayar": {"yok": 1}}, {"is": "desen", "desen": "Yok"}, {"is": "adimlar", "desen": "Usulüm", "kanal": "Neyim", "adimlar": "xyz"}, {"is": "ne"}):
+        muzik("pencere_muzik_degistir", True, surum=v, islemler=[{"is": "proje", "tempo": 60}, kotu])
+    assert len(q.gecmis) == n and q.v["tempo"] == 92, "biri hatalıysa hiçbiri uygulanmaz"
+    muzik("pencere_geri_al", bolum="muzik")
+    assert q.v["tempo"] == 120 and "senin değil" in muzik("pencere_geri_al", True, bolum="muzik")
+    q.kayitli = q.gecmis[q.sira]
+    print("tamam muzik")
 
     w.e_yapay.trigger()
     assert "izin verilmemiş" in arac("pencere_bak", True) and w.yapay_bilgi.isHidden(), "izin kapanınca ulaşılamaz"

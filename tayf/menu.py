@@ -4,14 +4,16 @@
 import math
 from pathlib import Path
 
-from PyQt5.QtCore import QElapsedTimer, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QElapsedTimer, QEvent, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QMenu, QPushButton, QWidget
+from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QToolButton, QWidget
 
 import gecis
 import tema
+from kisayol import AYARLAR, KOMUT_ARA
+from parcalar import YerliMenu
 
-# Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım. (ad, simge, tür, ne işe yarar, adı nereden)
+# Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta. (ad, simge, tür, ne işe yarar, adı nereden)
 MODULLER = (
     ("Ayzıt", "ayarlar", "Fotoğraf", "Işık, renk, maske ve onarım", "Adını güzellik tanrıçasından alır."),
     ("Ülgen", "katmanlar", "Katmanlar", "Fotoğraf birleştirme, afiş, arka plan silme", "Adını kat kat göğün yaratıcısından alır."),
@@ -20,20 +22,20 @@ MODULLER = (
     ("Korkut", "nota", "Müzik", "Ritim, ezgi, çalgılar ve mikser", "Adını kopuzun atası sayılan Dede Korkut'tan alır."),
     ("Bitig", "metin_duzenle", "PDF", "Yazısını değiştir, imzala, birleştir, karart", "Adını eski Türkçedeki “yazı, kitap” sözünden alır."),
     ("Mergen", "pikseller", "Piksel", "Piksel çizim: simge, karakter, oyun resmi", "Adını okunu şaşırmayan bilge nişancıdan alır."),
-    ("Umay", "tasarim", "Tasarım", "Hazır şablonla gönderi, hikâye, afiş", "Adını bereket tanrıçası Umay'dan alır."))
+    ("Umay", "tasarim", "Tasarım", "Hazır şablonla gönderi, hikâye, afiş", "Adını bereket tanrıçası Umay'dan alır."),
+    ("Akana", "tahta", "Beyaz tahta", "Akış şeması, kroki, not: elle çizilmiş gibi", "Adını sonsuz sudan çıkıp yaratma ilhamı veren Ak Ana'dan alır."))
 IPUCU = "Fotoğrafı ya da projeyi bu pencereye sürükleyebilirsin; doğru modülde açılır."
 # Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı daha yapılmamış modül. Renkler logodaki sıradadır.
-DALLAR = (("Görsel", (1, 0, 7, "Mockup")), ("Çizim", (2, 6, "Arayüz")), ("Yazı", (3, 5)), ("Ses ve video", (4, "Hareket")))
+DALLAR = (("Görsel", (1, 0, 7, "Mockup")), ("Çizim", (2, 6, 8, "Arayüz")), ("Yazı", (3, 5)), ("Ses ve video", (4, "Hareket")))
 TEK = Qt.AlignLeft | Qt.AlignVCenter
 KART_BOY, KART_KISA, SATIR_ARA = 104, 84, 12  # yer daralınca önce kartlar KART_KISA'ya iner, sonra kollar kısalır
-ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 30
+ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 12
 SOLUK = 0.6  # seçili olmayan dalların ışık kolundaki parlaklık (1 tam)
 
 
 def _karis(a, b, o):
     """a ile b renklerinin arası; o 0'da a, 1'de b."""
-    a, b = QColor(a), QColor(b)
-    return QColor(*(round(x + (y - x) * o) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3])))
+    return QColor(tema.karis(QColor(a).name(), QColor(b).name(), o))
 
 
 def _yazi(c, r, metin, boy, renk, kalin=False, hiza=Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap):
@@ -64,7 +66,7 @@ class Kart(QAbstractButton):
         self.renk, self.is_ = next(r for r, (_, k) in zip(tema.LOGO, DALLAR) if sira in k), None
         self.vurgu = 0.0  # 0 sönük, 1 seçili; arası AnaMenu._yumusat ile geçilir
         self.ust = any(k[0] == sira for _, k in DALLAR)  # ışık kolu bu karta iner
-        self.simge = tema._ciz(simge, self.renk, 108, 1.4)
+        self.simge = simge
         self.ipucu = f"{self.acik}\n{koken}"
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -106,13 +108,13 @@ class Kart(QAbstractButton):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         w, h = self.width(), self.height()
         kalem = 1 + self.vurgu
-        c.setBrush(_karis(tema.PANEL, tema.CUBUK, self.vurgu))
-        c.setPen(QPen(_karis(tema.CIZGI, self.renk, self.vurgu), kalem))
+        c.setBrush(_karis(tema.KART, tema.UZERI, self.vurgu))
+        c.setPen(QPen(_karis(tema.KART_KENAR, self.renk, self.vurgu), kalem))
         c.drawRoundedRect(QRectF(0, 0, w, h).adjusted(kalem / 2, kalem / 2, -kalem / 2, -kalem / 2), 14, 14)
         if self.ust:
             en = self.parent().kol_en
             c.fillRect(QRectF((w - en) / 2, 0, en, 4), QColor(self.renk))
-        _kart_ici(c, QRectF(0, 0, w, h), self.simge, self.ad, self.tur, 21, tema.YAZI, QColor(self.renk).lighter(118), True)
+        _kart_ici(c, QRectF(0, 0, w, h), tema._ciz(self.simge, self.renk, 108, 1.4), self.ad, self.tur, 21, tema.YAZI, QColor(self.renk).lighter(118) if tema.KOYU else QColor(self.renk).darker(135), True)
         if self.is_:  # açık iş var; adı ve durumu ipucunda
             c.setPen(Qt.NoPen)
             c.setBrush(QColor(self.renk))
@@ -123,11 +125,15 @@ class AnaMenu(QWidget):
     secildi = pyqtSignal(int)        # modül
     dosya_istendi = pyqtSignal()
     birakildi = pyqtSignal(object)   # sürüklenen dosyanın yolu
+    ayar_istendi = pyqtSignal()
+    tema_istendi = pyqtSignal()
+    ara_istendi = pyqtSignal()
     egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu
 
-    def __init__(self, kapat):
+    def __init__(self, kapat, beklet=None):
         super().__init__()
         self.kapat = kapat  # Tayf'ı kapatır; vazgeçilirse False döner
+        self.beklet = beklet  # saatin yanına geçirir; seçenek kapalıysa False döner
         self.setWindowTitle("Tayf")
         self.setMinimumSize(900, 620)
         self.setAcceptDrops(True)
@@ -138,7 +144,6 @@ class AnaMenu(QWidget):
         self.adimla = QTimer(self, interval=15, timeout=self._yumusat)
         self.birak = QTimer(self, singleShot=True, interval=180, timeout=self._vurguyu_birak)  # kartlar arasındaki boşlukta sönmesin
         self.setFocusPolicy(Qt.StrongFocus)  # açılınca hiçbir kart seçili görünmesin; Sekme tuşu ilk karta geçer
-        self.arti = [tema._ciz("yeni", r, 108, 1.4) for r in tema.LOGO]
         self.kartlar = [Kart(self, i) for i in range(len(MODULLER))]
         for i, k in enumerate(self.kartlar):
             k.clicked.connect(lambda _, i=i: self.secildi.emit(i))
@@ -149,22 +154,55 @@ class AnaMenu(QWidget):
         d = QHBoxLayout(self.alt)
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(8)
-        self.ac_d, self.egitim_d = QPushButton(tema.simge("ac"), "Dosya aç..."), QPushButton(tema.simge("tikla"), "Eğitim")
+        self.ac_d, self.egitim_d = QPushButton(tema.simge("klasor"), " Dosya aç..."), QPushButton(tema.simge("kitap"), " Eğitim")
         self.ac_d.setShortcut("Ctrl+O")
         self.ac_d.setToolTip("Fotoğraf ya da proje aç (Ctrl+O)")
         self.ac_d.clicked.connect(self.dosya_istendi)
-        m = QMenu(self.egitim_d)
-        for i, (ad, simge, tur, *_) in enumerate(MODULLER):
-            m.addAction(tema.simge(simge), f"{ad}: {tur.lower()}", lambda i=i: self.egitim_istendi.emit(i))
+        m = YerliMenu(self.egitim_d, "ust")
+        for i in (x for _, dal in DALLAR for x in dal if isinstance(x, int)):  # kartların sırası
+            ad, simge, tur, *_ = MODULLER[i]
+            m.addAction(tema.simge(simge), f"{ad}: {tur if tur.isupper() else tur.lower()}", lambda i=i: self.egitim_istendi.emit(i))
         m.addSeparator()
         m.addAction("Yenilikler turu", lambda: self.egitim_istendi.emit(-1))
-        self.egitim_d.setMenu(m)
-        for b in (self.ac_d, self.egitim_d):
+        tema.menu_tak(self.egitim_d, m)
+        self.son_d = QPushButton(tema.simge("saat"), " Son açılanlar")
+        self.son_m = YerliMenu(self.son_d, "ust")  # açılırken uygulama doldurur
+        tema.menu_tak(self.son_d, self.son_m)
+        for b in (self.ac_d, self.son_d, self.egitim_d):
             b.setObjectName("hap")
             b.setIconSize(QSize(16, 16))
             d.addWidget(b)
-        self.egitim_d.ensurePolished()
-        self.egitim_d.setMinimumWidth(self.egitim_d.sizeHint().width() + 18)  # Qt menü okuna yer ayırmıyor, son harf kesiliyordu
+
+        self.sag = QWidget(self, objectName="bosluk")
+        d = QHBoxLayout(self.sag)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(4)
+        self.ara_d = QToolButton(objectName="menudugme", icon=tema.simge("ara", tema.YAZI2), toolTip=f"Komut, modül ya da dosya ara ({KOMUT_ARA})")
+        self.ara_d.setAccessibleName("Komut ara")
+        self.ara_d.setShortcut(KOMUT_ARA)
+        self.ara_d.clicked.connect(self.ara_istendi)
+        self.tema_d, self.ayar_d = QToolButton(objectName="menudugme"), QToolButton(objectName="menudugme", text="Ayarlar")
+        self.tema_d.clicked.connect(self.tema_istendi)
+        self.tema_d.setAccessibleName("Tema")
+        self.ayar_d.setIcon(tema.simge("ayarlar", tema.YAZI2))
+        self.ayar_d.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.ayar_d.setShortcut(AYARLAR)
+        self.ayar_d.setToolTip(f"Ayarlar ({AYARLAR})")
+        self.ayar_d.clicked.connect(self.ayar_istendi)
+        for b in (self.ara_d, self.tema_d, self.ayar_d):
+            b.setIconSize(QSize(16, 16))
+            d.addWidget(b)
+        self._tema_simgesi()
+
+    def _tema_simgesi(self):
+        """Düğme tıklanınca gelecek olanı gösterir: koyu temada güneş, açık temada ay."""
+        self.tema_d.setIcon(tema.simge("parlaklik" if tema.KOYU else "ay", tema.YAZI2))
+        self.tema_d.setToolTip("Açık temaya geç" if tema.KOYU else "Koyu temaya geç")
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.StyleChange and hasattr(self, "tema_d"):
+            self._tema_simgesi()
 
     def isler(self, liste):
         """Kartlara açık işleri yazar; sıra MODULLER'deki gibidir."""
@@ -239,6 +277,8 @@ class AnaMenu(QWidget):
         self.kollar = [self._kol_yolu(W / 2 + (i - (n - 1) / 2) * 34, QRectF(y[0]).center().x()) for i, y in enumerate(self.yerler)]
         self.alt.adjustSize()
         self.alt.move((W - self.alt.width()) // 2, H - 88)
+        self.sag.adjustSize()
+        self.sag.move(W - self.sag.width() - 16, 14)
         self.update()
 
     def resizeEvent(self, e):
@@ -275,13 +315,17 @@ class AnaMenu(QWidget):
             son = _karis(tema.TUVAL, renk, SOLUK + (1 - SOLUK) * self.parlak[i])  # saydam değil: kollar üst üste gelince leke olmasın
             g.setColorAt(1, son)
             c.fillPath(yol, g)
-            sol = i < n / 2  # dalın adı, kolun geldiği yönün tersinde durur
-            r = QRectF(yerler[0].x() + 2 if sol else orta + KOL / 2 + 10, yerler[0].y() - 28, yerler[0].width() / 2 - KOL / 2 - 12, 22)
+            sol = i < n / 2  # dalın adı, kolun geldiği yönün tersinde, kartın kenarına yaslı durur
+            r = QRectF(yerler[0].x() + 4 if sol else orta + KOL / 2 + 6, yerler[0].y() - 28, yerler[0].width() / 2 - KOL / 2 - 10, 22)
             if r.width() >= 80:  # dar pencerede kolların altında kalır
-                _yazi(c, r, ad, 13, tema.YAZI2, True, (Qt.AlignRight if sol else Qt.AlignLeft) | Qt.AlignVCenter)
+                _yazi(c, r.adjusted(14 if sol else 0, 0, 0 if sol else -14, 0), ad, 13, tema.YAZI2, True, (Qt.AlignLeft if sol else Qt.AlignRight) | Qt.AlignVCenter)
+                c.setPen(Qt.NoPen)
+                c.setBrush(QColor(renk))
+                c.drawEllipse(QPointF(r.x() + 5 if sol else r.right() - 5, r.center().y() + 1), 3, 3)
             for j, (k, r) in enumerate(zip(dal, map(QRectF, yerler))):
                 if j:
-                    c.fillRect(QRectF(orta - 3, r.y() - SATIR_ARA, 6, SATIR_ARA), son)
+                    ara = QRectF(orta - 3, r.y() - SATIR_ARA, 6, SATIR_ARA)
+                    c.fillRect(ara, son) if isinstance(k, int) else c.fillRect(ara.adjusted(0, 4, 0, -4), _karis(tema.TUVAL, son, 0.5))  # yapılmamışa kesik iner
                 if isinstance(k, int):
                     continue
                 c.setBrush(QColor(tema.PANEL))
@@ -289,9 +333,9 @@ class AnaMenu(QWidget):
                 c.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
                 if not j:
                     c.fillRect(QRectF(orta - self.kol_en / 2, r.y(), self.kol_en, 4), QColor(renk))
-                _kart_ici(c, r, self.arti[i], k, "Yakında", 18, tema.YAZI2, tema.YAZI3, False)
+                _kart_ici(c, r, tema._ciz("saat", _karis(tema.PANEL, renk, 0.45).name(), 108, 1.4), k, "Yakında", 18, tema.YAZI2, tema.YAZI3, False)
         c.setPen(Qt.NoPen)
-        c.setBrush(QColor("#f4f1ea"))
+        c.setBrush(QColor("#f4f1ea" if tema.KOYU else tema.YAZI))
         c.drawRoundedRect(QRectF((W - CUBUK_EN) / 2, self.ust, CUBUK_EN, CUBUK_BOY), CUBUK_BOY / 2, CUBUK_BOY / 2)
         _yazi(c, QRectF(0, self.ust - 60, W, 40), "Ne yapmak istiyorsun?", 24, tema.YAZI, True, Qt.AlignCenter)
         _yazi(c, QRectF(20, self.height() - 42, W - 40, 20), self.ipucu, 12, tema.YAZI3, hiza=Qt.AlignCenter)
@@ -304,4 +348,8 @@ class AnaMenu(QWidget):
         self.birakildi.emit(Path(e.mimeData().urls()[0].toLocalFile()))
 
     def closeEvent(self, e):
-        e.setAccepted(self.kapat())
+        """Çarpı, Ayarlar'da seçilmişse saatin yanında bekletir; yoksa Tayf kapanır."""
+        if e.spontaneous() and self.beklet and self.beklet():
+            e.ignore()
+        else:
+            e.setAccepted(self.kapat())

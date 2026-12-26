@@ -125,6 +125,38 @@ def test_kisi():
         onnxruntime.InferenceSession = asil
 
 
+def test_manzara_ve_derinlik():
+    """Yalancı oturumla yerleştirme, gerçek modellerle açılma sınanır."""
+    import onnxruntime
+    im = np.zeros((600, 900, 3), np.uint8)
+    im[:, 450:] = 200  # sağ yarı su
+
+    class Sahte:
+        def __init__(self, *a, **k):
+            pass
+
+        def get_inputs(self):
+            return [type("G", (), {"name": "x"})]
+
+        def run(self, _, girdi):
+            x = girdi["x"]
+            assert x.shape == (1, 513, 513, 3) and x.dtype == np.float32 and -1 <= x.min() and x.max() <= 1 and (x[0, 400:] == 0).all()
+            s = np.zeros((1, 129, 129, 151), np.float32)
+            s[..., 3], s[..., 22] = 5, np.where(x[0, ::4, ::4, 0] > 0.3, 10, 0)
+            return [s]
+    asil, onnxruntime.InferenceSession = onnxruntime.InferenceSession, Sahte
+    try:
+        m = arkaplan.manzara_maskesi(im, "Su")
+        assert m.shape == im.shape[:2] and m[:, 480:].min() > 240 and m[:, :420].max() < 15
+        assert arkaplan.manzara_maskesi(im, "Bina") is None
+    finally:
+        onnxruntime.InferenceSession = asil
+    arkaplan.manzara_maskesi(im, "Yeşillik")
+    for boy in ((300, 500), (120, 900)):
+        d = arkaplan.derinlik(np.random.default_rng(0).integers(0, 255, (*boy, 3), np.uint8))
+        assert d.shape == boy and d.dtype == np.uint8 and np.ptp(d) > 200
+
+
 def test_tikla(d):
     f = d / "nesne.png"
     Image.fromarray(nesneler()).save(f)
@@ -256,6 +288,7 @@ if __name__ == "__main__":
             test_tikla(Path(d))
             print("tamam tikla")
         test_kisi()
+        test_manzara_ve_derinlik()
         print("tamam kisi")
         test_buyut()
         print("tamam buyut")

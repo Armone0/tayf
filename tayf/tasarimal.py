@@ -36,6 +36,9 @@ EN_COK_YOL = 150  # bir PDF sayfasında bundan çok şekil varsa art arda gelenl
 AGIRLIK = re.compile(r"[\s-]+((?:semi|ultra|extra|demi)?[\s-]*(?:bold|light)|bold|black|heavy|thin|medium|regular|italics?)$", re.I)
 
 
+_UC = {"none": "", "arrow": "acik", "oval": "daire"}  # PowerPoint'in çizgi uçları; geri kalanı dolu ok
+
+
 class Vazgecildi(Exception):
     pass
 
@@ -73,7 +76,7 @@ def ac(yol, ilerle=lambda i, n: True):
         return _pdf(yol, rapor, sayfa_basi), rapor
     try:
         return _Pptx(yol, rapor).belge(sayfa_basi), rapor
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, IndexError, NotImplementedError, RuntimeError) as e:
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, IndexError, NotImplementedError, RuntimeError, AttributeError, TypeError) as e:
         raise ValueError("PowerPoint dosyası okunamadı: bozuk, parolalı ya da eski biçimde (.ppt).") from e
 
 
@@ -505,12 +508,15 @@ class _Pptx:
             if c is not None and c.get("hidden") in ("1", "true") or ph is not None and not kendi:  # yerleşimdeki "başlık ekleyin" yerleri çizilmez
                 continue
             ad = (c.get("name") if c is not None else "") or ""
-            if t == "grpSp":
-                self.grubu(e, L, donusum, kendi)
-            elif t == "graphicFrame":
-                self.cerceve(e, L, donusum)
-            else:
-                self.sekil(e, ph, ad, L, donusum)
+            try:
+                if t == "grpSp":
+                    self.grubu(e, L, donusum, kendi)
+                elif t == "graphicFrame":
+                    self.cerceve(e, L, donusum)
+                else:
+                    self.sekil(e, ph, ad, L, donusum)
+            except (AttributeError, IndexError, KeyError, TypeError, ValueError, ZeroDivisionError):  # bir nesne yüzünden dosyanın kalanı kaybolmasın
+                self.rapor.yaz("Okunamayan bir nesne alınmadı", self.no)
 
     def yeri(self, x, donusum):
         """a:xfrm -> _Yer"""
@@ -578,7 +584,10 @@ class _Pptx:
         geo = next((g for s in (e, *ust) for t in ("prstGeom", "custGeom") if (g := s.find(f"{P}spPr/{A}{t}")) is not None), None)
         yol, w, h = None, max(yer.w, 0.01), max(yer.h, 0.01)
         if geo is not None and geo.tag == f"{A}custGeom":
-            yol = _serbest_yol(geo, w, h)
+            try:
+                yol = _serbest_yol(geo, w, h)
+            except (KeyError, ValueError, TypeError, IndexError, ZeroDivisionError):  # tanınmayan formül
+                self.rapor.yaz("Serbest çizilmiş şekil dikdörtgene döndü", self.no)
         elif geo is not None:
             ayar = {g.get("name"): float(g.get("fmla").split()[1]) for g in geo.iterfind(f"{A}avLst/{A}gd") if g.get("fmla", "").startswith("val ")}
             yol = _hazir_yol(geo.get("prst"), w, h, ayar)
@@ -602,11 +611,12 @@ class _Pptx:
             r = stil.find(f"{A}lnRef")
             if r is not None and r.get("idx") != "0" and self.renk(r):
                 kalem = {"renk": self.renk(r)}
+        kesik, uc = None, ["", ""]
         kalinlik = max(int((ln.get("w") if ln is not None else None) or 9525) / EMU * self.o, 0.5)
         if ln is not None and kalem and ln.find(f"{A}prstDash") is not None and ln.find(f"{A}prstDash").get("val") != "solid":
-            self.rapor.yaz("Kesik çizgi düz çizgi oldu", self.no)
+            kesik = "nokta" if ln.find(f"{A}prstDash").get("val") in ("dot", "sysDot") else "kesik"
         if ln is not None and kalem and any(ln.find(f"{A}{t}") is not None and ln.find(f"{A}{t}").get("type") not in (None, "none") for t in ("headEnd", "tailEnd")):
-            self.rapor.yaz("Çizginin ok ucu alınmadı", self.no)
+            uc = [_UC.get((x.get("type") if (x := ln.find(f"{A}{t}")) is not None else None) or "none", "ok") for t in ("headEnd", "tailEnd")]
         ad = re.sub(r"\s*\d+$", "", ad)[:40] or "Şekil"
         kirpik = kalem and kalem.get("renk")
         if d and d.get("resim"):
@@ -624,7 +634,13 @@ class _Pptx:
                 L += parca
         elif (d and d.get("renk") and not cizgi_mi) or kirpik:
             renk = d["renk"] if d and not cizgi_mi else None
-            L.append(self.yol_katmani(ad, yol, yer, renk, d.get("gecis") if renk else None, kirpik, kalinlik))
+            k = self.yol_katmani(ad, yol, yer, renk, d.get("gecis") if renk else None, kirpik, kalinlik)
+            if kesik and kirpik:
+                k.vektor["kesik"] = kesik
+            if any(uc) and kirpik and not any(y["kapali"] for y in k.vektor["yollar"]):
+                k.vektor["uc"] = uc
+                k.oturt()
+            L.append(k)
         govde = e.find(f"{P}txBody")
         if govde is not None:
             L += self.yazi(govde, yer, ph, ust, stil, geo is not None and geo.get("prst") == "ellipse")
@@ -651,12 +667,14 @@ class _Pptx:
             return
         yer = self.yeri(x, donusum)
         enler = [int(c.get("w")) / EMU * self.o for c in tablo.iterfind(f"{A}tblGrid/{A}gridCol")]
+        boylar = [int(tr.get("h")) / EMU * self.o for tr in tablo.iterfind(f"{A}tr")]
         n, y = len(L), yer.orta.y() - yer.h / 2
-        for tr in tablo.iterfind(f"{A}tr"):
-            boy, sol = int(tr.get("h")) / EMU * self.o, yer.orta.x() - yer.w / 2
+        for satir, tr in enumerate(tablo.iterfind(f"{A}tr")):
+            sol = yer.orta.x() - yer.w / 2
             for i, tc in enumerate(tr.iterfind(f"{A}tc")):
                 en = sum(enler[i:i + int(tc.get("gridSpan") or 1)])
                 if tc.get("hMerge") not in ("1", "true") and tc.get("vMerge") not in ("1", "true"):
+                    boy = sum(boylar[satir:satir + int(tc.get("rowSpan") or 1)])  # aşağı birleşik hücre
                     hucre, pr = _Yer(sol, y, en, boy), tc.find(f"{A}tcPr")
                     d, yol = self.dolgu(pr), QPainterPath()
                     yol.addRect(0, 0, en, boy)
@@ -664,7 +682,7 @@ class _Pptx:
                     if tc.find(f"{A}txBody") is not None:
                         L += self.yazi(tc.find(f"{A}txBody"), hucre, None, [], None)
                 sol += enler[i]
-            y += boy
+            y += boylar[satir]
         self.grup += 1
         for k in L[n:]:
             k.grup = self.grup

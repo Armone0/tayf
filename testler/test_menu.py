@@ -11,14 +11,19 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QPointF, Qt
+from PyQt5.QtCore import QEvent, QObject, QPointF, Qt
 from PyQt5.QtGui import QColor
+from PyQt5.QtNetwork import QLocalSocket
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import ayarpencere
 import gecis
 import katman as K
+import piksel
+import tema
+import tepsi
 import uygulama
 from menu import DALLAR, MODULLER
 from test_uygulama import bekle
@@ -33,7 +38,7 @@ def cek(w, ad):
 
 
 def gorunen(w):
-    return [ad for ad, p in (("menu", w.menu), ("ayzit", w), ("ulgen", w.studyo), ("tulpar", w.cizim), ("ulukayin", w.sayfa)) if p and p.isVisible()]
+    return [ad for ad, p in (("menu", w.menu), ("ayzit", w), ("ulgen", w.studyo), ("tulpar", w.cizim), ("ulukayin", w.sayfa), ("korkut", w.muzik), ("mergen", w.piksel)) if p and p.isVisible()]
 
 
 def kare():
@@ -137,10 +142,66 @@ def main(d):
     print("tamam gönder")
     projeler(d)
     print("tamam projeler")
-    paneller()
+    kapatma(d)
+    print("tamam kapatma")
+    paneller(d)
     ekran(d)
     print("tamam ekran")
     del uyg
+
+
+def carpi(p):
+    """Pencerenin çarpısına basılmış gibi; p.close() ise menüdeki Çıkış gibidir."""
+    p.windowHandle().close()
+    QApplication.processEvents()
+
+
+def kapatma(d):
+    """Çarpı yalnız o modülü kapatır, arkadaki işe ya da menüye döner. Seçilirse ana menü saatin yanında bekler."""
+    w = uygulama.Pencere()
+    w.menu_goster()
+    for i in (0, 2, 6):  # fotoğrafsız Ayzıt arkada açık iş sayılmaz
+        w.bolume_git(i)
+    w.piksel._baslat(piksel.zeminli(16, 16, next(iter(piksel.PALETLER.values()))), "çizim")
+    w.cizim.katman_ekle(kare())
+    w._modul(4)
+    w.bolume_git(4)
+    carpi(w.muzik)
+    assert gorunen(w) == ["mergen"] and not w.kapandi
+    carpi(w.piksel)
+    assert gorunen(w) == ["tulpar"] and not w.piksel.b
+    sor, eski = [], QMessageBox.exec_
+    try:
+        QMessageBox.exec_ = lambda k: (sor.append(k.windowTitle()), next(b for b in k.buttons() if b.text() == ("Vazgeç" if len(sor) == 1 else "Kaydetme")).click())
+        carpi(w.cizim)
+        assert gorunen(w) == ["tulpar"] and w.cizim.s.w, "Vazgeç modülü açık tutar"
+        carpi(w.cizim)
+        assert gorunen(w) == ["menu"] and not w.cizim.s.w and len(sor) == 2
+    finally:
+        QMessageBox.exec_ = eski
+    w.bolume_git(0)
+    carpi(w)
+    assert gorunen(w) == ["menu"] and not w.kapandi
+    # saatin yanında bekleme
+    var, tepsi.QSystemTrayIcon.isSystemTrayAvailable = tepsi.QSystemTrayIcon.isSystemTrayAvailable, staticmethod(lambda: True)
+    try:
+        w.ayar.setValue("tepside", True)
+        carpi(w.menu)
+        assert gorunen(w) == [] and w.tepsi.bekliyor and not w.kapandi and not QApplication.quitOnLastWindowClosed()
+        s = QLocalSocket()  # Tayf yeniden başlatılınca bekleyen öne gelir ve dosyayı açar
+        s.connectToServer(w.tepsi.kanal)
+        assert s.waitForConnected(1000)
+        s.write(str(d / "logo.fdk").encode() + b"\n")
+        bekle(lambda: gorunen(w) == ["tulpar"], 5)
+        assert w.cizim.ad == "logo.fdk" and not w.tepsi.bekliyor and QApplication.quitOnLastWindowClosed()
+        assert not tepsi.uyandir(uygulama.VERI), "beklemeyen Tayf uyandırılmaz"
+        w.menu_goster()
+        carpi(w.menu)
+        w.tepsi.cik()
+        assert w.kapandi and gorunen(w) == []
+    finally:
+        tepsi.QSystemTrayIcon.isSystemTrayAvailable = var
+        w.ayar.setValue("tepside", False)
 
 
 def projeler(d):
@@ -229,7 +290,7 @@ def gonder(d, yol, im):
     assert not w.gonder_d.isEnabled()
     w.konum_ac(yol)
     bekle(lambda: w.foto and w.tuval.resim)
-    assert w.menu_d.text() == "Ana menü" and w.menu_d.toolButtonStyle() == w.ust_cubuk.toolButtonStyle(), "dar değilse yazısı görünür"
+    assert w.menu_d.text() .strip() == "Ana menü" and w.menu_d.toolButtonStyle() == w.ust_cubuk.toolButtonStyle(), "dar değilse yazısı görünür"
     assert w.gonder_d.isVisible() and w.gonder_d.isEnabled() and w.gonder_d.defaultAction().menu() is w.gonder_menu
     w.gonder_menu.aboutToShow.emit()
     assert not w.e_katmana.isEnabled(), "Ülgen boşken katman olarak eklenmez"
@@ -257,7 +318,7 @@ def gonder(d, yol, im):
     for _ in range(2):  # ikincisi öncekinin üstüne yazmaz
         w.bolume_git(1)
         eylem(st, "Ayzıt").trigger()
-    bekle(lambda: w.yol and w.yol.name == "deneme_ulgen (2).png" and w.foto)
+    bekle(lambda: w.yol and w.yol.name == "deneme_ulgen (1).png" and w.foto)
     yeni = cv2.imread(str(d / "deneme_ulgen.png"), cv2.IMREAD_UNCHANGED)
     assert gorunen(w) == ["ayzit"] and yeni.shape[:2] == im.shape[:2] and (yeni[5, 5, :3] == 255).all() and yol.read_bytes() == ilk
     w.bolume_git(1)
@@ -287,16 +348,25 @@ def gonder(d, yol, im):
     w.bolume_git(3)
     eylem(s, "Ülgen'e").trigger()
     assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 1 and st.s.w == s.s.w and st.kaynak is None
+    # hepsinden Akana'daki tahtaya
+    w.bolume_git(0)
+    eylem(w, "Akana").trigger()
+    bekle(lambda: w.tahta and w.tahta.b and len(w.tahta.b.ogeler) == 1)
+    for i, p in enumerate((st, c, s), 2):
+        w.bolume_git(p.BOLUM)
+        eylem(p, "Akana").trigger()
+        assert w.tahta.isVisible() and gorunen(w) == [] and len(w.tahta.b.ogeler) == i and all(o.tur == "resim" for o in w.tahta.b.ogeler), p.AD
+    w.tahta.kayitli = w.tahta.b
     for p in (st, c, s):
         p.kayitli = p.sira
     w.close()
 
 
-def paneller():
+def paneller(d):
     """Korkut dışında her modülün sol ve sağ paneli ayrı ayrı gizlenir; iş ortada kalır, eğitim panelleri geri açar."""
     w = uygulama.Pencere()
     w.menu_goster()
-    for i in (0, 1, 2, 3, 5, 7, 6):
+    for i in (0, 1, 2, 3, 5, 7, 8, 6):
         w.bolume_git(i)
         p = w.ekrandaki()
         p.setWindowState(Qt.WindowNoState)
@@ -350,8 +420,89 @@ def paneller():
     w.bolume_git(4)
     assert not w.muzik.e_panel
     p.kayitli = p.sira
+    ayarlar(w, d)
     w.close()
     assert w.kapandi
+
+
+class BicimSayaci(QObject):
+    n = 0
+
+    def eventFilter(self, o, e):
+        self.n += e.type() == QEvent.StyleChange
+        return False
+
+
+def ayarlar(w, d):
+    """Ayarlar penceresi: her modülden açılır, tema hemen geçer, arama bulur, kısayol ve yedek saklanır."""
+    w.menu_goster()
+    w.menu.ayar_d.click()
+    a = w.ayar_pencere
+    assert a.isVisible() and a.liste.count() == a.yigin.count() == len(ayarpencere.BOLUMLER)
+    sayac = BicimSayaci()
+    QApplication.instance().installEventFilter(sayac)
+    a._tema_sec("kagit")
+    QApplication.instance().removeEventFilter(sayac)
+    assert sayac.n < 4 * len(QApplication.allWidgets()), "tema değişince her parça bir iki kez biçimlenir, üst parçalarının sayısı kadar değil"
+    assert not tema.KOYU and w.ayar.value("tema") == "kagit" and tema.PANEL in QApplication.instance().styleSheet()
+    assert tema.FOTO_ZEMIN == tema.NOTR[0] != tema.TUVAL, "açık temada da fotoğrafın arkası nötr gri"
+    cek(a, "ayarlar")
+    w.menu.tema_d.click()
+    assert tema.KOYU and tema.AKTIF == "obsidyen"
+    w.menu.tema_d.click()
+    assert tema.AKTIF == "kagit"
+    a.sec("genel")
+    a.ara.setText("NÖTR gri")  # büyük küçük harf ve Türkçe harf farkı aranmaz
+    assert a.liste.currentRow() == 0 and a.liste.item(0).text().endswith("(1)")
+    a.ara.clear()
+    a.sec("ses")
+    a.sec("kisayol")
+    a.k_modul.setCurrentIndex(1)
+    a._kisayol_goster()
+    st = w.studyo
+    a.k_liste.sec("Düzen/Geri al")
+    a.k_liste._yaz("Ctrl+Alt+Z")
+    assert st.e_geri.shortcut().toString() == "Ctrl+Alt+Z" and "Ctrl+Alt+Z" in st.e_geri.toolTip()
+    a.k_liste._yaz("Ctrl+,")
+    assert st.e_geri.shortcut().toString() == "Ctrl+Alt+Z", "Ayarlar'ın kısayolu başka komuta verilmez"
+    w.ayar.sync()
+    (uygulama.VERI / "sablon").mkdir(exist_ok=True)
+    (uygulama.VERI / "sablon" / "benim.txt").write_text("a")
+    (uygulama.VERI / "eklenti_izin.json").write_text("[]")
+    ayarpencere.yedekle(uygulama.VERI, d / "yedek.zip")
+    adlar = zipfile.ZipFile(d / "yedek.zip").namelist()
+    assert "ayarlar.ini" in adlar and "sablon/benim.txt" in adlar and "eklenti_izin.json" not in adlar and "tik.png" not in adlar
+    hedef = d / "yeni veri"
+    ayarpencere.geri_yukle(hedef, d / "yedek.zip")
+    assert (hedef / "sablon" / "benim.txt").read_text() == "a" and "kagit" in (hedef / "ayarlar.ini").read_text()
+    for icerik in ({"a.txt": "a"}, {"ayarlar.ini": "", "../kacak.txt": "a"}):
+        with zipfile.ZipFile(d / "kotu.zip", "w") as z:
+            for ad, v in icerik.items():
+                z.writestr(ad, v)
+        try:
+            ayarpencere.geri_yukle(hedef, d / "kotu.zip")
+            assert False, "yedek olmayan dosya geri yüklendi"
+        except ValueError:
+            pass
+    assert not (d / "kacak.txt").exists()
+    a.k_liste._sifirla()
+    assert st.e_geri.shortcut().toString() == "Ctrl+Z"
+    a.sec("gorunum")
+    a._bolumu_sifirla()
+    assert tema.AKTIF == "obsidyen" and w.ayar.value("tema") is None
+    w.ayar.setValue("modul_rengi", True)
+    a.close()
+    QTest.qWait(50)
+    assert w.ayar_pencere is None
+    w.bolume_git(2)
+    assert tema.AKTIF_VURGU == "zumrut", "modül rengine uy"
+    for i in range(len(MODULLER)):
+        w.bolume_git(i)
+        m = next(x.menu() for x in w.ekrandaki().menuBar().actions() if x.text().replace("&", "") == "Düzen")
+        assert m.actions()[-1].shortcut().toString() == "Ctrl+,"
+    m.actions()[-1].trigger()
+    assert w.ayar_pencere.isVisible()
+    w.ayar_pencere.close()
 
 
 if __name__ == "__main__":

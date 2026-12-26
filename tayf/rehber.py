@@ -68,6 +68,13 @@ Bitirmeden iki kez bak: bütününe ve bolge ile uç noktalara. Açık kalan yol
 - Uzun metni tek kutuya yığma: kısa paragraf, ara başlık, gerekirse iki sütun. Satır 45-75 harf dolayında rahat okunur.
 - Önemli yazıyı kesim kenarına yaklaştırma. Fotoğrafı esnetme; çerçeveye koy.
 {_TASARIM_SON}""",
+    "tasarim": f"""UMAY (hazır tasarım: gönderi, hikâye, kapak, sunum, davetiye) REHBERİ
+{_TASARIM}
+- Boş tasarımda önce pencere_tasarim ile işe en yakın şablonu koy, sonra yazılarını pencere_degistir ile değiştir. Uymayan öğeyi sil, sıkıştırma.
+- Örnek görsel duran çerçeveye kullanıcının fotoğrafını sekle_foto ile koy. Kullanıcının markası varsa renkleri ondan al.
+- Hikâyede üstten ve alttan %12'yi boş bırak: uygulamanın düğmeleri oraya gelir.
+- Hareket istenirse tek giriş türü seç; her öğeye ayrı hareket verme. Sürekli hareketi en çok bir öğeye ver.
+{_TASARIM_SON}""",
 }
 
 

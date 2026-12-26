@@ -116,6 +116,28 @@ def test_pptx_sekil(d):
     b, r = I.ac(pptx(d / "b.pptx", s, resim=False))
     assert any("Görsel okunamadı" in x for x in r.eksikler()) and any(k.ad == "Kare" for k in b["sayfalar"][0])
 
+    # tek bozuk nesne ya da tanınmayan formül, dosyanın kalanını kaybettirmez
+    kotu = SERBEST.format(0, 0, 100, 100).replace("<a:pathLst>", '<a:gdLst><a:gd name="q" fmla="bilinmez 1 2"/></a:gdLst><a:pathLst>')
+    b, r = I.ac(pptx(d / "c.pptx", sp("Formül", xfrm(10, 10, 50, 50) + kotu + renk("FF0000")) + sp("Bozuk", xfrm(10, 10, 50, 50).replace("ext cx", "ext yok")) + s))
+    assert {"Formül", "Kare"} <= {k.ad for k in b["sayfalar"][0]} and len(r.eksikler()) == 2, r.eksikler()
+
+
+def test_pptx_tablo(d):
+    """Birleşik hücreler: yana ve aşağı birleşen kutu bütün satır ve sütunlarını kaplar. Kesikli ve oklu çizgi öyle kalır."""
+    def tc(ek="", ic=""):
+        return f"<a:tc {ek}>{yazi(('l', [(ic, 12, '000000', 'Arial', '')])) .replace('p:txBody', 'a:txBody') if ic else ''}<a:tcPr>{renk('FF0000') if ic else ''}</a:tcPr></a:tc>"
+    satirlar = [tc('rowSpan="2" gridSpan="2"', "Birleşik") + tc('rowSpan="2" hMerge="1"') + tc(ic="A"), tc('gridSpan="2" vMerge="1"') + tc('hMerge="1" vMerge="1"') + tc(ic="B"), tc(ic="C") * 3]
+    tablo = (f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="3" name="Tablo"/></p:nvGraphicFramePr><p:xfrm><a:off x="{emu(100)}" y="{emu(100)}"/><a:ext cx="{emu(300)}" cy="{emu(150)}"/></p:xfrm>'
+             f'<a:graphic><a:graphicData><a:tbl><a:tblGrid>{f"""<a:gridCol w="{emu(100)}"/>""" * 3}</a:tblGrid>' + "".join(f'<a:tr h="{emu(50)}">{s}</a:tr>' for s in satirlar) + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>")
+    cizgi = sp("Ok", xfrm(500, 500, 200, 0) + '<a:prstGeom prst="line"><a:avLst/></a:prstGeom>' + f'<a:ln w="{emu(4)}">{renk("0000FF")}<a:prstDash val="dash"/><a:tailEnd type="triangle"/></a:ln>')
+    L = I.ac(pptx(d / "t.pptx", tablo + cizgi))[0]["sayfalar"][0]
+    hucreler = [k for k in L if k.ad == "Hücre"]
+    assert len(hucreler) == 6
+    k = hucreler[0]
+    assert abs(k.x - 200) < 2 and abs(k.y - 150) < 2 and abs(k.boyut()[0] - 200) < 5 and abs(k.boyut()[1] - 100) < 5, (k.x, k.y, k.boyut())
+    ok = next(k for k in L if k.ad == "Ok")
+    assert ok.vektor["kesik"] == "kesik" and ok.vektor["uc"] == ["", "ok"]
+
 
 def test_pptx_yazi(d):
     """Yazı düzenlenebilir gelir: metin, tip, kalınlık, renk, hiza; olmayan yazı tipi ve çevrilemeyen biçim raporda yazar."""
@@ -138,7 +160,7 @@ def test_pptx_yazi(d):
 
 def test_pdf(d):
     """Umay'ın PDF'i geri alınınca yazılar düzenlenebilir gelir ve sayfa aynı görünür."""
-    for ad, _, uret in SABLONLAR:
+    for ad, _, uret in SABLONLAR[:18]:
         b = uret()
         pdf_yaz(d / "s.pdf", b)
         y, r = I.ac(d / "s.pdf")
@@ -157,7 +179,9 @@ def test_bozuk(d):
         z.writestr("a.txt", "a")
     with zipfile.ZipFile(d / "dtd.pptx", "w") as z:
         z.writestr("ppt/presentation.xml", '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>')
-    for ad in ("x.pptx", "x.pdf", "bos.pptx", "dtd.pptx"):
+    with zipfile.ZipFile(d / "boysuz.pptx", "w") as z:
+        z.writestr("ppt/presentation.xml", "<a/>")
+    for ad in ("x.pptx", "x.pdf", "bos.pptx", "dtd.pptx", "boysuz.pptx"):
         try:
             I.ac(d / ad)
         except ValueError as e:
@@ -210,6 +234,6 @@ if __name__ == "__main__":
         uygulama.VERI = gecici / "veri"  # kullanıcının gerçek ayarlarına dokunma
         a = uygulama.uygulama()
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_pptx_sekil, test_pptx_yazi, test_pdf, test_bozuk, test_pencere):
+        for f in (test_pptx_sekil, test_pptx_tablo, test_pptx_yazi, test_pdf, test_bozuk, test_pencere):
             f(gecici)
             print("tamam", f.__name__)

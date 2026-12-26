@@ -356,7 +356,7 @@ def pdf_egitimi(p):
          lambda: [], None, None),
         ("Yazıyı değiştir", "<b>Yazıyı değiştir</b> aracı seçili. Sayfadaki bir satıra tıkla, yeni metni sağdaki kutuya yaz.",
          lambda: [p.s, dugme("duzenle"), p.panel], lambda: p._arac("duzenle"), lambda: sum(len(s.silinen) for s in p.sayfalar) > silinen),
-        ("Vurgula", "Yazının üstünde sürükle, fosforlu kalem gibi boyanır. Düğmenin okunda altını ve üstünü çizme de var.",
+        ("Vurgu", "Yazının üstünde sürükle, fosforlu kalem gibi boyanır. Düğmenin okunda altını ve üstünü çizme de var.",
          lambda: [p.s, dugme("vurgu")], lambda: p._arac("vurgu"), lambda: say(lambda e: e["tur"] == "vurgu") > vurgu),
         ("İmzala", "<b>I</b> tuşuna ya da soldaki imza düğmesine bas: fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını seç.",
          lambda: [p.s, p.arac_cubugu], lambda: p._arac("tasi"), lambda: say(lambda e: e["tur"] in ("resim", "kalem")) > resim),
@@ -372,7 +372,7 @@ def pdf_egitimi(p):
 def piksel_egitimi(p):
     """Boş tuvalde ya da açık çizimin üstünde yapılır; her adım geri alınabilir."""
     if not p.b:
-        p.yeni()
+        p.yeni(beyaz=True)
     ilk = {"adim": p.sira, "renk": None}
 
     def cizildi():
@@ -403,10 +403,41 @@ def piksel_egitimi(p):
         ("Katmanlar", "Gölgeyi, yüzü, zemini ayrı katmana çiz ki sonra tek tek değiştirebilesin. Göz simgesi katmanı gizler.",
          lambda: [p.liste], None, None),
         ("Hareket ver", "Alttaki şeritte <b>Yeni kare</b> düğmesine bas ya da Alt+N: çizimin kopyası gelir. Üstünde küçük bir değişiklik yap, "
-         "<b>Enter</b> ile oynat. <b>Soğan zarı</b> önceki kareyi soluk gösterir.",
+         "<b>Enter</b> ile oynat. <b>Önceki ve sonraki kare</b> düğmesi (F3) komşu kareleri soluk gösterir.",
          lambda: [p.kare_kap], lambda: (p.e_kareler.isChecked() or p.e_kareler.trigger(), basla("kalem")()), lambda: len(p.b.kareler) > 1),
         ("Kaydet ve paylaş", "<b>Dışa aktar</b> PNG ve hareketli GIF yapar; paylaşmak için 8 ya da 10 kat büyüt. <b>Gönder</b> çizimi öbür modüllere taşır. Hepsi bu!",
          lambda: [p.ust_ana], None, None),
+    ])
+
+
+def tahta_egitimi(p):
+    """Boş tahtada ya da açık işin üstünde yapılır; her adım geri alınabilir."""
+    if not p.b:
+        p.yeni()
+    ilk = {}
+
+    def say(f):
+        return sum(map(f, p.b.ogeler))
+
+    def basla(arac, f):
+        def g():
+            p._arac(arac)
+            ilk["n"] = say(f)
+        return g
+
+    def adim(baslik, metin, arac, f):
+        return (baslik, metin, lambda: [p.s, p.arac_cubugu.widgetForAction(p.e_arac[arac])], basla(arac, f), lambda: say(f) > ilk["n"])
+    Egitim(p, [
+        ("Akana: beyaz tahta", "Burası ucu bucağı olmayan bir tahta. Akış şeması, kroki, fikir haritası: kâğıda çizer gibi.", lambda: [], None, None),
+        adim("Kutu çiz", "Tahtada sürükle. Bir tane daha istersen <b>R</b> tuşuna bas.", "kutu", lambda o: o.tur in ("kutu", "baklava", "elips")),
+        adim("Bir şekil daha", "Biraz uzağına bir elips çiz; birazdan okla bağlayacağız.", "elips", lambda o: o.tur in ("kutu", "baklava", "elips")),
+        adim("Okla bağla", "Bir şeklin üstünden ötekine sürükle. Kenarları parlayınca bırak: ok ikisine bağlanır, şekli taşısan da kopmaz.", "ok",
+             lambda o: bool(o.bas and o.son)),
+        adim("İçine yaz", "Şeklin üstüne çift tıkla, yaz, sonra boş bir yere tıkla. Oka da böyle yazılır.", "sec", lambda o: bool(o.metin)),
+        ("Görünümünü değiştir", "Bir öğe seçiliyken sağda rengi, dolgusu ve el titremesi çıkar. Hiçbir şey seçili değilken tahtanın rengini değiştirirsin.",
+         lambda: [p.panel], None, None),
+        ("Gezin", "Tekerlek yakınlaştırır. Boşluk tuşuna basılı tutup sürüklersen tahta kayar. <b>Ctrl+0</b> her şeyi ekrana sığdırır.", lambda: [p.s], None, None),
+        ("Paylaş", "<b>Dışa aktar</b> PNG ve SVG yapar, <b>Gönder</b> çizimi öbür modüllere taşır. Hepsi bu!", lambda: [p.ust_ana], None, None),
     ])
 
 
@@ -429,7 +460,7 @@ def tasarim_egitimi(p):
         ("Umay: hazır tasarımlar", "Gönderi, hikâye, afiş ve sunum için. Boş sayfadan değil, hazır bir tasarımdan başlarsın.", lambda: [], None, None),
         ("Şablon seç", "Soldan beğendiğin tasarıma tıkla. Sayfanın yerine geçer, boyutuna kendisi uyar.",
          lambda: [p.yigin], basla("sablon"), yapildi),
-        ("Yazıyı değiştir", "Tasarımdaki bir yazıya <b>çift tıkla</b> ve sağdaki kutuya yaz. Yazı tipi, boyu ve rengi hemen altında.",
+        ("Yazıyı değiştir", "Tasarımdaki bir yazıya <b>çift tıkla</b> ve yaz. Yazı tipi, rengi, kavisi ve hazır <b>efektler</b> sağda.",
          lambda: [p.s, p.panel], basla("yazi"), yapildi),
         ("Öğe ekle", "Bir şekle, ikona ya da çerçeveye tıkla ya da tasarıma sürükle. Fotoğrafı çerçevenin üstüne bırakırsan içine oturur.",
          lambda: [p.yigin, p.s], basla("oge"), yapildi),
@@ -497,8 +528,8 @@ def yenilik_fotograf(p):
         ("Renk tekerlekleri", "Soldaki teker <b>gölgelerin</b> rengidir. Noktayı maviye doğru sürükle; ortadaki orta tonlar, sağdaki "
          "parlak yerler. Çift tıklama sıfırlar.", lambda: [p.tekerler["golge"], t], ac(p.renk_bolum, p.tekerler["golge"]),
          lambda: any(p.p[f"rb_{b}_d"] for b in p.tekerler)),
-        ("Tek bir rengi değiştir", "<b>Nokta rengi</b> düğmesine basıp fotoğrafta bir renge tıklarsan yalnız o renk seçilir. "
-         "<b>Rengi kaydır</b> ile kırmızı arabayı mavi yapabilirsin.", lambda: [p.nokta_renk, t], ac(p.hsl_bolum, p.nokta_renk), None),
+        ("Tek bir rengi değiştir", "<b>Nokta rengi</b> düğmesine basıp fotoğrafta bir renge tıkla. Altında açılan "
+         "<b>Ton</b> ile kırmızı arabayı mavi yapabilirsin; <b>Yayılım</b> benzer renkleri de katar.", lambda: [p.nokta_renk, t], ac(p.hsl_bolum, p.nokta_renk), lambda: bool(p.p["renkler"])),
         ("Objektif düzeltme", "Geniş açıda dışa bombe yapan çizgileri <b>Fıçı düzeltme</b> doğrultur. Kenarlarda renkli çizgi "
          "varsa altındaki iki ayar onu siler. Biraz oynat.", lambda: [bozulma, t], ac(p.objektif_bolum, bozulma),
          lambda: p.p["bozulma"] != 0),
@@ -525,7 +556,7 @@ def yenilik_fotograf(p):
          "<b>Düzenle</b> düğmesinden günceller, adını değiştirirsin.", lambda: [p.hazir_bolum.baslik], None, None),
         ("Tarifini paylaş", "<b>Hazır ayarlar</b> menüsündeki <b>Paylaşmak için dosyaya kaydet</b>, bütün ayarlarını (LUT dahil) tek "
          "dosya yapar. Arkadaşın aynı menüden ekler.", lambda: _menu_yeri(p, "Hazır ayarlar"), None, None),
-        ("Kütüphane", "<b>Ctrl+K</b> ile açılır (Dosya menüsünde). Klasörlerini ekle; ara, sırala, aramanı <b>koleksiyon</b> olarak sakla. "
+        ("Kütüphane", "<b>Ctrl+Shift+K</b> ile açılır (Dosya menüsünde). Klasörlerini ekle; ara, sırala, aramanı <b>koleksiyon</b> olarak sakla. "
          "Benzer fotoğrafları yan yana getirebilir, seçtiklerinin adını topluca değiştirebilirsin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
@@ -542,7 +573,7 @@ def yenilik_fotograf(p):
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
-        ("Yeni modüller", "<b>Ana menü</b>'de hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
+        ("Yeni modüller", "<b>Ana menü</b>'de beyaz tahta için <b>Akana</b>, hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
          lambda: [p.menu_d], None, None),
         ("Sırada Ülgen", "Bitir'e basınca bu fotoğraf Ülgen'e geçer, tur orada sürer.",
          lambda: [], None, None),

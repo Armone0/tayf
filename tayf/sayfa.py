@@ -5,29 +5,35 @@ import io
 import json
 import math
 import zipfile
+from functools import cmp_to_key
 from pathlib import Path
 
-from PyQt5.QtCore import QBuffer, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt
-from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap,
+from PyQt5.QtCore import QBuffer, QLineF, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt
+from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF,
                          QTextLayout, QTextOption, QTransform)
 from PyQt5.QtWidgets import (QAction, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
-                             QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSpinBox,
+                             QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSpinBox,
                              QVBoxLayout, QWidget)
 
+import akis
 import dosya
+import matbaa
 import tema
 from duzen import DuzenStudyo, DuzenTuvali
 from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
 from onizle import Onizleme
-from parcalar import Kaydirici, ayrac
+from parcalar import Kaydirici, KartCizer, ayrac, kart
 
 # ad: (birim, en, boy, dpi). Baskı boyları mm'dir, piksel karşılığı dpi'ye göre bulunur.
 BOYUTLAR = {"A4 (210 x 297 mm)": ("mm", 210, 297, 300), "A5 (148 x 210 mm)": ("mm", 148, 210, 300),
             "Kare (1080 x 1080)": ("px", 1080, 1080, 96), "Dikey gönderi (1080 x 1350)": ("px", 1080, 1350, 96),
             "Hikâye (1080 x 1920)": ("px", 1080, 1920, 96)}
 SINIR = {"w": (1, 30000), "h": (1, 30000), "dpi": (30, 1200), "kenar": (0, 500), "sutun": (1, 12), "aralik": (0, 200), "tasma": (0, 50)}
+EK_SINIR = {"sure": (0.5, 60), "gecis": (0, 2), "ustte": (0, 1)}  # Umay'ın hareketli tasarımı: sayfanın saniyesi, sayfa geçişi (hareket.GECISLER); olmayabilir
 BILGI = {"w": 2480, "h": 3508, "dpi": 300, "kenar": 15.0, "sutun": 1, "aralik": 5.0, "tasma": 3.0}  # kenar, aralik, tasma: mm
 EN_COK = 500  # belgedeki sayfa
+EN_COK_ANA = 40
+ISARET = 6  # kesim çizgilerinin sayfanın dört yanına eklediği pay, mm
 NUMARA = "{sayfa}"
 HIZA = dict(zip(HIZALAR, ((Qt.AlignLeft, "Sola yasla"), (Qt.AlignHCenter, "Ortala"), (Qt.AlignRight, "Sağa yasla"),
                           (Qt.AlignJustify, "İki yana yasla"))))
@@ -47,6 +53,7 @@ def sutunlar(bilgi):
 
 class Metin(Katman):
     """Yazı katmanı. yazi'da "en" varsa metin o genişlikte kendisi satır atlar; "yuk"a sığmayan satırlar görünmez."""
+    harfler = None  # hareketli yazıda (Daktilo) o an görünen harf sayısı
 
     def _font(self):
         f = super()._font()
@@ -63,12 +70,18 @@ class Metin(Katman):
             olcu, ust, satirlar, duzenler = QFontMetricsF(f), 0.0, [], []
             secenek = QTextOption(HIZA[y["hiza"]][0])
             secenek.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
-            for parca in y["metin"].split("\n"):
-                d = QTextLayout(parca, f)
+            parcalar, a = y["metin"].split("\n"), y.get("akis")
+            if a and len(parcalar) > 1 and not parcalar[-1] and a["bas"] + a["uz"] < len(a["tam"]):
+                parcalar.pop()  # yazı sonraki kutuda yeni paragrafla sürüyor: buradaki satır sonu boş satır açmaz
+            for i, parca in enumerate(parcalar):
+                ek = y.get("akis", {}).get("ek", "") if i == len(parcalar) - 1 else ""  # paragraf sonraki kutuda sürüyor
+                d = QTextLayout(parca + ek, f)
                 d.setTextOption(secenek)
                 d.beginLayout()
                 while (s := d.createLine()).isValid():
                     s.setLineWidth(y["en"])
+                    if ek and s.textStart() >= len(parca):
+                        break
                     s.setPosition(QPointF(0, ust))
                     satirlar.append((s, ust + olcu.height()))
                     ust += olcu.height() * y["aralik"] / 100
@@ -89,20 +102,30 @@ class Metin(Katman):
     def _yazi_yolu(self):
         if not self.kutulu():
             return super()._yazi_yolu()
-        yol = QPainterPath()
+        yol, kalan = QPainterPath(), math.inf if self.harfler is None else self.harfler
         yol.setFillRule(Qt.WindingFill)
         for s in self.duzen()[0]:
             for g in s.glyphRuns():
                 f = g.rawFont()
                 for i, q in zip(g.glyphIndexes(), g.positions()):
-                    yol.addPath(f.pathForGlyph(i).translated(q + QPointF(self._pay(), self._pay())))
+                    harf = f.pathForGlyph(i)
+                    if not harf.isEmpty():  # boşluk sayılmaz
+                        kalan -= 1
+                        if kalan < 0:
+                            return yol
+                    yol.addPath(harf.translated(q + QPointF(self._pay(), self._pay())))
         return yol
+
+    def _satir_kutulari(self):
+        if not self.kutulu():
+            return super()._satir_kutulari()
+        return [r.translated(self._pay(), self._pay()) for s in self.duzen()[0] if (r := s.naturalTextRect()).width() > 0]
 
     def ciz(self, c, ekran_orani=1.0):
         y, kutulu = self.yazi, self.kutulu()
         ozel = y and (self._pay() or y.get("kavis"))  # tuvalde görüntü olarak çizilir
         # PDF'te kenarlı ve kavisli yazı da vektör kalır; gölge bulanık, yarı saydam kenar ise üst üste bindiği için resim olur
-        vektor = ozel and isinstance(c.device(), QPdfWriter) and not y.get("golge") and (self.opaklik == 1 or not y.get("kenar"))
+        vektor = ozel and isinstance(c.device(), QPdfWriter) and not y.get("golge") and not y.get("efekt") and (self.opaklik == 1 or not y.get("kenar"))
         if not vektor and (ozel or not kutulu):
             super().ciz(c, ekran_orani)
             return
@@ -115,11 +138,23 @@ class Metin(Katman):
             if y.get("kenar"):
                 c.strokePath(yol, QPen(QColor(y["kenar_renk"]), 2 * y["kenar"], Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             c.fillPath(yol, QColor(y["renk"]))
+        elif self.harfler is not None:
+            c.fillPath(self._yazi_yolu(), QColor(y["renk"]))
         else:
             c.setPen(QColor(y["renk"]))
             for s in self.duzen()[0]:
                 s.draw(c, QPointF(0, 0))
         c.restore()
+
+
+_BOS = []  # ana sayfası olmayan sayfa; hep aynı liste ki küçük resim boşuna yeniden çizilmesin
+
+
+def ana_sayfasi(belge, i):
+    """i. sayfanın ana sayfasındaki katmanlar. hangi: sayfa sayfa 0 asıl ana sayfa, 1 ve üstü analar'daki, -1 hiçbiri; olmayabilir."""
+    h = belge.get("hangi") or ()
+    n, analar = h[i] if 0 <= i < len(h) else 0, belge.get("analar") or ()
+    return belge["ana"] if n == 0 else analar[n - 1][1] if 0 < n <= len(analar) else _BOS
 
 
 def sayfa_katmanlari(ana, sayfa, no):
@@ -134,16 +169,25 @@ def sayfa_katmanlari(ana, sayfa, no):
     return alt + sayfa
 
 
+def sayfada(belge, i, sayfa=None):
+    """i. sayfada görünen bütün katmanlar. sayfa: açık sayfanın canlı katmanları. bilgi["ustte"]: ana sayfa öğeleri üstte durur (Umay)."""
+    sayfa = belge["sayfalar"][i] if sayfa is None else sayfa
+    ana = sayfa_katmanlari(ana_sayfasi(belge, i), [], i + 1)
+    return sayfa + ana if belge["bilgi"].get("ustte") else ana + sayfa
+
+
 # ---------- belge dosyası (.tsf) ----------
 
 def belge_yaz(yol, belge):
     """Zip: belge.json ile her dolu sayfa için bir .fdk. Boş sayfanın dosyası olmaz."""
-    b, t = belge["bilgi"], io.BytesIO()
+    b, t, analar = belge["bilgi"], io.BytesIO(), belge.get("analar") or []
+    hangi = [*(belge.get("hangi") or []), *[0] * len(belge["sayfalar"])][:len(belge["sayfalar"])]
+    ek = {"analar": [{"ad": ad, "dolu": bool(L)} for ad, L in analar], "hangi": hangi} if analar or any(hangi) else {}
     with zipfile.ZipFile(t, "w") as z:
-        for ad, katmanlar in [("ana", belge["ana"]), *((str(i), s) for i, s in enumerate(belge["sayfalar"]))]:
+        for ad, katmanlar in [("ana", belge["ana"]), *((f"ana{i}", L) for i, (_, L) in enumerate(analar, 1)), *((str(i), s) for i, s in enumerate(belge["sayfalar"]))]:
             if katmanlar:
                 z.writestr(f"{ad}.fdk", proje_bayt(b["w"], b["h"], katmanlar))
-        z.writestr("belge.json", json.dumps({"surum": 1, "bilgi": b, "ana": bool(belge["ana"]), "sayfalar": [bool(s) for s in belge["sayfalar"]]}))
+        z.writestr("belge.json", json.dumps({"surum": 1, "bilgi": b, "ana": bool(belge["ana"]), "sayfalar": [bool(s) for s in belge["sayfalar"]], **ek}))
     dosya.bayt_yaz(yol, t.getbuffer())
 
 
@@ -159,6 +203,10 @@ def belge_oku(yol):
                 if type(v) not in (int, float) or not az <= v <= cok:  # NaN da burada elenir
                     raise ValueError(f"belge ayarı geçersiz: {a}")
                 bilgi[a] = type(BILGI[a])(v)
+            for a, (az, cok) in EK_SINIR.items():
+                v = d["bilgi"].get(a)
+                if type(v) in (int, float) and az <= v <= cok:
+                    bilgi[a] = int(v) if a == "gecis" else float(v)
             dolu = d["sayfalar"]
             if not isinstance(dolu, list) or not 1 <= len(dolu) <= EN_COK:
                 raise ValueError("sayfa sayısı geçersiz")
@@ -170,22 +218,29 @@ def belge_oku(yol):
                 if (w, h) != (bilgi["w"], bilgi["h"]):
                     raise ValueError("sayfa boyutları uyuşmuyor")
                 return katmanlar
-            return {"bilgi": bilgi, "ana": oku("ana", d["ana"]), "sayfalar": [oku(i, v) for i, v in enumerate(dolu)]}
+            b = {"bilgi": bilgi, "ana": oku("ana", d["ana"]), "sayfalar": [oku(i, v) for i, v in enumerate(dolu)]}
+            analar, hangi = d.get("analar"), d.get("hangi")
+            if isinstance(analar, list) and isinstance(hangi, list) and len(analar) <= EN_COK_ANA:
+                b["analar"] = [(str(a["ad"])[:40], oku(f"ana{i}", a["dolu"])) for i, a in enumerate(analar, 1)]
+                b["hangi"] = [n if type(n) is int and -1 <= n <= len(analar) else 0 for n in [*hangi, *[0] * len(dolu)][:len(dolu)]]
+            return b
     except (zipfile.BadZipFile, KeyError, TypeError, ValueError) as e:
         raise ValueError(f"Belge okunamadı: {e}") from e
 
 
-def pdf_yaz(yol, belge, tasma=False):
-    """Bütün sayfaları gerçek boyunda PDF'e yazar; yazı ve şekiller vektör kalır. tasma: kesim payı da sayfaya katılır."""
+def pdf_yaz(yol, belge, tasma=False, cmyk=False, profil=None, isaret=False):
+    """Bütün sayfaları gerçek boyunda PDF'e yazar; yazı ve şekiller vektör kalır. tasma: kesim payı da sayfaya katılır.
+    cmyk: renkler matbaa için çevrilir (profil: matbaa.profil_ac). isaret: sayfanın dışına köşe kesim çizgileri eklenir."""
     b = belge["bilgi"]
-    t = px(b, b["tasma"]) if tasma else 0
+    pay = px(b, b["tasma"]) if tasma else 0
+    t = pay + (px(b, ISARET) if isaret else 0)
     w, h = b["w"] + 2 * t, b["h"] + 2 * t
     tampon = QBuffer()
     tampon.open(QBuffer.WriteOnly)
     y = QPdfWriter(tampon)
     y.setCreator("Tayf")
     y.setResolution(b["dpi"])
-    # shortcut: Qt sayfayı tam punto (0,35 mm) yazar ve kesim çizgisi (TrimBox) koymaz, matbaa isterse PDF'e sonradan eklenir
+    # shortcut: Qt sayfayı tam punto (0,35 mm) yazar
     y.setPageSize(QPageSize(QSizeF(w, h) * 72 / b["dpi"], QPageSize.Point, "", QPageSize.ExactMatch))
     y.setPageMargins(QMarginsF(0, 0, 0, 0))
     kagit, c = y.pageLayout().fullRectPoints(), QPainter()
@@ -197,23 +252,42 @@ def pdf_yaz(yol, belge, tasma=False):
         c.save()
         c.scale(kagit.width() * b["dpi"] / 72 / w, kagit.height() * b["dpi"] / 72 / h)
         c.translate(t, t)
-        katmanlar = sayfa_katmanlari(belge["ana"], sayfa, i + 1)
+        if isaret:
+            _isaret_ciz(c, b, pay)
+            c.setClipRect(QRectF(-pay, -pay, b["w"] + 2 * pay, b["h"] + 2 * pay))
+        katmanlar = sayfada(belge, i)
         # shortcut: Qt'nin PDF'i karışım modu ve yumuşak kırpma bilmez; öyle bir katman ve altındakiler belge çözünürlüğünde tek resim olur
         n = max((j + 1 for j, k in enumerate(katmanlar) if k.gorunur and (k.ayar or k.stil or k.kirp and yol_kirpmasi(katmanlar, j) is None or k.karisim != "Normal")), default=0)
         if n:
-            im = bos(math.ceil(w), math.ceil(h))
-            katmanlari_ciz(im, katmanlar[:n], QTransform().translate(t, t))
-            c.drawImage(QPointF(-t, -t), im)
+            im = bos(math.ceil(b["w"] + 2 * pay), math.ceil(b["h"] + 2 * pay))
+            if any(k.gorunur and k.karisim != "Normal" for k in katmanlar[:n]):
+                im.fill(Qt.white)  # ekrandaki gibi kâğıtla karışsın
+            katmanlari_ciz(im, katmanlar[:n], QTransform().translate(pay, pay))
+            c.drawImage(QPointF(-pay, -pay), im)
         for j, k in enumerate(katmanlar[n:], n):
             if k.gorunur and not kirpma_gizli(katmanlar, j):
                 c.save()
                 if k.kirp:
-                    c.setClipPath(yol_kirpmasi(katmanlar, j))
+                    c.setClipPath(yol_kirpmasi(katmanlar, j), Qt.IntersectClip)
                 k.ciz(c, max(1, 300 / b["dpi"]))
                 c.restore()
         c.restore()
     c.end()
-    dosya.bayt_yaz(yol, bytes(tampon.data()))
+    veri = bytes(tampon.data())
+    if cmyk:
+        punto = 72 / b["dpi"]
+        veri = matbaa.cevir(veri, profil, (t * punto, (t - pay) * punto))
+    dosya.bayt_yaz(yol, veri)
+
+
+def _isaret_ciz(c, b, pay):
+    """Köşelerde kesim yerini gösteren çizgiler; taşma payının dışında kalır, kesilince gider."""
+    uz, bosluk = px(b, ISARET - 1), pay + px(b, 0.5)
+    c.setPen(QPen(Qt.black, px(b, 0.1), cap=Qt.FlatCap))
+    for x, sx in ((0, -1), (b["w"], 1)):
+        for y, sy in ((0, -1), (b["h"], 1)):
+            c.drawLine(QLineF(x + sx * bosluk, y, x + sx * (bosluk + uz), y))
+            c.drawLine(QLineF(x, y + sy * bosluk, x, y + sy * (bosluk + uz)))
 
 
 # ---------- tuval ----------
@@ -224,14 +298,14 @@ class SayfaTuvali(DuzenTuvali):
     def __init__(self):
         super().__init__()
         self.kareli = QBrush(Qt.white)  # kâğıt
-        self.altlik, self.bilgi, self.karsi = [], BILGI, None
+        self.altlik, self.ustluk, self.bilgi, self.karsi, self.akis_no = [], [], BILGI, None, {}  # akis_no: id(katman) -> zincirdeki sırası
 
     def alan(self):
         t = px(self.bilgi, self.bilgi["tasma"])
         return QRectF(-t, -t, self.w + 2 * t, self.h + 2 * t)
 
     def cizilecek(self):
-        return self.altlik + self.katmanlar
+        return self.altlik + self.katmanlar + self.ustluk
 
     def mousePressEvent(self, e):
         q = self.tuvale(e.localPos()) if self.w else None
@@ -247,6 +321,8 @@ class SayfaTuvali(DuzenTuvali):
             w, h = k.boyut()
             koseler = [k.matris().map(QPointF(x, y)) for x in (0, w) for y in (0, h)]
             self.karsi = max(koseler, key=lambda n: math.hypot(n.x() - q.x(), n.y() - q.y()))
+            fark = 2 * QPointF(k.x, k.y) - self.karsi - q  # ekrandan taşan kutunun tutamacı gerçek köşesinden uzakta durur
+            self.tutus = fark if fark.manhattanLength() * self.olcek() > 20 else QPointF()
 
     def mouseMoveEvent(self, e):
         k = self.tutulan
@@ -255,7 +331,7 @@ class SayfaTuvali(DuzenTuvali):
             return
         # Metin kutusunun köşesi yazıyı büyütmez, kutuyu genişletir; karşı köşe yerinde kalır.
         T = QTransform().rotate(k.aci).scale(k.olcek, k.olcek)
-        d, pay, boy = T.inverted()[0].map(self.tuvale(e.localPos()) - self.karsi), 2 * k._pay(), k.yazi["boy"]
+        d, pay, boy = T.inverted()[0].map(self.tuvale(e.localPos()) + self.tutus - self.karsi), 2 * k._pay(), k.yazi["boy"]
         en, yuk = min(max(abs(d.x()) - pay, boy), 30000), min(max(abs(d.y()) - pay, boy), 30000)
         k.yazi.update(en=en, yuk=yuk)
         k.degisti()
@@ -265,10 +341,7 @@ class SayfaTuvali(DuzenTuvali):
 
     def paintEvent(self, e):
         if not self.w:
-            c = QPainter(self)
-            c.fillRect(self.rect(), QColor(tema.TUVAL))
-            c.setPen(QColor(tema.YAZI3))
-            c.drawText(self.rect(), Qt.AlignCenter | Qt.TextWordWrap, "Dosya menüsünden yeni belge oluştur ya da bir belge aç.")
+            QPainter(self).fillRect(self.rect(), QColor(tema.TUVAL))
             return
         super().paintEvent(e)
 
@@ -287,6 +360,17 @@ class SayfaTuvali(DuzenTuvali):
                 c.drawRect(T.mapRect(QRectF(sol, kenar, sag - sol, self.h - 2 * kenar)))
 
     def _tasanlari_ciz(self, c, T):
+        c.setBrush(Qt.NoBrush)
+        for k in self.katmanlar:  # akan yazının kutuları: boşsa da yeri ve sırası belli olsun
+            if k.gorunur and k.yazi and k.yazi.get("akis"):
+                w, h = k.boyut()
+                kose = (k.matris() * T).map(QPolygonF(QRectF(0, 0, w, h)))
+                c.setPen(QPen(QColor("#4a90d9"), 1, Qt.DotLine))
+                c.drawPolygon(kose)
+                r = QRectF(kose[0].x(), kose[0].y() - 16, 34, 15)
+                c.fillRect(r, QColor("#4a90d9"))
+                c.setPen(Qt.white)
+                c.drawText(r, Qt.AlignCenter, f"≫ {self.akis_no.get(id(k), '')}")
         for k in self.cizilecek():
             if k.gorunur and isinstance(k, Metin) and k.tasti():
                 w, h = k.boyut()
@@ -355,9 +439,13 @@ class Sayfa(DuzenStudyo):
     AD, BOLUM, RENK_ADI, CIZIM = "Ulukayın", 3, "Çizim rengi", True
     UZANTI, TUR, SAHNE = ".tsf", "Sayfa belgesi (*.tsf)", SayfaTuvali
     METIN = Metin
+    ACMA = ("Belge aç", "klasor")
+    OZET = "Sayfa özeti"
     VARSAYILAN = BILGI  # yeni belgenin ayarları
+    ana_sec = None  # ana sayfa listesi; Umay'da yok
     CIKTI = ("pdf", "png", "jpg")  # dışa aktarma türleri, ilki önerilen
-    GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"))
+    GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"),
+              ("Akana'daki tahtaya", "tahta", "tahta"))
 
     def __init__(self):
         super().__init__()
@@ -365,14 +453,12 @@ class Sayfa(DuzenStudyo):
         self._arac("tasi")
 
     def _panel_kur(self):
-        self.sayfalar, self.ana, self.yer, self.bilgi = [], [], 0, BILGI  # yer: açık sayfa, -1 ana sayfa
+        self.sayfalar, self.ana, self.yer, self.bilgi = [], [], 0, BILGI  # yer: açık sayfa, -1 ana sayfa, -2 ve altı öbür ana sayfalar
+        self.analar, self.hangi = [], []  # öbür ana sayfalar (ad, katmanlar); her sayfanın ana sayfası (ana_sayfasi)
         self.belgeler, self._resimler = {}, {}  # geçmiş adımı -> belgenin o anki hâli; sayfa sırası -> küçük resim
         super()._panel_kur()
-        self.kutu_panel = QWidget()
-        f = QVBoxLayout(self.kutu_panel)
-        f.setContentsMargins(0, 4, 0, 6)
-        f.setSpacing(4)
-        f.addWidget(QLabel("Metin kutusu", objectName="grup"))
+        f = kart(self.secili_ic, "Metin kutusu")
+        self.kutu_panel = f.parentWidget()
 
         def satir(ad, o):
             s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
@@ -397,15 +483,38 @@ class Sayfa(DuzenStudyo):
         self.kutu_aralik = Kaydirici("Satır aralığı %", 80, 250, 5, 120, arac=True)
         self.kutu_aralik.degisti.connect(lambda v: self._kutu_yaz(aralik=v))
         f.addWidget(self.kutu_aralik)
-        self.kutu_uydur = QPushButton(tema.simge("sigdir"), "Kutuyu metne uydur")
+        self.kutu_uydur = QPushButton(tema.simge("sigdir"), " Kutuyu metne uydur")
         self.kutu_uydur.clicked.connect(lambda: self._kutu_yaz(yuk=0))
+        self.akis_d = QPushButton(tema.simge("saga_ok"), " Akan yazı")
+        self.akis_d.setToolTip("Sığmayan yazıyı başka kutuya ya da yeni sayfalara akıtır")
+        if self.BOLUM == 3:
+            m = QMenu(self.akis_d)
+            tema.menu_tak(self.akis_d, m)
+            self._akis_eylemleri(m)
+        f.addWidget(self.akis_d)
         self.kutu_tasti = QLabel("Metin kutuya sığmıyor, sonu görünmüyor.", wordWrap=True)
-        self.kutu_tasti.setStyleSheet("color: #ff7b7b")
+        self.kutu_tasti.setObjectName("hata")
         f.addWidget(self.kutu_uydur)
         f.addWidget(self.kutu_tasti)
         d = self.secili_ic
         d.insertWidget(d.indexOf(self.vektor_panel), self.kutu_panel)
         self._sayfa_paneli()
+
+    def _ozet_boyutu(self):
+        mm = 25.4 / self.bilgi["dpi"]
+        return f"{self.s.w} × {self.s.h} px\n{self.s.w * mm:.0f} × {self.s.h * mm:.0f} mm, {self.bilgi['dpi']} dpi"
+
+    def _ozet_rengi(self):
+        import tasarim
+        return tasarim.zemin_rengi(self.s.katmanlar)
+
+    def zemin_boya(self, renk):
+        """Sayfanın en altına kilitli, düz renkli bir zemin koyar; varsa onun yerine."""
+        import tasarim
+        self._bekleyeni_yaz()
+        self.s.katmanlar = tasarim.zemin_koy(self.s.katmanlar, [tasarim.zemin(self.s.w, self.s.h, renk)], (tasarim.ZEMIN,))
+        self.s.aktif, self.s.ek = -1, []
+        self.adim()
 
     def _sayfa_paneli(self):
         self.sayfa_kap = QWidget()
@@ -413,15 +522,19 @@ class Sayfa(DuzenStudyo):
         d = QVBoxLayout(self.sayfa_kap)
         d.setContentsMargins(8, 10, 8, 10)
         d.addWidget(QLabel("Sayfalar", objectName="altbaslik"))
-        self.ana_d = QPushButton(tema.simge("katmanlar"), "Ana sayfa", checkable=True)
+        self.ana_d = QPushButton(tema.simge("katmanlar"), " Ana sayfa", checkable=True)
         self.ana_d.setToolTip("Buraya koyduğun her şey bütün sayfaların altında görünür")
-        self.ana_d.clicked.connect(lambda: self.sayfaya_git(-1 if self.yer >= 0 else 0))
+        self.ana_d.clicked.connect(lambda: self.sayfaya_git(self._ana_yeri(self.yer) if self.yer >= 0 else 0))
         d.addWidget(self.ana_d)
+        self.ana_sec = QComboBox()
+        self.ana_sec.setAccessibleName("Bu sayfanın ana sayfası")
+        self.ana_sec.activated.connect(self._ana_secildi)
+        d.addWidget(self.ana_sec)
         d.addSpacing(4)
         ayrac(d, 4)
         self.sayfa_liste = QListWidget(objectName="maskeler")
         self.sayfa_liste.setIconSize(QSize(64, 90))
-        self.sayfa_liste.setWordWrap(True)
+        self.sayfa_liste.setItemDelegate(KartCizer(self.sayfa_liste))
         self.sayfa_liste.setAccessibleName("Sayfalar")
         self.sayfa_liste.currentRowChanged.connect(lambda i: i >= 0 and self.sayfaya_git(i))
         d.addWidget(self.sayfa_liste, 1)
@@ -437,8 +550,8 @@ class Sayfa(DuzenStudyo):
     def _sayfa_dugmeleri(self, s):
         for ad, ipucu, islev in (
                 ("yeni", "Yeni sayfa", self.sayfa_ekle), ("kopyala", "Sayfayı çoğalt", self.sayfa_cogalt),
-                ("sil", "Sayfayı sil", self.sayfa_sil), ("yukari", "Sayfayı öne al", lambda: self.sayfa_tasi(-1)),
-                ("asagi", "Sayfayı arkaya al", lambda: self.sayfa_tasi(1))):
+                ("yukari", "Sayfayı öne al", lambda: self.sayfa_tasi(-1)), ("asagi", "Sayfayı arkaya al", lambda: self.sayfa_tasi(1)),
+                ("sil", "Sayfayı sil", self.sayfa_sil)):
             b = QPushButton(tema.simge(ad), "")
             b.setToolTip(ipucu)
             b.setAccessibleName(ipucu)
@@ -454,6 +567,11 @@ class Sayfa(DuzenStudyo):
         for ad in ("Proje aç...", "Yenilikler turu"):  # ilki Belge aç ile aynı iş, ikincisi bu bölümü gezmiyor
             e[ad].setVisible(False)
         m, E = QMenu("&Sayfa", self), self._eylem
+        if self.BOLUM == 3:
+            dosya_menu = next(x for x in self.menuBar().findChildren(QMenu) if e["Dışa aktar..."] in x.actions())
+            profil = QAction("Matbaa renk profili...", self)
+            profil.triggered.connect(lambda: self.profil_sec())
+            dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(e["Dışa aktar..."]) + 1], profil)
         self.menuBar().insertMenu(next(x for x in self.menuBar().actions() if x.text() == "&Katman"), m)
         E(m, "Yeni sayfa", self.sayfa_ekle, "Ctrl+Shift+N")
         E(m, "Sayfayı çoğalt", self.sayfa_cogalt, "Ctrl+Shift+J")
@@ -464,9 +582,17 @@ class Sayfa(DuzenStudyo):
         E(m, "Sayfayı öne al", lambda: self.sayfa_tasi(-1), "Ctrl+Shift+PgUp")
         E(m, "Sayfayı arkaya al", lambda: self.sayfa_tasi(1), "Ctrl+Shift+PgDown")
         m.addSeparator()
-        E(m, "Ana sayfayı düzenle", lambda: self.sayfaya_git(-1))
+        E(m, "Ana sayfayı düzenle", lambda: self.sayfaya_git(self._ana_yeri(self.yer)))
+        if self.BOLUM == 3:
+            E(m, "Yeni ana sayfa...", self.ana_ekle)
+            self.e_ana_ad = E(m, "Ana sayfanın adını değiştir...", self.ana_adla)
+            self.e_ana_sil = E(m, "Ana sayfayı sil", self.ana_sil)
         E(m, "Sayfa numarası ekle", self.numara_ekle)
         m.addSeparator()
+        if self.BOLUM == 3:
+            a = self.akis_menu = m.addMenu("Akan yazı")
+            self._akis_eylemleri(a)
+            m.addSeparator()
         E(m, "Listeden üret...", self.listeden_uret)
         E(m, "Belge ayarları...", self.belge_ayarlari)
 
@@ -475,6 +601,7 @@ class Sayfa(DuzenStudyo):
     def belge_ac(self, w, h, katmanlar, ad, kaynak=None, proje=None, belge=None):
         belge = belge or {"bilgi": {**self.VARSAYILAN, "w": w, "h": h}, "ana": [], "sayfalar": [katmanlar]}
         self.bilgi, self.ana, self.sayfalar, self.yer = belge["bilgi"], belge["ana"], belge["sayfalar"], 0
+        self.analar, self.hangi = list(belge.get("analar") or []), list(belge.get("hangi") or [])
         super().belge_ac(w, h, katmanlar, ad, kaynak, proje)
 
     def bos_belge(self, bilgi=None):
@@ -490,10 +617,11 @@ class Sayfa(DuzenStudyo):
         self.proje_ac()
 
     def _belge(self):
-        return {"bilgi": self.bilgi, "ana": self.ana, "sayfalar": self.sayfalar, "yer": self.yer}
+        return {"bilgi": self.bilgi, "ana": self.ana, "sayfalar": self.sayfalar, "yer": self.yer, "analar": self.analar, "hangi": self.hangi}
 
     def _yazici(self, w, h, katmanlar):
-        b = {"bilgi": self.bilgi, "ana": [k.kopya() for k in self.ana], "sayfalar": [[k.kopya() for k in s] for s in self.sayfalar]}
+        b = {"bilgi": self.bilgi, "ana": [k.kopya() for k in self.ana], "sayfalar": [[k.kopya() for k in s] for s in self.sayfalar],
+             "analar": [(ad, [k.kopya() for k in L]) for ad, L in self.analar], "hangi": self.hangi}
         return lambda yol: belge_yaz(yol, b)
 
     def _projeyi_ac(self, yol, ad, proje=None):
@@ -504,7 +632,7 @@ class Sayfa(DuzenStudyo):
 
     def _kapak_resmi(self):
         import sablon
-        return sablon.kucuk_resim(self.s.w, self.s.h, sayfa_katmanlari(self.ana, self.sayfalar[0], 1))
+        return sablon.kucuk_resim(self.s.w, self.s.h, sayfada(self._belge(), 0))
 
     def belge_ayarlari(self):
         d = BelgePenceresi(self, "Belge ayarları", self.bilgi)
@@ -514,11 +642,13 @@ class Sayfa(DuzenStudyo):
     def belge_ayarla(self, bilgi):
         """Boyut değişirse bütün sayfaların içeriği yeni sayfaya sığdırılıp ortalanır."""
         self._bitir()
+        bilgi = {**{a: self.bilgi[a] for a in EK_SINIR if a in self.bilgi}, **bilgi}
         if bilgi == self.bilgi:
             return
         w, h, w2, h2 = self.bilgi["w"], self.bilgi["h"], bilgi["w"], bilgi["h"]
         if (w, h) != (w2, h2):
             self.ana, self.sayfalar = self._uydur(self.ana, w, h, w2, h2), [self._uydur(s, w, h, w2, h2) for s in self.sayfalar]
+            self.analar = [(ad, self._uydur(L, w, h, w2, h2)) for ad, L in self.analar]
             self.s.w, self.s.h, self.s.oran = w2, h2, None
         self.bilgi = bilgi
         self._yukle(self.yer)
@@ -541,9 +671,9 @@ class Sayfa(DuzenStudyo):
     def _yukle(self, yer):
         s = self.s
         self.yer = yer
-        s.katmanlar = [k.kopya() for k in (self.ana if yer < 0 else self.sayfalar[yer])]
+        s.katmanlar = [k.kopya() for k in (self.sayfalar[yer] if yer >= 0 else self.ana if yer == -1 else self.analar[-yer - 2][1])]
         s.aktif = len(s.katmanlar) - 1
-        s.kalem = s.nokta = s.tut = s.tutulan = s.sekil = s.toplu = s.lastik = None
+        s.kalem = s.nokta = s.tut = s.tutulan = s.sekil = s.toplu = s.lastik = s.tek = None
 
     def sayfaya_git(self, yer):
         """yer: sayfa sırası, -1 ana sayfa. Geçiş geri alınacak bir adım sayılmaz."""
@@ -552,8 +682,11 @@ class Sayfa(DuzenStudyo):
             self._yukle(yer)
         self._yenile()
 
-    def _sayfalari_yaz(self, sayfalar, yer):
+    def _sayfalari_yaz(self, sayfalar, yer, hangi=None):
+        """hangi: sayfaların ana sayfaları; sayfa sayısı değişmediyse verilmez."""
         self.sayfalar = sayfalar
+        if hangi is not None:
+            self.hangi = hangi if any(hangi) else []
         self._yukle(yer)
         self.adim()
 
@@ -562,7 +695,8 @@ class Sayfa(DuzenStudyo):
             self.statusBar().showMessage(f"Bir belgede en çok {EN_COK} sayfa olur.", 6000)
             return
         yer = self.yer + 1 if self.yer >= 0 else len(self.sayfalar)
-        self._sayfalari_yaz([*self.sayfalar[:yer], katmanlar, *self.sayfalar[yer:]], yer)
+        h = self._hangiler()  # yeni sayfa, yanında açıldığı sayfanın ana sayfasını alır
+        self._sayfalari_yaz([*self.sayfalar[:yer], katmanlar, *self.sayfalar[yer:]], yer, [*h[:yer], h[yer - 1] if yer else 0, *h[yer:]])
 
     def sayfa_ekle(self):
         self._bitir()
@@ -586,17 +720,270 @@ class Sayfa(DuzenStudyo):
             self.statusBar().showMessage("Son sayfa silinemez.", 5000)
             return
         kalan = self.sayfalar[:self.yer] + self.sayfalar[self.yer + 1:]
-        self._sayfalari_yaz(kalan, min(self.yer, len(kalan) - 1))
+        h = self._hangiler()
+        self._sayfalari_yaz(kalan, min(self.yer, len(kalan) - 1), h[:self.yer] + h[self.yer + 1:])
 
     def sayfa_tasi(self, yon):
         if self._sayfada() and 0 <= self.yer + yon < len(self.sayfalar):
             s, i, j = list(self.sayfalar), self.yer, self.yer + yon
-            s[i], s[j] = s[j], s[i]
-            self._sayfalari_yaz(s, j)
+            h = self._hangiler()
+            s[i], s[j], h[i], h[j] = s[j], s[i], h[j], h[i]
+            self._sayfalari_yaz(s, j, h)
+
+    # --- ana sayfalar ---
+
+    def _hangiler(self):
+        return [*self.hangi, *[0] * len(self.sayfalar)][:len(self.sayfalar)]
+
+    def _ana_yeri(self, yer):
+        """Sayfanın ana sayfasını düzenlemek için gidilecek yer; ana sayfası yoksa asıl ana sayfa."""
+        return yer if yer < 0 else -1 - max(0, self._hangiler()[yer] if yer < len(self.sayfalar) else 0)
+
+    def _ana_adlari(self):
+        return ["Ana sayfa", *(ad for ad, _ in self.analar)]
+
+    def _ana_secildi(self, i):
+        """Listeden seçim: sayfa açıkken o sayfanın ana sayfası olur, ana sayfa açıkken düzenlenecek olan açılır."""
+        v = self.ana_sec.itemData(i)
+        if v == "yeni":
+            self.ana_ekle()
+        elif self.yer < 0:
+            self.sayfaya_git(-1 - v)
+        else:
+            self.ana_ver(v)
+        self._ana_goster()
+
+    def ana_ver(self, n):
+        """Açık sayfanın ana sayfası: 0 asıl, 1 ve üstü öbürleri, -1 yok."""
+        self._bitir()
+        h = self._hangiler()
+        if h[self.yer] != n:
+            h[self.yer] = n
+            self.hangi = h if any(h) else []
+            self.adim()
+
+    def ana_ekle(self):
+        if len(self.analar) >= EN_COK_ANA:
+            self.statusBar().showMessage(f"Bir belgede en çok {EN_COK_ANA + 1} ana sayfa olur.", 6000)
+            return
+        ad, tamam = QInputDialog.getText(self, "Yeni ana sayfa", "Adı (kapak, bölüm başı gibi):", text=f"Ana sayfa {len(self.analar) + 2}")
+        if tamam and ad.strip():
+            self.ana_yaz(ad.strip()[:40])
+
+    def ana_yaz(self, ad, katmanlar=()):
+        """Yeni ana sayfa ekler, açık sayfaya verir ve düzenlemek için açar."""
+        self._bitir()
+        self.analar = [*self.analar, (ad, list(katmanlar))]
+        if self.yer >= 0:
+            self.hangi = self._hangiler()
+            self.hangi[self.yer] = len(self.analar)
+        self._yukle(-1 - len(self.analar))
+        self.adim()
+
+    def _oteki_anada(self):
+        if self.yer > -2:
+            self.statusBar().showMessage("Önce soldaki listeden eklediğin ana sayfalardan birini aç.", 6000)
+        return self.yer <= -2
+
+    def ana_adla(self):
+        if self._oteki_anada():
+            i = -self.yer - 2
+            ad, tamam = QInputDialog.getText(self, "Ana sayfanın adı", "Adı:", text=self.analar[i][0])
+            if tamam and ad.strip():
+                self._bitir()
+                self.analar = [*self.analar[:i], (ad.strip()[:40], self.analar[i][1]), *self.analar[i + 1:]]
+                self.adim()
+
+    def ana_sil(self):
+        """Silinen ana sayfayı kullanan sayfalar asıl ana sayfaya döner."""
+        if self._oteki_anada():
+            self._bitir()
+            n = -self.yer - 1
+            self.analar = self.analar[:n - 1] + self.analar[n:]
+            h = [0 if x == n else x - (x > n) for x in self._hangiler()]
+            self.hangi = h if any(h) else []
+            self._yukle(-1)
+            self.adim()
+
+    def _ana_goster(self):
+        o = self.ana_sec
+        o.clear()
+        for i, ad in enumerate(self._ana_adlari()):
+            o.addItem(ad if self.yer < 0 else f"Ana: {ad[0].lower() + ad[1:] if not i else ad}", i)
+        if self.yer >= 0:
+            o.addItem("Ana: yok", -1)
+        o.addItem("Yeni ana sayfa...", "yeni")
+        o.setToolTip("Düzenlenen ana sayfa" if self.yer < 0 else "Bu sayfanın altında görünen ana sayfa")
+        o.setCurrentIndex(o.findData(-1 - self.yer if self.yer < 0 else (self._hangiler() or [0])[min(self.yer, max(len(self.sayfalar) - 1, 0))]))
+        for e in (self.e_ana_ad, self.e_ana_sil):
+            e.setEnabled(self.yer <= -2)
+
+    # --- akan yazı ---
+
+    def _akis_eylemleri(self, m):
+        for x in (("Taşanı yeni sayfalara akıt", "Kutuya sığmayan yazı için aynı yerde kutusu olan sayfalar açar", self.akis_sayfalara),
+                             ("Taşanı yeni kutuya akıt", "Bu sayfaya bir kutu daha koyar, yazı orada sürer", self.akis_kutuya),
+                             ("Seçili kutuları bağla", "Seçtiğin metin kutularını soldan sağa, yukarıdan aşağı tek yazı yapar", self.akis_bagla), None,
+                             ("Önceki kutuya git", "", lambda: self.akis_git(-1)), ("Sonraki kutuya git", "", lambda: self.akis_git(1)), None,
+                             ("Akıştan çıkar", "Kutu kendi yazısıyla kalır, öbürleri aralarında akmayı sürdürür", self.akis_cikar)):
+            if not x:
+                m.addSeparator()
+            else:
+                self._eylem(m, x[0], x[2]).setToolTip(x[1] or x[0])
+        m.setToolTipsVisible(True)
+
+    def _akis_kutusu(self):
+        """Seçili metin kutusu; akışa uygun değilse nedenini yazar."""
+        self._bitir()
+        k = self.s.katman()
+        neden = ("Ana sayfadaki yazı akmaz; önce bir sayfaya geç." if self.yer < 0 else "Önce bir metin kutusu seç." if not k or not k.yazi else
+                 "Yazıya önce genişlik ver: sağda Metin kutusu > Genişlik." if not k.kutulu() else "Öğe kilitli." if k.kilit else "")
+        if neden:
+            self.statusBar().showMessage(neden, 7000)
+            return None
+        return k
+
+    def _canli_sayfalar(self):
+        return [self.s.katmanlar if i == self.yer else L for i, L in enumerate(self.sayfalar)]
+
+    def _zincir(self, k):
+        """k'nin akışındaki kutular, sırayla: [(sayfa, sıra, katman)]."""
+        return akis.zincirler(self._canli_sayfalar())[0].get(k.yazi["akis"]["id"], []) if k.yazi.get("akis") else [(self.yer, 0, k)]
+
+    def _tasan(self, k):
+        """Akışın son kutusu ve ona sığmayan yazı."""
+        son = self._zincir(k)[-1]
+        return son, son[2].yazi["metin"][akis.sigan(son[2], son[2].yazi["metin"]):]
+
+    def _yeni_halka(self, son, i):
+        """Zincirin sonuna eklenecek kutu, son kutunun kopyası."""
+        y, a = son.kopya(), son.yazi["akis"]
+        y.yazi = {**y.yazi, "metin": "", "akis": {**a, "sira": a["sira"] + i, "bas": len(a["tam"]), "uz": 0, "ek": ""}}
+        y.degisti()
+        return y
+
+    def akis_sayfalara(self):
+        k = self._akis_kutusu()
+        if not k:
+            return
+        (sayfa, _, son), kalan = self._tasan(k)
+        if not kalan:
+            self.statusBar().showMessage("Bütün yazı sığıyor, akacak bir şey yok.", 6000)
+            return
+        if not son.yazi.get("akis"):
+            akis.yeni(son)
+        yeni = []
+        while kalan and len(self.sayfalar) + len(yeni) < EN_COK:
+            n = akis.sigan(son, kalan)
+            if not n:
+                self.statusBar().showMessage("Kutu bir satır bile almıyor; önce yüksekliğini artır.", 7000)
+                return
+            yeni.append([self._yeni_halka(son, len(yeni) + 1)])
+            kalan = kalan[n:]
+        h, L = self._hangiler(), self._canli_sayfalar()
+        L[self.yer] = [x.kopya() for x in L[self.yer]]
+        self._sayfalari_yaz([*L[:sayfa + 1], *yeni, *L[sayfa + 1:]], self.yer, [*h[:sayfa + 1], *[h[sayfa]] * len(yeni), *h[sayfa + 1:]])
+        self.bildir(f"✓ Yazı {len(yeni)} yeni sayfaya aktı" + (f"; belge {EN_COK} sayfaya ulaştı, kalanı sığmadı" if kalan else ""))
+        self.bildirim_sure.start()
+
+    def akis_kutuya(self):
+        k = self._akis_kutusu()
+        if not k:
+            return
+        (sayfa, _, son), _ = self._tasan(k)
+        if not son.yazi.get("akis"):
+            akis.yeni(son)
+        if sayfa != self.yer:
+            self.sayfaya_git(sayfa)
+            son = self._zincir(next(x for x in self.s.katmanlar if x.yazi and x.yazi.get("akis", {}).get("id") == son.yazi["akis"]["id"]))[-1][2]
+        y, (w, h) = self._yeni_halka(son, 1), (v * son.olcek for v in son.boyut())
+        ara = max(px(self.bilgi, self.bilgi["aralik"]), 4)
+        if son.x + w * 1.5 + ara <= self.s.w:  # yanına, sığmıyorsa altına, o da olmazsa biraz kaydırıp üstüne
+            y.x += w + ara
+        elif son.y + h * 1.5 + ara <= self.s.h:
+            y.y += h + ara
+        else:
+            y.x, y.y = y.x + ara, y.y + ara
+        self.katman_ekle(y)
+        self._arac("tasi")
+
+    def akis_bagla(self):
+        self._bitir()
+        L = [k for k in self.s.secililer() if isinstance(k, Metin) and k.kutulu()]
+        if self.yer < 0 or len(L) < 2:
+            self.statusBar().showMessage("Bir sayfada en az iki metin kutusu seç: Shift ile tıkla.", 7000)
+            return
+
+        def once(a, b):
+            r, q = (x.matris().mapRect(QRectF(0, 0, *x.boyut())) for x in (a, b))
+            return -1 if r.right() <= q.left() + 0.1 * r.width() else 1 if q.right() <= r.left() + 0.1 * q.width() else -1 if r.top() <= q.top() else 1
+        L.sort(key=cmp_to_key(once))
+        if any(k.yazi.get("akis") for k in L[1:]) or L[0].yazi.get("akis") and self._zincir(L[0])[-1][2] is not L[0]:
+            self.statusBar().showMessage("Bu kutulardan biri başka bir akışta. Önce onu akıştan çıkar.", 7000)
+            return
+        if not L[0].yazi.get("akis"):
+            akis.yeni(L[0])
+        a = L[0].yazi["akis"]
+        tam = "\n".join([a["tam"], *(k.yazi["metin"] for k in L[1:] if k.yazi["metin"].strip())])
+        L[0].yazi = {**L[0].yazi, "akis": {**a, "tam": tam, "yeni": True}}
+        for i, k in enumerate(L[1:], 1):
+            akis.yeni(k, a["sira"] + i, a["id"], tam)
+        self.adim()
+
+    def akis_git(self, yon):
+        k = self._akis_kutusu()
+        if k and k.yazi.get("akis"):
+            L = self._zincir(k)
+            i = next(i for i, x in enumerate(L) if x[2] is k) + yon
+            if 0 <= i < len(L):
+                sayfa, j, _ = L[i]
+                self.sayfaya_git(sayfa)
+                self.s.aktif, self.s.ek = j, []
+                self._yenile()
+
+    def akis_cikar(self):
+        k = self._akis_kutusu()
+        if k and k.yazi.get("akis"):
+            kimlik, L = k.yazi["akis"]["id"], self._zincir(k)
+            tam = akis.ayir(k, L)
+            self._zincire_yaz(kimlik, lambda y, ilk: {**y, "akis": {**y["akis"], "tam": tam, "yeni": ilk}})
+            self.adim()
+
+    def _zincire_yaz(self, kimlik, f):
+        """Akıştaki bütün kutuların yazısını f(yazı, ilk kutu mu) ile değiştirir; öbür sayfalardakiler kopyalanır."""
+        P = self._canli_sayfalar()
+        for n, (i, j, k) in enumerate(akis.zincirler(P)[0].get(kimlik, [])):
+            if i != self.yer:
+                P[i] = list(P[i])
+                k = P[i][j] = k.kopya()
+            k.yazi = f(k.yazi, not n)
+            k.degisti()
+        P[self.yer] = self.sayfalar[self.yer]
+        self.sayfalar = P
+
+    def _akisi_duzenle(self, k):
+        """Akan yazıda pencere bütün metni açar; yazı tipi ve rengi bütün kutulara işler."""
+        tam, kimlik = k.yazi["akis"]["tam"], k.yazi["akis"]["id"]
+        d = YaziPenceresi(self, {**k.yazi, "metin": tam})
+        d.metin.setFixedHeight(260)
+        if d.exec_() == QDialog.Accepted and d.deger()["metin"]:
+            v = d.deger()
+            tam = v.pop("metin")
+            self._zincire_yaz(kimlik, lambda y, ilk: {**y, **v, "akis": {**y["akis"], "tam": tam, "yeni": ilk}})
+            self.adim()
+
+    def adim(self):
+        if self.yer >= 0 and self.s.w and self.yer < len(self.sayfalar):
+            P = self._canli_sayfalar()
+            if any(k.yazi and k.yazi.get("akis") for L in P for k in L):
+                P = akis.akit(P, self.yer)
+                P[self.yer] = self.sayfalar[self.yer]
+                self.sayfalar = P
+        super().adim()
 
     def numara_ekle(self):
         """Ana sayfanın altına, ortaya sayfa numarası koyar."""
-        self.sayfaya_git(-1)
+        self.sayfaya_git(self._ana_yeri(self.yer))
         b = self.bilgi
         self.katman_ekle(Metin("Sayfa numarası", b["w"] / 2, b["h"] - max(px(b, b["kenar"]) / 2, b["w"] / 40), yazi={
             "metin": NUMARA, "font": "Segoe UI", "boy": max(4, round(b["w"] / 50)), "renk": self.s.renk.name(), "kalin": False, "italik": False}))
@@ -646,17 +1033,18 @@ class Sayfa(DuzenStudyo):
         yer = self.belgeler[id(self.gecmis[max(self.sira, i)])][1]["yer"]
         b = self.belgeler[id(self.gecmis[i])][1]
         self.bilgi, self.ana, self.sayfalar, self.yer = b["bilgi"], b["ana"], b["sayfalar"], b["yer"]
+        self.analar, self.hangi = b["analar"], b["hangi"]
         if (self.s.w, self.s.h) != (self.bilgi["w"], self.bilgi["h"]):
             self.s.w, self.s.h, self.s.oran = self.bilgi["w"], self.bilgi["h"], None
         super().git(yon)
-        yer = min(yer, len(self.sayfalar) - 1)
+        yer = min(yer, len(self.sayfalar) - 1) if yer > -2 - len(self.analar) else -1
         if yer != self.yer:
             self._yukle(yer)
             self._yenile()
 
     def _bellek(self):
         listeler = {id(x): x for g in self.gecmis for b in [self.belgeler.get(id(g), (g, self._belge()))[1]]
-                    for x in (g[0], b["ana"], *b["sayfalar"])}
+                    for x in (g[0], b["ana"], *(L for _, L in b["analar"]), *b["sayfalar"])}
         return sum({im.cacheKey(): im.sizeInBytes() for x in listeler.values() for k in x for im in (k.im, k.maske) if im}.values())
 
     # --- görünüm eşitleme ---
@@ -664,10 +1052,13 @@ class Sayfa(DuzenStudyo):
     def _yenile(self):
         s = self.s
         if not self.gecmis:
-            self.sayfalar, self.ana, self.yer, self.belgeler = [], [], 0, {}
+            self.sayfalar, self.ana, self.yer, self.belgeler, self.analar, self.hangi = [], [], 0, {}, [], []
         elif id(g := self.gecmis[self.sira]) not in self.belgeler:  # yeni adım: açık sayfanın değişmez kopyası belgeye girer
-            if self.yer < 0:
+            if self.yer == -1:
                 self.ana = g[0]
+            elif self.yer < 0:
+                i = -self.yer - 2
+                self.analar = [*self.analar[:i], (self.analar[i][0], g[0]), *self.analar[i + 1:]]
             else:
                 self.sayfalar = [*self.sayfalar[:self.yer], g[0], *self.sayfalar[self.yer + 1:]]
             self.belgeler = {id(x): self.belgeler[id(x)] for x in self.gecmis if x is not g}
@@ -676,7 +1067,10 @@ class Sayfa(DuzenStudyo):
             s.aktif = -1
         b = s.bilgi = self.bilgi
         s.birim = (1.0, "px", 20) if b["dpi"] == 96 else (b["dpi"] / 25.4, "mm", 5)  # 96 dpi: ekran için tasarım
-        s.altlik = [] if self.yer < 0 else sayfa_katmanlari(self.ana, [], self.yer + 1)
+        ana = [] if self.yer < 0 else sayfa_katmanlari(ana_sayfasi(self._belge(), self.yer), [], self.yer + 1)
+        s.altlik, s.ustluk = (self.sayfalar[0] if self.yer < 0 and self.sayfalar else [], ana) if b.get("ustte") else (ana, [])
+        s.akis_no = {id(k): n for L in akis.zincirler([s.katmanlar if i == self.yer else L for i, L in enumerate(self.sayfalar)])[0].values()
+                     for n, (i, _, k) in enumerate(L, 1) if i == self.yer} if self.yer >= 0 else {}
         kenar, t = px(b, b["kenar"]), px(b, b["tasma"])
         s.ek_kilavuz = {"x": [-t, b["w"] + t, *(x for i in sutunlar(b) for x in i)], "y": [-t, b["h"] + t, kenar, b["h"] - kenar]}
         super()._yenile()
@@ -698,16 +1092,19 @@ class Sayfa(DuzenStudyo):
         l.setCurrentRow(self.yer)
         l.blockSignals(False)
         self.ana_d.setChecked(self.yer < 0)
+        if self.ana_sec is not None:
+            self._ana_goster()
 
     def _sayfa_resmi(self, i):
         """(küçük resim, metin taştı mı); sayfa, ana sayfa ve boyut değişmedikçe yeniden çizilmez."""
-        anahtar, eski = (self.sayfalar[i], self.ana, self.bilgi), self._resimler.get(i)
+        ana = ana_sayfasi(self._belge(), i)
+        anahtar, eski = (self.sayfalar[i], ana, self.bilgi), self._resimler.get(i)
         if not eski or any(a is not b for a, b in zip(anahtar, eski[0])):
             w, h = self.bilgi["w"], self.bilgi["h"]
             kutu = self.sayfa_liste.iconSize()
             o = min(kutu.width() / w, kutu.height() / h) * self.devicePixelRatioF()
             # açık sayfanın canlı katmanları: küçültülmüş kopyaları önbellekte durur
-            katmanlar = sayfa_katmanlari(self.ana, self.s.katmanlar if i == self.yer else self.sayfalar[i], i + 1)
+            katmanlar = sayfada(self._belge(), i, self.s.katmanlar if i == self.yer else None)
             ara = bos(max(1, round(w * o)), max(1, round(h * o)))
             katmanlari_ciz(ara, katmanlar, QTransform.fromScale(o, o), None, lambda k: o)
             r = QPixmap(ara.size())
@@ -738,23 +1135,37 @@ class Sayfa(DuzenStudyo):
                 o.setEnabled(kutulu)
             self.kutu_en.setEnabled(not y.get("kavis"))
             self.kutu_tasti.setVisible(k.tasti())
+            no = self.s.akis_no.get(id(k))
+            self.akis_d.setText(f" Akan yazı: {no}. kutu" if no else " Akan yazı")
+            self.akis_d.setEnabled(kutulu and self.yer >= 0)
 
     # --- metin kutusu ---
 
     def _kutu_yaz(self, **d):
         """Kutunun alanlarını değiştirir; sol üst köşesi yerinde kalır. yuk=0: metne uyan yükseklik."""
-        k = self.s.katman()
-        once = k.matris().map(QPointF(0, 0))
+        self._kutu_uygula(self.s.katman(), d)
+        self.s.update()
+        self.bekle.start()
+        self._katman_goster()
+
+    @staticmethod
+    def _kutu_uygula(k, d):
+        once = k.matris().map(QPointF(k._pay(), k._pay()))
         k.yazi = {**KUTU, **k.yazi, **d}
         k.degisti()
         if k.kutulu() and not k.yazi["yuk"]:
             k.yazi["yuk"] = min(math.ceil(k.duzen()[1]), 30000)
             k.degisti()
-        fark = once - k.matris().map(QPointF(0, 0))
+        fark = once - k.matris().map(QPointF(k._pay(), k._pay()))
         k.x, k.y = k.x + fark.x(), k.y + fark.y()
-        self.s.update()
-        self.bekle.start()
-        self._katman_goster()
+
+    def _yazi_duzenle(self, k):
+        if not self.s.katman():
+            self.statusBar().showMessage("Bu sayfada seçili bir katman yok.", 5000)
+        elif k.yazi and k.yazi.get("akis") and self.yer >= 0:
+            self._akisi_duzenle(k)
+        else:
+            super()._yazi_duzenle(k)
 
     def _yazi_tikla(self, q):
         if any(k.yazi and k.gorunur and k.isabet(q, 0) for k in self.s.katmanlar):
@@ -793,14 +1204,24 @@ class Sayfa(DuzenStudyo):
         payli = f"PDF, {self.bilgi['tasma']:g} mm taşma payıyla (*.pdf)"
         if self.bilgi["tasma"]:
             turler[payli] = ".pdf"
-        ilk = (Path(self.proje) if self.proje else Path.home() / "belge").with_suffix(f".{self.CIKTI[0]}")
-        yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(ilk), ";;".join(turler))
+        cmyk, isaretli = "PDF, matbaa için CMYK (*.pdf)", "PDF, matbaa için CMYK, kesim çizgili (*.pdf)"
+        if self.BOLUM == 3:
+            turler[cmyk] = turler[isaretli] = ".pdf"
+        sirali = sorted(turler, key=lambda t: t != self.son_tur)  # son kullanılan tür önce gelir ki ad da ona göre önerilsin
+        ilk = self._bos_cikti((Path(self.proje) if self.proje else Path.home() / "belge").with_suffix(turler[sirali[0]]))
+        yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(ilk), ";;".join(sirali))
         if not yol:
             return
+        self.son_tur = secilen
         if Path(yol).suffix.lower() not in (".pdf", ".png", ".jpg", ".jpeg"):
             yol += turler.get(secilen, f".{self.CIKTI[0]}")
         yol = Path(yol)
-        if yol.suffix.lower() == ".pdf":
+        baski, not_ = secilen in (cmyk, isaretli) and yol.suffix.lower() == ".pdf", ""
+        if baski:
+            profil = matbaa.profil_bul(self.VERI)
+            not_ = f", renk profili: {matbaa.profil_adi(profil)}" if profil else ". Renk profili yok, renkler yaklaşık: Dosya > Matbaa renk profili"
+            yollar, yaz = [yol], lambda: pdf_yaz(yol, self._belge(), True, True, profil, secilen == isaretli)
+        elif yol.suffix.lower() == ".pdf":
             yollar, yaz = [yol], lambda: pdf_yaz(yol, self._belge(), secilen == payli)
         else:
             yollar = self.resim_yollari(yol)
@@ -810,7 +1231,22 @@ class Sayfa(DuzenStudyo):
                 return
             yaz = lambda: self.resimleri_yaz(yollar)
         if self._dene("Dışa aktarılamadı", yaz):
-            self.bildir(f"✓ Aktarıldı: {yollar[0].name}" + (f" ve {len(yollar) - 1} sayfa daha" if len(yollar) > 1 else ""), yollar[0])
+            self.bildir(f"✓ Aktarıldı: {yollar[0].name}" + (f" ve {len(yollar) - 1} sayfa daha" if len(yollar) > 1 else "") + not_, yollar[0])
+
+    def profil_sec(self):
+        """Matbaanın verdiği renk profili ayar klasörüne kopyalanır, bundan sonraki CMYK çıktılarda kullanılır."""
+        su_an = matbaa.profil_adi(matbaa.profil_bul(self.VERI)) or "yok"
+        yol, _ = QFileDialog.getOpenFileName(self, f"Matbaa renk profili (şu an: {su_an})", str(Path.home()), "Renk profili (*.icc *.icm)")
+        if yol and self._dene("Profil alınamadı", lambda: (matbaa.profil_ac(yol), dosya.bayt_yaz(self.VERI / matbaa.AD, Path(yol).read_bytes()))):
+            self.bildir(f"✓ Renk profili: {matbaa.profil_adi(matbaa.profil_bul(self.VERI))}")
+            self.bildirim_sure.start()
+
+    def _bos_cikti(self, yol):
+        """Önerilen ad doluysa sonuna (1), (2) ekler; her sayfası ayrı dosya olan çıktıda sayfaların adına bakar."""
+        aday, n = yol, 1
+        while any(y.exists() for y in ([aday] if yol.suffix == ".pdf" else self.resim_yollari(aday))):
+            aday, n = yol.with_name(f"{yol.stem} ({n}){yol.suffix}"), n + 1
+        return aday
 
     def resim_yollari(self, yol):
         n = len(self.sayfalar)
@@ -825,21 +1261,13 @@ class Sayfa(DuzenStudyo):
             return None
         return self.sayfa_ciktisi(self.yer)
 
-    def cizim_al(self, w, h, katmanlar):
-        """Tulpar'dan gelen şekil ve yazılar tek grup olarak ortaya gelir; sayfadan büyükse küçülür."""
-        o = min(1, self.s.w / w, self.s.h / h)
-        for k in katmanlar:
-            k.x, k.y, k.olcek = self.s.w / 2 + (k.x - w / 2) * o, self.s.h / 2 + (k.y - h / 2) * o, k.olcek * o
-            k.grup = int(len(katmanlar) > 1)
-        self._pano_ekle(proje_bayt(self.s.w, self.s.h, katmanlar))
-
     def sayfa_ciktisi(self, i):
         """i. sayfanın kesilmiş hâli, beyaz kâğıtta."""
         w, h = self.bilgi["w"], self.bilgi["h"]
         im = bos(w, h)
         im.fill(Qt.white)
         c = QPainter(im)
-        c.drawImage(0, 0, birlestir(sayfa_katmanlari(self.ana, self.sayfalar[i], i + 1), w, h))
+        c.drawImage(0, 0, birlestir(sayfada(self._belge(), i), w, h))
         c.end()
         return im
 
@@ -866,5 +1294,5 @@ def _katmanla(ad):
     return f
 
 
-for _ad in ("cogalt", "sil", "sirala", "sekil_islem", "ayna", "konum_sifirla", "_yazi_duzenle"):
+for _ad in ("cogalt", "sil", "sirala", "sekil_islem", "ayna", "konum_sifirla"):
     setattr(Sayfa, _ad, _katmanla(_ad))

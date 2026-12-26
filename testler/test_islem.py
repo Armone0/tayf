@@ -118,6 +118,16 @@ def test_maskeler():
     assert I.maske_ciz(m, M, b, (1200, 800)).max() < 0.1
 
 
+def test_duz_maske_egrisi():
+    """Eğrisi elle düz çizgiye getirilmiş maske, eğrisiz maskeyle aynıdır."""
+    p = ayarli()
+    p["maskeler"] = [I.yeni_maske("dairesel")]
+    p["maskeler"][0]["ayar"]["pozlama"] = 1
+    a = I.isle(ornek(60, 40), p)
+    p["maskeler"][0]["egri"] = {k: [[0, 0], [1, 1]] for k in ("rgb", "r", "g", "b")}
+    assert np.array_equal(a, I.isle(ornek(60, 40), p))
+
+
 def test_maske_fotografla_doner():
     p = I.varsayilan()
     p["maskeler"] = [I.yeni_maske("dairesel", (0.2, 0.2))]
@@ -227,6 +237,19 @@ def test_parlaklik_maskesi():
     assert I.temizle({"maskeler": [{**m, "alt": 0.9, "ust": 0.2}]})["maskeler"][0]["ust"] == 0.9
 
 
+def test_derinlik_maskesi():
+    d = np.repeat(np.arange(256, dtype=np.uint8)[None], 40, 0)
+    m = I.derinlik_maskesi(d)
+    assert 0.4 < m["alt"] < 0.65 and m["ust"] == 1
+    m.update(alt=0.4, ust=0.6)
+    p = I.temizle({"maskeler": [m]})
+    assert p["maskeler"][0] == m, "projeye yazılıp okununca aralık durur"
+    M, b = I.donusum(256, 40, I.varsayilan())
+    s = I.maske_ciz(m, M, b, (256, 40))[20]
+    assert s[104:151].min() > 0.97 and s[:70].max() < 0.02 and s[185:].max() < 0.02
+    assert abs(I.maske_degeri(m, (0.5, 0.05), (40, 256)) - 0.5) < 0.02
+
+
 def test_maske_birlestirme():
     def daire(x, birles="", **k):
         return {**I.yeni_maske("dairesel", (x, 0.3)), "rx": 0.2, "ry": 0.2, "yumusak": 0.3, "birles": birles, **k}
@@ -305,6 +328,36 @@ def test_maskede_egri_ve_renk():
     assert I.temizle({"maskeler": [eski, {**tam, "egri": I.varsayilan()["egri"]}, {**tam, "egri": "x"}]})["maskeler"] == [tam] * 3
 
 
+def test_mercek():
+    """Maskenin içi bulanıklaşır, dışı aynı kalır; net yerin rengi bulanığa taşmaz; bölge hesabı ve büyük boy aynı görünür."""
+    def kare(k):
+        im = np.full((800 * k, 1200 * k, 3), 60, np.uint8)
+        im[:, 600 * k:] = 200
+        im[380 * k:420 * k, 200 * k:240 * k] = 250
+        return im
+    im = kare(1)
+    p = ayarli()
+    m = I.yeni_maske("dogrusal")
+    m.update(a=[590 / 1200, 0.3], b=[600 / 1200, 0.3])  # solu bulanık, sağı net
+    m["ayar"]["bulanik"] = 100.0
+    p["maskeler"] = [m]
+    a, b = I.isle(im, ayarli()), I.isle(im, p)
+    assert np.abs(b - a)[:, 602:].max() < 0.004 and b[400, 203, 0] < 0.9 and b[400, 190, 0] > a[400, 190, 0] + 0.03
+    assert np.abs(b - a)[100:300, 560:580].max() < 0.06, "açık taraf koyuya taşmamalı"
+    assert np.abs(I.isle(im, p, (130, 300, 330, 500)) - b[300:500, 130:330]).max() < 0.01
+    buyuk = cv2.resize(I.isle(kare(3), p), (1200, 800), interpolation=cv2.INTER_AREA)
+    assert np.abs(buyuk - b)[350:450, 150:300].max() < 0.04, "dışa aktarma önizlemeye benzer"
+    for k in ({}, {"don": 1}, {"kutu": [0.2, 0.2, 0.8, 0.8]}):
+        p = ayarli()
+        p["kirp"].update(k)
+        ham = I.isle(im, p)
+        p["maskeler"] = I.minyatur(1200, 800, p)
+        assert I.temizle(json.loads(json.dumps(p)))["maskeler"] == p["maskeler"]
+        H = ham.shape[0]
+        alan = I.grup_ciz(p["maskeler"], I.donusum(1200, 800, p)[0], ham.shape[1::-1], (1200, 800))
+        assert alan[round(H * 0.55)].max() < 0.01 and alan[2].min() > 0.99 and alan[H - 2].min() > 0.99, k
+
+
 def test_parilti():
     """Işık karanlığa yumuşakça taşar, uzağa ve karanlık fotoğrafa dokunmaz; bölge hesabı ve büyük boy aynı görünür."""
     def kare(k):
@@ -341,6 +394,117 @@ def test_kalibrasyon():
         assert hsv(**{f"kal_d{i}": 100})[1] > ham[1] + 0.03 and hsv(**{f"kal_d{i}": -100})[1] < ham[1] - 0.1, i
     c = I.isle(gri, ayarli(kal_golge=100)) - gri / 255
     assert c[20, 30, 1] < -0.02 and c[20, 30, 0] > 0.01 and np.abs(c[20, 200:]).max() < 0.004
+
+
+def test_nokta_renk():
+    """Yalnız seçilen renk değişir; yayılım benzer rengi de katar; ayar dosyadan aynen döner, bozuğu elenir."""
+    im = np.zeros((60, 180, 3), np.uint8)
+    im[:, :60], im[:, 60:120], im[:, 120:] = (190, 40, 40), (190, 90, 40), (40, 80, 190)
+    ham = I.isle(im, ayarli())
+
+    def fark(**k):
+        c = I.isle(im, ayarli(renkler=[{**I.yeni_nokta_renk([190 / 255, 40 / 255, 40 / 255]), "yayilim": 10.0, **k}]))
+        return c, [np.abs(c - ham)[30, x].max() for x in (30, 90, 150)]
+    c, f = fark(ton=120.0)
+    assert c[30, 30].argmax() == 1 and f[0] > 0.3 and max(f[1:]) < 0.004, f
+    assert np.ptp(fark(doygunluk=-100.0)[0][30, 30]) < 0.01
+    assert fark(parlaklik=60.0)[0][30, 30, 0] > ham[30, 30, 0] + 0.1 and fark(parlaklik=-60.0)[0][30, 30, 0] < ham[30, 30, 0] - 0.1
+    f = fark(ton=120.0, yayilim=70.0)[1]
+    assert f[1] > 0.1 and f[2] < 0.004, f
+    iki = ayarli(renkler=[{**I.yeni_nokta_renk([v / 255 for v in im[30, x]]), "ton": 90.0, "yayilim": 10.0} for x in (30, 150)])
+    f = np.abs(I.isle(im, iki) - ham)[30]
+    assert f[30].max() > 0.2 and f[150].max() > 0.2 and f[90].max() < 0.004
+    assert I.temizle(json.loads(json.dumps(iki))) == iki
+    assert I.hafiflet(iki, 0.5)["renkler"][0]["ton"] == 45 and iki["renkler"][0]["ton"] == 90
+    assert I.temizle({"renkler": [5, {}, {"renk": [1, 2]}, {"renk": [9, 0, 0], "ton": 999}]})["renkler"] == [
+        {**I.yeni_nokta_renk([1.0, 0.0, 0.0]), "ton": 180.0}]
+    assert I.fark_adi(ayarli(), iki) == "Nokta rengi eklendi"
+
+
+def test_renk_aktar():
+    """Renk dağılımı örneğe yaklaşır, eğriler yükselir ve geçerlidir; kendi rengini alan fotoğraf değişmez."""
+    rng = np.random.default_rng(1)
+    im = cv2.GaussianBlur(rng.integers(0, 256, (120, 160, 3), np.uint8), (0, 0), 3)
+    im = cv2.normalize(im, None, 20, 230, cv2.NORM_MINMAX)
+    kirp = I.varsayilan()["kirp"]
+    ornek = np.clip(im[::-1] / 255 * np.float32([1.0, 0.7, 0.45]) + np.float32([0.1, 0, 0]), 0, 1).astype(np.float32)
+    p = I.renk_aktar(im, kirp, ornek)
+    ort = lambda c: c.reshape(-1, 3).mean(0)
+    once, sonra = np.abs(ort(im / 255) - ort(ornek)).max(), np.abs(ort(I.isle(im, p)) - ort(ornek)).max()
+    assert sonra < once * 0.4, (once, sonra)
+    assert I.temizle(json.loads(json.dumps(p))) == p
+    for k in "rgb":
+        n = np.array(p["egri"][k])
+        assert (np.diff(n[:, 0]) > 0).all() and (np.diff(n[:, 1]) >= 0).all(), n
+    p = I.renk_aktar(im, kirp, I.isle(im, ayarli()))
+    assert np.abs(I.isle(im, p) - im / 255).max() < 0.02 and p["doygunluk"] == 0
+    I.renk_aktar(im * 0, kirp, ornek), I.renk_aktar(im, kirp, ornek * 0)  # düz fotoğraf çökertmez
+
+
+def test_kirpma_onerileri():
+    """Konu ve yüz içeride kalır, kenarda kesilmez; oran tutar; düz fotoğrafta öneri çıkmaz."""
+    im = np.full((400, 600, 3), 120, np.uint8)
+    cv2.circle(im, (420, 250), 50, (230, 60, 40), -1)
+    konu = cv2.circle(np.zeros((400, 600), np.uint8), (420, 250), 50, 255, -1)
+    for m in (None, konu):
+        k = I.kirpma_onerileri(im, m)
+        assert 1 <= len(k) <= 3
+        for x0, y0, x1, y1 in k:
+            assert 0 <= x0 * 600 <= 372 and 468 <= x1 * 600 <= 600 and 0 <= y0 * 400 <= 202 and 298 <= y1 * 400 <= 400, k
+            assert (x1 - x0) * (y1 - y0) < 0.7
+    for oran in (1, 9 / 16, 16 / 9):
+        for x0, y0, x1, y1 in I.kirpma_onerileri(im, konu, None, oran):
+            assert abs((x1 - x0) * 600 / ((y1 - y0) * 400) / oran - 1) < 0.03
+    yuz = cv2.circle(np.zeros((400, 600), np.uint8), (100, 100), 40, 255, -1)  # yüz başka yerde: o da kalmalı
+    for x0, y0, x1, y1 in I.kirpma_onerileri(im, konu, yuz):
+        assert x0 * 600 <= 62 and y0 * 400 <= 62 and x1 * 600 >= 468
+    assert I.kirpma_onerileri(np.full((300, 400, 3), 90, np.uint8)) == []
+
+
+def test_bilgi_yaz():
+    """Konumsuz yazınca yalnız konum gider; yazar ve telif Türkçe harfleriyle durur; hiç bilgi yoksa boş kalır."""
+    e = Image.Exif()
+    e[271] = "Canon"
+    e.get_ifd(0x8769)[36867] = "2026:01:02 03:04:05"
+    e.get_ifd(0x8825).update({1: "N", 2: (41.0, 1.0, 2.0)})
+
+    def oku(b):
+        x = Image.Exif()
+        x.load(b)
+        return x
+    ham = e.tobytes()
+    assert oku(dosya.bilgi_yaz(ham)).get_ifd(0x8825)[1] == "N"
+    x = oku(dosya.bilgi_yaz(ham, "konumsuz", " Işık Çağrı ", "© 2026 Işık"))
+    assert 0x8825 not in x and not x.get_ifd(0x8825) and x[271] == "Canon" and x.get_ifd(0x8769)[36867] == "2026:01:02 03:04:05"
+    with tempfile.TemporaryDirectory() as d:
+        for uz in (".jpg", ".png", ".webp"):
+            y = Path(d) / f"a{uz}"
+            dosya.disa_aktar(None, y, ornek(60, 40), ayarli(), exif=dosya.bilgi_yaz(ham, "yok", "Işık Çağrı", "© 2026 Işık"))
+            with Image.open(y) as r:
+                x = r.getexif()
+            assert 271 not in x and [x[t].encode("latin-1").decode() for t in (315, 33432)] == ["Işık Çağrı", "© 2026 Işık"], uz
+            assert x[40093].decode("utf-16-le").rstrip("\0") == "Işık Çağrı"
+        # 16 bit TIFF: bilgi elle eklenir, pikseller değişmez, bozuk bilgi kaydı engellemez
+        y, yazar = Path(d) / "a.tif", dosya.bilgi_yaz(ham, "hepsi", "Işık Çağrı")
+        ters = b"MM\0*\0\0\0\x08\0\x02\x01\x0f\0\x02\0\0\0\x06\0\0\0\x26\x87\x69\0\x04\0\0\0\x01\0\0\0\x2c\0\0\0\0Canon\0" \
+               b"\0\x01\x88\x27\0\x03\0\0\0\x01\x01\x90\0\0\0\0\0\0"
+        sade = None
+        for bilgi in (b"", yazar, ters, yazar[:60], b"II*\0\xff\xff\xff\xff"):
+            dosya.disa_aktar(None, y, ornek(61, 40), ayarli(), exif=bilgi)
+            a = cv2.imread(str(y), cv2.IMREAD_UNCHANGED)
+            sade = a if sade is None else sade
+            assert a.dtype == np.uint16 and np.array_equal(a, sade)
+            geri, x = dosya.ac(y)
+            assert np.array_equal(geri, a[..., ::-1])
+            with Image.open(y) as r:
+                assert r.info["icc_profile"] == dosya.SRGB.tobytes() and r.size == (61, 40)
+            if bilgi == yazar:
+                x = oku(x)
+                assert x[271] == "Canon" and x.get_ifd(0x8769)[36867] == "2026:01:02 03:04:05"
+                assert x.get_ifd(0x8825)[1] == "N" and [float(v) for v in x.get_ifd(0x8825)[2]] == [41, 1, 2]
+            if bilgi == ters:
+                assert oku(x)[271] == "Canon" and oku(x).get_ifd(0x8769)[34855] == 400
+    assert dosya.bilgi_yaz(ham, "yok") == b"" == dosya.bilgi_yaz(b"")
 
 
 def test_toz_goster():
@@ -601,7 +765,7 @@ def test_kopyalar():
     bos = ayarli()
     maske = {**bos, "maskeler": [I.yeni_maske("firca")]}
     for x, y, ad in ((bos, ayarli(pozlama=0.5), "Pozlama +0.50"), (bos, ayarli(hsl_d5=-20), "Doygunluk, mavi -20"),
-                     (bos, ayarli(rb_golge_p=10), "Gölgeler, parlaklık +10"), (bos, maske, "Maske eklendi"), (maske, bos, "Maske silindi"),
+                     (bos, ayarli(rb_golge_p=10), "Gölgeler, parlaklık +10"), (bos, maske, "Maske eklendi: Fırça"), (maske, bos, "Maske silindi"),
                      (bos, ayarli(yildiz=2), "Yıldız"), (p, a, "Yeni kopya: Kopya 1"), (a, b, "Açılan: Asıl"), (b, bos, "Kopya silindi"),
                      (bos, ayarli(kontrast=5, pozlama=1), "Işık"), (bos, ayarli(kontrast=5, sicaklik=1), "Birkaç ayar: Işık, Renk")):
         assert I.fark_adi(x, y) == ad, (I.fark_adi(x, y), ad)

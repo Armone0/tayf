@@ -6,15 +6,16 @@ import subprocess
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QEvent, QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
-from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtCore import QEvent, QMutex, QObject, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
-                             QSlider, QToolBar, QToolButton, QWidget)
+                             QSlider, QStyledItemDelegate, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import islem
 import tema
+from kisayol import Kisayollu
 
-VURGU = QColor(tema.VURGU)
+VURGU = tema.VURGU_QT
 
 
 def qresim(a):
@@ -41,8 +42,17 @@ def klasorde_goster(yol):
     subprocess.Popen(f'explorer /select,"{yol}"')
 
 
-class AnaPencere(QMainWindow):
+SON_COK = 24  # "Son açılanlar"da saklanan dosya
+
+
+class AnaPencere(Kisayollu, QMainWindow):
     """Fotoğraf, Katman Stüdyosu ve Çizim pencerelerinin ortak menü yardımcısı."""
+    VERI = None  # kullanıcının veri klasörü; Fotoğraf penceresi verir
+    kurtarma_dk = 1  # ara kaydın aralığı; 0 kapalı
+    modulu_kapat = None  # pencerenin çarpısı: yalnız bu modülü kapatır; uygulama verir
+    ayarlari_ac = None  # Ayarlar penceresini açar; uygulama verir
+    BOLUM = 0  # modülün sırası (menu.MODULLER)
+    _proje = None
 
     def __init__(self):
         super().__init__()
@@ -58,6 +68,32 @@ class AnaPencere(QMainWindow):
         d.addWidget(self.bildirim.goster)
         self.bildirim.hide()
         self.bildirim_sure = QTimer(self, singleShot=True, interval=8000, timeout=self.bildirim.hide)
+
+    @property
+    def proje(self):
+        """Açık işin proje dosyası. Açılınca ya da kaydedilince dosya "Son açılanlar"a girer."""
+        return self._proje
+
+    @proje.setter
+    def proje(self, yol):
+        self._proje = yol
+        if yol:
+            self.son_ekle(yol)
+
+    def son_acilanlar(self):
+        """[(yol, modül)], en yenisi önce."""
+        return [(y, i) for y, i in (o for o in self._ini("son_isler") or [] if isinstance(o, list) and len(o) == 2) if isinstance(y, str) and type(i) is int and 0 <= i < 9]
+
+    def son_ekle(self, yol):
+        yeni = [str(yol), self.BOLUM]
+        self._ini("son_isler", [yeni, *([y, i] for y, i in self.son_acilanlar() if y != yeni[0])][:SON_COK])
+
+    def _kurtarma_saati(self):
+        self.kurtarma_saat = QTimer(self, timeout=self.kurtarma_yaz)
+        self.kurtarma_araligi(self.kurtarma_dk)
+
+    def kurtarma_araligi(self, dk):
+        self.kurtarma_saat.start(dk * 60000) if dk else self.kurtarma_saat.stop()
 
     def _bildirim_dugmesi(self):
         if self.bildirim.islev:
@@ -80,6 +116,30 @@ class AnaPencere(QMainWindow):
         b.raise_()
         self.bildirim_sure.start() if yol or dugme else self.bildirim_sure.stop()
 
+    def _bos_ekran(self, tuval, baslik, aciklama, dugmeler):
+        """Açık iş yokken tuvalin ortasında duran karşılama. dugmeler: (yazı, simge, işlev); ilki asıl düğmedir."""
+        b = QWidget(tuval, objectName="bos")
+        b.setCursor(Qt.ArrowCursor)
+        b.resize(460, 210)
+        d = QVBoxLayout(b)
+        d.setContentsMargins(24, 30, 24, 26)
+        d.setSpacing(10)
+        for metin, ad in ((baslik, "bosbaslik"), (aciklama, "ipucu")):
+            o = QLabel(metin, objectName=ad)
+            o.setAlignment(Qt.AlignCenter)
+            d.addWidget(o)
+        d.addSpacing(8)
+        s = QHBoxLayout()
+        s.addStretch(1)
+        for i, (ad, simge, islev) in enumerate(dugmeler):
+            x = QPushButton(tema.simge(simge, tema.YAZI if i else tema.VURGU_YAZI), f" {ad}", objectName="" if i else "ana")
+            x.clicked.connect(lambda _, f=islev: f())
+            s.addWidget(x)
+        s.addStretch(1)
+        d.addLayout(s)
+        tuval.installEventFilter(_Ortala(b))  # düzen kullanılmaz: kart pencerenin en az genişliğini büyütmesin
+        return b
+
     def _eylem(self, menu, ad, islev, kisayol=None, secmeli=False, foto=True, grup=None):
         e = QAction(ad, self, checkable=secmeli)
         if kisayol:
@@ -95,6 +155,7 @@ class AnaPencere(QMainWindow):
     def _ust_aktar(self, e):
         """Üst çubuktaki amber düğmenin eylemi. Menüdekinden ayrıdır: koyu simgesi menünün koyu zemininde görünmez."""
         a = QAction(tema.simge("aktar", tema.VURGU_YAZI), "Dışa aktar", self)
+        a.setIconText(" Dışa aktar")
         a.setToolTip(f"Dışa aktar ({e.shortcut().toString(QKeySequence.NativeText)})")
         a.triggered.connect(e.trigger)
         e.changed.connect(lambda: a.setEnabled(e.isEnabled()))
@@ -111,6 +172,13 @@ class AnaPencere(QMainWindow):
     @staticmethod
     def _menu_ferahlat(m):
         """Qt menüyü en uzun yazı kısayola değecek kadar dar açıyor; araya boşluk koyar."""
+        satir = [e for e in m.actions() if not e.isSeparator() and e.isVisible()]
+        if any(e.isCheckable() for e in satir) and all(e.icon().isNull() for e in satir):
+            duz = next((e for e in satir if not e.isCheckable()), None)
+            if duz:  # simgesiz menüde Qt yalnız işaretlenen satırları içeri alıyor; saydam bir simge hepsini hizalar
+                bos = QPixmap(16, 16)
+                bos.fill(Qt.transparent)
+                duz.setIcon(QIcon(bos))
         if any(e.shortcut() for e in m.actions()):
             m.setMinimumWidth(0)
             QApplication.sendEvent(m, QEvent(QEvent.StyleChange))  # ölçü yeniden hesaplansın
@@ -143,6 +211,7 @@ class AnaPencere(QMainWindow):
     def _gonder_dugmesi(self, cubuk):
         e = self.gonder_menu.menuAction()
         e.setToolTip("Açık işi başka bir modüle gönder")
+        e.setIconText(" Gönder")
         cubuk.addAction(e)
         self.gonder_d = cubuk.widgetForAction(e)
         self.gonder_d.setObjectName("gonder")
@@ -153,6 +222,7 @@ class AnaPencere(QMainWindow):
     def menu_dugmesi(self, cubuk, git):
         """Çubuğun başına ana menü düğmesini koyar; git(-1) çağrılır."""
         e = QAction(tema.simge("menu"), "Ana menü", self, shortcut="Ctrl+Home", toolTip="Öbür modüller (Ctrl+Home). Açık işin yerinde kalır.")
+        e.setIconText(" Ana menü")
         e.triggered.connect(lambda: git(-1))
         cubuk.addAction(e)
         self.menu_d = cubuk.widgetForAction(e)
@@ -166,10 +236,7 @@ class AnaPencere(QMainWindow):
         menu.addSeparator()
         for yan, ad, tus in (("sol", self.SOL_PANEL[0], "F8"), ("sag", "Sağ panel", "F7")):
             e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self.panel_goster(y, any(o.isHidden() for o in self._yan(y))), tus, True, foto=False)
-            s = tema.simge(f"panel_{yan}", tema.YAZI2)
-            for boy in (16, 32):
-                s.addPixmap(tema.simge(f"panel_{yan}_acik", tema.YAZI2).pixmap(boy), QIcon.Normal, QIcon.On)
-            e.setIcon(s)
+            e.setIcon(tema.simge((f"panel_{yan}", f"panel_{yan}_acik"), tema.YAZI2, tema.YAZI2))
             e.setPriority(QAction.LowPriority)  # yalnız simge
             if yan == "sol":
                 cubuk.insertAction(cubuk.actions()[1], e)  # Ana menü düğmesinin yanına
@@ -193,6 +260,20 @@ class AnaPencere(QMainWindow):
         e.setToolTip(f"{self.SOL_PANEL[1] if yan == 'sol' else 'Sağ paneli'} {'gizle' if acik else 'göster'} ({e.shortcut().toString()})")
 
 
+class YerliMenu(QMenu):
+    """Düğmesinin üstünde ("ust") ya da sağında ("sag") açılan menü; Qt'ninki aşağı açılıp başka yerleri örtüyor."""
+
+    def __init__(self, dugme, yon):
+        super().__init__(dugme)
+        self.dugme, self.yon = dugme, yon
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        d, ekran = self.dugme, QApplication.desktop().availableGeometry(self.dugme)
+        p = d.mapToGlobal(QPoint(0, -self.height() - 4) if self.yon == "ust" else QPoint(d.width() + 4, 0))
+        self.move(max(ekran.left(), min(p.x(), ekran.right() - self.width())), max(ekran.top(), min(p.y(), ekran.bottom() - self.height())))
+
+
 def ayrac(d, bosluk=10):
     """Panelde iki işi birbirinden ayıran ince çizgi ve altındaki boşluk."""
     c = QFrame(objectName="ayrac")
@@ -201,9 +282,61 @@ def ayrac(d, bosluk=10):
     d.addSpacing(bosluk)
 
 
+class SimgeEtiketi(QLabel):
+    """Rengini çizerken temadan alan simge."""
+
+    def __init__(self, ad="", renk=None, boy=16):
+        super().__init__()
+        self.renk, self.boy = renk or tema.VURGU, boy
+        self.setFixedSize(boy, boy)
+        self.yaz(ad)
+
+    def yaz(self, ad):
+        self.simge = ad and tema.simge(ad, self.renk)
+        self.update()
+
+    def paintEvent(self, _):
+        if self.simge:
+            self.simge.paint(QPainter(self), self.rect())
+
+
+def kart(d, baslik="", *sagda):
+    """Panelde başlıklı, yuvarlak köşeli bölüm; içinin düzenini döndürür (kendisi parentWidget()). sagda: başlığın sağında duranlar."""
+    w = QWidget(objectName="kart")
+    w.setAttribute(Qt.WA_StyledBackground)
+    k = QVBoxLayout(w)
+    k.setContentsMargins(10, 8, 9, 10)
+    k.setSpacing(5)
+    if baslik:
+        w.baslik = b = QLabel(baslik.replace("i", "İ").upper(), objectName="kartbaslik")
+        b.setAccessibleName(baslik)
+        f = b.font()
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 1)
+        b.setFont(f)
+        if sagda:
+            s = QHBoxLayout()
+            s.setSpacing(4)
+            s.addWidget(b, 1)
+            for o in sagda:
+                s.addWidget(o)
+            k.addLayout(s)
+        else:
+            k.addWidget(b)
+    d.addWidget(w)
+    return k
+
+
+def bos_karti_gizle(*kartlar):
+    """İçinde görünen bir şey kalmayan kart yer kaplamaz."""
+    for w in kartlar:
+        w.setVisible(any(not o.isHidden() for o in w.findChildren(QWidget, options=Qt.FindDirectChildrenOnly) if o is not w.baslik))
+
+
 class RenkTekeri(QWidget):
     """Yön rengi, merkeze uzaklık miktarı verir. Çift tık sıfırlar."""
     degisti = pyqtSignal(float, float)  # ton 0..360, miktar 0..100
+    basildi = pyqtSignal()
+    secili = False
 
     def __init__(self, ad):
         super().__init__()
@@ -220,6 +353,10 @@ class RenkTekeri(QWidget):
         a = (np.dstack([renk, np.ones_like(r)]) * alfa * 255).astype(np.uint8).copy()
         self.resim = QImage(a.data, 168, 168, 672, QImage.Format_RGBA8888_Premultiplied).copy()
 
+    def sec(self, secili):
+        self.secili = secili
+        self.update()
+
     def yaz(self, ton, miktar):
         self.ton, self.miktar = ton, miktar
         self.update()
@@ -233,6 +370,7 @@ class RenkTekeri(QWidget):
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
+            self.basildi.emit()
             self._al(e)
 
     def mouseMoveEvent(self, e):
@@ -248,6 +386,9 @@ class RenkTekeri(QWidget):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         c.setOpacity(1 if self.isEnabled() else 0.3)
         c.drawImage(QRectF(0, 0, 84, 84), self.resim)
+        if self.secili:
+            c.setPen(QPen(VURGU, 1.5))
+            c.drawEllipse(QPointF(42, 42), 41, 41)
         a, r = math.radians(self.ton), self.miktar / 100 * 40
         q = QPointF(42 + r * math.cos(a), 42 - r * math.sin(a))
         for renk, kalin in ((Qt.black, 3.5), (Qt.white, 1.8)):
@@ -370,9 +511,14 @@ class _Cubuk(QSlider):
             if self.isEnabled():
                 c.fillRect(QRectF(min(x, x0), 11.5, abs(x - x0), 3), VURGU)
         canli = self.isEnabled() and (self.underMouse() or self.hasFocus())
+        if canli:
+            c.setOpacity(0.25)
+            c.setBrush(VURGU)
+            c.drawRoundedRect(QRectF(x - 6, 3, 12, 20), 6, 6)
+            c.setOpacity(1)
         c.setBrush(VURGU if canli else QColor(tema.TUTAMAC if self.isEnabled() else tema.KAPALI))
         c.setPen(QPen(QColor(tema.PANEL), 1))
-        c.drawRoundedRect(QRectF(x - 3.5, 5.5, 7, 15), 2, 2)
+        c.drawRoundedRect(QRectF(x - 3.5, 5.5, 7, 15), 3.5, 3.5)
 
 
 class _Kutu(QDoubleSpinBox):
@@ -380,24 +526,49 @@ class _Kutu(QDoubleSpinBox):
         e.ignore()
 
 
+class _Ortala(QObject):
+    """Kartı, üstünde durduğu tuvalin ortasında tutar; dar tuvalde kart da daralır."""
+
+    def __init__(self, kart):
+        super().__init__(kart)
+        self.kart = kart
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Resize:
+            en = min(460, o.width() - 16)
+            self.kart.setGeometry((o.width() - en) // 2, (o.height() - 210) // 2, en, 210)
+        return False
+
+
+class KartCizer(QStyledItemDelegate):
+    """Sayfa listelerinde küçük resmi ortaya, numarayı altına koyar."""
+
+    def initStyleOption(self, o, i):
+        super().initStyleOption(o, i)
+        o.decorationPosition = o.Top
+        o.decorationAlignment = o.displayAlignment = Qt.AlignCenter
+
+
 class Kaydirici(QWidget):
     degisti = pyqtSignal(float)
     simge = None  # bütün kaydırıcılar aynı simgeyi paylaşır
 
-    def __init__(self, etiket, az, cok, adim=1, sifir=0, renkler=None, arac=False):
-        """arac=True: fotoğraf ayarı değil araç ayarı; baştan dolar, değişti diye işaretlenmez."""
+    def __init__(self, etiket, az, cok, adim=1, sifir=0, renkler=None, arac=False, birim="", bolen=1):
+        """arac=True: fotoğraf ayarı değil araç ayarı; baştan dolar, değişti diye işaretlenmez.
+        bolen: kutuda değerin bölünmüşü yazar (saniyenin onda biri tutulur, saniye görünür); az, cok, deger() ve sinyal bölünmemiştir."""
         super().__init__()
-        self.adim, self.sifir, self.arac, self.isaret = adim, sifir, arac, None
+        self.adim, self.sifir, self.arac, self.bolen, self.isaret = adim, sifir, arac, bolen, None
         self.ad = QLabel(etiket, objectName="ad")
         self.ad.setFixedWidth(108)
         self.kutu = _Kutu(objectName="deger")
-        self.kutu.setDecimals(2 if adim < 0.1 else 1 if adim < 1 else 0)
-        self.kutu.setRange(az, cok)
-        self.kutu.setSingleStep(adim)
+        self.kutu.setDecimals(2 if adim / bolen < 0.1 else 1 if adim / bolen < 1 else 0)
+        self.kutu.setRange(az / bolen, cok / bolen)
+        self.kutu.setSingleStep(adim / bolen)
         self.kutu.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.kutu.setKeyboardTracking(False)
         self.kutu.setAlignment(Qt.AlignRight)
-        self.kutu.setFixedSize(46, 20)
+        self.kutu.setPrefix("%") if birim == "%" else self.kutu.setSuffix(birim)
+        self.kutu.setFixedSize(52, 20)
         self.kutu.setAccessibleName(etiket)
         self.cubuk = _Cubuk(round((az if arac else sifir) / adim), renkler)
         self.cubuk.setRange(round(az / adim), round(cok / adim))
@@ -423,7 +594,7 @@ class Kaydirici(QWidget):
         self.setFixedHeight(26)
         self.yaz(sifir)
         self.cubuk.valueChanged.connect(lambda v: self._yeni(v * self.adim))
-        self.kutu.valueChanged.connect(self._yeni)
+        self.kutu.valueChanged.connect(lambda v: self._yeni(v if bolen == 1 else round(v * bolen)))
         self.cubuk.sifirla.connect(lambda: self._yeni(self.sifir))
         self.sifirla.clicked.connect(self._sifirla)
 
@@ -437,7 +608,7 @@ class Kaydirici(QWidget):
 
     def yaz(self, v):
         """Sinyal göndermeden değeri gösterir."""
-        for o, x in ((self.cubuk, round(v / self.adim)), (self.kutu, v)):
+        for o, x in ((self.cubuk, round(v / self.adim)), (self.kutu, v / self.bolen)):
             o.blockSignals(True)
             o.setValue(x)
             o.blockSignals(False)
@@ -453,7 +624,7 @@ class Kaydirici(QWidget):
                 o.style().polish(o)
 
     def deger(self):
-        return self.kutu.value()
+        return self.kutu.value() if self.bolen == 1 else round(self.kutu.value() * self.bolen)
 
 
 class ResimIzgarasi(QListWidget):
@@ -548,7 +719,7 @@ class Histogram(QWidget):
     def paintEvent(self, _):
         c = QPainter(self)
         c.setRenderHint(QPainter.Antialiasing)
-        c.fillRect(self.rect(), QColor(tema.GIRDI))
+        c.fillRect(self.rect(), QColor(tema.GIRDI if tema.KOYU else tema.NOTR[0]))  # renkler ışık gibi toplanır, açık zeminde görünmez
         if self.vektor:
             return self._vektor_ciz(c)
         if self.h is None:
@@ -826,7 +997,7 @@ class Tuval(QWidget):
         elif self._bolme_x() is not None and abs(pos.x() - self._bolme_x()) < 14 and (
                 self.arac == "el" or abs(pos.y() - self.height() / 2) < 14):
             self.tut = "bolme"
-        elif self.arac == "beyaz" or (self.arac == "maske" and self.maske and self.maske["tur"] in islem.GORUNTULU):
+        elif self.arac in ("beyaz", "nokta") or (self.arac == "maske" and self.maske and (self.maske["tur"] in islem.GORUNTULU or "alt" in self.maske)):
             self.nokta_secildi.emit(self.kaynaga(pos))
         elif self.arac == "maske" and (self.nesne_bekle or self.maske and "noktalar" in self.maske):
             self.nesne_tiklandi.emit(self.kaynaga(pos), not e.modifiers() & Qt.AltModifier)
@@ -935,7 +1106,7 @@ class Tuval(QWidget):
 
     def paintEvent(self, _):
         c = QPainter(self)
-        c.fillRect(self.rect(), QColor(tema.TUVAL))
+        c.fillRect(self.rect(), QColor(tema.FOTO_ZEMIN))
         if not self.resim or not self.kaynak:
             return
         k = self.cerceve()

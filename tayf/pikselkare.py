@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QComboBox, QDialog, QDockWidget, QFormLayout, QHBox
 import piksel as P
 import tema
 from katman import _dugmeler
-from parcalar import VURGU
+from parcalar import VURGU, YerliMenu
 
 ONCE, SONRA = (214, 70, 60), (60, 120, 220)  # soğan zarında önceki ve sonraki karelerin rengi
 ETIKET_RENK = ("#c4483f", "#3f7fbf", "#35a66f", "#b83b7e", "#a0703f", "#6b5fb0")
@@ -24,7 +24,7 @@ def _qresim(a):
 
 def _gorunen(b, j):
     """Karenin görünüşünü belirleyen her şey. Resimleri kendisi tuttuğu için kimlikleri başkasına geçmez."""
-    return tuple((im, k.opaklik) for k in b.katmanlar if k.gorunur and k.opaklik > 0 for im in (k.im if j == b.kare else k.imler[j],))
+    return tuple((im, (k.opaklik, k.karisim)) for k in b.katmanlar if P.gorunur(b, k) and k.opaklik > 0 for im in (k.im if j == b.kare else k.imler[j],))
 
 
 class Ambar:
@@ -65,7 +65,8 @@ def _kucuk(b, j, boy):
 
 def _zar(b, j, renk):
     """Kare, kendi çizgileri seçilecek kadar tek renge boyanmış."""
-    a = P.birlestir(P.kareye(b, j))
+    b = P.kareye(b, j)
+    a = P.birlestir(b._replace(katmanlar=tuple(k for k in b.katmanlar if not P.duz_zemin(k))))  # düz zemin boyanıp öbür kareyi örtmesin
     a[..., :3] = (a[..., :3].astype(np.uint16) * 2 + np.array(renk, np.uint16) * 3) // 5
     return _qresim(a)
 
@@ -77,6 +78,7 @@ class KareSeridi(QWidget):
     menu = pyqtSignal(QPoint)
     cift = pyqtSignal()
     etiket = pyqtSignal(int, bool)      # etiketin sırası, sağ tuş mu
+    boylandi = pyqtSignal(int)
     EN, RESIM, UST = 52, 42, 16
 
     def __init__(self):
@@ -85,6 +87,7 @@ class KareSeridi(QWidget):
         self.basili = self.hedef = None
         self.zemin = None
         self.kucukler = Ambar(24_000_000, _kucuk)
+        self.bagli = ()  # seçili katmanda açık kareye bağlı olanlar
         self.setAccessibleName("Kareler")
         self.setFocusPolicy(Qt.NoFocus)
         self.setFixedHeight(self.UST + self.RESIM + 24)
@@ -92,6 +95,7 @@ class KareSeridi(QWidget):
     def yaz(self, b, secim):
         self.b, self.secim = b, secim
         self.setFixedWidth((len(b.kareler) if b else 0) * self.EN + 4)
+        self.boylandi.emit(self.width())
         self.update()
 
     def yeri(self, i):
@@ -135,6 +139,8 @@ class KareSeridi(QWidget):
             c.drawImage(k, q)
             c.setPen(QColor(tema.VURGU if i == acik else tema.YAZI2))
             c.drawText(QRectF(r.x(), r.bottom() - 19, r.width(), 16), Qt.AlignCenter, str(i + 1) if ayni else f"{i + 1} · {self.b.kareler[i]}")
+            if i in self.bagli:
+                c.fillRect(QRectF(r.center().x() - 12, r.bottom() - 4, 24, 2), VURGU)
             if i == acik:
                 c.setPen(QPen(VURGU, 1.5))
                 c.drawRect(r.adjusted(1.5, 1, -1.5, -1))
@@ -216,7 +222,7 @@ class Kareler:
     """Pencerenin animasyon yarısı: PikselPenceresi bundan da türer."""
 
     def _kare_kur(self):
-        """Tuvalin altındaki şerit: solda oynatma, ortada kareler, sağda kare düğmeleri."""
+        """Tuvalin altındaki şerit: solda oynatma, yanında kareler, son karenin yanında kare düğmeleri."""
         self.kare_secim, self.calan, self.cal_sira, self.cal_yer = (0, 0), None, [], 0
         self.cal_saat, self.cal_sure = QElapsedTimer(), 0
         self.cal_zaman = QTimer(self, singleShot=True, timerType=Qt.PreciseTimer, timeout=self._sonraki_an)
@@ -231,7 +237,7 @@ class Kareler:
         d.setSpacing(8)
 
         def dugme(simge, ipucu, f, yazi=""):
-            b = QToolButton(text=yazi)
+            b = QToolButton(text=yazi, objectName="anahtar" if yazi else "")
             if simge:
                 b.setIcon(tema.simge(simge))
                 b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if yazi else Qt.ToolButtonIconOnly)
@@ -261,9 +267,9 @@ class Kareler:
         sol.addLayout(s)
         s = QHBoxLayout()
         s.setSpacing(6)
-        self.sogan_d = QToolButton(text="Soğan zarı", checkable=True)
+        self.sogan_d = QToolButton(text="Önceki ve sonraki kare", checkable=True, objectName="anahtar")
         self.sogan_d.setFocusPolicy(Qt.TabFocus)
-        self.sogan_d.setToolTip("Önceki kareleri kırmızı, sonrakileri mavi ve soluk gösterir (F3)\nKaç kare görüneceği Kareler menüsünde")
+        self.sogan_d.setToolTip("Çizerken önceki kareleri kırmızı, sonrakileri mavi ve soluk gösterir (F3)\nKaç kare görüneceği Kareler menüsünde")
         self.sogan_d.toggled.connect(self._sogan)
         s.addWidget(self.sogan_d)
         self.aralik = QComboBox()
@@ -289,10 +295,16 @@ class Kareler:
         a.setWidget(self.serit)
         a.setFixedHeight(self.serit.height() + 12)
         a.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        d.addWidget(a, 1)
-        for k in (("yeni", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap", self.kare_ekle, "Yeni kare"),
-                  (None, "Boş kare (Alt+B)", lambda: self.kare_ekle(False), "Boş"), ("sil", "Seçili kareleri sil (Alt+Delete)", self.kare_sil)):
-            d.addWidget(dugme(*k))
+        self.serit.boylandi.connect(a.setMaximumWidth)
+        d.addWidget(a, 1000)  # kare az iken düğmeler son karenin yanında durur
+        self.yeni_d = b = dugme("yeni", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap.\nBomboş kare yandaki okta (Alt+B)", self.kare_ekle, "Yeni kare")
+        b.setPopupMode(QToolButton.MenuButtonPopup)
+        m = YerliMenu(b, "ust")
+        m.addAction("Boş kare\tAlt+B", lambda: self.kare_ekle(False))
+        b.setMenu(m)
+        d.addWidget(b)
+        d.addWidget(dugme("sil", "Seçili kareleri sil (Alt+Delete)", self.kare_sil))
+        d.addStretch(1)
         dok = self.kare_dok = QDockWidget("Kareler", self)
         dok.setTitleBarWidget(QWidget())
         dok.setWidget(kap)
@@ -313,11 +325,15 @@ class Kareler:
         self.e_kare_ters = E(m, "Seçili karelerin sırasını ters çevir", self.kare_ters)
         E(m, "Kare süresi...", self.kare_sure_sor)
         m.addSeparator()
+        self.e_bagla = E(m, "Seçili kareleri bu katmanda bağla", self.kare_bagla)
+        self.e_bagla.setToolTip("Hepsi açık karedeki resmi alır; sonra birine çizmek hepsini değiştirir")
+        self.e_coz = E(m, "Karelerin bağını çöz", lambda: self.kare_bagla(False))
+        m.addSeparator()
         E(m, "Seçili karelere etiket ver...", self.etiket_ekle, "F2")
         self.etiket_menu = m.addMenu("Etiketler")
         m.addSeparator()
-        self.e_sogan = E(m, "Soğan zarı", lambda v: self.sogan_d.setChecked(v), "F3", True)
-        g = m.addMenu("Soğan zarında kaç kare")
+        self.e_sogan = E(m, "Önceki ve sonraki kare", lambda v: self.sogan_d.setChecked(v), "F3", True)
+        g = m.addMenu("Kaç kare görünsün")
         self.e_zar = {}
         for ad, k in (("1 önceki", (1, 0)), ("1 önceki, 1 sonraki", (1, 1)), ("2 önceki, 1 sonraki", (2, 1)), ("3 önceki, 3 sonraki", (3, 3))):
             e = self.e_zar[k] = E(g, ad, lambda _, k=k: self._zar_sayisi(k), None, True)
@@ -332,10 +348,14 @@ class Kareler:
         if not self.kare_secim[0] <= i <= self.kare_secim[1] or self.kare_secim[1] >= n:
             self.kare_secim = i, i
         self.kare_kap.setEnabled(bool(b))
+        self._bag_yenile()
         self.serit.yaz(b, self.kare_secim)
         self.fps.blockSignals(True)
-        self.fps.setValue(round(1000 / b.kareler[0]) if b and len(set(b.kareler)) == 1 else 0)
+        ayni = b and len(set(b.kareler)) == 1
+        if not (ayni and self.fps.value() and round(1000 / self.fps.value()) == b.kareler[0]):  # 60 da 59 da 17 ms'dir: yazılan sayı değişmesin
+            self.fps.setValue(round(1000 / b.kareler[0]) if ayni else 0)
         self.fps.blockSignals(False)
+        self.fps.setSpecialValueText("Karışık" if b else " ")
         self.e_kare_sil.setEnabled(n > 1)
         self.e_kare_ters.setEnabled(self.kare_secim[0] < self.kare_secim[1])
         etiketler = b.etiketler if b else ()
@@ -353,6 +373,19 @@ class Kareler:
         self.etiket_menu.setEnabled(bool(etiketler))
         self._kare_goster(i)
 
+    def _bag_yenile(self):
+        b = self.b
+        bag = b.katmanlar[self.s.i].bag if b else ()
+        self.serit.bagli = tuple(j for j, n in enumerate(bag) if n and n == bag[b.kare])
+        self.e_bagla.setEnabled(self.kare_secim[0] < self.kare_secim[1])
+        self.e_coz.setEnabled(any(bag[self.kare_secim[0]:self.kare_secim[1] + 1]))
+        self.serit.update()
+
+    def kare_bagla(self, bagla=True):
+        """Seçili kareler bu katmanda aynı resmi paylaşır."""
+        secim, i = self.kare_secim, self.s.i
+        self._kare_isi(lambda b: (P.kare_bagla if bagla else P.kare_coz)(b, i, *secim), lambda _: secim)
+
     def _kare_goster(self, i):
         self.kare_alan.ensureVisible(round(self.serit.yeri(i).center().x()), 0, KareSeridi.EN, 0)
 
@@ -362,6 +395,7 @@ class Kareler:
         if not self.b:
             return
         a, z = self.kare_secim
+        self.s.bitir()
         self.s.vazgec()
         b = P.kareye(self.b, min(max(j, 0), len(self.b.kareler) - 1))
         self.kare_secim = (min(a, b.kare), max(z, b.kare)) if genislet else (b.kare, b.kare)
@@ -381,9 +415,10 @@ class Kareler:
         if self.b:
             self.kare_git(((self.b.kare if self.calan is None else self.calan) + yon) % len(self.b.kareler))
 
-    def _kare_isi(self, f, secim=None):
+    def _kare_isi(self, f, secim=None, anahtar=""):
         """f(belge) yeni belge verir; sığmazsa ya da olmazsa nedeni durum çubuğunda yazar."""
         self.dur()
+        self.s.bitir()
         self.s.vazgec()
         try:
             b = f(self.b)
@@ -392,7 +427,7 @@ class Kareler:
             return
         if b is not self.b:
             self.kare_secim = secim(b) if secim else (b.kare, b.kare)
-            self.adim(b)
+            self.adim(b, anahtar)
 
     def kare_ekle(self, kopya=True):
         a, z = self.kare_secim
@@ -421,7 +456,7 @@ class Kareler:
     def _fps(self, v):
         if v and self.b:
             secim = self.kare_secim
-            self._kare_isi(lambda b: P.kare_sure(b, 0, len(b.kareler) - 1, round(1000 / v)), lambda _: secim)
+            self._kare_isi(lambda b: P.kare_sure(b, 0, len(b.kareler) - 1, round(1000 / v)), lambda _: secim, "fps")
         else:
             self._kare_yenile()
 
@@ -472,6 +507,7 @@ class Kareler:
             return
         if not self.b:
             return
+        self.s.bitir()
         self.s.vazgec()
         self.cal_sira = P.oynatma(self.b, self.aralik.currentData())
         if len(self.cal_sira) < 2:

@@ -16,6 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import arkaplan
 import islem
 
 KLASOR = Path(__file__).parent / "model"
@@ -30,12 +31,9 @@ class Durduruldu(Exception):
 
 
 def _oturum(yol):
-    import onnxruntime  # açılışı yavaşlatmasın
     if not yol.exists():
         raise FileNotFoundError(f"Yapay zekâ modeli bulunamadı: {yol}")
-    a = onnxruntime.SessionOptions()
-    a.log_severity_level = 3  # model kullanılmayan parçalar için yüzlerce uyarı basıyor
-    return onnxruntime.InferenceSession(str(yol), a, providers=["CPUExecutionProvider"])
+    return arkaplan.oturum_ac(yol)
 
 
 def nesne_sil(a, m):

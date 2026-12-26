@@ -6,15 +6,16 @@ import math
 from pathlib import Path
 
 from PyQt5.QtCore import QMimeData, QPointF, QRectF, QSettings, QSize, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QTransform
-from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout,
+from PyQt5.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF, QTransform
+from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColorDialog, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout,
                              QWidget)
 
 import ikon
 import qr
 import tema
-from katman import BICIM, Katman, Sahne, Studyo, grup_sonu, proje_bayt, proje_oku, resim_oku, taban, vektor_katmani, yoldan
-from parcalar import VURGU
+import yuzen
+from katman import BICIM, Katman, Sahne, Studyo, aci_oturt, grup_sonu, proje_bayt, proje_oku, resim_oku, taban, vektor_katmani, yoldan
+from parcalar import VURGU, kart
 
 PANO = "application/x-tayf-katman"
 CETVEL = 18  # cetvelin ekrandaki kalınlığı
@@ -29,6 +30,20 @@ def kutusu(katmanlar):
     for k in [k for k in katmanlar if not k.kirp] or katmanlar:
         r = r.united(k.matris().mapRect(QRectF(0, 0, *k.boyut())))
     return r
+
+
+def donustur(katmanlar, orta, aci=0.0, oran=1.0):
+    """Katmanları ortak bir noktanın çevresinde birlikte döndürür ve büyütür."""
+    T = QTransform().translate(orta.x(), orta.y()).rotate(aci).scale(oran, oran).translate(-orta.x(), -orta.y())
+    for k in katmanlar:
+        q = T.map(QPointF(k.x, k.y))
+        k.x, k.y, k.olcek, k.aci = q.x(), q.y(), k.olcek * oran, (k.aci + aci) % 360
+
+
+def ortak_aci(katmanlar):
+    """Hepsi aynı açıdaysa o açı, değilse None. Çerçeve içindeki fotoğrafın açısına bakılmaz."""
+    a = [k.aci for k in [k for k in katmanlar if not k.kirp] or katmanlar]
+    return a[0] if a and all(min(abs(x - a[0]) % 360, 360 - abs(x - a[0]) % 360) < 0.01 for x in a) else None
 
 
 def cerceve_olur(k):
@@ -60,6 +75,7 @@ class DuzenTuvali(Sahne):
     kaydirildi = pyqtSignal()    # ok tuşuyla taşındı
     izgara = cetvel = False
     birim = 1.0, "px", 20        # bir birim kaç piksel, adı, ızgara aralığı (birim)
+    foto = False
 
     def __init__(self):
         super().__init__()
@@ -108,8 +124,10 @@ class DuzenTuvali(Sahne):
         s = self.oynayan()
         if not s:
             return None, {}
-        if len(s) == 1:
-            i, self.aktif = self.aktif, next(i for i, k in enumerate(self.katmanlar) if k is s[0])
+        ust = [k for k in s if not k.kirp]
+        if len(s) == 1 or len(ust) == 1:  # çerçeveli fotoğrafın tutamaçları çerçevesiyle birlikte döner
+            k0 = s[0] if len(s) == 1 else ust[0]
+            i, self.aktif = self.aktif, next(i for i, k in enumerate(self.katmanlar) if k is k0)
             try:
                 return super()._tutamaclar()
             finally:
@@ -117,6 +135,10 @@ class DuzenTuvali(Sahne):
         r = self.gorunus().mapRect(kutusu(s))
         kose = [r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()]
         return kose, {"boyut": kose, "dondur": [QPointF(r.center().x(), r.top() - 26)]}
+
+    def _gorunen_yer(self):
+        r = super()._gorunen_yer()
+        return r.adjusted(CETVEL, CETVEL, 0, 0) if self.cetvel else r
 
     # --- fare ---
 
@@ -126,7 +148,7 @@ class DuzenTuvali(Sahne):
             return
         pos, q = e.localPos(), self.tuvale(e.localPos())
         self.son_ekran, self.daralt = pos, False
-        tut = next((ad for ad, n in self._tutamaclar()[1].items() if any((x - pos).manhattanLength() < 16 for x in n)), "tasi")
+        tut = self._tutulan_yer(pos)
         if tut == "tasi":
             i, secili, ekle = self._altindaki(q), self.secililer(), bool(e.modifiers() & Qt.ShiftModifier)
             if i is None:  # boş yerden sürüklemek seçim çerçevesi çizer
@@ -152,7 +174,7 @@ class DuzenTuvali(Sahne):
         k = s[0] if len(s) == 1 else self.katman()
         self.tut, self.tutulan, self.basla = tut, k, (q, k.x, k.y, k.olcek, k.aci)
         self.toplu = [(x, x.x, x.y, x.olcek, x.aci) for x in s] if len(s) > 1 else None
-        self.orta = kutusu(s).center()
+        self.orta, self.ilk_aci = kutusu(s).center(), ortak_aci(s) or 0.0
 
     def _sec(self, ek, i):
         self.tiklandi.emit(i)  # listeden geçer; o sırada bekleyen adım yazılabilir
@@ -168,6 +190,7 @@ class DuzenTuvali(Sahne):
         if self.tut == "lastik":
             self.lastik[1] = q
         elif self.toplu and self.tut in ("tasi", "boyut", "dondur"):
+            self.fare = e.localPos()
             self._toplu_oynat(q, e.modifiers())
         else:
             super().mouseMoveEvent(e)
@@ -190,12 +213,10 @@ class DuzenTuvali(Sahne):
             oran = min(max(oran, *(0.01 / o for *_, o, _ in self.toplu)), *(100 / o for *_, o, _ in self.toplu))
         else:
             aci = math.degrees(math.atan2(b.y(), b.x()) - math.atan2(a.y(), a.x()))
-            if tuslar & Qt.ShiftModifier:
-                aci = round(aci / 15) * 15
-        T = QTransform().translate(self.orta.x(), self.orta.y()).rotate(aci).scale(oran, oran).translate(-self.orta.x(), -self.orta.y())
+            aci = aci_oturt(self.ilk_aci + aci, tuslar) - self.ilk_aci
         for k, x, y, o, eski in self.toplu:
-            n = T.map(QPointF(x, y))
-            k.x, k.y, k.olcek, k.aci = n.x(), n.y(), o * oran, (eski + aci) % 360
+            k.x, k.y, k.olcek, k.aci = x, y, o, eski
+        donustur([k for k, *_ in self.toplu], self.orta, aci, oran)
 
     def mouseReleaseEvent(self, e):
         tut, toplu, lastik = self.tut, self.toplu, self.lastik
@@ -325,7 +346,7 @@ class DuzenTuvali(Sahne):
 
 
 class DuzenStudyo(Studyo):
-    SAHNE = DuzenTuvali
+    SAHNE, OZET, EK_UZANTI = DuzenTuvali, "Belge özeti", ()
 
     def __init__(self):
         super().__init__()
@@ -334,6 +355,7 @@ class DuzenStudyo(Studyo):
         self.s.kaydirildi.connect(self.bekle.start)
         self.s.kaydirildi.connect(self._yer_goster)
         if self.VERI:
+            yuzen.YuzenCubuk.acik = self._ini("yuzen") is not False
             for ad, e in (("izgara", self.e_izgara), ("cetvel", self.e_cetvel)):
                 e.setChecked(self._ayar_dosyasi().value(ad, False, type=bool))
                 setattr(self.s, ad, e.isChecked())
@@ -342,18 +364,31 @@ class DuzenStudyo(Studyo):
 
     def _panel_kur(self):
         super()._panel_kur()
+        self.liste.setIconSize(QSize(124, 24))  # kilit ve grup işareti de sığar
         self.liste.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.liste.itemSelectionChanged.connect(self._liste_secildi)
-        self.yer_panel = QWidget()
-        d = QVBoxLayout(self.yer_panel)
-        d.setContentsMargins(0, 4, 0, 6)
-        d.setSpacing(4)
-        d.addWidget(QLabel("Yer ve hizalama", objectName="grup"))
+        yer = kart(self.secili_ic, "Yer ve hizalama")
+        self.yer_panel, d = yer.parentWidget(), QVBoxLayout()
+        yer.addLayout(d)
+        d.setSpacing(5)
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        self.grupla_d, self.grup_coz_d = QPushButton(tema.simge("grup"), " Grupla"), QPushButton("Grubu çöz")
+        self.grupla_d.setToolTip("Seçilenler kendi renkleriyle kalır, birlikte seçilir ve taşınır (Ctrl+G)")
+        self.grup_coz_d.setToolTip("Gruptakileri yeniden ayrı ayrı seçilebilir yapar (Ctrl+Shift+G)")
+        self.grupla_d.clicked.connect(lambda: self.grupla())
+        self.grup_coz_d.clicked.connect(lambda: self.grubu_ayir())
+        s.addWidget(self.grupla_d)
+        s.addWidget(self.grup_coz_d)
+        d.addLayout(s)
         g, self.yer_kutu = QGridLayout(), {}
-        for i, (a, ad, az, cok) in enumerate((("x", "X", -1e5, 1e5), ("y", "Y", -1e5, 1e5), ("olcek", "Boyut %", 1, 10000), ("aci", "Açı °", -360, 360))):
+        g.setHorizontalSpacing(8)
+        for i, (a, ad, az, cok) in enumerate((("x", "X", -1e5, 1e5), ("y", "Y", -1e5, 1e5), ("olcek", "Boyut", 1, 10000), ("aci", "Açı", -360, 360))):
             o = self.yer_kutu[a] = QDoubleSpinBox()
             o.setRange(az, cok)
             o.setDecimals(1)
+            o.setPrefix("%" if a == "olcek" else "")
+            o.setSuffix("°" if a == "aci" else "")
             o.setKeyboardTracking(False)
             o.setAccessibleName(ad)
             o.valueChanged.connect(lambda v, a=a: self._yer_yaz(a, v))
@@ -363,6 +398,22 @@ class DuzenStudyo(Studyo):
         for a in "xy":
             self.yer_kutu[a].setToolTip("Seçilenlerin sol üst köşesi, piksel")
         d.addLayout(g)
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        self.don_d = []
+        for simge, yazi, ipucu, f in (("don_sol", "90°", "Sola 90° çevir", lambda: self.cevir(-90)), ("don_sag", "90°", "Sağa 90° çevir", lambda: self.cevir(90)),
+                                      (None, "Düzelt", "Eğimi kaldırır, açıyı sıfırlar", self.aci_sifirla)):
+            b = QPushButton(tema.simge(simge), yazi) if simge else QPushButton(yazi)
+            b.setToolTip(ipucu)
+            b.setAccessibleName(ipucu)
+            b.clicked.connect(lambda _, f=f: f())
+            s.addWidget(b, 1)
+            self.don_d.append(b)
+        d.addLayout(s)
+        self.sigdir_d = QPushButton(tema.simge("sigdir"), "Sayfaya sığdır")
+        self.sigdir_d.setToolTip("Sayfadan taşan öğeyi içine sığacak kadar küçültür ve ortalar")
+        self.sigdir_d.clicked.connect(lambda: self.sayfaya_sigdir())
+        d.addWidget(self.sigdir_d)
         s = QHBoxLayout()
         s.setSpacing(2)
         self.hiza_dugme = {}
@@ -376,18 +427,100 @@ class DuzenStudyo(Studyo):
             b.clicked.connect(lambda _, f=f: f())
             s.addWidget(b)
         d.addLayout(s)
-        self.foto_d = QPushButton(tema.simge("ac"), "Şekle fotoğraf koy")
+        self.foto_d = QPushButton(tema.simge("ac"), " Şekle fotoğraf koy")
         self.foto_d.setToolTip("Fotoğraf seçili şeklin içini doldurur. Sonra çift tıklayıp çerçevenin içinde kaydırabilirsin.")
         self.foto_d.clicked.connect(self.sekle_foto)
         d.addWidget(self.foto_d)
-        self.ikon_d = QPushButton(tema.simge("yeni"), "İkonlar...")
+        self.ikon_d = QPushButton(tema.simge("yeni"), " İkonlar...")
         self.ikon_d.clicked.connect(self.ikon_sec)
+        self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yer_panel)
+        self._ozet_kur()
+
+    # --- belge özeti: seçim yokken panelin tepesinde durur ---
+
+    def _ozet_kur(self):
+        d = kart(self.ozellikler.layout(), self.OZET)
+        self.ozet_kart = d.parentWidget()
+        self.ozellikler.layout().insertWidget(0, self.ozet_kart)
+
+        def satir(ad, o):
+            s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
+            e.setFixedWidth(108)
+            s.addWidget(e)
+            s.addWidget(o, 1)
+            d.addLayout(s)
+        self.ozet_boyut, self.ozet_renk = QLabel(), QPushButton(" Renk")
+        self.ozet_boyut.setWordWrap(True)
+        self.ozet_renk.setAccessibleName("Arka plan rengi")
+        self.ozet_renk.clicked.connect(self._ozet_rengi_sec)
+        satir("Boyut", self.ozet_boyut)
+        satir("Arka plan", self.ozet_renk)
+        s, self.ozet_ac = QHBoxLayout(), {}
+        for ad, yazi in (("izgara", "Izgara"), ("cetvel", "Cetvel")):
+            b = self.ozet_ac[ad] = QCheckBox(yazi)
+            b.clicked.connect(lambda _, a=ad: getattr(self, f"e_{a}").trigger())
+            s.addWidget(b, 1)
+        d.addSpacing(2)
+        d.addLayout(s)
         s = QHBoxLayout()
         s.setSpacing(4)
-        self.arac_ic.insertLayout(self.arac_ic.indexOf(self.renk), s)
-        s.addWidget(self.renk, 1)
-        s.addWidget(self.ikon_d)
-        self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yer_panel)
+        for ad, simge, f, ipucu in (("Yazı", "yazi", lambda: self._arac("yazi"), "Yazı aracını seçer; tuvale tıklayıp yaz"),
+                                    ("Şekil", "sekil", lambda: self._arac("sekil"), "Şekil aracını seçer; tuvalde sürükle"),
+                                    ("Resim", "ac", self.resim_ekle, "Diskten resim ekler")):
+            b = QPushButton(tema.simge(simge), f" {ad}")
+            b.setToolTip(ipucu)
+            b.clicked.connect(lambda _, f=f: f())
+            s.addWidget(b, 1)
+        d.addSpacing(4)
+        d.addLayout(s)
+        self.ozet_kart.hide()
+
+    def _ozet_goster(self):
+        s = self.s
+        self.ozet_kart.setVisible(self.BOLUM in (2, 3) and bool(s.w) and self._secimsiz())
+        if self.ozet_kart.isHidden():
+            return
+        self.ozet_boyut.setText(self._ozet_boyutu())
+        r = self._ozet_rengi()
+        self.ozet_renk.setEnabled(r is not None)
+        self.ozet_renk.setIcon(tema.renk_simgesi(r))
+        self.ozet_renk.setToolTip("Arka planın rengini değiştirir" if r else "Arka plan düz renk değil; altına yeni bir şekil koyabilirsin")
+        for ad, b in self.ozet_ac.items():
+            b.setChecked(getattr(self, f"e_{ad}").isChecked())
+
+    def _secimsiz(self):
+        """Hiçbir şey ya da yalnız arka plan seçili."""
+        secili = self.s.secililer()
+        return all(self.s._zemin(i) for i, k in enumerate(self.s.katmanlar) if any(k is x for x in secili))
+
+    def _ozet_boyutu(self):
+        return f"{self.s.w} × {self.s.h} px"
+
+    def _ozet_rengi(self):
+        """Arka plan tek renkse o renk, resimse ya da yoksa None."""
+        if not self.s.katmanlar or not self.s._zemin(0):
+            return None
+        im = self.s.katmanlar[0].im
+        r = {im.pixelColor(x * (im.width() - 1) // 4, y * (im.height() - 1) // 4).name() for x in range(5) for y in range(5)}
+        return r.pop() if len(r) == 1 else None
+
+    def _ozet_rengi_sec(self):
+        r = QColorDialog.getColor(QColor(self._ozet_rengi()), self, "Arka plan rengi")
+        if r.isValid():
+            self.zemin_boya(r.name())
+
+    def zemin_boya(self, renk):
+        self._bekleyeni_yaz()
+        k = self.s.katmanlar[0]
+        im = QImage(k.im.size(), k.im.format())
+        im.fill(QColor(renk))
+        k.im, k.bagli = im, None
+        k.degisti()
+        self.adim()
+
+    def _secenek_kur(self):
+        super()._secenek_kur()
+        self.arac_ic.insertWidget(self.arac_ic.indexOf(self.renk) + 1, self.ikon_d)
 
     def _menu_kur(self):
         super()._menu_kur()
@@ -405,11 +538,16 @@ class DuzenStudyo(Studyo):
         E(ek, "Grubu çöz", self.grubu_ayir, "Ctrl+Shift+G")
         self.e_kilit = E(ek, "Kilitle", lambda _: self.kilitle(), "Ctrl+Alt+L", True)
         h = ek.addMenu("Hizala")
-        for _, ad, e, o in HIZALA:
-            E(h, ad, lambda e=e, o=o: self.hizala(e, o))
+        for r, ad, e, o in HIZALA:
+            E(h, ad, lambda e=e, o=o: self.hizala(e, o)).setIcon(tema.simge(r))
         h.addSeparator()
-        for _, ad, e in DAGIT:
-            E(h, ad, lambda e=e: self.dagit(e))
+        for r, ad, e in DAGIT:
+            E(h, ad, lambda e=e: self.dagit(e)).setIcon(tema.simge(r))
+        h = ek.addMenu("Döndür")
+        for ad, f in (("Sola 90° çevir", lambda: self.cevir(-90)), ("Sağa 90° çevir", lambda: self.cevir(90)), ("180° çevir", lambda: self.cevir(180)),
+                      ("Düzelt (açıyı sıfırla)", self.aci_sifirla)):
+            E(h, ad, f)
+        E(ek, "Sayfaya sığdır", self.sayfaya_sigdir)
         self._ek_menu = ek  # eylemlerin sahibi
         ek.addSeparator()
         E(ek, "İkon ekle...", self.ikon_sec, "Ctrl+Shift+I")
@@ -419,14 +557,42 @@ class DuzenStudyo(Studyo):
         m.insertActions(ilk, ek.actions())
         m = menu["Görünüm"]
         m.addSeparator()
+        self._yuzen_kur(m)
         self.e_izgara = E(m, "Izgara (taşırken yapışır)", lambda v: self._goster("izgara", v), "Ctrl+I", True, foto=False)
         self.e_cetvel = E(m, "Cetvel", lambda v: self._goster("cetvel", v), "Ctrl+R", True, foto=False)
+
+    def _yuzen_kur(self, m):
+        c = self.yuzen = yuzen.YuzenCubuk(self.s, self._yuzen_yeri, self._yuzen_duzenle)
+        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+J)", self.cogalt), ("yukari", "yukari", "Bir üste taşı (Ctrl+])", lambda: self.sirala(1)),
+                  ("asagi", "asagi", "Bir alta taşı (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
+                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
+            c.ekle(*x)
+        yuzen.menuye_ekle(self, m, c)
+
+    def _yuzen_yeri(self):
+        """Seçimin tutamaçlarıyla birlikte tuvaldeki yeri; araç çubuğu yakışmıyorsa None."""
+        s = self.s
+        if not s.w or s.arac != "tasi" or s.tut or s.tek or self._secimsiz() or getattr(s, "yaziliyor", False):
+            return None
+        kose, t = s.tutamaclar()
+        if kose:
+            return yuzen.noktalar_kutusu([*kose, *(q for L in t.values() for q in L)])
+        return s.gorunus().mapRect(kutusu(s.secililer())) if s.secililer() else None
+
+    def _yuzen_duzenle(self, c):
+        s = self.s.secililer()
+        kilit = all(k.kilit for k in s)
+        for ad, b in c.d.items():
+            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(self.s.birimler()) > 1))
+        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
+        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
 
     def _ayar_dosyasi(self):
         return QSettings(str(self.VERI / "ayarlar.ini"), QSettings.IniFormat)
 
     def _goster(self, ad, v):
         setattr(self.s, ad, v)
+        self.ozet_ac[ad].setChecked(v)
         self.s.update()
         if self.VERI:
             self._ayar_dosyasi().setValue(ad, v)
@@ -444,12 +610,27 @@ class DuzenStudyo(Studyo):
                 aciklama = " · ".join(a for a, var in (("Kilitli", k.kilit), (f"Grup {k.grup}", k.grup)) if var)
                 o.setToolTip(aciklama)
                 o.setData(Qt.AccessibleDescriptionRole, aciklama)
-                f = o.font()
-                f.setItalic(bool(k.kilit))
-                f.setUnderline(bool(k.grup))
-                o.setFont(f)
+                o.setIcon(self._isaretli(o.icon(), [a for a, var in (("kilit", k.kilit), ("grup", k.grup)) if var]))
         self.liste.blockSignals(False)
         self._secim_goster()
+
+    def _isaretli(self, simge, ekler):
+        """Katmanın küçük resminin yanına kilit ve grup işareti koyar."""
+        yeni = QIcon()
+        for kip in (QIcon.Normal, QIcon.Selected):
+            r = simge.pixmap(self.liste.iconSize(), kip)
+            o = r.devicePixelRatio()
+            p = QPixmap(round(r.width() + 18 * len(ekler) * o), r.height())
+            p.setDevicePixelRatio(o)
+            p.fill(Qt.transparent)
+            c = QPainter(p)
+            c.drawPixmap(0, 0, r)
+            for i, ad in enumerate(ekler):
+                boy = 13
+                c.drawPixmap(QRectF(r.width() / o + 5 + 18 * i, (r.height() / o - boy) / 2, boy, boy), tema._ciz(ad, tema.YAZI2, 2 * boy), QRectF(0, 0, 2 * boy, 2 * boy))
+            c.end()
+            yeni.addPixmap(p, kip)
+        return yeni
 
     def _secim_goster(self):
         """Tuvaldeki seçimi listeye, panele ve menüye yansıtır."""
@@ -482,21 +663,52 @@ class DuzenStudyo(Studyo):
     def _yer_goster(self):
         s = self.s.secililer()
         oynar = bool(self.s.oynayan())
-        self.yer_panel.setVisible(bool(s))
+        self.yer_panel.setVisible(any(not self.s._zemin(i) for i, k in enumerate(self.s.katmanlar) if any(k is x for x in s)))  # arka plan yerinde durur
         self.foto_d.setVisible(self._cerceve() is not None)
+        self._ozet_goster()
         self.e_kilit.setChecked(bool(s) and all(k.kilit for k in s))
         if s:
-            r, k = kutusu(self.s.oynayan() or s), s[0]
-            for a, v in (("x", r.left()), ("y", r.top()), ("olcek", k.olcek * 100), ("aci", k.aci)):
+            r, ust = kutusu(self.s.oynayan() or s), [k for k in s if not k.kirp] or s
+            k, aci = ust[0], ortak_aci(s)
+            for a, v in (("x", r.left()), ("y", r.top()), ("olcek", k.olcek * 100), ("aci", aci or 0)):
                 o = self.yer_kutu[a]
                 o.blockSignals(True)
                 o.setValue(v)
                 o.blockSignals(False)
-                o.setEnabled(oynar and (a in "xy" or len(s) == 1))
+                o.setEnabled(oynar and (a in "xy" or len(ust) == 1 or a == "aci" and aci is not None))
+            for b in self.don_d:
+                b.setEnabled(oynar)
+            self.don_d[2].setEnabled(oynar and any(k.aci % 360 for k in ust))
+            self.sigdir_d.setVisible(oynar and not QRectF(-1, -1, self.s.w + 2, self.s.h + 2).contains(r))
+            gruplar = {k.grup for k in ust if k.grup}
+            self.grupla_d.setVisible(len(self.s.birimler()) > 1)
+            self.grup_coz_d.setVisible(oynar and any(sum(k.grup == g for k in ust) > 1 for g in gruplar))
+            self.secili_ad.setText(f"Seçili: {ust[0].ad if len(ust) == 1 else f'{len(ust)} öğe'}")
+            self._karisik_goster()
         n = len(self.s.birimler())
         for ad, b in self.hiza_dugme.items():
             b.setEnabled(n > 0)
             b.setVisible(n > 2 or not ad.startswith("dagit"))
+
+    def _hedefler(self):
+        """Çerçevedeki fotoğraf çerçevesiyle birlikte seçiliyse ayar çerçeveye uygulanır; ikisine birden uygulansa etkisi katlanırdı."""
+        s = self.s.secililer()
+        s = [k for k in s if not k.kirp] or s
+        return [k for k in s if not k.kilit] or s
+
+    def _karisik_goster(self):
+        """Seçililerin değeri farklıysa sağdaki ayar bunu söyler; oynatınca hepsi aynı değeri alır."""
+        s = self._hedefler()
+        if not s:
+            return
+        for o, alan in ((self.karisim, "karisim"), (self.opaklik, "opaklik")):
+            farkli = len({getattr(k, alan) for k in s}) > 1
+            if o is self.opaklik:
+                o.yaz(s[-1].opaklik * 100)
+                o.ad.setText("Opaklık (karışık)" if farkli else "Opaklık")
+            else:
+                o.setCurrentText(s[-1].karisim)
+                o.setToolTip("Seçililerin karışımı farklı; seçersen hepsi aynı olur" if farkli else "Karışım: katmanın alttakilerle nasıl birleşeceği")
 
     def _oynayan(self):
         """Değiştirilebilir seçili katmanlar; hepsi kilitliyse uyarır."""
@@ -520,13 +732,47 @@ class DuzenStudyo(Studyo):
             fark = v - (r.left() if a == "x" else r.top())
             for k in s:
                 setattr(k, a, getattr(k, a) + fark)
-        elif a == "olcek":
-            s[0].olcek = v / 100
         else:
-            s[0].aci = v % 360
+            k = ([k for k in s if not k.kirp] or s)[0]
+            orta = QPointF(k.x, k.y) if len(s) == 1 else kutusu(s).center()
+            donustur(s, orta, v - k.aci if a == "aci" else 0, v / 100 / k.olcek if a == "olcek" else 1)
         self.s.update()
         self.bekle.start()
         self._yer_goster()
+
+    def cevir(self, aci):
+        """Seçilenleri ortak ortalarının çevresinde çevirir."""
+        s = self._oynayan()
+        if s:
+            donustur(s, kutusu(s).center(), aci)
+            self.adim()
+
+    def aci_sifirla(self):
+        """Her parça kendi ortasında düzelir; grup, dizilişi bozulmadan birlikte döner."""
+        if not self._oynayan():
+            return
+        for b in self.s.birimler():
+            aci = ortak_aci(b)
+            if aci is None:
+                aci = next(k for k in b if not k.kirp or len(b) == 1).aci
+            donustur(b, kutusu(b).center(), -aci)
+        self.adim()
+
+    def sayfaya_sigdir(self):
+        s = self._oynayan()
+        if s:
+            r = kutusu(s)
+            donustur(s, r.center(), 0, min(1, self.s.w / r.width(), self.s.h / r.height()))
+            for k in s:
+                k.x, k.y = k.x + self.s.w / 2 - r.center().x(), k.y + self.s.h / 2 - r.center().y()
+            self.adim()
+
+    def sekil_ayir(self):
+        yeni = super().sekil_ayir()
+        if yeni:
+            self.s.ek = yeni
+            self._secim_goster()
+        return yeni
 
     def hizala(self, eksen, oran):
         """Birden çok parça kendi aralarında, tek parça tuvale göre hizalanır."""
@@ -670,6 +916,14 @@ class DuzenStudyo(Studyo):
             for k in katmanlar:
                 k.x, k.y = k.x + self.s.w / 2 - orta.x(), k.y + self.s.h / 2 - orta.y()
         self._ekle(katmanlar)
+
+    def cizim_al(self, w, h, katmanlar):
+        """Tulpar'dan ya da Akana'dan gelen şekil ve yazılar ortaya gelir; sayfadan büyükse küçülür. Kendi grupları yoksa tek grup olurlar."""
+        gruplu, o = any(k.grup for k in katmanlar), min(1, self.s.w / w, self.s.h / h)
+        for k in katmanlar:
+            k.x, k.y, k.olcek = self.s.w / 2 + (k.x - w / 2) * o, self.s.h / 2 + (k.y - h / 2) * o, k.olcek * o
+            k.grup = k.grup if gruplu else int(len(katmanlar) > 1)
+        self._pano_ekle(proje_bayt(self.s.w, self.s.h, katmanlar))
 
     # --- çerçeveye fotoğraf, ikon ---
 

@@ -17,6 +17,11 @@ from test_islem import ornek
 
 
 def test_kolaj():
+    try:
+        coklu.kolaj([], 100, 100, 0, (0, 0, 0))
+        raise AssertionError("boş kolaj")
+    except ValueError:
+        pass
     r = np.random.default_rng(5)
     boylar = [(300, 200), (200, 300), (400, 300), (300, 300), (300, 400)]  # gerçek fotoğraf oranları
     t, en_az, en_cok_kirpma = time.perf_counter(), 9, 0
@@ -77,6 +82,89 @@ def test_hdr():
     assert coklu.hdr([duzluk, duzluk]).shape == duzluk.shape  # hizalanacak ayrıntı yok: çökmemeli
 
 
+def test_hareket_izi():
+    """Kareler arasında yer değiştiren nesne iz bırakmaz, yalnız ortadaki çekimdeki yerinde durur."""
+    r = np.random.default_rng(3)
+    s = cv2.normalize(cv2.GaussianBlur(r.random((500, 700)).astype(np.float32), (0, 0), 5), None, 0.1, 0.5, cv2.NORM_MINMAX)
+
+    def cek(ev, x):
+        k = np.dstack([s, s * 0.9, s * 0.8])
+        if x is not None:
+            k[200:300, x:x + 50] = (0.03, 0.05, 0.3)
+        return (np.clip(k * 2.0 ** ev, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
+    for ad, birlestir, evler in (("hdr", coklu.hdr, (-1.5, 0, 1.5)), ("odak", coklu.odak, (0, 0, 0))):
+        bos = birlestir([cek(e, None) for e in evler]) / 65535
+        dolu = birlestir([cek(e, x) for e, x in zip(evler, (100, 300, 500))]) / 65535
+        assert bos.shape == dolu.shape == (500, 700, 3), ad
+        iz = max(np.abs(dolu - bos)[210:290, x + 8:x + 42].mean() for x in (100, 500))
+        nesne = np.abs(dolu - bos)[210:290, 308:342].mean()
+        print(f"  {ad}: iz {iz:.3f}, nesne {nesne:.3f}")
+        assert iz < 0.03 and nesne > 0.15, ad
+
+
+def test_gokyuzu_degistir():
+    im = np.full((600, 900, 3), (170, 195, 225), np.uint8)
+    im[380:] = np.random.default_rng(0).integers(30, 110, (220, 900, 3), np.uint8)
+    im[200:380, 400:404] = 20  # ince direk
+    gok = np.full((500, 1000, 3), (230, 130, 70), np.uint8)
+    gok[420:] = np.random.default_rng(1).integers(0, 90, (80, 1000, 3), np.uint8)
+    s = coklu.gokyuzu_degistir(im, gok)
+    assert s.shape == im.shape and s.dtype == np.uint8 and np.abs(s[20:340, 20:380].astype(int) - (230, 130, 70)).max() < 12, "gökyüzü yenisi"
+    assert np.corrcoef(s[420:].ravel(), im[420:].ravel())[0, 1] > 0.9 and s[420:, :, 0].mean() > s[420:, :, 2].mean(), "yer durur, ışığı ısınır"
+    assert s[260:340, 401:403].max() < 80, "gökyüzünün önündeki ince direk durur"
+    duvar = np.random.default_rng(2).integers(0, 255, (300, 400, 3), np.uint8)
+    for a, b, soz in ((duvar, gok, "bulunamadı"), (im, duvar, "Seçtiğin")):
+        try:
+            coklu.gokyuzu_degistir(a, b)
+            raise AssertionError("gökyüzü olmayan fotoğrafta durmalı")
+        except ValueError as e:
+            assert soz in str(e)
+
+
+def test_uzun_pozlama():
+    """Durağan yer aynı kalır, bir karede geçen silinir; yıldız izi en parlağı tutar."""
+    taban = ornek(300, 200)
+    kareler = [taban.copy() for _ in range(12)]
+    for i, k in enumerate(kareler):
+        k[90:100, 20 * i:20 * i + 20] = 0
+    y = coklu.uzun_pozlama(iter(kareler)) / 65535
+    assert np.abs(y - taban / 255)[:80].max() < 0.01 and np.abs(y - taban / 255)[90:100, :240].mean() < 0.04
+    gece = [np.full((60, 200, 3), 5, np.uint8) for _ in range(10)]
+    for i, k in enumerate(gece):
+        k[30, 20 * i:20 * i + 20] = 220
+    y = coklu.yildiz_izi(iter(gece)) >> 8
+    assert (y[30] >= 219).all() and (y[:29] == 5).all()
+    for f in (coklu.uzun_pozlama, coklu.yildiz_izi):
+        try:
+            f([taban, taban[:-4]])
+            raise SystemExit("farklı boyda fotoğrafları kabul etti")
+        except ValueError:
+            pass
+
+
+def test_moodboard_ve_kontakt():
+    """Dizme kırpmaz, satırlar taşmaz ve binmez; palet baskın ve canlı renkleri bulur; kontakt baskıda sayfa ve sıra doğru."""
+    oran = [1.5, 0.66, 1, 1.78, 0.75, 1.5, 1.5]
+    k = coklu.yan_yana(oran, 1200, 300, 16)
+    assert len(k) == 7 and all(abs(w / h - o) < 1e-6 for (_, _, w, h), o in zip(k, oran))
+    for i, a in enumerate(k):
+        assert a[0] >= 0 and a[0] + a[2] <= 1200.01
+        assert all(a[0] + a[2] <= b[0] + 0.01 or b[0] + b[2] <= a[0] + 0.01 or a[1] + a[3] <= b[1] + 0.01 for b in k[i + 1:])
+    r = np.full((90, 120, 3), (20, 40, 120), np.uint8)
+    r[:20, :30] = 230, 40, 30
+    p = coklu.ana_renkler([r, np.full((50, 50, 3), 240, np.uint8)])
+    for renk in ((20, 40, 120), (230, 40, 30), (240, 240, 240)):
+        assert min(np.abs(np.subtract(q, renk)).max() for q in p) < 12, (renk, p)
+    renkler = [(i * 8, 255 - i * 8, 90) for i in range(30)]
+    s = list(coklu.kontakt((np.full((60, 90, 3), c, np.uint8) for c in renkler), [f"çok uzun bir fotoğraf adı {i:03}.jpg" for i in range(30)], 4))
+    assert len(s) == 2 and all(x.shape == (2339, 1654, 3) for x in s)
+    assert all((s[0] == c).all(2).sum() > 20000 for c in renkler[:16]) and (s[1] == renkler[-1]).all(2).sum() > 20000
+    with tempfile.TemporaryDirectory() as d:
+        y = Path(d) / "k.pdf"
+        dosya.pdf_yaz(y, iter(s), 200)
+        assert y.read_bytes()[:5] == b"%PDF-" and y.read_bytes().count(b"/Type /Page\n") == 2
+
+
 def test_odak():
     r = np.random.default_rng(5)
     net = cv2.resize(r.integers(0, 255, (300, 450, 3), np.uint8), (900, 600), interpolation=cv2.INTER_NEAREST)
@@ -117,6 +205,8 @@ def test_susle(d):
     ilk = c.copy()
     yok = dosya.sus_temizle({"boy": "x", "kenar": None})
     assert yok == dosya.SUS and dosya.susle(c, yok) is c
+    bozuk = dosya.sus_temizle({"cerceve": "a:b", "renk": "mor gibi", "filigran": "x", "yer": "ay", "kenar": -5, "boy": 9999, "saydam": 0})
+    assert bozuk == {**dosya.SUS, "kenar": 0, "boy": 100, "saydam": 10}, "bozuk kayıt başlangıca döner"
     for tur, (a, b) in (("1:1", (1, 1)), ("4:5", (4, 5)), ("9:16", (9, 16))):
         s = dosya.susle(c, {**yok, "cerceve": tur, "kenar": 0, "renk": "#102030"})
         h, w = s.shape[:2]
@@ -171,12 +261,16 @@ def test_susle(d):
     n, e = (np.array(Image.open(d / a)) for a in ("n.png", "e.png"))
     assert n.shape == e.shape and e.std() > n.std()
     (d / "x.jpg").write_bytes(b"")
-    assert dosya.bos_ad(d / "x.jpg").name == "x (2).jpg" and dosya.bos_ad(d / "y.jpg").name == "y.jpg"
+    assert dosya.bos_ad(d / "x.jpg").name == "x (1).jpg" and dosya.bos_ad(d / "y.jpg").name == "y.jpg"
 
 
 if __name__ == "__main__":
     test_kolaj()
     test_hdr()
+    test_hareket_izi()
+    test_moodboard_ve_kontakt()
+    test_uzun_pozlama()
+    test_gokyuzu_degistir()
     test_odak()
     test_panorama()
     with tempfile.TemporaryDirectory() as d:
