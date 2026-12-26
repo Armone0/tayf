@@ -687,7 +687,8 @@ def test_kutu_cek():
         assert c.sira == sira
         QTest.mouseRelease(L, Qt.LeftButton, Qt.NoModifier, QPoint(20 + xler[-1], 8))
     cek(5, 25, 45)
-    assert o.value() == ilk + 40 and abs(k.x - 190) < 1 and c.sira == sira + 1 and not o.hasFocus() and not L.hasSelectedText()
+    assert o.value() == ilk + 40 and abs(k.x - 190) < 1, (o.value(), ilk, k.x)
+    assert c.sira == sira + 1 and not o.hasFocus() and not L.hasSelectedText(), (c.sira, sira, o.hasFocus(), L.selectedText())
     c.git(-1)
     assert o.value() == ilk and c.sira == sira
     cek(-5, -25, tus=Qt.ShiftModifier)
