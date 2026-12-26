@@ -613,6 +613,8 @@ def test_hareket(d):
                 renkler.add(im.convert("RGB").tobytes())
             assert im.size == (576, 720) and 1900 <= sure <= 2100 and len(renkler) > 10
         assert R.video_yaz(cikti / "a.mp4", p._belge())
+        if sys.platform == "win32":  # pakette FFmpeg yok: video Windows kodlayıcısıyla yazılmalı
+            assert b"avc1" in (cikti / "a.mp4").read_bytes()
         v = cv2.VideoCapture(str(cikti / "a.mp4"))
         kareler = []
         while (x := v.read())[0]:
