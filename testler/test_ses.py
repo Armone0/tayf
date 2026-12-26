@@ -1202,7 +1202,9 @@ def yardimcilar():
     for ad in oneri.SABLONLAR:
         v = oneri.sablon(ad)
         beste.denetle(json.loads(json.dumps(v)))
-        assert (np.abs(motor.dok(v, {}, sarki=False, desen=v["desenler"][0]["id"])).max() > 0.05) == bool(oneri.SABLONLAR[ad][2]), ad
+        assert (np.abs(motor.dok(v, {}, sarki=False, desen=v["desenler"][0]["id"])).max() > 0.05) and v["parcalar"], ad
+    for ad in ("Pirinç üfleme", "Buzlu piyano"):
+        assert abs(calgi.uret(*calgi.hazir(ad), 60, HIZ).mean(1)).max() < 0.002, "FM sesi sıfırdan kaymaz"
     hata(lambda: oneri.duzen_kur(beste.bos(), "Şarkı"))
     v = beste.ornek()
     for bicim, l in oneri.BICIMLER.items():

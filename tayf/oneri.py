@@ -35,14 +35,14 @@ BICIMLER = {
 
 
 def sablon(ad):
-    """Şablondan yeni proje: kanallar, izler, oda yankısı, hazır ritim ve doldurulacak boş desenler."""
+    """Şablondan yeni proje: kanallar, izler, oda yankısı, düzende duran hazır ritim (ritimsizde akorlar) ve doldurulacak boş desenler."""
     tempo, salinim, ritim, kanallar = SABLONLAR[ad]
     v = beste.bos()
     v.update(kanallar=[], tempo=tempo, salinim=salinim)
     for i, m in enumerate(v["mikser"][1:], 1):
         m["ad"] = f"İz {i}"
     d = v["desenler"][0]
-    d["ad"] = ROL_ADI["davul"] if ritim else ROL_ADI["ezgi"]
+    d["ad"] = ROL_ADI["davul" if ritim else "akor"]
     if ritim:
         uzun, sesler = besteci.ritim(*ritim)
         d["uzun"] = uzun
@@ -59,8 +59,15 @@ def sablon(ad):
         k["duzey"] = duzey
         if gonder and k["iz"]:
             v["mikser"][k["iz"]]["gonder"] = [[oda, gonder]]
-    for ad_ in (ROL_ADI["bas"], ROL_ADI["akor"], *([ROL_ADI["ezgi"]] if ritim else [])):
+    if not ritim:  # la minör, fa, do, sol
+        no = {k["ad"]: str(k["id"]) for k in v["kanallar"]}
+        akor = ((57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62))
+        d.update(uzun=4 * OLCU, nota={no["Yaylı topluluğu"]: [[i * OLCU, OLCU, p, 80, 0] for i, l in enumerate(akor) for p in l],
+                                      no["Kontrbas"]: [[i * OLCU, OLCU, p, 84, 0] for i, p in enumerate((33, 29, 36, 31))]})
+    for ad_ in (ROL_ADI["bas"], *([ROL_ADI["akor"]] if ritim else []), ROL_ADI["ezgi"]):
         beste.desen_ekle(v).update(ad=ad_, uzun=4 * OLCU)
+    tur = max(1, 4 * OLCU // d["uzun"])
+    v["parcalar"].append({"id": beste.yeni_no(v), "iz": 0, "bas": 0, "uzun": tur * d["uzun"], "ofset": 0, "desen": d["id"]})
     return v
 
 

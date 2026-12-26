@@ -338,6 +338,7 @@ class Olcerler(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._diz(self.height() >= 300)
+        self.uyum.setVisible(self.width() >= 880)  # dar pencerede yazılar kesilmesin
 
     def ver(self, x):
         for o in (self.buyuk, self.uyum, self.yuksek, self.akort):
