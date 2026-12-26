@@ -202,6 +202,7 @@ class Makamli:
         self.gam.addItems(makam.liste(self.makamlarim()))
         self.kok.setCurrentIndex(self.v["gam"][0])
         self.gam.setCurrentText(self.v["gam"][1])
+        self.gama_yapis.setEnabled(self.v["gam"][1] != "Yok")
         self.koma_k.setVisible(bool(self.makam()))
         self.koma_k.blockSignals(True)
         self.koma_k.setChecked(bool(self.v.get("koma", 1)))
@@ -224,6 +225,7 @@ class Makamli:
 
     def _gam_yaz(self):
         self.v["gam"] = [self.kok.currentIndex(), self.gam.currentText()]
+        self.gama_yapis.setEnabled(self.v["gam"][1] != "Yok")
         self.koma_k.setVisible(bool(self.makam()))
         self.degisti(notalar=False)
         self.piyano.setFocus()

@@ -35,6 +35,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Umay:** yeni sayfa düğmesi son sayfanın yanında, yazı kutusu içeriği kadar, öğe aramasında büyüteç, boş katman listesinde açıklama. "Resim ekle" artık "Fotoğraf ekle".
 - **Akana:** noktalı zeminle açılıyor (dışa aktarılan resme girmez); sağdan kapatılır. Kalınlık, çizgi biçimi ve ok uçları resimli, Seç aracının simgesi ok, el aracında seçim çerçevesi gizli.
 - **Bitig:** Belge düğmeleri her araçta aynı yerde ve sola yaslı; aramayı kapatma en sağda, arama açıkken "Ara" basılı duruyor. Metin kutusunun sağ tutamacı son harfi örtmüyor.
+- **Korkut, düzen:** efektler menüde dört bölümde, aç-kapa işareti göz yerine güç simgesi; Araçlar karoları beşerli. Denetçi silme düğmesi başlık satırında. "Gamda kal" gam seçilince açılıyor.
+- **Korkut, adlar:** Strum "Tel tarama", Flam "Çift vuruş", İnce "İnce akort"; ondalıklar virgüllü.
 - **Ana menü:** eğitim listesi yukarı açılıyor, kartlarla aynı sırada; logonun ışık çubuğu inceldi, "Yakında" kartları soluk.
 - **Mergen, palet:** renkler 8 sütunda; 32 renk eşit bölünüyor.
 

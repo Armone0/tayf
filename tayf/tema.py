@@ -161,6 +161,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "bitistir": "M2.500 8h6v4h-6z M11.500 8h6v4h-6z M8.500 10h3",
     "aralik": "M3 3.500h14 M3 16.500h14 M10 6v8 M8 8l2-2 2 2 M8 12l2 2 2-2",
     "gam": "M3 16h3v-3h3v-3h3V7h3V4h2.500",
+    "acma": "M10 3v6.500 M6.200 5.200a6.200 6.200 0 1 0 7.600 0",
+    "koma": "M3 15.500V8 M6.500 15.500v-4 M10 15.500V6 M13.500 15.500v-4 M17 15.500V8 M10 3v.01",
     "guc": "M4 17v-4 M8 17V9 M12 17V5 M16 17v-7",
     "zar": "M4 4h12v12H4z M7.500 7.500h.01 M12.500 12.500h.01 M12.500 7.500h.01 M7.500 12.500h.01 M10 10h.01",
     "davul": "M10 4c4 0 7 1.300 7 3s-3 3-7 3-7-1.300-7-3 3-3 7-3z M3 7v6.500c0 1.700 3 3 7 3s7-1.300 7-3V7",
@@ -288,13 +290,14 @@ def uygulama_simgesi(boy=256):
     return r
 
 
-OKLAR = {"ustok": "ust", "ustok_kapali": "ust", "altok": "acik", "altok_kapali": "acik"}  # sayı kutusunun okları
+OKLAR = {"ustok": "ust", "ustok_kapali": "ust", "altok": "acik", "altok_kapali": "acik",  # sayı kutusunun okları
+         "acma_kapali": "acma"}
 
 
 def stil(klasor):
     """Qt stil sayfası resmi yalnızca dosyadan alabildiği için birkaç simge klasor'e yazılır."""
     for ad, renk, cizgi in (("tik", VURGU_YAZI, 2.5), ("goz", YAZI, 1.5), ("gozkapali", YAZI3, 1.5), ("acik", YAZI2, 1.5), ("ustok", YAZI2, 2.5),
-                            ("altok", YAZI2, 2.5), ("altok_kapali", SIFIR, 2.5), ("ustok_kapali", SIFIR, 2.5)):
+                            ("acma", VURGU, 2.5), ("acma_kapali", SIFIR, 2.5), ("altok", YAZI2, 2.5), ("altok_kapali", SIFIR, 2.5), ("ustok_kapali", SIFIR, 2.5)):
         _ciz(OKLAR.get(ad, ad), renk, 32, cizgi).save(str(klasor / f"{ad}.png"))
     k = klasor.as_posix()
     return f"""
@@ -384,6 +387,7 @@ QCheckBox::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 
 QCheckBox::indicator:checked {{ background: {VURGU}; border-color: {VURGU}; image: url("{k}/tik.png"); }}
 QListWidget::indicator {{ width: 16px; height: 16px; image: url("{k}/gozkapali.png"); }}
 QListWidget::indicator:checked {{ image: url("{k}/goz.png"); }}
+QListWidget#efektler::indicator:checked {{ image: url("{k}/acma.png"); }} QListWidget#efektler::indicator:unchecked {{ image: url("{k}/acma_kapali.png"); }}
 QCheckBox::indicator:focus, QRadioButton::indicator:focus {{ border-color: {VURGU}; }}
 QRadioButton::indicator {{ width: 12px; height: 12px; background: {GIRDI}; border: 1px solid {SIFIR}; border-radius: 7px; }}
 QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {VURGU}; }}

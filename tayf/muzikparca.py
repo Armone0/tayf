@@ -34,6 +34,19 @@ def _font(boy, kalin=False):
     return f
 
 
+def virgul(s):
+    """Ondalık ayracı: 62.5 -> 62,5"""
+    return s.replace(".", ",")
+
+
+def cizgi():
+    """Farklı düğme gruplarının arasındaki ince ayraç."""
+    o = QWidget()
+    o.setFixedSize(1, 20)
+    o.setStyleSheet(f"background: {tema.KENAR};")
+    return o
+
+
 def _yaz(c, r, metin, boy=11, renk=tema.YAZI2, hiza=Qt.AlignLeft | Qt.AlignVCenter, kalin=False):
     f = _font(boy, kalin)
     c.setFont(f)
@@ -798,6 +811,7 @@ class ZamanIzgarasi(Resimli):
 
 class PiyanoRulosu(ZamanIzgarasi):
     SOL, ALT, SATIRLAR = 62, 78, 128
+    SERIT_AD = {"İnce": "İnce akort"}  # ekrandaki adı; kayıtta ve kodda kısası durur
     SERIT = {"Güç": (3, 1, 127, 100), "Yön": (4, -100, 100, 0), "İnce": (5, -100, 100, 0), "Kayma": (8, 0, 96, 0), "Vuruş": (9, 0, 5, 0)}  # alttaki şerit: notadaki yeri, en az, en çok, ilk değer
 
     def __init__(self, P):
@@ -935,13 +949,13 @@ class PiyanoRulosu(ZamanIzgarasi):
         for n in yakin:
             nota_yaz(n, yer, g)
         if yakin:
-            QToolTip.showText(e.globalPos(), f"{self.serit}: {VURUSLAR[g]}" if yer == 9 else f"{self.serit} {g}" + (" sent" if yer == 5 else ""))
+            QToolTip.showText(e.globalPos(), f"{self.serit}: {VURUSLAR[g]}" if yer == 9 else f"{self.SERIT_AD.get(self.serit, self.serit)} {g}" + (" sent" if yer == 5 else ""))
             self.P.degisti(sonra=True)
 
     def serit_menusu(self, yer):
         m = QMenu(self)
         for ad in self.SERIT:
-            a = m.addAction(ad, lambda ad=ad: self.serit_sec(ad))
+            a = m.addAction(self.SERIT_AD.get(ad, ad), lambda ad=ad: self.serit_sec(ad))
             a.setCheckable(True)
             a.setChecked(ad == self.serit)
         m.popup(yer)
@@ -1010,7 +1024,7 @@ class PiyanoRulosu(ZamanIzgarasi):
         c.setClipRect(QRect(0, ust, self.width(), self.ALT))
         c.fillRect(QRect(0, ust, self.width(), self.ALT), QColor(tema.PANEL))
         c.fillRect(QRect(0, ust, self.width(), 1), QColor(tema.KENAR))
-        _yaz(c, QRectF(8, ust + 6, self.SOL - 10, 16), f"{self.serit} ▾", 11, tema.YAZI2)
+        _yaz(c, QRectF(8, ust + 6, self.SOL - 10, 16), f"{self.SERIT_AD.get(self.serit, self.serit)} ▾", 11, tema.YAZI2)
         c.setClipRect(QRect(self.SOL, ust + 1, self.width(), self.ALT))
         yer, az, cok, _ = self.SERIT[self.serit]
         alt, en_az = self.height() - 10, min(az, 0)
@@ -1250,7 +1264,7 @@ class SarkiDuzeni(ZamanIzgarasi):
             _yaz(c, QRectF(self.x(t) + 5, 2, en - 5, 13), ad, 10, "#1a1a1a", kalin=True)
         for t, b, gecis in P.v.get("tempolar", ()):
             c.fillRect(QRectF(self.x(t), 0, 1, self.height()), _saydam(tema.VURGU, 90))
-            _yaz(c, QRectF(self.x(t) + 4, self.height() - 26, 90, 14), f"{'↗ ' if gecis else ''}{b:g} BPM", 10, tema.VURGU, kalin=True)
+            _yaz(c, QRectF(self.x(t) + 4, self.height() - 26, 90, 14), virgul(f"{'↗ ' if gecis else ''}{b:g} BPM"), 10, tema.VURGU, kalin=True)
         c.setClipping(False)
         if not P.v["parcalar"]:
             _yaz(c, QRectF(a), "Deseni buraya koymak için tıkla. Kanallardaki ritim ve notalar bir desendir.", 13, tema.YAZI3, Qt.AlignCenter)
@@ -1377,7 +1391,7 @@ class MikserGorunumu(Resimli):
             c.setRenderHint(QPainter.Antialiasing, False)
             c.fillRect(QRectF(k.x() + 5, y - 0.5, k.width() - 10, 1.4), QColor(tema.GIRDI))
             v = 40 * math.log10(max(m["duzey"], 0.01) / 80)
-            _yaz(c, QRectF(r.x(), r.bottom() - 28, r.width(), 16), f"{v:+.1f} dB" if m["duzey"] else "−∞ dB", 10, tema.YAZI3, Qt.AlignCenter)
+            _yaz(c, QRectF(r.x(), r.bottom() - 28, r.width(), 16), virgul(f"{v:+.1f} dB") if m["duzey"] else "−∞ dB", 10, tema.YAZI3, Qt.AlignCenter)
             if i and self.P.iz_no != i:
                 gg = next((g for h, g in M[self.P.iz_no]["gonder"] if h == i), None)
                 if gg is not None:
