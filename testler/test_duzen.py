@@ -676,7 +676,7 @@ def test_kutu_cek():
     c = kur(kare("a", 100, 100), sinif=Cizim)
     k, o = c.s.katman(), c.yer_kutu["x"]
     L, ilk, sira = o.lineEdit(), o.value(), c.sira
-    c.move(300 - L.mapToGlobal(QPoint()).x(), 0)  # kutu ekranın ortasında: kenara varan imleç öbür kenara atlar
+    c.move(c.pos() + QPoint(400, 300) - L.mapToGlobal(QPoint()))  # kutu ekranın ortasında: kenara varan imleç öbür kenara atlar
 
     def cek(*xler, tus=Qt.NoModifier):
         QTest.mousePress(L, Qt.LeftButton, Qt.NoModifier, QPoint(20, 8))
