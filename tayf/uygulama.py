@@ -618,10 +618,14 @@ class Pencere(AnaPencere):
             b.setAccessibleName(ipucu)
             b.clicked.connect(lambda _, yon=yon: self._geometri(islem.dondur, yon))
             dondur.addWidget(b)
-        oran, egiklik = QHBoxLayout(), QHBoxLayout()
+        self.kirp_oner_d, self.kirp_oneri = QPushButton("Kırpma öner"), (None, [], 0)
+        self.kirp_oner_d.setToolTip("Konuya bakıp kırpma önerir; yeniden basınca sıradakini gösterir. Seçili orana uyar")
+        self.kirp_oner_d.clicked.connect(self._kirp_oner)
+        oran, egiklik, oner = QHBoxLayout(), QHBoxLayout(), QHBoxLayout()
+        oner.addWidget(self.kirp_oner_d)
         oran.addWidget(self.oran)
         egiklik.addWidget(self.duzelt_d)
-        for ad, y in (("Döndür", dondur), ("Oran", oran), ("Eğiklik", egiklik)):  # etiketler kaydırıcılarınkiyle aynı hizada
+        for ad, y in (("Döndür", dondur), ("Oran", oran), ("Kompozisyon", oner), ("Eğiklik", egiklik)):  # etiketler kaydırıcılarınkiyle aynı hizada
             s, o = QHBoxLayout(), QLabel(ad, objectName="ad")
             o.setFixedWidth(108)
             s.setSpacing(4)
@@ -2023,6 +2027,36 @@ class Pencere(AnaPencere):
             gen, yuk = min(1, n), min(1, 1 / n)
             self.p["kirp"]["kutu"] = [(1 - gen) / 2, (1 - yuk) / 2, (1 + gen) / 2, (1 + yuk) / 2]
             self.degisti()
+
+    def _kirp_oner(self):
+        """Basıldıkça önerileri sırayla gösterir; fotoğraf, döndürme ya da oran değişince yeniden arar."""
+        kirp = {**copy.deepcopy(self.p["kirp"]), "kutu": list(islem.TAM_KARE)}
+        self._arac("kirp")
+        anahtar = (self.yol, kirp, self.oran.currentData())
+        eski, liste, i = self.kirp_oneri
+        if anahtar == eski and liste:
+            i = (i + 1) % len(liste)
+        else:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                im = islem.sekiz_bit(islem.isle(islem.kucult(self.foto["orta"], 1024), {**islem.varsayilan(), "kirp": kirp}))
+                bulunan = []
+                for f in (arkaplan.konu_maskesi, lambda im: arkaplan.kisi_maskesi(im, "Yüz")):
+                    try:
+                        bulunan.append(f(im))
+                    except Exception:  # model eksik ya da bellek yetmedi: renge ve ayrıntıya bakmak yeter
+                        bulunan.append(None)
+                o = self.oran.currentData()
+                liste, i = islem.kirpma_onerileri(im, *bulunan, im.shape[1] / im.shape[0] if o == 0 else o), 0
+            finally:
+                QApplication.restoreOverrideCursor()
+        self.kirp_oneri = anahtar, liste, i
+        if not liste:
+            self.statusBar().showMessage("Bu fotoğraf böyle iyi duruyor: daha iyi bir kırpma bulunamadı.", 8000)
+            return
+        self.p["kirp"]["kutu"] = list(liste[i])
+        self.degisti()
+        self.statusBar().showMessage(f"Öneri {i + 1} / {len(liste)}." + (" Sıradaki için yeniden bas." if len(liste) > 1 else ""), 10000)
 
     def _kirp_yaz(self, k, v):
         self.p["kirp"][k] = v

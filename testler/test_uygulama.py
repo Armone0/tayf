@@ -353,6 +353,22 @@ def main(cikti):
         w._durdu()
         w.hsl_bolum.baslik.setChecked(False)
 
+        # kırpma önerisi: basıldıkça sıradaki, sonunda başa döner
+        oner, uygulama.islem.kirpma_onerileri = islem.kirpma_onerileri, lambda *a: [[0.1, 0.1, 0.6, 0.6], [0.2, 0.2, 0.9, 0.9]]
+        konu, uygulama.arkaplan.konu_maskesi = uygulama.arkaplan.konu_maskesi, lambda im: None
+        try:
+            gorulen = []
+            for _ in range(3):
+                w.kirp_oner_d.click()
+                gorulen.append(w.p["kirp"]["kutu"][0])
+            assert gorulen == [0.1, 0.2, 0.1] and t.arac == "kirp"
+            cek("4e_kirpma_oner")
+        finally:
+            uygulama.islem.kirpma_onerileri, uygulama.arkaplan.konu_maskesi = oner, konu
+        w._ayarla(copy.deepcopy(eski))
+        w._durdu()
+        w._arac("el")
+
         # minyatür: tek maske, iki parça; tek geri alma
         w.minyatur()
         assert [m["birles"] for m in w.p["maskeler"][-2:]] == ["", "ekle"] and w._maske() is w.p["maskeler"][-2] and w.maske_kaydirici["bulanik"].deger() == 60

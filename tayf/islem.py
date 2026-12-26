@@ -729,6 +729,64 @@ def resim_maskesi(ad, m):
     return {**yeni_maske("resim"), "ad": ad, "png": base64.b64encode(cv2.imencode(".png", kucult(m, 1024))[1]).decode()}
 
 
+def kirpma_onerileri(im, konu=None, yuz=None, oran=None):
+    """En çok üç kırpma kutusu [x0, y0, x1, y1] (0..1), iyiden kötüye; kırpmaya değmezse boş. im: kırpılmamış uint8 RGB; konu, yuz: varsa maskeleri (yüz kesilmez); oran: en/boy.
+
+    İyi kırpma: ilgi çeken yer içeride kalır, kenarda kesilmez, üçte bir çizgilerine yakın durur, boş yer azdır.
+    """
+    im = kucult(im, 240)
+    h, w = im.shape[:2]
+    lab = cv2.cvtColor(cv2.GaussianBlur(im, (0, 0), 1.5).astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+    ilgi = np.sqrt(((lab - np.median(lab, (0, 1))) ** 2).sum(2))  # fotoğrafın genel renginden ayrılan yer
+    Y = cv2.cvtColor(im, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    ince = np.abs(Y - cv2.GaussianBlur(Y, (0, 0), 3))
+    ilgi = ilgi / max(ilgi.max(), 8) * 0.6 + cv2.GaussianBlur(ince, (0, 0), 3) / max(float(ince.max()), 20)
+    ilgi = np.maximum(ilgi - np.percentile(ilgi, 40), 0) ** 1.5
+    if konu is not None:
+        k = cv2.resize(konu, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+        ilgi = 0.15 * ilgi / max(ilgi.sum(), 1e-6) + k / max(k.sum(), 1e-6)
+    ilgi = (ilgi / max(ilgi.sum(), 1e-6)).astype(np.float64)
+    if ilgi.sum() < 0.5:  # dümdüz: önerilecek bir şey yok
+        return []
+    top = cv2.integral(ilgi)
+    topx = cv2.integral(ilgi * (np.arange(w) + 0.5))
+    topy = cv2.integral(ilgi * (np.arange(h)[:, None] + 0.5))
+    # Kenarda kesilen: kenar çizgisinin geçtiği yerlerin ilgisi, o çizgideki en ilginç yere göre
+    satir, sutun = (np.pad(np.cumsum(cv2.blur(ilgi, b), e), [(0, 0)] * e + [(1, 0)] + [(0, 0)] * (1 - e)) / ilgi.max() for b, e in (((1, 3), 1), ((3, 1), 0)))
+    yuz = cv2.boundingRect((cv2.resize(yuz, (w, h), interpolation=cv2.INTER_AREA) > 100).astype(np.uint8)) if yuz is not None else (0, 0, 0, 0)
+    pay = round(0.4 * yuz[3])  # yüzün çevresinde saç ve nefes payı
+    aday = []
+    for buyuk in np.linspace(0.45, 1, 12):
+        for n in ((oran * h / w,) if oran else (1, 0.8, 1.25)):  # n: kutunun 0..1 birimindeki oranı
+            bw, bh = round(w * buyuk * min(1, n)), round(h * buyuk * min(1, 1 / n))
+            for x0 in np.unique(np.linspace(0, w - bw, 13).round().astype(int)):
+                for y0 in np.unique(np.linspace(0, h - bh, 13).round().astype(int)):
+                    x1, y1 = x0 + bw, y0 + bh
+                    if yuz[2] and (x0 > max(0, yuz[0] - pay) or y0 > max(0, yuz[1] - pay) or x1 < min(w, sum(yuz[::2]) + pay) or y1 < min(h, sum(yuz[1::2]) + pay)):
+                        continue
+
+                    def ic(t):
+                        return t[y1, x1] - t[y0, x1] - t[y1, x0] + t[y0, x0]
+                    var = ic(top)
+                    if var < 0.5:
+                        continue
+                    kesik = sum(satir[y, x1] - satir[y, x0] for y, k in ((y0, y0 > 0), (y1 - 1, y1 < h)) if k) / bw
+                    kesik += sum(sutun[y1, x] - sutun[y0, x] for x, k in ((x0, x0 > 0), (x1 - 1, x1 < w)) if k) / bh
+                    ux, uy = (ic(topx) / var - x0) / bw, (ic(topy) / var - y0) / bh
+                    uc = math.exp(-((min(abs(ux - 1 / 3), abs(ux - 2 / 3)) ** 2 + min(abs(uy - 1 / 3), abs(uy - 2 / 3)) ** 2) / 0.02))
+                    aday.append((var - 0.45 * bw * bh / (w * h) - 2 * kesik + 0.25 * uc, (x0 / w, y0 / h, x1 / w, y1 / h)))
+    secilen = []
+    for _, k in sorted(aday, reverse=True):
+        def ortak(b):
+            a = max(0, min(k[2], b[2]) - max(k[0], b[0])) * max(0, min(k[3], b[3]) - max(k[1], b[1]))
+            return a / ((k[2] - k[0]) * (k[3] - k[1]) + (b[2] - b[0]) * (b[3] - b[1]) - a)
+        if all(ortak(b) < 0.7 for b in secilen):
+            secilen.append([float(v) for v in k])
+            if len(secilen) == 3:
+                break
+    return [k for k in secilen if (k[2] - k[0]) * (k[3] - k[1]) < 0.97]
+
+
 def gokyuzu_bul(im):
     """uint8/uint16 RGB -> aynı oranda uint8 maske; gökyüzü yoksa None."""
     im = kucult(im, 640)

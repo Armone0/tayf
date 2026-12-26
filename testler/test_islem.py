@@ -418,6 +418,26 @@ def test_renk_aktar():
     I.renk_aktar(im * 0, kirp, ornek), I.renk_aktar(im, kirp, ornek * 0)  # düz fotoğraf çökertmez
 
 
+def test_kirpma_onerileri():
+    """Konu ve yüz içeride kalır, kenarda kesilmez; oran tutar; düz fotoğrafta öneri çıkmaz."""
+    im = np.full((400, 600, 3), 120, np.uint8)
+    cv2.circle(im, (420, 250), 50, (230, 60, 40), -1)
+    konu = cv2.circle(np.zeros((400, 600), np.uint8), (420, 250), 50, 255, -1)
+    for m in (None, konu):
+        k = I.kirpma_onerileri(im, m)
+        assert 1 <= len(k) <= 3
+        for x0, y0, x1, y1 in k:
+            assert 0 <= x0 * 600 <= 372 and 468 <= x1 * 600 <= 600 and 0 <= y0 * 400 <= 202 and 298 <= y1 * 400 <= 400, k
+            assert (x1 - x0) * (y1 - y0) < 0.7
+    for oran in (1, 9 / 16, 16 / 9):
+        for x0, y0, x1, y1 in I.kirpma_onerileri(im, konu, None, oran):
+            assert abs((x1 - x0) * 600 / ((y1 - y0) * 400) / oran - 1) < 0.03
+    yuz = cv2.circle(np.zeros((400, 600), np.uint8), (100, 100), 40, 255, -1)  # yüz başka yerde: o da kalmalı
+    for x0, y0, x1, y1 in I.kirpma_onerileri(im, konu, yuz):
+        assert x0 * 600 <= 62 and y0 * 400 <= 62 and x1 * 600 >= 468
+    assert I.kirpma_onerileri(np.full((300, 400, 3), 90, np.uint8)) == []
+
+
 def test_toz_goster():
     """Düz göğe konan silik toz görünür, yumuşak geçiş karanlık kalır; bölge ölçekle büyür."""
     for k in (1, 2):
