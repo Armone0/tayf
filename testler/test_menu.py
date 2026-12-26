@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 from PyQt5.QtCore import QEvent, QObject, QPointF, Qt
 from PyQt5.QtGui import QColor
+from PyQt5.QtNetwork import QLocalSocket
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 
@@ -20,7 +21,9 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import ayarpencere
 import gecis
 import katman as K
+import piksel
 import tema
+import tepsi
 import uygulama
 from menu import DALLAR, MODULLER
 from test_uygulama import bekle
@@ -35,7 +38,7 @@ def cek(w, ad):
 
 
 def gorunen(w):
-    return [ad for ad, p in (("menu", w.menu), ("ayzit", w), ("ulgen", w.studyo), ("tulpar", w.cizim), ("ulukayin", w.sayfa)) if p and p.isVisible()]
+    return [ad for ad, p in (("menu", w.menu), ("ayzit", w), ("ulgen", w.studyo), ("tulpar", w.cizim), ("ulukayin", w.sayfa), ("korkut", w.muzik), ("mergen", w.piksel)) if p and p.isVisible()]
 
 
 def kare():
@@ -139,10 +142,66 @@ def main(d):
     print("tamam gönder")
     projeler(d)
     print("tamam projeler")
+    kapatma(d)
+    print("tamam kapatma")
     paneller(d)
     ekran(d)
     print("tamam ekran")
     del uyg
+
+
+def carpi(p):
+    """Pencerenin çarpısına basılmış gibi; p.close() ise menüdeki Çıkış gibidir."""
+    p.windowHandle().close()
+    QApplication.processEvents()
+
+
+def kapatma(d):
+    """Çarpı yalnız o modülü kapatır, arkadaki işe ya da menüye döner. Seçilirse ana menü saatin yanında bekler."""
+    w = uygulama.Pencere()
+    w.menu_goster()
+    for i in (0, 2, 6):  # fotoğrafsız Ayzıt arkada açık iş sayılmaz
+        w.bolume_git(i)
+    w.piksel._baslat(piksel.zeminli(16, 16, next(iter(piksel.PALETLER.values()))), "çizim")
+    w.cizim.katman_ekle(kare())
+    w._modul(4)
+    w.bolume_git(4)
+    carpi(w.muzik)
+    assert gorunen(w) == ["mergen"] and not w.kapandi
+    carpi(w.piksel)
+    assert gorunen(w) == ["tulpar"] and not w.piksel.b
+    sor, eski = [], QMessageBox.exec_
+    try:
+        QMessageBox.exec_ = lambda k: (sor.append(k.windowTitle()), next(b for b in k.buttons() if b.text() == ("Vazgeç" if len(sor) == 1 else "Kaydetme")).click())
+        carpi(w.cizim)
+        assert gorunen(w) == ["tulpar"] and w.cizim.s.w, "Vazgeç modülü açık tutar"
+        carpi(w.cizim)
+        assert gorunen(w) == ["menu"] and not w.cizim.s.w and len(sor) == 2
+    finally:
+        QMessageBox.exec_ = eski
+    w.bolume_git(0)
+    carpi(w)
+    assert gorunen(w) == ["menu"] and not w.kapandi
+    # saatin yanında bekleme
+    var, tepsi.QSystemTrayIcon.isSystemTrayAvailable = tepsi.QSystemTrayIcon.isSystemTrayAvailable, staticmethod(lambda: True)
+    try:
+        w.ayar.setValue("tepside", True)
+        carpi(w.menu)
+        assert gorunen(w) == [] and w.tepsi.bekliyor and not w.kapandi and not QApplication.quitOnLastWindowClosed()
+        s = QLocalSocket()  # Tayf yeniden başlatılınca bekleyen öne gelir ve dosyayı açar
+        s.connectToServer(w.tepsi.kanal)
+        assert s.waitForConnected(1000)
+        s.write(str(d / "logo.fdk").encode() + b"\n")
+        bekle(lambda: gorunen(w) == ["tulpar"], 5)
+        assert w.cizim.ad == "logo.fdk" and not w.tepsi.bekliyor and QApplication.quitOnLastWindowClosed()
+        assert not tepsi.uyandir(uygulama.VERI), "beklemeyen Tayf uyandırılmaz"
+        w.menu_goster()
+        carpi(w.menu)
+        w.tepsi.cik()
+        assert w.kapandi and gorunen(w) == []
+    finally:
+        tepsi.QSystemTrayIcon.isSystemTrayAvailable = var
+        w.ayar.setValue("tepside", False)
 
 
 def projeler(d):

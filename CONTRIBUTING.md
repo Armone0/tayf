@@ -48,6 +48,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `menu.py` | Ana menü: modül seçme ve açık işlerin kartları |
 | `gecis.py` | Pencere geçişi ve animasyonu, koyu başlık çubuğu |
 | `kutucek.py` | Sayı kutularını fareyle çekerek ayarlama; geçmişe yazan işlev `kutucek.ertele` ile çekişin bitmesini bekler |
+| `tepsi.py` | Ana menü kapatılınca saatin yanında bekleme; ikinci kez başlatılan Tayf bekleyeni uyandırır |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
 | `svgal.py` | SVG dosyasını Tulpar'ın düzenlenebilen katmanlarına çevirme; dosyanın dışına ve ağa bakmaz |

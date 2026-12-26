@@ -38,6 +38,7 @@ import gecis
 import islem
 import kutucek
 import tema
+import tepsi
 import yapay
 import zeka
 from belge_pdf import PdfPenceresi
@@ -145,6 +146,7 @@ class Pencere(AnaPencere):
             i.hata.connect(lambda _, h: self.statusBar().showMessage("Görüntü işlenemedi: " + h, 10000))
 
         self.canli = Canli(self, VERI)
+        self.tepsi, self.acilanlar = tepsi.Tepsi(self, VERI), []  # acilanlar: modüllerin numaraları, en son kullanılan sonda
         self.bekle = QTimer(self, singleShot=True, interval=300, timeout=self._durdu)
         self.parca_bekle = QTimer(self, singleShot=True, interval=150, timeout=self._parca_iste)
 
@@ -2758,6 +2760,7 @@ class Pencere(AnaPencere):
         tema_yukle(modul)
         if modul >= 0:
             self.ayar.setValue("son_modul", modul)
+            self.acilanlar = [i for i in self.acilanlar if i != modul] + [modul]
         with nullcontext() if p.isVisible() else gecis.perde(p):
             p.show()
             p.raise_()
@@ -2771,6 +2774,21 @@ class Pencere(AnaPencere):
                 gecis.sessiz_gizle(o)
         self.canli.one_geldi(p)
 
+    def modulu_kapat(self, p):
+        """Penceresinin çarpısına basılan modül kapanır. Arkada açık iş varsa en son kullanılana, yoksa ana menüye dönülür."""
+        if p is not self:
+            if not p.birakilabilir():
+                return
+            p.belge_birak()
+        no = self._moduller().index(p)
+        self.acilanlar = [i for i in self.acilanlar if i != no]
+        for i in reversed(self.acilanlar):
+            m = self._moduller()[i]
+            if self.foto if m is self else m and m.ozet():
+                self._goster(m)
+                return
+        self.menu_goster()
+
     def _modul(self, i):
         """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta penceresi; ilk istenişte kurulur."""
         ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik), ("pdf", PdfPenceresi), ("piksel", PikselPenceresi),
@@ -2780,6 +2798,7 @@ class Pencere(AnaPencere):
             p = sinif()
             setattr(self, ad, p)
             p.uygulamayi_kapat = self.close
+            p.modulu_kapat = lambda: self.modulu_kapat(p)
             p.bolume_git.connect(self.bolume_git)
             if i != 4:  # Korkut kendi kurar
                 p.KISAYOL = "kisayollar/" + ad
@@ -2870,7 +2889,7 @@ class Pencere(AnaPencere):
 
     def menu_goster(self):
         if not self.menu:
-            m = self.menu = AnaMenu(self.close)
+            m = self.menu = AnaMenu(self.close, self.tepsi.gir)
             m.secildi.connect(self._menuden)
             m.dosya_istendi.connect(self.dosya_sor)
             m.birakildi.connect(self.dosya_ac)
@@ -3300,8 +3319,12 @@ class Pencere(AnaPencere):
             "Ayarlar kendiliğinden kaydedilir. Orijinal fotoğraf değişmez."))
 
     def closeEvent(self, e):
-        """Hangi modülün penceresi kapatılırsa kapatılsın Tayf buradan kapanır."""
+        """Ana menünün çarpısı ve bütün modüllerdeki Çıkış Tayf'ı buradan kapatır. Ayzıt'ın kendi çarpısı yalnız Ayzıt'ı kapatır."""
         if self.kapandi:
+            return
+        if e.spontaneous():
+            e.ignore()
+            self.modulu_kapat(self)
             return
         if self.aktar["kalan"] > 1:
             if QMessageBox.question(self.ekrandaki(), "Dışa aktarma sürüyor", (
@@ -3486,6 +3509,8 @@ if __name__ == "__main__":
         import yapay
         sys.exit(yapay.calistir(sys.argv[sys.argv.index("--mcp") + 1:]))
     a = uygulama()
+    if tepsi.uyandir(VERI, Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ""):
+        sys.exit(0)  # saatin yanında bekleyen Tayf açıldı
     sys.excepthook = hata_goster
     p = Pencere()
     if len(sys.argv) > 1 and Path(sys.argv[1]).exists():

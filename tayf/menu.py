@@ -129,9 +129,10 @@ class AnaMenu(QWidget):
     tema_istendi = pyqtSignal()
     egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu
 
-    def __init__(self, kapat):
+    def __init__(self, kapat, beklet=None):
         super().__init__()
         self.kapat = kapat  # Tayf'ı kapatır; vazgeçilirse False döner
+        self.beklet = beklet  # saatin yanına geçirir; seçenek kapalıysa False döner
         self.setWindowTitle("Tayf")
         self.setMinimumSize(900, 620)
         self.setAcceptDrops(True)
@@ -339,4 +340,8 @@ class AnaMenu(QWidget):
         self.birakildi.emit(Path(e.mimeData().urls()[0].toLocalFile()))
 
     def closeEvent(self, e):
-        e.setAccepted(self.kapat())
+        """Çarpı, Ayarlar'da seçilmişse saatin yanında bekletir; yoksa Tayf kapanır."""
+        if e.spontaneous() and self.beklet and self.beklet():
+            e.ignore()
+        else:
+            e.setAccepted(self.kapat())
