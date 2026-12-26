@@ -2,6 +2,15 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Umay:** yazı iki yana yaslanabilir.
+- **Korkut, Sesler:** projedeki kayıt yeniden adlandırılır ve silinir. Kullanılan kayıt silinmez; geri alınca eski kayıt döner.
+- **Korkut, Ölçerler:** yükseklik hedefi seçilir: -14 (Spotify, YouTube), -16 (Apple Music), -23 LUFS (televizyon).
+- **Korkut, Sahne:** satırların adı var. "Düzenden doldur" izlerin adını yazar, satırın soluna sağ tıklayınca değişir.
+
 ## [2.16.1] - 2026-12-26
 
 ### Düzeltildi

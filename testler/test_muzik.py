@@ -27,6 +27,7 @@ import sahne
 import muzikkit
 import muzikmakam
 import muzikolcum
+import muziksahne
 import muzikses
 import muzikyardim
 import ses
@@ -793,6 +794,7 @@ def klipler(w, d):
     n = len(w.v["kanallar"])
     w._kayit_isi("kanal")
     assert len(w.v["kanallar"]) == n + 1
+    kayit_isleri(w)
     w._klasor_ac(str(d))
     bekle(lambda: w.s_model.rowCount(w.s_agac.rootIndex()) > 0, 5)
     cek(w, "sesler")
@@ -943,6 +945,27 @@ def eklentiler(w, d):
     w.kayitli = w.gecmis[w.sira]
 
 
+def kayit_isleri(w):
+    """Kaydı adlandırma ve silme; geri alınca ikisi de döner."""
+    x = w.ornekler["Kayıt"]
+    eski, muzikses.Sor.metin = muzikses.Sor.metin, lambda *a: ("Şan", True)
+    w.kayit_adlandir("Kayıt")
+    muzikses.Sor.metin = eski
+    assert w.ornekler["Şan"] is x and "Kayıt" not in w.ornekler and w.v["parcalar"][-1]["klip"]["ses"] == "Şan"
+    w.gecmise_git(-1)
+    assert w.ornekler["Kayıt"] is x and "Şan" not in w.ornekler and w.v["parcalar"][-1]["klip"]["ses"] == "Kayıt"
+    n = len(w.ornekler)
+    w.kayit_sil("Kayıt")
+    assert len(w.ornekler) == n, "kullanılan kayıt silinmez"
+    del w.v["parcalar"][-1]
+    w.degisti()
+    w.kayit_sil("Kayıt")
+    assert "Kayıt" not in w.ornekler and w.s_liste.count() == len(w.ornekler) and w.ornek_koy("Kayıt", x + 0) == "Kayıt 2"
+    w.kayit_sil("Kayıt 2")
+    w.gecmise_git(-1)
+    assert w.ornekler["Kayıt"] is x and w.s_liste.count() == len(w.ornekler)
+
+
 def sahneler(w):
     """Sahne sekmesi: doldurma, kutuya ve başlığa tıklama, tuş atama, taşıma, çalınanı düzene yazma."""
     w.kayitli = w.gecmis[w.sira]
@@ -950,7 +973,11 @@ def sahneler(w):
     w.sekme.setCurrentIndex(7)
     g = w.sahneler
     w.sahneyi_doldur()
-    assert len(w.v["sahne"]["hucre"]) == 7
+    assert len(w.v["sahne"]["hucre"]) == 7 and w.v["sahne"]["satirlar"]["0"] == w.v["izler"][0]["ad"] and g.yer(QPoint(100, 50)) == (0, -1)
+    eski, muziksahne.Sor.metin = muziksahne.Sor.metin, lambda *a: ("Davullar", True)
+    w.sahne_adlandir(0, True)
+    muziksahne.Sor.metin = eski
+    assert w.v["sahne"]["satirlar"]["0"] == "Davullar"
     QTest.qWait(150)
 
     def tikla(i, j):
@@ -1213,6 +1240,9 @@ def olcerler(w):
     w.sarkiyi_olc()
     bekle(lambda: o.yuksek.sarki is not None, 90)
     assert -30 < o.yuksek.sarki.butun < -5 and "LUFS" in w.bildirim.yazi.text() and w.o_sarki.isEnabled() and len(o.yuksek.satirlar()) == 3
+    w.o_hedef.setCurrentIndex(2)
+    w._hedef_yaz()
+    assert "-23 LUFS hedefinin" in w.bildirim.yazi.text() and w._sakli("lufs") == [-23]
     o.sifirla()
     assert o.yuksek.sarki is None and len(o.yuksek.satirlar()) == 5
     w.o_la.setValue(432)

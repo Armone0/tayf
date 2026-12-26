@@ -436,17 +436,35 @@ def sarki_olaylari(v):
 
 # --- dosya ---
 
+def klipler(v):
+    """Projedeki bütün ses klipleri: açık düzende, öbür düzenlerde ve sahnede."""
+    return [p["klip"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar") or () if "klip" in p] + [h["klip"] for h in (v.get("sahne") or {}).get("hucre", ()) if "klip" in h]
+
+
+def kullanilan(v):
+    """Projenin kullandığı kayıtların adları."""
+    return {s for k in v["kanallar"] for s in calgi.sesleri(k["tur"], k["ayar"])} | {s for m in v["mikser"] for s in efekt_sesleri(m["efekt"])} | {k["ses"] for k in klipler(v)}
+
+
+def kayit_adlandir(v, eski, yeni):
+    """Kaydı kullanan her yere yeni adını yazar."""
+    for k in v["kanallar"]:
+        k["ayar"] = calgi.sesleri_degistir(k["tur"], k["ayar"], {eski: yeni})
+    for a in (*(e["ayar"] for _, e in sesefekt.efektler(v)), *klipler(v)):
+        if a.get("ses") == eski:
+            a["ses"] = yeni
+
+
 def kaydet(v, ornekler, yol):
     """Proje ve kullandığı ses dosyaları tek dosyada durur; taşınınca bozulmaz."""
     b = io.BytesIO()
-    kullanilan = {s for k in v["kanallar"] for s in calgi.sesleri(k["tur"], k["ayar"])} | {s for m in v["mikser"] for s in efekt_sesleri(m["efekt"])}
-    klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p} | {h["klip"]["ses"] for h in (v.get("sahne") or {}).get("hucre", ()) if "klip" in h}
+    sesler = kullanilan(v)
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
-        surum = 9 if _gercek(v) else 8 if any(e["tur"] == "modul" for _, e in sesefekt.efektler(v)) else 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        surum = 9 if _gercek(v) else 8 if any(e["tur"] == "modul" for _, e in sesefekt.efektler(v)) else 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler(v) else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
         z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
-            if ad in kullanilan | klipler:
+            if ad in sesler:
                 z.writestr(f"ses/{ad}.wav", ses.wav_bayt(x, 32), zipfile.ZIP_STORED)
     dosya.bayt_yaz(yol, b.getvalue())
 

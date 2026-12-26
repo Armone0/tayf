@@ -126,6 +126,8 @@ def test_yazi():
     p.y_metin.selectAll()
     QTest.keyClicks(p.y_metin, "Yeni sezon")
     assert k.yazi["metin"] == "Yeni sezon" and k.ad == p.liste.currentItem().text() == "Yeni sezon" and p.y_metin.textCursor().position() == 10
+    p.y_hiza["iki"].click()
+    assert k.yazi["hiza"] == "iki" and p.y_hiza["iki"].isChecked()
     p.y_hiza["sag"].click()
     sag = k.matris().map(QPointF(k.boyut()[0], 0))
     p.y_boy.setValue(700)

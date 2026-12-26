@@ -323,7 +323,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
     def __init__(self):
         super().__init__()
-        self.v, self.ornekler = beste.bos(), {}
+        self.v, self.ornekler, self.silinen = beste.bos(), {}, {}  # silinen: geri alınınca dönecek kayıtlar
         self.acik, self.ad, self.proje = False, "Yeni müzik", None
         self.gecmis, self.sira, self.kayitli, self.kurtarilan = [json.dumps(self.v)], 0, None, None
         self.kanal_no, self.desen_no, self.iz_no, self.efekt_no = self.v["kanallar"][0]["id"], 1, 0, None
@@ -1125,6 +1125,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             if len(self.gecmis) > 300:
                 del self.gecmis[0]
             self.sira = len(self.gecmis) - 1
+            self._kayitlari_esle()
             self._baslik()
 
     def gecmise_git(self, yon):
@@ -1133,6 +1134,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             return
         self.sira += yon
         self.v = json.loads(self.gecmis[self.sira])
+        self._kayitlari_esle()
         self._yer_bul()
         self._her_seyi_goster()
         self._baslik()
@@ -2203,7 +2205,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self._mikrofon_bitir()
         self._birak_hepsi()
         self.bekle.stop()
-        self.klip_no, self.ozetler = None, {}
+        self.klip_no, self.ozetler, self.silinen = None, {}, {}
         self.v, self.ornekler, self.ad, self.proje, self.acik = v, ornekler, ad, proje, True
         self.gecmis, self.sira = [json.dumps(v)], 0
         self.kayitli = self.gecmis[0]

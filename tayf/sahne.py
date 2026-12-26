@@ -12,13 +12,13 @@ BITINCE = ("Yinele", "Dur", "Sıradaki kutuya geç")
 
 
 def al(v):
-    """Projenin sahnesi; yoksa boş (projeye eklenmeden)."""
-    return v.get("sahne") or {"hucre": [], "bekle": 2, "adlar": {}}
+    """Projenin sahnesi; yoksa boş (projeye eklenmeden). adlar: sütunların, satirlar: satırların adı."""
+    return v.get("sahne") or {"hucre": [], "bekle": 2, "adlar": {}, "satirlar": {}}
 
 
 def yaz(v):
     """Değiştirilecek sahne; yoksa projeye ekler."""
-    return v.setdefault("sahne", {"hucre": [], "bekle": 2, "adlar": {}})
+    return v.setdefault("sahne", {"hucre": [], "bekle": 2, "adlar": {}, "satirlar": {}})
 
 
 def bul(v, satir, sutun):
@@ -71,7 +71,8 @@ def denetle(v):
     s = v["sahne"]
     if not 0 <= int(s["bekle"]) < len(BEKLE):
         raise ValueError("sahne")
-    s["adlar"] = {str(int(k)): str(a)[:40] for k, a in s["adlar"].items()}
+    for x in ("adlar", "satirlar"):  # eski projede satirlar yok
+        s[x] = {str(int(k)): str(a)[:40] for k, a in s.get(x, {}).items()}
     c = {}
     for h in s["hucre"]:
         i, j = map(int, h["yer"])
@@ -111,7 +112,7 @@ def duzenden(v):
             gorulen.add(kimlik)
             bolumler.append((ad, l))
     s = yaz(v)
-    s["hucre"], s["adlar"] = [], {}
+    s["hucre"], s["adlar"], s["satirlar"] = [], {}, {str(i): v["izler"][iz]["ad"] for i, iz in enumerate(izler)}
     for j, (ad, l) in enumerate(bolumler[:SUTUN]):
         if ad:
             s["adlar"][str(j)] = ad

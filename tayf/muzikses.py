@@ -20,7 +20,7 @@ import motor
 import ses
 import tema
 from muzikkit import COK_KAYITLI
-from muzikparca import KLIP_RENGI as RENK, DalgaGoster, MenuDugmesi, Resimli, _saydam, _yaz
+from muzikparca import KLIP_RENGI as RENK, DalgaGoster, MenuDugmesi, Resimli, Sor, _saydam, _yaz
 from parcalar import Isci, Kaydirici
 
 EN_COK_DILIM = 16  # kanallara dağıtırken
@@ -436,11 +436,48 @@ class Klipli:
         """Kaydı boşta bir adla saklar, adı döndürür."""
         ilk, n = ad[:40] or "Kayıt", 2
         ad = ilk
-        while ad in self.ornekler:
+        while ad in self.ornekler or ad in self.silinen and self.silinen[ad] is not x:
             ad, n = f"{ilk} {n}", n + 1
+        self.silinen.pop(ad, None)
         self.ornekler[ad] = x
         self._sesleri_goster()
         return ad
+
+    def kayit_adlandir(self, eski):
+        ad, tamam = Sor.metin(self, "Kaydın adı", "Ad:", eski)
+        ad = ad.strip()[:40]
+        if not tamam or not ad or ad == eski:
+            return
+        x = self.silinen[eski] = self.ornekler.pop(eski)
+        ad = self.ornek_koy(ad, x)
+        beste.kayit_adlandir(self.v, eski, ad)
+        self.s_liste.setCurrentItem(self.s_liste.findItems(ad, Qt.MatchExactly)[0])
+        self.degisti()
+        self.klip_goster()
+        self.kanal_goster(True)
+
+    def kayit_sil(self, ad):
+        """Kullanılmayan kaydı listeden kaldırır. Geri alınca gerekirse döner."""
+        if ad in beste.kullanilan(self.v):
+            self.haber(f"\"{ad}\" şarkıda kullanılıyor. Önce onu çalan klibi, kanalı ya da efekti kaldır.")
+            return
+        self.dinle(None)
+        self.silinen[ad] = self.ornekler.pop(ad)
+        self._sesleri_goster()
+        self.haber(f"\"{ad}\" projeden silindi.")
+
+    def _kayitlari_esle(self):
+        """Geri alma ya da yapıştırma silinmiş veya eski adlı bir kaydı yeniden istiyorsa kayıt döner; aynı kaydın öbür adı kalkar."""
+        if not self.silinen:
+            return
+        gerek = beste.kullanilan(self.v)
+        donen = [ad for ad in self.silinen if ad in gerek]
+        for ad in donen:
+            x = self.ornekler[ad] = self.silinen.pop(ad)
+            for b in [b for b, y in self.ornekler.items() if y is x and b not in gerek]:
+                self.silinen[b] = self.ornekler.pop(b)
+        if donen:
+            self._sesleri_goster()
 
     def ses_ac(self, yol):
         """Dosyayı kayıtlara ekler; açılamazsa None."""
@@ -791,9 +828,9 @@ class Klipli:
             h = QHBoxLayout()
             h.setSpacing(6)
             for ad, simge, ipucu, islev in l:
-                b = QPushButton(tema.simge(simge), f" {ad}")
+                b = QPushButton(tema.simge(simge), f" {ad}" if ad else "")
                 b.setToolTip(ipucu)
-                b.setAccessibleName(ad)
+                b.setAccessibleName(ad or ipucu)
                 b.clicked.connect(lambda _, f=islev: f())
                 w.dugmeler[b] = b.text()
                 h.addWidget(b)
@@ -823,7 +860,8 @@ class Klipli:
         self.s_liste.itemDoubleClicked.connect(lambda i: self._kayit_isi("klip"))
         s.addWidget(self.s_liste, 1)
         dugmeler(s, ("Düzene koy", "zaman", "Düzene koy: kaydı çalma çizgisine koyar", lambda: self._kayit_isi("klip")), ("Kanal yap", "adimlar", "Kanal yap: kaydı çalgı gibi çalınan bir kanal yapar", lambda: self._kayit_isi("kanal")),
-                 ("Düzenle", "dalga", "Dalga düzenleyicide aç", lambda: self._kayit_isi("dalga")))
+                 ("Düzenle", "dalga", "Dalga düzenleyicide aç", lambda: self._kayit_isi("dalga")), ("", "kalem", "Kaydın adını değiştir", lambda: self._kayit_isi("ad")),
+                 ("", "sil", "Kaydı projeden sil", lambda: self._kayit_isi("sil")))
         s = sutun("Mikrofon", 3)
         self.m_aygit, self.m_kaydet = QComboBox(), QPushButton(tema.simge("kayit"), " Kayda başla", checkable=True)
         self.m_aygit.setAccessibleName("Mikrofon")
@@ -916,6 +954,10 @@ class Klipli:
         elif ne == "klip":
             self.dinle(None)
             self.klip_koy(i.text())
+        elif ne == "ad":
+            self.kayit_adlandir(i.text())
+        elif ne == "sil":
+            self.kayit_sil(i.text())
         elif ne == "kanal":
             self._kanal_eklendi(beste.kanal_ekle(self.v, "ornek", {"ses": i.text()}, i.text()))
         else:

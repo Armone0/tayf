@@ -13,7 +13,7 @@ from muzikparca import Resimli, Sor, nota_adi
 
 class SahneGorunumu(Resimli):
     """Kutular. Tıklanan kutu sırası gelince başlar, çalana tıklanınca durur; sütun başlığı hepsini birden başlatır."""
-    SOL, UST, ARA, EN_AZ = 44, 34, 4, 20
+    UST, ARA, EN_AZ = 34, 4, 20
 
     def __init__(self, P):
         super().__init__()
@@ -22,6 +22,11 @@ class SahneGorunumu(Resimli):
         self.setFocusPolicy(Qt.ClickFocus)
         self.setAccessibleName("Sahne")
         self.setMinimumHeight(self.UST + sahne.SATIR * self.EN_AZ)
+
+    @property
+    def SOL(self):
+        """Sol sütunun eni: satırlardan birinin adı varsa ad da sığar."""
+        return 124 if sahne.al(self.P.v)["satirlar"] else 44
 
     def kutu(self, i, j):
         g, b = (self.width() - self.SOL) / sahne.SUTUN, min((self.height() - self.UST) / sahne.SATIR, 64)
@@ -58,7 +63,10 @@ class SahneGorunumu(Resimli):
             c.setBrush(QColor(tema.SECILI if self.uzerinde == (i, -1) else tema.CUBUK))
             c.drawRoundedRect(r, 4, 4)
             c.setBrush(QColor(tema.YAZI2))
-            c.drawRect(QRectF(r.center().x() - 4, r.center().y() - 4, 8, 8))
+            c.drawRect(QRectF((r.x() + 9) if s["satirlar"] else r.center().x() - 4, r.center().y() - 4, 8, 8))
+            if ad := s["satirlar"].get(str(i)):
+                c.setPen(QColor(tema.YAZI))
+                c.drawText(r.adjusted(24, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, c.fontMetrics().elidedText(ad, Qt.ElideRight, int(r.width() - 28)))
             for j in range(sahne.SUTUN):
                 r, h = self.kutu(i, j), dolu.get((i, j))
                 ust = self.uzerinde == (i, j)
@@ -293,6 +301,7 @@ class Sahneli:
     def _kutu_menusu(self, m, i, j):
         if j < 0:
             m.addAction("Bu satırı durdur", lambda: self.satir_durdur(i))
+            m.addAction("Adını değiştir...", lambda: self.sahne_adlandir(i, True))
             return
         if i < 0:
             m.addAction("Adını değiştir...", lambda: self.sahne_adlandir(j))
@@ -333,13 +342,14 @@ class Sahneli:
         self.tus_bekleyen = i, j
         self.haber("Kutuyu başlatacak tuşa bas: MIDI klavye ya da bilgisayar klavyesi.")
 
-    def sahne_adlandir(self, j):
-        ad, tamam = Sor.metin(self, "Sütunun adı", "Ad:", sahne.al(self.v)["adlar"].get(str(j), ""))
+    def sahne_adlandir(self, no, satir=False):
+        ne = "satirlar" if satir else "adlar"
+        ad, tamam = Sor.metin(self, "Satırın adı" if satir else "Sütunun adı", "Ad:", sahne.al(self.v)[ne].get(str(no), ""))
         if tamam:
-            a = sahne.yaz(self.v)["adlar"]
-            a.pop(str(j), None)
+            a = sahne.yaz(self.v)[ne]
+            a.pop(str(no), None)
             if ad.strip():
-                a[str(j)] = ad.strip()[:40]
+                a[str(no)] = ad.strip()[:40]
             self.degisti(notalar=False)
 
     def sahneyi_doldur(self):
