@@ -147,10 +147,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     c.arac("foto_duzenle", True, yol="foto.jpg", ayar={"pozlama": float("nan")})
     m, once, sonra = c.arac("foto_duzenle", yol="foto.jpg", ayar={"pozlama": 1}, karsilastir=True)
     assert sonra.mean() > once.mean() + 10 and "yalnız önizleme" in m and len(list(is_.glob("*.jpg"))) == 1
-    for ad in ("yeni.jpg", "yeni (2).jpg"):
+    for ad in ("yeni.jpg", "yeni (1).jpg"):
         assert ad in c.arac("foto_duzenle", yol="foto.jpg", otomatik=True, kirp={"kutu": [0, 0, 0.5, 1]}, hedef="yeni.jpg", uzun_kenar=600)[0]
-    assert cv2.imdecode(np.fromfile(is_ / "yeni (2).jpg", np.uint8), 1).shape == (600, 533, 3)
-    assert "foto (2).jpg" in c.arac("foto_duzenle", yol="foto.jpg", hedef="foto.jpg")[0], "orijinalin üstüne yazılmaz"
+    assert cv2.imdecode(np.fromfile(is_ / "yeni (1).jpg", np.uint8), 1).shape == (600, 533, 3)
+    assert "foto (1).jpg" in c.arac("foto_duzenle", yol="foto.jpg", hedef="foto.jpg")[0], "orijinalin üstüne yazılmaz"
     a = c.arac("foto_duzenle", yol="foto.jpg", maskeler=[{"yer": "konu", "ayar": {"doygunluk": -100}}])[1]
     assert np.ptp(a[288, 512].astype(int)) < 60 < np.ptp(a[60, 60].astype(int)), "yalnız konu griye döner"
     a = c.arac("foto_duzenle", yol="foto.jpg", kirp={"kutu": [0.4, 0.4, 0.6, 0.6]})[1]
@@ -226,7 +226,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     (is_ / "l.csv").write_bytes("Ad;Soyad\nŞule;Ay\n".encode("cp1254"))
     assert "Şule Ay" in c.arac("belge_listeden", yol="kart.tsf", hedef="k2.tsf", liste_yolu="l.csv")[0]
     assert "{Adı}" in c.arac("belge_listeden", True, yol="kart.tsf", hedef="k3.tsf", satirlar=[{"Adı": "x"}])[0]
-    assert "kart (2).tsf" in c.arac("belge_listeden", yol="kart.tsf", hedef="kart.tsf", satirlar=[{"Ad": "x"}])[0]
+    assert "kart (1).tsf" in c.arac("belge_listeden", yol="kart.tsf", hedef="kart.tsf", satirlar=[{"Ad": "x"}])[0]
     c.arac("belge_listeden", True, yol="kart.tsf", hedef="k3.tsf", liste_yolu=str(dis / "gizli.csv"))
     ilk = Path(belge).read_bytes()
     for kotu in ([{"is": "sil", "oge": 0}, {"is": "sil", "oge": 0}], [{"is": "sekle_foto", "oge": 1, "yol": str(dis / "gizli.jpg")}],
@@ -241,7 +241,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     assert cv2.imdecode(np.fromfile(is_ / "belge.png", np.uint8), 1).shape == (800, 1000, 3)
     os.utime(belge, (1, 1))  # kullanıcı bu arada Tayf'ta kaydetti
     ilk = Path(belge).read_bytes()
-    assert "belge (2).tsf" in c.arac("belge_degistir", yol=belge, islemler=[{"is": "sil", "oge": 0}])[0]
+    assert "belge (1).tsf" in c.arac("belge_degistir", yol=belge, islemler=[{"is": "sil", "oge": 0}])[0]
     assert Path(belge).read_bytes() == ilk, "kullanıcının değiştirdiği belgenin üstüne yazılmaz"
     assert "Tayf açık değil" in c.arac("pencere_bak", True)[0]
     print("tamam belge")

@@ -257,7 +257,7 @@ def gonder(d, yol, im):
     for _ in range(2):  # ikincisi öncekinin üstüne yazmaz
         w.bolume_git(1)
         eylem(st, "Ayzıt").trigger()
-    bekle(lambda: w.yol and w.yol.name == "deneme_ulgen (2).png" and w.foto)
+    bekle(lambda: w.yol and w.yol.name == "deneme_ulgen (1).png" and w.foto)
     yeni = cv2.imread(str(d / "deneme_ulgen.png"), cv2.IMREAD_UNCHANGED)
     assert gorunen(w) == ["ayzit"] and yeni.shape[:2] == im.shape[:2] and (yeni[5, 5, :3] == 255).all() and yol.read_bytes() == ilk
     w.bolume_git(1)
