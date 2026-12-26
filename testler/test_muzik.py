@@ -20,11 +20,13 @@ import besteci
 import gecis
 import makam
 import motor
+import oneri
 import muzik
 import muzikkit
 import muzikmakam
 import muzikolcum
 import muzikses
+import muzikyardim
 import ses
 import uygulama
 from beste import ADIM, OLCU, PPQ
@@ -925,6 +927,77 @@ def eklentiler(w, d):
     w.kayitli = w.gecmis[w.sira]
 
 
+def yardimcilar(w):
+    """Şablonlar, düzen önerisi, notlar, geçmiş listesi, kısayollar, ses ayarları."""
+    def temiz():
+        w.kayitli = w.gecmis[w.sira]
+    m = QMenu()
+    for ad in oneri.SABLONLAR:
+        temiz()
+        w.sablon_ac(ad)
+        assert w.v["tempo"] == oneri.SABLONLAR[ad][0] and w.proje is None
+    w.sablon_sakla("Benimki")
+    w._sablon_menusu(m)
+    assert {*oneri.SABLONLAR, "Benimki"} <= {e.text() for e in m.actions()}
+    n = len(w.v["kanallar"])
+    temiz()
+    w.yeni()
+    w.sablon_ac(w.sakli_sablonlar()[0])
+    assert len(w.v["kanallar"]) == n and w.proje is None, "şablon yeni proje açar; kaydedince şablonun üstüne yazılmaz"
+    QTimer.singleShot(200, lambda: next(b for b in QApplication.activeModalWidget().buttons() if b.text() == "Sil").click())
+    w.sablon_sil(w.sakli_sablonlar()[0])
+    assert not w.sakli_sablonlar()
+    # boş projede öneri bir şey bozmaz
+    temiz()
+    w.yeni()
+    once = json.dumps(w.v)
+    w.duzen_oner("Şarkı")
+    assert json.dumps(w.v) == once
+    temiz()
+    w.ornek_ac()
+    w.duzen_oner("Şarkı")
+    w._duzen_menusu()
+    assert len(w.v["duzenler"]) == 2 and w.sarki and [x[1] for x in w.v["isaretler"]][:3] == ["Giriş", "Kıta", "Nakarat"]
+    cek(w, "14-duzen")
+    # geçmiş
+    w.v["tempo"] += 5
+    w.degisti()
+    w.adim()
+    w.gecmis_ac()
+    p = w.p_gecmis
+    assert [p.liste.item(i).text() for i in range(p.liste.count())] == ["Açılış", "Düzen eklendi: Şarkı", "Tempo"]
+    w.notlar_ac()
+    w.p_not.yazi.setPlainText("Nakarat iki kez")
+    p.liste.setCurrentRow(0)
+    p._git()
+    assert w.sira == 0 and p.liste.count() == 4 and p.liste.item(3).text() == "Proje notları" and w.p_not.yazi.toPlainText() == "", "yazılmayı bekleyen not da adım olur"
+    p.liste.setCurrentRow(3)
+    p._git()
+    assert w.p_not.yazi.toPlainText() == w.v["not"] == "Nakarat iki kez"
+    w.p_not.close()
+    p.close()
+    # kısayollar
+    k = muzikyardim.Kisayollar(w)
+    geri, ornek = w.komutlar["Düzen/Geri al"], w.komutlar["Dosya/Örnek şarkıyı aç"]
+    k.sec("Dosya/Örnek şarkıyı aç")
+    k._yaz("Ctrl+Z")
+    assert ornek.shortcut().toString() == "Ctrl+Z" and geri.shortcut().isEmpty() and "Geri al" in k.durum.text()
+    k._yaz("Z")
+    assert ornek.shortcut().toString() == "Ctrl+Z", "nota çalan tuş kısayol olmaz"
+    assert w._ayar("muzik/kisayollar") == {"Dosya/Örnek şarkıyı aç": "Ctrl+Z", "Düzen/Geri al": ""}
+    k.ara.setText("geçmiş")
+    assert sum(not k.agac.topLevelItem(i).isHidden() for i in range(k.agac.topLevelItemCount())) == 1
+    k._sifirla()
+    assert geri.shortcut().toString() == "Ctrl+Z" and ornek.shortcut().isEmpty() and not w._ayar("muzik/kisayollar")
+    # ses ayarları
+    s = muzikyardim.SesAyarlari(w)
+    s.tampon.setCurrentIndex(s.tampon.findData("Güvenli"))
+    s.tampon.activated.emit(s.tampon.currentIndex())
+    assert w.ses_ayari() == {"aygit": "", "tampon": "Güvenli"}
+    w.ses_ayari({"aygit": "", "tampon": motor.TAMPON})
+    temiz()
+
+
 def moduller(w):
     """Kutular: ekleme, kablo çekme, seçilenin paneli, makro, kanal kutusu, saklama, geri alma."""
     w.yeni()
@@ -1195,6 +1268,8 @@ def main(d):
     print("tamam eklentiler")
     moduller(w)
     print("tamam moduller")
+    yardimcilar(w)
+    print("tamam yardimcilar")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

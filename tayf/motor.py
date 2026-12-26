@@ -26,7 +26,8 @@ from beste import PPQ
 from ses import BLOK, HIZ
 
 SAKLA = 350_000_000   # saklanan notaların bayt sınırı
-EN_KAT = 3
+TAMPONLAR = {"Kısa": (1, "58 ms, hafif projede"), "Dengeli": (3, "58 ile 174 ms arası"), "Güvenli": (6, "350 ms'ye kadar, ağır projede")}  # bir yazışta en çok kaç parça
+TAMPON = "Dengeli"
 SESSIZ = np.zeros((2, BLOK), np.float32)
 CANLI_TUT = 5 * HIZ   # klavyeden basılan nota en çok bu kadar sürer
 
@@ -744,6 +745,12 @@ class Hazirlayici(threading.Thread):
         self.join(3)
 
 
+def aygitlar():
+    """Takılı ses çıkışlarının adları."""
+    from PyQt5.QtMultimedia import QAudio, QAudioDeviceInfo
+    return list(dict.fromkeys(d.deviceName() for d in QAudioDeviceInfo.availableDevices(QAudio.AudioOutput)))
+
+
 class Calar(QThread):
     """Motorun sesini aygıta yazar. Aygıt yoksa sessizce, gerçek zamanda ilerler; böylece ekran yine çalışır."""
     aygit_yok = pyqtSignal(str)
@@ -754,7 +761,11 @@ class Calar(QThread):
         self.m, self.kapan, self.yeniden = motor, False, False
         self.kat, self.yazilanlar = 1, deque(maxlen=5)  # bir yazışta kaç parça; ağır projede artar, takılmaz ama canlı çalınan nota biraz geç duyulur
         self.yazilan, self.bekleyen, self.iz, self.aygit = 0, 0, deque(maxlen=400), ""
-        self.no = 0
+        self.no, self.ayar, self.en_kat = 0, {"aygit": "", "tampon": TAMPON}, TAMPONLAR[TAMPON][0]
+
+    def ayarla(self, ayar):
+        """Aygıtı ve tamponu değiştirir; ses kısa bir an kesilip yeni ayarla sürer."""
+        self.ayar, self.yeniden = ayar, True
 
     def duyulan(self):
         """Şu an kulağa gelen vuruş konumu ve onu başlatan emrin sayısı."""
@@ -773,11 +784,14 @@ class Calar(QThread):
         b.setCodec("audio/pcm")
         b.setByteOrder(QAudioFormat.LittleEndian)
         b.setSampleType(QAudioFormat.SignedInt)
-        d = QAudioDeviceInfo.defaultOutputDevice()
+        self.en_kat = TAMPONLAR[self.ayar["tampon"]][0]
+        self.kat = min(self.kat, self.en_kat)
+        self.yazilanlar.clear()
+        d = next((d for d in QAudioDeviceInfo.availableDevices(QAudio.AudioOutput) if d.deviceName() == self.ayar["aygit"]), None) or QAudioDeviceInfo.defaultOutputDevice()  # seçilen takılı değilse Windows'unki
         if d.isNull() or not d.isFormatSupported(b):
             return None
         c = QAudioOutput(d, b)
-        c.setBufferSize(5 * EN_KAT * BLOK * 4)  # Windows bunu beşe böler, her yazışa birini ayırır: 58 ile 174 ms arası
+        c.setBufferSize(5 * self.en_kat * BLOK * 4)  # Windows bunu beşe böler, her yazışa birini ayırır: 58 ile 174 ms arası
         g = c.start()
         if c.error() != QAudio.NoError or g is None:
             return None
@@ -810,7 +824,7 @@ class Calar(QThread):
 
     def _sesli(self, c, g):
         from PyQt5.QtMultimedia import QAudio
-        dongu, dilim = QEventLoop(), EN_KAT * BLOK * 4
+        dongu, dilim = QEventLoop(), self.en_kat * BLOK * 4
         dilimli = sys.platform == "win32"
         try:
             while not self.kapan and not self.yeniden:
@@ -828,7 +842,7 @@ class Calar(QThread):
                         self.m.istek.geldi.clear()
                     continue
                 y = self.m.yuk
-                self.kat = min(self.kat + 1, EN_KAT) if y > 0.45 + 0.2 * self.kat else max(self.kat - 1, 1) if y < 0.1 + 0.2 * self.kat else self.kat
+                self.kat = min(self.kat + 1, self.en_kat) if y > 0.45 + 0.2 * self.kat else max(self.kat - 1, 1) if y < 0.1 + 0.2 * self.kat else self.kat
                 x = np.concatenate([self._parca() for _ in range(self.kat)], 1)
                 self.yazilanlar.append(self.kat * BLOK)
                 g.write((np.clip(x, -1, 1).T * 32767).astype("<i2").tobytes())

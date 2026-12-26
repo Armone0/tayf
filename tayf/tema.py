@@ -396,6 +396,11 @@ QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {V
 QListWidget {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; outline: 0; }}
 QTreeView#agac {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 4px; outline: 0; }}
 QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 3px; }}
+QTreeWidget::item {{ color: {YAZI2}; padding: 4px 2px; border: 0; }}
+QTreeWidget::item:hover {{ background: {CUBUK}; }}
+QTreeWidget::item:selected {{ background: {SECILI}; color: {YAZI}; }}
+QTreeWidget::branch {{ background: transparent; }}
+QTreeWidget::branch:selected {{ background: {SECILI}; }}
 QListWidget::item:hover {{ background: {CUBUK}; }}
 QListWidget::item:selected {{ background: {SECILI}; color: {YAZI}; border-left: 2px solid {VURGU}; }}
 QListWidget#maskeler::item {{ padding: 6px; }}

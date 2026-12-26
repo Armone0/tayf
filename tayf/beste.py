@@ -551,6 +551,8 @@ def denetle(v):
     if "makamlar" in v:
         v["makamlar"] = [makam.denetle(m) for m in v["makamlar"]][:100]
     otomasyon.denetle(v)
+    if "not" in v:
+        v["not"] = str(v["not"])[:20000]
     _duzen_denetle(v)
     if v.get("duzenler"):
         _sayi(v["duzen"], 0, len(v["duzenler"]) - 1)

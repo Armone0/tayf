@@ -37,6 +37,7 @@ from muzikeklenti import EklentiPaneli, Eklentili
 from muzikkit import COK_KAYITLI, Kitli, PedPaneli
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
 from muzikses import Klipli
+from muzikyardim import Yardimcili
 from parcalar import AnaPencere, Isci, Kaydirici
 
 IZGARALAR = {"Yakınlığa göre": 0, "Ölçü": OLCU, "Vuruş": PPQ, "1/2 vuruş": PPQ // 2, "1/3 vuruş": PPQ // 3, "Adım": ADIM, "1/6 vuruş": PPQ // 6, "1/2 adım": ADIM // 2, "Serbest": 1}
@@ -327,7 +328,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, Yardimcili, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -819,9 +820,13 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         E(m, "Yeni", self.yeni, "Ctrl+N")
         ac = E(m, "Aç...", self.ac_sor, "Ctrl+O")
         E(m, "Örnek şarkıyı aç", self.ornek_ac)
+        s = m.addMenu("Şablondan yeni")
+        s.aboutToShow.connect(lambda s=s: self._sablon_menusu(s))
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.proje_kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", self.farkli_kaydet, "Ctrl+Shift+S")
+        m.addSeparator()
+        E(m, "Proje notları...", self.notlar_ac, "Ctrl+Shift+N")
         m.addSeparator()
         E(m, "Ses dosyası ekle...", self.ses_ekle_sor, "Ctrl+I")
         E(m, "SoundFont ya da SFZ ekle...", self.cok_kayitli_sor)
@@ -834,6 +839,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
         m = cubuk.addMenu("Dü&zen")
         self.e_geri, self.e_ileri = E(m, "Geri al", lambda: self.gecmise_git(-1), "Ctrl+Z"), E(m, "İleri al", lambda: self.gecmise_git(1), "Ctrl+Y")
+        E(m, "Geçmiş...", self.gecmis_ac, "Ctrl+Alt+Z")
         m.addSeparator()
         E(m, "Kes", lambda: self.kopyala(True), "Ctrl+X")
         E(m, "Kopyala", self.kopyala, "Ctrl+C")
@@ -880,6 +886,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         E(m, "Bütün sesleri sustur", self.sustur, "Ctrl+H")
         E(m, "Ses aygıtını yeniden bul", self.motor.aygiti_yenile)
         E(m, "MIDI klavyeyi bul", self.midi_yenile)
+        E(m, "Ses ayarları...", self.ses_ayarlari_ac)
 
         m = cubuk.addMenu("&Görünüm")
         for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"), ("Ölçerler", "Shift+F12"))):
@@ -894,6 +901,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         m = cubuk.addMenu("&Yardım")
         E(m, "Müzik eğitimi", self.egitim, "F1")
         E(m, "Kısayollar", self.kisayollar)
+        E(m, "Kısayolları değiştir...", self.kisayollari_degistir)
+        self._kisayol_kur()
 
         t = QToolBar(movable=False, floatable=False, objectName="genis")
         self.addToolBar(t)
@@ -1143,6 +1152,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
     def _baslik(self):
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
+        if getattr(self, "p_gecmis", None) and self.p_gecmis.isVisible():
+            self.p_gecmis.goster()
         self.setWindowTitle(f"{'*' if self.kaydedilmemis_mi() else ''}{self.ad} - {self.AD}" if self.acik else self.AD)
 
     def _her_seyi_goster(self):
@@ -1158,6 +1169,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self._desenleri_goster()
         self._gruplari_goster()
         self._duzen_goster()
+        self._yardimcilari_goster()
         self.kanal_goster(True)
         self._iz_goster()
         self._oto_goster()
@@ -1289,6 +1301,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         super().showEvent(e)
         if not self.motor.acik:
             self.motor.ac()
+            self.motor.ses_ayari(self.ses_ayari())
             self.motor.metronom(self.e_metronom.isChecked())
             self.motor.kanal(self.kanal_no)
             self.motor.yukle(self.v, self.sarki, self.desen_no, self.ornekler)
@@ -1519,6 +1532,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             a.setCheckable(True)
             a.setChecked(i == self.v.get("duzen", 0))
         m.addSeparator()
+        self._oneri_menusu(m.addMenu(tema.simge("degnek"), "Desenlerden düzen kur"))
         m.addAction("Yeni boş düzen", lambda: self._duzen_isi(lambda: beste.duzen_ekle(self.v)))
         m.addAction("Bu düzenin kopyası", lambda: self._duzen_isi(lambda: beste.duzen_ekle(self.v, True)))
         if len(self.v.get("duzenler", ())) > 1:
