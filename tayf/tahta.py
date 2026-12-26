@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Akana'nın hesabı: tahtadaki öğeler, elle çizilmiş görünüm, şekle bağlanan oklar ve dosyası. Arayüzü bilmez."""
 import base64
+import hashlib
 import heapq
 import json
 import math
@@ -855,6 +856,15 @@ def oku(veri):
         raise ValueError("Bu tahta Tayf'ın daha yeni bir sürümünde kaydedilmiş.") from None
 
 
+def _sabit_nokta(p):
+    """Dosyadaki bağlanma oranı kenara kadar gider, bizimki kenardan içeride kalır."""
+    return [0.5 + (_sayi(x, 0, 1) - 0.5) * 0.6 for x in p[:2]] if isinstance(p, list) and len(p) >= 2 else (0.5, 0.5)
+
+
+def resim_turu(veri):
+    return "jpeg" if veri[:2] == b"\xff\xd8" else "webp" if veri[8:12] == b"WEBP" else "gif" if veri[:3] == b"GIF" else "png"
+
+
 def excalidraw_oku(veri):
     """.excalidraw dosyası -> (belge, alınamayan öğe sayısı). Biçim herkese açık JSON'dur."""
     try:
@@ -873,11 +883,11 @@ def excalidraw_oku(veri):
         try:
             tur = turler[e["type"]]
             uc = lambda k: {None: "", "triangle": "ucgen"}.get(e.get(k), "ok") if tur == "ok" else ""
-            bag = lambda k: (no[e[k]["elementId"]], 0.5, 0.5) if e.get(k) and e[k].get("elementId") in no else None
+            bag = lambda k: (no[e[k]["elementId"]], *_sabit_nokta(e[k].get("fixedPoint"))) if e.get(k) and e[k].get("elementId") in no else None
             g = e.get("groupIds") or []
             o = Oge(no[e["id"]], tur, e["x"], e["y"], abs(e.get("width") or 0), abs(e.get("height") or 0), math.degrees(_sayi(e.get("angle") or 0)),
                     e.get("strokeColor"), e.get("backgroundColor"), {"cross-hatch": "capraz", "solid": "duz"}.get(e.get("fillStyle"), "tarama"),
-                    e.get("strokeWidth") or 2, {"dashed": "kesik", "dotted": "nokta"}.get(e.get("strokeStyle"), "duz"), e.get("roughness") or 0, bool(e.get("roundness")),
+                    e.get("strokeWidth") or 2, {"dashed": "kesik", "dotted": "nokta"}.get(e.get("strokeStyle"), "duz"), e.get("roughness") or 0, bool(e.get("roundness") or e.get("elbowed")),
                     (100 if e.get("opacity") is None else e["opacity"]) / 100, abs(int(e.get("seed") or 1)) % 2 ** 31, e.get("points") or (),
                     bag("startBinding"), bag("endBinding"), uc("startArrowhead"), uc("endArrowhead"),
                     grup=gruplar.setdefault(g[-1], len(gruplar) + 1) if g else 0, dik=bool(e.get("elbowed")))
@@ -906,3 +916,73 @@ def excalidraw_oku(veri):
             sonuc[y.id] = y
     var = lambda x: x if x and x.id in sonuc and not cizgi_mi(sonuc[x.id]) else None
     return Belge(tuple(o._replace(bas=var(o.bas), son=var(o.son)) for o in sonuc.values()), zemin), eksik
+
+
+def excalidraw_yaz(b, yazi):
+    """Tahtayı .excalidraw olarak yazar. yazi(o) -> (kutusunun köşesine göre x, y, en, boy, satırlarına bölünmüş metin)."""
+    turler = {"kutu": "rectangle", "baklava": "diamond", "elips": "ellipse", "ok": "arrow", "cizgi": "line", "kalem": "freedraw", "yazi": "text", "resim": "image"}
+    d, L, dosyalar = {o.id: o for o in b.ogeler}, [], {}
+    baglilar = {}
+    for o in b.ogeler:
+        for x in (o.bas, o.son):
+            if x and x.id in d and d[x.id].tur not in CIZGILER:
+                baglilar.setdefault(x.id, []).append({"id": f"o{o.id}", "type": "arrow"})
+
+    def bag(x):
+        if not x or x.id not in d or d[x.id].tur in CIZGILER:
+            return None  # orada kapalı çizgiye ok bağlanmaz
+        return {"elementId": f"o{x.id}", "mode": "orbit", "focus": 0, "gap": BOSLUK, "fixedPoint": [round((k - 0.5) / 0.6 + 0.5, 4) for k in (x.u, x.v)]}
+
+    def oge(o, tur, **ek):
+        return {"id": f"o{o.id}", "type": tur, "x": o.x, "y": o.y, "width": o.w, "height": o.h, "angle": math.radians(o.aci), "strokeColor": o.cizgi,
+                "backgroundColor": o.dolgu or "transparent", "fillStyle": {"capraz": "cross-hatch", "duz": "solid"}.get(o.doku, "hachure"), "strokeWidth": o.kalinlik,
+                "strokeStyle": {"kesik": "dashed", "nokta": "dotted"}.get(o.stil, "solid"), "roughness": min(o.puruz, 2), "opacity": round(o.opaklik * 100),
+                "groupIds": [f"g{o.grup}"] if o.grup else [], "frameId": None, "roundness": None, "seed": o.tohum, "version": 1, "versionNonce": o.tohum, "isDeleted": False,
+                "boundElements": baglilar.get(o.id, []), "updated": 1, "link": None, "locked": False, **ek}
+
+    for o in b.ogeler:
+        tur, ek = turler[o.tur], {}
+        if o.tur in ("kutu", "baklava") and o.yuvarlak:
+            ek["roundness"] = {"type": 3 if o.tur == "kutu" else 2}
+        elif o.tur in CIZGILER:
+            a = o.noktalar[0]
+            ek = {"x": o.x + a[0], "y": o.y + a[1], "points": [[x - a[0], y - a[1]] for x, y in o.noktalar], "lastCommittedPoint": None}
+            if o.tur == "kalem":
+                ek |= {"pressures": [], "simulatePressure": True, "strokeWidth": o.kalinlik / 1.6}
+            else:
+                uc = lambda u: {"ok": "arrow", "ucgen": "triangle"}.get(u) if o.tur == "ok" else None
+                ek |= {"startBinding": bag(o.bas), "endBinding": bag(o.son), "startArrowhead": uc(o.uc_bas), "endArrowhead": uc(o.uc_son)}
+                if o.yuvarlak and not o.dik:
+                    ek["roundness"] = {"type": 2}
+                if o.tur == "ok":
+                    ek["elbowed"] = o.dik
+                    if o.dik:
+                        ek |= {"fixedSegments": None, "startIsSpecial": None, "endIsSpecial": None}
+        elif o.tur == "resim":
+            no = hashlib.sha1(o.resim).hexdigest()
+            mime = f"image/{resim_turu(o.resim)}"
+            dosyalar[no] = {"mimeType": mime, "id": no, "dataURL": f"data:{mime};base64,{base64.b64encode(o.resim).decode()}", "created": 1}
+            ek = {"fileId": no, "status": "saved", "scale": [1, 1], "strokeColor": "transparent"}
+        e = oge(o, tur, **ek)
+        if o.metin and o.tur != "resim":
+            x, y, w, h, metin = yazi(o)
+            ek_en = w * 0.35  # oradaki yazı tipi daha geniştir, dar kutuda son harfler kesilir
+            x, w = x - ek_en * {"sol": 0, "orta": 0.5, "sag": 1}[o.hiza], w + ek_en
+            m = dondur((o.x + x + w / 2, o.y + y + h / 2), orta(o), o.aci)
+            t = {"strokeColor": yazi_rengi(o), "backgroundColor": "transparent", "text": metin, "originalText": o.metin, "fontSize": o.boy / 1.25 if o.tip == "el" else o.boy / 0.9,
+                 "fontFamily": 5 if o.tip == "el" else 6, "textAlign": {"sol": "left", "sag": "right"}.get(o.hiza, "center"), "lineHeight": 1.25, "autoResize": True,
+                 "x": m[0] - w / 2, "y": m[1] - h / 2, "width": w, "height": h, "verticalAlign": "top", "containerId": None}
+            if o.tur == "yazi":
+                L.append({**e, **t})
+                continue
+            t |= {"id": f"y{o.id}", "type": "text", "boundElements": [], "angle": e["angle"], "verticalAlign": "middle"}
+            if o.tur in ("cizgi", "kalem"):  # orada çizginin yazısı olmaz: yanında durur, birlikte taşınır
+                e["groupIds"] = [f"y{o.id}", *e["groupIds"]]
+            else:
+                t["containerId"] = e["id"]
+                e["boundElements"] = [*e["boundElements"], {"id": t["id"], "type": "text"}]
+            L += [e, {**oge(o, "text"), **t, "groupIds": e["groupIds"]}]
+            continue
+        L.append(e)
+    return json.dumps({"type": "excalidraw", "version": 2, "source": "Tayf", "elements": L,
+                       "appState": {"viewBackgroundColor": b.zemin, "gridSize": None}, "files": dosyalar}, ensure_ascii=False).encode()
