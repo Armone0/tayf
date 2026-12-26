@@ -19,6 +19,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, yaylı çalgılar:** keman, viyola, viyolonsel, kontrbas, kabak kemane, klasik kemençe ve yaylı topluluğu. Yay baskısı, yeri, hışırtısı, sürdin, vibrato, titrek yay ve parmakla çekme ayarlanır.
 - **Korkut, yeni sentezleyiciler:** Dalga tablosu (8 hazır tablo ya da kendi kaydın), Toplamalı (üst sesler fareyle çizilir), Dörtlü FM (8 bağlantı biçimi) ve Tanecikli (sesi küçük tanelere bölüp dağıtır, kendi kaydınla da çalışır). Yaylılarla birlikte 27 hazır ses gelir.
 - **Korkut, perde efektleri:** Perde düzeltme (diziye ya da makama çeker), Perde kaydırma, Sıklık kaydırma ve Vokoder.
+- **Korkut, VST3 eklentileri:** bilgisayardaki VST3 çalgı ve efektleri bulunur, kanal ve efekt menülerinden eklenir, kendi pencereleri açılır. Ayarları projeyle saklanır; sekiz ayarı panele getirilip otomasyona ya da MIDI düğmesine bağlanabilir. Her eklenti ayrı işlemde çalışır: biri çökerse Korkut ve öbür sesler sürer, "Yeniden yükle" onu geri getirir.
+- **Korkut, gecikme dengeleme:** sesi geciktiren efektlerin olduğu izlerle öbürleri aynı anda duyulur. Dışa aktarılan dosyanın başındaki boşluk da atılır.
 - **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
 - **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
 - **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.
@@ -56,6 +58,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- **Korkut, ses motoru:** durduğunda çıkan "Yeniden başlat" düğmesi hata veriyordu, artık çalışıyor.
 - **Çerçevedeki fotoğraf:** bir kez döndürülünce düz hâline getirilemiyordu; açı kutusu artık açık, tutamaçlar çerçeveyle birlikte döner.
 - **Ekrandan taşan öğe:** tutamaçları görünen kenarda durur, küçültülebilir (Ülgen'de de).
 - **Umay:** uzayan yazı altındakinin üstüne binmez, onu aşağı iter; kısalınca geri döner.

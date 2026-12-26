@@ -541,10 +541,11 @@ def mikser(w):
     assert w.v["mikser"][2]["solo"]
     w.gecmise_git(-1)
     w.iz_sec(5)
-    for tur in muzik.sesefekt.EFEKTLER:  # her efektin paneli açılır
+    turler = [t for t in muzik.sesefekt.EFEKTLER if t != "eklenti"]
+    for tur in turler:  # her efektin paneli açılır
         w.efekt_ekle(tur)
     e = w.v["mikser"][5]["efekt"]
-    assert len(e) == len(muzik.sesefekt.EFEKTLER) and w.e_liste.count() == len(e)
+    assert len(e) == len(turler) and w.e_liste.count() == len(e)
     for _ in range(9):
         w.efekt_ekle("bit")
     assert len(e) == beste.EN_COK_EFEKT and not w.e_ekle_d.isEnabled()
@@ -873,6 +874,57 @@ def derin_ses(w):
     w.kayitli = w.gecmis[w.sira]
 
 
+def eklentiler(w, d):
+    """VST3: arama, menüler, panel, denetim bağlama, pencerede değişen ayarın projeye yazılması."""
+    import base64
+
+    import eklenti
+    betik = str(Path(__file__).with_name("sahte_eklenti.py"))
+    eklenti._komut = lambda *a: [sys.executable, betik, *a]
+    eklenti.klasorler = lambda ek=(): [Path(x) for x in ek]
+    w.yeni()
+    w.motor.kapat()
+    w.motor.ayri = False  # sahte eklentiyi bu işlem başlatsın
+    w._sesi_ac()
+    k = d / "vst"
+    k.mkdir()
+    for ad in ("calgi", "gecikmeli", "bozuk"):
+        (k / f"{ad}.vst3").write_bytes(b"x")
+    w.eklenti_ek = [str(k)]
+    w.eklentileri_tara()
+    bekle(lambda: len(w.eklentiler) == 3, 60)
+    assert (w.VERI / "eklentiler.json").is_file()
+    m = QMenu()
+    w._eklenti_menusu(m, True, lambda yol, ad: w.kanal_ekle((yol, ad)))
+    assert [a.text() for a in m.actions()][0] == "Bir" and any("Açılamayanlar (1)" in a.text() for a in m.actions())
+    m.actions()[0].trigger()
+    c = w.kanal()
+    p = w.k_paneller["eklenti"]
+    assert c["tur"] == "eklenti" and c["ad"] == "Bir" and p.isVisible() and not w.k_paneller["sentez"].isVisible() if "sentez" in w.k_paneller else True
+    bekle(lambda: p.ac.isEnabled(), 30)
+    p.bagla("ton", 0.2)
+    assert c["ayar"]["bag"][0] == "ton" and c["ayar"]["p1"] == 200 and p.o["p1"].deger() == 200
+    p.o["p1"]._yeni(700)
+    assert c["ayar"]["p1"] == 700 and muzik.otomasyon.aralik(w.v, ["kanal", c["id"], "p1"]) == ("Ton", 0, 1000) and not muzik.otomasyon.aralik(w.v, ["kanal", c["id"], "p2"])
+    p.ac.click()
+    bekle(lambda: "kapat" in p.ac.text(), 10)
+    p.ac.click()
+    bekle(lambda: c["ayar"]["durum"], 10)
+    assert base64.b64decode(w.kanal()["ayar"]["durum"]) == b"0.250"
+    p.coz("p1")
+    assert not p.o and p.ekle.isEnabled()
+    w.iz_sec(1)
+    w.sekme.setCurrentIndex(2)
+    w.eklenti_efekti(str(k / "gecikmeli.vst3"), "Bir")
+    p = w.e_paneller["eklenti"]
+    bekle(lambda: p.ac.isEnabled(), 30)
+    assert w.e_liste.item(w.e_liste.count() - 1).text() == "Bir" and w.e_ad.text() == "Bir" and not w.grab().isNull()
+    w.motor.kapat()
+    w.motor.ayri = True
+    w._sesi_ac()
+    w.kayitli = w.gecmis[w.sira]
+
+
 def olcerler(w):
     """Ölçerler sekmesi: çalan sesi alır, kapanınca bırakır; mikrofondan akort; bütün şarkının yüksekliği."""
     w.belge(beste.ornek(), {}, "örnek")
@@ -1047,6 +1099,8 @@ def main(d):
     print("tamam olcerler")
     derin_ses(w)
     print("tamam derin_ses")
+    eklentiler(w, d)
+    print("tamam eklentiler")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

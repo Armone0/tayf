@@ -35,6 +35,7 @@ class Hizmet:
         self.m = motor.Motor()
         self.ornekler, self.uyari = {}, deque()
         self.h, self.c = motor.Hazirlayici(self.m), None
+        self.giden = {}  # eklentilerin pencereye en son yollanan bilgisi
 
     def baslat(self):
         self.c = motor.Calar(self.m)
@@ -67,7 +68,8 @@ class Hizmet:
             m.izle = a[0]
             m.izlenen.clear()
         elif ad == "sifirla":
-            m.efekt = {}
+            m.kapat()
+            m.efekt, m.calgilar = {}, {}
             m.istek.append(("sustur",))
         elif ad == "aygit":
             if self.c:
@@ -76,6 +78,12 @@ class Hizmet:
             m.istek.append(("no", a[0]))
         elif ad == "dinle":
             m.istek.append(("dinle", a[0]))
+        elif ad == "eklenti":  # (hedef, işlem, ...)
+            b = m.bagli().get(a[0])
+            if b and a[1] == "yenile":
+                b.yenile()
+            elif b and b.k:
+                getattr(b.k, a[1])(*a[2:])
         elif ad == "tanit":  # burada hesaplanır, pencere beklemez
             m.istek.append(("dinle", calgi.tanit(a[0]) if a[1] is None else calgi.tanit_ses(*a[1])))
         else:
@@ -90,14 +98,17 @@ class Hizmet:
             ham.append(m.ham.popleft())
         while self.uyari:
             u.append(self.uyari.popleft())
+        ek = {k: h for k, b in m.bagli().items() if (h := b.haber()) and (h["durum"] or self.giden.get(k) != h)}
+        self.giden.update({k: {**h, "durum": ""} for k, h in ek.items()})
         tik, no = self.c.duyulan() if self.c else (m.tik, m.no)
-        return {"no": no, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "oto": m.oto, "aygit": self.c.aygit if self.c else "", "tayf": m.tayf(), "ham": np.concatenate(ham, 1) if ham else None, "tepe": tepe, "vuran": vuran, "uyari": u,
+        return {"no": no, "eklenti": ek, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "oto": m.oto, "aygit": self.c.aygit if self.c else "", "tayf": m.tayf(), "ham": np.concatenate(ham, 1) if ham else None, "tepe": tepe, "vuran": vuran, "uyari": u,
                 "kisma": {no: e.kisma for no, e in list(m.efekt.items()) if hasattr(e, "kisma")}}
 
     def kapat(self):
         if self.c:
             self.c.kapat()
         self.h.kapat()
+        self.m.kapat()
 
 
 
@@ -116,6 +127,7 @@ class SesMotoru(QObject):
         self.tik, self.bitti, self.yuk, self.aygit, self.kisma, self.oto = 0.0, False, 0.0, "", {}, {}
         self.tayf, self._izlenen = None, None
         self.dinlenen, self._ham = None, []
+        self.eklenti, self._yeni_ek = {}, {}  # {hedef: eklentinin bilgisi}, pencerenin daha almadıkları
         self.no, self._tepe, self._vuran, self._giden = 0, None, {}, {}
         self.kilit, self.sira, self.yerel, self.surec = threading.Lock(), queue.Queue(), None, None
         self.tur, self.bitis = object(), threading.Event()  # bu açılışın kimliği; yerelde çalışan bittiğinde
@@ -210,6 +222,9 @@ class SesMotoru(QObject):
                 self.tik, self.bitti = d["tik"], d["bitti"]
             self.yuk, self.aygit, self.kisma, self.oto = d["yuk"], d["aygit"], d["kisma"], d["oto"]
             self.tayf = d["tayf"]
+            for k, h in d["eklenti"].items():
+                self._yeni_ek[k] = {**h, "durum": h["durum"] or self._yeni_ek.get(k, {}).get("durum", "")}
+                self.eklenti[k] = h
             if d["ham"] is not None:
                 self._ham = [*self._ham[-60:], d["ham"]]
             t = self._tepe
@@ -272,6 +287,16 @@ class SesMotoru(QObject):
         with self.kilit:
             l, self._ham = self._ham, []
         return l
+
+    def eklentiye(self, hedef, islem, *a):
+        """hedef: ("kanal" ya da "efekt", no); islem: pencere, durum_iste, yenile."""
+        self._yolla("eklenti", hedef, islem, *a)
+
+    def eklenti_al(self):
+        """Son çağrıdan beri değişen eklenti bilgileri: {hedef: bilgi}."""
+        with self.kilit:
+            c, self._yeni_ek = self._yeni_ek, {}
+        return c
 
     def sonsuz(self, v):
         self._yolla("sonsuz", v)

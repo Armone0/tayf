@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel
 import beste
 import calgi
 import dosya
+import eklenti
 import kayitli
 import ses
 import tema
@@ -343,6 +344,8 @@ class Kitli:
 
     def ses_tanimi(self, ad):
         """Menüdeki ses -> (tür, ayarlar, ad). Saklanan sesin kayıtları projeye konur."""
+        if isinstance(ad, tuple):  # VST3 çalgısı: (yol, ad)
+            return "eklenti", {"yol": ad[0], "ad": ad[1], "durum": "", "bag": [""] * eklenti.DENETIM}, ad[1]
         if not isinstance(ad, Path):
             return (*calgi.hazir(ad), ad)
         d = self._sakli_oku(ad)

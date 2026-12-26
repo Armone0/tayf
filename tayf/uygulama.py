@@ -17,6 +17,10 @@ if "--ses-motoru" in sys.argv:  # paketteki müzik modülünün ses işlemi: pen
     import seshizmet
     seshizmet.calis(sys.argv[-1])
 
+if "--eklenti" in sys.argv or "--eklenti-tara" in sys.argv:  # müzik modülünün VST3 eklentisi: kendi işleminde
+    import eklenti
+    eklenti.ana(sys.argv)
+
 import cv2
 import numpy as np
 from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal

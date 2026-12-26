@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from PyQt5.QtCore import QEvent, QRect, QSettings, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QLinearGradient, QPainter
+from PyQt5.QtGui import QColor, QFont, QLinearGradient, QPainter, QShowEvent
 from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
                              QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
@@ -32,6 +32,7 @@ from muzikolcum import Olcumlu
 from muzikoto import Otomasyonlu
 from muzikderin import Derinli
 from muzikefekt import BozmaEgrisi, Efektli, EkolayzerEgrisi
+from muzikeklenti import EklentiPaneli, Eklentili
 from muzikkit import COK_KAYITLI, Kitli, PedPaneli
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
 from muzikses import Klipli
@@ -265,7 +266,7 @@ ARAC_KAROLARI = (
     ("Türk müziği", (("Makam ezgisi", "Makam ezgisi", "nota"), ("Tezene vuruşu", "Tezene", "tel"), ("Süsle", "Süsle", "imza"), ("Koma seslerine çek", "Komala", "koma"), ("Makamlar", "Makamlar", "kitap"))),
 )
 ARAC_AD = {"Strum": "Tel tarama", "Flam": "Çift vuruş"}  # ekrandaki adı; besteci.ARACLAR'daki anahtar değişmez
-TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "tablo": "dalga", "topla": "olcer", "fm4": "piyano", "tane": "dalga", "yayli": "strum", "ornek": "dalga", "kayit": "nota", "kit": "davul"}
+TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "tablo": "dalga", "topla": "olcer", "fm4": "piyano", "tane": "dalga", "yayli": "strum", "ornek": "dalga", "kayit": "nota", "kit": "davul", "eklenti": "tasarim"}
 HAZIR_SIMGE = {"Kit": "adimlar", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum", "Yaylı": "strum", "Dalga tablosu": "dalga", "Derin sentez": "piyano", "Tanecikli": "sivi"}
 
 
@@ -325,11 +326,12 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
     ilerledi = pyqtSignal(float)
+    taraniyor = pyqtSignal(int, int, str)
 
     def __init__(self):
         super().__init__()
@@ -353,6 +355,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
             QTimer(self, interval=60000, timeout=self.kurtarma_yaz).start()
+        self._eklenti_kur()
         self.aktar_isci = Isci(self, False)
         self.aktar_isci.bitti.connect(self._aktarildi)
         self.aktar_isci.hata.connect(self._aktarilamadi)
@@ -713,6 +716,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
             for tur in turler:
                 m.addAction(f"   {sesefekt.EFEKTLER[tur].AD}", lambda tur=tur: self.efekt_ekle(tur))
         m.addSeparator()
+        z = m.addMenu("VST3 efektleri")
+        z.aboutToShow.connect(lambda z=z: self._eklenti_menusu(z, False, self.eklenti_efekti))
+        m.addSeparator()
         z = m.addMenu("Hazır zincirler")
         for ad, l in sesefekt.ZINCIRLER.items():
             z.addAction(ad, lambda ad=ad, l=l: self.zincir_ekle(l, ad))
@@ -963,6 +969,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
         a.aboutToShow.connect(lambda a=a: self._sakli_menusu(a, islev, kit))
         a.hovered.connect(lambda e: self._tanit(e.data()))
         a.aboutToHide.connect(lambda: self._tanit(None))
+        if kit:
+            a = m.addMenu(tema.simge("tasarim"), "VST3 çalgıları")
+            a.aboutToShow.connect(lambda a=a: self._eklenti_menusu(a, True, lambda yol, ad: islev((yol, ad))))
         m.addSeparator()
         for grup, h in calgi.HAZIR.items():
             if grup == "Kit" and not kit:
@@ -1234,6 +1243,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
                 self._konum_goster()
         self._oto_yurut()
         self._olcum_yurut()
+        self._eklentileri_yurut()
         for o in (self.duzen, self.piyano, self.egriler):
             if o.isVisible():
                 o.yurut()
@@ -1290,7 +1300,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
         self.bildir(f"Ses motoru durdu: {m}", dugme=("Yeniden başlat", self._sesi_ac))
 
     def _sesi_ac(self):
-        self.showEvent(QEvent(QEvent.Show))
+        self.showEvent(QShowEvent())
 
     # --- bilgisayar klavyesi ---
 
@@ -1585,7 +1595,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
         self.k_ad.setText(k["ad"])
         self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border-radius: 4px; min-width: 16px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
         tema.menu_tak(self.k_renk, self._renk_menusu(QMenu(self.k_renk), lambda r: (k.update(renk=r), self.degisti(notalar=False), self.kanal_goster(True))))
-        ses_ad = k["ayar"].get("ses") if k["tur"] in ("ornek", "kayit") else k["ayar"]["tur"] if k["tur"] == "davul" else calgi.hazir_adi(k["tur"], k["ayar"])
+        ses_ad = k["ayar"].get("ses") if k["tur"] in ("ornek", "kayit") else k["ayar"].get("ad") if k["tur"] == "eklenti" else k["ayar"]["tur"] if k["tur"] == "davul" else calgi.hazir_adi(k["tur"], k["ayar"])
         ses_ad = "" if ses_ad == calgi.ADLAR[k["tur"]] else ses_ad
         self.k_calgi.setText(" " + calgi.ADLAR[k["tur"]] + (f" · {ses_ad}" if ses_ad else ""))
         self.k_calgi.setIcon(tema.simge(TUR_SIMGE.get(k["tur"], "nota")))
@@ -1600,11 +1610,17 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
     def _panel(self, paneller, yigin, tur, tanimlar, islev):
         """Türün ayar panelini gösterir; panel ilk istenişte kurulur."""
         if tur and tur not in paneller:
-            p = paneller[tur] = PedPaneli(self, satir) if tur == "kit" else self.ayar_paneli(tur, tanimlar[tur], islev, (lambda ad: ["efekt", self.efekt_no, ad]) if paneller is self.e_paneller else None)
+            p = paneller[tur] = PedPaneli(self, satir) if tur == "kit" else self._eklenti_paneli(paneller is self.e_paneller, islev) if tur == "eklenti" else self.ayar_paneli(tur, tanimlar[tur], islev, (lambda ad: ["efekt", self.efekt_no, ad]) if paneller is self.e_paneller else None)
             yigin.addWidget(p)
         for t, p in paneller.items():
             p.setVisible(t == tur)
         return paneller.get(tur)
+
+    def _eklenti_paneli(self, efekt, islev):
+        p = EklentiPaneli(self, MenuDugmesi, (lambda: ("efekt", self.efekt_no)) if efekt else lambda: ("kanal", self.kanal_no))
+        p.degisti.connect(islev)
+        self._odaksiz(p)
+        return p
 
     def ayar_paneli(self, tur, tanim, islev, hedef=None):
         """hedef(ad): ayarın otomasyondaki karşılığı; verilirse sağ tıkta otomasyon menüsü çıkar."""
@@ -1618,6 +1634,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
         if not k:
             return
         x = calgi.uret(k["tur"], k["ayar"], min(127, max(0, 60 + k["perde"])), int(0.4 * ses.HIZ), self.ornekler)
+        self.k_dalga.setVisible(k["tur"] != "eklenti")
         self.k_dalga.yaz(x[:, :2 * ses.HIZ], k["renk"])
         self._derin_goster()
 
@@ -1937,7 +1954,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
         self.e_liste.blockSignals(True)
         self.e_liste.clear()
         for e in m["efekt"]:
-            o = QListWidgetItem(sesefekt.EFEKTLER[e["tur"]].AD)
+            o = QListWidgetItem(sesefekt.adi(e))
             o.setFlags(o.flags() | Qt.ItemIsUserCheckable)
             o.setCheckState(Qt.Checked if e["acik"] else Qt.Unchecked)
             self.e_liste.addItem(o)
@@ -1950,7 +1967,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
     def _efekt_goster(self):
         e = self.efekt()
         sinif = sesefekt.EFEKTLER[e["tur"]] if e else None
-        self.e_ad.setText(sinif.AD if e else "")
+        self.e_ad.setText(sesefekt.adi(e) if e else "")
         self.e_ad.setVisible(bool(e))
         self.e_bos.setVisible(not self.e_liste.count())
         self.e_egri.setVisible(bool(e) and e["tur"] == "eko")
@@ -2023,10 +2040,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
         self.v["mikser"][self.iz_no][ad] = x
         self.degisti(notalar=False, bekle=bekle)
 
-    def efekt_ekle(self, tur):
+    def efekt_ekle(self, tur, **ayar):
         m = self.v["mikser"][self.iz_no]
         if len(m["efekt"]) < beste.EN_COK_EFEKT:
-            e = beste.efekt(self.v, tur)
+            e = beste.efekt(self.v, tur, **ayar)
             m["efekt"].append(e)
             self.efekt_no = e["id"]
             self.degisti(notalar=False)
@@ -2369,6 +2386,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, AnaP
         self.dok_isci.kapat()
         self.o_isci.kapat()
         self.aktar_isci.kapat()
+        self.tarama_dur = True
+        self.tarama_isci.kapat()
 
     def closeEvent(self, e):
         if self.uygulamayi_kapat:
