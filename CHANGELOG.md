@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Korkut, elektro gitar:** gerçek kayıtlardan üç yeni çalgı: temiz, distorsiyonlu ve sert distorsiyonlu. "Rock grubu" şablonu artık bunlarla açılır.
 - **Bitig, form doldurma:** doldurulabilir PDF'lerde alanlar mavi görünür; tıkla ve yaz, kutuyu işaretle, listeden seç. Tab sıradaki alana geçer. Türkçe harfler doğru görünür.
 - **Bitig, parola:** Dosya > Parola koy. Kaydedilen PDF yalnız parolayla açılır (AES-256). Parolalı açılan PDF, kaydedilince de aynı parolayla kalır.
 - **Bitig, bul ve değiştir:** aranan yazıyı tek tek ya da hepsini birden değiştirir.
