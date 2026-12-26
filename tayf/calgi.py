@@ -39,7 +39,7 @@ AYARLAR = {
            ("ind2", "2. parlaklık", 0, 100, 15), ("ind2s", "2. sönüm", 0, 100, 25), ("kar", "Karışım", 0, 100, 35), ("acik", "Açıklık", 0, 100, 10)]
         + [("a", "Giriş", 0, 100, 0), ("d", "Düşüş", 0, 100, 70), ("s", "Tutma", 0, 100, 0), ("r", "Bırakış", 0, 100, 35)],
     "tel": [("sonum", "Sönüm", 0, 100, 60), ("parlak", "Parlaklık", 0, 100, 60), ("yer", "Vuruş yeri", 2, 50, 15), ("cift", "Çift tel", 0, 100, 0),
-            ("govde", "Gövde", 0, 100, 40), ("r", "Bırakış", 0, 100, 25)],
+            ("govde", "Gövde", 0, 100, 60), ("gboy", "Gövde boyu", 50, 200, 100), ("tirnak", "Tırnak sesi", 0, 100, 30), ("r", "Bırakış", 0, 100, 25)],
     "baglama": [("duzen", "Düzen", tuple(DUZENLER), "Bağlama düzeni (La Re Mi)"), ("akort", "Akort (yarım ses)", -12, 12, 0), ("sert", "Tezene sertliği", 0, 100, 50), ("yer", "Vuruş yeri", 2, 50, 11),
                 ("cift", "Çift tel", 0, 100, 60), ("bam", "Bam teli", 0, 100, 45), ("dem", "Boş teller (dem)", 0, 100, 35), ("tara", "Tarama hızı", 6, 20, 12),
                 ("sonum", "Sönüm", 0, 100, 48), ("parlak", "Parlaklık", 0, 100, 78), ("govde", "Gövde", 0, 100, 35), ("r", "Bırakış", 0, 100, 30)],
@@ -255,37 +255,73 @@ def fm(a, perde, tut, ornekler=None):
     return c * z * 0.45
 
 
+def _modlar(sik, sonme, genlik, n, evre=0.0):
+    """Her biri kendi hızında sönen sinüslerin toplamı. sik Hz, sonme 1/sn. Parçalara bölünüp matris çarpımıyla hesaplanır."""
+    H = 128
+    s = (-np.asarray(sonme, float) + 2j * np.pi * np.asarray(sik)) / HIZ
+    sol = genlik * np.exp(1j * evre) * np.exp(s * H * np.arange(n // H + 1)[:, None])
+    sag = np.exp(s[:, None] * np.arange(H))
+    x = sol.real.astype(np.float32) @ sag.imag.astype(np.float32) + sol.imag.astype(np.float32) @ sag.real.astype(np.float32)
+    return x.ravel()[:n]
+
+
+# telli çalgı gövdesinin titreşimleri: Hz (gitar boyunda), keskinlik, güç
+_GOVDE = np.float32([(102, 14, 0.9), (205, 18, 1.2), (252, 20, 0.7), (392, 22, 0.7), (447, 24, 0.5), (563, 25, 0.6), (724, 25, 0.5), (951, 22, 0.5), (1260, 20, 0.45),
+                     (1710, 15, 0.4), (2320, 12, 0.4), (3150, 8, 0.4)])
+
+
+def _govde_yanit(f, g, boy):
+    """Gövdenin f sıklıklarını ne kadar güçlendirdiği."""
+    w = np.asarray(f)[..., None] / (_GOVDE[:, 0] * boy)
+    i = 1j * w / _GOVDE[:, 1]
+    y = np.abs((i / (1 - w * w + i) * _GOVDE[:, 2]).sum(-1))
+    return 1 - 0.55 * g + 1.9 * g * y
+
+
 @lru_cache(48)
-def _tel(f, n, sonum, parlak, yer, tohum, sert=1.0):
-    """Çekilen tek telin her turda biraz daha sönen titreşimi; turların tayfı bir kerede hesaplanır. sert: vuruşun tizleri, 0-1.
-    Dönen dizi saklanır, değiştirilmez."""
-    P = max(8, int(np.ceil(HIZ / f)))
-    kat = np.arange(P // 2 + 1)
-    tetik = np.fft.rfft(np.random.default_rng(tohum).uniform(-1, 1, P))
-    tetik[0] = 0
-    tetik *= np.abs(np.sin(np.pi * kat * yer / 100)) ** 0.7 * np.exp(-kat * f / (900 + 11000 * (parlak / 100) ** 1.5 * sert))
-    oran = P * f / HIZ  # dalga P örneklik kurulur, sonra gerçek perdesine çekilir
-    tur = int(n * oran / P) + 3
+def _tel(f, n, sonum, parlak, yer, tohum, sert=1.0, govde=0.0, boy=1.0):
+    """Çekilen tek tel. Üst sesler telin sertliğiyle hafifçe tizleşir, tizler çabuk söner; tel iki yönde titrediği için önce hızlı sonra yavaş söner.
+    sert: vuruşun tizleri, 0-1. Dönen dizi saklanır, değiştirilmez."""
+    par = parlak / 100
+    k = np.arange(1, max(1, min(90, int(15500 / f))) + 1)
+    sik = f * k * np.sqrt(1 + 5e-5 * (f / 130) ** 0.9 * k * k)
+    k, sik = k[sik < 18000], sik[sik < 18000]
+    e = np.random.default_rng(tohum)
+    g = np.abs(np.sin(np.pi * k * yer / 100)) / k ** (0.95 - 0.5 * par) * np.exp(-sik / (900 + 11000 * par ** 1.5 * sert)) * e.uniform(0.8, 1.2, len(k))
+    if govde:
+        g = g * _govde_yanit(sik, govde, boy)
     sure60 = 0.25 + 9 * (sonum / 100) ** 2 * (220 / f) ** 0.4
-    kayip = 10 ** (-3 / (sure60 * f)) * (1 - (0.004 + 0.05 * (1 - parlak / 100)) * np.minimum(1, (kat * f / 9000)) ** 1.2)
-    tepe = np.sum(np.abs(tetik)) / P
-    x = np.fft.irfft(tetik * kayip[None] ** np.arange(tur)[:, None], P, axis=1).ravel().astype(np.float32) / max(tepe, 1e-6)
-    return ses.hizlandir(x, oran, n)
+    sonme = 6.9 / sure60 + 6.9 / (0.12 + 2.2 * par ** 2) * (sik / 3000) ** 1.3
+    evre = e.uniform(-0.35, 0.35, len(k))
+    x = _modlar(np.concatenate([sik, sik * 1.00035 + 0.11]), np.concatenate([sonme * 1.7, sonme * 0.6]), np.concatenate([g, g * 0.45]), n, np.concatenate([evre, evre + 0.4]))
+    return x * np.float32(0.78 / max(float(np.abs(x[:4000]).max()), 1e-6))
+
+
+def _vurma(n, tirnak, govde, boy, merkez=2800):
+    """Tırnağın ya da tezenenin tele değmesi ve gövdenin tok sesi."""
+    m = min(n, 7000)
+    c = _modlar(_GOVDE[:, 0] * boy, 22 + _GOVDE[:, 0] * boy * 0.06, _GOVDE[:, 2] * 0.05 * govde, m)
+    if tirnak:
+        j = min(m, 900)
+        c[:j] += bantla(gurultu(900, 17)[:j] * np.exp(-np.arange(j) / 110), lambda q: ses.suzgec_yanit("Bant geçiren", q, merkez, 0.2)) * tirnak * 0.45
+    return c
 
 
 def tel(a, perde, tut, ornekler=None):
-    r = sure(a["r"])
-    n = tut + max(int(r * HIZ), 400)
+    n = tut + max(int(sure(a["r"]) * HIZ), 400)
+    g, boy, f = a["govde"] / 100, 100 / a["gboy"], hz(perde)
+
     def bir(f, tohum):
-        return _tel(f, n, a["sonum"], a["parlak"], a["yer"], tohum)
-    f = hz(perde)
+        return _tel(f, n, a["sonum"], a["parlak"], a["yer"], tohum, 1.0, g, boy)
     if a["cift"]:
         x, y = bir(f, 5), bir(f * 2 ** (0.07 * a["cift"] / 100), 9)
+        d = min(150, n // 4)  # ikinci tele biraz sonra değer
+        y = np.concatenate([np.zeros(d, np.float32), y[:n - d]])
         c = np.stack([x + 0.6 * y, 0.6 * x + y]) * 0.7
     else:
-        c = ses.ikili(bir(f, 5))
-    if a["govde"]:
-        c = _govde(c, a["govde"] / 100)
+        c = ses.ikili(bir(f, 5)).copy()
+    v = _vurma(n, a["tirnak"] / 100, g, boy)
+    c[:, :len(v)] += v
     return (c * _birakis(n, tut) * 0.75).astype(np.float32)
 
 
@@ -294,11 +330,6 @@ def _birakis(n, tut):
     z[tut:] = np.exp(-5 * np.linspace(0, 1, n - tut)) * np.linspace(1, 0, n - tut)
     z[:32] = np.linspace(0, 1, 32)
     return z
-
-
-def _govde(c, g):
-    """Gövdenin iki rezonansı."""
-    return c + bantla(c, lambda q: ses.suzgec_yanit("Bant geçiren", q, 190, 0.35) + 0.7 * ses.suzgec_yanit("Bant geçiren", q, 410, 0.4)) * g * 1.6
 
 
 def baglama(a, perde, tut, ornekler=None, vurus=1):
@@ -313,7 +344,7 @@ def baglama(a, perde, tut, ornekler=None, vurus=1):
             x = (iki[i % 2] * z)[:, :c.shape[1] - t] * (0.8 if i else 1)
             c[:, t:t + x.shape[1]] += x
         return c * _birakis(c.shape[1], tut)
-    n = tut + r
+    n, govde = tut + r, a["govde"] / 100
     c = np.zeros((2, n), np.float32)
     duzen = DUZENLER[a["duzen"]]
     acik = [62 + a["akort"] + x for x in duzen]  # alt, orta, üst grubun boş telleri
@@ -327,7 +358,7 @@ def baglama(a, perde, tut, ornekler=None, vurus=1):
         teller = teller[::-1]
     for i, (ince, g, tohum) in enumerate(teller):  # tezene tellere sırayla değer
         d = 0 if vurus in (3, 5) else min(int(i * (0.0045 if vurus == 1 else 0.003) * HIZ), n // 4)
-        x = _tel(hz(perde + ince), n - d, a["sonum"], a["parlak"], yer, tohum, sert) * g
+        x = _tel(hz(perde + ince), n - d, a["sonum"], a["parlak"], yer, tohum, sert, govde, 1.45) * g
         yon = ((i + 0.5) / len(teller) - 0.5) * 0.5
         c[0, d:] += x * (1 - yon)
         c[1, d:] += x * (1 + yon)
@@ -335,13 +366,19 @@ def baglama(a, perde, tut, ornekler=None, vurus=1):
     if dem:
         for j, i in enumerate(k for k in range(3) if k != basilan):
             d = min(int((0.011 + 0.008 * j) * HIZ), n // 4)
-            c[:, d:] += _tel(hz(acik[i]), n - d, a["sonum"], a["parlak"] * 0.8, yer, 21 + i, sert) * dem * 0.45
-    if a["govde"]:
-        c = _govde(c, a["govde"] / 100)
-    if vurus in (1, 2) and a["sert"]:  # tezenenin göğse ve tele değmesi
-        m = min(n, 900)
-        c[:, :m] += bantla(gurultu(900, 17)[:m] * np.exp(-np.arange(m) / 130), lambda q: ses.suzgec_yanit("Bant geçiren", q, 2600 if vurus == 1 else 3400, 0.2)) * a["sert"] / 100 * 0.5
+            c[:, d:] += _tel(hz(acik[i]), n - d, a["sonum"], a["parlak"] * 0.8, yer, 21 + i, sert, govde, 1.45) * dem * 0.45
+    v = _vurma(n, a["sert"] / 100 if vurus in (1, 2) else 0, govde * (1 if vurus in (1, 2) else 0.4), 1.45, 2600 if vurus == 1 else 3400)
+    c[:, :len(v)] += v
     return c * _birakis(n, tut) * {3: 0.24, 5: 0.32}.get(vurus, 0.5)
+
+
+@lru_cache(64)
+def _salin(n, tohum):
+    """-1 ile 1 arasında yavaş, düzensiz salınım (saniyede birkaç kez)."""
+    e = np.random.default_rng(tohum)
+    x = np.interp(np.arange(n), np.arange(n // 7000 + 3) * 7000 + e.uniform(-1500, 1500, n // 7000 + 3), e.uniform(-1, 1, n // 7000 + 3)).astype(np.float32)
+    x.flags.writeable = False
+    return x
 
 
 def ney(a, perde, tut, ornekler=None, vurus=0, fark=0.0, kay=0):
@@ -354,7 +391,7 @@ def ney(a, perde, tut, ornekler=None, vurus=0, fark=0.0, kay=0):
     f0 = hz(perde)
     nefes = a["nefes"] / 100
     vib = np.sin(2 * np.pi * a["vibhz"] / 10 * t + 0.6 * np.sin(2 * np.pi * 0.7 * t)) * np.clip((t - a["vibgec"] / 50) / 0.5, 0, 1)
-    yarim = vib * a["vib"] / 100 * 0.45
+    yarim = vib * a["vib"] / 100 * 0.45 + 0.06 * _salin(n, 3)
     if fark:  # parmak bir perdeden öbürüne geçer
         m = max(kay, 1500 if bagli else 1)
         yarim = yarim + fark * (0.5 + 0.5 * np.cos(np.pi * np.minimum(np.arange(n) / m, 1)))
@@ -370,13 +407,15 @@ def ney(a, perde, tut, ornekler=None, vurus=0, fark=0.0, kay=0):
     genlik *= 0.8 / np.sqrt((genlik ** 2).sum())
     kare = np.minimum(np.arange(0, n + KARE, KARE), n - 1)
     ac = np.exp(-(k - 1) * 0.35 * (1 - np.clip(z[kare], 0, 1))[:, None])  # az nefeste üst sesler susar
-    x = ses.tonlu(genlik * ac * (1 + 0.12 * vib[kare, None] * (k > 1)), f0 * 2 ** (yarim / 12), n, 0.0, KARE)
-    x *= 1 + vib * a["vib"] / 100 * 0.18
+    oynak = np.stack([_salin(n, 60 + j)[kare] for j in k], 1) * np.minimum(0.12 * k, 0.45)  # üst sesler ayrı ayrı kabarıp söner
+    x = ses.tonlu(genlik * ac * (1 + 0.12 * vib[kare, None] * (k > 1) + oynak), f0 * 2 ** (yarim / 12), n, 0.0, KARE)
+    x *= 1 + vib * a["vib"] / 100 * 0.18 + 0.1 * _salin(n, 5)  # hiçbir nefes dümdüz değildir
     hava = gurultu(n, 41)
     y = bantla(hava, lambda q: ses.suzgec_yanit("Bant geçiren", q, f0 * 2, 0.35) + 0.5 * ses.suzgec_yanit("Bant geçiren", q, 3200 - 60 * boy, 0.05))
     guc = np.full(n, a["hava"] / 100 * (0.35 + 0.35 * max(-uzak, 0)), np.float32)
     if not bagli:
         guc += a["tutun"] / 100 * 0.9 * np.exp(-t / 0.045)
+    guc = guc * (0.75 + 0.5 * np.abs(np.sin(np.pi * np.cumsum(f0 * 2 ** (yarim / 12)) / HIZ)))  # hava, sesin titreşimiyle birlikte geçer
     x = (x + y * guc) * z
     return ses.ikili(x * 0.42)
 
@@ -532,7 +571,7 @@ HAZIR = {
                 "Divan sazı": ("baglama", {"akort": -7, "parlak": 60, "govde": 60, "sonum": 58, "dem": 45, "duzen": "Bozuk düzen (La Re Sol)"}),
                 "Şelpe bağlama": ("baglama", {"sert": 10, "parlak": 60, "yer": 24, "dem": 15}),
                 "Kopuz": ("tel", {"sonum": 38, "parlak": 45, "yer": 18, "cift": 35, "govde": 75, "r": 28}),
-                "Ut": ("tel", {"sonum": 32, "parlak": 35, "yer": 25, "cift": 60, "govde": 90, "r": 25}),
+                "Ut": ("tel", {"sonum": 32, "parlak": 35, "yer": 25, "cift": 60, "govde": 90, "gboy": 110, "tirnak": 45, "r": 25}),
                 "Ney": ("ney", {}), "Kız neyi": ("ney", {"boy": "Kız", "nefes": 60, "vib": 45}), "Şah neyi": ("ney", {"boy": "Şah", "nefes": 40, "hava": 50, "a": 30}),
                 "Nefesli ney": ("ney", {"boy": "Davud", "nefes": 30, "hava": 80, "tutun": 70, "vib": 50, "a": 34, "r": 36})},
     "Bas": {"Alt bas": _s(o1="Sinüs", o1okt=-2, o2="Üçgen", o2okt=-2, o2ince=0, o2duz=30, a=4, d=60, s=80, r=22, kesim=45, fm=0),
@@ -552,7 +591,7 @@ HAZIR = {
               "Çan": ("fm", {"oran": 35, "ind": 55, "inds": 62, "oran2": 70, "ind2": 30, "ind2s": 45, "kar": 30, "d": 80, "r": 60}),
               "FM bas": ("fm", {"oran": 10, "ind": 55, "inds": 32, "oran2": 5, "ind2": 40, "ind2s": 30, "kar": 40, "d": 55, "s": 30, "r": 18}),
               "Org": ("org", {}), "Kilise orgu": ("org", {"c0": 8, "c1": 0, "c2": 8, "c3": 8, "c4": 3, "c5": 7, "c7": 3, "c8": 5, "tik": 0, "don": 5})},
-    "Telli": {"Gitar": ("tel", {}), "Arp": ("tel", {"sonum": 80, "parlak": 40, "yer": 35, "govde": 25, "r": 60}),
+    "Telli": {"Gitar": ("tel", {}), "Çelik telli gitar": ("tel", {"sonum": 66, "parlak": 80, "yer": 12, "govde": 55, "tirnak": 50}), "Arp": ("tel", {"sonum": 80, "parlak": 40, "yer": 35, "govde": 25, "r": 60}),
               "Klavsen": ("tel", {"sonum": 50, "parlak": 100, "yer": 6, "cift": 40, "govde": 10, "r": 20})},
 }
 

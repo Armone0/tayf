@@ -588,8 +588,8 @@ def turk_muzigi(d):
     def perde(x, a, b):
         y = x[0][a:b] * np.hanning(b - a)
         f = np.abs(np.fft.rfft(y, 1 << 17))
-        i = int(300 / HIZ * (1 << 17))
-        return (i + np.argmax(f[i:4 * i])) * HIZ / (1 << 17)
+        i = int(300 / HIZ * (1 << 17))  # 300-600 Hz: telin ikinci sesi temelden güçlü olabilir
+        return (i + np.argmax(f[i:2 * i])) * HIZ / (1 << 17)
     for tur in ("baglama", "ney"):
         x = calgi.uret(tur, {"vib": 0} if tur == "ney" else {}, 69, HIZ)
         assert abs(perde(x, 12000, 40000) / 440 - 1) < 0.004 and 0.2 < np.abs(x).max() < 1.2, tur
