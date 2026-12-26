@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Birkaç fotoğraftan tek görüntü: kolaj, HDR, odak birleştirme ve panorama. Arayüzden bağımsız."""
+"""Birkaç fotoğraftan tek görüntü: kolaj, HDR, odak birleştirme, panorama, uzun pozlama ve yıldız izi. Arayüzden bağımsız."""
 import math
 
 import cv2
@@ -58,18 +58,20 @@ def _doldur(im, w, h):
 
 def hdr(resimler):
     """Aynı yerin farklı pozlamalı çekimlerini (uint8/uint16 RGB) hizalar ve tek 16 bit görüntüde toplar."""
-    kareler = _ayni_boy(resimler)
+    kareler = _ayni_boy(list(resimler))
     ref = sorted(range(len(kareler)), key=lambda i: kareler[i][::8, ::8].mean())[len(kareler) // 2]
     kareler, ic = _ust_uste(kareler, ref, cv2.MOTION_EUCLIDEAN)
+    kareler = _izsiz(kareler, ref, 0.002)
     c = cv2.createMergeMertens(1, 1, 1).process(kareler)  # OpenCV varsayılanı pozlamayı hesaba katmaz
     return (np.clip(c[ic], 0, 1) * 65535 + 0.5).astype(np.uint16)
 
 
 def odak(resimler):
     """Aynı yerin farklı uzaklığa netlenmiş çekimlerinin net yerlerini tek 16 bit görüntüde toplar."""
-    kareler = _ayni_boy(resimler)
+    kareler = _ayni_boy(list(resimler))
     # Netlik değişince görüş açısı da biraz değişir: hizalama büyütmeyi de kapsar.
-    kareler, ic = _ust_uste(kareler, len(kareler) // 2, cv2.MOTION_AFFINE)
+    kareler, ic = _ust_uste(kareler, len(kareler) // 2, cv2.MOTION_AFFINE, True)
+    kareler = _izsiz(kareler, len(kareler) // 2, 0.012)  # geniş yumuşatma: netlik farkı hareket sanılmasın
     kat = max(1, int(math.log2(min(kareler[0].shape[:2]) / 16)))
     en_iyi, taban = [None] * kat, 0
     for a in kareler:
@@ -100,18 +102,93 @@ def _ayni_boy(resimler):
     return [np.multiply(islem.kucult(r, round(max(w, h) * k)), 255 / np.iinfo(r.dtype).max, dtype=np.float32) for r in resimler]
 
 
-def _ust_uste(kareler, ref, hareket):
-    """(ref karesinin üstüne oturtulmuş kareler, hepsinde dolu olan alan)"""
+def _ust_uste(kareler, ref, hareket, ayni_isik=False):
+    """(ref karesinin üstüne oturtulmuş kareler, hepsinde dolu olan alan)
+
+    ayni_isik: pozlamaları aynı. Akan su ya da yürüyen biri hizayı kandırabilir: ortanca fark azalmıyorsa (sehpa) kare olduğu gibi kalır.
+    """
     h, w = kareler[0].shape[:2]
     pay = np.zeros(2)
     kose = np.array([[0, w, 0, w], [0, 0, h, h], [1, 1, 1, 1.0]])
     for i, a in enumerate(kareler):
         if i != ref:
             M = _hizala(kareler[ref], a, hareket)
+            oturan = cv2.warpAffine(a, M[:2], (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+            if ayni_isik:
+                once, sonra = (float(np.median(np.abs(k[::4, ::4] - kareler[ref][::4, ::4]))) for k in (a, oturan))
+                if sonra >= once:
+                    continue
             pay = np.maximum(pay, np.abs(M[:2] @ kose - kose[:2]).max(1))
-            kareler[i] = cv2.warpAffine(a, M[:2], (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+            kareler[i] = oturan
     x, y = (int(math.ceil(v)) if v > 0.5 else 0 for v in pay)  # kaymış karelerin boş kalan kenarları
     return kareler, (slice(y, h - y), slice(x, w - x))
+
+
+def _izsiz(kareler, ref, yumusak):
+    """Çekimler arasında yeri değişen şeyin olduğu yerleri ref karesinden alır; yoksa her karede yarı saydam izi kalırdı.
+
+    ref'in ışığı önce öteki karenin ışığına getirilir: pozlama farkı hareket sayılmaz. yumusak: uzun kenarın oranı.
+    """
+    r = kareler[ref]
+    h, w = r.shape[:2]
+    kucuk = islem.kucult(np.clip(r, 0, 255).astype(np.uint8), 1000)
+    sigma = max(0.8, yumusak * max(kucuk.shape))
+    belli = ((kucuk.min(2) > 6) & (kucuk.max(2) < 249)).astype(np.uint8)  # patlayan ve kararan yer karşılaştırılamaz
+    for i, a in enumerate(kareler):
+        if i == ref:
+            continue
+        b = islem.kucult(np.clip(a, 0, 255).astype(np.uint8), 1000)
+        esler = [_dagilim_esi(kucuk[..., k], b[..., k]) for k in range(3)]
+        beklenen = np.dstack([e[kucuk[..., k]] for k, e in enumerate(esler)])
+        fark = np.abs(cv2.GaussianBlur(beklenen - b.astype(np.float32), (0, 0), sigma)).max(2)
+        m = cv2.morphologyEx(((fark > 28) & (belli > 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        if not m.any():
+            continue
+        cap = 2 * round(0.008 * max(b.shape)) + 1
+        m = cv2.GaussianBlur(cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (cap, cap))).astype(np.float32), (0, 0), cap / 4)
+        m = cv2.resize(m, (w, h), interpolation=cv2.INTER_LINEAR)[..., None]
+        yerine = np.dstack([np.interp(r[..., k], np.arange(256), e) for k, e in enumerate(esler)]).astype(np.float32)
+        kareler[i] = a + (yerine - a) * m
+    return kareler
+
+
+def _dagilim_esi(a, b):
+    """a'nın (uint8, tek kanal) her düzeyinin b'deki karşılığı, 256 ondalıklı değer."""
+    ka, kb = (np.cumsum(np.bincount(x.ravel(), minlength=256)) / x.size for x in (a, b))
+    kb, ilk = np.unique(kb, return_index=True)
+    return np.interp(ka, kb, ilk).astype(np.float32)
+
+
+def uzun_pozlama(resimler):
+    """Art arda çekimlerin ortalaması: su ve bulut akar, geçen insanlar silinir. resimler: sırayla okunur, hepsi bellekte durmaz."""
+    ref = toplam = None
+    for n, r in enumerate(_sirayla(resimler), 1):
+        if ref is None:
+            ref, toplam = r, np.zeros_like(r)
+            continue
+        kare = _ust_uste([ref, r], 0, cv2.MOTION_EUCLIDEAN, True)[0][1]
+        toplam += np.clip(kare / 255, 0, 1) ** 2.2  # ortalama ışıkta alınır: farlar ve parıltılar sönmesin
+    toplam += (ref / 255) ** 2.2
+    return ((toplam / n) ** (1 / 2.2) * 65535 + 0.5).astype(np.uint16)
+
+
+def yildiz_izi(resimler):
+    """Sehpadan çekilmiş gece karelerinin her yerdeki en parlak hâli. Hizalanmaz: yıldızın yer değiştirmesi izin kendisidir."""
+    y = None
+    for r in _sirayla(resimler):
+        y = r if y is None else np.maximum(y, r, out=y)
+    return (y / 255 * 65535 + 0.5).astype(np.uint16)
+
+
+def _sirayla(resimler):
+    """Kareleri tek tek, float32 (0..255) verir; boyu ilkinden ayrı olan kabul edilmez."""
+    boy = None
+    for r in resimler:
+        if boy is None:
+            boy = r.shape
+        elif r.shape != boy:
+            raise ValueError("Birleştirilecek fotoğraflar aynı boyda ve aynı yönde olmalı.")
+        yield np.multiply(r, 255 / np.iinfo(r.dtype).max, dtype=np.float32)
 
 
 def _isik_esitle(koyu, parlak):
