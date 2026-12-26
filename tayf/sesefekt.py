@@ -8,6 +8,7 @@ from functools import lru_cache
 
 import numpy as np
 
+import makam
 import ses
 from ses import BLOK, HIZ, db
 
@@ -936,13 +937,241 @@ class Oyun(Efekt):
         return (x * (1 - k) + y * k).astype(np.float32)
 
 
+# --- pencere pencere işlenen efektler ---
+
+class Pencereli(Efekt):
+    """Sesi üst üste binen pencerelerin tayfında işler. Alt sınıf kare(X) yazar: (2, W/2+1) karmaşık alır, aynısını döndürür."""
+    W, H = 1024, 256
+    GECIK = 768  # W - H
+
+    def __init__(self):
+        self.gir, self.cik = np.zeros((2, self.W), np.float32), np.zeros((2, self.W), np.float32)
+        self.pen = np.hanning(self.W + 1)[:-1].astype(np.float32)
+        super().__init__()
+
+    def isle(self, x, yan=None):
+        W, H, y = self.W, self.H, np.empty((2, BLOK), np.float32)
+        for i in range(0, BLOK, H):
+            self.gir = np.concatenate([self.gir[:, H:], x[:, i:i + H]], 1)
+            self.cik += np.fft.irfft(self.kare(np.fft.rfft(self.gir * self.pen)), W) * self.pen * (8 / 3 * H / W)
+            y[:, i:i + H] = self.cik[:, :H]
+            self.cik = np.concatenate([self.cik[:, H:], np.zeros((2, H), np.float32)], 1)
+        return y
+
+    def kare(self, X):
+        return X
+
+
+class SiklikKaydirma(Pencereli):
+    """Bütün sıklıklara aynı Hz eklenir: perde kaydırmadan farklı olarak uyum bozulur, metalik ve dönen sesler çıkar."""
+    AD = "Sıklık kaydırma"
+    AYARLAR = [("hz", "Kaydırma (Hz)", -1000, 1000, 40), ("ince", "İnce (1/100 Hz)", -100, 100, 0), ("yon", "Yön", ("İki yanda aynı", "Sağda ters", "Yukarı ve aşağı birlikte"), "İki yanda aynı"), ("kar", "Karışım", 0, 100, 100)]
+
+    def kur(self):
+        self.faz, self.cik = 0.0, np.zeros((2, self.W), np.complex64)
+        self.bekle = np.zeros((2, self.GECIK), np.float32)
+
+    def isle(self, x, yan=None):
+        a, W, H, y = self.a, self.W, self.H, np.empty((2, BLOK), np.complex64)
+        for i in range(0, BLOK, H):
+            self.gir = np.concatenate([self.gir[:, H:], x[:, i:i + H]], 1)
+            X = np.zeros((2, W), np.complex64)  # eksi sıklıklar boş kalınca ses tek yana kaydırılabilir
+            X[:, :W // 2 + 1] = np.fft.rfft(self.gir * self.pen) * 2
+            X[:, 0] /= 2
+            self.cik += np.fft.ifft(X) * self.pen * (8 / 3 * H / W)
+            y[:, i:i + H] = self.cik[:, :H]
+            self.cik = np.concatenate([self.cik[:, H:], np.zeros((2, H), np.complex64)], 1)
+        f = self.yumusak("f", a["hz"] + a["ince"] / 100)
+        faz = 2 * np.pi * (self.faz + np.cumsum(np.broadcast_to(np.asarray(f, np.float64), BLOK)) / HIZ)
+        self.faz = faz[-1] / (2 * np.pi) % 1
+        c, s = np.cos(faz), np.sin(faz)
+        if a["yon"] == "Yukarı ve aşağı birlikte":
+            z = y.real * c
+        else:
+            z = y.real * c - y.imag * s * np.array([[1], [-1 if a["yon"] == "Sağda ters" else 1]])
+        k = np.concatenate([self.bekle, x], 1)
+        kuru, self.bekle = k[:, :BLOK], k[:, BLOK:]
+        g = self.yumusak("kar", a["kar"] / 100)
+        return (kuru + (z - kuru) * g).astype(np.float32)
+
+
+TASIYICI = ("Kendi akoru", "Dinlediği iz", "Fısıltı")
+VOKAKOR = {"Tek ses": (0,), "Oktav": (0, 12), "Beşli": (0, 7, 12), "Majör": (0, 4, 7, 12), "Minör": (0, 3, 7, 12), "Minör 7": (0, 3, 7, 10), "Sus4": (0, 5, 7, 12)}
+
+
+class Vokoder(Pencereli):
+    """İzdeki sesin tınısı taşıyıcıya geçer: konuşan sentezleyici. Taşıyıcı kendi akoru ya da başka bir izin sesidir."""
+    AD, YAN = "Vokoder", True
+    AYARLAR = [("tas", "Taşıyıcı", TASIYICI, "Kendi akoru"), ("kok", "Kök perde", 24, 72, 45), ("akor", "Akor", tuple(VOKAKOR), "Minör"), ("bant", "Bant sayısı", 6, 40, 24),
+               ("a", "Yükselme (ms)", 1, 100, 5), ("b", "Sönme (ms)", 5, 500, 40), ("kay", "Tını kaydırma", -12, 12, 0), ("unsuz", "Ünsüzler", 0, 100, 40), ("duz", "Çıkış (dB)", -12, 12, 0)]
+
+    def kur(self):
+        self.tas, self.e, self.bs, self.faz, self.tohum = np.zeros((2, self.W), np.float32), None, None, np.zeros((7, 2)), np.random.default_rng(4)
+
+    def _bantlar(self, n):
+        if self.bs != n:
+            f = np.fft.rfftfreq(self.W, 1 / HIZ)
+            m = np.log(np.maximum(f, 20) / 90) / np.log(11000 / 90) * (n - 1)  # her sıklığın bant yeri
+            self.M = np.maximum(0, 1 - np.abs(m[None] - np.arange(n)[:, None])).astype(np.float32)
+            self.M[-1, m > n - 1] = 1
+            self.M[0, m < 0] = np.maximum(0, 1 + m[m < 0])
+            self.bs, self.e = n, np.zeros(n, np.float32)
+
+    def _akor(self):
+        """Kendi taşıyıcısı: her ses için iki yana hafif akortsuz iki testere."""
+        c = np.zeros((2, BLOK), np.float32)
+        for i, p in enumerate(VOKAKOR[self.a["akor"]]):
+            f = ses.hz(self.a["kok"] + p)
+            H = ses.harmonikler("Testere", max(1, min(500, int(16000 / f))))[None]
+            for y in (0, 1):
+                g = f * (1.0025 if y else 0.9975)
+                c[y] += ses.tonlu(H, g, BLOK, self.faz[i, y])
+                self.faz[i, y] = (self.faz[i, y] + BLOK * g / HIZ) % 1
+        return c
+
+    def isle(self, x, yan=None):
+        a, W, H, y = self.a, self.W, self.H, np.empty((2, BLOK), np.float32)
+        self._bantlar(int(a["bant"]))
+        g = self.tohum.standard_normal((2, BLOK)).astype(np.float32) * 0.2
+        t = g if a["tas"] == "Fısıltı" else yan if a["tas"] == "Dinlediği iz" and yan is not None else self._akor()
+        yuk, son = np.exp(-H / HIZ * 1000 / np.array([a["a"], a["b"]]))
+        n = self.bs
+        for i in range(0, BLOK, H):
+            self.gir = np.concatenate([self.gir[:, H:], x[:, i:i + H]], 1)
+            self.tas = np.concatenate([self.tas[:, H:], t[:, i:i + H]], 1)
+            K = np.abs(np.fft.rfft((self.gir[0] + self.gir[1]) * 0.5 * self.pen)) ** 2
+            e = np.sqrt(self.M @ K)
+            self.e = np.where(e > self.e, e + (self.e - e) * yuk, e + (self.e - e) * son).astype(np.float32)
+            e = self.e
+            if a["kay"]:
+                e = np.interp(np.arange(n) - a["kay"] / 12 * np.log(2) / np.log(11000 / 90) * (n - 1), np.arange(n), e)
+            C = np.fft.rfft(self.tas * self.pen)
+            if a["unsuz"]:  # s, ş, f gibi sesler tizde gürültüyle duyulur
+                tiz = min(1.0, float(K[70:].sum() / max(K.sum(), 1e-9)) * 1.6) * a["unsuz"] / 100
+                G = np.fft.rfft(self.tohum.standard_normal((2, W)).astype(np.float32) * 0.25 * self.pen)
+                C = C + G * tiz
+            c = np.sqrt((np.abs(C) ** 2).mean(0) @ self.M.T)
+            k = e / np.maximum(c, 0.02 * float(c.max()) + 1e-4)  # taşıyıcıda olmayan bandı zorla yükseltmez
+            self.cik += np.fft.irfft(C * (k @ self.M), W) * self.pen * (8 / 3 * H / W)
+            y[:, i:i + H] = self.cik[:, :H]
+            self.cik = np.concatenate([self.cik[:, H:], np.zeros((2, H), np.float32)], 1)
+        return (y * self.yumusak("duz", db(a["duz"]))).astype(np.float32)
+
+
+class _Kaydiran(Pencereli):
+    """Perdeyi süreyi değiştirmeden kaydırır: tayftaki her tepe, çevresiyle birlikte yeni yerine taşınır ve fazı parçadan parçaya sürdürülür."""
+    W, H = 2048, 512
+    GECIK = 1536
+
+    def kur(self):
+        n = self.W // 2 + 1
+        self.X, self.faz, self.guc, self.k = np.zeros((2, n), np.complex128), np.zeros(n), 0.0, np.arange(n)
+        self.oran, self.tini, self.koru = 1.0, 1.0, False
+
+    def _zarf(self, B):
+        """Tayfın kaba biçimi: sesin tınısı."""
+        c = np.fft.irfft(np.log(np.maximum(B, 1e-7)))
+        c[60:-59] = 0
+        return np.fft.rfft(c).real
+
+    def kare(self, X):
+        W, H, k, n, eski, r = self.W, self.H, self.k, len(self.k), self.X, self.oran
+        self.X = X
+        zit = (np.abs(X[0] - X[1]) ** 2).sum() > (np.abs(X[0] + X[1]) ** 2).sum()
+        S, E = (X[0] - X[1], eski[0] - eski[1]) if zit else (X[0] + X[1], eski[0] + eski[1])
+        B = np.abs(S)
+        guc, once = float((B ** 2).sum()), self.guc
+        self.guc = guc
+        if guc < 1e-7 or r == 1 and self.tini == 1:
+            self.faz[:] = 0
+            return X
+        t = np.flatnonzero((B[2:-2] > B[1:-3]) & (B[2:-2] >= B[3:-1]) & (B[2:-2] > B[:-4]) & (B[2:-2] >= B[4:])) + 2
+        if not len(t):
+            return X
+        d = np.angle(S[t] * np.conj(E[t])) - 2 * np.pi * t * H / W
+        sik = t + ((d + np.pi) % (2 * np.pi) - np.pi) * W / (2 * np.pi * H)  # gerçek sıklık, kutu
+        kay = (r - 1) * sik
+        if guc > 6 * once:  # vuruş başı: fazlar yeniden başlar, dağılmaz
+            self.faz[:] = 0
+        faz = (self.faz[t] + 2 * np.pi * kay * H / W) % (2 * np.pi)
+        bolge = np.searchsorted((t[1:] + t[:-1]) / 2, k)
+        self.faz = faz[bolge]
+        tam = np.round(kay).astype(int)
+        yeni = k + tam[bolge]
+        carp = np.exp(1j * (faz + np.pi * (kay - tam)))[bolge]
+        if self.koru or self.tini != 1:
+            z = self._zarf(B)
+            carp = carp * np.exp(np.clip(np.interp(np.clip(yeni / (self.tini * (1 if self.koru else r)), 0, n - 1), k, z) - z, -6, 6))
+        v = (yeni > 0) & (yeni < n)
+        Y = X[:, v] * carp[v]
+        i = yeni[v]
+        Y = np.stack([np.bincount(i, y.real, n) + 1j * np.bincount(i, y.imag, n) for y in Y])
+        return Y * min(4.0, (float((np.abs(X) ** 2).sum()) / max(float((np.abs(Y) ** 2).sum()), 1e-12)) ** 0.5) if self.koru else Y
+
+
+class PerdeKaydirma(_Kaydiran):
+    AD = "Perde kaydırma"
+    AYARLAR = [("yarim", "Yarım ses", -24, 24, 12), ("ince", "İnce ayar", -100, 100, 0), ("koru", "Tınıyı koru", ("Hayır", "Evet"), "Hayır"), ("tini", "Tını kaydırma", -12, 12, 0), ("kar", "Karışım", 0, 100, 50)]
+
+    def kur(self):
+        super().kur()
+        self.bekle = np.zeros((2, self.GECIK), np.float32)
+
+    def isle(self, x, yan=None):
+        a = self.a
+        self.oran, self.tini, self.koru = 2 ** ((a["yarim"] + a["ince"] / 100) / 12), 2 ** (a["tini"] / 12), a["koru"] == "Evet"
+        k = np.concatenate([self.bekle, x], 1)
+        kuru, self.bekle = k[:, :BLOK], k[:, BLOK:]
+        y, g = super().isle(x), self.yumusak("kar", a["kar"] / 100)
+        return (kuru + (y - kuru) * g).astype(np.float32)
+
+
+# kökten uzaklıklar, yarım ses; Türk müziği dizilerinde koma sesleri kesirlidir
+DIZILER = {"Bütün yarım sesler": tuple(range(12)), "Majör": (0, 2, 4, 5, 7, 9, 11), "Minör": (0, 2, 3, 5, 7, 8, 10), "Armonik minör": (0, 2, 3, 5, 7, 8, 11), "Beş sesli majör": (0, 2, 4, 7, 9), "Beş sesli minör": (0, 3, 5, 7, 10),
+           **{ad + makam.SON: tuple(sum(a[:i]) * 12 / makam.KOMA for i in range(len(a))) for ad, m in makam.MAKAMLAR.items() for a in [makam.aralik(m[2]) + makam.aralik(m[3])]}}
+NOTALAR_AD = ("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
+
+
+class PerdeDuzeltme(_Kaydiran):
+    """Tek sesli kaydı en yakın dizi sesine çeker."""
+    AD = "Perde düzeltme"
+    AYARLAR = [("kok", "Kök", NOTALAR_AD, "Do"), ("dizi", "Dizi", tuple(DIZILER), "Bütün yarım sesler"), ("hiz", "Yetişme (ms)", 0, 400, 40), ("guc", "Düzeltme gücü", 0, 100, 100),
+               ("koru", "Tınıyı koru", ("Hayır", "Evet"), "Evet"), ("tini", "Tını kaydırma", -12, 12, 0), ("ek", "Aktarma", -12, 12, 0)]
+
+    def kur(self):
+        super().kur()
+        self.son, self.hedef, self.duz, self.bulunan = np.zeros(2048, np.float32), None, 0.0, None
+
+    def isle(self, x, yan=None):
+        a = self.a
+        self.son = np.concatenate([self.son[BLOK:], (x[0] + x[1]) / 2])
+        f = ses.perde(self.son, 65, 1200)
+        self.bulunan = None
+        if f:
+            p = 69 + 12 * np.log2(f / 440)
+            kok = NOTALAR_AD.index(a["kok"])
+            d = np.add.outer(np.arange(-1, 12) * 12 + kok, DIZILER[a["dizi"]]).ravel()
+            h = float(d[np.abs(d - p).argmin()])
+            if self.hedef is None or self.hedef not in d or abs(self.hedef - p) > abs(h - p) + 0.25:  # iki ses arasında titremesin
+                self.hedef = h
+            self.bulunan = p, self.hedef
+            fark = (self.hedef - p) * a["guc"] / 100
+            self.duz = fark + (self.duz - fark) * (np.exp(-BLOK / HIZ * 1000 / a["hiz"]) if a["hiz"] else 0)
+        else:
+            self.duz *= 0.8
+            self.hedef = None
+        self.oran, self.tini, self.koru = 2 ** ((self.duz + a["ek"]) / 12), 2 ** (a["tini"] / 12), a["koru"] == "Evet"
+        return super().isle(x)
+
+
 EFEKTLER = {"eko": Ekolayzer, "suzgec": Suzgec, "komp": Kompresor, "sinir": Sinirlayici, "kapi": Kapi, "vurus": Vurus, "yanki": Yanki, "oda": Yankilanim, "koro": Koro,
             "flanger": Flanger, "fazer": Fazer, "bozma": Bozma, "bit": Bit, "genislik": Genislik, "titreme": Titreme, "kayitoda": KayitliOda,
-            "cokbant": CokBant, "parlat": Parlat, "cizgi": CizgiBozma, "amfi": Amfi, "oyun": Oyun}
+            "cokbant": CokBant, "parlat": Parlat, "cizgi": CizgiBozma, "amfi": Amfi, "oyun": Oyun,
+            "vokoder": Vokoder, "perdekay": PerdeKaydirma, "akort": PerdeDuzeltme, "siklikkay": SiklikKaydirma}
 
 
 # Ekleme menüsündeki bölümler; her efekt birinde olur
-GRUPLAR = (("Ton", ("eko", "suzgec")), ("Dinamik", ("komp", "cokbant", "sinir", "kapi", "vurus")), ("Mekân ve hareket", ("yanki", "oda", "kayitoda", "koro", "flanger", "fazer", "titreme", "oyun")),
+GRUPLAR = (("Ton", ("eko", "suzgec")), ("Perde", ("akort", "perdekay", "siklikkay", "vokoder")), ("Dinamik", ("komp", "cokbant", "sinir", "kapi", "vurus")), ("Mekân ve hareket", ("yanki", "oda", "kayitoda", "koro", "flanger", "fazer", "titreme", "oyun")),
            ("Karakter", ("parlat", "bozma", "cizgi", "amfi", "bit", "genislik")))
 
 

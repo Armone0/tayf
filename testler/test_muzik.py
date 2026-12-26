@@ -846,6 +846,33 @@ def kitler(w, d):
     w.kayitli = w.gecmis[w.sira]
 
 
+def derin_ses(w):
+    """Derin çalgıların resimleri: sürükleyince ayar değişir; "Kendi sesim" kayıt seçtirir."""
+    w.yeni()
+    w.show()
+    o = w.k_derin
+    for ad, ayar in (("Gezen zemin", "t1yer"), ("Uzak koro", "cubuk"), ("Koro bulutu", "yer")):
+        w.calgi_degistir(ad)
+        QTest.qWait(50)
+        assert o.isVisible() and not o.grab().isNull()
+        eski = w.kanal()["ayar"].get(ayar)
+        QTest.mousePress(o, Qt.LeftButton, pos=QPoint(o.width() // 2, 30))
+        QTest.mouseRelease(o, Qt.LeftButton, pos=QPoint(o.width() // 2, 30))
+        yeni = w.kanal()["ayar"][ayar]
+        assert yeni != eski and (ayar == "cubuk" or w.k_paneller[w.kanal()["tur"]].o[ayar].deger() == yeni), ad
+    assert len(w.kanal()["ayar"]) and not w.k_kaynak_satir.isVisible()
+    w.ornekler["la"] = calgi_sesi = np.stack([np.sin(2 * np.pi * 440 * np.arange(2 * ses.HIZ) / ses.HIZ).astype(np.float32) * 0.5] * 2)
+    w._calgi_yaz("kay", "Kendi sesim")
+    assert w.k_kaynak_satir.isVisible()
+    w.kaynak_sec("la")
+    assert w.kanal()["ayar"]["ses"] == "la" and w.kanal()["ayar"]["temel"] == 69 and w.k_kaynak.text().strip() == "la" and o.x is calgi_sesi
+    w.calgi_degistir("Buzlu piyano")
+    assert not o.grab().isNull() and w.k_paneller["fm4"].o["o4"].isEnabled()
+    w.calgi_degistir("Keman")
+    assert not o.isVisible()
+    w.kayitli = w.gecmis[w.sira]
+
+
 def olcerler(w):
     """Ölçerler sekmesi: çalan sesi alır, kapanınca bırakır; mikrofondan akort; bütün şarkının yüksekliği."""
     w.belge(beste.ornek(), {}, "örnek")
@@ -941,7 +968,7 @@ def dosyalar(w, d):
     assert len(w.v["desenler"]) == n + 1 and w.desen()["ad"] == "a"
     w.kayitli = w.gecmis[w.sira]
     w.proje_yukle(d / "is.tmz")
-    assert w.v == {**v, "surum": 6} and "vuruş" in w.ornekler and w.sira == 0
+    assert w.v == {**v, "surum": 7} and "vuruş" in w.ornekler and w.sira == 0
     w.proje_yukle(d / "a.mid")
     assert w.ad == "a" and w.v["parcalar"] and len(w.v["desenler"]) == 1
 
@@ -1018,6 +1045,8 @@ def main(d):
     print("tamam kitler")
     olcerler(w)
     print("tamam olcerler")
+    derin_ses(w)
+    print("tamam derin_ses")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

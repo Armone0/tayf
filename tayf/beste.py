@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 import calgi
+import derin
 import dosya
 import kayitli
 import klip
@@ -25,10 +26,11 @@ import ses
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 6, ".tmz"
+SURUM, UZANTI = 7, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 25
 YENI_EFEKT = ("kayitoda", "cokbant", "parlat", "cizgi", "amfi", "oyun")  # 6. biçimle gelenler
+DERIN_EFEKT = ("vokoder", "perdekay", "akort", "siklikkay")  # 7. biçimle gelenler
 VURUSLAR = ("Kendiliğinden", "Aşağı", "Yukarı", "Bağlı", "Tarama", "Parmak")  # notanın 9. değeri
 KES_GRUBU = 8  # kesme grubu sayısı; aynı gruptaki kanallar birbirini susturur
 
@@ -140,6 +142,12 @@ def efekt_denetle(e):
     k = e.get("kar", 100)
     _sayi(k, 0, 100)
     return {**e, "acik": bool(e["acik"]), "kar": k, "ayar": a}
+
+
+def _derin(v):
+    """7. biçimle gelen çalgı ya da efekt var mı."""
+    return (any(t in derin.AYARLAR for k in v["kanallar"] for t in (k["tur"], *(p["tur"] for p in k["ayar"].get("pedler", ()))))
+            or any(e["tur"] in DERIN_EFEKT for m in v["mikser"] for e in m["efekt"]))
 
 
 def _yeni_mikser(v):
@@ -418,7 +426,7 @@ def kaydet(v, ornekler, yol):
     klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
-        surum = 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        surum = 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
         z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
             if ad in kullanilan | klipler:
@@ -443,6 +451,10 @@ def calgi_denetle(tur, ayar):
     a = _sinirla(ayar, calgi.AYARLAR[tur])
     if tur in ("ornek", "kayit"):
         a["ses"] = str(ayar.get("ses", ""))
+    if tur in derin.SESLI and ayar.get("ses"):
+        a["ses"] = str(ayar["ses"])
+    if tur == "topla" and ayar.get("cubuk"):
+        a["cubuk"] = [_sayi(x, 0, 100) for x in ayar["cubuk"][:derin.CUBUK]] + [0] * (derin.CUBUK - len(ayar["cubuk"]))
     if tur == "kayit":
         a["bolge"] = kayitli.denetle(ayar.get("bolge", []))
     if tur == "kit":

@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFil
 
 import beste
 import calgi
+import derin
 import klip
 import motor
 import ses
@@ -596,7 +597,7 @@ class Klipli:
             w.p["uzun"] = min(w.p["uzun"], beste.klip_boyu(self.v, w.p, sn - w.p["klip"]["bas"]))
         else:
             for k in self.v["kanallar"]:
-                if k["tur"] in ("ornek", "kit"):
+                if k["tur"] in ("ornek", "kit", *derin.SESLI):
                     k["ayar"] = calgi.sesleri_degistir(k["tur"], k["ayar"], {eski: w.ad})
         self.degisti()
         self.klip_goster()

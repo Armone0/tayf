@@ -163,6 +163,31 @@ def yerden(x, t):
     return (b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))).astype(np.float32)
 
 
+def perde(x, az=30.0, cok=2200.0):
+    """Tek sesin sıklığı (Hz); belirgin bir perde yoksa None. x: tek kanal, en az 4096 örnek."""
+    x = x.astype(np.float64) - x.mean()
+    n = len(x)
+    if np.sqrt((x ** 2).mean()) < 1e-3:
+        return None
+    W = 2 ** int(np.ceil(np.log2(2 * n)))
+    r = np.fft.irfft(np.abs(np.fft.rfft(x, W)) ** 2)[:n // 2]
+    k = np.concatenate([[0], np.cumsum(x ** 2)])
+    j = np.arange(n // 2)
+    m = k[n - j] + k[n] - k[j]
+    d = 2 * r / np.maximum(m, 1e-12)  # 1: o kadar kayınca kendisiyle aynı
+    ilk = np.flatnonzero(d < 0)
+    if not len(ilk):
+        return None
+    d[:max(ilk[0], int(HIZ / cok))] = 0
+    d[int(HIZ / az):] = 0
+    tepe = np.flatnonzero((d[1:-1] > d[:-2]) & (d[1:-1] >= d[2:]) & (d[1:-1] > 0)) + 1
+    if not len(tepe) or d[tepe].max() < 0.8:
+        return None
+    i = tepe[d[tepe] > 0.93 * d[tepe].max()][0]  # en yükseğe yakın ilk tepe: bir oktav altına düşmesin
+    a, b, c = d[i - 1:i + 2]
+    return float(HIZ / (i + 0.5 * (a - c) / (a - 2 * b + c)))
+
+
 def ikili(x):
     return np.stack([x, x]) if x.ndim == 1 else x
 
