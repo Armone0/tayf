@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Sayı kutuları:** bütün modüllerde kutuya basılı tutup sağa ya da sola çekince değer artar, azalır. Shift hızlandırır, Ctrl inceltir. Bütün çekiş tek Ctrl+Z ile geri alınır; yalnız tıklarsan eskisi gibi elle yazarsın.
 - **Bitig, form doldurma:** doldurulabilir PDF'lerde alanlar mavi görünür; tıkla ve yaz, kutuyu işaretle, listeden seç. Tab sıradaki alana geçer. Türkçe harfler doğru görünür.
 - **Bitig, parola:** Dosya > Parola koy. Kaydedilen PDF yalnız parolayla açılır (AES-256). Parolalı açılan PDF, kaydedilince de aynı parolayla kalır.
 - **Bitig, bul ve değiştir:** aranan yazıyı tek tek ya da hepsini birden değiştirir.

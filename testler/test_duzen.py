@@ -8,8 +8,8 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QImage, QPainter, QWheelEvent
+from PyQt5.QtCore import QEvent, QMimeData, QPoint, QPointF, QRectF, Qt
+from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter, QWheelEvent
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QAction, QApplication
@@ -671,6 +671,43 @@ def test_gecis(d, cek):
     kapat(c)
 
 
+def test_kutu_cek():
+    """Sayı kutusu basılı tutulup çekilince değer akar; bütün çekiş tek geri alma adımıdır."""
+    c = kur(kare("a", 100, 100), sinif=Cizim)
+    k, o = c.s.katman(), c.yer_kutu["x"]
+    L, ilk, sira = o.lineEdit(), o.value(), c.sira
+    c.move(300 - L.mapToGlobal(QPoint()).x(), 0)  # kutu ekranın ortasında: kenara varan imleç öbür kenara atlar
+
+    def cek(*xler, tus=Qt.NoModifier):
+        QTest.mousePress(L, Qt.LeftButton, Qt.NoModifier, QPoint(20, 8))
+        for x in xler:
+            q = QPoint(20 + x, 8)
+            QApplication.sendEvent(L, QMouseEvent(QEvent.MouseMove, QPointF(q), QPointF(L.mapToGlobal(q)), Qt.NoButton, Qt.LeftButton, tus))
+            QTest.qWait(450)  # beklenirse de adım bölünmez
+        assert c.sira == sira
+        QTest.mouseRelease(L, Qt.LeftButton, Qt.NoModifier, QPoint(20 + xler[-1], 8))
+    cek(5, 25, 45)
+    assert o.value() == ilk + 40 and abs(k.x - 190) < 1 and c.sira == sira + 1 and not o.hasFocus() and not L.hasSelectedText()
+    c.git(-1)
+    assert o.value() == ilk and c.sira == sira
+    cek(-5, -25, tus=Qt.ShiftModifier)
+    assert o.value() == ilk - 200
+    c.git(-1)
+    cek(5, 25, tus=Qt.ControlModifier)
+    assert abs(o.value() - ilk - 2) < 0.01
+    c.git(-1)
+    # yalnız tıklanınca elle yazılır, çift tıklama seçer
+    QTest.mouseClick(L, Qt.LeftButton, Qt.NoModifier, QPoint(20, 8))
+    assert o.value() == ilk and c.sira == sira
+    o.selectAll()
+    QTest.keyClicks(L, "300")
+    QTest.keyClick(L, Qt.Key_Return)
+    assert o.value() == 300
+    QTest.qWait(500)
+    assert c.sira == sira + 1
+    kapat(c)
+
+
 def test_harf(d):
     y = {"metin": "Aralık", "font": "Segoe UI", "boy": 60, "renk": "#000000", "kalin": False, "italik": False}
     for ek in ({}, {"kenar": 3}, {"kavis": 40}):
@@ -749,7 +786,7 @@ if __name__ == "__main__":
         for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("dondurme", test_dondurme), ("tasan", test_tasan), ("toplu_ayar", test_toplu_ayar), ("geri_ayir", lambda: test_geri_ayir(Path(d))), ("grup", lambda: test_grup_kilit(Path(d), cek)),
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
-                      ("gecis", lambda: test_gecis(Path(d), cek)), ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
+                      ("gecis", lambda: test_gecis(Path(d), cek)), ("kutu_cek", test_kutu_cek), ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)
