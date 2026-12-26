@@ -21,7 +21,7 @@ import tema
 from duzen import kutusu
 from katman import bos, dizi, katmanlari_ciz, taban
 from parcalar import Kaydirici
-from sayfa import sayfa_katmanlari
+from sayfa import ana_sayfasi, sayfa_katmanlari
 
 GIF_FPS, GIF_UZUN = 12.5, 720
 VIDEO_FPS, VIDEO_UZUN = 30, 1920
@@ -107,7 +107,7 @@ class Oynatici:
     def _sayfa(self, i):
         if i not in self._hazir:
             self._hazir = {j: s for j, s in self._hazir.items() if j == i - 1}  # geçiş için bir öncekinden başkası bellekte durmaz
-            self._hazir[i] = Sayfa_(sayfa_katmanlari(self.belge["ana"], self.belge["sayfalar"][i], i + 1), self.w, self.h, self.sayfa, self.oran)
+            self._hazir[i] = Sayfa_(sayfa_katmanlari(ana_sayfasi(self.belge, i), self.belge["sayfalar"][i], i + 1), self.w, self.h, self.sayfa, self.oran)
         return self._hazir[i]
 
     def resim(self, t):

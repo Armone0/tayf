@@ -27,6 +27,7 @@ from PyQt5.QtWidgets import (
     QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import arkaplan
+import akis
 import dosya
 import efekt
 import eklenti
@@ -1003,6 +1004,8 @@ def proje_oku(yol, sinif=Katman):
                          "kenar_renk": _renk_oku(str(b["yazi"].get("kenar_renk", "#000000"))),
                          "harf": min(max(int(b["yazi"].get("harf", 0)), -20), 200)}
                     y.update(metin_kutusu(b["yazi"]))
+                    if y.get("en") and b["yazi"].get("akis") and (a := akis.oku(b["yazi"]["akis"])):
+                        y["akis"] = a
                     if e := yaziefekt.oku(b["yazi"].get("efekt")):
                         y["efekt"] = e
                 else:
