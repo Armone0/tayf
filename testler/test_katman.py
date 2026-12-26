@@ -1378,6 +1378,27 @@ def test_dar_pencere(cek):
         w.close()
 
 
+def test_secenek_seridi():
+    """Araç ayarları üst şeritte: araç değişince katman listesi ve tuval yerinden oynamaz, pencere büyümez."""
+    for ad, w in (("ulgen", K.Studyo()), ("tulpar", Cizim()), ("ulukayin", Sayfa())):
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.setWindowState(Qt.WindowNoState)
+        w.show()
+        if not w.s.w:
+            w.resimden_ac(K.qimage(np.full((300, 400, 3), 255, np.uint8)), "x")
+        w.resize(1000, 700)
+        yerler = set()
+        for k in w.e_arac:
+            w._arac(k)
+            QTest.qWait(20)
+            assert w.width() == 1000 and w.secenek.isVisible() and w.arac_ic.parentWidget().isVisible(), (ad, k)
+            assert w.secenek.isAncestorOf(w.boy) and not w.panel.isAncestorOf(w.renk) and w.renk.isVisible() == (k not in ("tasi", "silgi", "leke", "klon", "sivi")), (ad, k)
+            yerler.add((w.liste.mapTo(w, w.liste.rect().topLeft()).y(), w.s.height()))
+        assert len(yerler) == 1, (ad, yerler)
+        w.kayitli = w.sira
+        w.close()
+
+
 def test_arkaplan(d, cek):
     test_gizli_kenar()
     if not arkaplan.MODEL.exists():
@@ -1638,7 +1659,7 @@ if __name__ == "__main__":
                       ("maske", lambda: test_maske(Path(d), cek)), ("sekil_yazi", lambda: (test_tiklanan_sekil(), test_sekil_yazi(Path(d), cek))),
                       ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("kirpma", lambda: test_kirpma(Path(d), cek)),
                       ("ic_efekt", lambda: test_ic_efekt(cek)), ("hizli", lambda: test_hizli_secim(cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
-                      ("dar", lambda: test_dar_pencere(cek)), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek))))):
+                      ("dar", lambda: (test_dar_pencere(cek), test_secenek_seridi())), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek))))):
             if i % kac == parca - 1 and (not sys.argv[2:] or ad in sys.argv[2:]):
                 f()
                 print("tamam", ad)
