@@ -18,6 +18,7 @@ from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, ayrac
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
 from pikseltablo import Tablolar
+from pikselyazi import YaziPenceresi
 
 ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle çizer. Shift ile tıkla: son noktadan düz çizgi."),
            ("silgi", "Silgi", "E", "Pikselleri saydam yapar."),
@@ -25,6 +26,7 @@ ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle ç
            ("cizgi", "Çizgi", "L", "Sürükle; Shift düzgün açılarda tutar."),
            ("dikdortgen", "Dikdörtgen", "U", "Sürükle; Shift kare yapar."),
            ("elips", "Elips", "O", "Sürükle; Shift daire yapar."),
+           ("yazi", "Yazı", "T", "Yazının sol üst köşesi nereye gelsin, oraya tıkla. Yazı ayrı katmana gelir, sürükleyip yerini ayarlarsın."),
            ("damlalik", "Renk al", "I", "Tıkladığın pikselin rengini alır. Çizerken Alt'a basılı tutmak da aynı işi yapar."),
            None,
            ("secim", "Dikdörtgen seç", "M", "Shift ekler, Alt ya da sağ tuş çıkarır. Seçimin içinden sürükleyince pikseller taşınır."),
@@ -79,6 +81,7 @@ class Tuval(QWidget):
     durum = pyqtSignal()
     ciziliyor = pyqtSignal()
     kare_adimi = pyqtSignal(int)
+    yazi_iste = pyqtSignal(int, int)
     oynat, dur = pyqtSignal(), pyqtSignal()
 
     def __init__(self):
@@ -363,6 +366,9 @@ class Tuval(QWidget):
                     self._sec(self._kat(P.benzer(self._kaynak(), *p, self.ayar["tolerans"], self.ayar["bitisik"], self.karo), kip))
             else:
                 self.is_ = {"tur": a, "kip": kip, "a": p, "iz": [p], "secim": self.b.secim, "oynadi": False}
+        elif a == "yazi":
+            if not sag:
+                self.yazi_iste.emit(*self._sar(p))
         elif not self._boyanir():
             return
         elif a == "tasi":
@@ -845,6 +851,7 @@ class PikselPenceresi(Kareler, Tablolar, AnaPencere):
         self.setCentralWidget(self.s)
         self.s.degisti.connect(self.adim)
         self.s.renk_alindi.connect(self.renk_yaz)
+        self.s.yazi_iste.connect(lambda x, y: QTimer.singleShot(0, lambda: self.yazi_ekle(x, y)))  # fare olayı bitsin
         self.s.mesaj.connect(lambda m: self.statusBar().showMessage(m, 6000))
         self.durum, self.ipucu = QLabel(), QLabel()
         for q in (self.durum, self.ipucu):
@@ -1551,6 +1558,11 @@ class PikselPenceresi(Kareler, Tablolar, AnaPencere):
             im, y = L[0], self.pano
             ayni = y and y.im.shape == im.shape and np.array_equal(y.im, im) and y.x < self.b.en and y.y < self.b.boy
             self._yuzen_koy(im, "Yapıştırılan", (y.x, y.y) if ayni else None)
+
+    def yazi_ekle(self, x, y):
+        d = YaziPenceresi(self, self.s.renkler, self.s.zemin)
+        if d.exec_() == QDialog.Accepted:
+            self._yuzen_koy(d.im, " ".join(d.metin.toPlainText().split())[:30], (x, y))
 
     def _yuzen_koy(self, im, ad, yer=None):
         h, w = im.shape[:2]

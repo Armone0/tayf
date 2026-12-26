@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Mergen, yazı aracı:** Türkçe harfleri olan iki kendi piksel yazı tipi ve bilgisayardaki bütün yazı tipleri, yumuşatılmadan. Harf ve satır arası, hizalama, çevresine çizgi; ayrı katmana gelir.
 - **Mergen, sprite tablosu:** animasyonun kareleri tek PNG'ye dizilir, yanına oyun motorlarının okuduğu JSON yazılır (yerler, süreler, etiketler). Var olan tablo JSON'uyla ya da kare boyu sorularak animasyon olarak açılır.
 - **Mergen, karo modu:** çizim yan yana döşenmiş görünür, kenardan çıkan çizgi karşı kenardan girer; dikişsiz desen böyle çizilir. Doldurma da kenarı aşar. "Deseni yarım kaydır" ek yerini ortaya getirir.
 - **Korkut, çalgı örnekleri:** çalgı menülerinde bir sesin üstünde durunca kısa örneği çalar, ayrılınca susar.
