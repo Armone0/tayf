@@ -438,6 +438,32 @@ def test_kirpma_onerileri():
     assert I.kirpma_onerileri(np.full((300, 400, 3), 90, np.uint8)) == []
 
 
+def test_bilgi_yaz():
+    """Konumsuz yazınca yalnız konum gider; yazar ve telif Türkçe harfleriyle durur; hiç bilgi yoksa boş kalır."""
+    e = Image.Exif()
+    e[271] = "Canon"
+    e.get_ifd(0x8769)[36867] = "2026:01:02 03:04:05"
+    e.get_ifd(0x8825).update({1: "N", 2: (41.0, 1.0, 2.0)})
+
+    def oku(b):
+        x = Image.Exif()
+        x.load(b)
+        return x
+    ham = e.tobytes()
+    assert oku(dosya.bilgi_yaz(ham)).get_ifd(0x8825)[1] == "N"
+    x = oku(dosya.bilgi_yaz(ham, "konumsuz", " Işık Çağrı ", "© 2026 Işık"))
+    assert 0x8825 not in x and not x.get_ifd(0x8825) and x[271] == "Canon" and x.get_ifd(0x8769)[36867] == "2026:01:02 03:04:05"
+    with tempfile.TemporaryDirectory() as d:
+        for uz in (".jpg", ".png", ".webp"):
+            y = Path(d) / f"a{uz}"
+            dosya.disa_aktar(None, y, ornek(60, 40), ayarli(), exif=dosya.bilgi_yaz(ham, "yok", "Işık Çağrı", "© 2026 Işık"))
+            with Image.open(y) as r:
+                x = r.getexif()
+            assert 271 not in x and [x[t].encode("latin-1").decode() for t in (315, 33432)] == ["Işık Çağrı", "© 2026 Işık"], uz
+            assert x[40093].decode("utf-16-le").rstrip("\0") == "Işık Çağrı"
+    assert dosya.bilgi_yaz(ham, "yok") == b"" == dosya.bilgi_yaz(b"")
+
+
 def test_toz_goster():
     """Düz göğe konan silik toz görünür, yumuşak geçiş karanlık kalır; bölge ölçekle büyür."""
     for k in (1, 2):

@@ -130,8 +130,13 @@ class DisaAktarPenceresi(QDialog):
         self.uzun = _secenek((("Orijinal boyut", 0), ("4096 px", 4096), ("2048 px", 2048), ("1920 px", 1920), ("1080 px", 1080)), 0)
         self.keskin = _secenek((("Yok", ""), ("Ekran için", "ekran"), ("Baskı için", "baski")), ayar.value("keskin", ""))
         self.keskin.setToolTip("Fotoğraf son boyutuna geldikten sonra kenarları toparlar; küçültürken kaybolan netliği geri verir")
-        self.exif = QCheckBox("Çekim bilgilerini ekle (varsa konum dahil)")
-        self.exif.setChecked(exif_var or secili > 1)
+        self.exif = _secenek((("Hepsi (varsa konum dahil)", "hepsi"), ("Konum hariç hepsi", "konumsuz"), ("Ekleme", "yok")), ayar.value("cekim_bilgisi", "hepsi"))
+        self.exif.setToolTip("Fotoğrafın içine yazılan makine, lens, tarih ve çekildiği yer")
+        self.yazar, self.telif = QLineEdit(ayar.value("yazar", "")), QLineEdit(ayar.value("telif", ""))
+        self.yazar.setPlaceholderText("Dosyaya yazılmaz")
+        self.telif.setPlaceholderText("Dosyaya yazılmaz")
+        self.yazar.setToolTip("Dosyanın bilgilerine yazılır, fotoğrafın üstünde görünmez")
+        self.telif.setToolTip("Örneğin © 2026 Adın. Dosyanın bilgilerine yazılır, fotoğrafın üstünde görünmez")
         self.cerceve = _secenek(dosya.CERCEVELER, s["cerceve"])
         self.kenar = _sayi(0, 40, s["kenar"], " %")
         self.renk = RenkDugmesi("Rengi", s["renk"], self._guncelle)
@@ -150,7 +155,9 @@ class DisaAktarPenceresi(QDialog):
         for ad, o in (("Biçim", self.bicim), ("Kalite", self.kalite), ("En büyük dosya", self.en_cok), ("Uzun kenar", self.uzun),
                       ("Keskinleştir", self.keskin)):
             f.addRow(ad, o)
-        f.addRow(self.exif)
+        f.addRow("Çekim bilgisi", self.exif)
+        f.addRow("Yazar", self.yazar)
+        f.addRow("Telif", self.telif)
         f.addRow("Çerçeve", self.cerceve)
         f.addRow("Kenar genişliği", _satir(self.kenar, self.renk))
         f.addRow("Filigran", self.filigran)
@@ -185,6 +192,10 @@ class DisaAktarPenceresi(QDialog):
                 "filigran": self.filigran.currentData(), "yazi": self.yazi.text(), "logo": self.logo,
                 "yer": self.yer.currentData(), "boy": self.boy.value(), "saydam": self.saydam.value()}
 
+    def bilgi(self):
+        """dosya.bilgi_yaz'ın çekim bilgisinden sonraki değerleri."""
+        return self.exif.currentData(), self.yazar.text(), self.telif.text()
+
     def _logo_sec(self):
         yol, _ = QFileDialog.getOpenFileName(self, "Logo seç", self.logo, "Resimler (*.png *.jpg *.jpeg *.webp *.bmp)")
         if yol:
@@ -195,7 +206,10 @@ class DisaAktarPenceresi(QDialog):
         s, kayipli = self.sus(), self.bicim.currentData() in (".jpg", ".webp")
         self.kalite.setEnabled(kayipli)
         self.en_cok.setEnabled(kayipli)
-        self.exif.setEnabled((self.exif_var or self.hepsi.isChecked()) and self.bicim.currentData() != ".tif")
+        tiff = self.bicim.currentData() == ".tif"  # 16 bit TIFF'e bilgi yazılmıyor
+        self.exif.setEnabled((self.exif_var or self.hepsi.isChecked()) and not tiff)
+        for o in (self.yazar, self.telif):
+            o.setEnabled(not tiff)
         for o in (self.kenar, self.renk):
             o.setEnabled(s["cerceve"] != "yok")
         self.yazi.setEnabled(s["filigran"] == "yazi")
