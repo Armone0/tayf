@@ -17,6 +17,7 @@ from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, ayrac
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
+from pikseltablo import Tablolar
 
 ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle çizer. Shift ile tıkla: son noktadan düz çizgi."),
            ("silgi", "Silgi", "E", "Pikselleri saydam yapar."),
@@ -812,7 +813,7 @@ class AktarPenceresi(QDialog):
 
 # ---------- ana pencere ----------
 
-class PikselPenceresi(Kareler, AnaPencere):
+class PikselPenceresi(Kareler, Tablolar, AnaPencere):
     """Her iş yeni bir piksel.Belge'dir; geçmiş bunları tutar, değişmeyen katmanlar ortaktır."""
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
@@ -979,11 +980,13 @@ class PikselPenceresi(Kareler, AnaPencere):
         m = cubuk.addMenu("&Dosya")
         yeni = E(m, "Yeni çizim...", self.yeni_sor, "Ctrl+N", foto=False)
         ac = E(m, "Aç...", self.ac_sor, "Ctrl+O", foto=False)
+        E(m, "Sprite tablosu aç...", self.tablo_ac_sor, foto=False)
         E(m, "Resmi katman olarak ekle...", self.resim_ekle, "Ctrl+Shift+O")
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Sprite tablosu olarak dışa aktar...", self.tablo_sor, "Ctrl+Shift+T")
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
