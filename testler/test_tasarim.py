@@ -7,20 +7,24 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtCore import QPoint, QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import egitim
+import ogecikar
 import tasarim as T
 import tasarimciz as Z
 import uygulama
 import yaziefekt as Y
-from katman import birlestir, dizi
+import zeka
+from katman import birlestir, bos, dizi, qimage
 from sayfa import Metin, belge_oku, belge_yaz
 from tasarimsablon import SABLONLAR
 from test_uygulama import bekle, suruk
+from test_zeka import nesneler
 
 SABLON = {ad: uret for ad, _, uret in SABLONLAR}
 COK = "İpuçları, 3 sayfa"
@@ -232,6 +236,73 @@ def test_tuvalde_yazma():
     kapat(p)
 
 
+def test_oge_cikar(d):
+    """Tıklanan nesne saydam zeminli, kırpılmış öğe olur; Öğelerim'de saklanır, tasarıma konur, silinir. Model yerine rengi seçen sahte bulucu var."""
+    im = bos(3000, 2000)
+    im.fill(QColor("#2050c0"))
+    c = QPainter(im)
+    c.fillRect(600, 400, 900, 700, QColor("#d02020"))
+    c.fillRect(2000, 1000, 500, 500, QColor("#20c030"))
+    c.end()
+
+    def bulucu(rgb, noktalar):
+        (x, y, ekle), = noktalar
+        r = rgb[int(y * 1024), int(x * 1024)]
+        m = (np.abs(rgb.astype(int) - r).sum(2) < 60).astype(np.uint8) * 255
+        return None if m.mean() > 128 or not ekle else m
+    eski, zeka.tiklanan = zeka.tiklanan, bulucu
+    p = pencere()
+    try:
+        p.VERI = d / "veri"
+        p.bolum_ac("oge")
+        assert p.oge_izgara[0].isHidden()
+        w = ogecikar.CikarPenceresi(p, im)
+        w.show()
+        assert not w.tamam.isEnabled()
+
+        def tikla(x, y, tus=Qt.NoModifier):
+            r = w.foto.alan()
+            QTest.mouseClick(w.foto, Qt.LeftButton, tus, QPoint(round(r.x() + r.width() * x / 3000), round(r.y() + r.height() * y / 2000)))
+        tikla(100, 100)
+        assert not w.adimlar and "bulunamadı" in w.bilgi.text()
+        tikla(1000, 700)
+        tikla(2200, 1200)
+        assert len(w.adimlar) == 2
+        tikla(2200, 1200, Qt.AltModifier)
+        tikla(1000, 700, Qt.AltModifier)
+        assert len(w.adimlar) == 3, "seçimi boşaltan tıklama sayılmaz"
+        w.geri()
+        assert w.adimlar[-1][int(1200 * 1024 / 3000), int(2200 * 1024 / 3000)] == 255
+        tikla(2200, 1200, Qt.AltModifier)
+        w.tamam.click()
+        o = w.sonuc
+        assert w.result() == w.Accepted and abs(o.width() - 900) < 12 and abs(o.height() - 700) < 12
+        for x, y in ((o.width() // 2, o.height() // 2), (3, 300), (o.width() - 4, 300), (300, 3)):
+            r = o.pixelColor(x, y)
+            assert r.alpha() < 20 or r.red() > 180 and r.blue() < 70, f"kenarda eski zeminin rengi kalmamalı: {r.getRgb()}"
+        n = len(p.s.katmanlar)
+        p.oge_al(o, 'kır: "mızı"')
+        p.oge_al(o, 'kır: "mızı"')
+        assert len(p.s.katmanlar) == n + 2 and p.s.katman().im.hasAlphaChannel()
+        assert {k.ad for k in p.oge_izgara[0].kutucuklar} == {"kır mızı", "kır mızı (1)"} and not p.oge_izgara[0].isHidden()
+        p.oge_izgara[0].kutucuklar[0].click()
+        assert len(p.s.katmanlar) == n + 3 and p.s.katman().im.size() == o.size()
+        for yol in sorted((d / "veri" / "ogelerim").glob("*.png")):
+            p.oge_sil(yol)
+        assert p.oge_izgara[0].isHidden() and len(p.s.katmanlar) == n + 3
+    finally:
+        zeka.tiklanan = eski
+        p.VERI = None
+    kapat(p)
+    if all(f.exists() for f in zeka.TIKLA):  # asıl model: çizilmiş bir fotoğraftaki kırmızı nesne
+        w = ogecikar.CikarPenceresi(None, qimage(nesneler()))
+        w.tikla(430 / 900, 200 / 900)
+        w.tamam.click()
+        r = w.sonuc.pixelColor(w.sonuc.width() // 2, w.sonuc.height() // 2)
+        assert r.alpha() == 255 and r.red() > 150 and r.blue() < 90 and abs(w.sonuc.width() - 180) < 15, (r.getRgb(), w.sonuc.size())
+        print("  asıl modelle", w.sonuc.width(), w.sonuc.height())
+
+
 def test_fare():
     """Köşe yazıyı büyütür, yan tutamaç genişliğini değiştirir (öbür kenar yerinde kalır), boş yer seçimi bırakır."""
     p = pencere()
@@ -386,7 +457,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_fare, test_renk_zemin, test_foto):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

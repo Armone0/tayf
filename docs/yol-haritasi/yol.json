@@ -100,7 +100,8 @@
   {"id": "muzik6", "ad": "Türk müziği", "m": "sesvideo", "d": "bitti", "bekler": ["muzik5"], "pr": 77},
   {"id": "muzik7", "ad": "Gerçek sesler", "m": "sesvideo", "d": "bitti", "bekler": ["muzik6"], "pr": 82},
   {"id": "tasarimduzelt", "ad": "Hazır tasarımda deneyenlerin düzeltmeleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Düz açıya oturan döndürme, seçili öğelerin hepsine ayar, gruplama, şekilleri geri ayırma, sayfadan taşan öğeyi tutma.", "pr": 89},
-  {"id": "tasarimyazi", "ad": "Yazı efektleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Tıklanan 9 hazır efekt, kavis, harf aralığı ve tuvalin üstünde yazma.", "pr": 92}
+  {"id": "tasarimyazi", "ad": "Yazı efektleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Tıklanan 9 hazır efekt, kavis, harf aralığı ve tuvalin üstünde yazma.", "pr": 92},
+  {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94}
 ]},
 {"id":"muzik","no":"Müzik","ad":"Müzik stüdyosunun sonraki aşamaları","tarih":"","ozet":"Ara verildi, sırası gelince sürecek.","isler":[
   {"id": "muzik8", "ad": "Örnekleyici ve kitler", "m": "sesvideo", "d": "plan", "bekler": ["muzik7"]},

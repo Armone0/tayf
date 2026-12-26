@@ -3,6 +3,7 @@
 """Umay: hazır tasarımla başlanan bölüm. Belge, sayfa, katman ve geçmiş altyapısı Ulukayın ile ortaktır; burada solda hazır
 malzeme, altta sayfa şeridi ve yazının hızlı ayarları vardır. Malzemenin kendisi tasarim.py ve tasarimsablon.py içindedir."""
 import json
+import re
 from pathlib import Path
 
 from PyQt5.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, pyqtSignal
@@ -11,6 +12,7 @@ from PyQt5.QtWidgets import (QAbstractButton, QAction, QActionGroup, QApplicatio
                              QDockWidget, QFileDialog, QFontComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                              QPlainTextEdit, QProgressDialog, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QToolBar, QVBoxLayout, QWidget)
 
+import dosya
 import tasarim as T
 import tasarimal
 import tema
@@ -589,12 +591,15 @@ class Tasarim(Sayfa):
             e[eski].setText(yeni)
             e[eski].setToolTip(yeni.rstrip(".") + (f" ({e[eski].shortcut().toString()})" if e[eski].shortcut() else ""))
         e["Birleştir"].setText("Tek şekil yap")
+        self.e_cikar = QAction("Görselden öğe çıkar...", self)
+        self.e_cikar.triggered.connect(self.oge_cikar)
         for ad in ("Ana sayfayı düzenle", "Sayfa numarası ekle"):
             e[ad].setVisible(False)
         dosya_menu = next(m for m in self.menuBar().findChildren(QMenu) if e["Proje aç..."] in m.actions())
         self.e_ice = QAction("İçe aktar (PowerPoint, PDF)...", self)
         self.e_ice.triggered.connect(lambda: self.ice_aktar())
         dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(e["Proje aç..."]) + 1], self.e_ice)
+        dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(self.e_ice) + 1], self.e_cikar)
         self.removeToolBar(self.arac_cubugu)  # çizim araçları Araçlar menüsünde ve tuşlarında durur
         self.arac_cubugu.hide()
         ray, g, self.e_bolum = QToolBar("Hazır malzeme"), QActionGroup(self), {}
@@ -716,7 +721,10 @@ class Tasarim(Sayfa):
         self.oge_ara = QLineEdit(placeholderText="Ara: ok, kalp, çerçeve...", clearButtonEnabled=True)
         self.oge_ara.setAccessibleName("Öğe ara")
         d.addWidget(self.oge_ara)
-        self.oge_izgara = []
+        d.addWidget(self._cikar_dugmesi())
+        self.oge_izgara = [Izgara("Öğelerim", 4)]
+        d.addWidget(self.oge_izgara[0])
+        self._ogelerim()
         for tur, ogeler in T.OGELER.items():
             z = Izgara(tur, 4, [Kutucuk(ad, lambda t=tur, a=ad: ciz(T.oge(t, a, 50, 50, 96, tema.YAZI), 100, 100, 46, 46), lambda q, t=tur, a=ad: self.oge_koy(t, a, q), 61, 61)
                                 for ad in ogeler])
@@ -734,6 +742,73 @@ class Tasarim(Sayfa):
             self.oge_yok.setVisible(not sum([z.suz(lambda k: m in duz(k.ad)) for z in self.oge_izgara]))
         self.oge_ara.textChanged.connect(ara)
 
+    # --- görselden çıkarılan öğeler ---
+
+    def _cikar_dugmesi(self):
+        b = QPushButton(tema.simge("tikla"), " Görselden öğe çıkar...")
+        b.setToolTip("Fotoğrafta bir nesneye tıkla, zemini saydam ayrı bir öğe olsun")
+        b.clicked.connect(self.oge_cikar)
+        return b
+
+    def _oge_klasoru(self):
+        d = self.VERI / "ogelerim"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _ogelerim(self):
+        """Çıkarılıp saklananlar, en yenisi başta; sağ tıkla silinir."""
+        yollar = sorted(self._oge_klasoru().glob("*.png"), key=lambda y: y.stat().st_mtime_ns, reverse=True) if self.VERI else []
+
+        def kutucuk(yol):
+            k = Kutucuk(yol.stem, lambda: self._kucuk_foto(str(yol), 92), lambda q: self.kendi_oge(yol, q), 61, 61)
+            k.setToolTip(f"{yol.stem}\nSağ tık: sil")
+            k.setContextMenuPolicy(Qt.CustomContextMenu)
+            k.customContextMenuRequested.connect(lambda _: self._oge_menusu(yol))
+            return k
+        self.oge_izgara[0].doldur([kutucuk(y) for y in yollar])
+
+    def _oge_menusu(self, yol):
+        m = QMenu(self)
+        m.addAction(tema.simge("sil"), "Öğelerimden sil", lambda: self.oge_sil(yol))
+        m.exec_(QCursor.pos())
+
+    def oge_sil(self, yol):
+        if QMessageBox.question(self, "Öğeyi sil", f'"{yol.stem}" Öğelerim\'den silinsin mi? Tasarımlarındaki kopyaları kalır.') == QMessageBox.Yes:
+            self._dene("Silinemedi", lambda: yol.unlink(missing_ok=True))
+            self._ogelerim()
+
+    def kendi_oge(self, yol, q=None):
+        self._dene("Eklenemedi", lambda: self._resim_koy(resim_oku(yol), yol.stem, q))
+
+    def oge_cikar(self):
+        """Seçili resimden, resim seçili değilse sorulan dosyadan. Kaynak değişmez; çıkan öğe tasarıma konur ve Öğelerim'de saklanır."""
+        from ogecikar import CikarPenceresi
+        k = self.s.katman()
+        if k and k.im:
+            im, ad = k.im, k.ad
+        else:
+            yol = self._resim_sor("Öğe çıkarılacak fotoğrafı seç")
+            okunan = []
+            if not yol or not self._dene("Açılamadı", lambda: okunan.append(resim_oku(yol))):
+                return
+            im, ad = okunan[0], Path(yol).stem
+        p = CikarPenceresi(self, im)
+        if p.exec_() == QDialog.Accepted:
+            self.oge_al(p.sonuc, ad)
+
+    def oge_al(self, im, ad):
+        ad = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", ad).strip(" .")[:60] or "Öğe"
+        if self.VERI:
+            def sakla():
+                yol = dosya.bos_ad(self._oge_klasoru() / f"{ad}.png")
+                if not im.save(str(yol)):
+                    raise OSError(f"Yazılamadı: {yol}")
+            self._dene("Öğe saklanamadı", sakla)
+            if "oge" in self.sayfa_i:
+                self._ogelerim()
+        self._resim_koy(im, ad, None)
+        self.bildir("✓ Öğe tasarıma eklendi, Öğe bölümündeki Öğelerim'de de duruyor." if self.VERI else "✓ Öğe tasarıma eklendi.")
+
     def _yazi_bolumu(self, d):
         self._baslik(d, "Yazı ekle", "Yazdıktan sonra sağdan tipini ve rengini değiştir.")
         for ad, boy, kalin in (("Başlık ekle", 20, True), ("Alt başlık ekle", 15, True), ("Metin ekle", 12, False)):
@@ -750,6 +825,7 @@ class Tasarim(Sayfa):
         b = QPushButton(tema.simge("yeni"), " Fotoğraf seç...")
         b.clicked.connect(self.foto_sec)
         d.addWidget(b)
+        d.addWidget(self._cikar_dugmesi())
         d.addSpacing(6)
         self.foto_izgara = Izgara(None, 2)
         d.addWidget(self.foto_izgara)
@@ -761,20 +837,22 @@ class Tasarim(Sayfa):
                 pass
         self._fotolari_goster()
 
+    @staticmethod
+    def _kucuk_foto(yol, kenar=236):
+        o = QImageReader(yol)
+        o.setAutoTransform(True)
+        b = o.size()
+        if b.isValid():
+            b.scale(kenar, kenar, Qt.KeepAspectRatio)
+            o.setScaledSize(b)
+        r = QPixmap.fromImage(o.read())
+        if r.isNull():  # RAW gibi Qt'nin açamadıkları
+            r = tema._ciz("ac", tema.YAZI2, 80)
+        r.setDevicePixelRatio(2)
+        return r
+
     def _fotolari_goster(self):
-        def resim(yol):
-            o = QImageReader(yol)
-            o.setAutoTransform(True)
-            b = o.size()
-            if b.isValid():
-                b.scale(236, 236, Qt.KeepAspectRatio)
-                o.setScaledSize(b)
-            r = QPixmap.fromImage(o.read())
-            if r.isNull():  # RAW gibi Qt'nin açamadıkları
-                r = tema._ciz("ac", tema.YAZI2, 80)
-            r.setDevicePixelRatio(2)
-            return r
-        self.foto_izgara.doldur([Kutucuk(Path(y).name, lambda y=y: resim(y), lambda q, y=y: self.foto_ekle(y, q), 128, 122, pay=5) for y in self.fotolar])
+        self.foto_izgara.doldur([Kutucuk(Path(y).name, lambda y=y: self._kucuk_foto(y), lambda q, y=y: self.foto_ekle(y, q), 128, 122, pay=5) for y in self.fotolar])
 
     def _zemin_bolumu(self, d):
         self._baslik(d, "Zemin")
@@ -1115,7 +1193,10 @@ class Tasarim(Sayfa):
         c = self._foto_cercevesi(q)
         if c:
             self.foto_koy(im, ad, c)
-            return
+        else:
+            self._resim_koy(im, ad, q)
+
+    def _resim_koy(self, im, ad, q):
         k = Katman(ad, *self._yer(q), im)
         k.olcek = min(self.s.w * 0.7 / im.width(), self.s.h * 0.7 / im.height(), 100)
         self._koy([k])
