@@ -22,6 +22,7 @@ import piksel as P
 import pikselciz as C
 import pikselkare as K
 import pikseltablo as T
+import pikselyazi as Y
 import uygulama
 
 KIRMIZI, YESIL = "#ff0000", "#00ff00"
@@ -404,6 +405,54 @@ def test_tablo(d):
     p.tablo_ac(d / "tablo.png")
     T.BolPenceresi.exec_ = eski
     assert sorulan and len(p.b.kareler) == 6 and p.b.boy == 4 and not p.b.etiketler
+    p.close()
+
+
+def test_yazi():
+    # her harf kendine benzemez: takımda aynı görünen iki harf olmasın (büyük O ile sıfır minikte de ayrı)
+    for i, t in enumerate(Y.TAKIM):
+        goruntu = {}
+        for h, m in t.items():
+            if h and (i == 0 or h not in "abcçdefgğhıijklmnoöpqrsştuüvwxyzâîû"):
+                k = P.kutusu(m)
+                anahtar = (m.tobytes(), m.shape)
+                assert anahtar not in goruntu, (i, h, goruntu.get(anahtar))
+                assert k or h == " ", h
+                goruntu[anahtar] = h
+        assert set("ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZabcçdefgğhıijklmnoöprsştuüvyz0123456789.,:;!?'\"()+-%₺") <= set(t)
+        assert len({len(m) for m in t.values()}) == 1
+    assert cizim(Y.yazi_maskesi("I", 1)) == ["#"] * 5 and cizim(Y.yazi_maskesi("i", 1)) == ["#", ".", *["#"] * 5]
+    assert Y.yazi_maskesi("1.", 1, aralik=2).shape == (5, 6)
+    a = Y.yazi_maskesi("II\nI", 1, hiza=2)
+    assert a.shape[1] == 3 and a[-1].tolist() == [False, False, True] and np.array_equal(Y.yazi_maskesi("I", 1, 3), np.ones((15, 3), bool))
+    assert Y.yazi_maskesi(" \n") is None and Y.yazi_maskesi("") is None and Y.yazi_maskesi("漢").shape == (7, 3)
+    m = Y.yazi_maskesi("Şığ", "DejaVu Sans", 14)
+    assert m.shape[0] >= 12 and 0 < m.mean() < 0.9
+    im = Y.yazi_resmi(np.ones((1, 1), bool), KIRMIZI, YESIL)
+    assert im.shape == (3, 3, 4) and im[1, 1].tolist() == [255, 0, 0, 255] and im[0, 1].tolist() == [0, 255, 0, 255] and not im[0, 0, 3]
+    p = pencere(32, 16)
+    p._arac("yazi")
+
+    def exec_(s):
+        assert not s.tamam.isEnabled()
+        s.metin.setPlainText("Aı")
+        s.cizgi.setChecked(True)
+        s.accept()
+        return s.Accepted
+    eski, Y.YaziPenceresi.exec_ = Y.YaziPenceresi.exec_, exec_
+    n = p.sira
+    surukle(p.s, (4, 3))
+    QTest.qWait(50)
+    assert p.sira == n + 1 and p.b.katmanlar[-1].ad == "Aı" and p.s.arac == "tasi" and P.kutusu(p.im[..., 3] > 0)[:2] == (4, 3)
+    assert (5, 6) in dolular(p, KIRMIZI) and p.s.ayar["kusursuz"] is False
+    QTest.keyClick(p.s, Qt.Key_Right)
+    assert P.kutusu(p.im[..., 3] > 0)[:2] == (5, 3)
+    d = Y.YaziPenceresi(p, p.s.renkler, p.s.zemin)
+    assert d.cizgi.isChecked() and d.tip.currentData() == 0, "ayarlar kalır"
+    d.tip.setCurrentIndex(3)
+    assert d.boy.suffix() == " piksel"
+    Y.YaziPenceresi.exec_ = eski
+    p.kayitli = p.b
     p.close()
 
 
