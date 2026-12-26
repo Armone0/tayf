@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
     c.yaz(b'{"jsonrpc":"2.0","method":"notifications/initialized"}')
     assert c.iste("ping")["result"] == {}
     araclar = {t["name"]: t for t in c.iste("tools/list")["result"]["tools"]}
-    assert len(araclar) == 18 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
+    assert len(araclar) == 20 and all(t["inputSchema"]["type"] == "object" for t in araclar.values())
     c.yaz(b"bozuk {")
     assert c.oku()["error"]["code"] == -32700
     assert c.iste("yok")["error"]["code"] == -32601 and c.iste("tools/call", name="yok")["error"]["code"] == -32602

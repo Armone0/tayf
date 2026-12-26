@@ -3091,7 +3091,7 @@ def kontrol():
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     import canli
     import yapay
-    assert len(yapay.ARACLAR) == 18 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert len(yapay.ARACLAR) == 20 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.kisi_maskesi(im, "Yüz") is None
     import beste
     import motor

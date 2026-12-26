@@ -27,6 +27,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, geçmiş listesi ve proje notları:** yapılan adımlar adlarıyla listelenir, tıklanan adıma dönülür (Ctrl+Alt+Z). Notlar projeyle birlikte saklanır (Ctrl+Shift+N).
 - **Korkut, kısayolları değiştirme:** Yardım menüsünden her komuta kendi kısayolun verilir.
 - **Korkut, ses ayarları:** Çalma menüsünden ses çıkışı ve gecikme seçilir.
+- **Korkut, Sahne sekmesi:** desenler ve ses klipleri kutulara konur, tıklayınca ölçü başında başlar; sütun başlığı hepsini birden başlatır. Kutuya MIDI ya da klavye tuşu atanır, bitince yinelenir, durur ya da sıradakine geçer. "Düzenden doldur" kutuları şarkından kurar, "Çalınanı düzene yaz" canlı çalışını yeni bir düzene dizer.
+- **Korkut, yapay zekâyla kullanma:** izin verilince Claude gibi uygulamalar açık müziği okur; kanal, nota, ritim, düzen ve efekt ekler. Her değişiklik Ctrl+Z ile geri alınır.
 - **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
 - **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
 - **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.

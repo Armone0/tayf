@@ -22,6 +22,7 @@ import makam
 import motor
 import oneri
 import muzik
+import sahne
 import muzikkit
 import muzikmakam
 import muzikolcum
@@ -927,6 +928,56 @@ def eklentiler(w, d):
     w.kayitli = w.gecmis[w.sira]
 
 
+def sahneler(w):
+    """Sahne sekmesi: doldurma, kutuya ve başlığa tıklama, tuş atama, taşıma, çalınanı düzene yazma."""
+    w.kayitli = w.gecmis[w.sira]
+    w.ornek_ac()
+    w.sekme.setCurrentIndex(7)
+    g = w.sahneler
+    w.sahneyi_doldur()
+    assert len(w.v["sahne"]["hucre"]) == 7
+    QTest.qWait(150)
+
+    def tikla(i, j):
+        QTest.mouseClick(g, Qt.LeftButton, pos=g.kutu(i, j).center().toPoint() if i >= 0 else QPoint(int(g.kutu(0, j).center().x()), 15))
+    tikla(0, 0)
+    assert w.sahnede and w.caliyor and w.kip_d.text() == "Sahne"
+    bekle(lambda: 0 in w.motor.sahne and w.tik > 30, 8)
+    tikla(-1, 1)
+    bekle(lambda: len(w.motor.siradaki) == 4 or len(w.motor.sahne) == 4, 8)
+    bekle(lambda: {j for j, _ in w.motor.sahne.values()} == {1} and len(w.motor.sahne) == 4, 15)
+    QTest.qWait(400)
+    cek(w, "14-sahne")
+    tikla(0, 1)  # çalana tıklanınca durur
+    bekle(lambda: 0 not in w.motor.sahne, 15)
+    n = len(w.v.get("duzenler", ())) or 1
+    w.sahneyi_yaz()
+    assert not w.sahnede and not w.caliyor and len(w.v["duzenler"]) == n + 1 and {p["iz"] for p in w.v["parcalar"]} == {0, 1, 2, 3}
+    beste.denetle(json.loads(json.dumps(w.v)))
+    w.gecmise_git(-1)
+    assert len(w.v.get("duzenler", ())) in (0, n)
+    # tuş atama
+    w.kutuya_tus(1, 0)
+    assert w._sahne_notasi(62) and sahne.bul(w.v, 1, 0)["nota"] == 62 and not w._sahne_notasi(63)
+    w._midi_nota(62, 100)
+    assert w.sahnede and 62 not in w.basili
+    bekle(lambda: 1 in w.motor.sahne, 8)
+    w.kip(True)
+    assert not w.sahnede and w.sarki and not w.caliyor
+    # menü, taşıma
+    m = QMenu()
+    w._kutu_menusu(m, 1, 0)
+    assert {"Deseni değiştir", "Bitince", "Tuş ata...", "Kutuyu boşalt"} <= {a.text() for a in m.actions()}
+    sahne.tasi(w.v, (1, 0), (6, 6))
+    w.degisti()
+    w.desen_sec(sahne.bul(w.v, 6, 6)["desen"])
+    w.desen_sil()
+    assert not sahne.bul(w.v, 6, 6)
+    w.gecmise_git(-1)
+    assert sahne.bul(w.v, 6, 6)
+    w.kayitli = w.gecmis[w.sira]
+
+
 def yardimcilar(w):
     """Şablonlar, düzen önerisi, notlar, geçmiş listesi, kısayollar, ses ayarları."""
     def temiz():
@@ -1270,6 +1321,8 @@ def main(d):
     print("tamam moduller")
     yardimcilar(w)
     print("tamam yardimcilar")
+    sahneler(w)
+    print("tamam sahneler")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

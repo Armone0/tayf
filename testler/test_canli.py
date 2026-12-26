@@ -48,7 +48,7 @@ def main(d):
                            env={**os.environ, "USERPROFILE": str(d)})
     havuz = ThreadPoolExecutor(1)
 
-    def arac(ad, hata=False, **girdi):
+    def arac(ad, hata=False, resimsiz=False, **girdi):
         def f():
             mcp.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": ad, "arguments": girdi}}).encode() + b"\n")
             mcp.stdin.flush()
@@ -57,7 +57,7 @@ def main(d):
         bekle(i.done, 30)  # pencere bu sırada olay döngüsünde çalışır
         r = i.result()
         metin = r["content"][0]["text"]
-        assert r["isError"] == hata and (hata or r["content"][1]["type"] == "image"), metin
+        assert r["isError"] == hata and (hata or resimsiz or r["content"][1]["type"] == "image"), metin
         return metin
 
     def surum(metin):
@@ -254,6 +254,34 @@ def main(d):
         assert len(q.s.katmanlar) == taban_ and "senin değil" in arac("pencere_geri_al", True, bolum=bolum)
         q.kayitli = q.sira
         print("tamam", bolum)
+
+    # Korkut
+    def muzik(ad, hata=False, **girdi):
+        return arac(ad, hata, resimsiz=True, **girdi)
+    assert "açık müzik yok" in muzik("pencere_muzik_bak", True)
+    w.ayar.setValue("ornek_sarki", 1)
+    w._muzik_goster()
+    q = w.muzik
+    bekle(q.isVisible)
+    v = surum(muzik("pencere_muzik_bak"))
+    assert "Darbuka düm" in muzik("pencere_muzik_bak", liste="sesler") and "Sofyan" in muzik("pencere_muzik_bak", liste="ritimler") and "oda, Oda" in muzik("pencere_muzik_bak", liste="efektler")
+    islemler = [{"is": "proje", "tempo": 92, "gam": "Hicaz", "kok": 2}, {"is": "desen_ekle", "ad": "Usulüm", "olcu": 2}, {"is": "ritim", "desen": "Usulüm", "grup": "Usul", "ad": "Sofyan (4/4)"},
+                {"is": "kanal_ekle", "ses": "Ney", "ad": "Neyim", "duzey": 70}, {"is": "desen_ekle", "ad": "Ezgim", "olcu": 2}, {"is": "notalar", "desen": "Ezgim", "kanal": "Neyim", "notalar": [[0, 1, 74], [1, 1, 75, 90], [2, 2, 78]]},
+                {"is": "parca", "desen": "Usulüm", "iz": 1, "bas": 1, "olcu": 8}, {"is": "parca", "desen": "Ezgim", "iz": 2, "bas": 3, "olcu": 4}, {"is": "efekt_ekle", "iz": 0, "tur": "oda", "ayar": {"sure": 40}},
+                {"is": "sahne_kutu", "satir": 1, "sutun": 1, "desen": "Usulüm"}]
+    m = muzik("pencere_muzik_degistir", surum=v, islemler=islemler)
+    assert q.v["tempo"] == 92 and q.v["gam"] == [2, "Hicaz"] and len(q.v["parcalar"]) == 2 and [e["tur"] for e in q.v["mikser"][0]["efekt"]] == ["oda", "sinir"] and "Neyim" in m
+    assert "[1,1,75,90]" in muzik("pencere_muzik_bak", desen="Ezgim")
+    assert "değişmiş" in muzik("pencere_muzik_degistir", True, surum=v, islemler=islemler[:1])
+    v, n = surum(muzik("pencere_muzik_bak")), len(q.gecmis)
+    for kotu in ({"is": "kanal_ekle", "ses": "Yok böyle ses"}, {"is": "notalar", "desen": "Ezgim", "kanal": "Neyim", "notalar": [[99, 1, 60]]}, {"is": "parca", "desen": "Ezgim", "iz": 2, "bas": 4},
+                 {"is": "efekt_ekle", "iz": 1, "tur": "oda", "ayar": {"yok": 1}}, {"is": "desen", "desen": "Yok"}, {"is": "adimlar", "desen": "Usulüm", "kanal": "Neyim", "adimlar": "xyz"}, {"is": "ne"}):
+        muzik("pencere_muzik_degistir", True, surum=v, islemler=[{"is": "proje", "tempo": 60}, kotu])
+    assert len(q.gecmis) == n and q.v["tempo"] == 92, "biri hatalıysa hiçbiri uygulanmaz"
+    muzik("pencere_geri_al", bolum="muzik")
+    assert q.v["tempo"] == 120 and "senin değil" in muzik("pencere_geri_al", True, bolum="muzik")
+    q.kayitli = q.gecmis[q.sira]
+    print("tamam muzik")
 
     w.e_yapay.trigger()
     assert "izin verilmemiş" in arac("pencere_bak", True) and w.yapay_bilgi.isHidden(), "izin kapanınca ulaşılamaz"

@@ -608,7 +608,8 @@ class Otomasyonlu:
             self.pedalli.discard(p)
             if p in self.basili:
                 self.nota_birak(p)
-            self.nota_bas(p, guc)
+            if not self._sahne_notasi(p):
+                self.nota_bas(p, guc)
         elif p in self.basili:
             if self.pedal:
                 self.pedalli.add(p)
