@@ -109,7 +109,8 @@
   {"id": "muzikkayit", "ad": "Gerçek çalgı kayıtları", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik8"], "not": "Gitar, bas, piyano, arp ve klavsenden 8 çalgı, 22 vurmalı ses ve 2 kit.", "pr": 116},
   {"id": "tasarimduzelt", "ad": "Hazır tasarımda deneyenlerin düzeltmeleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Düz açıya oturan döndürme, seçili öğelerin hepsine ayar, gruplama, şekilleri geri ayırma, sayfadan taşan öğeyi tutma.", "pr": 89},
   {"id": "tasarimyazi", "ad": "Yazı efektleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Tıklanan 9 hazır efekt, kavis, harf aralığı ve tuvalin üstünde yazma.", "pr": 92},
-  {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94}
+  {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94},
+  {"id": "pikseloyun", "ad": "Piksel çizimde oyun çıktısı ve yeni araçlar", "m": "piksel", "d": "bitti", "ilgili": ["pikselanim"], "not": "Sprite tablosu ve JSON, karo modu, Türkçe harfli piksel yazı, fotoğrafı piksel çizime çevirme.", "pr": 121}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -153,7 +154,7 @@
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
-  {"id": "pikselkalan", "ad": "Piksel çizimde oyun çıktısı", "m": "piksel", "d": "plan", "bekler": ["pikselanim"], "not": "Sprite tablosu, karo modu, fotoğrafı piksel çizime çevirme."},
+  {"id": "pikselkalan", "ad": "Piksel çizimde ileri araçlar", "m": "piksel", "d": "plan", "bekler": ["pikseloyun"], "not": "Eğri ve sprey, gölgeleme fırçası, özel fırçalar, katmanlarda karışım modu, bağlı kareler."},
   {"id": "tahtamodul", "ad": "Yeni modül: beyaz tahta", "m": "tahta", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Akana. Sonsuz tahta, elle çizilmiş görünüm, şekillere bağlanan oklar, yazı, kalem, PNG ve SVG. Ana menüde Çizim dalında.", "pr": 71},
   {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}

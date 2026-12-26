@@ -190,8 +190,9 @@ class Pencere(AnaPencere):
         e_tasarim = E(g, "Umay'daki tasarıma", self.tasarima_gonder)
         e_sayfa = E(g, "Ulukayın'daki sayfaya", self.sayfaya_gonder, "Ctrl+Shift+L")
         e_cizim = E(g, "Tulpar'daki çizime", self.cizime_gonder)
+        e_piksel = E(g, "Mergen'e, piksel çizim olarak", self.pikselle)
         e_pdf = E(g, "Bitig'deki PDF'e, yeni sayfa olarak", self.pdfe_gonder)
-        for e, ad in ((self.e_katmana, "yeni"), (e_tasarim, "tasarim"), (e_sayfa, "sayfa"), (e_cizim, "kalem"), (e_pdf, "metin_duzenle")):
+        for e, ad in ((self.e_katmana, "yeni"), (e_tasarim, "tasarim"), (e_sayfa, "sayfa"), (e_cizim, "kalem"), (e_piksel, "pikseller"), (e_pdf, "metin_duzenle")):
             e.setIcon(tema.simge(ad))
         g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
@@ -2709,6 +2710,8 @@ class Pencere(AnaPencere):
             self._pdfe_koy(im, ad)
         elif hedef == "tasarim":
             self._tasarima_koy(im, ad)
+        elif hedef == "piksel":
+            self._piksele_koy(im, ad)
         elif hedef in ("sayfa", "cizim"):
             self._resmi_koy(hedef, im, ad)
         else:
@@ -2753,6 +2756,11 @@ class Pencere(AnaPencere):
         if self.pdf._dene("Eklenemedi", lambda: self.pdf.resim_al(im, ad)):
             self._geldi(self.pdf, "Yeni sayfa olarak eklendi.")
 
+    def _piksele_koy(self, im, ad):
+        """Kaç piksele ve renge ineceği Mergen'in penceresinde sorulur."""
+        self._piksel_goster()
+        self.piksel._dene("Çevrilemedi", lambda: self.piksel.resim_al(im, ad))
+
     def _tasarima_koy(self, im, ad):
         """Resim Umay'da seçili fotoğraf çerçevesinin içine, çerçeve seçili değilse ortaya gelir."""
         self._tasarim_goster()
@@ -2787,6 +2795,9 @@ class Pencere(AnaPencere):
 
     def pdfe_gonder(self):
         self._gonder(False, "Bitig", lambda yol, im: self._pdfe_koy(im, yol.stem))
+
+    def pikselle(self):
+        self._gonder(False, "Mergen", lambda yol, im: self._piksele_koy(im, yol.stem))
 
     def tasarima_gonder(self):
         self._gonder(False, "Umay", lambda yol, im: self._tasarima_koy(im, yol.stem))
