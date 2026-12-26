@@ -737,7 +737,9 @@ def calma():
     h.uyan.set()
     c.ayar = {"aygit": "Takılı olmayan aygıt", "tampon": "Güvenli"}  # bulunamayınca Windows'un seçtiği
     c.start()
-    time.sleep(0.5)
+    son = time.time() + 15  # yüklü makinede hazırlık yarım saniyeyi aşıyor
+    while not m.depo.boy and time.time() < son:
+        time.sleep(0.05)
     assert m.depo.boy, "notalar çalmadan hazırlanır"
     m.cal(0)
     gorulen, son = [], time.time() + 2.5
