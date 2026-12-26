@@ -1730,6 +1730,7 @@ class Pencere(AnaPencere):
         for e in m.actions():
             e.setEnabled(bool(self.foto))
         m.addSeparator()
+        m.addAction("Başka fotoğrafın renklerini al...", self.renk_aktar).setEnabled(bool(self.foto))
         m.addAction("Şu anki ayarları kaydet...", self._hazir_kaydet).setEnabled(bool(self.foto))
         m.addAction("Paylaşmak için dosyaya kaydet...", self.tarif_kaydet).setEnabled(bool(self.foto))
         m.addAction("Dosyadan ekle...", self.tarif_ac)
@@ -1762,6 +1763,25 @@ class Pencere(AnaPencere):
         self.hazir_son = d
         self.hazir_guc.yaz(guc)
         self._ayarla({**islem.hafiflet(d, guc / 100), **{k: self.p[k] for k in islem.YEREL}})
+
+    def renk_aktar(self):
+        tur = " ".join("*" + u for u in sorted(dosya.UZANTILAR))
+        yol, _ = QFileDialog.getOpenFileName(self, "Renkleri alınacak fotoğraf", self.ayar.value("renk_klasor", str(self.yol.parent)), f"Fotoğraflar ({tur})")
+        if not yol:
+            return
+        self.ayar.setValue("renk_klasor", str(Path(yol).parent))
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            p = dosya.ayar_oku(yol)[0]  # Tayf'ta düzenlenmişse o hâlinin renkleri alınır
+            d = islem.renk_aktar(self.foto["kucuk"], self.p["kirp"], islem.isle(islem.kucult(dosya.ac(yol)[0], 500), p))
+        except Exception as e:  # bozuk ya da tanınmayan dosya
+            QMessageBox.warning(self, "Fotoğraf açılamadı", f"{Path(yol).name}: {e}")
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._bolume_kaydir(self.hazir_bolum)
+        self._hazir_uygula(d, 70)
+        self.statusBar().showMessage(f"{Path(yol).name} fotoğrafının renkleri geldi. Sağdaki Gücü çubuğuyla azalt ya da artır.", 10000)
 
     def _hazir_guc_goster(self):
         """Güç çubuğu yalnız fotoğrafta o hazır ayar durdukça görünür: elle yapılan değişikliği ezmesin."""

@@ -353,6 +353,20 @@ def main(cikti):
         w._durdu()
         w.hsl_bolum.baslik.setChecked(False)
 
+        # başka fotoğrafın renklerini alma
+        renkli, kutu = d / "ornek.png", uygulama.QFileDialog.getOpenFileName
+        Image.new("RGB", (40, 30), (200, 120, 40)).save(renkli)
+        uygulama.QFileDialog.getOpenFileName = lambda *a: (str(renkli), "")
+        try:
+            w.renk_aktar()
+        finally:
+            uygulama.QFileDialog.getOpenFileName = kutu
+        assert w.p["egri"]["b"] != islem.DUZ_EGRI and not w.hazir_guc.isHidden() and w.hazir_guc.deger() == 70
+        renkli.unlink()
+        w._ayarla(copy.deepcopy(eski))
+        w._durdu()
+        w.hazir_bolum.baslik.setChecked(False)
+
         # yakınlaştır: tam çözünürlüklü bölge gelsin
         t.yakinlas(1)
         bekle(lambda: t.parca)

@@ -916,6 +916,26 @@ def otomatik_isik(im, kirp):
             "beyaz": sinirla((0.97 / acik - 1) * 400, -20, 40), "siyah": sinirla((0.02 - koyu) / 0.15 * 100, -50, 0)}
 
 
+def renk_aktar(im, kirp, ornek):
+    """im'in renklerini ve ışığını ornek'e benzeten hazır ayar: üç rengin eğrisi ve doygunluk. ornek: 0..1 RGB, ayarları uygulanmış.
+
+    Eğriler iki fotoğrafın dağılımını birkaç yerden eşler; eğimleri sınırlıdır ki konular çok ayrıysa renkler parçalanmasın.
+    """
+    p = {**varsayilan(), "kirp": kirp}
+    c, yuzde = isle(kucult(im, 500), p), (0.5, 5, 25, 50, 75, 95, 99.5)
+    for i, k in enumerate("rgb"):
+        x, y = np.percentile(c[..., i], yuzde), np.percentile(ornek[..., i], yuzde)
+        n = [[0.0, float(max(0, y[0] - x[0]))]]
+        for a, b in zip(x, y):
+            if a - n[-1][0] > 0.03 and 1 - a > 0.03:
+                adim = a - n[-1][0]
+                n.append([round(float(a), 4), round(float(min(max(b, n[-1][1] + 0.5 * adim), n[-1][1] + 1.8 * adim, 1)), 4)])
+        p["egri"][k] = n + [[1.0, float(min(1, max(n[-1][1], y[-1] + 1 - x[-1])))]]
+    doy = [float(np.ptp(v, 2).mean()) for v in (isle(kucult(im, 500), p), ornek)]
+    p["doygunluk"] = float(round(min(max(doy[1] / max(doy[0], 0.01) - 1, -0.6), 0.4) * 100))
+    return {**p, "kirp": varsayilan()["kirp"]}
+
+
 # ---------- maskeler ----------
 
 _firca_onbellek = []  # [((vuruslar, w, h), maske)], en yenisi başta
