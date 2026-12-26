@@ -14,7 +14,8 @@ import kayitli
 import ses
 
 KLASOR = Path(__file__).parent / "kayitlar"
-GRUPLAR = {"Gerçek çalgılar": ("Naylon gitar", "Çelik gitar", "Parmakla bas", "Penayla bas", "Kuyruklu piyano", "Duvar piyanosu", "Konser arpı", "Fransız klavseni"),
+GRUPLAR = {"Gerçek çalgılar": ("Naylon gitar", "Çelik gitar", "Temiz elektro gitar", "Distorsiyonlu gitar", "Sert distorsiyonlu gitar",
+                               "Parmakla bas", "Penayla bas", "Kuyruklu piyano", "Duvar piyanosu", "Konser arpı", "Fransız klavseni"),
            "Gerçek yaylılar": ("Solo keman", "Keman grubu", "Viyola grubu", "Viyolonsel grubu", "Solo kontrbas", "Titrek kemanlar", "Çekme keman", "Çekme kontrbas"),
            "Gerçek üflemeliler": ("Flüt", "Blok flüt", "Obua", "Klarnet", "Fagot", "Tenor saksafon", "Trompet", "Trombon", "Korno", "Tuba"),
            "Gerçek org ve çanlar": ("Boru orgu", "Akordeon", "Boru çanlar", "Marimba", "Vibrafon", "Ksilofon", "Glockenspiel", "Kalimba")}
@@ -23,7 +24,8 @@ DAVULLAR = ("Bas davul", "Orkestra davulu", "Telli trampet", "Telsiz trampet", "
             "Zil çanı", "Tef", "Tef sallama", "Parmak zili", "Gerçek düm", "Gerçek tek", "Gerçek ke", "Kapalı darbuka", "Gerçek def", "Küçük def", "Kısık def",
             "El çırpma", "Gerçek marakas", "İnek çanı", "Çarpışan zil", "Üçgen zil", "Tiz bongo", "Pes bongo", "Konga", "Kahon bas", "Kahon tiz", "Timpani")
 # kayıt açılamazsa çalan hesaplanmış ses
-YEDEK = {"Naylon gitar": "Gitar", "Çelik gitar": "Çelik telli gitar", "Parmakla bas": "Parmak bas", "Penayla bas": "Parmak bas", "Kuyruklu piyano": "Piyano", "Duvar piyanosu": "Piyano",
+YEDEK = {"Naylon gitar": "Gitar", **dict.fromkeys(("Çelik gitar", "Temiz elektro gitar", "Distorsiyonlu gitar", "Sert distorsiyonlu gitar"), "Çelik telli gitar"),
+         "Parmakla bas": "Parmak bas", "Penayla bas": "Parmak bas", "Kuyruklu piyano": "Piyano", "Duvar piyanosu": "Piyano",
          "Konser arpı": "Arp", "Fransız klavseni": "Klavsen", "Bas davul": "Kick", "Orkestra davulu": "Derin kick", "Telli trampet": "Trampet", "Telsiz trampet": "Trampet",
          "Trampet kenarı": "Kenar", "Kapalı hi-hat": "Kapalı zil", "Açık hi-hat": "Açık zil", "Tiz tom": "Tom", "Pes tom": "Tom", "Asma zil": "Çarpma zili", "Çubukla zil": "Ride",
          "Zil çanı": "Ride", "Tef": "Def", "Tef sallama": "Marakas", "Parmak zili": "Çıngırak", "Gerçek düm": "Darbuka düm", "Gerçek tek": "Darbuka tek", "Gerçek ke": "Darbuka tek",

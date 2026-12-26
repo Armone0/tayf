@@ -1351,7 +1351,7 @@ def gercekler():
     """Programla gelen çalgı kayıtları: perde, düzey, güç katmanı, proje dosyası, kayıt yoksa yedek."""
     hepsi = (*gercek.CALGILAR, *gercek.DAVULLAR)
     assert set(gercek.liste()) == set(hepsi) == set(gercek.YEDEK) and all(calgi.hazir(ad) for ad in (*hepsi, *gercek.YEDEK.values()))
-    assert sum(f.stat().st_size for f in gercek.KLASOR.iterdir()) < 85e6 and (gercek.KLASOR / "LISANS.txt").exists()
+    assert sum(f.stat().st_size for f in gercek.KLASOR.iterdir()) < 90e6 and (gercek.KLASOR / "LISANS.txt").exists()
     for ad in hepsi:
         al = gercek.al(ad)
         assert al.dtype == np.int16 and all(b[kayitli.A["yer"]] + b[kayitli.A["boy"]] <= al.shape[1] for b in gercek.bolgeler(ad)), ad

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QPointF, Qt
+from PyQt5.QtCore import QEvent, QObject, QPointF, Qt
 from PyQt5.QtGui import QColor
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
@@ -366,13 +366,25 @@ def paneller(d):
     assert w.kapandi
 
 
+class BicimSayaci(QObject):
+    n = 0
+
+    def eventFilter(self, o, e):
+        self.n += e.type() == QEvent.StyleChange
+        return False
+
+
 def ayarlar(w, d):
     """Ayarlar penceresi: her modülden açılır, tema hemen geçer, arama bulur, kısayol ve yedek saklanır."""
     w.menu_goster()
     w.menu.ayar_d.click()
     a = w.ayar_pencere
     assert a.isVisible() and a.liste.count() == a.yigin.count() == len(ayarpencere.BOLUMLER)
+    sayac = BicimSayaci()
+    QApplication.instance().installEventFilter(sayac)
     a._tema_sec("kagit")
+    QApplication.instance().removeEventFilter(sayac)
+    assert sayac.n < 4 * len(QApplication.allWidgets()), "tema değişince her parça bir iki kez biçimlenir, üst parçalarının sayısı kadar değil"
     assert not tema.KOYU and w.ayar.value("tema") == "kagit" and tema.PANEL in QApplication.instance().styleSheet()
     assert tema.FOTO_ZEMIN == tema.NOTR[0] != tema.TUVAL, "açık temada da fotoğrafın arkası nötr gri"
     cek(a, "ayarlar")
