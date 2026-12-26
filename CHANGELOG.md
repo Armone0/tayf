@@ -2,6 +2,20 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Bitig, form doldurma:** doldurulabilir PDF'lerde alanlar mavi görünür; tıkla ve yaz, kutuyu işaretle, listeden seç. Tab sıradaki alana geçer. Türkçe harfler doğru görünür.
+- **Bitig, parola:** Dosya > Parola koy. Kaydedilen PDF yalnız parolayla açılır (AES-256). Parolalı açılan PDF, kaydedilince de aynı parolayla kalır.
+- **Bitig, bul ve değiştir:** aranan yazıyı tek tek ya da hepsini birden değiştirir.
+- **Bitig, kayıtlı imza:** imzanı saklarsan sonra tek tıkla koyarsın. Yalnız senin bilgisayarında durur.
+- **Bitig, ara kayıt:** Tayf düzgün kapanmazsa kaydedilmemiş PDF işi de geri gelir.
+
+### Düzeltildi
+
+- **Bitig:** başka bir PDF'in arkasına eklenen form sayfasında yazılı değerler kaybolmaz.
+
 ## [2.17] - 2026-12-26
 
 ### Eklendi

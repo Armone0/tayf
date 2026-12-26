@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import belge_pdf as B
 import pdf as P
+import pdfparola as Z
 import pypdfium2 as pdfium
 import uygulama
 from egitim import ornek_foto
@@ -212,6 +213,111 @@ def test_bozuk():
         try:
             B.aralik_oku(m, 5)
             raise AssertionError(m)
+        except ValueError:
+            pass
+
+
+def form_pdf():
+    """Yazı, onay kutusu, açılır liste, tek seçim ve çok satırlı yazı alanı olan iki sayfa."""
+    kutu = b"<</Type/XObject/Subtype/Form/BBox[0 0 20 20]/Length %d>>stream\n%s\nendstream"
+    dolu, bos = (kutu % (len(x), x) for x in (b"0 g 4 4 12 12 re f", b"0 G 1 1 18 18 re S"))
+    not_ = b"<</Type/Annot/Subtype/Widget/P 3 0 R/F 4"
+    n = [b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R 6 0 R 7 0 R 12 0 R]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 10 0 R>>>>>>>>",
+         b"<</Type/Pages/Kids[3 0 R 11 0 R]/Count 2>>",
+         b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[4 0 R 5 0 R 6 0 R 8 0 R 9 0 R 12 0 R]>>",
+         not_ + b"/FT/Tx/T(ad)/V(Eski)/DA(/Helv 12 Tf 0 g)/Rect[20 200 200 220]>>",
+         not_ + b"/FT/Btn/T(onay)/Rect[20 160 40 180]/AS/Off/V/Off/AP<</N<</Evet 13 0 R/Off 14 0 R>>>>>>",
+         not_ + b"/FT/Ch/Ff 131072/T(sehir)/Opt[(Ankara)(Izmir)(Bursa)]/V(Ankara)/DA(/Helv 12 Tf 0 g)/Rect[20 120 200 140]>>",
+         b"<</FT/Btn/Ff 49152/T(cins)/Kids[8 0 R 9 0 R]/V/Off>>",
+         not_ + b"/Parent 7 0 R/Rect[20 80 40 100]/AS/Off/AP<</N<</a 13 0 R/Off 14 0 R>>>>>>",
+         not_ + b"/Parent 7 0 R/Rect[60 80 80 100]/AS/Off/AP<</N<</b 13 0 R/Off 14 0 R>>>>>>",
+         b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>",
+         not_ + b"/FT/Tx/Ff 4096/T(not)/DA(/Helv 12 Tf 0 g)/Rect[20 20 200 70]>>", dolu, bos]
+    b, yer = b"%PDF-1.7\n", []
+    for i, x in enumerate(n, 1):
+        yer.append(len(b))
+        b += b"%d 0 obj" % i + x + b"endobj\n"
+    return b + b"xref\n0 %d\n0000000000 65535 f \n" % (len(n) + 1) + b"".join(b"%010d 00000 n \n" % y for y in yer) \
+        + b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (len(n) + 1, len(b))
+
+
+def test_form():
+    """Doldurulan alan ekranda, kaydedilen dosyada ve başka belgeye eklenince aynı görünür; ı, ğ, ş kaybolmaz."""
+    k = P.Kaynak(form_pdf())
+    ilk = L = k.sayfalar()
+    assert [(a["ad"], a["tur"], a["deger"]) for a in k.alanlar(0)] == [("ad", "yazi", "Eski"), ("onay", "onay", "Off"), ("sehir", "acilir", "Ankara"),
+                                                                      ("cins", "tek", "Off"), ("cins", "tek", "Off"), ("not", "yazi", "")]
+    assert k.alanlar(0)[5]["cok"] and k.alanlar(0)[2]["secenekler"] == ["Ankara", "Izmir", "Bursa"] and not k.alanlar(1)
+    deger = {"ad": "Şule Işık", "onay": "Evet", "sehir": "Bursa", "cins": "b", "not": "bir\nığş"}
+    for ad, v in deger.items():
+        L = P.alan_yaz(L, k, ad, v)
+    y = P.Kaynak(P.yaz(L))
+    assert {a["ad"]: a["deger"] for a in y.alanlar(0)} == deger
+    a = dizi(P.sayfa_resmi(L[0], 2))
+    assert np.abs(a - dizi(P.sayfa_resmi(y.sayfalar()[0], 2))).mean() < 0.1
+    assert np.abs(a - dizi(P.sayfa_resmi(ilk[0], 2))).mean() > 0.3, "dolu ile boş aynı görünmemeli"
+    # ı ayrı harf olarak çizilir: onsuz yazının genişliği değişmeseydi kaybolmuş olurdu
+    en = [np.nonzero((dizi(P.sayfa_resmi(P.alan_yaz(ilk, k, "ad", m)[0], 2))[160:200, 40:400] < 128).any(axis=(0, 2)))[0].max() for m in ("ışışı", "şş")]
+    assert en[0] > en[1] + 8, en
+    # başka belgenin arkasına eklenince form değil ama görüntüsü kalır
+    o = P.Kaynak(ornek()).sayfalar()
+    b = P.Kaynak(P.yaz([*o, L[0]]))
+    assert np.abs(a - dizi(P.sayfa_resmi(b.sayfalar()[3], 2))).mean() < 0.1 and not b.formlu
+    # işaret geri kalkar
+    y = P.Kaynak(P.yaz(P.alan_yaz(L, k, "onay", P.KAPALI)))
+    assert y.alanlar(0)[1]["deger"] == "Off"
+
+
+def test_sifrele():
+    """Konan parola olmadan açılmaz, doğrusuyla belge aynıdır; form değerleri de şifrelenir."""
+    for b in (ornek(), P.yaz(P.alan_yaz(P.Kaynak(form_pdf()).sayfalar(), None, "", "")), P.yaz(P.Kaynak(form_pdf()).sayfalar())):
+        z = Z.sifrele(b, "Şifre ığ 1")
+        for p in (None, "sifre"):
+            try:
+                P.Kaynak(z, parola=p)
+                raise AssertionError("parolasız açıldı")
+            except P.ParolaGerek:
+                pass
+        k, d = P.Kaynak(z, parola="Şifre ığ 1"), P.Kaynak(b)
+        assert k.sifreli and [k.harfler(i)[0] for i in range(len(k.boyutlar))] == [d.harfler(i)[0] for i in range(len(d.boyutlar))]
+        assert np.array_equal(dizi(P.sayfa_resmi(k.sayfalar()[0], 1)), dizi(P.sayfa_resmi(d.sayfalar()[0], 1)))
+        assert k.alanlar(0) == d.alanlar(0) and b"(Eski)" not in z and b"Ankara" not in z
+        assert not P.Kaynak(P.yaz(k.sayfalar())).sifreli
+    assert Z._yazi(b"(a\\(b\\051(c)\\n\\\r\nd)x", 0) == (b"a(b)(c)\nd", 19)
+
+
+def test_degistir():
+    """Bul ve değiştir: PDF'in kendi yazısı da, eklenen de; satırdaki tek yer de."""
+    s = P.Kaynak(ornek()).sayfalar()
+    y, n = P.degistir(s[0], "RAPOR", "Özet")
+    assert n == 2 and [e["metin"] for e in y.ekler] == ["Yıllık Özet", "Şirketin yıllık Özetu bu sayfada özetlenir. İletişim için"], y.ekler
+    b = P.yaz([y])
+    assert "Yıllık Özet" in metinler(b)[0] and "Rapor" not in metinler(b)[0] and "gizli numara" in metinler(b)[0]
+    assert P.degistir(s[0], "için gizli", "x") == (s[0], 0) and P.degistir(s[0], " ", "x")[1] == 0
+    t = P.Kaynak(P.yaz([P.Sayfa(None, 0, 595, 842, ekler=(yazi("elma armut elma kiraz elma", 60, 60),))])).sayfalar()[0]
+    L = P.ara([t], "elma")
+    assert len(L) == 3
+    y, n = P.degistir(t, "elma", "muz", L[1][1][0])
+    assert n == 1 and y.ekler[0]["metin"] == "elma armut muz kiraz elma"
+    k = s[0]._replace(ekler=(P.ek("karart", 50, 50, 400, 60),))
+    assert P.degistir(k, "Yıllık Rapor", "x")[1] == 1, "karartılan yazı ortaya çıkmamalı"
+
+
+def test_taslak():
+    """Ara kayıt işi düzenlenebilir hâliyle geri getirir."""
+    k, f = P.Kaynak(ornek(), "a"), P.Kaynak(form_pdf(), "b")
+    L = [*k.sayfalar(), *P.alan_yaz(f.sayfalar(), f, "ad", "Işık"), P.Sayfa(None, 0, 300, 200)]
+    q = k.yazilar(0)[0]
+    L[0] = L[0]._replace(silinen=frozenset(q["yollar"]), aci=90, ekler=(P.satirdan_ek(q), P.ek("resim", 9, 9, 90, 60, im=desen(300, 200)), P.kutulardan(
+        "vurgu", [QRectF(60, 60, 200, 40)], "#ffe14d"), P.vuruslardan([[QPointF(40, 40), QPointF(90, 60)]], renk="#008800", kalinlik=2)))
+    y = P.taslak_oku(P.taslak_yaz(L), lambda b, ad: P.Kaynak(b, ad))
+    assert len(y) == 6 and [(s.no, s.aci, s.silinen, s.form) for s in y] == [(s.no, s.aci, s.silinen, s.form) for s in L]
+    assert all(np.array_equal(dizi(P.sayfa_resmi(a, 1)), dizi(P.sayfa_resmi(b, 1))) for a, b in zip(L, y)) and y[0].kaynak is y[1].kaynak
+    assert len(P.taslak_oku(P.taslak_yaz(L), lambda b, ad: None)) == 1
+    for b in (b"", b"PK", P.taslak_yaz(L)[:3000]):
+        try:
+            P.taslak_oku(b, P.Kaynak)
+            raise AssertionError("bozuk ara kayıt")
         except ValueError:
             pass
 
@@ -455,6 +561,112 @@ def test_parola():
         P.Kaynak, QInputDialog.getText = ilk, eski
 
 
+def test_form_penceresi(cikti=None):
+    """Alana tıklayıp doldurma, Tab, Esc; parolayla kaydetme; imzayı saklama; değiştirme; ara kayıt."""
+    d = Path(tempfile.mkdtemp())
+    (d / "form.pdf").write_bytes(form_pdf())
+    p = pencere(d / "form.pdf")
+    p._arac("tasi")
+    tikla(p, 0, 100, 90)
+    k = p.s.alan_kutu
+    assert k and k.text() == "Eski"
+    k.setText("Işık Şen")
+    QTest.keyClick(k, Qt.Key_Tab)
+    assert dict(p.sayfalar[0].form) == {"ad": "Işık Şen"} and p.s.alan_yeri[1]["ad"] == "not"
+    p.s.alan_kutu.setPlainText("vazgeçilen")
+    QTest.keyClick(p.s.alan_kutu, Qt.Key_Escape)
+    assert not p.s.alan_kutu and len(p.sayfalar[0].form) == 1
+    tikla(p, 0, 30, 130)
+    tikla(p, 0, 70, 210)
+    assert dict(p.sayfalar[0].form) == {"ad": "Işık Şen", "onay": "Evet", "cins": "b"} and p.sayfalar[1].form == p.sayfalar[0].form
+    tikla(p, 0, 30, 130)
+    assert dict(p.sayfalar[0].form)["onay"] == "Off"
+    p.git(-1)
+    if cikti:
+        tikla(p, 0, 100, 250)
+        p.s.alan_kutu.setPlainText("Çok satırlı\nnot")
+        bekle(lambda: p.s._anahtar(p.sayfalar[0]) in p.s.resimler)
+        p.grab().save(str(Path(cikti) / "pdf-form.png"))
+        p.s.alan_bitir(False)
+    # parola: kaydedilen kopya onunla açılır, yeniden açılınca korunur
+    n = B.ParolaPenceresi(p, None)
+    n.kutular[0].setText("gizli")
+    uyari, eski = [], QMessageBox.warning
+    QMessageBox.warning = staticmethod(lambda *a: uyari.append(a[-1]))
+    n.accept()
+    assert uyari and not n.result()
+    n.kutular[1].setText("gizli")
+    n.accept()
+    assert n.result() and n.parola() == "gizli"
+    p.parola, p.proje = "gizli", str(d / "cikti.pdf")
+    p.s.alana_gir(0, p.sayfalar[0].kaynak.alanlar(0)[5])
+    p.s.alan_kutu.setPlainText("kaydederken açık")
+    assert p.kaydet()
+    y = P.Kaynak((d / "cikti.pdf").read_bytes(), parola="gizli")
+    assert y.sifreli and y.alanlar(0)[5]["deger"] == "kaydederken açık" and y.alanlar(0)[0]["deger"] == "Işık Şen"
+    kapat(p)
+    sor = QInputDialog.getText
+    QInputDialog.getText = staticmethod(lambda *a: ("gizli", True))
+    p = pencere(d / "cikti.pdf")
+    assert p.parola == "gizli" and not p.kaydedilmemis()
+    kapat(p)
+    # değiştirme
+    (d / "a.pdf").write_bytes(ornek())
+    p = pencere(d / "a.pdf")
+    p.ara_ac()
+    p.ara_kutu.setText("sayfa")
+    p.yeni_kutu.setText("bölüm")
+    p._ara()
+    assert len(p.s.bulunan) == 3
+    p.degistir()
+    assert len(p.s.bulunan) == 2 and "bölümda" in p.sayfalar[0].ekler[0]["metin"]
+    if cikti:
+        p.grab().save(str(Path(cikti) / "pdf-degistir.png"))
+    p.hepsini_degistir()
+    assert not p.s.bulunan and p.sayfalar[2].ekler[0]["metin"] == "Üçüncü bölüm"
+    p.git(-1)
+    assert len(p.s.bulunan) == 2
+    # imza saklama
+    w = B.ImzaPenceresi(p, d / "imzalar")
+    assert not w.kayitlilar.count()
+    w.tuval.vuruslar = [[QPointF(40, 100), QPointF(200, 60), QPointF(400, 140)]]
+    w.sakla.setChecked(True)
+    w.accept()
+    w = B.ImzaPenceresi(p, d / "imzalar")
+    w.im = desen(300, 100)
+    w.sakla.setChecked(True)
+    w.accept()
+    (d / "imzalar" / "imza-09.json").write_text("{}")
+    w = B.ImzaPenceresi(p, d / "imzalar")
+    assert w.kayitlilar.count() == 2
+    if cikti:
+        w.grab().save(str(Path(cikti) / "pdf-imza.png"))
+    w._hazir_sec(w.kayitlilar.item(0))
+    e = w.ek()
+    assert w.result() and e["tur"] == "kalem" and e["en"] <= 142.1
+    p.ortaya_koy(e)
+    kapat(p)
+    # çökme: parolalı kaynağın parolası yeniden sorulur
+    B.PdfPenceresi.kurtarma = d / "ara.zip"
+    try:
+        p = pencere(d / "cikti.pdf")
+        p.sayfa_dondur(90)
+        p.kurtarma_yaz()
+        bekle(lambda: (d / "ara.zip").exists())
+        bayt = (d / "ara.zip").read_bytes()
+        assert b"gizli" not in bayt
+        p.belge_birak()
+        bekle(lambda: not (d / "ara.zip").exists())
+        (d / "ara.zip").write_bytes(bayt)
+        p.kurtar()
+        assert p.sayfalar[0].aci == 90 and p.kaydedilmemis() and p.parola == "gizli"
+        p.kurtar_isci.kapat()
+        kapat(p)
+    finally:
+        B.PdfPenceresi.kurtarma = None
+        QMessageBox.warning, QInputDialog.getText = eski, sor
+
+
 def bekle(kosul, sure=30):
     son = time.time() + sure
     while not kosul():
@@ -590,7 +802,7 @@ if __name__ == "__main__":
         cikti.mkdir(parents=True, exist_ok=True)
     for ad, f in list(globals().items()):
         if ad.startswith("test_") and callable(f):
-            f(cikti) if ad == "test_pencere" else f()
+            f(cikti) if ad in ("test_pencere", "test_form_penceresi") else f()
             print("tamam", ad)
     if cikti:
         ekranlar(cikti)

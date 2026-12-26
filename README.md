@@ -158,10 +158,12 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Yazıyı değiştirme:** PDF'teki satıra tıkla, yeni metni yaz; görselleri taşı, değiştir, sil
 - **İşaretleme:** vurgu, altını ve üstünü çizme, kalem, ok, şekil, yazı ve görsel ekleme
-- **İmza:** fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını ver, zemini kendisi temizler
+- **İmza:** fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını ver, zemini kendisi temizler; sakla, sonra tek tıkla koy
 - **Karartma:** gizli bilgi yalnız örtülmez, dosyadan silinir
 - **Sayfalar:** PDF ve resimleri birleştir, sırala, döndür, çoğalt, sil; sayfa numarası ve filigran ekle
-- **Arama:** bulduklarını tek tıkla vurgula ya da karart
+- **Arama:** bulduklarını tek tıkla vurgula, karart ya da başka yazıyla değiştir
+- **Form:** doldurulabilir PDF'in alanlarına tıkla ve yaz
+- **Parola:** kaydettiğin PDF yalnız parolayla açılsın (AES-256)
 - **Dışa aktarma:** böl, küçült, sayfaları PNG ya da JPEG yap, yazıları ve görselleri çıkar
 
 Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.

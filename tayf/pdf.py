@@ -8,9 +8,11 @@ Açılan PDF hiç değişmez. Yapılan her şey Sayfa kayıtlarında durur ve an
 import ctypes
 import io
 import itertools
+import json
 import math
 import re
 import threading
+import zipfile
 from collections import namedtuple
 from functools import lru_cache
 
@@ -30,8 +32,9 @@ YAZI_OLCU = 100  # yazı bu boyda dizilip ölçeklenir; satırlar ekranda ve PDF
 HIZALAR = {"sol": Qt.AlignLeft, "orta": Qt.AlignHCenter, "sag": Qt.AlignRight}
 ISARET = ("vurgu", "alti", "ustu")
 
-# kaynak: Kaynak ya da None (boş sayfa); no: kaynaktaki sıra; aci: eklenen dönüş; silinen: kaldırılan nesnelerin yolları; ekler: üstüne konanlar
-Sayfa = namedtuple("Sayfa", "kaynak no en boy aci silinen ekler", defaults=(0, frozenset(), ()))
+# kaynak: Kaynak ya da None (boş sayfa); no: kaynaktaki sıra; aci: eklenen dönüş; silinen: kaldırılan nesnelerin yolları; ekler: üstüne konanlar;
+# form: doldurulan form alanları, sıralı (ad, değer) çiftleri. Aynı kaynağın bütün sayfalarında aynıdır, çünkü bir alan birkaç sayfada görünebilir.
+Sayfa = namedtuple("Sayfa", "kaynak no en boy aci silinen ekler form", defaults=(0, frozenset(), (), ()))
 
 
 class ParolaGerek(ValueError):
@@ -168,12 +171,15 @@ class Kaynak:
             self.boyutlar = [self.pdf.get_page_size(i) for i in range(len(self.pdf))]
         if not self.boyutlar:
             raise ValueError("Bu PDF'te sayfa yok.")
-        self._yazi, self._resim, self._harf = {}, {}, {}
+        self._yazi, self._resim, self._harf, self._alan = {}, {}, {}, {}
+        self._dolu = None  # (form değerleri, o değerlerle doldurulmuş kopya)
 
     def __del__(self):
         if getattr(self, "pdf", None):
             with KILIT:  # çöp toplayıcı, başka iş parçacığı PDFium'dayken kapatmasın
                 self.pdf.close()
+                if getattr(self, "_dolu", None):
+                    self._dolu[1].close()
 
     def ac(self):
         """Aynı dosyanın bağımsız bir kopyası; kaydederken bu değiştirilir."""
@@ -189,10 +195,37 @@ class Kaynak:
     def sayfalar(self):
         return [Sayfa(self, i, w, h) for i, (w, h) in enumerate(self.boyutlar)]
 
-    def resim(self, no, olcek, silinen=frozenset()):
+    @property
+    def formlu(self):
+        return bool(self.pdf.formenv)
+
+    def alanlar(self, no):
+        """Sayfadaki doldurulabilir form alanları: ad, tur (yazi, onay, tek, acilir, liste), kutu, dosyadaki deger, secenekler, cikti, cok, en_cok."""
+        if no not in self._alan:
+            with KILIT:
+                s = self.pdf[no]
+                try:
+                    self._alan[no] = _alanlari_oku(self.pdf, s) if self.formlu else []
+                finally:
+                    s.close()
+        return self._alan[no]
+
+    def dolu(self, form):
+        """Form değerleri yazılmış kopya; değişmedikçe aynısı döner. KILIT içinde çağrılır."""
+        if not form:
+            return self.pdf
+        if not self._dolu or self._dolu[0] != form:
+            pdf = self.ac()
+            formu_doldur(pdf, dict(form))
+            if self._dolu:
+                self._dolu[1].close()
+            self._dolu = form, pdf
+        return self._dolu[1]
+
+    def resim(self, no, olcek, silinen=frozenset(), form=()):
         """Sayfanın eklenenler hariç görüntüsü."""
         with KILIT:
-            s = self.pdf[no]
+            s = self.dolu(form)[no]
             try:
                 _kaldir(s, silinen)
                 bit = s.render(scale=olcek, rev_byteorder=True, prefer_bgrx=True)
@@ -312,6 +345,140 @@ def _satirlar(s, t):
     return [q for q in satirlar if q["metin"].strip()]
 
 
+# ---------- form alanları ----------
+
+ALAN_TURU = {ham.FPDF_FORMFIELD_TEXTFIELD: "yazi", ham.FPDF_FORMFIELD_CHECKBOX: "onay", ham.FPDF_FORMFIELD_RADIOBUTTON: "tek",
+             ham.FPDF_FORMFIELD_COMBOBOX: "acilir", ham.FPDF_FORMFIELD_LISTBOX: "liste"}
+KAPALI = "Off"  # işaretsiz kutunun değeri
+
+
+def _alan_metni(islev, *arg):
+    return _metin_al(islev, *arg).decode("utf-16-le", "replace").rstrip("\0")
+
+
+def _alan_gez(pdf, s):
+    """Sayfadaki form alanlarının (notu, türü, adı); not, döngünün o adımında geçerlidir."""
+    for i in range(ham.FPDFPage_GetAnnotCount(s)):
+        a = ham.FPDFPage_GetAnnot(s, i)
+        try:
+            tur = ALAN_TURU.get(ham.FPDFAnnot_GetFormFieldType(pdf.formenv, a))
+            if tur:
+                yield a, tur, _alan_metni(ham.FPDFAnnot_GetFormFieldName, pdf.formenv, a)
+        finally:
+            ham.FPDFPage_CloseAnnot(a)
+
+
+def _sayi(a, ad):
+    v = ctypes.c_float()
+    return v.value if ham.FPDFAnnot_GetNumberValue(a, ad, v) else 0
+
+
+def _alanlari_oku(pdf, s):
+    G, L, f = _gorunus(s), [], pdf.formenv
+    for a, tur, ad in _alan_gez(pdf, s):
+        bayrak = ham.FPDFAnnot_GetFormFieldFlags(f, a)
+        if bayrak & 1 or ham.FPDFAnnot_GetFlags(a) & 0x22 or not ad:  # salt okunur, gizli ya da ekranda görünmeyen
+            continue
+        r = ham.FS_RECTF()
+        ham.FPDFAnnot_GetRect(a, r)
+        L.append({"ad": ad, "tur": tur, "kutu": G.mapRect(QRectF(r.left, r.bottom, r.right - r.left, r.top - r.bottom)).normalized(),
+                  "deger": _alan_metni(ham.FPDFAnnot_GetFormFieldValue, f, a).replace("\r\n", "\n").replace("\r", "\n"),
+                  "secenekler": [_alan_metni(ham.FPDFAnnot_GetOptionLabel, f, a, j) for j in range(max(0, ham.FPDFAnnot_GetOptionCount(f, a)))],
+                  "cikti": _alan_metni(ham.FPDFAnnot_GetFormFieldExportValue, f, a), "cok": tur == "yazi" and bool(bayrak & 1 << 12),
+                  "gizli": tur == "yazi" and bool(bayrak & 1 << 13), "serbest": tur == "acilir" and bool(bayrak & 1 << 18), "en_cok": round(_sayi(a, b"MaxLen"))})
+    return L
+
+
+def formu_doldur(pdf, degerler):
+    """Alanlara değerlerini yazar; PDFium hem değeri hem görüntüsünü yeniler. Belge değişir."""
+    if not pdf.formenv or not degerler:
+        return
+    f, yazildi = pdf.formenv, set()
+    for i in range(len(pdf)):
+        s = pdf[i]
+        for a, tur, ad in _alan_gez(pdf, s):
+            if ad not in degerler:
+                continue
+            v = degerler[ad]
+            if tur in ("onay", "tek"):
+                if bool(ham.FPDFAnnot_IsChecked(f, a)) != (v == _alan_metni(ham.FPDFAnnot_GetFormFieldExportValue, f, a)) and (tur == "onay" or v != KAPALI):
+                    ham.FORM_SetFocusedAnnot(f, a)
+                    ham.FORM_OnChar(f, s, 32, 0)
+            elif ad not in yazildi:
+                ham.FORM_SetFocusedAnnot(f, a)
+                secenek = [_alan_metni(ham.FPDFAnnot_GetOptionLabel, f, a, j) for j in range(max(0, ham.FPDFAnnot_GetOptionCount(f, a)))]
+                if v in secenek:
+                    ham.FORM_SetIndexSelected(f, s, secenek.index(v), True)
+                elif tur != "liste":
+                    ham.FORM_SelectAllText(f, s)
+                    t = ctypes.create_string_buffer((v + "\0").encode("utf-16-le"))
+                    ham.FORM_ReplaceSelection(f, s, ctypes.cast(t, ham.FPDF_WIDESTRING))
+                yazildi.add(ad)
+            ham.FORM_ForceToKillFocus(f)
+        s.close()
+    # PDF'in kendi yazı tipinde ı, ğ, ş yok; PDFium bunları atlar ya da başka tipten koyar. Görüntü harflerin çizgileriyle yeniden yazılır, değer yazı kalır.
+    turkce = {ad for ad, v in degerler.items() if any(ord(h) > 255 for h in v)}
+    for i in range(len(pdf)) if turkce else ():
+        s = pdf[i]
+        for a, tur, ad in _alan_gez(pdf, s):
+            if ad in turkce and tur in ("yazi", "acilir") and not ham.FPDFAnnot_GetFormFieldFlags(f, a) & (1 << 13 if tur == "yazi" else 0):
+                _alan_gorunusu(f, a, degerler[ad], tur == "yazi" and bool(ham.FPDFAnnot_GetFormFieldFlags(f, a) & 1 << 12))
+        s.close()
+
+
+def _alan_gorunusu(f, a, metin, cok):
+    eski = _alan_metni(ham.FPDFAnnot_GetAP, a, ham.FPDF_ANNOT_APPEARANCEMODE_NORMAL)
+    m = re.search(r"/Tx BMC.*EMC", eski, re.S)
+    r, renk = ham.FS_RECTF(), [ctypes.c_uint() for _ in range(3)]
+    if not m or not ham.FPDFAnnot_GetRect(a, r):
+        return
+    if not ham.FPDFAnnot_GetFontColor(f, a, *renk):
+        renk = [ctypes.c_uint(0)] * 3
+    en, boy = r.right - r.left, r.top - r.bottom
+    b = re.search(r"([\d.]+) Tf", m[0])
+    b = float(b[1]) if b and float(b[1]) > 0 else min(12.0, boy * 0.7)
+    hane = round(_sayi(a, b"MaxLen")) if ham.FPDFAnnot_GetFormFieldFlags(f, a) & 1 << 24 else 0  # her harfi ayrı kutuda
+    e = {"font": "Arial", "kalin": False, "italik": False, "punto": b, "metin": metin, "genis": en - 4 if cok else 0.0,
+         "hiza": ("sol", "orta", "sag")[min(2, max(0, round(_sayi(a, b"Q"))))]}
+    yol, o, font = QPainterPath(), b / YAZI_OLCU, _font(e)
+    if hane:
+        olcu = QFontMetricsF(font)
+        for i, h in enumerate(metin[:hane]):
+            yol.addText((i + 0.5) * en / hane / o - olcu.horizontalAdvance(h) / 2, 0, font, h)
+        T = QTransform(o, 0, 0, -o, 0, boy / 2 - olcu.capHeight() * o / 2)
+    else:
+        duzenler, w, h = _yazi_duzeni(e)
+        for d in duzenler:
+            for j in range(d.lineCount()):
+                s = d.lineAt(j)
+                yol.addText(s.naturalTextRect().x(), s.y() + s.ascent(), font, d.text()[s.textStart():s.textStart() + s.textLength()].rstrip())
+        x = 2 if cok else {"sol": 2, "orta": (en - w) / 2, "sag": en - w - 2}[e["hiza"]]
+        T = QTransform(o, 0, 0, -o, x, boy - 2 if cok else (boy + h) / 2)
+    yol, L, i = T.map(yol), [], 0
+    while i < yol.elementCount():
+        n = yol.elementAt(i)
+        if n.type == QPainterPath.CurveToElement:
+            L.append(" ".join(f"{q.x:.3f} {q.y:.3f}" for q in (n, yol.elementAt(i + 1), yol.elementAt(i + 2))) + " c")
+            i += 2
+        else:
+            L.append(f"{n.x:.3f} {n.y:.3f} {'m' if n.type == QPainterPath.MoveToElement else 'l'}")
+        i += 1
+    cizim = f"/Tx BMC q 1 1 {en - 2:.3f} {boy - 2:.3f} re W n {' '.join(f'{x.value / 255:.3f}' for x in renk)} rg\n" + "\n".join(L) + "\nf Q EMC"
+    # PDFium'un yazdığı görünüm alanın sol altından ölçer, FPDFAnnot_SetAP sayfadan
+    yeni = f"q 1 0 0 1 {r.left:.3f} {r.bottom:.3f} cm\n{eski[:m.start()]}{cizim}{eski[m.end():]}\nQ"
+    t = ctypes.create_string_buffer((yeni + "\0").encode("utf-16-le"))
+    ham.FPDFAnnot_SetAP(a, ham.FPDF_ANNOT_APPEARANCEMODE_NORMAL, ctypes.cast(t, ham.FPDF_WIDESTRING))
+
+
+def alan_degeri(s, alan):
+    return dict(s.form).get(alan["ad"], alan["deger"])
+
+
+def alan_yaz(sayfalar, kaynak, ad, deger):
+    """Alanın değerini, kaynağın bütün sayfalarında değiştirir."""
+    return tuple(s._replace(form=tuple(sorted({**dict(s.form), ad: deger}.items()))) if s.kaynak is kaynak else s for s in sayfalar)
+
+
 def _nesne_resmi(s, o):
     bit = ham.FPDFImageObj_GetRenderedBitmap(s.pdf, s, o)
     w, h = ctypes.c_uint(), ctypes.c_uint()
@@ -349,11 +516,18 @@ def satirdan_ek(q):
     return {**e, "x": q["sol"], "y": q["taban"] - QFontMetricsF(_font(e)).ascent() * o}
 
 
+def sade(m):
+    """Arama için küçük harfli hâli; uzunluğu değişmez. Türkçe İ ve I bilinir."""
+    return "".join(x if len(x) == 1 else y for y in m for x in [{"İ": "i", "I": "ı"}.get(y, y.lower())])
+
+
+def arama_deseni(aranan):
+    return re.compile(r"\s+".join(map(re.escape, sade(aranan).split())))
+
+
 def ara(sayfalar, aranan):
-    """Aranan yazının geçtiği yerler: [(sayfa sırası, [kutular])]. Büyük küçük harf ayrımı yok, Türkçe İ ve I bilinir."""
-    def sade(m):
-        return "".join(x if len(x) == 1 else y for y in m for x in [{"İ": "i", "I": "ı"}.get(y, y.lower())])
-    sonuc, desen = [], re.compile(r"\s+".join(map(re.escape, sade(aranan).split())))
+    """Aranan yazının geçtiği yerler: [(sayfa sırası, [kutular])]. Büyük küçük harf ayrımı yok."""
+    sonuc, desen = [], arama_deseni(aranan)
     if not aranan.strip():
         return []
     for i, s in enumerate(sayfalar):
@@ -365,6 +539,45 @@ def ara(sayfalar, aranan):
                     sonuc.append((i, k))
         sonuc += [(i, [ek_donusumu(e).mapRect(QRectF(0, 0, e["en"], e["boy"]))]) for e in gorunen_yazilar(s) if desen.search(sade(e["metin"]))]
     return sonuc
+
+
+def degistir(s, aranan, yeni, yer=None):
+    """Sayfadaki aranan yazıları yenisiyle değiştirir: (sayfa, kaç yer). yer: yalnız bu kutudaki. Satır sonunda bölünen bulunmaz."""
+    desen, n = arama_deseni(aranan), 0
+    if not aranan.strip():
+        return s, 0
+
+    def cevir(metin, hangisi=None):
+        """hangisi: yalnız o sıradaki."""
+        L, son, kac = [], 0, 0
+        for j, m in enumerate(desen.finditer(sade(metin))):
+            if hangisi in (None, j):
+                L += metin[son:m.start()], yeni
+                son, kac = m.end(), kac + 1
+        return "".join(L) + metin[son:], kac
+    ekler, gorunen = [], {id(e) for e in gorunen_yazilar(s)}
+    for e in s.ekler:
+        if id(e) in gorunen and (yer is None or ek_donusumu(e).mapRect(QRectF(0, 0, e["en"], e["boy"])).contains(yer.center())):
+            metin, kac = cevir(e["metin"])
+            if kac:
+                e, n = yazi_olc({**e, "metin": metin}), n + kac
+        ekler.append(e)
+    silinen = set(s.silinen)
+    if s.kaynak and not (yer and n):
+        kapali = kapali_yerler(s, False)
+        for q in s.kaynak.yazilar(s.no):
+            k = q["kutu"]
+            if silinen & set(q["yollar"]) or any(x.intersects(k) for x in kapali) or yer and not k.contains(yer.center()):
+                continue
+            hangisi = None
+            if yer:  # satırda birkaç kez geçiyorsa soldan kaçıncısı
+                hangisi = sum(k.contains(r[0].center()) and r[0].left() < yer.left() - 0.5 for _, r in ara([Sayfa(s.kaynak, s.no, s.en, s.boy)], aranan))
+            metin, kac = cevir(q["metin"], hangisi)
+            if kac:
+                ekler.append(yazi_olc({**satirdan_ek(q), "metin": metin.rstrip()}))
+                silinen |= set(q["yollar"])
+                n += kac
+    return (s._replace(ekler=tuple(ekler), silinen=frozenset(silinen)), n) if n else (s, 0)
 
 
 def gorunen_yazilar(s):
@@ -571,7 +784,7 @@ def ekleri_ciz(c, ekler):
 def sayfa_resmi(s, olcek=1.0, donuk=True):
     """Sayfanın bütün hâliyle görüntüsü; önizleme, resim kaydetme ve başka modüle gönderme bundan geçer."""
     if s.kaynak:
-        im = s.kaynak.resim(s.no, olcek, s.silinen)
+        im = s.kaynak.resim(s.no, olcek, s.silinen, s.form)
     else:
         im = QImage(max(1, math.ceil(s.en * olcek)), max(1, math.ceil(s.boy * olcek)), QImage.Format_RGBX8888)
         im.fill(Qt.white)
@@ -640,9 +853,27 @@ def yaz(sayfalar, kucult=0, kalite=75):
         ana = max(dict.fromkeys(kaynaklar), key=kaynaklar.count, default=None)
         pdf = ana.ac() if ana else pdfium.PdfDocument.new()
         try:
+            if ana:
+                formu_doldur(pdf, {ad: v for s in sayfalar if s.kaynak is ana for ad, v in s.form})
             return _isle(pdf, ana, sayfalar, kucult, kalite)
         finally:
             pdf.close()
+
+
+def _aktar(pdf, s):
+    """Başka belgenin sayfasını sona ekler. Form alanı kendi belgesinden ayrılınca görünmez olur; bu yüzden sayfaya işlenir."""
+    if not s.kaynak.formlu or not s.kaynak.alanlar(s.no):
+        pdf.import_pages(s.kaynak.pdf, [s.no])
+        return
+    k = s.kaynak.ac()
+    try:
+        formu_doldur(k, dict(s.form))
+        p = k[s.no]
+        ham.FPDFPage_Flatten(p, ham.FLAT_NORMALDISPLAY)
+        p.close()
+        pdf.import_pages(k, [s.no])
+    finally:
+        k.close()
 
 
 def _isle(pdf, ana, sayfalar, kucult, kalite):
@@ -657,7 +888,7 @@ def _isle(pdf, ana, sayfalar, kucult, kalite):
         if karart:
             _resim_sayfasi(pdf, s)
         elif s.kaynak:
-            pdf.import_pages(s.kaynak.pdf, [s.no])
+            _aktar(pdf, s)
         else:
             pdf.new_page(s.en, s.boy).close()
     damgalar = []  # (sayfanın yeri, çoğaltarak mı karışsın)
@@ -742,6 +973,59 @@ def _resimleri_kucult(pdf, dpi, kalite):
         if degisti:
             p.gen_content()
         p.close()
+
+
+# ---------- ara kayıt ----------
+
+def taslak_yaz(sayfalar):
+    """Yarım iş, sonra düzenlenmeye devam edilebilecek hâliyle: kaynak PDF'ler, eklenenler ve görselleri tek dosyada. Parola yazılmaz."""
+    kaynaklar, resimler, L = [], {}, []
+    for s in sayfalar:
+        if s.kaynak and s.kaynak not in kaynaklar:
+            kaynaklar.append(s.kaynak)
+        ekler = []
+        for e in s.ekler:
+            if "im" in e:
+                e = {**e, "im": resimler.setdefault(e["im"].cacheKey(), (len(resimler), e["im"]))[0]}
+            ekler.append(e)
+        L.append([kaynaklar.index(s.kaynak) if s.kaynak else None, s.no, s.en, s.boy, s.aci, sorted(s.silinen), ekler, s.form])
+    t = io.BytesIO()
+    with zipfile.ZipFile(t, "w") as z:
+        z.writestr("sayfalar.json", json.dumps({"kaynaklar": [k.ad for k in kaynaklar], "sayfalar": L}, ensure_ascii=False))
+        for i, k in enumerate(kaynaklar):
+            z.writestr(f"kaynak{i}.pdf", k.bayt)
+        for i, im in resimler.values():
+            b = QBuffer()
+            b.open(QBuffer.WriteOnly)
+            im.save(b, "PNG")
+            z.writestr(f"resim{i}.png", bytes(b.data()))
+    return t.getvalue()
+
+
+def taslak_oku(bayt, ac):
+    """taslak_yaz() çıktısı -> sayfalar. ac(bayt, ad): Kaynak açar, parolasını sorar; None dönerse o PDF'in sayfaları atlanır."""
+    def demet(x):
+        return tuple(map(demet, x)) if isinstance(x, list) else x
+    try:
+        with zipfile.ZipFile(io.BytesIO(bayt)) as z:
+            d = json.loads(z.read("sayfalar.json"))
+            kaynaklar = [ac(z.read(f"kaynak{i}.pdf"), ad) for i, ad in enumerate(d["kaynaklar"])]
+            resimler, L = {}, []
+            for k, no, en, boy, aci, silinen, ekler, form in d["sayfalar"]:
+                if k is not None and not kaynaklar[k]:
+                    continue
+                yeni = []
+                for e in ekler:
+                    e = {a: demet(v) for a, v in e.items()}
+                    if "im" in e:
+                        if e["im"] not in resimler:
+                            resimler[e["im"]] = QImage.fromData(z.read(f"resim{e['im']}.png"))
+                        e["im"] = resimler[e["im"]]
+                    yeni.append(e)
+                L.append(Sayfa(None if k is None else kaynaklar[k], no, en, boy, aci, frozenset(map(demet, silinen)), tuple(yeni), demet(form)))
+            return L
+    except (zipfile.BadZipFile, KeyError, TypeError, IndexError, json.JSONDecodeError) as e:
+        raise ValueError("Ara kayıt bozuk.") from e
 
 
 def resimden_sayfa(im, dpi=None):
