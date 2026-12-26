@@ -13,7 +13,9 @@ from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt5.QtWidgets import QFileDialog, QWidget
 
 import beste
+import calgi
 import dosya
+import modul
 import motor
 import ses
 import sesefekt
@@ -236,16 +238,16 @@ class Efektli:
 
     # --- zincirler ---
 
-    def _zincir_klasoru(self):
-        return self.VERI / "zincirler" if self.VERI else None
+    def _zincir_klasoru(self, ne="zincirler"):
+        return self.VERI / ne if self.VERI else None
 
-    def sakli_zincirler(self):
-        k = self._zincir_klasoru()
+    def sakli_zincirler(self, ne="zincirler"):
+        k = self._zincir_klasoru(ne)
         return sorted(k.glob("*" + ZINCIR_UZANTI), key=lambda y: y.stem.casefold()) if k and k.is_dir() else []
 
-    def _zincir_menusu(self, m):
+    def _zincir_menusu(self, m, ne="zincirler"):
         m.clear()
-        l = self.sakli_zincirler()
+        l = self.sakli_zincirler(ne)
         for y in l:
             m.addAction(y.stem, lambda y=y: self.zincir_ac(y))
         if not l:
@@ -260,15 +262,18 @@ class Efektli:
         if tamam:
             self.zincir_sakla(ad)
 
-    def zincir_sakla(self, ad):
-        """Seçili izin efektlerini, kullandıkları kayıtlarla birlikte her projede kullanılmak üzere saklar."""
-        ad, k = dosya_adi(ad), self._zincir_klasoru()
+    def zincir_sakla(self, ad, l=None, ne="zincirler"):
+        """l'deki, yoksa seçili izin efektlerini, kullandıkları kayıtlar ve modüllerindeki kanallarla birlikte her projede kullanılmak üzere saklar."""
+        ad, k = dosya_adi(ad), self._zincir_klasoru(ne)
         if not ad or not k:
             return
-        l, b = self.v["mikser"][self.iz_no]["efekt"], io.BytesIO()
+        l, b = l or self.v["mikser"][self.iz_no]["efekt"], io.BytesIO()
+        no = {x for e in l if e["tur"] == "modul" for x in modul.kanallari(e["ayar"]["graf"])}
+        kanallar = [x for x in self.v["kanallar"] if x["id"] in no]
         with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("zincir.json", json.dumps([{**e, "id": 0, "yan": 0} for e in l], ensure_ascii=False))
-            for s in beste.efekt_sesleri(l):
+            z.writestr("kanallar.json", json.dumps(kanallar, ensure_ascii=False))
+            for s in beste.efekt_sesleri(l).union(*(calgi.sesleri(x["tur"], x["ayar"]) for x in kanallar)):
                 if s in self.ornekler:
                     z.writestr(f"ses/{s}.wav", ses.wav_bayt(self.ornekler[s], 24))
 
@@ -276,7 +281,7 @@ class Efektli:
             k.mkdir(parents=True, exist_ok=True)
             dosya.bayt_yaz(dosya.bos_ad(k / (ad + ZINCIR_UZANTI)), b.getvalue())
         if self._dene("Saklanamadı", yaz):
-            self.haber(f"\"{ad}\" saklandı. \"Efekt ekle\" menüsünde \"Benim zincirlerim\" altında.")
+            self.haber(f"\"{ad}\" saklandı. \"Efekt ekle\" menüsünde \"{'Benim zincirlerim' if ne == 'zincirler' else 'Benim modüllerim'}\" altında.")
 
     def zincir_ac(self, yol):
         d = []
@@ -285,15 +290,26 @@ class Efektli:
             try:
                 with zipfile.ZipFile(yol) as z:
                     l = [e for e in map(beste.efekt_denetle, json.loads(z.read("zincir.json"))) if e]
-                    d.append((l, {ad[4:-4]: ses.wav_oku(io.BytesIO(z.read(ad))) for ad in z.namelist() if ad.startswith("ses/")}))
+                    kanallar = json.loads(z.read("kanallar.json")) if "kanallar.json" in z.namelist() else []
+                    for x in kanallar:
+                        beste.kanal_denetle(x)
+                    d.append((l, kanallar, {ad[4:-4]: ses.wav_oku(io.BytesIO(z.read(ad))) for ad in z.namelist() if ad.startswith("ses/")}))
             except (KeyError, TypeError, IndexError, AttributeError, zipfile.BadZipFile) as e:
                 raise ValueError("Bu zincir dosyası bozuk.") from e
         if self._dene("Zincir açılamadı", oku):
-            l, kayitlar = d[0]
+            l, kanallar, kayitlar = d[0]
             yeni = {k: self.kayit_al(k, x) for k, x in kayitlar.items()}
-            for e in l:
+            for _, e in sesefekt.efektler({"mikser": [{"efekt": l}]}):
                 if e["ayar"].get("ses"):
                     e["ayar"]["ses"] = yeni.get(e["ayar"]["ses"], "")
+            if len(self.v["mikser"][self.iz_no]["efekt"]) + len(l) <= beste.EN_COK_EFEKT:
+                no = self.kanallari_al(kanallar, yeni)
+                for e in l:
+                    if e["tur"] == "modul":
+                        modul.yenile(e["ayar"]["graf"], self.yeni_no)
+                        for x in e["ayar"]["graf"]["kutu"]:
+                            if x["tur"] == "kanal":
+                                x["ayar"]["kanal"] = no.get(x["ayar"]["kanal"], 0)
             self.zincir_ekle([(e["tur"], e["ayar"], e["kar"], e["acik"]) for e in l], Path(yol).stem)
 
     def zincir_ekle(self, zincir, ad):
@@ -311,6 +327,10 @@ class Efektli:
         l += son
         self.degisti(notalar=False)
         self._iz_goster()
+        if any(x[0] == "modul" for x in zincir):  # kanallarıyla gelmiş olabilir
+            self.degisti()
+            self._gruplari_goster()
+            self.kanal_goster(True)
         self.haber(f"\"{ad}\" izin efektlerine eklendi.")
 
 

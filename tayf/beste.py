@@ -24,10 +24,11 @@ import klip
 import makam
 import otomasyon
 import ses
+import modul
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 7, ".tmz"
+SURUM, UZANTI = 8, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 25
 YENI_EFEKT = ("kayitoda", "cokbant", "parlat", "cizgi", "amfi", "oyun")  # 6. biçimle gelenler
@@ -125,12 +126,14 @@ def yeni_no(v):
 
 def efekt(v, tur, /, yan=0, **ayar):
     """yan: yan zincirin dinlediği mikser izi; 0 kendisi."""
+    if tur == "modul" and "graf" not in ayar:
+        ayar["graf"] = modul.bos(lambda: yeni_no(v))
     return {"id": yeni_no(v), "tur": tur, "acik": True, "yan": yan, "kar": 100, "ayar": {**sesefekt.varsayilan(tur), **ayar}}
 
 
 def efekt_sesleri(efektler):
     """Efektlerin kullandığı kayıtların adları."""
-    return {e["ayar"]["ses"] for e in efektler if e["ayar"].get("ses")}
+    return {e["ayar"]["ses"] for _, e in sesefekt.efektler({"mikser": [{"efekt": efektler}]}) if e["ayar"].get("ses")}
 
 
 def efekt_denetle(e):
@@ -142,6 +145,10 @@ def efekt_denetle(e):
         a.update(eklenti_denetle(e["ayar"]))
     if e["tur"] == "kayitoda" and e["ayar"].get("ses"):
         a["ses"] = str(e["ayar"]["ses"])
+    if e["tur"] == "modul":
+        a["graf"] = modul.denetle(e["ayar"]["graf"], efekt_denetle)
+        if e["ayar"].get("ad"):
+            a["ad"] = str(e["ayar"]["ad"])[:60]
     k = e.get("kar", 100)
     _sayi(k, 0, 100)
     return {**e, "acik": bool(e["acik"]), "kar": k, "ayar": a}
@@ -150,7 +157,7 @@ def efekt_denetle(e):
 def _derin(v):
     """7. biçimle gelen çalgı ya da efekt var mı."""
     return (any(t in derin.AYARLAR or t == "eklenti" for k in v["kanallar"] for t in (k["tur"], *(p["tur"] for p in k["ayar"].get("pedler", ()))))
-            or any(e["tur"] in DERIN_EFEKT for m in v["mikser"] for e in m["efekt"]))
+            or any(e["tur"] in DERIN_EFEKT for _, e in sesefekt.efektler(v)))
 
 
 def _yeni_mikser(v):
@@ -429,7 +436,7 @@ def kaydet(v, ornekler, yol):
     klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
-        surum = 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        surum = 8 if any(e["tur"] == "modul" for _, e in sesefekt.efektler(v)) else 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
         z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
             if ad in kullanilan | klipler:
@@ -509,6 +516,16 @@ def _duzen_denetle(x):
         _sayi(x["dongu"][0], 0, 1e8), _sayi(x["dongu"][1], x["dongu"][0] + 1, 1e8)
 
 
+def kanal_denetle(k):
+    """Dosyadan gelen kanalın kendi alanları; iz ve katman projeye göre ayrıca sınanır."""
+    if k["tur"] not in calgi.AYARLAR:
+        raise ValueError("bilinmeyen çalgı")
+    k["ayar"] = calgi_denetle(k["tur"], k["ayar"])
+    _sayi(k["duzey"], 0, 125), _sayi(k["pan"], -100, 100), _sayi(k["perde"], -48, 48)
+    _sayi(k.get("salinim", 100), 0, 200), _sayi(k.get("kesgrup", 0), 0, KES_GRUBU)
+    k.update(grup=str(k["grup"])[:30]) if "grup" in k else None
+
+
 def denetle(v):
     """Dosyadan gelen projeyi doğrular; motorun güvenebileceği hâle getirir. Yanlışsa hata verir."""
     if v["surum"] > SURUM:
@@ -518,14 +535,10 @@ def denetle(v):
     if not 1 <= n <= 200 or not v["desenler"] or not v["izler"]:
         raise ValueError("eksik bölüm")
     for k in v["kanallar"]:
-        if k["tur"] not in calgi.AYARLAR:
-            raise ValueError("bilinmeyen çalgı")
-        k["ayar"] = calgi_denetle(k["tur"], k["ayar"])
-        _sayi(k["duzey"], 0, 125), _sayi(k["pan"], -100, 100), _sayi(k["perde"], -48, 48), _sayi(k["iz"], 0, n - 1)
-        _sayi(k.get("salinim", 100), 0, 200), _sayi(k.get("kesgrup", 0), 0, KES_GRUBU)
+        kanal_denetle(k)
+        _sayi(k["iz"], 0, n - 1)
         if k.get("katman"):
             k["katman"] = [x for x in k["katman"] if x != k["id"] and bul(v["kanallar"], x)]
-        k.update(grup=str(k["grup"])[:30]) if "grup" in k else None
     _olcu_denetle(v)
     for d in v["desenler"]:
         _olcu_denetle(d)

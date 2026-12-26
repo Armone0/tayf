@@ -124,6 +124,20 @@ def _rampa(a, b):
     return b if a == b else np.linspace(a, b, BLOK, dtype=np.float32)
 
 
+def beklet(bek, k, x, n):
+    """Sesi n örnek geciktirir; bekleyen parça bek[k]'da durur."""
+    b = bek.get(k)
+    if b is None or b.shape[1] != n:
+        y = np.zeros((2, n), np.float32)
+        if b is not None and n:
+            m = min(n, b.shape[1])
+            y[:, n - m:] = b[:, b.shape[1] - m:]
+        b = y
+    x = np.concatenate([b, x], 1)
+    bek[k] = x[:, BLOK:]
+    return x[:, :BLOK]
+
+
 @lru_cache(64)
 def _donus(f):
     w = 2 * np.pi * f * np.arange(BLOK) / HIZ
@@ -143,6 +157,7 @@ class Efekt:
     OTOSUZ = ()  # her değişimi uzun hesap isteyen, otomasyona kapalı ayarlar
     GIZLI = ()   # kaydırıcısı olmayan, eğriden sürüklenen ayarlar
     GECIK = 0    # sesi kaç örnek geciktirdiği; yuvanın karışımında kuru ses de bu kadar bekler
+    KATAR = False   # girişini olduğu gibi geçirip üstüne kendi sesini ekler
     BOSLUK = False  # sessizlikten sonra yeniden ses verebilir
 
     def __init__(self):
@@ -345,6 +360,7 @@ NOTALAR = {"1/32": 0.125, "1/16": 0.25, "1/16 üçleme": 1 / 6, "1/8": 0.5, "1/8
 
 class Yanki(Efekt):
     AD, BOSLUK = "Yankı", True
+    KATAR = True
     AYARLAR = [("nota", "Süre", tuple(NOTALAR), "1/8 noktalı"), ("geri", "Tekrar", 0, 95, 40), ("tur", "Yön", ("Düz", "Sağ sol"), "Sağ sol"),
                ("alt", "Alt kesim (Hz)", 20, 1000, 150), ("ust", "Üst kesim (kHz)", 1, 20, 6), ("kar", "Yankı düzeyi", 0, 100, 30)]
 
@@ -406,6 +422,7 @@ class Evrisim:
 class Yankilanim(Efekt):
     AD, OTOSUZ = "Oda", ("sure", "on", "tiz", "alt")
     BOLEN = {"sure": 10}
+    KATAR = True
     AYARLAR = [("sure", "Süre (sn)", 2, 80, 20), ("on", "Ön gecikme (ms)", 0, 200, 15), ("tiz", "Tiz sönümü", 0, 100, 50), ("alt", "Alt kesim (Hz)", 20, 800, 180),
                ("gen", "Genişlik", 0, 100, 100), ("kar", "Oda düzeyi", 0, 100, 25)]
 
@@ -1217,6 +1234,16 @@ ZINCIRLER = {
 def adi(e):
     """Efektin ekrandaki adı; VST3'te eklentinin adı."""
     return e["ayar"].get("ad") or EFEKTLER[e["tur"]].AD
+
+
+def efektler(v):
+    """Projedeki bütün efektler, modüllerin içindekilerle: (mikser izi, efekt)."""
+    for i, m in enumerate(v["mikser"]):
+        for e in m["efekt"]:
+            yield i, e
+            for k in e["ayar"]["graf"]["kutu"] if e["tur"] == "modul" else ():
+                if k["tur"] in EFEKTLER:
+                    yield i, k
 
 
 def varsayilan(tur):

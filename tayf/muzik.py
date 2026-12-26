@@ -30,6 +30,7 @@ from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikolcum import Olcumlu
 from muzikoto import Otomasyonlu
+from muzikmodul import KutuPaneli, ModulPaneli, Modullu
 from muzikderin import Derinli
 from muzikefekt import BozmaEgrisi, Efektli, EkolayzerEgrisi
 from muzikeklenti import EklentiPaneli, Eklentili
@@ -326,7 +327,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -519,7 +520,16 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         mk.setFrameShape(QScrollArea.NoFrame)
         mk.setWidget(self.mikser)
         self.mikser.setToolTip("S: sustur · T: tek başına çal · Çift tıkla: sıfırla · Sağ tık: menü")
-        self.sekme.addTab(mk, "Mikser")
+        self.mikser_yigin = QStackedWidget()  # mikser ya da açılan modülün kutuları
+        self.mikser_yigin.addWidget(mk)
+
+        def kaydir(w):
+            k = QScrollArea(widgetResizable=True)
+            k.setFrameShape(QScrollArea.NoFrame)
+            k.setWidget(w)
+            return k
+        self.mikser_yigin.addWidget(self._modul_kur(serit, alan, kaydir))
+        self.sekme.addTab(self.mikser_yigin, "Mikser")
         for w, ad in zip(self._oto_kur(serit, izgara, alan), ("Otomasyon", "Denetçiler")):
             self.sekme.addTab(w, ad)
         self.sekme.addTab(self._sesler_kur(Olcer), "Sesler")
@@ -719,6 +729,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         z = m.addMenu("VST3 efektleri")
         z.aboutToShow.connect(lambda z=z: self._eklenti_menusu(z, False, self.eklenti_efekti))
         m.addSeparator()
+        z = m.addMenu(tema.simge("kutular"), "Modüller")
+        z.aboutToShow.connect(lambda z=z: self._modul_menusu(z))
         z = m.addMenu("Hazır zincirler")
         for ad, l in sesefekt.ZINCIRLER.items():
             z.addAction(ad, lambda ad=ad, l=l: self.zincir_ekle(l, ad))
@@ -776,6 +788,15 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.e_kar.setToolTip("Efektli sesin payı. 0: efekt duyulmaz, 100: yalnız efektli ses")
         self.e_kar.degisti.connect(self._yuva_yaz)
         d.addWidget(self.e_kar)
+        self.e_cik = Kaydirici("Çıkış düzeyi", 0, 100, 1, 100, arac=True, birim="%")
+        self.e_cik.degisti.connect(lambda x: self._kutu_yaz("cik", int(x)))
+        self.e_yalniz = QCheckBox("Yalnız yankıyı ver")
+        self.e_yalniz.setToolTip("Gelen ses geçmez, yalnız eklenen yankı duyulur. Kuru ses başka kablodan gidiyorsa aç.")
+        self.e_yalniz.clicked.connect(lambda x: self._kutu_yaz("yalniz", x))
+        d.addWidget(self.e_cik)
+        d.addWidget(self.e_yalniz)
+        self.e_kutu = KutuPaneli(self, satir)
+        d.addWidget(self.e_kutu)
         dis.addStretch(1)
         self.panel = QStackedWidget()
         self.panel.addWidget(kanal)
@@ -1082,7 +1103,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.adim()
 
     def _ciz(self):
-        for o in (self.raf, self.piyano, self.duzen, self.mini, self.mikser, self.egriler):
+        for o in (self.raf, self.piyano, self.duzen, self.mini, self.mikser, self.kutular, self.egriler):
             o.update()
 
     def _motora_ver(self):
@@ -1610,7 +1631,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
     def _panel(self, paneller, yigin, tur, tanimlar, islev):
         """Türün ayar panelini gösterir; panel ilk istenişte kurulur."""
         if tur and tur not in paneller:
-            p = paneller[tur] = PedPaneli(self, satir) if tur == "kit" else self._eklenti_paneli(paneller is self.e_paneller, islev) if tur == "eklenti" else self.ayar_paneli(tur, tanimlar[tur], islev, (lambda ad: ["efekt", self.efekt_no, ad]) if paneller is self.e_paneller else None)
+            p = paneller[tur] = PedPaneli(self, satir) if tur == "kit" else self._modul_paneli(islev) if tur == "modul" else self._eklenti_paneli(paneller is self.e_paneller, islev) if tur == "eklenti" else self.ayar_paneli(tur, tanimlar[tur], islev, (lambda ad: ["efekt", self.efekt_no, ad]) if paneller is self.e_paneller else None)
             yigin.addWidget(p)
         for t, p in paneller.items():
             p.setVisible(t == tur)
@@ -1618,6 +1639,12 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
     def _eklenti_paneli(self, efekt, islev):
         p = EklentiPaneli(self, MenuDugmesi, (lambda: ("efekt", self.efekt_no)) if efekt else lambda: ("kanal", self.kanal_no))
+        p.degisti.connect(islev)
+        self._odaksiz(p)
+        return p
+
+    def _modul_paneli(self, islev):
+        p = ModulPaneli(self, lambda ad, yer: self.ayar_menusu(["efekt", self.efekt_no, ad], yer))
         p.degisti.connect(islev)
         self._odaksiz(p)
         return p
@@ -1818,7 +1845,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         elif i == 1:
             self.piyano.ortala()
             self.piyano.setFocus()
-        elif i == 2:
+        elif i == 2 and not self.modul():
             self.iz_sec(self.kanal()["iz"])
 
     # ================= düzen menüsü =================
@@ -1909,12 +1936,18 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
     # ================= mikser =================
 
     def iz_sec(self, i):
-        self.iz_no, self.efekt_no = i, None
+        self.iz_no, self.efekt_no, self.modul_no = i, None, None
         self._iz_goster()
         self.mikser.update()
 
     def efekt(self):
-        return beste.bul(self.v["mikser"][self.iz_no]["efekt"], self.efekt_no)
+        """Seçili efekt: izin yuvasındaki ya da açık modülün kutusu."""
+        m = self.modul()
+        return beste.bul(self.v["mikser"][self.iz_no]["efekt"], self.efekt_no) or m and next((k for k in m["ayar"]["graf"]["kutu"] if k["id"] == self.efekt_no and k["tur"] in sesefekt.EFEKTLER), None)
+
+    def yuva(self):
+        """Seçili efektin yuvası; kutu seçiliyse modülü."""
+        return self.modul() or self.efekt()
 
     def _iz_adi(self, i):
         return self.v["mikser"][i]["ad"] if not i else f"{i}. {self.v['mikser'][i]['ad']}"
@@ -1950,7 +1983,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             s.addWidget(b)
             self.m_gonder.addWidget(w)
         if not self.efekt():
-            self.efekt_no = m["efekt"][0]["id"] if m["efekt"] else None
+            self.efekt_no = self.modul_no if self.modul() else m["efekt"][0]["id"] if m["efekt"] else None
         self.e_liste.blockSignals(True)
         self.e_liste.clear()
         for e in m["efekt"]:
@@ -1958,24 +1991,32 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             o.setFlags(o.flags() | Qt.ItemIsUserCheckable)
             o.setCheckState(Qt.Checked if e["acik"] else Qt.Unchecked)
             self.e_liste.addItem(o)
-            if e["id"] == self.efekt_no:
+            if e["id"] in (self.efekt_no, self.modul_no):
                 self.e_liste.setCurrentItem(o)
         self.e_liste.blockSignals(False)
         self.e_ekle_d.setEnabled(len(m["efekt"]) < beste.EN_COK_EFEKT)
+        self._modul_goster()
         self._efekt_goster()
 
     def _efekt_goster(self):
-        e = self.efekt()
+        e, kutu = self.efekt(), self.kutu()
+        ozel = bool(self.kablo_no) or bool(kutu) and kutu["tur"] not in sesefekt.EFEKTLER  # efekt olmayan kutu ya da kablo
+        self.e_kutu.setVisible(ozel)
+        if ozel:
+            self.e_kutu.goster(kutu, self.kablo_no)
+            e = None
         sinif = sesefekt.EFEKTLER[e["tur"]] if e else None
-        self.e_ad.setText(sesefekt.adi(e) if e else "")
-        self.e_ad.setVisible(bool(e))
+        self.e_ad.setText(sesefekt.adi(e) if e else "" if not ozel else self.kutu_adi(kutu) if kutu else "Kablo")
+        self.e_ad.setVisible(bool(e) or ozel)
+        self.e_cik.setVisible(bool(e) and bool(kutu))
+        self.e_yalniz.setVisible(bool(e) and bool(kutu) and sinif.KATAR)
         self.e_bos.setVisible(not self.e_liste.count())
         self.e_egri.setVisible(bool(e) and e["tur"] == "eko")
         self.e_bozma.setVisible(bool(e) and e["tur"] == "cizgi")
         self.e_hazir.setVisible(bool(e) and e["tur"] == "cizgi")
         self.e_dosya_satir.setVisible(bool(e) and e["tur"] == "kayitoda" and e["ayar"]["yer"] == "Kendi dosyam")
         self.e_kar.setVisible(bool(e) and not any(x[1] == "Karışım" for x in sinif.AYARLAR))
-        self.e_yan_satir.setVisible(bool(e) and sinif.YAN)
+        self.e_yan_satir.setVisible(bool(e) and sinif.YAN and not kutu)
         self.e_kisma.setVisible(bool(e) and e["tur"] in ("komp", "sinir", "cokbant"))
         self.e_kisma.setText("Şu an kıstığı: 0,0 dB")
         p = self._panel(self.e_paneller, self.e_yigin, e and e["tur"], {t: s.AYARLAR for t, s in sesefekt.EFEKTLER.items()}, self._efekt_yaz)
@@ -1983,12 +2024,15 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             return
         p.yaz(e["ayar"])
         self.e_kar.yaz(e["kar"])
+        if kutu:
+            self.e_cik.yaz(e["cik"])
+            self.e_yalniz.setChecked(e["yalniz"])
         self._egriye(e)
         if e["tur"] == "eko":
             self._bant_goster(self.e_egri.sec)
         elif e["tur"] == "kayitoda":
             self.e_dosya.setText(e["ayar"].get("ses") or "Seç...")
-        if sinif.YAN:
+        if sinif.YAN and not kutu:
             self.e_yan.clear()
             self.e_yan.addItem("Kendisi", 0)
             for i in range(1, len(self.v["mikser"])):
@@ -1998,7 +2042,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
     def _efekt_sec(self, i):
         if i >= 0:
-            self.efekt_no = self.v["mikser"][self.iz_no]["efekt"][i]["id"]
+            self.efekt_no, self.kutu_no, self.kablo_no = self.v["mikser"][self.iz_no]["efekt"][i]["id"], None, None
+            if self.modul_no:  # başka modülse kutuları açılır, değilse miksere dönülür
+                self.modul_no = self.efekt_no
+                self._modul_goster()
             self._efekt_goster()
 
     def _efekt_ac_kapa(self, o):
@@ -2033,7 +2080,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.e_paneller["eko"].bant_goster(i)
 
     def _yuva_yaz(self, x):
-        self.efekt()["kar"] = int(x)
+        self._kutu_yaz("kar", int(x))
+
+    def _kutu_yaz(self, ad, x):
+        self.efekt()[ad] = x
         self.degisti(notalar=False, bekle=True)
 
     def _iz_yaz(self, ad, x, bekle=False):
@@ -2050,14 +2100,14 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self._iz_goster()
 
     def efekt_sil(self):
-        l, e = self.v["mikser"][self.iz_no]["efekt"], self.efekt()
+        l, e = self.v["mikser"][self.iz_no]["efekt"], self.yuva()
         if e:
             l.remove(e)
             self.degisti(notalar=False)
             self._iz_goster()
 
     def efekt_tasi(self, yon):
-        l, e = self.v["mikser"][self.iz_no]["efekt"], self.efekt()
+        l, e = self.v["mikser"][self.iz_no]["efekt"], self.yuva()
         if e and 0 <= l.index(e) + yon < len(l):
             i = l.index(e)
             l[i], l[i + yon] = l[i + yon], l[i]

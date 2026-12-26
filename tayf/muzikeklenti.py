@@ -8,6 +8,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QFileDialog, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
 
 import dosya
+import sesefekt
 import vst
 import tema
 from parcalar import Isci, Kaydirici
@@ -183,14 +184,18 @@ class Eklentili:
         self.bildir(f"✓ {n} VST3 eklentisi bulundu: {c} çalgı, {n - c} efekt" if n else "VST3 eklentisi bulunamadı. Eklentilerin başka yerdeyse klasörünü ekle.")
 
     def eklenti_efekti(self, yol, ad):
-        self.efekt_ekle("eklenti", yol=yol, ad=ad, durum="", bag=[""] * vst.DENETIM)
+        self.efekt_ekle("eklenti", **self.eklenti_ayari(yol, ad))
+
+    @staticmethod
+    def eklenti_ayari(yol, ad):
+        return {"yol": yol, "ad": ad, "durum": "", "bag": [""] * vst.DENETIM}
 
     def _eklentileri_yurut(self):
         """Motordan gelen haberler: pencerede değişen ayarlar projeye yazılır."""
         yeni = self.motor.eklenti_al()
         for (tur, no), b in yeni.items():
             if b["durum"]:
-                k = next((x for x in (self.v["kanallar"] if tur == "kanal" else (e for m in self.v["mikser"] for e in m["efekt"])) if x["id"] == no and x["tur"] == "eklenti"), None)
+                k = next((x for x in (self.v["kanallar"] if tur == "kanal" else (e for _, e in sesefekt.efektler(self.v))) if x["id"] == no and x["tur"] == "eklenti"), None)
                 if k and k["ayar"].get("durum") != b["durum"]:
                     k["ayar"]["durum"] = b["durum"]
                     self.degisti(notalar=False)

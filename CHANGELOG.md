@@ -21,6 +21,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, perde efektleri:** Perde düzeltme (diziye ya da makama çeker), Perde kaydırma, Sıklık kaydırma ve Vokoder.
 - **Korkut, VST3 eklentileri:** bilgisayardaki VST3 çalgı ve efektleri bulunur, kanal ve efekt menülerinden eklenir, kendi pencereleri açılır. Ayarları projeyle saklanır; sekiz ayarı panele getirilip otomasyona ya da MIDI düğmesine bağlanabilir. Her eklenti ayrı işlemde çalışır: biri çökerse Korkut ve öbür sesler sürer, "Yeniden yükle" onu geri getirir.
 - **Korkut, gecikme dengeleme:** sesi geciktiren efektlerin olduğu izlerle öbürleri aynı anda duyulur. Dışa aktarılan dosyanın başındaki boşluk da atılır.
+- **Korkut, modüller:** efektler, kanallar ve denetçiler kutu kutu bağlanır. Bir kutudan birkaç kablo çekince ses paralel yollara ayrılır; yollar aynı anda duyulur. Makro düğmesi birkaç kutunun ayarını birden oynatır. 5 hazır modül var, kendi modülün kanallarıyla birlikte saklanır.
 - **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
 - **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
 - **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.
