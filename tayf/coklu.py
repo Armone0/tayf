@@ -70,7 +70,7 @@ def odak(resimler):
     """Aynı yerin farklı uzaklığa netlenmiş çekimlerinin net yerlerini tek 16 bit görüntüde toplar."""
     kareler = _ayni_boy(list(resimler))
     # Netlik değişince görüş açısı da biraz değişir: hizalama büyütmeyi de kapsar.
-    kareler, ic = _ust_uste(kareler, len(kareler) // 2, cv2.MOTION_AFFINE)
+    kareler, ic = _ust_uste(kareler, len(kareler) // 2, cv2.MOTION_AFFINE, True)
     kareler = _izsiz(kareler, len(kareler) // 2, 0.012)  # geniş yumuşatma: netlik farkı hareket sanılmasın
     kat = max(1, int(math.log2(min(kareler[0].shape[:2]) / 16)))
     en_iyi, taban = [None] * kat, 0
@@ -102,16 +102,24 @@ def _ayni_boy(resimler):
     return [np.multiply(islem.kucult(r, round(max(w, h) * k)), 255 / np.iinfo(r.dtype).max, dtype=np.float32) for r in resimler]
 
 
-def _ust_uste(kareler, ref, hareket):
-    """(ref karesinin üstüne oturtulmuş kareler, hepsinde dolu olan alan)"""
+def _ust_uste(kareler, ref, hareket, ayni_isik=False):
+    """(ref karesinin üstüne oturtulmuş kareler, hepsinde dolu olan alan)
+
+    ayni_isik: pozlamaları aynı. Akan su ya da yürüyen biri hizayı kandırabilir: ortanca fark azalmıyorsa (sehpa) kare olduğu gibi kalır.
+    """
     h, w = kareler[0].shape[:2]
     pay = np.zeros(2)
     kose = np.array([[0, w, 0, w], [0, 0, h, h], [1, 1, 1, 1.0]])
     for i, a in enumerate(kareler):
         if i != ref:
             M = _hizala(kareler[ref], a, hareket)
+            oturan = cv2.warpAffine(a, M[:2], (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+            if ayni_isik:
+                once, sonra = (float(np.median(np.abs(k[::4, ::4] - kareler[ref][::4, ::4]))) for k in (a, oturan))
+                if sonra >= once:
+                    continue
             pay = np.maximum(pay, np.abs(M[:2] @ kose - kose[:2]).max(1))
-            kareler[i] = cv2.warpAffine(a, M[:2], (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+            kareler[i] = oturan
     x, y = (int(math.ceil(v)) if v > 0.5 else 0 for v in pay)  # kaymış karelerin boş kalan kenarları
     return kareler, (slice(y, h - y), slice(x, w - x))
 
@@ -158,8 +166,7 @@ def uzun_pozlama(resimler):
         if ref is None:
             ref, toplam = r, np.zeros_like(r)
             continue
-        # Akan su hizayı kandırabilir: ortanca fark azalmıyorsa (sehpa) kare olduğu gibi alınır.
-        kare = min((r, _ust_uste([ref, r], 0, cv2.MOTION_EUCLIDEAN)[0][1]), key=lambda k: float(np.median(np.abs(k - ref)[::4, ::4])))
+        kare = _ust_uste([ref, r], 0, cv2.MOTION_EUCLIDEAN, True)[0][1]
         toplam += np.clip(kare / 255, 0, 1) ** 2.2  # ortalama ışıkta alınır: farlar ve parıltılar sönmesin
     toplam += (ref / 255) ** 2.2
     return ((toplam / n) ** (1 / 2.2) * 65535 + 0.5).astype(np.uint16)
