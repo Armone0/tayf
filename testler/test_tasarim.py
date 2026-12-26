@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSizeF, Qt
@@ -14,9 +15,11 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import egitim
+import hareket as H
 import ogecikar
 import tasarim as T
 import tasarimciz as Z
+import tasarimhareket as R
 import tasarimmarka as M
 import uygulama
 import yaziefekt as Y
@@ -538,6 +541,85 @@ def test_marka(d):
     Z.Tasarim.VERI = None
 
 
+def test_hareket(d):
+    """Giriş, çıkış, sürekli hareket; önizleme; GIF ve MP4; proje dosyasında ve geri almada yerinde."""
+    kutu = (100, 100, 300, 200)
+    for ad in H.GIRISLER:
+        h = H.oku({"giris": ad, "bas": 1, "sure": 0.5})
+        assert H.hal(h, 0.5, 4, kutu, 1000, 1000)["opak"] == 0 and H.hal(h, 1.6, 4, kutu, 1000, 1000) == H.DURGUN != H.hal(h, 1.1, 4, kutu, 1000, 1000), ad
+        assert H.hal(H.oku({"cikis": ad}), 3.9, 4, kutu, 1000, 1000) != H.DURGUN == H.hal(H.oku({"cikis": ad}), 2, 4, kutu, 1000, 1000), ad
+    assert H.oku({"giris": "yok"}) is None and H.oku({"surekli": "Nabız", "sure": float("nan")})["sure"] == 0.7
+    p = pencere()
+    try:
+        p.sablon_koy(SABLON["Yeni ürün"](), "Yeni ürün")
+        p.bolum_ac("hareket")
+        p.hareketli_aktar()
+        assert "hareket yok" in p.statusBar().currentMessage()
+        p.hareket_ver("giris", "Yükselme")
+        hareketli = [k for k in p.s.katmanlar if k.hareket]
+        assert len(hareketli) == sum(not k.kilit for k in p.s.katmanlar) and len({k.hareket["bas"] for k in hareketli}) > 2
+        foto = next(k for k in p.s.katmanlar if k.kirp)
+        assert foto.hareket == p.s.katmanlar[p.s.katmanlar.index(foto) - 1].hareket, "fotoğraf çerçevesiyle birlikte gelir"
+        assert p.onizleme and p.onizleme.im.width() > 100 and not p.onizleme.grab().isNull()
+        QTest.keyClick(p.onizleme, Qt.Key_Escape)
+        assert p.onizleme is None
+        i = next(i for i, k in enumerate(p.s.katmanlar) if k.yazi and not k.grup)
+        p.s.aktif = i
+        p._yenile()
+        assert p.h_sec["giris"].currentText() == "Yükselme"
+        p.hareket_ver("giris", "Daktilo")
+        p.onizleme.kapat()
+        assert p.s.katmanlar[i].hareket["giris"] == "Daktilo" != p.s.katmanlar[i - 1].hareket["giris"]
+        p._hareket_alan("bas", 0.0)
+        p._hareket_bilgi(sure=1.0, gecis=1)
+        p._bekleyeni_yaz()
+        p.git(-1)
+        assert "sure" not in p.bilgi
+        p.git(1)
+        assert p.bilgi["sure"] == 1.0
+
+        o = R.Oynatici(p._belge(), 0.2)
+        duran = dizi(birlestir(p.sayfalar[0], p.s.w, p.s.h).scaled(216, 270, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)).astype(int)
+        son = dizi(o.resim(0.99)).astype(int)
+        assert abs(son - duran)[..., :3].mean() < 4 < abs(dizi(o.resim(0.02)).astype(int) - duran)[..., :3].mean() + 3, "sonunda tasarımın kendisi durur"
+        k = p.s.katmanlar[i].kopya()
+        k.harfler = 3
+        assert 0 < k._yazi_yolu().elementCount() < p.s.katmanlar[i]._yazi_yolu().elementCount()
+
+        yol = d / "hareketli.tds"
+        belge_yaz(yol, p._belge())
+        b = belge_oku(yol)
+        assert b["bilgi"]["sure"] == 1.0 and b["bilgi"]["gecis"] == 1 and [k.hareket for k in b["sayfalar"][0]] == [k.hareket for k in p.sayfalar[0]]
+
+        p._yeni_sayfa([k.kopya() for k in p.s.katmanlar])
+        cikti = d / "Çıktı ğüş"
+        cikti.mkdir()
+        assert R.gif_yaz(cikti / "a.gif", p._belge())
+        with Image.open(cikti / "a.gif") as im:
+            sure, renkler = 0, set()
+            for j in range(im.n_frames):
+                im.seek(j)
+                sure += im.info["duration"]
+                renkler.add(im.convert("RGB").tobytes())
+            assert im.size == (576, 720) and 1900 <= sure <= 2100 and len(renkler) > 10
+        assert R.video_yaz(cikti / "a.mp4", p._belge())
+        v = cv2.VideoCapture(str(cikti / "a.mp4"))
+        kareler = []
+        while (x := v.read())[0]:
+            kareler.append(x[1])
+        v.release()
+        print("video", (cikti / "a.mp4").stat().st_size // 1024, "KB,", len(kareler), "kare")
+        assert abs(len(kareler) - 60) <= 2 and kareler[0].shape[:2] == (1350, 1080)
+        son = dizi(birlestir(p.sayfalar[1], p.s.w, p.s.h))[..., :3].astype(int)
+        assert abs(kareler[-1].astype(int) - son).mean() < 8, "renkler ve yer aynı kalır"
+        assert not R.gif_yaz(cikti / "b.gif", p._belge(), lambda i, n: i < 2) and not R.video_yaz(cikti / "b.mp4", p._belge(), lambda i, n: i < 2)
+        assert sorted(x.name for x in cikti.iterdir()) == ["a.gif", "a.mp4"], "vazgeçince dosya kalmaz"
+        p.hareket_kaldir()
+        assert not any(k.hareket for s in p.sayfalar for k in s)
+    finally:
+        kapat(p)
+
+
 def test_uygulama(klasor):
     """Ana menüden açılır, Gönder iki yöne çalışır, eğitim baştan sona yapılır."""
     p = uygulama.Pencere()
@@ -579,7 +661,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici))):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici)), lambda: test_hareket(Path(gecici))):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

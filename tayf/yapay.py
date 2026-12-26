@@ -27,6 +27,7 @@ import arkaplan
 import bilgi
 import dosya
 import efekt
+import hareket
 import ikon
 import islem
 import liste
@@ -34,6 +35,8 @@ import qr
 import rehber
 import sablon
 import sayfa as belgeler
+import tasarim
+import tasarimsablon
 import tema
 import zeka
 from duzen import cerceve_olur, cerceveye_koy
@@ -47,7 +50,7 @@ ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme, katman, çizim ve sa
 Önce klasor_listele ile dosyaları gör. Düzenlemeden önce foto_bak ile fotoğrafa bak; her araç sonucu resim olarak döndürür, bakıp gerekirse düzelt.
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
 pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
-Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge). Kullanıcıyla konuşurken bu adları kullan. Ekranda tek bölüm durur: öbürlerinde açık işe bakabilirsin ama yalnız ekrandakini değiştirebilirsin; kullanıcı bölümü ana menüden (Ctrl+Home) seçer.
+Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge), tasarim (adı Umay: hazır şablonlu gönderi, hikâye, kapak, sunum, davetiye; pencere_tasarim ile şablon, palet, öğe ve hareket verilir). Kullanıcıyla konuşurken bu adları kullan. Ekranda tek bölüm durur: öbürlerinde açık işe bakabilirsin ama yalnız ekrandakini değiştirebilirsin; kullanıcı bölümü ana menüden (Ctrl+Home) seçer.
 Korkut müzik stüdyosudur; onun için pencere_muzik_bak ve pencere_muzik_degistir kullanılır, geri alma pencere_geri_al bolum=muzik iledir.
 Her bölümün çalışma rehberi o bölüme ilk baktığında yanıta eklenir; işi ona göre yap. Rehber artık önünde değilse rehber aracıyla yeniden oku.
 Fotoğraf düzenlemeden önce rehber aracının konu alanıyla o tür fotoğrafın bilgisini de oku (portre, manzara, yemek, eski_foto gibi).
@@ -438,6 +441,8 @@ def belge_listesi(yol, b, no):
             d["efekt"] = {tur: {a: v for a, v in e.items() if a != "ac"} for tur, e in k.stil.items() if e["ac"]}
         d.update({a: v for a, v, ilk in (("aci", round(k.aci, 1), 0), ("opaklik", round(k.opaklik * 100), 100), ("karisim", k.karisim, "Normal"),
                                          ("gorunur", k.gorunur, True), ("maskeli", bool(k.maske), False), ("kilitli", k.kilit, False)) if v != ilk})
+        if k.hareket:
+            d["hareket"] = {a: v for a, v in k.hareket.items() if v is not None}
         if k.kirp:
             d["icinde"] = next(j for j in range(i, -1, -1) if not L[j].kirp)
         satir.append(json.dumps(d, ensure_ascii=False))
@@ -825,7 +830,7 @@ def pencereye(ad):
 # ---------- rehber ----------
 
 VERILEN = set()  # bu bağlantıda rehberi verilen bölümler
-PENCERE_ADI = {"fotograf": "Açık fotoğraf:", "studyo": "Açık Ülgen belgesi", "cizim": "Açık Tulpar belgesi", "sayfa": "Açık Ulukayın belgesi"}
+PENCERE_ADI = {"fotograf": "Açık fotoğraf:", "studyo": "Açık Ülgen belgesi", "cizim": "Açık Tulpar belgesi", "sayfa": "Açık Ulukayın belgesi", "tasarim": "Açık Umay belgesi"}
 
 
 def arac_bolumu(ad):
@@ -925,7 +930,30 @@ MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgey
 HAZIR = metin("Hazır görünüm: ayarları sıfırlayıp bununla başlar, ayar içindekiler üstüne gelir", enum=list(islem.HAZIR))
 ISLEM_LISTESI = {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "anyOf": [s for _, s in ISLEMLER.values()]}}
 SURUM = metin("Son yanıttaki surum. Fotoğrafta başka fotoğrafa geçilince ya da kırpma değişince, öteki bölümlerde öğe listesi değişince yenilenir")
-BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa"])
+BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa", "tasarim"])
+
+# Umay'ın işlemleri; yapanlar tasarimyapay.py'de
+HAREKET = metin(enum=["Yok", *hareket.GIRISLER])
+UMAY = {
+    "sablon": nesne(("ad",), ad=metin("Hazır tasarım. Tasarım boşsa kendi boyuyla açılır, doluysa açık sayfanın yerine geçer", enum=[s[0] for s in tasarimsablon.SABLONLAR])),
+    "oge": nesne(("ad", "x", "y", "boy"), ad=metin("Şekil, çerçeve, çıkartma, çizgi, süs ya da ikon", enum=list(dict.fromkeys(a for d in tasarim.OGELER.values() for a in d))),
+                 x=sayi(-30000, 30000, "Ortasının yeri, piksel"), y=sayi(-30000, 30000, "Ortasının yeri, piksel"), boy=sayi(4, 30000, "Uzun kenarı, piksel"), renk=metin("#rrggbb; çıkartmada geçmez")),
+    "yazi_takimi": nesne(("ad", "x", "y", "en"), ad=metin("Birbirine uyan yazılar; metnini sonra pencere_degistir ile değiştir", enum=list(tasarim.KOMBINLER)),
+                         x=sayi(-30000, 30000, "Ortasının yeri"), y=sayi(-30000, 30000, "Ortasının yeri"), en=sayi(40, 30000, "Genişliği"), renk=metin("#rrggbb"), vurgu=metin("#rrggbb")),
+    "zemin": nesne(("renk",), renk=metin("#rrggbb"), gecis=metin("Renk geçişinin ikinci rengi, #rrggbb"), aci=sayi(0, 360, "Geçişin açısı"), butun_sayfalar=dogru("Her sayfada")),
+    "desen": nesne(ad=metin("Zeminin üstüne desen ya da doku; boşsa kaldırır", enum=[*tasarim.DESENLER, *tasarim.DOKULAR])),
+    "palet": nesne(ad=metin("Bütün tasarımı bu renklere çevirir", enum=list(tasarim.PALETLER)), renkler={"type": "array", "items": metin("#rrggbb"), "minItems": 1, "maxItems": 12, "description": "Kendi paletin"}),
+    "yazi_tipleri": nesne(("baslik", "metin"), baslik=metin("Büyük yazıların yazı tipi", maxLength=80), metin=metin("Küçük yazıların yazı tipi", maxLength=80)),
+    "marka": nesne(("ad",), ad=metin("Kullanıcının Umay'da kayıtlı markası; renkleri ve yazı tipleri bütün tasarıma uygulanır", maxLength=60)),
+    "boyut": nesne(("en", "yuk"), en=sayi(50, 12000, "Piksel; içerik yeni boya uyarlanır", "integer"), yuk=sayi(50, 12000, "Piksel", "integer")),
+    "hareket": nesne(giris=HAREKET, cikis=HAREKET, surekli=metin(enum=["Yok", *hareket.SUREKLILER]), oge=sayi(0, 100000, "Boşsa sayfadaki bütün öğeler sırayla", "integer"),
+                     bas=sayi(0, 30, "Girişin başladığı saniye"), sure=sayi(0.1, 10, "Girişin ve çıkışın süresi, saniye"), sayfa_suresi=sayi(0.5, 60, "Her sayfanın saniyesi"),
+                     gecis=metin("Sayfa geçişi", enum=list(hareket.GECISLER))),
+    "sayfa": nesne(("ne",), ne=metin("ekle: boş sayfa, cogalt: açık sayfanın kopyası, sil: açık sayfa, git: no sayfasına", enum=["ekle", "cogalt", "sil", "git"]), no=sayi(1, 500, "", "integer")),
+}
+for ad, s in UMAY.items():
+    s["properties"] = {"is": {"type": "string", "const": ad}, **s["properties"]}
+    s["required"] = ["is", *s["required"]]
 
 # Korkut'un işlemleri; yapanlar yapaymuzik.py'de
 NO = metin("Adı ya da numarası", maxLength=80)
@@ -997,7 +1025,7 @@ ARACLAR = {
                              satirlar={"type": "array", "minItems": 1, "maxItems": belgeler.EN_COK, "items": {"type": "object"}, "description": "Dosya yoksa: [{\"Ad\": \"Ayşe\"}, ...]"})),
     "belge_aktar": (belge_aktar, False, "Belgeyi PDF (bütün sayfalar) ya da resim (tek sayfa: .png, .jpg) olarak kaydeder.",
                     nesne(("yol", "hedef"), yol=BELGE, hedef=HEDEF, sayfa=SAYFA, saydam=dogru("PNG'de kâğıt saydam kalsın"))),
-    "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı, Ülgen'i, Tulpar'ı ya da Ulukayın belgesinin açık sayfasını, ayarları veya öğeleriyle gösterir.",
+    "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı, Ülgen'i, Tulpar'ı ya da Ulukayın'daki belgenin, Umay'daki tasarımın açık sayfasını, ayarları veya öğeleriyle gösterir.",
                     nesne(bolum={**BOLUM, "description": "Boşsa kullanıcının en son kullandığı"}, bolge={**KUTU4, "description": "Yakından bak: küçük bölge gerçek piksellerle gelir, gren ve netliği böyle denetle"}, izgara=dogru("Fotoğrafa oranlı ızgara çiz"),
                           maske=sayi(1, 1000, "Bu numaralı maskenin yerini kırmızı göster", "integer"), karsilastir=dogru("Fotoğrafın ayarsız hâlini de göster"))),
     "pencere_duzenle": (pencereye("pencere_duzenle"), False,
@@ -1010,9 +1038,13 @@ ARACLAR = {
                       "Ctrl+Z ile geri alınmaz, orijinal değişmez. Dakikalar sürebilir, hemen yanıt döner. Kullanıcı istemeden kullanma. Odağı kaçmış fotoğrafı düzeltmez.",
                       nesne(("surum", "kat"), surum=SURUM, kat=KATLAR, temizle=TEMIZLE)),
     "pencere_degistir": (pencereye("pencere_degistir"), False,
-                         "Ülgen'de, Tulpar'da ya da Ulukayın'da açık tuvalin öğelerini (katmanlarını) ekler, değiştirir, siler. Hangi bölüm olduğu surum'dan anlaşılır. Biri hatalıysa hiçbiri uygulanmaz. "
+                         "Ülgen'de, Tulpar'da, Ulukayın'da ya da Umay'da açık tuvalin öğelerini (katmanlarını) ekler, değiştirir, siler. Hangi bölüm olduğu surum'dan anlaşılır. Biri hatalıysa hiçbiri uygulanmaz. "
                          "Ülgen ve Tulpar'da yazı eklenirken en'e göre satırlara bölünür, satırlar ortalanır; sonra değiştirdiğin metni kendin böl. Kaydetmek kullanıcıya kalır.",
                          nesne(("surum", "islemler"), surum=SURUM, islemler=ISLEM_LISTESI)),
+    "pencere_tasarim": (pencereye("pencere_tasarim"), False,
+                        "Umay'da açık tasarıma hazır şablon, öğe, yazı takımı, zemin, palet, marka ve hareket verir, boyutunu ve sayfalarını değiştirir. İşlemler sırayla uygulanır, biri hatalıysa hiçbiri uygulanmaz. "
+                        "Tek tek öğeleri ve yazıları pencere_degistir ile düzenle. Kaydetmek ve GIF, MP4 almak kullanıcıya kalır.",
+                        nesne(("surum", "islemler"), surum=SURUM, islemler={"type": "array", "minItems": 1, "maxItems": 60, "items": {"type": "object", "anyOf": list(UMAY.values())}})),
     "pencere_geri_al": (pencereye("pencere_geri_al"), False, "Açık pencerede son adım senin değişikliğinse geri alır.", nesne(("bolum",), bolum=metin(enum=[*BOLUM["enum"], "muzik"]))),
     "pencere_muzik_bak": (pencereye("pencere_muzik_bak"), True, "Kullanıcının Korkut'ta (müzik stüdyosu) açık projesini yazıyla anlatır: kanallar, desenler, düzen, mikser. desen verilirse notalarını da; liste verilirse seçilebilecek adları yazar.",
                           nesne(desen=NO, liste=metin("Proje yerine adları göster", enum=["sesler", "efektler", "ritimler"]))),

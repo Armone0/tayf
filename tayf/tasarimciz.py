@@ -22,6 +22,7 @@ from duzen import DuzenTuvali, kutusu
 from katman import Katman, resim_oku, taban
 from parcalar import VURGU, Kaydirici
 from sayfa import KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
+from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
 from tasarimparca import TASI, Izgara, Kutucuk, ciz
 from tasarimsablon import SABLONLAR
@@ -320,7 +321,7 @@ def yuksekligi_uydur(k):
 
 # ---------- pencere ----------
 
-class Tasarim(MarkaBolumu, Sayfa):
+class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     AD, BOLUM = "Umay", 7
     UZANTI, TUR, SAHNE = ".tds", "Tasarım (*.tds)", TasarimTuvali
     VARSAYILAN, CIKTI = T.bilgi(1080, 1350), ("png", "jpg", "pdf")
@@ -330,7 +331,7 @@ class Tasarim(MarkaBolumu, Sayfa):
     BOS_LISTE = "Henüz öğe yok."
     BOLUMLER = (("sablon", "Şablon", "sablon"), ("oge", "Öğe", "ogeler"), ("yazi", "Yazı", "yazi"), ("foto", "Fotoğraf", "ac"),
                 ("zemin", "Zemin", "zemin"), ("renk", "Renk", "palet"),
-                ("marka", "Marka", "bayrak"))
+                ("marka", "Marka", "bayrak"), ("hareket", "Hareket", "cal"))
 
     # --- paneller ---
 
@@ -491,6 +492,9 @@ class Tasarim(MarkaBolumu, Sayfa):
         self.e_ice.triggered.connect(lambda: self.ice_aktar())
         dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(e["Proje aç..."]) + 1], self.e_ice)
         dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(self.e_ice) + 1], self.e_cikar)
+        self.e_hareketli = QAction("Hareketli olarak kaydet (GIF, MP4)...", self)
+        self.e_hareketli.triggered.connect(self.hareketli_aktar)
+        dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(e["Dışa aktar..."]) + 1], self.e_hareketli)
         self.removeToolBar(self.arac_cubugu)  # çizim araçları Araçlar menüsünde ve tuşlarında durur
         self.arac_cubugu.hide()
         ray, g, self.e_bolum = QToolBar("Hazır malzeme"), QActionGroup(self), {}
@@ -892,6 +896,14 @@ class Tasarim(MarkaBolumu, Sayfa):
         self.bildir("Şablon bu sayfanın yerine geçti. Geri almak için Ctrl+Z.", dugme=("Ayrı tasarım olarak aç", ayri))
         self.bildirim_sure.start()
 
+    def tasarimi_yaz(self, bilgi, sayfalar, yer):
+        """Boyutu, sayfaları ve açık sayfayı tek adımda değiştirir (yapay zekâ)."""
+        self._bitir()
+        if (bilgi["w"], bilgi["h"]) != (self.s.w, self.s.h):
+            self.s.w, self.s.h, self.s.oran = bilgi["w"], bilgi["h"], None
+        self.bilgi = bilgi
+        self._sayfalari_yaz(sayfalar, yer)
+
     # --- malzeme ekleme ---
 
     def _koy(self, katmanlar):
@@ -1227,6 +1239,7 @@ class Tasarim(MarkaBolumu, Sayfa):
         self.kutu_panel.hide()
         k = self.s.katman()
         self.yazi_panel.setVisible(bool(k and k.yazi))
+        self._hareket_goster()
         if not (k and k.yazi):
             return
         self.yazi_panel.setEnabled(not k.kilit)

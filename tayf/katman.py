@@ -30,6 +30,7 @@ import arkaplan
 import dosya
 import efekt
 import eklenti
+import hareket
 import islem
 import tema
 import yaziefekt
@@ -354,6 +355,7 @@ class Katman:
         self.bagli = None  # {"yol", "ayar"}: Fotoğraf bölümünden geldi, oradaki ayar değişince yenilenir
         self.kilit = False  # Çizim ve Sayfa: yerinden oynamaz, silinmez
         self.grup = 0       # Çizim ve Sayfa: aynı numaralılar birlikte seçilir; 0 grupsuz
+        self.hareket = None  # Umay: giriş, çıkış ve sürekli hareket (hareket.oku)
         self._kucuk = {}
 
     def kopya(self):
@@ -362,7 +364,7 @@ class Katman:
         k.gorunur, k.opaklik, k.karisim, k.olcek, k.aci = self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci
         k.maske = QImage(self.maske) if self.maske else None
         k.ayar, k.stil, k.bagli = copy.deepcopy((self.ayar, self.stil, self.bagli))
-        k.kirp, k.kilit, k.grup = self.kirp, self.kilit, self.grup
+        k.kirp, k.kilit, k.grup, k.hareket = self.kirp, self.kilit, self.grup, copy.copy(self.hareket)
         k._kucuk = {n: v for n, v in self._kucuk.items() if n != "yazi"}
         return k
 
@@ -776,6 +778,8 @@ def proje_bayt(w, h, katmanlar, modul=1):
     with zipfile.ZipFile(tampon, "w") as z:
         for i, k in enumerate(katmanlar):
             bilgi.append({a: getattr(k, a) for a in ("ad", "x", "y", "yazi", "vektor", "ayar", "stil", "kirp", "kilit", "grup", "bagli", "gorunur", "opaklik", "karisim", "olcek", "aci")})
+            if k.hareket:
+                bilgi[-1]["hareket"] = k.hareket
             if k.im:
                 b = QBuffer()
                 b.open(QBuffer.WriteOnly)
@@ -903,6 +907,7 @@ def proje_oku(yol, sinif=Katman):
                 k.gorunur, k.opaklik = bool(b["gorunur"]), min(max(float(b["opaklik"]), 0), 1)
                 k.karisim = b["karisim"] if b["karisim"] in KARISIM else "Normal"
                 k.olcek, k.aci = min(max(float(b["olcek"]), 0.01), 100), float(b["aci"]) % 360
+                k.hareket = hareket.oku(b.get("hareket"))
                 sonuc.append(k)
     except (zipfile.BadZipFile, KeyError, TypeError, ValueError) as e:
         raise ValueError(f"Proje dosyası okunamadı: {e}") from e

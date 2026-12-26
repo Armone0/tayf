@@ -26,6 +26,7 @@ BOYUTLAR = {"A4 (210 x 297 mm)": ("mm", 210, 297, 300), "A5 (148 x 210 mm)": ("m
             "Kare (1080 x 1080)": ("px", 1080, 1080, 96), "Dikey gönderi (1080 x 1350)": ("px", 1080, 1350, 96),
             "Hikâye (1080 x 1920)": ("px", 1080, 1920, 96)}
 SINIR = {"w": (1, 30000), "h": (1, 30000), "dpi": (30, 1200), "kenar": (0, 500), "sutun": (1, 12), "aralik": (0, 200), "tasma": (0, 50)}
+EK_SINIR = {"sure": (0.5, 60), "gecis": (0, 2)}  # Umay'ın hareketli tasarımı: sayfanın saniyesi, sayfa geçişi (hareket.GECISLER); olmayabilir
 BILGI = {"w": 2480, "h": 3508, "dpi": 300, "kenar": 15.0, "sutun": 1, "aralik": 5.0, "tasma": 3.0}  # kenar, aralik, tasma: mm
 EN_COK = 500  # belgedeki sayfa
 NUMARA = "{sayfa}"
@@ -47,6 +48,7 @@ def sutunlar(bilgi):
 
 class Metin(Katman):
     """Yazı katmanı. yazi'da "en" varsa metin o genişlikte kendisi satır atlar; "yuk"a sığmayan satırlar görünmez."""
+    harfler = None  # hareketli yazıda (Daktilo) o an görünen harf sayısı
 
     def _font(self):
         f = super()._font()
@@ -89,13 +91,18 @@ class Metin(Katman):
     def _yazi_yolu(self):
         if not self.kutulu():
             return super()._yazi_yolu()
-        yol = QPainterPath()
+        yol, kalan = QPainterPath(), math.inf if self.harfler is None else self.harfler
         yol.setFillRule(Qt.WindingFill)
         for s in self.duzen()[0]:
             for g in s.glyphRuns():
                 f = g.rawFont()
                 for i, q in zip(g.glyphIndexes(), g.positions()):
-                    yol.addPath(f.pathForGlyph(i).translated(q + QPointF(self._pay(), self._pay())))
+                    harf = f.pathForGlyph(i)
+                    if not harf.isEmpty():  # boşluk sayılmaz
+                        kalan -= 1
+                        if kalan < 0:
+                            return yol
+                    yol.addPath(harf.translated(q + QPointF(self._pay(), self._pay())))
         return yol
 
     def _satir_kutulari(self):
@@ -120,6 +127,8 @@ class Metin(Katman):
             if y.get("kenar"):
                 c.strokePath(yol, QPen(QColor(y["kenar_renk"]), 2 * y["kenar"], Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             c.fillPath(yol, QColor(y["renk"]))
+        elif self.harfler is not None:
+            c.fillPath(self._yazi_yolu(), QColor(y["renk"]))
         else:
             c.setPen(QColor(y["renk"]))
             for s in self.duzen()[0]:
@@ -164,6 +173,10 @@ def belge_oku(yol):
                 if type(v) not in (int, float) or not az <= v <= cok:  # NaN da burada elenir
                     raise ValueError(f"belge ayarı geçersiz: {a}")
                 bilgi[a] = type(BILGI[a])(v)
+            for a, (az, cok) in EK_SINIR.items():
+                v = d["bilgi"].get(a)
+                if type(v) in (int, float) and az <= v <= cok:
+                    bilgi[a] = int(v) if a == "gecis" else float(v)
             dolu = d["sayfalar"]
             if not isinstance(dolu, list) or not 1 <= len(dolu) <= EN_COK:
                 raise ValueError("sayfa sayısı geçersiz")
@@ -520,6 +533,7 @@ class Sayfa(DuzenStudyo):
     def belge_ayarla(self, bilgi):
         """Boyut değişirse bütün sayfaların içeriği yeni sayfaya sığdırılıp ortalanır."""
         self._bitir()
+        bilgi = {**{a: self.bilgi[a] for a in EK_SINIR if a in self.bilgi}, **bilgi}
         if bilgi == self.bilgi:
             return
         w, h, w2, h2 = self.bilgi["w"], self.bilgi["h"], bilgi["w"], bilgi["h"]

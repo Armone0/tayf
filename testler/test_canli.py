@@ -45,7 +45,7 @@ def main(d):
     izinli = d / "izinli"
     izinli.mkdir()
     mcp = subprocess.Popen([*([os.environ["TAYF_EXE"]] if os.environ.get("TAYF_EXE") else [sys.executable, str(ortam.KOK / "uygulama.py")]), "--mcp", str(izinli)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                           env={**os.environ, "USERPROFILE": str(d)})
+                           env={**os.environ, "USERPROFILE": str(d), "HOME": str(d)})
     havuz = ThreadPoolExecutor(1)
 
     def arac(ad, hata=False, resimsiz=False, **girdi):
@@ -193,6 +193,30 @@ def main(d):
     assert "ana menüsünden Ayzıt" in arac("pencere_duzenle", True, surum=canli.foto_surumu(w), ayar={"pozlama": 1})
     w.bolume_git(3)
     print("tamam sayfa")
+
+    # Umay: şablon, palet, hareket tek adımda; öteki araçlar da tanır
+    from tasarimciz import Tasarim
+    Tasarim.show, goster = lambda s, g=Tasarim.show: (s.setAttribute(Qt.WA_DontShowOnScreen), g(s)), Tasarim.show
+    w.bolume_git(7)
+    Tasarim.show = goster
+    u = w.tasarim
+    v = surum(arac("pencere_bak", bolum="tasarim"))
+    n = len(u.gecmis)
+    m = arac("pencere_tasarim", True, surum=v, islemler=[{"is": "sablon", "ad": "İndirim"}, {"is": "marka", "ad": "yok"}])
+    assert "marka yok" in m and len(u.gecmis) == n and not u.s.katmanlar, "hatalı istek hiçbir şey değiştirmez"
+    m = arac("pencere_tasarim", surum=v, islemler=[{"is": "sablon", "ad": "Yolculuk"}, {"is": "palet", "ad": "Deniz"}, {"is": "oge", "ad": "Kedi", "x": 300, "y": 1300, "boy": 200},
+                                                   {"is": "yazi_takimi", "ad": "Not", "x": 540, "y": 900, "en": 600}, {"is": "yazi_tipleri", "baslik": "Oswald", "metin": "Lora"},
+                                                   {"is": "hareket", "giris": "Yükselme", "sayfa_suresi": 3, "gecis": "Solma"}, {"is": "sayfa", "ne": "cogalt"}, {"is": "zemin", "renk": "#112233"},
+                                                   {"is": "desen", "ad": "Keten"}, {"is": "boyut", "en": 1080, "yuk": 1080}])
+    assert len(u.gecmis) == n + 1 and len(u.sayfalar) == 2 and u.yer == 1 and (u.s.w, u.s.h, u.bilgi["sure"], u.bilgi["gecis"]) == (1080, 1080, 3.0, 1)
+    assert '"hareket"' in m and "Sayfa 2/2" in m and {k.yazi["font"] for k in u.s.katmanlar if k.yazi} == {"Oswald", "Lora"}
+    i = next(i for i, k in enumerate(u.s.katmanlar) if k.yazi)
+    arac("pencere_degistir", surum=surum(m), islemler=[{"is": "degistir", "oge": i, "metin": "Yeni söz"}])
+    assert u.s.katmanlar[i].yazi["metin"] == "Yeni söz" and u.s.katmanlar[i].hareket
+    arac("pencere_geri_al", bolum="tasarim")
+    arac("pencere_geri_al", bolum="tasarim")
+    assert not u.s.katmanlar and len(u.sayfalar) == 1 and (u.s.w, u.s.h) == (1080, 1350)
+    print("tamam tasarim")
 
     # Ülgen ve Tulpar: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
     assert "Ülgen boş" in arac("pencere_bak", True, bolum="studyo")

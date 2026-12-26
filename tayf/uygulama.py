@@ -293,7 +293,7 @@ class Pencere(AnaPencere):
         m.addSeparator()
         self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
         m.setToolTipsVisible(True)
-        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması dört modülde açık olan işini görür, ekrandakini düzenler. Tayf kapanınca izin de kapanır.")
+        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması beş modülde açık olan işini görür, ekrandakini düzenler. Tayf kapanınca izin de kapanır.")
 
         self.hazir_menu = cubuk.addMenu("&Hazır ayarlar")
         self.hazir_menu.aboutToShow.connect(self._hazir_menu_doldur)
@@ -2777,8 +2777,6 @@ class Pencere(AnaPencere):
                 return p
             if i in (3, 7):
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
-            if i == 7:  # onların belgesi Ulukayın'dır, bu pencereyi de bilmezler
-                return p
             p.arac_menu.addSeparator()
             p.arac_menu.addAction(self.e_yapay)
             p.arac_menu.setToolTipsVisible(True)
@@ -3344,7 +3342,7 @@ def kontrol():
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     import canli
     import yapay
-    assert len(yapay.ARACLAR) == 20 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert len(yapay.ARACLAR) == 21 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.kisi_maskesi(im, "Yüz") is None and arkaplan.derinlik(im).shape == im.shape[:2]
     arkaplan.manzara_maskesi(im, "Su")
     import beste
