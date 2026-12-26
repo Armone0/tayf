@@ -49,8 +49,11 @@ def al(ad):
         if dosya not in _sesler:
             try:
                 with ses._ses_dosyasi()(str(KLASOR / f"{dosya}.flac")) as f:
-                    x = f.read(f.frames)
-                _sesler[dosya] = np.clip(np.round(x * 32768), -32768, 32767).astype(np.int16)
+                    x = np.empty((f.num_channels, f.frames), np.int16)
+                    for i in range(0, f.frames, 1 << 18):  # parça parça: 32 bitlik hâli belleği şişirmesin
+                        y = f.read(1 << 18)
+                        x[:, i:i + y.shape[1]] = np.clip(np.round(y * 32768), -32768, 32767)
+                _sesler[dosya] = x
             except (OSError, ValueError, RuntimeError):
                 _sesler[dosya] = None
         return _sesler[dosya]
