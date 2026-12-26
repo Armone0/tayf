@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import piksel as P
+import pikselarac as A
 import pikselciz as C
 import pikselfoto as F
 import pikselkare as K
@@ -508,6 +509,49 @@ def test_foto(d):
     p.close()
 
 
+def test_arac_hesabi():
+    L = A.egri((0, 0), (10, 0), (5, 6))
+    assert L[0] == (0, 0) and L[-1] == (10, 0) and (5, 6) in L and all(max(abs(a - c), abs(b - d)) <= 1 for (a, b), (c, d) in zip(L, L[1:]))
+    assert max(np.hypot(*p) for p in A.sprey((0, 0), 20, 500, np.random.default_rng(1))) <= 10.8
+    # geçiş: uçlar tam renk, arada karışım sayısı yöne göre artar
+    renkler = A.ara_renkler("#000000", "#ffffff", 3)
+    assert renkler[0] == "#000000" and renkler[2] == "#ffffff" and len(set(renkler)) == 3
+    im = P.bos(32, 8)
+    for desen in (0, 2, 4, 8):
+        g = A.gecis(im, np.ones((8, 32), bool), (0, 0), (31, 0), renkler, desen)
+        assert set(P.resimden_palet(g)) == set(renkler) and not g[:, 0, 0].any() and (g[:, 31, 0] == 255).all()
+        orta = g[..., 0].astype(int).mean(0)
+        assert (np.diff(orta.reshape(4, 8).mean(1)) >= (desen > 0)).all(), desen
+    d = A.gecis(im, np.ones((8, 32), bool), (16, 4), (26, 4), renkler, 0, True)
+    assert not d[4, 16, :3].any() and d[4, 0, 0] == d[4, 31, 0] == 255
+    # gölge: palette bir basamak, en koyuda durur, saydama dokunmaz
+    p = P.PALETLER["Sekiz gri"]
+    a = dolu(4, 1, p[3]).copy()
+    a[0, 3] = 0
+    m = np.ones((1, 4), bool)
+    assert P.onalti(A.golgele(a, m, p, False)[0, 0]) == p[2] and P.onalti(A.golgele(a, m, p, True)[0, 0]) == p[4]
+    assert not A.golgele(a, m, p, True)[0, 3].any()
+    k = dolu(2, 1, p[0])
+    assert np.array_equal(A.golgele(k, np.ones((1, 2), bool), p, False), k)
+    # damga: kenarda kesilir, karo modunda karşıdan girer
+    t, f = np.zeros((4, 4, 4), np.uint8), dolu(2, 2, KIRMIZI)
+    assert A.damga(t, f, 3, 3) == (3, 3, 4, 4) and t[..., 3].astype(bool).sum() == 1 and A.damga(t, f, 9, 9) is None
+    assert A.damga(t, f, 3, 3, (True, True)) and t[0, 0, 3] and t[3, 0, 3] and t[0, 3, 3]
+    # dönüştürme
+    r = np.random.default_rng(3).integers(0, 255, (5, 7, 4), np.uint8)
+    r[..., 3] = 255
+    y = P.Yuzen(P.bos(20, 20), np.ascontiguousarray(r), np.ones((5, 7), bool), 4, 6)
+    ayni = A.donustur(y, 7.5, 8.5, 7, 5)
+    assert (ayni.x, ayni.y) == (4, 6) and np.array_equal(ayni.im, r) and ayni.maske.all()
+    iki = A.donustur(y, 11, 11, 14, 10)
+    assert np.array_equal(iki.im, r.repeat(2, 0).repeat(2, 1))
+    assert np.array_equal(A.donustur(y, 7.5, 8.5, -7, 5).im, r[:, ::-1])
+    s = A.donustur(y, 7.5, 8.5, 7, 5, 90)
+    assert s.im.shape[:2] == (7, 5) and np.array_equal(s.im, np.rot90(r, -1)) and s.maske.all()
+    e = A.donustur(y, 7.5, 8.5, 7, 5, 30)
+    assert {tuple(x) for x in e.im[e.maske]} <= {tuple(x) for x in r.reshape(-1, 4)} and 25 <= e.maske.sum() <= 45
+
+
 def test_beyaz_zemin():
     """Yeni çizim beyaz açılır; zemin ayrı katmandır, silgi ona dokunmaz."""
     p = pencere()
@@ -713,6 +757,104 @@ def test_secim_ve_tasima():
     QApplication.clipboard().setImage(im)
     p.yapistir()
     assert p.im[8, 8].tolist() == [0, 0, 255, 255] and p.im[..., 3].all()
+    p.kayitli = p.b
+    p.close()
+
+
+def test_yeni_araclar():
+    p = pencere(32, 32)
+    s = p.s
+    # ray: aileden son kullanılan durur
+    p._arac("egri")
+    assert p.arac_cubugu.widgetForAction(p.e_arac["egri"]) and not p.arac_cubugu.widgetForAction(p.e_arac["cizgi"]) and len(p.aile_d.menu().actions()) == 2
+    n = p.sira
+    surukle(s, (2, 20), (28, 20))
+    assert p.sira == n, "bükülene kadar bitmez"
+    fare(s, QEvent.MouseMove, (15, 10), Qt.LeftButton, Qt.NoModifier)
+    surukle(s, (15, 10))
+    assert p.sira == n + 1 and {(2, 20), (28, 20), (15, 10)} <= dolular(p, KIRMIZI) and (15, 20) not in dolular(p, KIRMIZI)
+    ekran_dogru(p)
+    p.git(-1)
+    # çokgen
+    p._arac("cokgen")
+    p.kutular["dolu"].setChecked(True)
+    for q in ((4, 4), (20, 4), (20, 20)):
+        surukle(s, q)
+    assert p.sira == n and s.is_
+    QTest.keyClick(s, Qt.Key_Return)
+    assert not s.is_ and {(4, 4), (20, 4), (20, 20), (18, 8)} <= dolular(p, KIRMIZI) and (5, 15) not in dolular(p, KIRMIZI)
+    for q in ((4, 4), (9, 9)):
+        surukle(s, q)
+    QTest.keyClick(s, Qt.Key_Escape)
+    assert not s.is_
+    ekran_dogru(p)
+    p.git(-1)
+    p.kutular["dolu"].setChecked(False)
+    # sprey: basılı durdukça serper
+    p._arac("sprey")
+    fare(s, QEvent.MouseButtonPress, (16, 16), Qt.LeftButton, Qt.NoModifier)
+    ilk = P.kutusu(s.is_["im"][..., 3] > 0) and int((s.is_["im"][..., 3] > 0).sum())
+    QTest.qWait(200)
+    fare(s, QEvent.MouseButtonRelease, (16, 16), Qt.LeftButton, Qt.NoModifier)
+    assert len(dolular(p, KIRMIZI)) > ilk and not s.sprey_saat.isActive() and all(np.hypot(x - 16, y - 16) < 9 for x, y in dolular(p, KIRMIZI))
+    ekran_dogru(p)
+    p.git(-1)
+    # geçiş seçimin içinde kalır
+    s._sec(P.dikdortgen((0, 0), (31, 7), 32, 32))
+    p._arac("gecis")
+    surukle(s, (0, 2), (20, 2), (31, 2))
+    assert p.im[:8, :, 3].all() and not p.im[8:].any() and P.onalti(p.im[0, 0]) == KIRMIZI and P.onalti(p.im[0, 31]) == YESIL
+    ekran_dogru(p)
+    s._sec(None)
+    # gölge: palette bir basamak iner
+    p.yeni(8, 8, "Sekiz gri")
+    s.renkler[0] = p.b.palet[4]
+    p.secileni_doldur()
+    p._arac("golge")
+    surukle(s, (1, 1), (4, 1), (1, 1))
+    assert P.onalti(p.im[1, 2]) == p.b.palet[3] and P.onalti(p.im[2, 2]) == p.b.palet[4]
+    surukle(s, (1, 1), dugme=Qt.RightButton)
+    assert P.onalti(p.im[1, 1]) == p.b.palet[4]
+    # resimli fırça: aynada ters basar, boyut seçince normale döner
+    p.yeni(16, 16)
+    s.renkler[:] = [KIRMIZI, YESIL]
+    p._arac("kalem")
+    surukle(s, (0, 0))
+    s.renkler[0] = "#0000ff"
+    surukle(s, (1, 0))
+    p.firca_al()
+    assert s.firca.shape == (1, 2, 4)
+    p.kutular["ayna_x"].setChecked(True)
+    surukle(s, (5, 5))
+    assert [P.onalti(p.im[5, x]) for x in (4, 5, 10, 11)] == [KIRMIZI, "#0000ff", "#0000ff", KIRMIZI]
+    ekran_dogru(p)
+    p._arac("silgi")
+    surukle(s, (5, 5))
+    assert not p.im[5].any()
+    p.boylar[1].click()
+    assert s.firca is None
+    p.kutular["ayna_x"].setChecked(False)
+    # serbest dönüştürme: sağ alttan iki kat, sonra Enter; geri alınınca eskisi
+    p.yeni(16, 16)
+    p.secileni_doldur()
+    p.secileni_sil()
+    p._arac("dikdortgen")
+    p.kutular["dolu"].setChecked(True)
+    surukle(s, (2, 2), (5, 5))
+    n = p.sira
+    s.donustur()
+    bas, son = s._donus_yeri(s.is_, 1, 1), s.yeri(9, 9) + (s.yeri(1, 1) - s.yeri(0, 0)) / 2
+    for tur, q in ((QEvent.MouseButtonPress, bas), (QEvent.MouseMove, son), (QEvent.MouseButtonRelease, son)):
+        QApplication.sendEvent(s, QMouseEvent(tur, q, Qt.LeftButton, Qt.LeftButton if tur != QEvent.MouseButtonRelease else Qt.NoButton, Qt.NoModifier))
+    assert (s.is_["w"], s.is_["h"]) == (8, 8) and p.sira == n
+    QTest.keyClick(s, Qt.Key_Return)
+    assert P.kutusu(p.im[..., 3] > 0) == (2, 2, 10, 10) and p.sira == n + 1
+    ekran_dogru(p)
+    p.secileni_dondur(1)
+    s.donustur()
+    s.vazgec()
+    p.git(-1)
+    assert P.kutusu(p.im[..., 3] > 0) == (2, 2, 10, 10)
     p.kayitli = p.b
     p.close()
 

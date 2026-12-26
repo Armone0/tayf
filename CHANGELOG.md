@@ -6,6 +6,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Mergen, yeni araçlar:** eğri (C), çokgen (P), sprey (J), titretmeli renk geçişi (Shift+G) ve gölge (K). Gölge aracı pikseli paletteki komşu tona çeker. Aynı düğmeyi paylaşan araçlar şeritteki üç noktadan seçilir.
+- **Mergen, serbest dönüştürme (Ctrl+T):** seçili pikselleri tuvalde tutamaçlarından büyüt, döndür, taşı; renkler karışmaz.
+- **Mergen, resimli fırça (Ctrl+B):** seçtiğin pikseller kalemin ucu olur.
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
 - **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
 - **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.

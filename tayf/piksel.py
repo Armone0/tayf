@@ -250,6 +250,21 @@ class Yol:
         m = np.ones((h, w), bool) if tur == "dikdortgen" else _elips(w, h)
         if not dolu:
             m &= ~(cv2.erode(np.pad(m.astype(np.uint8), 1), ARTI)[1:-1, 1:-1] > 0)
+        self._yerlestir(m, x0, y0)
+
+    def kirik(self, L, kapali=False, dolu=False):
+        """Noktaları sırayla birleştiren düz çizgiler; kapali: son nokta ilkine bağlanır."""
+        self.temizle()
+        if dolu and len(L) > 2:
+            x0, y0 = min(p[0] for p in L), min(p[1] for p in L)
+            self._yerlestir(cokgen([(x - x0, y - y0) for x, y in L], max(p[0] for p in L) - x0 + 1, max(p[1] for p in L) - y0 + 1), x0, y0)
+        if len(L) == 1:
+            self.noktalar(L)
+        for a, b in zip(L, [*L[1:], *(L[:1] if kapali else ())]):
+            self.noktalar(cizgi(a, b))
+
+    def _yerlestir(self, m, x0, y0):
+        h, w = m.shape
         if any(self.karo):
             for eksen, bas, n in ((1, x0, self.en), (0, y0, self.boy)):
                 if self.karo[eksen == 0]:
