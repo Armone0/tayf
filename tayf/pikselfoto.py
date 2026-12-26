@@ -15,7 +15,7 @@ import piksel as P
 import tema
 from katman import _dugmeler
 from parcalar import Kaydirici
-from pikselarac import bayer, en_yakin, lab
+from pikselarac import bayer, en_yakin, lab, rgbler
 
 KAYNAK_COK = 2048  # kaynak önce buna iner: sonuç zaten en çok 1024 piksel
 TITRETME = (("Yok, düz alanlar", "yok"), ("Düzenli desen", "desen"), ("Dağınık", "dagit"))
@@ -86,10 +86,19 @@ def cevir(kaynak, en, boy, renkler=16, titretme="yok", parlaklik=0, kontrast=0, 
         return P.dondur(s), P.PALETLER["Tayf 32"] if isinstance(renkler, int) else tuple(renkler)
     r = ayarla(a[dolu][:, :3], parlaklik, kontrast, doygunluk)
     palet = palet_bul(r, renkler) if isinstance(renkler, int) else tuple(renkler)
-    p = np.array([P.renk(x)[:3] for x in palet], np.uint8)
+    im = np.zeros((boy, en, 4), np.uint8)
+    im[dolu] = np.concatenate([np.rint(r), np.full((len(r), 1), 255)], 1)
+    return renklere_indir(im, palet, titretme), palet
+
+
+def renklere_indir(kaynak, palet, titretme="yok"):
+    """Dolu pikselleri palete çeker; saydamlık aynı kalır. Zaten palette olan renk değişmez."""
+    dolu, s = kaynak[..., 3] > 0, kaynak.copy()
+    if not dolu.any() or not palet:
+        return P.dondur(s)
+    r, p = kaynak[dolu][:, :3], rgbler(palet)
     if titretme == "dagit" and len(p) > 1:
-        im = np.zeros((boy, en, 3), np.uint8)
-        im[dolu] = np.rint(r)
+        im = np.where(dolu[..., None], kaynak[..., :3], 0).astype(np.uint8)
         q = Image.new("P", (1, 1))
         q.putpalette(np.concatenate([p, np.repeat(p[-1:], 256 - len(p), 0)]).ravel().tolist())
         i = np.array(Image.fromarray(im).quantize(palette=q, dither=Image.Dither.FLOYDSTEINBERG))[dolu]
@@ -99,10 +108,21 @@ def cevir(kaynak, en, boy, renkler=16, titretme="yok", parlaklik=0, kontrast=0, 
             f = p.astype(np.float32)
             uzak = np.sqrt(((f[:, None] - f[None]) ** 2).sum(2)) + np.eye(len(p)) * 1e6
             y, x = np.nonzero(dolu)
-            r = np.clip(r + BAYER[y % 4, x % 4][:, None] * float(np.median(uzak.min(1))) * 0.7, 0, 255)
+            r = np.clip(r.astype(np.float32) + BAYER[y % 4, x % 4][:, None] * float(np.median(uzak.min(1))) * 0.7, 0, 255)
         i = en_yakin(r, p)
-    s[dolu] = np.concatenate([p, np.full((len(p), 1), 255, np.uint8)], 1)[i]
-    return P.dondur(s), palet
+    s[..., :3][dolu] = np.where(np.isin(P._sayi(kaynak[dolu]), P._sayi(p))[:, None], kaynak[dolu][:, :3], p[i])
+    return P.dondur(s)
+
+
+def palete_uydur(b, palet, titretme="yok"):
+    """Bütün katmanlar ve kareler palete iner; palet çizimin paleti olur."""
+    return P._hepsine(b, lambda im: renklere_indir(im, palet, titretme), b.en, b.boy, b.secim)._replace(palet=tuple(palet))
+
+
+def cizimdeki_renkler(b):
+    """(n, 3): çizimdeki dolu pikseller, bütün katman ve karelerden."""
+    L = [im[im[..., 3] > 0][:, :3] for im in {id(im): im for k in b.katmanlar for im in P.tum(b, k)}.values()]
+    return np.concatenate(L) if L else np.zeros((0, 3), np.uint8)
 
 
 # ---------- pencere ----------
@@ -231,6 +251,54 @@ class FotoPenceresi(QDialog):
     def accept(self):
         self._yaz()  # bekleyen son değişiklik de girsin
         super().accept()
+
+
+class PaletPenceresi(QDialog):
+    """Çizimin renklerini bir palete ya da az sayıda renge indirir."""
+
+    def __init__(self, ebeveyn, b, zemin):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Çizimi palete uydur")
+        self.b, self.renkler = b, cizimdeki_renkler(b)
+        sayi = len(np.unique(P._sayi(self.renkler)))
+        self.resim = _Resim(zemin)
+        self.resim.setToolTip("Eski hâlini görmek için basılı tut")
+        a = np.ascontiguousarray(P.birlestir(b))
+        self.resim.ozgun = QImage(a.data, b.en, b.boy, b.en * 4, QImage.Format_RGBA8888).copy()
+        self.renk, self.titret = QComboBox(), QComboBox()
+        self.renk.addItem(f"Çizimin paleti ({len(b.palet)} renk)", b.palet)
+        for ad, L in P.PALETLER.items():
+            if L != b.palet:
+                self.renk.addItem(ad, L)
+        self.renk.insertSeparator(self.renk.count())
+        for n in RENK_SAYISI:
+            if n < sayi:
+                self.renk.addItem(f"{n} renk, çizimden", n)
+        for ad, k in TITRETME:
+            self.titret.addItem(ad, k)
+        f = QFormLayout()
+        f.addRow("Renkler", self.renk)
+        f.addRow("Titretme", self.titret)
+        f.addRow("", QLabel(f"Çizimde şimdi {sayi} renk var.\nBütün katmanlara ve karelere uygulanır.", objectName="ipucu"))
+        sag = QVBoxLayout()
+        sag.addLayout(f)
+        sag.addStretch(1)
+        sag.addWidget(_dugmeler(self))
+        d = QHBoxLayout(self)
+        d.addWidget(self.resim, 1)
+        d.addLayout(sag)
+        for k in (self.renk, self.titret):
+            k.currentIndexChanged.connect(self._yaz)
+        self._yaz()
+
+    def deger(self):
+        """(palet, titretme)"""
+        x = self.renk.currentData()
+        return palet_bul(self.renkler, x) if isinstance(x, int) else x, self.titret.currentData()
+
+    def _yaz(self, *_):
+        tek = self.b._replace(kareler=(100,), kare=0, katmanlar=tuple(k._replace(imler=(None,), bag=()) for k in self.b.katmanlar))  # önizleme yalnız açık kare
+        self.resim.yaz(np.ascontiguousarray(P.birlestir(palete_uydur(tek, *self.deger()))))
 
 
 class Fotolar:
