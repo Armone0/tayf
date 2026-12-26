@@ -112,6 +112,101 @@ def efektler():
     assert abs(20 * np.log10(np.abs(c[:, -20000:]).max() / 0.1) - 12) < 0.3
 
 
+def yeni_efektler():
+    def kos(efekt, x, yuva=100, ornekler=None, **a):
+        e = sesefekt.EFEKTLER[efekt]()
+        e.a, e.ornekler = {**sesefekt.varsayilan(efekt), **a}, ornekler or {}
+        return np.concatenate([e.calistir(x[:, i:i + BLOK].copy(), None, yuva) for i in range(0, x.shape[1], BLOK)], 1)
+
+    r = np.random.default_rng(4)
+    x = r.normal(0, 0.1, (2, 100 * BLOK)).astype(np.float32)
+    d = np.zeros((2, 16 * BLOK), np.float32)
+    d[:, 0] = 1
+    # çok bantlı: sıkıştırmıyorken sıklık dengesi değişmez; yalnız gürültülü bant kısılır
+    c = kos("cokbant", d, aoran=1, ooran=1, uoran=1)
+    assert np.abs(20 * np.log10(np.abs(np.fft.rfft(c[0])))).max() < 0.01
+    n = 200 * BLOK
+    c = kos("cokbant", sinus(60, n, 0.7) + sinus(6000, n, 0.02), aesik=-30, aoran=10)[0, -44100:]
+    s = np.abs(np.fft.rfft(c)) / 22050
+    assert s[60] < 0.1 and abs(s[6000] - 0.02) < 0.002, (s[60], s[6000])
+    # kayıtlı oda: kaydın kendisiyle evrişim, baştaki sessizlik atılır
+    oda = np.zeros((2, 5000), np.float32)
+    oda[:, 1000], oda[:, 1700] = 0.8, 0.6
+    c = kos("kayitoda", d, yer="Kendi dosyam", kar=100, ses="o", ornekler={"o": oda})
+    assert np.allclose(c[:, [0, 700]], [[0.8, 0.6]] * 2, atol=1e-3) and np.abs(np.delete(c, [0, 700], 1)).max() < 1e-3
+    assert np.array_equal(kos("kayitoda", x, yer="Kendi dosyam"), x), "kayıt seçilmeden ses değişmez"
+    # çizilen bozma: düz çizgi sesi değiştirmez, yatay çizgi tavandır
+    s = sinus(300, 60 * BLOK, 0.6)
+    c = kos("cizgi", s)
+    assert np.abs(c[:, 8000:] - s[:, 8000 - 31:-31]).max() < 0.03
+    c = kos("cizgi", s, **{f"n{i}": 20 for i in range(1, 11)})
+    assert np.abs(c[:, 8000:]).max() < 0.27
+    # yuva karışımı: kuru ses efektin gecikmesi kadar bekler, tarak süzgeci oluşmaz
+    for tur in ("sinir", "bozma", "cizgi"):
+        g = sesefekt.EFEKTLER[tur].GECIK
+        assert np.allclose(kos(tur, x, 0)[:, g:], x[:, :-g]), tur
+    c = kos("sinir", s, 50)
+    assert np.abs(c[:, 8000:] - s[:, 8000 - 128:-128]).max() < 0.01
+    # zaman oyunları: 120 vuruşta 1/4 = 22050 örnek
+    x = r.normal(0, 0.1, (2, 130 * BLOK)).astype(np.float32)
+    c = kos("oyun", x, tur="Ters", nota="1/4")
+    assert np.allclose(c[:, 22050 + 1000], x[:, 22050 - 1000], atol=1e-4)
+    c = kos("oyun", x, tur="Kekeme", nota="1/2", parca=4)
+    b = np.round(44100 / 4).astype(int)
+    assert np.allclose(c[:, 44100 + 500:44100 + b - 500], c[:, 44100 + b + 500:44100 + 2 * b - 500], atol=1e-4)
+    # amfi: sıkı bozar, hoparlör tizleri keser; her zincir çalışır
+    c = kos("amfi", sinus(200, 100 * BLOK, 0.3), tur="Sert", guc=80)[0, -44100:]
+    s = np.abs(np.fft.rfft(c))
+    assert s[600] > s[200] * 0.05 and s[9000:].max() < s[200] * 0.02
+    v = beste.bos()
+    for ad, l in sesefekt.ZINCIRLER.items():
+        for tur, a in l:
+            assert set(a) <= set(sesefekt.varsayilan(tur)), (ad, tur)
+            assert beste.efekt_denetle(beste.efekt(v, tur, **a))["ayar"] == {**sesefekt.varsayilan(tur), **a}, (ad, tur)
+
+
+def iz_ayarlari(d):
+    v = bir_vurus()
+    ilk = dok(v)
+    v["mikser"][1]["faz"] = True
+    assert np.allclose(dok(v), -ilk, atol=1e-6)
+    v["mikser"][1].update(faz=False, pan=0)
+    v["kanallar"][0]["pan"] = -100
+    sol = dok(v)
+    v["mikser"][1]["degis"] = True
+    assert np.allclose(dok(v), sol[::-1], atol=1e-6) and np.abs(sol[1]).max() < 1e-6 < np.abs(sol[0]).max()
+    v["mikser"][1].update(degis=False, gen=0)
+    c = dok(v)
+    assert np.allclose(c[0], c[1], atol=1e-6) and np.abs(c).max() > 0.01
+    # dosya: yeni olan varsa 6. biçim, kayıtlı odanın kaydı dosyayla taşınır
+    e = beste.efekt(v, "kayitoda", yer="Kendi dosyam", ses="oda")
+    e["kar"] = 40
+    v["mikser"][1]["efekt"].append(e)
+    o = {"oda": np.ones((2, 100), np.float32) * 0.5, "boş": np.zeros((2, 9), np.float32)}
+    beste.kaydet(v, o, d / "alti.tmz")
+    v2, o2 = beste.ac(d / "alti.tmz")
+    assert v2["surum"] == 6 and v2["mikser"] == v["mikser"] and list(o2) == ["oda"]
+    # eski dosyada yeni alanlar yoktur
+    for m in v["mikser"]:
+        for k in beste.IZ_EK:
+            del m[k]
+        m["efekt"] = [{k: x for k, x in beste.efekt(v, "eko", b1=3).items() if k != "kar"}]
+        for k in ("b4", "b4f", "b4q"):
+            del m["efekt"][0]["ayar"][k]
+    beste.kaydet(v, {}, d / "eski5.tmz")
+    v2, _ = beste.ac(d / "eski5.tmz")
+    assert v2["surum"] < 6 and v2["mikser"][1]["gen"] == 100 and v2["mikser"][1]["efekt"][0]["ayar"]["b4f"] == 14000 and v2["mikser"][1]["efekt"][0]["kar"] == 100
+    # ekrandaki tayf çalan sesi gösterir
+    m = motor.Motor()
+    m.yukle(v2, True, None, {})
+    assert m.tayf() is None
+    m.izle = 1
+    s = sinus(1000, 8 * BLOK, 0.5)[0]
+    m.izlenen.extend(s.reshape(8, -1))
+    t = m.tayf()
+    assert abs(motor.TAYF_F[t.argmax()] - 1000) < 100 and abs(t.max() + 6) < 1.5
+
+
 def bir_vurus(iz_sayisi=2):
     """Boş proje; 1. kanal her vuruşta."""
     v = beste.bos()
@@ -789,7 +884,7 @@ def klipler(d):
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, tanitim, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

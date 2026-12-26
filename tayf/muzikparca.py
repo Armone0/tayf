@@ -12,7 +12,6 @@ import beste
 import besteci
 import calgi
 import makam
-import sesefekt
 import klip
 import tema
 from beste import ADIM, OLCU, PPQ, VURUSLAR, nota_al, nota_yaz
@@ -1491,41 +1490,3 @@ class DalgaGoster(QWidget):
             c.setPen(QPen(_saydam(self.renk, 200), 1))
             c.drawPolygon(QPolygonF(ust + [QPointF(p.x(), 2 * o - p.y()) for p in reversed(ust)]))
         c.fillRect(QRectF(4, o, w, 1), QColor(255, 255, 255, 38))
-
-
-class EkolayzerEgrisi(QWidget):
-    """Ekolayzerin sıklığa göre yaptığı değişiklik."""
-
-    def __init__(self):
-        super().__init__()
-        self.setFixedHeight(110)
-        self.ef = sesefekt.Ekolayzer()
-
-    def yaz(self, ayar):
-        self.ef.a = ayar
-        self.update()
-
-    def paintEvent(self, _):
-        c = QPainter(self)
-        W, H = self.width(), self.height()
-        c.fillRect(self.rect(), QColor(tema.GIRDI))
-        for f, ad in ((100, "100"), (1000, "1k"), (10000, "10k")):
-            x = math.log(f / 20) / math.log(1000) * W
-            c.fillRect(QRectF(x, 0, 1, H), QColor(tema.CIZGI))
-            _yaz(c, QRectF(x + 3, H - 14, 40, 12), ad, 9, tema.KAPALI)
-        for d in (-12, 0, 12):
-            c.fillRect(QRectF(0, H / 2 - d / 20 * H / 2, W, 1), QColor(tema.KENAR if d == 0 else tema.CIZGI))
-        f = 20 * 1000 ** np.linspace(0, 1, 200)
-        y = np.ones(200, complex)
-        for s in self.ef.ayarli():
-            y = y * s.yanit(f)
-        d = np.clip(20 * np.log10(np.abs(y) + 1e-6), -24, 24)
-        yol = QPainterPath(QPointF(0, H / 2 - d[0] / 20 * H / 2))
-        for i in range(1, 200):
-            yol.lineTo(i / 199 * W, H / 2 - d[i] / 20 * H / 2)
-        c.setRenderHint(QPainter.Antialiasing)
-        c.setPen(QPen(QColor(tema.VURGU), 2))
-        c.drawPath(yol)
-        yol.lineTo(W, H / 2)
-        yol.lineTo(0, H / 2)
-        c.fillPath(yol, _saydam(tema.VURGU, 40))

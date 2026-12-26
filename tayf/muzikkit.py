@@ -349,11 +349,12 @@ class Kitli:
         if not d:
             return None
         tur, ayar, _, kayitlar = d
-        yeni = {}
-        for k, x in kayitlar.items():
-            eski = self.ornekler.get(k)
-            yeni[k] = k if eski is not None and eski.shape == x.shape and (eski == x).all() else self.ornek_koy(k, x)
-        return tur, calgi.sesleri_degistir(tur, ayar, yeni), ad.stem
+        return tur, calgi.sesleri_degistir(tur, ayar, {k: self.kayit_al(k, x) for k, x in kayitlar.items()}), ad.stem
+
+    def kayit_al(self, ad, x):
+        """Kaydı projeye koyar; aynısı zaten varsa onu kullanır. Projedeki adını döndürür."""
+        eski = self.ornekler.get(ad)
+        return ad if eski is not None and eski.shape == x.shape and (eski == x).all() else self.ornek_koy(ad, x)
 
     # saklanan sesler
 

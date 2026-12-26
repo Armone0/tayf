@@ -543,7 +543,10 @@ def mikser(w):
     for tur in muzik.sesefekt.EFEKTLER:  # her efektin paneli açılır
         w.efekt_ekle(tur)
     e = w.v["mikser"][5]["efekt"]
-    assert len(e) == beste.EN_COK_EFEKT and w.e_liste.count() == len(e)
+    assert len(e) == len(muzik.sesefekt.EFEKTLER) and w.e_liste.count() == len(e)
+    for _ in range(9):
+        w.efekt_ekle("bit")
+    assert len(e) == beste.EN_COK_EFEKT and not w.e_ekle_d.isEnabled()
     w.efekt_tasi(-1)
     assert e[-2]["id"] == w.efekt_no
     w.efekt_sil()
@@ -564,11 +567,68 @@ def mikser(w):
     w.gonder_ekle(5)  # halka olurdu
     assert w.v["mikser"][5]["gonder"] == [[7, 50]] and w.v["mikser"][7]["gonder"] == [] and "halka" in w.bildirim.yazi.text()
     cek(w, "mikser")
-    for tur in muzik.sesefekt.EFEKTLER:
-        if tur not in w.e_paneller:
-            w.v["mikser"][8]["efekt"] = []
-            w.iz_sec(8)
-            w.efekt_ekle(tur)
+
+
+def efekt_yani(w, d):
+    """Sürüklenen eğriler, iz ayarları, yuva karışımı, zincirler, kayıtlı oda."""
+    w.sekme.setCurrentIndex(2)
+    w.iz_sec(9)
+    m = w.v["mikser"][9]
+    w.efekt_ekle("eko")
+    QTest.qWait(30)
+    a, o = w.efekt()["ayar"], w.e_egri
+    p = o.yeri(2).toPoint()
+    suruk(o, p, QPoint(p.x() + 30, p.y() - 40))
+    assert a["b2"] > 6 and a["b2f"] > 1500 and o.sec == 2
+    panel = w.e_paneller["eko"]
+    assert panel.o["b2"].isVisible() and panel.o["b2"].deger() == a["b2"] and not panel.o["b1"].isVisible() and panel.o["alt"].isVisible()
+    w.gecmise_git(-1)
+    m = w.v["mikser"][9]
+    assert w.efekt()["ayar"]["b2"] == 0
+    o.tayf_yaz(np.full(80, -30.0))
+    assert o.tayf.max() == -30
+    for _ in range(40):
+        o.tayf_yaz(None)
+    assert o.tayf is None, "çalma durunca tayf söner"
+    w.efekt_ekle("cizgi")
+    QTest.qWait(30)
+    o = w.e_bozma
+    suruk(o, o.yeri(1, 80).toPoint(), o.yeri(10, 80).toPoint())
+    assert o.isVisible() and all(abs(w.efekt()["ayar"][f"n{i}"] - 80) < 3 for i in range(1, 11))
+    assert "n1" not in w.e_paneller["cizgi"].o and not w.e_kar.isVisible()
+    w.efekt_ekle("sinir")
+    w.e_kar.degisti.emit(35)
+    w.m_gen.degisti.emit(150)
+    QTest.mouseClick(w.m_faz, Qt.LeftButton, pos=QPoint(8, w.m_faz.height() // 2))
+    assert w.e_kar.isVisible() and w.efekt()["kar"] == 35 and m["gen"] == 150 and m["faz"] and not m["degis"]
+    # kayıtlı oda, zincirle birlikte saklanır
+    w.efekt_ekle("kayitoda")
+    w.ornekler["Kilise"] = np.linspace(0.5, 0, 3000, dtype=np.float32)[None].repeat(2, 0)
+    w.oda_sesi("Kilise")
+    assert w.e_dosya_satir.isVisible() and w.e_dosya.text() == "Kilise"
+    w.zincir_sakla("Benim/zincirim")
+    y, = w.sakli_zincirler()
+    assert y.stem == "Benim zincirim"
+    w._zincir_menusu(w.e_zincirler)
+    assert [x.text() for x in w.e_zincirler.actions()] == ["Benim zincirim"]
+    w.iz_sec(10)
+    w.ornekler["Kilise"] = w.ornekler["Kilise"] * 0.5  # bu adda başka kayıt varsa ayrı adla gelir
+    w.zincir_ac(y)
+    l = w.v["mikser"][10]["efekt"]
+    assert [e["tur"] for e in l] == ["eko", "cizgi", "sinir", "kayitoda"] and l[2]["kar"] == 35 and l[3]["ayar"]["ses"] == "Kilise 2" and len({e["id"] for e in l + m["efekt"]}) == 8
+    y.write_bytes(b"bozuk")
+    uyari, eski = [], QMessageBox.warning
+    QMessageBox.warning = lambda *a: uyari.append(a[-1])
+    try:
+        w.zincir_ac(y)
+    finally:
+        QMessageBox.warning = eski
+    assert "bozuk" in uyari[0] and len(l) == 4
+    # hazır zincir: ana çıkıştaki sınırlayıcı tek ve sonda kalır
+    w.iz_sec(0)
+    w.zincir_ekle(muzik.sesefekt.ZINCIRLER["Ana çıkış"], "Ana çıkış")
+    assert [e["tur"] for e in w.v["mikser"][0]["efekt"]] == ["eko", "cokbant", "parlat", "sinir"]
+    cek(w, "efekt")
 
 
 def calma(w):
@@ -815,7 +875,7 @@ def dosyalar(w, d):
     assert len(w.v["desenler"]) == n + 1 and w.desen()["ad"] == "a"
     w.kayitli = w.gecmis[w.sira]
     w.proje_yukle(d / "is.tmz")
-    assert w.v == v and "vuruş" in w.ornekler and w.sira == 0
+    assert w.v == {**v, "surum": 6} and "vuruş" in w.ornekler and w.sira == 0
     w.proje_yukle(d / "a.mid")
     assert w.ad == "a" and w.v["parcalar"] and len(w.v["desenler"]) == 1
 
@@ -882,6 +942,8 @@ def main(d):
     for f in (raf, tanitim, ritim, piyano, araclar, duzen, zaman, otomasyonlar, mikser, calma):
         f(w)
         print("tamam", f.__name__)
+    efekt_yani(w, d)
+    print("tamam efekt_yani")
     dosyalar(w, d)
     print("tamam dosyalar")
     klipler(w, d)

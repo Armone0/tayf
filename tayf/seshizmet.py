@@ -60,6 +60,9 @@ class Hizmet:
         elif ad == "kanal":
             self.h.kanal = a[0]
             self.h.uyan.set()
+        elif ad == "izle":
+            m.izle = a[0]
+            m.izlenen.clear()
         elif ad == "sifirla":
             m.efekt = {}
             m.istek.append(("sustur",))
@@ -83,7 +86,7 @@ class Hizmet:
         while self.uyari:
             u.append(self.uyari.popleft())
         tik, no = self.c.duyulan() if self.c else (m.tik, m.no)
-        return {"no": no, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "oto": m.oto, "aygit": self.c.aygit if self.c else "", "tepe": tepe, "vuran": vuran, "uyari": u,
+        return {"no": no, "tik": tik, "bitti": m.bitti, "yuk": m.yuk, "oto": m.oto, "aygit": self.c.aygit if self.c else "", "tayf": m.tayf(), "tepe": tepe, "vuran": vuran, "uyari": u,
                 "kisma": {no: e.kisma for no, e in list(m.efekt.items()) if hasattr(e, "kisma")}}
 
     def kapat(self):
@@ -106,6 +109,7 @@ class SesMotoru(QObject):
 
     def _bosalt(self):
         self.tik, self.bitti, self.yuk, self.aygit, self.kisma, self.oto = 0.0, False, 0.0, "", {}, {}
+        self.tayf, self._izlenen = None, None
         self.no, self._tepe, self._vuran, self._giden = 0, None, {}, {}
         self.kilit, self.sira, self.yerel, self.surec = threading.Lock(), queue.Queue(), None, None
         self.tur, self.bitis = object(), threading.Event()  # bu açılışın kimliği; yerelde çalışan bittiğinde
@@ -199,6 +203,7 @@ class SesMotoru(QObject):
             if d["no"] == self.no:  # daha eskiyse son çal, dur ya da git emrinden öncesini anlatıyor
                 self.tik, self.bitti = d["tik"], d["bitti"]
             self.yuk, self.aygit, self.kisma, self.oto = d["yuk"], d["aygit"], d["kisma"], d["oto"]
+            self.tayf = d["tayf"]
             t = self._tepe
             self._tepe = np.maximum(t, d["tepe"]) if t is not None and t.shape == d["tepe"].shape else d["tepe"]
             for k, x in d["vuran"].items():
@@ -241,6 +246,12 @@ class SesMotoru(QObject):
 
     def birak(self, kanal, perde):
         self._yolla("birak", kanal, perde)
+
+    def izle(self, no):
+        """tayf alanında çıkışının tayfı görünecek efekt; None: hiçbiri."""
+        if no != self._izlenen and self.acik:
+            self._izlenen, self.tayf = no, None
+            self._yolla("izle", no)
 
     def sonsuz(self, v):
         self._yolla("sonsuz", v)

@@ -25,9 +25,10 @@ import ses
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 5, ".tmz"
+SURUM, UZANTI = 6, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
-IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 10
+IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 25
+YENI_EFEKT = ("kayitoda", "cokbant", "parlat", "cizgi", "amfi", "oyun")  # 6. biçimle gelenler
 VURUSLAR = ("Kendiliğinden", "Aşağı", "Yukarı", "Bağlı", "Tarama", "Parmak")  # notanın 9. değeri
 KES_GRUBU = 8  # kesme grubu sayısı; aynı gruptaki kanallar birbirini susturur
 
@@ -37,8 +38,11 @@ def kanal(no, ad, tur, ayar, iz=0):
             "duzey": 78, "pan": 0, "perde": 0, "sessiz": False, "solo": False, "iz": iz, "kes": tur == "davul"}
 
 
+IZ_EK = {"gen": 100, "degis": False, "faz": False}  # genişlik (%), sağ sol yer değiştirir, faz ters
+
+
 def iz(ad):
-    return {"ad": ad, "duzey": 80, "pan": 0, "sessiz": False, "solo": False, "cikis": 0, "gonder": [], "efekt": []}
+    return {"ad": ad, "duzey": 80, "pan": 0, "sessiz": False, "solo": False, "cikis": 0, "gonder": [], "efekt": [], **IZ_EK}
 
 
 def bos():
@@ -116,9 +120,32 @@ def yeni_no(v):
     return v["sayac"]
 
 
-def efekt(v, tur, yan=0, **ayar):
+def efekt(v, tur, /, yan=0, **ayar):
     """yan: yan zincirin dinlediği mikser izi; 0 kendisi."""
-    return {"id": yeni_no(v), "tur": tur, "acik": True, "yan": yan, "ayar": {**sesefekt.varsayilan(tur), **ayar}}
+    return {"id": yeni_no(v), "tur": tur, "acik": True, "yan": yan, "kar": 100, "ayar": {**sesefekt.varsayilan(tur), **ayar}}
+
+
+def efekt_sesleri(efektler):
+    """Efektlerin kullandığı kayıtların adları."""
+    return {e["ayar"]["ses"] for e in efektler if e["ayar"].get("ses")}
+
+
+def efekt_denetle(e):
+    """Dosyadan gelen efekt, güvenilir hâliyle; bilinmeyen türse None."""
+    if e["tur"] not in sesefekt.EFEKTLER:
+        return None
+    a = _sinirla(e["ayar"], sesefekt.EFEKTLER[e["tur"]].AYARLAR)
+    if e["tur"] == "kayitoda" and e["ayar"].get("ses"):
+        a["ses"] = str(e["ayar"]["ses"])
+    k = e.get("kar", 100)
+    _sayi(k, 0, 100)
+    return {**e, "acik": bool(e["acik"]), "kar": k, "ayar": a}
+
+
+def _yeni_mikser(v):
+    """Mikserde 5. biçimi okuyan Tayf'ın bilmediği bir şey var mı."""
+    return any(any(m.get(k, x) != x for k, x in IZ_EK.items()) or len(m["efekt"]) > 10
+               or any(e["tur"] in YENI_EFEKT or e.get("kar", 100) != 100 or e["ayar"].get("b4") or e["ayar"].get("b5") for e in m["efekt"]) for m in v["mikser"])
 
 
 def bos_iz(v):
@@ -387,11 +414,11 @@ def sarki_olaylari(v):
 def kaydet(v, ornekler, yol):
     """Proje ve kullandığı ses dosyaları tek dosyada durur; taşınınca bozulmaz."""
     b = io.BytesIO()
-    kullanilan = {s for k in v["kanallar"] for s in calgi.sesleri(k["tur"], k["ayar"])}
+    kullanilan = {s for k in v["kanallar"] for s in calgi.sesleri(k["tur"], k["ayar"])} | {s for m in v["mikser"] for s in efekt_sesleri(m["efekt"])}
     klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
-        surum = 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        surum = 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
         z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
             if ad in kullanilan | klipler:
@@ -499,10 +526,13 @@ def denetle(v):
         _sayi(m["duzey"], 0, 125), _sayi(m["pan"], -100, 100), _sayi(m["cikis"], 0, n - 1)
         for h, g in m["gonder"]:
             _sayi(h, 0, n - 1), _sayi(g, 0, 100)
-        m["efekt"] = [e for e in m["efekt"] if e["tur"] in sesefekt.EFEKTLER][:EN_COK_EFEKT]
+        for k, x in IZ_EK.items():
+            m.setdefault(k, x)
+        _sayi(m["gen"], 0, 200)
+        m["degis"], m["faz"] = bool(m["degis"]), bool(m["faz"])
+        m["efekt"] = [e for e in map(efekt_denetle, m["efekt"]) if e][:EN_COK_EFEKT]
         for e in m["efekt"]:
             _sayi(e["yan"], 0, n - 1)
-            e["ayar"] = _sinirla(e["ayar"], sesefekt.EFEKTLER[e["tur"]].AYARLAR)
     sira(v)
     return v
 
