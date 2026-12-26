@@ -1028,7 +1028,7 @@ class TahtaPenceresi(AnaPencere):
         for k, w in self.p.items():
             w.secildi.connect(lambda v, k=k: self.ayarla(k, v))
             d.addWidget(w)
-        o = self.p["opaklik"] = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True)
+        o = self.p["opaklik"] = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         o.degisti.connect(lambda v: self.ayarla("opaklik", v / 100))
         d.addWidget(o)
         self.isler = QWidget()
@@ -1136,7 +1136,7 @@ class TahtaPenceresi(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.menu_dugmesi(t, self.bolume_git.emit)
-        for x in ((yeni, "Yeni", "yeni"), (ac, "Aç", "ac"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
+        for x in ((yeni, "Yeni", "yeni"), (ac, "Aç", "klasor"), (kaydet, "Kaydet", "kaydet"), None, (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"),
                   "bosluk", (onizle, "Önizle", "goz"), "gonder", (aktar, "Dışa aktar", "aktar")):
             if x == "bosluk":
                 b = QWidget(objectName="bosluk")
@@ -1150,7 +1150,7 @@ class TahtaPenceresi(AnaPencere):
                 e, ad, r = x
                 if e is not aktar:  # onunkiler hazır
                     e.setIcon(tema.simge(r))
-                    e.setIconText(ad)
+                    e.setIconText(f" {ad}")  # boşluk: Qt yazıyı simgeye yapıştırıyor
                     e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
                 t.addAction(e)
         for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge

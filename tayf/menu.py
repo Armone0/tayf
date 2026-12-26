@@ -150,7 +150,7 @@ class AnaMenu(QWidget):
         d = QHBoxLayout(self.alt)
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(8)
-        self.ac_d, self.egitim_d = QPushButton(tema.simge("ac"), "Dosya aç..."), QPushButton(tema.simge("tikla"), "Eğitim")
+        self.ac_d, self.egitim_d = QPushButton(tema.simge("klasor"), " Dosya aç..."), QPushButton(tema.simge("kitap"), " Eğitim")
         self.ac_d.setShortcut("Ctrl+O")
         self.ac_d.setToolTip("Fotoğraf ya da proje aç (Ctrl+O)")
         self.ac_d.clicked.connect(self.dosya_istendi)
@@ -159,13 +159,11 @@ class AnaMenu(QWidget):
             m.addAction(tema.simge(simge), f"{ad}: {tur.lower()}", lambda i=i: self.egitim_istendi.emit(i))
         m.addSeparator()
         m.addAction("Yenilikler turu", lambda: self.egitim_istendi.emit(-1))
-        self.egitim_d.setMenu(m)
+        tema.menu_tak(self.egitim_d, m)
         for b in (self.ac_d, self.egitim_d):
             b.setObjectName("hap")
             b.setIconSize(QSize(16, 16))
             d.addWidget(b)
-        self.egitim_d.ensurePolished()
-        self.egitim_d.setMinimumWidth(self.egitim_d.sizeHint().width() + 18)  # Qt menü okuna yer ayırmıyor, son harf kesiliyordu
 
     def isler(self, liste):
         """Kartlara açık işleri yazar; sıra MODULLER'deki gibidir."""
