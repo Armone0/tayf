@@ -331,6 +331,7 @@ class Tasarim(Sayfa):
     VARSAYILAN, CIKTI = T.bilgi(1080, 1350), ("png", "jpg", "pdf")
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"),
               ("Ülgen'deki işe katman olarak", "katman", "yeni"), ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
+    BOS_LISTE = "Henüz öğe yok."
     BOLUMLER = (("sablon", "Şablon", "sablon"), ("oge", "Öğe", "ogeler"), ("yazi", "Yazı", "yazi"), ("foto", "Fotoğraf", "ac"),
                 ("zemin", "Zemin", "zemin"), ("renk", "Renk", "palet"))
 
@@ -353,7 +354,9 @@ class Tasarim(Sayfa):
         f.setContentsMargins(0, 4, 0, 6)
         f.setSpacing(6)
         self.y_metin = QPlainTextEdit()
-        self.y_metin.setFixedHeight(76)
+        self.y_metin.setFixedHeight(34)
+        self.y_metin.document().documentLayout().documentSizeChanged.connect(  # içeriği kadar uzar
+            lambda b: self.y_metin.setFixedHeight(min(max(34, round(b.height() * self.y_metin.fontMetrics().lineSpacing()) + 18), 130)))
         self.y_metin.setTabChangesFocus(True)
         self.y_metin.setAccessibleName("Metin")
         self.y_metin.textChanged.connect(lambda: self._yazi_yaz(metin=self.y_metin.toPlainText()))
@@ -383,7 +386,7 @@ class Tasarim(Sayfa):
         self.y_kalin, self.y_italik = dugme("K", None, "Kalın"), dugme("İ", None, "İtalik")
         for b, alan in ((self.y_kalin, "kalin"), (self.y_italik, "italik")):
             y = b.font()
-            y.setBold(alan == "kalin")
+            y.setBold(True)
             y.setItalic(alan == "italik")
             b.setFont(y)
             b.clicked.connect(lambda ac, a=alan: self._yazi_yaz(**{a: ac}))
@@ -423,12 +426,16 @@ class Tasarim(Sayfa):
         self.sayfa_liste.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.sayfa_liste.setAccessibleName("Sayfalar")
         self.sayfa_liste.currentRowChanged.connect(lambda i: i >= 0 and self.sayfaya_git(i))
-        d.addWidget(self.sayfa_liste, 1)
+        d.addWidget(self.sayfa_liste, 1000)
         s = QHBoxLayout()
         s.setSpacing(4)
         self._sayfa_dugmeleri(s)
+        yeni = s.itemAt(0).widget()
         for i, r in ((3, "sola_ok"), (4, "saga_ok")):  # şerit yatay
             s.itemAt(i).widget().setIcon(tema.simge(r))
+        s.removeWidget(yeni)
+        d.insertWidget(1, yeni)  # son sayfanın yanında
+        d.addStretch(1)
         d.addLayout(s)
         dok = QDockWidget("Sayfalar", self)
         dok.setTitleBarWidget(QWidget())
@@ -445,6 +452,8 @@ class Tasarim(Sayfa):
             e[eski].setText(yeni)
             e[eski].setToolTip(yeni.rstrip(".") + (f" ({e[eski].shortcut().toString()})" if e[eski].shortcut() else ""))
         e["Birleştir"].setText("Tek şekil yap")
+        e["Resmi katman olarak ekle..."].setText("Fotoğraf ekle...")
+        e["Resmi katman olarak ekle..."].setIconText(" Fotoğraf ekle")
         for ad in ("Ana sayfayı düzenle", "Sayfa numarası ekle"):
             e[ad].setVisible(False)
         dosya_menu = next(m for m in self.menuBar().findChildren(QMenu) if e["Proje aç..."] in m.actions())
@@ -571,6 +580,7 @@ class Tasarim(Sayfa):
         self._baslik(d, "Öğeler", "Tıkla ya da tasarıma sürükle.")
         self.oge_ara = QLineEdit(placeholderText="Ara: ok, kalp, çerçeve...", clearButtonEnabled=True)
         self.oge_ara.setAccessibleName("Öğe ara")
+        self.oge_ara.addAction(tema.simge("ara", tema.YAZI2), QLineEdit.LeadingPosition)
         d.addWidget(self.oge_ara)
         self.oge_izgara = []
         for tur, ogeler in T.OGELER.items():
@@ -602,8 +612,8 @@ class Tasarim(Sayfa):
                                                         lambda q, a=ad: self.kombin_koy(a, q), 128, 88) for ad in T.KOMBINLER]))
 
     def _foto_bolumu(self, d):
-        self._baslik(d, "Fotoğraflar", "Çerçevenin üstüne bırakılan fotoğraf içine oturur. Bilgisayarından doğrudan tasarıma da sürükleyebilirsin.")
-        b = QPushButton(tema.simge("yeni"), " Fotoğraf seç...")
+        self._baslik(d, "Fotoğraflar", "Bilgisayarından tasarıma da sürükleyebilirsin; çerçevenin üstüne bırakınca içine oturur.")
+        b = QPushButton(tema.simge("yeni"), " Fotoğraf ekle")
         b.clicked.connect(self.foto_sec)
         d.addWidget(b)
         d.addSpacing(6)
@@ -1012,6 +1022,11 @@ class Tasarim(Sayfa):
         self.yigin.setEnabled(bool(self.s.w))
         if self.acik_bolum == "renk":
             self._renkleri_goster()
+
+    def _sayfa_listesi(self):
+        super()._sayfa_listesi()
+        l = self.sayfa_liste
+        l.setMaximumWidth(sum(l.sizeHintForIndex(l.model().index(i, 0)).width() for i in range(l.count())) + 6)
 
     def _katman_goster(self):
         super()._katman_goster()

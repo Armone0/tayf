@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import piksel as P
 import pikselciz as C
+import pikselkare as K
 import uygulama
 
 KIRMIZI, YESIL = "#ff0000", "#00ff00"
@@ -301,6 +302,30 @@ def pencere(en=16, boy=16):
     p.s.renkler[:] = [KIRMIZI, YESIL]
     QTest.qWait(50)
     return p
+
+
+def test_beyaz_zemin():
+    """Yeni çizim beyaz açılır; zemin ayrı katmandır, silgi ona dokunmaz."""
+    p = pencere()
+    p.yeni(16, 16, beyaz=True)
+    p.s.renkler[:] = [KIRMIZI, YESIL]
+    s = p.s
+    assert [k.ad for k in p.b.katmanlar] == ["Zemin", "Katman 1"] and s.i == 1 and (P.birlestir(p.b) == 255).all()
+    surukle(s, (1, 1), (4, 1))
+    p._arac("silgi")
+    surukle(s, (1, 1), (4, 1))
+    assert (P.birlestir(p.b) == 255).all() and not p.im.any()
+    p._arac("kalem")
+    surukle(s, (2, 2), (5, 2))
+    p.kare_ekle(False)
+    assert (P.birlestir(p.b) == 255).all(), "boş kare de beyaz"
+    b = P.tuval_boyu(p.b, 20, 18, 2, 1)
+    assert (b.katmanlar[0].im == 255).all() and all((im == 255).all() for im in P.tum(b, b.katmanlar[0])), "zemin büyüyen tuvali doldurur"
+    assert K._zar(p.b, 0, (255, 0, 0)).pixelColor(9, 9).alpha() == 0 and K._zar(p.b, 0, (255, 0, 0)).pixelColor(3, 2).alpha() == 255
+    gizli = p.b.kat(0, gorunur=False)
+    assert not P.birlestir(gizli).any(), "zemin gizlenince saydam"
+    d = C.BoyPenceresi(p, "Yeni çizim", 32, 32, "yeni")
+    assert d.zemin.currentText() == "Beyaz"
 
 
 def test_cizme():

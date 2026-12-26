@@ -73,6 +73,21 @@ def bos(en, boy):
     return dondur(np.zeros((boy, en, 4), np.uint8))
 
 
+ZEMIN = "Zemin"  # yeni çizimin altındaki düz renkli katman
+
+
+def zeminli(en, boy, palet, renk_="#ffffff"):
+    """Altında düz renkli zemini olan boş çizim. Zemin ayrı katmandır: silgi çizimi siler, zemini değil; gizlenince arka saydam olur."""
+    z = np.empty((boy, en, 4), np.uint8)
+    z[:] = renk(renk_)
+    return Belge(en, boy, (Kat(ZEMIN, dondur(z)), Kat("Katman 1", bos(en, boy))), palet)
+
+
+def duz_zemin(k):
+    """Katman, üstüne çizilmemiş zemin mi?"""
+    return k.ad == ZEMIN and k.im[0, 0, 3] == 255 and bool((k.im == k.im[0, 0]).all())
+
+
 def renk(r):
     """"#rrggbb" -> RGBA; None saydamdır."""
     return (int(r[1:3], 16), int(r[3:5], 16), int(r[5:7], 16), 255) if r else (0, 0, 0, 0)
@@ -373,7 +388,7 @@ def kare_ekle(b, ilk, son, kopya=True):
     L = []
     for k in b.katmanlar:
         t = tum(b, k)
-        L.append((*t[:son + 1], *(t[ilk:son + 1] if kopya else (bosluk,)), *t[son + 1:]))
+        L.append((*t[:son + 1], *(t[ilk:son + 1] if kopya else (k.im if duz_zemin(k) else bosluk,)), *t[son + 1:]))
     sureler = b.kareler[ilk:son + 1] if kopya else (b.kareler[son],)
     e = tuple(x._replace(ilk=x.ilk + n * (x.ilk > son), son=x.son + n * (x.son >= son)) for x in b.etiketler)
     return _dagit(b, L, (*b.kareler[:son + 1], *sureler, *b.kareler[son + 1:]), son + 1)._replace(etiketler=e)
@@ -523,7 +538,12 @@ def tuval_boyu(b, en, boy, x, y):
         if x0 < x1 and y0 < y1:
             s[y0:y1, x0:x1] = a[y0 - y:y1 - y, x0 - x:x1 - x]
         return s
-    return _hepsine(b, f, en, boy)
+    yeni = _hepsine(b, f, en, boy)
+    for i, k in enumerate(b.katmanlar):
+        if duz_zemin(k) and all(duz_zemin(k._replace(im=im)) for im in tum(b, k)):  # zemin yeni boyu da doldurur
+            doldur = {id(im): dondur(np.full((boy, en, 4), im[0, 0], np.uint8)) for im in tum(b, k)}
+            yeni = yeni.kat(i, im=doldur[id(k.im)], imler=tuple(im if im is None else doldur[id(im)] for im in k.imler))
+    return yeni
 
 
 def olcekle(b, en, boy):

@@ -698,6 +698,10 @@ class BoyPenceresi(QDialog):
         if tur == "yeni":
             self.palet.addItems(P.PALETLER)
             f.addRow("Palet", self.palet)
+            self.zemin = QComboBox()
+            self.zemin.addItems(("Beyaz", "Saydam"))
+            self.zemin.setToolTip("Beyaz zemin ayrı bir katmandır; gizleyince arkası saydam olur")
+            f.addRow("Zemin", self.zemin)
         elif tur == "olcek":
             self.oran.setChecked(True)
             f.addRow("", self.oran)
@@ -826,6 +830,7 @@ class PikselPenceresi(Kareler, AnaPencere):
         self._secenek_kur()
         for o in self.panel.findChildren((QComboBox, QAbstractSpinBox)):
             o.installEventFilter(self)
+        self.bos = self._bos_ekran(self.s, "Ne çizeceksin?", "Resim ya da .tpx dosyasını buraya da sürükleyebilirsin.", (("Yeni", "yeni", self.yeni_sor), ("Aç", "klasor", self.ac_sor)))
         self._arac("kalem")
         self._yenile()
 
@@ -866,6 +871,8 @@ class PikselPenceresi(Kareler, AnaPencere):
             if not i:
                 self._dugme(s, "takas", "Renkleri yer değiştir (X)", self.renk_takas)
         d.addLayout(s)
+        self.hsv_ad = QLabel("Sol tuş rengi", objectName="grup")
+        d.addWidget(self.hsv_ad)
         self.hsv = []
         for ad, cok, birim in (("Ton", 359, "°"), ("Doygunluk", 100, "%"), ("Parlaklık", 100, "%")):
             k = Kaydirici(ad, 0, cok, 1, 0, ["#000000", "#ffffff"], arac=True, birim=birim)
@@ -1193,6 +1200,8 @@ class PikselPenceresi(Kareler, AnaPencere):
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self.panel.setEnabled(acik)
+        self.secenek.setEnabled(acik)
+        self.bos.setVisible(not acik)
         self.setWindowTitle(f"{self.ad}{' *' if self.kaydedilmemis() else ''} - {self.AD}" if acik else self.AD)
         self._liste_yenile()
         self._renk_yenile()
@@ -1321,10 +1330,10 @@ class PikselPenceresi(Kareler, AnaPencere):
 
     def _renk_yenile(self):
         r = self.s.renkler
-        for b, x, ad in zip(self.renk_d, r, ("Sol", "Sağ")):
+        for i, (b, x, ad) in enumerate(zip(self.renk_d, r, ("Sol", "Sağ"))):  # kaydırıcılar çerçeveli olanı ayarlar
             b.setText(f"{ad}  {x}")
             yazi = "#000000" if QColor(x).lightness() > 130 else "#ffffff"
-            b.setStyleSheet(f"QPushButton {{ background: {x}; color: {yazi}; }}")
+            b.setStyleSheet(f"QPushButton {{ background: {x}; color: {yazi}; border: {1 if i else 2}px solid {tema.KENAR if i else tema.VURGU}; }}")
         self._hsv_yaz(r[0])
         self.ton.yaz(self.ton.renkler if r[0] in self.ton.renkler else P.tonlar(r[0]), *r)
         palet = self.b.palet if self.b else ()
@@ -1536,13 +1545,13 @@ class PikselPenceresi(Kareler, AnaPencere):
             self.s.renkler = [b.palet[0], b.palet[-1]] if b.palet else self.s.renkler
         self._yenile()
 
-    def yeni(self, en=32, boy=32, palet="Tayf 32"):
-        self._baslat(P.Belge(en, boy, (P.Kat("Katman 1", P.bos(en, boy)),), P.PALETLER[palet]), "Yeni çizim")
+    def yeni(self, en=32, boy=32, palet="Tayf 32", beyaz=False):
+        self._baslat(P.zeminli(en, boy, P.PALETLER[palet]) if beyaz else P.Belge(en, boy, (P.Kat("Katman 1", P.bos(en, boy)),), P.PALETLER[palet]), "Yeni çizim")
 
     def yeni_sor(self):
         d = BoyPenceresi(self, "Yeni çizim", 32, 32, "yeni")
         if d.exec_() == QDialog.Accepted and self.birakilabilir():
-            self.yeni(*d.deger()[:2], d.palet.currentText())
+            self.yeni(*d.deger()[:2], d.palet.currentText(), d.zemin.currentIndex() == 0)
 
     def proje_yukle(self, yol):
         """.tpx projesini ya da bir resmi açar."""
