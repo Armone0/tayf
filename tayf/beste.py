@@ -203,6 +203,18 @@ def desen_ekle(v, kopya=None):
     return d
 
 
+def oto_deseni(v, h, bas, uzun):
+    """h hedefinin otomasyonu için boş bir desen ve düzende boş bir ize konan parçası."""
+    d = desen_ekle(v)
+    d.update(ad=otomasyon.ad(v, h)[:40], uzun=uzun)
+    iz = next((i for i in range(len(v["izler"])) if not any(p["iz"] == i for p in v["parcalar"])), None)
+    if iz is None:
+        v["izler"].append({"ad": f"İz {len(v['izler']) + 1}", "sessiz": False})
+        iz = len(v["izler"]) - 1
+    v["parcalar"].append({"id": yeni_no(v), "iz": iz, "bas": bas, "uzun": uzun, "ofset": 0, "desen": d["id"]})
+    return d
+
+
 def desen_sil(v, no):
     if len(v["desenler"]) > 1:
         v["desenler"] = [d for d in v["desenler"] if d["id"] != no]

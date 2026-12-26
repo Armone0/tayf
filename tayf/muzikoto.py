@@ -412,25 +412,13 @@ class Otomasyonlu:
     def oto_parcasi(self, h):
         """Şarkı boyunca (boşsa dört ölçü) yeni bir otomasyon deseni ve düzende parçası."""
         v = self.v
-        d = self._oto_deseni(h, 0, min(beste.sarki_sonu(v), beste.OLCU * 256) or 4 * self.olcu(True)[1])
+        d = beste.oto_deseni(v, h, 0, min(beste.sarki_sonu(v), beste.OLCU * 256) or 4 * self.olcu(True)[1])
         self._egri_ac(d, h)
         self.egri_no = 0
         self.degisti()
         self.duzen.olc()
         self.desen_sec(d["id"])
         self.sekme.setCurrentIndex(3)
-
-    def _oto_deseni(self, h, bas, uzun):
-        """h için boş bir desen ve düzende boş bir ize konan parçası."""
-        v = self.v
-        d = beste.desen_ekle(v)
-        d.update(ad=otomasyon.ad(v, h)[:40], uzun=uzun)
-        iz = next((i for i in range(len(v["izler"])) if not any(p["iz"] == i for p in v["parcalar"])), None)
-        if iz is None:
-            v["izler"].append({"ad": f"İz {len(v['izler']) + 1}", "sessiz": False})
-            iz = len(v["izler"]) - 1
-        v["parcalar"].append({"id": beste.yeni_no(v), "iz": iz, "bas": bas, "uzun": uzun, "ofset": 0, "desen": d["id"]})
-        return d
 
     def oynandi(self, h, oran=None):
         """Kayıt açıkken çalarken elle değişen ayar eğriye yazılır: desen kipinde açık desene, şarkıda düzendeki otomasyon parçasına, sahnede çalışın kaydına."""
@@ -468,7 +456,7 @@ class Otomasyonlu:
         sinir = beste.OLCU * 256
         bas = max(p["bas"] + p["uzun"] if p else 0, t // sinir * sinir)
         uzun = max(beste.ADIM, min(max(beste.sarki_sonu(v), t + 1) - bas, sinir))
-        d = self._oto_deseni(h, bas, uzun)
+        d = beste.oto_deseni(v, h, bas, uzun)
         d["oto"] = [{"hedef": list(h), "nokta": [[0, self._onceki_oran(h), 0]]}]
         self.degisti(sonra=True)
         self.duzen.olc()

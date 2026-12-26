@@ -183,6 +183,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Çalgılar:** davul, sentezleyici, FM, telli çalgı, piyano ve org; bağlama, kopuz, ut, ney ve darbuka dahil 40'tan çok hazır ses. Hepsi hesapla üretilir, kendi ses dosyanı da çalgı yaparsın
 - **Mikser:** her ize düzey, yön, başka ize gönderme ve 15 efekt: ekolayzer, sıkıştırıcı, yankı, oda, koro, bozma ve ötekiler; kick vurunca bası kısan yan zincir
 - **Klavyeyle çalma:** bilgisayarın klavyesi piyano olur, çaldığın notalar desene yazılır
+- **Otomasyon:** düğmeleri zamanla oynatan eğriler; kayıt açıkken çalarken oynattığın düğmeler de eğri olur
 - **Dosyalar:** WAV, MP3, FLAC ve OGG aç, kaydet; mikser izlerini ayrı ayrı ver; MIDI al, MIDI ver
 
 ## İndir ve dene
