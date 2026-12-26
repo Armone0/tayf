@@ -66,7 +66,8 @@ MASKE_AYAR = [ISIK[0], ISIK[1], ISIK[2], ISIK[3], RENK[0], RENK[3], DETAY[1],
               ("ton_kay", "Rengi kaydır", -180, 180, 1)]  # yalnız maskede
 MASKE_TEMEL = len(MASKE_AYAR)  # sonrakiler arayüzde "Daha fazla ayar" altında durur
 MASKE_AYAR += [ISIK[4], ISIK[5], RENK[1], RENK[2], DETAY[0], DETAY[2],
-               ("keskinlik", "Keskinlik", -100, 100, 1), ("gren_azalt", "Gren azaltma", 0, 100, 1)]
+               ("keskinlik", "Keskinlik", -100, 100, 1), ("gren_azalt", "Gren azaltma", 0, 100, 1),
+               ("bulanik", "Bulanıklık", 0, 100, 1)]  # mercek bulanıklığı; yalnız maskede
 MASKE_RENK = [k for k in RENKLENDIRME if k[0][-2:] in ("_t", "_d")]  # maskede tekerler; parlaklığı pozlama, gölge ve parlak verir
 NOKTA_RENK = [("ton", "Ton", -180, 180, 1), ("doygunluk", "Doygunluk", -100, 100, 1),  # tek renk ayarı: p["renkler"]'in her biri
               ("parlaklik", "Parlaklık", -100, 100, 1), ("yayilim", "Yayılım", 0, 100, 1)]
@@ -233,6 +234,21 @@ def yeni_maske(tur, merkez=(0.5, 0.35)):
     else:
         m.update(m=[x, y], rx=0.18, ry=0.18, yumusak=0.6)
     return m
+
+
+def minyatur(w, h, p):
+    """Tilt-shift: ortada yatay bir kuşak net kalır, üstü ve altı bulanıklaşır, renkler canlanır. Tek maskenin iki parçası."""
+    M, (W, H) = donusum(w, h, p)
+
+    def yer(y):
+        x, y, z = np.linalg.inv(M) @ (W / 2, H * y, 1)
+        return [float((x / z + 0.5) / max(w, h)), float((y / z + 0.5) / max(w, h))]
+    ust, alt = yeni_maske("dogrusal"), yeni_maske("dogrusal")
+    ust.update(a=yer(0.1), b=yer(0.45))
+    alt.update(a=yer(0.95), b=yer(0.65), birles="ekle")
+    ust["ayar"].update(bulanik=60.0, doygunluk=20.0)
+    ust["ad"] = "Minyatür"
+    return [ust, alt]
 
 
 # ---------- dosyadan gelen ayarı doğrulama ----------
@@ -1289,6 +1305,25 @@ def _cilt(im, guc, olcek):
     return np.clip(im + (ten * fark * (0.85 * guc))[..., None], 0, 1).astype(np.float32)
 
 
+def _mercek(im, alan, olcek):
+    """Netlik dışı bulanıklık: ışık noktaları yuvarlak büyür. alan: 0..1; yarıçap onunla artar, net yerin rengi bulanığa taşmaz."""
+    h, w = im.shape[:2]
+    c = np.clip(im, 0, 1) ** 2.2  # ışıkta toplanır: parlak noktalar sönmesin
+    t, y = alan * 3, im  # üç yarıçap, aradakiler karışım
+    for i, r in enumerate((6, 12, 24)):
+        s = min(16, 2 ** int(math.log2(max(1, r * olcek / 6))))
+        g = np.maximum(np.clip(t - i, 0, 1), 0.004)
+        a = cv2.resize(np.dstack([c * g[..., None], g]).astype(np.float32), (math.ceil(w / s), math.ceil(h / s)), interpolation=cv2.INTER_AREA)
+        k = max(1, r * olcek / s)
+        n = 2 * math.ceil(k) + 1
+        u = np.hypot(*np.mgrid[-(n // 2):n // 2 + 1, -(n // 2):n // 2 + 1])
+        daire = np.clip(k + 0.5 - u, 0, 1).astype(np.float32)
+        a = cv2.filter2D(a, -1, daire / daire.sum(), borderType=cv2.BORDER_REPLICATE)
+        a = cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR)
+        y = y + ((np.maximum(a[..., :3], 0) / np.maximum(a[..., 3:], 1e-3)) ** (1 / 2.2) - y) * np.clip(t - i, 0, 1)[..., None]
+    return y.astype(np.float32)
+
+
 def _parilti(im, guc, olcek):
     """Parlak yerlerin ışığı çevresine yumuşakça taşar (merceğe takılan yumuşatma süzgeci gibi); ayrıntı altta kalır."""
     isik = np.clip(cv2.cvtColor(im, cv2.COLOR_RGB2GRAY) * 2 - 0.8, 0, 1)  # 0.4'ten koyusu ışık yaymaz
@@ -1328,6 +1363,8 @@ def _isle(kaynak, p, roi):
     for alan, ayar in maskeler:
         if ayar.get("gren_azalt"):
             im = im + (_gren_azalt(im, ayar["gren_azalt"] / 100, 0, olcek) - im) * alan[..., None]
+        if ayar.get("bulanik"):
+            im = _mercek(im, alan * (ayar["bulanik"] / 100), olcek)
 
     if p["cilt"]:
         im = _cilt(im, p["cilt"] / 100, olcek)

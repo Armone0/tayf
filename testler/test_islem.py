@@ -305,6 +305,36 @@ def test_maskede_egri_ve_renk():
     assert I.temizle({"maskeler": [eski, {**tam, "egri": I.varsayilan()["egri"]}, {**tam, "egri": "x"}]})["maskeler"] == [tam] * 3
 
 
+def test_mercek():
+    """Maskenin içi bulanıklaşır, dışı aynı kalır; net yerin rengi bulanığa taşmaz; bölge hesabı ve büyük boy aynı görünür."""
+    def kare(k):
+        im = np.full((800 * k, 1200 * k, 3), 60, np.uint8)
+        im[:, 600 * k:] = 200
+        im[380 * k:420 * k, 200 * k:240 * k] = 250
+        return im
+    im = kare(1)
+    p = ayarli()
+    m = I.yeni_maske("dogrusal")
+    m.update(a=[590 / 1200, 0.3], b=[600 / 1200, 0.3])  # solu bulanık, sağı net
+    m["ayar"]["bulanik"] = 100.0
+    p["maskeler"] = [m]
+    a, b = I.isle(im, ayarli()), I.isle(im, p)
+    assert np.abs(b - a)[:, 602:].max() < 0.004 and b[400, 203, 0] < 0.9 and b[400, 190, 0] > a[400, 190, 0] + 0.03
+    assert np.abs(b - a)[100:300, 560:580].max() < 0.06, "açık taraf koyuya taşmamalı"
+    assert np.abs(I.isle(im, p, (130, 300, 330, 500)) - b[300:500, 130:330]).max() < 0.01
+    buyuk = cv2.resize(I.isle(kare(3), p), (1200, 800), interpolation=cv2.INTER_AREA)
+    assert np.abs(buyuk - b)[350:450, 150:300].max() < 0.04, "dışa aktarma önizlemeye benzer"
+    for k in ({}, {"don": 1}, {"kutu": [0.2, 0.2, 0.8, 0.8]}):
+        p = ayarli()
+        p["kirp"].update(k)
+        ham = I.isle(im, p)
+        p["maskeler"] = I.minyatur(1200, 800, p)
+        assert I.temizle(json.loads(json.dumps(p)))["maskeler"] == p["maskeler"]
+        H = ham.shape[0]
+        alan = I.grup_ciz(p["maskeler"], I.donusum(1200, 800, p)[0], ham.shape[1::-1], (1200, 800))
+        assert alan[round(H * 0.55)].max() < 0.01 and alan[2].min() > 0.99 and alan[H - 2].min() > 0.99, k
+
+
 def test_parilti():
     """Işık karanlığa yumuşakça taşar, uzağa ve karanlık fotoğrafa dokunmaz; bölge hesabı ve büyük boy aynı görünür."""
     def kare(k):

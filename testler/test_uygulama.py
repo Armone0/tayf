@@ -353,6 +353,14 @@ def main(cikti):
         w._durdu()
         w.hsl_bolum.baslik.setChecked(False)
 
+        # minyatür: tek maske, iki parça; tek geri alma
+        w.minyatur()
+        assert [m["birles"] for m in w.p["maskeler"][-2:]] == ["", "ekle"] and w._maske() is w.p["maskeler"][-2] and w.maske_kaydirici["bulanik"].deger() == 60
+        cek("4d_minyatur")
+        w._ayarla(copy.deepcopy(eski))
+        w._durdu()
+        w._arac("el")
+
         # başka fotoğrafın renklerini alma
         renkli, kutu = d / "ornek.png", uygulama.QFileDialog.getOpenFileName
         Image.new("RGB", (40, 30), (200, 120, 40)).save(renkli)
