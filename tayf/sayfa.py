@@ -362,7 +362,8 @@ class Sayfa(DuzenStudyo):
     ACMA = ("Belge aç", "klasor")
     VARSAYILAN = BILGI  # yeni belgenin ayarları
     CIKTI = ("pdf", "png", "jpg")  # dışa aktarma türleri, ilki önerilen
-    GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"))
+    GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"),
+              ("Akana'daki tahtaya", "tahta", "tahta"))
 
     def __init__(self):
         super().__init__()
