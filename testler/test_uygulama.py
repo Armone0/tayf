@@ -383,6 +383,18 @@ def main(cikti):
         uygulama.QFileDialog.getOpenFileName = lambda *a: (str(renkli), "")
         try:
             w.renk_aktar()
+            # gökyüzü değiştirme: özgün dosyaya dokunmaz, yanına yazar
+            ekle, degistir, isler = w.coklu_isci.ekle, uygulama.coklu.gokyuzu_degistir, []
+            w.coklu_isci.ekle, uygulama.coklu.gokyuzu_degistir = lambda *a: isler.append(a), lambda a, b: a if b.shape == (30, 40, 3) else None
+            try:
+                w.gokyuzu_degistir()
+                (_, hedef), is_ = isler[0]
+                is_()
+            finally:
+                w.coklu_isci.ekle, uygulama.coklu.gokyuzu_degistir = ekle, degistir
+            assert hedef.parent == w.yol.parent and hedef != w.yol and hedef.stat().st_size
+            hedef.unlink()
+            w.bildirim.hide()
         finally:
             uygulama.QFileDialog.getOpenFileName = kutu
         assert w.p["egri"]["b"] != islem.DUZ_EGRI and not w.hazir_guc.isHidden() and w.hazir_guc.deger() == 70

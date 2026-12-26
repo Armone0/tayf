@@ -245,6 +245,7 @@ class Pencere(AnaPencere):
         self.e_isik = {k: E(y, ad, lambda _, k=k: self._isik_sec(k), None, True, grup=g)
                        for k, ad in ((None, "Çekildiği gibi"), *((k, v[0]) for k, v in islem.CEKIM_ISIGI.items()))}
         m.addMenu(self.duzelt_menu)
+        E(m, "Gökyüzünü değiştir...", self.gokyuzu_degistir).setIcon(tema.simge("gokyuzu"))
         self.e_buyut = E(m, "Yapay zekâyla netleştir ve büyüt...", self.buyut_sor)
         self.e_buyut.setIconText(" Netleştir ve büyüt")
         self.e_buyut.setToolTip("Yapay zekâ greni temizler, ayrıntıyı netleştirir; istersen fotoğrafı büyütür")
@@ -2616,6 +2617,24 @@ class Pencere(AnaPencere):
         self.bildir("Büyütme hazırlanıyor...")
         self.coklu_isci.ekle(("buyut", hedef), is_)
 
+    def gokyuzu_degistir(self):
+        """Açık fotoğrafı ayarlarıyla işler, gökyüzünü seçilen fotoğrafınkiyle değiştirip yanına yeni dosya yazar."""
+        tur = " ".join("*" + u for u in sorted(dosya.UZANTILAR))
+        secilen, _ = QFileDialog.getOpenFileName(self, "Gökyüzü alınacak fotoğraf", self.ayar.value("gok_klasor", str(self.yol.parent)), f"Fotoğraflar ({tur})")
+        if not secilen:
+            return
+        secilen = Path(secilen)
+        self.ayar.setValue("gok_klasor", str(secilen.parent))
+        self._durdu()
+        yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
+        hedef = dosya.bos_ad(yol.with_name(f"{yol.stem}_gokyuzu.jpg"))
+
+        def is_():
+            gok = islem.isle(self._ac_adli(secilen), dosya.ayar_oku(secilen)[0], tur=np.uint8)
+            dosya.disa_aktar(None, hedef, coklu.gokyuzu_degistir(islem.isle(im, p, tur=np.uint8), gok), islem.varsayilan(), 95)
+        self.bildir("Gökyüzü değiştiriliyor...")
+        self.coklu_isci.ekle(("gokyuzu", hedef), is_)
+
     def panorama(self):
         yollar = self._coklu_secili("Panorama", 12)
         if not yollar:
@@ -2652,7 +2671,7 @@ class Pencere(AnaPencere):
             return
         if self.yol and self.yol.parent == veri.parent and self.yol == kaynak:  # büyütme sürerken geçilen fotoğraftan koparma
             self.konum_ac(veri)
-        self.bildir(f"✓ {'Hazır' if tur == 'buyut' else 'Birleştirildi'}: {veri.name}", veri)
+        self.bildir(f"✓ {'Hazır' if tur in ('buyut', 'gokyuzu') else 'Birleştirildi'}: {veri.name}", veri)
 
     def _coklu_hata(self, etiket, hata):
         self.bildirim.hide()
@@ -2661,7 +2680,7 @@ class Pencere(AnaPencere):
             if hata == "Durduruldu":
                 self.bildir("Büyütme durduruldu")
                 return
-        QMessageBox.warning(self, "Büyütülemedi" if etiket[0] == "buyut" else "Birleştirilemedi", hata)
+        QMessageBox.warning(self, {"buyut": "Büyütülemedi", "gokyuzu": "Gökyüzü değişmedi"}.get(etiket[0], "Birleştirilemedi"), hata)
 
     def _kolaj_sor(self, d, yollar):
         if d.exec_() != QDialog.Accepted:

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Birkaç fotoğraftan tek görüntü: kolaj, HDR, odak birleştirme, panorama, uzun pozlama ve yıldız izi. Arayüzden bağımsız."""
+"""Birkaç fotoğraftan tek görüntü: kolaj, HDR, odak birleştirme, panorama, uzun pozlama, yıldız izi ve gökyüzü değiştirme. Arayüzden bağımsız."""
 import math
 
 import cv2
@@ -309,3 +309,70 @@ def _ic_kutu(p):
             break
         y0, y1, x0, x1 = y0 + (i == 0), y1 - (i == 1), x0 + (i == 2), x1 - (i == 3)
     return p[y0:y1, x0:x1]
+
+
+# ---------- gökyüzü değiştirme ----------
+
+def _gok_kutusu(m):
+    """Maskede yalnız gökyüzü olan en büyük dikdörtgen: (x0, y0, x1, y1), 0..1."""
+    h, w = 120, 160
+    dolu = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA) > 215
+    boy, en_iyi, kutu = np.zeros(w + 1, int), 0, None
+    for y in range(h):
+        boy[:w] = np.where(dolu[y], boy[:w] + 1, 0)
+        yigin = []
+        for x in range(w + 1):  # sondaki 0 yığını boşaltır
+            sol = x
+            while yigin and yigin[-1][1] >= boy[x]:
+                sol, b = yigin.pop()
+                if b * (x - sol) > en_iyi:
+                    en_iyi, kutu = b * (x - sol), (sol / w, (y - b + 1) / h, x / w, (y + 1) / h)
+            yigin.append((sol, boy[x]))
+    return kutu
+
+
+def gokyuzu_degistir(im, yeni):
+    """im: uint8 RGB; gökyüzünün yerine yeni fotoğrafın (uint8 RGB) gökyüzünü koyar. Yerin ışığını da biraz yeni gökyüzüne yaklaştırır."""
+    H, W = im.shape[:2]
+    m, my = islem.gokyuzu_bul(im), islem.gokyuzu_bul(yeni)
+    if m is None:
+        raise ValueError("Bu fotoğrafta gökyüzü bulunamadı.")
+    kutu = _gok_kutusu(my) if my is not None else None
+    if kutu is None or (kutu[2] - kutu[0]) * (kutu[3] - kutu[1]) < 0.08:
+        raise ValueError("Seçtiğin gökyüzü fotoğrafında yeterince büyük, boş bir gökyüzü bulunamadı.")
+    h, w = m.shape
+    k = islem.kucult(im, 640).astype(np.float32)
+    # Eski gökyüzünün düz rengi: yalnız kesin gökyüzünden, kenara doğru yayılarak
+    kesin = cv2.erode((m > 250).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+    s = 0.03 * w
+    pay, payda = cv2.GaussianBlur(k * kesin[..., None], (0, 0), s), cv2.GaussianBlur(kesin, (0, 0), s)
+    ort = k[kesin > 0].mean(0) if kesin.any() else k[m > 128].mean(0)
+    eski = (pay + 1e-3 * ort) / (payda + 1e-3)[..., None]
+    # Dal ve yaprak yalnız kenara yakın korunur; açıkta kalan bulut ve kuş eski gökyüzüyle gider
+    uzak = cv2.distanceTransform((m > 128).astype(np.uint8), cv2.DIST_L2, 5)
+    kenar = np.clip(2 - uzak / (0.02 * w), 0, 1).astype(np.float32)
+    # Yeni gökyüzü: eskisinin kapladığı yere sığacak en küçük boyda, altı ufka oturur
+    satir = np.flatnonzero((m > 25).any(1))
+    boy = min(H, math.ceil((satir[-1] + 1) / h * H))
+    yh, yw = yeni.shape[:2]
+    g = yeni[round(kutu[1] * yh):round(kutu[3] * yh), round(kutu[0] * yw):round(kutu[2] * yw)]
+    o = max(W / g.shape[1], boy / g.shape[0])
+    ew, eh = W / o, boy / o
+    x, y = (g.shape[1] - ew) / 2, g.shape[0] - eh
+    g = cv2.warpAffine(g, np.float32([[o, 0, -x * o + (o - 1) / 2], [0, o, -y * o + (o - 1) / 2]]), (W, boy), flags=cv2.INTER_CUBIC if o > 1 else cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    isik = np.clip((g.reshape(-1, 3).mean(0) + 12) / (ort + 12), 0.4, 1.6) ** 0.3
+    sonuc = np.empty_like(im)
+    for a in range(0, H, 512):  # şerit şerit: büyük fotoğrafta ara diziler gigabaytlar tutardı
+        b = min(H, a + 512)
+        M = np.float32([[w / W, 0, (w / W - 1) / 2], [0, h / H, a * h / H + (h / H - 1) / 2]])
+        ma, es, ke = (cv2.warpAffine(z, M, (W, b - a), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE) for z in (m, eski, kenar))
+        t, ma = im[a:b].astype(np.float32), (ma.astype(np.float32) / 255)[..., None]
+        yer = t * isik
+        ust = np.zeros_like(t)
+        if a < boy:
+            ust[:min(b, boy) - a] = g[a:min(b, boy)]
+        # Kenarda kalan fark yalnız koyuysa daldır; açık fark eski gökyüzünün halesidir
+        dal = np.clip((es - t).max(2) / np.maximum(es.max(2), 1) * 2.2 - 0.25, 0, 1) * ke
+        ma = ma * (1 - dal[..., None])
+        sonuc[a:b] = np.clip(yer * (1 - ma) + ust * ma, 0, 255) + 0.5
+    return sonuc
