@@ -13,7 +13,7 @@ from PyQt5.QtCore import QEvent, QRect, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QLinearGradient, QPainter, QShowEvent
 from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
                              QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
-                             QStackedWidget, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
+                             QStackedWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 import beste
 import besteci
@@ -36,7 +36,7 @@ from muzikderin import Derinli
 from muzikefekt import BozmaEgrisi, Efektli, EkolayzerEgrisi
 from muzikeklenti import EklentiPaneli, Eklentili
 from muzikkit import COK_KAYITLI, Kitli, PedPaneli
-from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
+from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sekmeler, Sor, cizgi, virgul
 from muzikses import Klipli
 from muziksahne import Sahneli
 from muzikyardim import Yardimcili
@@ -514,7 +514,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             b.setShortcut(f"Alt+{no}")
             b.clicked.connect(lambda _, ad=ad: self.arac_sec(ad))
             self.arac_g.addButton(b)
-        self.sekme = QTabWidget(objectName="konsol")
+        self.sekme = Sekmeler(objectName="konsol")
         self.sekme.setIconSize(QSize(14, 14))
         self.sekme.addTab(alan(serit(kanal_ekle, doldur, ritimler, self.r_grup, None, QLabel("Alt ile sürükle:", objectName="ipucu"), self.r_deger), self.raf_kay), "Kanallar")
         self.sekme.addTab(alan(serit(self.p_kanal, dilimler(self.arac_d.values()), cizgi(), araclar, None, "Gam", self.kok, self.gam, self.koma_k, self.gama_yapis, izgara(self.piyano, "Yakınlığa göre")), self.piyano), "Piyano")
@@ -540,6 +540,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.sekme.addTab(self._sahne_kur(serit, alan), "Sahne")
         for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz", "dalga", "olcer", "kareler")):
             self.sekme.setTabIcon(i, tema.simge(r, tema.YAZI2))
+        self.sekme.adlari_al()
         self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
         self.duzen_d = MenuDugmesi("Düzen 1")
         tema.menu_tak(self.duzen_d, QMenu(self.duzen_d))
@@ -651,10 +652,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.k_ad.editingFinished.connect(self._kanal_adi)
         self.k_renk = QToolButton(toolTip="Kanalın rengi")
         self.k_renk.setPopupMode(QToolButton.InstantPopup)
-        s = QHBoxLayout()
-        s.addWidget(self.k_ad, 1)
-        s.addWidget(self.k_renk)
-        d.addLayout(s)
+        self.k_renk.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.k_renk.setFixedHeight(22)
+        d.addWidget(self.k_ad)
+        d.addLayout(satir("Renk", self.k_renk))
         self.k_calgi = MenuDugmesi(objectName="calgi")
         self.k_calgi.setIconSize(QSize(16, 16))
         self.k_calgi.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
@@ -907,7 +908,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         E(m, "Kısayolları değiştir...", self.kisayollari_degistir)
         self._kisayol_kur()
 
-        t = QToolBar(movable=False, floatable=False, objectName="genis")
+        t = self.cubuk = QToolBar(movable=False, floatable=False, objectName="genis")
         self.addToolBar(t)
         t.setIconSize(QSize(16, 16))
         t.setContextMenuPolicy(Qt.PreventContextMenu)
@@ -994,6 +995,13 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         ana = t.widgetForAction(a)
         ana.setObjectName("ana")
         ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+
+    def resizeEvent(self, e):
+        """Dar pencerede Ana menü düğmesi simgeye döner; yoksa Dışa aktar » menüsüne düşer."""
+        super().resizeEvent(e)
+        if self.menu_d.toolButtonStyle() == Qt.ToolButtonTextBesideIcon:
+            self._cubuk_genis = self.cubuk.sizeHint().width()
+        self.menu_d.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if self.width() >= self._cubuk_genis else Qt.ToolButtonIconOnly)
 
     def _hazir_menusu(self, m, islev, dosyali=False, kit=True):
         """islev(ad): hazır sesin adı, saklanan sesin yolu ya da ses dosyası için None. kit: kitler de görünür."""
@@ -1645,7 +1653,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         if not hepsi:
             return
         self.k_ad.setText(k["ad"])
-        self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border-radius: 4px; min-width: 16px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
+        self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border: 1px solid #8a8a8a; border-radius: 4px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
         tema.menu_tak(self.k_renk, self._renk_menusu(QMenu(self.k_renk), lambda r: (k.update(renk=r), self.degisti(notalar=False), self.kanal_goster(True))))
         ses_ad = k["ayar"].get("ses") if k["tur"] in ("ornek", "kayit") else k["ayar"].get("ad") if k["tur"] == "eklenti" else k["ayar"]["tur"] if k["tur"] == "davul" else calgi.hazir_adi(k["tur"], k["ayar"])
         ses_ad = "" if ses_ad == calgi.ADLAR[k["tur"]] else ses_ad

@@ -6,7 +6,7 @@ import math
 import numpy as np
 from PyQt5.QtCore import QPoint, QPointF, QRect, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import QInputDialog, QLabel, QMenu, QPushButton, QScrollBar, QSizePolicy, QStyle, QStyleOptionButton, QToolTip, QWidget
+from PyQt5.QtWidgets import QInputDialog, QLabel, QMenu, QPushButton, QScrollBar, QSizePolicy, QStyle, QStyleOptionButton, QTabWidget, QToolTip, QWidget
 
 import beste
 import besteci
@@ -52,6 +52,32 @@ def _yaz(c, r, metin, boy=11, renk=tema.YAZI2, hiza=Qt.AlignLeft | Qt.AlignVCent
     c.setFont(f)
     c.setPen(QColor(renk))
     c.drawText(QRectF(r), int(hiza), QFontMetrics(f).elidedText(metin, Qt.ElideRight, int(r.width())))
+
+
+class Sekmeler(QTabWidget):
+    """Yer daralınca yalnız açık sekmenin adı yazılır, öbürleri simge kalır; adları ipucunda görünür."""
+    adlar, tam, dar = (), 0, False
+
+    def adlari_al(self):
+        self.adlar = [self.tabText(i) for i in range(self.count())]
+        for i, ad in enumerate(self.adlar):
+            self.setTabToolTip(i, ad)
+            self.tabBar().setAccessibleTabName(i, ad)
+        self.currentChanged.connect(lambda _: self.daralt())
+
+    def daralt(self):
+        if not self.dar:
+            self.tam = self.tabBar().sizeHint().width()
+        kose = self.cornerWidget()
+        self.dar = self.tam + (kose.sizeHint().width() if kose else 0) > self.width()
+        for i, ad in enumerate(self.adlar):
+            ad = "" if self.dar and i != self.currentIndex() else ad
+            if self.tabText(i) != ad:
+                self.setTabText(i, ad)
+
+    def resizeEvent(self, e):
+        self.daralt()
+        super().resizeEvent(e)
 
 
 def _saydam(renk, a):
@@ -240,7 +266,7 @@ class KanalRafi(Resimli):
         vurus, olcu = (max(1, x // ADIM) for x in self.P.olcu(False))
         for a in range(bas, son):
             if a % olcu % vurus == 0:
-                _yaz(c, QRectF(self.ax(a) + 1, 2, w * vurus, 16), f"{a // olcu + 1}" if a % olcu == 0 else f"{a // olcu + 1}.{a % olcu // vurus + 1}", 10, tema.YAZI2 if a % olcu == 0 else tema.YAZI3)
+                _yaz(c, QRectF(self.ax(a) + 1, 2, w * vurus, 16), f"{a // olcu + 1}" if a % olcu == 0 else f"{a // olcu + 1}.{a % olcu // vurus + 1}", 10, tema.YAZI if a % olcu == 0 else tema.YAZI2)
         solo = self._solo()
         for i, k in enumerate(self.kanallar()):
             y = self.UST + i * self.SATIR
