@@ -14,6 +14,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- **Ayarlar:** tema, vurgu ve tuval rengi seçince pencere takılmıyor; geçiş yaklaşık dört kat hızlı.
 - **Bitig:** başka bir PDF'in arkasına eklenen form sayfasında yazılı değerler kaybolmaz.
 
 ## [2.17] - 2026-12-26

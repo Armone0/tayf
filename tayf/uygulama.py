@@ -3396,7 +3396,9 @@ def tema_yukle(modul=-1):
     if yeni != tema_yukle.son:
         tema_yukle.son = yeni
         tema.uygula(*yeni[1:])
-        QApplication.instance().setStyleSheet(tema.stil(VERI))
+        a = QApplication.instance()
+        a.setStyleSheet("")  # Qt dolu biçimin üstüne yazınca her parçayı üst parçalarının sayısı kadar yeniden biçimler
+        a.setStyleSheet(tema.stil(VERI))
         for w in QApplication.allWidgets():  # rengini kurulurken yazan parçalar
             if hasattr(w, "tema_degisti"):
                 w.tema_degisti()
