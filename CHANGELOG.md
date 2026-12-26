@@ -19,6 +19,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ayzıt, tek renk ayarı:** Renk karışımındaki "Nokta rengi" ile fotoğrafta bir renge tıkla; yalnız o rengin tonu, doygunluğu, parlaklığı ve yayılımı değişir. En çok 8 renk seçilir, ayarlar hazır ayara ve kopyalamaya da girer.
 - **Akana, oklar ve çizgiler:** dik açılı ok artık aradaki öteki şekillerin de çevresinden dolaşır, şekil çekilince kısa yola döner. Ok ve çizgi tıklaya tıklaya da çizilir: her tıklama bir nokta, Enter bitirir, başladığın yere tıklarsan kapalı şekil olur. Ok uçlarına daire, çubuk ve eşkenar dörtgen eklendi.
 - **Akana, düzenleme:** birden çok öğeyi hizalama, aralıklarını eşitleme ve birlikte döndürme; yatay ve dikey çevirme (`Shift+H`, `Shift+V`); kilitleme (`Ctrl+Alt+L`, kilitli öğe sağ tıkla seçilir); biçimi kopyalayıp yapıştırma (`Ctrl+Alt+C`, `Ctrl+Alt+V`); şekli değiştirme; yeri, ölçüyü ve açıyı sayıyla yazma (`Ctrl+Alt+O`). Yazı şeklin üstünde ya da altında durabilir; yazıyı yandan çekince satırlara bölünür.
+- **Akana, çerçeve:** `F` ile öğelerin çevresine çerçeve çiz; içindekiler onunla taşınır ve kopyalanır, seçili çerçeve tek başına dışa aktarılır. `.excalidraw` dosyalarının çerçeveleri de açılır ve yazılır.
+- **Akana, resim kırpma, arama ve hızlı şema:** resme çift tıklayıp kenarlarını çekince kırpılır, kırpılan yer geri açılabilir. `Ctrl+F` tahtadaki yazıları arar. Seçili şekilde `Ctrl` + ok tuşu o yana bağlı yeni şekil koyar, `Alt` + ok tuşu bağlı şekle geçer.
 - **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
 - **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.
 - **Akana, `.excalidraw` olarak kaydetme:** Dışa aktar penceresinde tür olarak seçilir; şekiller, oklar, yazılar ve resimler öbür programda düzenlenebilir kalır.
@@ -30,6 +32,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- Akana'da şekli sürüklerken silmek ya da geri almak, bırakınca eski hâli geri getiriyordu. Yazı yazarken başka araca geçince çubukta Seç aracı işaretli kalıyordu.
 - Program açılırken ve Umay'da bölüm değiştirirken bir an görünüp kapanan boş pencere artık çıkmaz.
 - **Umay, Ulukayın, Ülgen, Tulpar, hız:** fare gezerken tuval baştan çizilmez; çerçevedeki fotoğraf ve katman listesi daha hızlı yenilenir.
 
