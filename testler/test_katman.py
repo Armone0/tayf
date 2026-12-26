@@ -4,6 +4,7 @@
 
 Bölümlerin yarısı: python testler/test_katman.py 1/2   (öbür yarısı 2/2)
 """
+import gzip
 import io
 import json
 import math
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 import cv2
@@ -26,6 +28,8 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import arkaplan
 import egitim
 import islem
+import klasor
+import psdoku
 import katman as K
 from cizim import Cizim
 from sayfa import Sayfa
@@ -448,6 +452,182 @@ def test_maske(d, cek):
         QTest.mouseRelease(s, Qt.LeftButton, pos=ekran(s, 3200, 1550))
         sure[ad] = np.median(t)
     print(f"24 MP fırça hareketi: resim {sure['resim']:.0f} ms, maske {sure['maske']:.0f} ms")
+    st.kayitli = st.sira
+    st.close()
+
+
+def test_klasor(d, cek):
+    """Katman klasörü: birlikte görünür, solar, taşınır, silinir; içine girilir, dışına çıkılır; projede ve geri almada yerinde."""
+    def kare(ad, x, y, renk):
+        im = K.bos(100, 100)
+        im.fill(QColor(renk))
+        return K.Katman(ad, x, y, im)
+
+    def yapi():
+        return [(k.ad, k.klasor["no"] if k.klasor else 0) for k in s.katmanlar]
+
+    def renk(x, y):
+        return K.birlestir(s.katmanlar, 400, 300).pixelColor(x, y).name()
+    st = K.Studyo()
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.resize(1280, 820)
+    st.show()
+    zemin = K.bos(400, 300)
+    zemin.fill(Qt.white)
+    st.belge_ac(400, 300, [K.Katman("zemin", 200, 150, zemin), kare("a", 80, 80, "#ff0000"), kare("b", 130, 130, "#00ff00"), kare("c", 300, 150, "#0000ff")], "klasör")
+    s, L = st.s, st.liste
+    L.clearSelection()
+    L.item(1).setSelected(True)
+    L.item(2).setSelected(True)
+    assert [k.ad for k in s.birlikte] == ["a", "b"] and not st.e_kirp.isEnabled()
+    st.klasore_koy()
+    assert yapi() == [("zemin", 0), ("a", 1), ("b", 1), ("c", 0)] and L.count() == 5 and s.klasor == 1 and st.karisim.currentText() == klasor.GECIRGEN
+    st._opaklik_yaz(50)
+    st._bekleyeni_yaz()
+    assert renk(50, 50) in ("#ff7f7f", "#ff8080") and renk(110, 110) in ("#7fff7f", "#80ff80"), "içindekiler birbirine karışmadan solar"
+    st._karisim_yaz("Çarp (koyulaştır)")
+    st._opaklik_yaz(100)
+    s.katmanlar[0].im.fill(QColor("#ffff00"))
+    s.katmanlar[0].degisti()
+    assert renk(170, 170) == "#00ff00" and renk(50, 50) == "#ff0000"
+    L.item(1).setCheckState(Qt.Unchecked)  # klasör satırının gözü
+    assert renk(50, 50) == "#ffff00" and not s.katmanlar[1].gorunuyor()
+    st._bekleyeni_yaz()
+    K.proje_yaz(d / "k.fdk", 400, 300, s.katmanlar)
+    o = K.proje_oku(d / "k.fdk")[2]
+    assert [k.klasor for k in o] == [k.klasor for k in s.katmanlar] and o[1].klasor["karisim"] == "Çarp (koyulaştır)" and not o[1].klasor["gorunur"]
+    st.git(-1)
+    assert s.klasor == 1 and s.katmanlar[1].gorunuyor()
+    # birlikte taşınır
+    q = s.gorunus().map(QPointF(80, 80)).toPoint()
+    QTest.mousePress(s, Qt.LeftButton, Qt.ControlModifier, q)
+    suruk(s, q + QPoint(40, 0), Qt.ControlModifier)
+    QTest.mouseRelease(s, Qt.LeftButton, Qt.ControlModifier, q + QPoint(40, 0))
+    kay = s.katmanlar[1].x - 80
+    assert kay > 10 and abs(s.katmanlar[2].x - 130 - kay) < 0.01 and s.katmanlar[3].x == 300
+    cek(st, "78_klasor")
+    # sıralama: klasör bütün gider, katman kenardan girer ve çıkar
+    st.sirala(1)
+    assert yapi() == [("zemin", 0), ("c", 0), ("a", 1), ("b", 1)]
+    st.sirala(-1)
+    L.setCurrentRow(0)
+    assert s.klasor is None and s.katman().ad == "c"
+    st.sirala(-1)
+    assert yapi()[-1] == ("c", 1), "önce klasöre girer"
+    st.sirala(-1)
+    assert yapi() == [("zemin", 0), ("a", 1), ("c", 1), ("b", 1)]
+    st.klasoru_coz()
+    assert yapi() == [("zemin", 0), ("a", 1), ("b", 1), ("c", 0)]
+    # ok: kapanınca içi gizlenir, seçim klasöre geçer; geri alma adımı olmaz
+    L.setCurrentRow(2)
+    adim, r = st.sira, L.visualItemRect(L.item(1))
+    x = next(x for x in range(r.left(), r.right()) if st._klasor_okuna_mi(QPoint(x, r.center().y())))
+    QTest.mouseClick(L.viewport(), Qt.LeftButton, Qt.NoModifier, QPoint(x + 5, r.center().y()))
+    assert L.count() == 3 and s.klasor == 1 and st.sira == adim
+    st.cogalt()
+    assert yapi() == [("zemin", 0), ("a", 1), ("b", 1), ("a", 2), ("b", 2), ("c", 0)] and s.klasor == 2
+    st.sil()
+    assert yapi() == [("zemin", 0), ("a", 1), ("b", 1), ("c", 0)]
+    L.setCurrentRow(1)
+    once = K.birlestir(s.katmanlar, 400, 300)
+    st.alta_birlestir()
+    assert yapi() == [("zemin", 0), ("Klasör 1", 0), ("c", 0)] and np.abs(K.dizi(once).astype(int) - K.dizi(K.birlestir(s.katmanlar, 400, 300))).max() <= 2
+    st.git(-1)
+    assert len(s.katmanlar) == 4
+    # kırpma klasör sınırını aşmaz, bozuk bilgi atılır
+    s.katmanlar[1].kirp = True
+    klasor.duzelt(s.katmanlar)
+    assert not s.katmanlar[1].kirp
+    assert klasor.oku({"no": "x"}, ()) is None and klasor.oku({"no": 3, "opaklik": 9, "karisim": "?"}, ())["opaklik"] == 1.0
+    st.kayitli = st.sira
+    st.close()
+
+
+def test_psd(d, cek):
+    """Başka bir programın yazdığı örnek: klasör, maske, kırpma, efekt, yazı, şekil ve ayar katmanları."""
+    veri = gzip.decompress((Path(__file__).parent / "ornek.psd.gz").read_bytes())
+    w, h, L, uyari = psdoku.oku(veri)
+    k = {x.ad: x for x in L}
+    assert (w, h) == (600, 400) and list(k) == ["Zemin", "Merhaba", "Şekil", "k1", "k2", "kırpılı", "Ton", "Par"], list(k)
+    assert uyari == ["iç içe klasör (dıştakine katıldı)", "Eğriler ayar katmanı"], uyari
+    assert k["k1"].klasor is k["k2"].klasor and k["k2"].klasor["ad"] == "dış" and abs(k["k2"].klasor["opaklik"] - 0.8) < 0.01 and abs(k["k1"].opaklik - 0.5) < 0.01
+    assert k["kırpılı"].kirp and k["kırpılı"].karisim == "Ekran (aç)" and k["k2"].maske and k["k2"].stil["golge"]["ac"] and k["k2"].stil["kontur"]["renk"] == "#ffff00"
+    assert k["Şekil"].vektor["dolgu"] == "#1478c8" and k["Şekil"].vektor["kalinlik"] == 6 and k["Ton"].ayar["ton"] == 30 and k["Par"].ayar["parlaklik"] == 12
+    y = k["Merhaba"]
+    if y.yazi:  # Montserrat paketle gelir; yerine oturmazsa resim kalır
+        assert y.yazi["metin"] == "Merhaba Işık" and y.yazi["renk"] == "#aa2255" and y.yazi["kalin"] and abs(y.x - 300) < 4 and abs(y.y - 100) < 4, (y.x, y.y, y.yazi)
+    for x in L:
+        x.gorunur = x.gorunur and not x.ayar
+    im = K.birlestir(L, w, h)
+    for x, z, renk in ((10, 10, "#e6e6e6"), (175, 260, "#1478c8"), (100, 260, "#000000"), (430, 240, "#2eae2e"), (430, 270, None)):
+        r = im.pixelColor(x, z)
+        assert renk is None and r.name() != "#2eae2e" or max(abs(a - b) for a, b in zip(r.getRgb(), QColor(renk or r).getRgb())) < 4, (x, z, r.name())
+    # sıkıştırmalar ve derinlikler aynı resmi verir
+    a = np.random.default_rng(1).integers(0, 256, (7, 9), np.uint8)
+    fark8, a16 = np.diff(a, axis=1, prepend=np.uint8(0)), a.astype(np.uint16) * 257
+    fark16 = np.diff(a16, axis=1, prepend=np.uint16(0))
+    rle = b"".join(bytes([8]) + s.tobytes() for s in a)
+    for tur, v, bit in ((0, a.tobytes(), 8), (1, bytes(14) + rle, 8), (2, zlib.compress(a.tobytes()), 8), (3, zlib.compress(fark8.tobytes()), 8),
+                        (0, a16.astype(">u2").tobytes(), 16), (3, zlib.compress(fark16.astype(">u2").tobytes()), 16)):
+        assert (psdoku._coz(tur, v, 9, 7, bit, False) == a).all(), (tur, bit)
+    for bozuk in (b"", b"8BPS", veri[:300], veri[:20000], veri[:26] + b"\xff" * 200):
+        try:
+            psdoku.oku(bozuk)
+            raise SystemExit("bozuk PSD açıldı")
+        except ValueError:
+            pass
+    (d / "ornek.psd").write_bytes(veri)
+    st = K.Studyo()
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.resize(1280, 820)
+    st.show()
+    st._resim_ekle(str(d / "ornek.psd"))
+    assert (st.s.w, st.s.h, len(st.s.katmanlar), st.proje) == (600, 400, 8, None)
+    cek(st, "79_psd")
+    st._resim_ekle(str(d / "ornek.psd"))
+    assert len(st.s.katmanlar) == 16 and {k.klasor["ad"] for k in st.s.katmanlar[8:]} == {"ornek"} and st.s.klasor
+    st.git(-1)
+    assert len(st.s.katmanlar) == 8
+    st.kayitli = st.sira
+    st.close()
+
+
+def test_basinc():
+    """Tablet kaleminin basıncı izin kalınlığını, istenirse koyuluğunu değiştirir; fare hep tam basar."""
+    class Kalem:
+        def __init__(self, b, tur=QEvent.TabletMove):
+            self.b, self.tur, self.geri = b, tur, False
+
+        def pressure(self):
+            return self.b
+
+        def type(self):
+            return self.tur
+
+        def ignore(self):
+            self.geri = True
+    st = K.Studyo()
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.show()
+    s = st.s
+    st.belge_ac(300, 200, [K.Katman("a", 150, 100, K.bos(300, 200))], "a")
+    st._arac("firca")
+    s.boy, s.yumusak, s.renk = 40, 0.0, QColor("#000000")
+
+    def iz(basinc):
+        s.katmanlar[0].im.fill(0)
+        e = Kalem(basinc)
+        s.tabletEvent(e)
+        assert e.geri, "Qt fare olayını kendisi üretsin"
+        boya(s, [(50, 100), (150, 100), (250, 100)])
+        s.tabletEvent(Kalem(0.0, QEvent.TabletRelease))
+        a = K.dizi(s.katmanlar[0].im)[:, 150, 3]
+        return int((a > 100).sum()), int(a.max())
+    tam, yarim = iz(1.0), iz(0.5)
+    assert abs(tam[0] - 40) <= 2 and abs(yarim[0] - 21) <= 2 and yarim[1] == 255 and s.basinc == 1.0, (tam, yarim)
+    s.basinc_boy, s.basinc_koyu = False, True
+    koyu = iz(0.3)
+    assert koyu[1] < 200 and iz(1.0) == tam, koyu
     st.kayitli = st.sira
     st.close()
 
@@ -1675,7 +1855,7 @@ if __name__ == "__main__":
         for i, (ad, f) in enumerate((("leke", lambda: (test_leke(), test_leke_saydam())), ("studyo", lambda: test_studyo(Path(d), cek)),
                       ("secim", lambda: test_secim(cek)), ("dayaniklilik", test_dayaniklilik),
                       ("maske", lambda: test_maske(Path(d), cek)), ("sekil_yazi", lambda: (test_tiklanan_sekil(), test_sekil_yazi(Path(d), cek))),
-                      ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("kirpma", lambda: test_kirpma(Path(d), cek)),
+                      ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("klasor", lambda: test_klasor(Path(d), cek)), ("psd", lambda: test_psd(Path(d), cek)), ("basinc", test_basinc), ("kirpma", lambda: test_kirpma(Path(d), cek)),
                       ("ic_efekt", lambda: test_ic_efekt(cek)), ("hizli", lambda: test_hizli_secim(cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
                       ("dar", lambda: (test_dar_pencere(cek), test_secenek_seridi())), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek))))):
             if i % kac == parca - 1 and (not sys.argv[2:] or ad in sys.argv[2:]):

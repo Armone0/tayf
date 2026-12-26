@@ -6,6 +6,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Ülgen, katman klasörleri:** katmanları Ctrl ya da Shift ile seç, Ctrl+G ile klasöre koy. Klasör birlikte gizlenir, solar, karışır, taşınır, çoğalır, silinir; Ctrl+M ile tek resim olur.
+- **Ülgen, PSD açma:** Photoshop dosyaları (`.psd`, `.psb`) katmanları, klasörleri, maskeleri ve efektleriyle açılır; düz renkli şekiller ve tek biçimli yazılar düzenlenebilir gelir. Karşılığı olmayanları söyler. Açık işe klasör olarak da eklenir.
+- **Ülgen, kalem basıncı:** çizim tabletinde bastıkça iz kalınlaşır; Araçlar > Kalem basıncı'ndan koyuluğu da değiştirebilir.
 - **Umay, her sayfada duranlar:** alttaki "Her sayfada" ile logo ve sayfa numarası gibi öğeleri bir kez koyarsın, bütün sayfalarda üstte görünür; istemediğin sayfada gizlersin. Hareket de verebilirsin: sayfa değişince baştan başlamaz.
 - **Umay, PowerPoint:** aşağı doğru birleşik tablo hücreleri tek kutu gelir; kesikli çizgi ve ok ucu korunur.
 - **Mergen, katman kilidi:** kilitli katmana çizilmez, silinmez, birleştirilmez (Ctrl+Alt+L).

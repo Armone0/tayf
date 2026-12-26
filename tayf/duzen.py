@@ -345,7 +345,7 @@ class DuzenTuvali(Sahne):
 
 
 class DuzenStudyo(Studyo):
-    SAHNE, OZET = DuzenTuvali, "Belge özeti"
+    SAHNE, OZET, EK_UZANTI = DuzenTuvali, "Belge özeti", ()
 
     def __init__(self):
         super().__init__()

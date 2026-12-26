@@ -188,14 +188,14 @@
   {"id": "6.12", "ad": "RAW'ı daha çok gerçek dosyayla deneme", "m": "ayzit", "d": "plan", "ilgili": ["cekimisigi"], "not": "İlk örnek dosya geldi.", "onay": "örnek dosyalar"}
 ]},
 {"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"Katmanlarla rahat çalışma ve Photoshop dosyaları.","isler":[
-  {"id": "7.1", "ad": "Katman grupları, kilit ve arama", "m": "ulgen", "d": "plan", "ilgili": ["pulgen"]},
+  {"id": "7.1", "ad": "Katman klasörleri", "m": "ulgen", "d": "bitti", "ilgili": ["pulgen"]},
   {"id": "7.2", "ad": "Kabartma, iç parıltı, saten", "m": "ulgen", "d": "plan", "ilgili": ["ayarkatman"]},
   {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "plan"},
   {"id": "7.4", "ad": "Saç kenarı inceltme", "m": "ulgen", "d": "plan", "ilgili": ["arkaplan"]},
   {"id": "7.5", "ad": "Kukla bükme, perspektifli klon", "m": "ulgen", "d": "plan", "bekler": ["2.1"]},
   {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "plan"},
-  {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "plan", "not": "Denemek için tablet gerekir."},
-  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "plan", "bekler": ["7.1"], "onay": "paket"}
+  {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "bitti", "not": "Gerçek tabletle denenmedi."},
+  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "bitti", "ilgili": ["7.1"], "not": "Paket gerekmedi, okuyucusu kendimizin."}
 ]},
 {"id":"faz8","no":"Faz 8","ad":"Yeni yapay zekâ modelleri","tarih":"","ozet":"Her model ayrı onay ister, yavaş ya da kötü olan eklenmez.","isler":[
   {"id": "8.1", "ad": "Ekran kartıyla hızlandırma", "m": "ortak", "d": "plan", "onay": "paket"},
