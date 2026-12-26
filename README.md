@@ -111,6 +111,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Çizim:** kalem, silgi, doldurma, çizgi, eğri, dikdörtgen, çokgen, elips ve sprey; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
 - **Ayna:** yarısını çiz, öbür yarısı kendisi çıkar; ekseni istediğin yere sürükle
+- **Karo seti ve harita:** çizimi karolara böl, karoları tuvale dizerek sahne kur; bir karoyu değiştirince bütün eşleri değişsin; Tiled haritası (`.tmj`) olarak aktar
 - **Yazı:** Türkçe harfli iki piksel yazı tipi ya da bilgisayarındaki yazı tipleri, bulanmadan
 - **Karo modu:** çizim yan yana döşenir, kenardan çıkan çizgi karşıdan girer; dikişsiz desen için
 - **Işık, gölge, geçiş:** gölge fırçası rengi paletteki komşu tona çeker; renk geçişi titretmeyle karışır; seçtiğin pikseller fırça ucu olur
