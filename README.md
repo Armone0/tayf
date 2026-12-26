@@ -94,6 +94,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Şablonlar:** gönderi, hikâye, video kapağı, sunum, davetiye, afiş, kartvizit, albüm ve kitap kapağı; kendi tasarımını da şablon yaparsın
 - **Öğeler:** 80'den çok şekil, fotoğraf çerçevesi, çizgi, süs ve ikon; tıkla ya da sürükle, fotoğrafı çerçevenin üstüne bırak
+- **Görselden öğe çıkarma:** fotoğrafta bir nesneye tıkla, zemini saydam ayrı bir öğe olsun ve Öğelerim'de kalsın
 - **Yazı:** hazır yazı takımları; tuvalin üstünde çift tıkla ve yaz; gölge, neon, içi boş, yankı gibi tıklanan 9 efekt, kavis ve harf aralığı
 - **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir
 - **Zemin:** düz renk, renk geçişi, desen ya da fotoğraf
