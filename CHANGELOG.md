@@ -6,6 +6,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Mergen, katman kilidi:** kilitli katmana çizilmez, silinmez, birleştirilmez (Ctrl+Alt+L).
+- **Mergen, hareketli WebP ve PNG:** Dışa aktar'da GIF'in yanında iki tür daha; renk sayısı sınırsızdır, yarı saydam pikseller korunur.
 - **Akana, PDF:** Dışa aktar'da PDF; çizgiler ve yazılar büyütünce bozulmaz. Çerçevelerin varsa her biri ayrı sayfa olur.
 - **Akana, SVG açma:** kutular, elipsler, çizgiler ve yazılar düzenlenebilir gelir; açık tahtaya da eklenir. Tahtanın çizemediği parça resim olur.
 - **Akana, öğe listesi:** sağda bütün öğeler sırayla durur; tıkla ve bul, sürükle ve öne ya da arkaya al.

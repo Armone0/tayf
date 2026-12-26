@@ -313,6 +313,11 @@ def test_kareler(d):
     (d / "b.gif").write_bytes(v)
     L = P.kareleri_oku(d / "b.gif")[0]
     assert azaldi and len(L) == 2 and np.array_equal(L[0][..., 3], ton[..., 3]) and np.abs(L[0].astype(int) - ton).max() < 40
+    yari = P.kareli([P.dondur(np.where(x[..., 3:] > 0, x, np.uint8([9, 8, 7, 77]))) for x in kareler], [100, 33, 40, 250], "K", ())
+    for u, sure in ((".png", [100, 33, 40, 250]), (".webp", [100, 33, 40, 250])):  # hareketli PNG ve WebP: yarı saydam da, süre de aynen
+        (d / f"h{u}").write_bytes(P.hareketli(yari, u, None, 2))
+        L, sureler = P.kareleri_oku(d / f"h{u}")
+        assert sureler == sure and len(L) == 4 and all(np.array_equal(x, P.birlestir(P.kareye(yari, j)).repeat(2, 0).repeat(2, 1)) for j, x in enumerate(L)), (u, sureler)
     # tek kare de olur; hareketsiz resim tek karedir
     (d / "c.gif").write_bytes(P.gif(P.kareli(kareler[:1], [100], "K", ()))[0])
     assert np.array_equal(P.kareleri_oku(d / "c.gif")[0][0], kareler[0]) and len(P.kareleri_oku(d / "c.gif")[0]) == 1
@@ -1109,6 +1114,35 @@ def test_karo_penceresi(d):
     p.karo_ac(d / "dunya-karolar.png")
     assert len(p.b.karolar) == 1
     s.grab()
+    p.kayitli = p.b
+    p.close()
+
+
+def test_kilit(d):
+    """Kilitli katmana hiçbir iş dokunmaz; kilit dosyada ve listede durur."""
+    p = pencere()
+    s = p.s
+    surukle(s, (1, 1), (4, 1))
+    p.kat_kilitle()
+    im, sira = p.im, p.sira
+    assert p.b.katmanlar[s.i].kilit and p.e_kilit.text() == "Katmanın kilidini aç"
+    surukle(s, (6, 6), (9, 9))
+    s.renkler[0], eski = "#123456", s.renkler[0]
+    for f in (p.secileni_sil, p.secileni_doldur, lambda: p.secileni_cevir(True), lambda: p.secileni_dondur(1), p.dis_cizgi, lambda: s.it(1, 0), s.donustur, p.kat_sil, lambda: p.kopyala(True)):
+        f()
+        assert s.is_ is None and p.im is im and p.sira == sira, f
+    b = P.renk_degistir(p.b, eski, "#00ff00")
+    assert b.katmanlar[s.i].im is im
+    p.kat_ekle()
+    surukle(s, (2, 2))
+    p.kat_birlestir()
+    assert len(p.b.katmanlar) == 2 and s.a[2, 2, 3] == 255
+    (d / "k.tpx").write_bytes(P.yaz(p.b))
+    assert [k.kilit for k in P.oku(d / "k.tpx").katmanlar] == [True, False]
+    p.liste.setCurrentRow(1)
+    p.kat_kilitle()
+    p.secileni_sil()
+    assert not p.im.any()
     p.kayitli = p.b
     p.close()
 
