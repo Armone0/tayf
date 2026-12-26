@@ -149,7 +149,7 @@ class Pencere(AnaPencere):
         self.tuval.duzenlendi.connect(self._tuval_duzenledi)
         self.tuval.gorunum.connect(self._gorunum_degisti)
         self.tuval.ustunde.connect(self._ustunde)
-        self.tuval.nokta_secildi.connect(lambda n: self._maske_renk_sec(n) if self.tuval.arac == "maske" else self._beyaz_sec(n))
+        self.tuval.nokta_secildi.connect(lambda n: {"maske": self._maske_renk_sec, "nokta": self._nokta_sec}.get(self.tuval.arac, self._beyaz_sec)(n))
         self.tuval.nesne_tiklandi.connect(self._nesne_tikla)
         self.tuval.leke_cizildi.connect(self._leke_ekle)
         self.tuval.leke_kaldir.connect(self._leke_kaldir)
@@ -269,6 +269,7 @@ class Pencere(AnaPencere):
             "leke": E(m, "Leke silme", lambda _: self._arac("leke"), "J", True, grup=g),
             "beyaz": E(m, "Beyaz ayarı damlalığı", lambda _: self._arac("beyaz"), "W", True, grup=g),
             "maske": E(m, "Maske", lambda _: self._arac("maske"), "M", True, grup=g)}
+        self.e_arac["nokta"] = E(m, "Nokta rengi seç", lambda _: self._arac("nokta"), None, True, grup=g)
         y = m.addMenu("Fotoğrafın üstünde sürükle")
         for k, ad in (("ust_t", "Rengin tonunu değiştir"), ("ust_d", "Rengin doygunluğunu değiştir"),
                       ("ust_p", "Rengin parlaklığını değiştir"), ("ust_egri", "Ton eğrisini değiştir")):
@@ -363,12 +364,12 @@ class Pencere(AnaPencere):
         self.ray.setContextMenuPolicy(Qt.PreventContextMenu)
         self.addToolBar(Qt.LeftToolBarArea, self.ray)
         for k, e in self.e_arac.items():
-            if not k.startswith("ust_"):  # ötekiler menüde
+            if not k.startswith(("ust_", "nokta")):  # ötekiler menüde
                 self.ray.addAction(e)
         for e, ad in ((ac, "ac"), (klasor, "klasor"), (self.e_geri, "geri"), (self.e_ileri, "ileri"), (sol, "sola"),
                       (sag, "saga"), (sigdir, "sigdir"), (self.e_once, "oncesi"), (self.e_bolme, "karsilastir"),
                       (self.e_patlama, "uyari"), (self.e_buyut, "degnek"), (onizle, "goz"), (self.e_studyo, "katmanlar"),
-                      *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items() if not k.startswith("ust_"))):
+                      *((e, "damlalik" if k == "beyaz" else k) for k, e in self.e_arac.items() if not k.startswith(("ust_", "nokta")))):
             e.setIcon(tema.simge(ad))
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
@@ -466,6 +467,85 @@ class Pencere(AnaPencere):
             d.addSpacing(4)
             self._ayar_ekle(d, tanimlar)
         d.addSpacing(6)
+
+    def _nokta_kur(self, d):
+        """Tek renk ayarı: seçilen renkler yan yana noktalar, altında seçili olanın kaydırıcıları."""
+        self.nokta_no = 0
+        self.nokta_renk = QPushButton("Nokta rengi: fotoğraftan bir renk seç")
+        self.nokta_renk.setCheckable(True)  # damlalık eldeyken basılı
+        self.nokta_renk.setToolTip("Yalnız tıkladığın rengi değiştirirsin. Başka bir renk için yeniden bas")
+        self.nokta_renk.clicked.connect(lambda v: self._arac("nokta" if v else "el"))
+        kutu = self.nokta_kutu = QWidget()
+        y = QVBoxLayout(kutu)
+        y.setContentsMargins(0, 6, 0, 0)
+        y.setSpacing(0)
+        satir = QHBoxLayout()
+        satir.setSpacing(2)
+        self.nokta_d = []
+        for i in range(islem.NOKTA_COK):
+            b = QToolButton(checkable=True, autoExclusive=True)
+            b.setIconSize(QSize(16, 16))
+            b.setAccessibleName(f"{i + 1}. renk")
+            b.clicked.connect(lambda _, i=i: self._nokta_ac(i))
+            self.nokta_d.append(b)
+            satir.addWidget(b)
+        satir.addStretch(1)
+        self.nokta_sil = QToolButton(icon=tema.simge("sil"), toolTip="Seçili rengi kaldır")
+        self.nokta_sil.setAccessibleName("Seçili rengi kaldır")
+        self.nokta_sil.clicked.connect(self._nokta_kaldir)
+        satir.addWidget(self.nokta_sil)
+        y.addLayout(satir)
+        y.addSpacing(4)
+        self.nokta_kaydirici = {}
+        for k, ad, az, cok, adim in islem.NOKTA_RENK:
+            s = self.nokta_kaydirici[k] = Kaydirici(ad, az, cok, adim, 30 if k == "yayilim" else 0)
+            s.degisti.connect(lambda v, k=k: self._nokta_yaz(k, v))
+            y.addWidget(s)
+        self.nokta_kaydirici["yayilim"].setToolTip("Azken yalnız o renk değişir, çokken ona benzeyen renkler de")
+        d.addSpacing(6)
+        d.addWidget(self.nokta_renk)
+        d.addWidget(kutu)
+
+    def _nokta_goster(self):
+        r = self.p["renkler"]
+        self.nokta_no = min(self.nokta_no, max(0, len(r) - 1))
+        self.nokta_kutu.setVisible(bool(r))
+        for i, b in enumerate(self.nokta_d):
+            b.setVisible(i < len(r))
+            if i < len(r):
+                b.setIcon(tema.renk_simgesi("#%02x%02x%02x" % tuple(round(v * 255) for v in r[i]["renk"])))
+        if r:
+            self.nokta_d[self.nokta_no].setChecked(True)
+            for k, s in self.nokta_kaydirici.items():
+                s.yaz(r[self.nokta_no][k])
+
+    def _nokta_ac(self, i):
+        self.nokta_no = i
+        self._nokta_goster()
+
+    def _nokta_yaz(self, k, v):
+        self.p["renkler"][self.nokta_no][k] = float(v)
+        self.degisti()
+
+    def _nokta_kaldir(self):
+        del self.p["renkler"][self.nokta_no]
+        self._nokta_goster()
+        self.degisti()
+
+    def _nokta_sec(self, nokta):
+        renk = islem.renk_al(islem.objektif(self.foto["orta"], self.p), self.p["lekeler"], nokta)
+        if not renk:
+            return
+        self._arac("el")
+        if len(self.p["renkler"]) >= islem.NOKTA_COK:
+            self.statusBar().showMessage(f"En çok {islem.NOKTA_COK} renk seçilir. Önce birini kaldır.", 8000)
+            return
+        self.p["renkler"].append(islem.yeni_nokta_renk(renk))
+        self.hsl_bolum.baslik.setChecked(True)
+        self._nokta_ac(len(self.p["renkler"]) - 1)
+        self.degisti()
+        QTimer.singleShot(0, lambda: self.panel_alan.ensureWidgetVisible(self.nokta_kutu))
+        self.statusBar().showMessage("Rengi seçtin. Sağdaki Ton, Doygunluk ve Parlaklık yalnız onu değiştirir.", 10000)
 
     def _panel_kur(self):
         ic = QWidget()
@@ -755,7 +835,7 @@ class Pencere(AnaPencere):
             self._ayar_ekle(d, tanim)
         d = self.egri_bolum = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
         self.kanal, self.egri = self._egri_kur(d, self._egri_goster, self.degisti, self._egri_sifirla)
-        d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", oynadi(sum(islem.HSL.values(), islem.KALIBRASYON)), False)
+        d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", lambda p: p["renkler"] or oynadi(sum(islem.HSL.values(), islem.KALIBRASYON))(p), False)
         sekme = self.hsl_sekme = QTabWidget()
         for tur, ad, ne in (("t", "Ton", "Rengi yanındaki renge kaydırır."), ("d", "Doygunluk", "Rengi soldurur ya da canlandırır."),
                             ("p", "Parlaklık", "Rengi koyulaştırır ya da açar."),
@@ -768,12 +848,7 @@ class Pencere(AnaPencere):
             y.addStretch(1)
             sekme.addTab(w, ad)
         d.addWidget(sekme)
-        self.nokta_renk = QPushButton("Nokta rengi: fotoğraftan bir renk seç")
-        self.nokta_renk.setToolTip("Yalnız tıkladığın rengi değiştirirsin: tonunu kaydır, doygunluğunu ve parlaklığını ayarla")
-        self.nokta_renk.clicked.connect(lambda: self.maske_ekle("renk"))
-        d.addSpacing(6)
-        d.addWidget(self.nokta_renk)
-        self.hsl_sekme.currentChanged.connect(lambda i: self.nokta_renk.setVisible(i < 3))  # Kamera bütün renkleri birlikte kaydırır
+        self._nokta_kur(d)
         d = self.renk_bolum = self._bolum("Renklendirme", oynadi(islem.RENKLENDIRME), False)
         self.tekerler = self._teker_kur(d, self._teker)
         sekme = QTabWidget()
@@ -1217,6 +1292,7 @@ class Pencere(AnaPencere):
             s.yaz(self.p["kirp"][k])
         self._egri_goster()
         self._lut_goster()
+        self._nokta_goster()
         self._baglilari_goster()
         self._tekerleri_goster()
         self._maske_listele(self.maske_liste.currentRow())
@@ -1848,11 +1924,14 @@ class Pencere(AnaPencere):
         self.tuval.nesne_bekle = False
         self.e_arac[ad].setChecked(True)
         self.beyaz_d.setChecked(ad == "beyaz")
+        self.nokta_renk.setChecked(ad == "nokta")
         self.tuval.setCursor(Qt.OpenHandCursor if ad == "el" else Qt.CrossCursor)
         if ad != onceki:
             self.statusBar().clearMessage()  # önceki aracın ipucu kalmasın
         if ad == "beyaz":
             self.statusBar().showMessage("Fotoğrafta gri ya da beyaz olması gereken bir yere tıkla.", 10000)
+        if ad == "nokta":
+            self.statusBar().showMessage("Fotoğrafta değiştirmek istediğin renge tıkla.", 10000)
         if ad == "ust_egri":
             self.kanal.button(0).setChecked(True)  # basılan yerin parlaklığı bütün kanalların eğrisinde aranır
             self._egri_goster()

@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Ayzıt, tek renk ayarı:** Renk karışımındaki "Nokta rengi" ile fotoğrafta bir renge tıkla; yalnız o rengin tonu, doygunluğu, parlaklığı ve yayılımı değişir. En çok 8 renk seçilir, ayarlar hazır ayara ve kopyalamaya da girer.
 - **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
 - **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.
 - **Akana, `.excalidraw` olarak kaydetme:** Dışa aktar penceresinde tür olarak seçilir; şekiller, oklar, yazılar ve resimler öbür programda düzenlenebilir kalır.

@@ -331,6 +331,28 @@ def main(cikti):
         w.e_arac["el"].trigger()
         assert not w.egri_bolum.baslik.isChecked()
 
+        # tek renk ayarı: iki renk seç, birini değiştir, kaldır, geri al
+        w.nokta_renk.click()
+        assert t.arac == "nokta" and w.nokta_kutu.isHidden()
+        QTest.mouseClick(t, Qt.LeftButton, pos=nokta)
+        assert t.arac == "el" and not w.nokta_renk.isChecked() and len(w.p["renkler"]) == 1 and not w.nokta_kutu.isHidden()
+        w.nokta_renk.click()
+        QTest.mouseClick(t, Qt.LeftButton, pos=t.ekrana([0.2, 0.1]).toPoint())
+        w.nokta_kaydirici["ton"].cubuk.setValue(60)
+        assert [r["ton"] for r in w.p["renkler"]] == [0, 60] and w.nokta_d[1].isChecked()
+        cek("4c_nokta")
+        w.nokta_d[0].click()
+        assert w.nokta_kaydirici["ton"].cubuk.value() == 0
+        w._durdu()
+        w.nokta_sil.click()
+        assert [r["ton"] for r in w.p["renkler"]] == [60] and w.nokta_kaydirici["ton"].cubuk.value() == 60
+        w._durdu()
+        w._gecmise_git(-1)
+        assert len(w.p["renkler"]) == 2
+        w._ayarla(copy.deepcopy(eski))
+        w._durdu()
+        w.hsl_bolum.baslik.setChecked(False)
+
         # yakınlaştır: tam çözünürlüklü bölge gelsin
         t.yakinlas(1)
         bekle(lambda: t.parca)

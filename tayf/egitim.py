@@ -528,8 +528,8 @@ def yenilik_fotograf(p):
         ("Renk tekerlekleri", "Soldaki teker <b>gölgelerin</b> rengidir. Noktayı maviye doğru sürükle; ortadaki orta tonlar, sağdaki "
          "parlak yerler. Çift tıklama sıfırlar.", lambda: [p.tekerler["golge"], t], ac(p.renk_bolum, p.tekerler["golge"]),
          lambda: any(p.p[f"rb_{b}_d"] for b in p.tekerler)),
-        ("Tek bir rengi değiştir", "<b>Nokta rengi</b> düğmesine basıp fotoğrafta bir renge tıklarsan yalnız o renk seçilir. "
-         "<b>Rengi kaydır</b> ile kırmızı arabayı mavi yapabilirsin.", lambda: [p.nokta_renk, t], ac(p.hsl_bolum, p.nokta_renk), None),
+        ("Tek bir rengi değiştir", "<b>Nokta rengi</b> düğmesine basıp fotoğrafta bir renge tıkla. Altında açılan "
+         "<b>Ton</b> ile kırmızı arabayı mavi yapabilirsin; <b>Yayılım</b> benzer renkleri de katar.", lambda: [p.nokta_renk, t], ac(p.hsl_bolum, p.nokta_renk), lambda: bool(p.p["renkler"])),
         ("Objektif düzeltme", "Geniş açıda dışa bombe yapan çizgileri <b>Fıçı düzeltme</b> doğrultur. Kenarlarda renkli çizgi "
          "varsa altındaki iki ayar onu siler. Biraz oynat.", lambda: [bozulma, t], ac(p.objektif_bolum, bozulma),
          lambda: p.p["bozulma"] != 0),
