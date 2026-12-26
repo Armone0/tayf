@@ -1344,7 +1344,7 @@ def test_animasyon(d):
     assert len(p.b.kareler) == 3 and p.b.en == 64 and not p.kaydedilmemis()
     pen = C.AktarPenceresi(p, p.b._replace(etiketler=(P.Etiket("a", 0, 1),)), 8)
     assert pen.secilen() == "gif" and pen.bolum.count() == 2 and not pen.ayri.isEnabled()
-    pen.tur.setCurrentIndex(1)
+    pen.tur.setCurrentIndex(pen.tur.findData("png"))
     assert pen.secilen() == "png" and pen.ayri.isEnabled()
     # kırpma öbür karelerdeki çizimi kesmez
     p.kirp()
