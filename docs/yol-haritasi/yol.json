@@ -162,6 +162,7 @@
   {"id": "tahtaaktar", "ad": "Tahtayı açık biçimde kaydetme", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 125},
   {"id": "tahtavektor", "ad": "Tahtadan Tulpar ve Ulukayın'a düzenlenebilir şekil", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul", "cizim"], "pr": 126},
   {"id": "tahtaal", "ad": "Öbür modüllerden tahtaya gönderme", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 127},
+  {"id": "tahtaduzen", "ad": "Tahtada dolaşan ok, çok noktalı çizgi, hizalama, kilit ve biçim kopyalama", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul", "tahtadikok"], "pr": 140},
   {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
 ]},
