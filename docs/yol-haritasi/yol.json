@@ -158,7 +158,7 @@
   {"id": "tahtamodul", "ad": "Yeni modül: beyaz tahta", "m": "tahta", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Akana. Sonsuz tahta, elle çizilmiş görünüm, şekillere bağlanan oklar, yazı, kalem, PNG ve SVG. Ana menüde Çizim dalında.", "pr": 71},
   {"id": "tahtahiza", "ad": "Tahtada hizalama kılavuzu ve ızgaraya oturtma", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 122},
   {"id": "tahtadikok", "ad": "Tahtada dik açılı ok", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 123},
-  {"id": "tahtakitap", "ad": "Tahtada hazır şekiller", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"]},
+  {"id": "tahtakitap", "ad": "Tahtada hazır şekiller", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 124},
   {"id": "tahtaaktar", "ad": "Tahtayı açık biçimde kaydetme", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"]},
   {"id": "tahtavektor", "ad": "Tahtadan Tulpar ve Ulukayın'a düzenlenebilir şekil", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul", "cizim"]},
   {"id": "tahtaal", "ad": "Öbür modüllerden tahtaya gönderme", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"]},

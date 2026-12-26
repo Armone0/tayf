@@ -2615,6 +2615,7 @@ class Pencere(AnaPencere):
 
     def kurtarma_baslat(self):
         """Çökmeye karşı ara kaydı açar; geçen seferden kalan varsa sorup geri getirir."""
+        TahtaPenceresi.sekil_dosyasi = VERI / "tahta-sekiller.json"
         d = VERI / "kurtarma"
         d.mkdir(exist_ok=True)
         self.kilit = QLockFile(str(d / "kilit"))

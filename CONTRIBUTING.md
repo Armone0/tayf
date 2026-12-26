@@ -56,7 +56,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor |
 | `pikselciz.py`, `pikselkare.py`, `pikseltablo.py`, `pikselyazi.py`, `pikselfoto.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; sprite tablosu; piksel yazı tipleri; fotoğrafı piksele çevirme; araçların ve karelerin hesabı, paletler ve dosyası |
-| `tahtaciz.py`, `tahta.py` | Akana: beyaz tahta penceresi; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
+| `tahtaciz.py`, `tahta.py`, `tahtasekil.py` | Akana: beyaz tahta penceresi, hazır şekiller; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
 | `muzikoto.py`, `otomasyon.py` | Otomasyon ve Denetçiler sekmeleri; eğrilerin, denetçilerin ve formülün hesabı |
 | `midigiris.py` | MIDI klavye ve düğmeler (winmm, ek paket yok) |
@@ -102,7 +102,7 @@ python exe_yap.py
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
 - `islem.py`, `coklu.py`, `dosya.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
-- `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tasarim.py` ve `tasarimsablon.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
+- `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py` ve `tasarimsablon.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.
 - Uzun işler `Isci` ile arka planda yürür, arayüz donmaz.

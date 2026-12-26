@@ -126,6 +126,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Sonsuz tahta:** istediğin yöne kay, yakınlaş; beyaz, krem ya da koyu zemin
 - **Elle çizilmiş görünüm:** kutu, eşkenar dörtgen, elips, ok, çizgi; titremeyi kapatınca cetvelle çizilmiş gibi durur
 - **Bağlanan oklar:** bir şekilden ötekine sürükle; şekli taşıyınca ok peşinden gelir, ortasından çekince bükülür; istersen yalnız dik açılarla gider
+- **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
 - **Hizalama:** taşırken kılavuz çizgileri çıkar, istersen her şey noktalara oturur
 - **Yazı:** şekle ya da oka çift tıkla ve yaz; kutu yazıya göre uzar
 - **Kalem ve silgi:** hızlıca karala, üstünden geçerek sil; resim yapıştır ya da sürükle

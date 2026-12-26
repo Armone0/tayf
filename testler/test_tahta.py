@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import QApplication, QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import tahta as T
 import tahtaciz as C
+import tahtasekil
 import uygulama
 
 
@@ -157,6 +158,36 @@ def test_dik_ok():
     for i in range(100):
         T.oturt(T.Belge((A, O(2, x=300 + i, y=200), ok(9, (0, 0), (1, 1), bas=T.Bag(1), son=T.Bag(2), dik=True))))
     print("dik ok:", round((time.perf_counter() - t) * 10, 2), "ms")
+
+
+def test_hazir_sekiller():
+    stil = {"cizgi": T.ACIK, "dolgu": T.KOYU_DOLGULAR[2], "doku": "tarama", "kalinlik": 4.0, "stil": "duz", "puruz": 1, "opaklik": 1.0, "tip": "el"}
+    adlar = [ad for _, S in tahtasekil.SEKILLER for ad, _ in S]
+    assert len(adlar) == len(set(adlar)) > 20
+    for _, S in tahtasekil.SEKILLER:
+        for ad, L in S:
+            H = tahtasekil.hazirla(L, stil, "#22252b")
+            b, idler = T.ekle(T.Belge(), H)
+            assert len(idler) == len(L) and T.oku(T.yaz(b)) == b, ad
+            assert len({o.grup for o in b.ogeler}) == 1 and all(T.cizim(o) for o in b.ogeler), ad
+            assert not C.resme(b.ogeler, None, 1).isNull(), ad
+    d = {ad: L for _, S in tahtasekil.SEKILLER for ad, L in S}
+    veri = tahtasekil.hazirla(d["Veri"], stil, "#ffffff")[0]
+    assert T.kapali(veri) and veri.cizgi == T.KOYU and veri.dolgu == T.DOLGULAR[2]
+    assert T.degdi(veri, (80, 40), 3) == 2 and not T.degdi(veri, (4, 6), 3), "eğik kenarın dışı"
+    assert T.degdi(veri._replace(dolgu=""), (80, 40), 3) == 1
+    b = T.oturt(T.Belge((veri, ok(2, (400, 40), (80, 40), son=T.Bag(1)))))
+    assert T.bag_bul(b, (80, 40), 6) == T.Bag(1) and 150 < T.mutlak(b.ogeler[1])[-1][0] < 175, "ok kapalı şeklin kenarında durur"
+    y = C.yazi_yeri(veri._replace(metin="Ad"))[1]
+    assert abs(y.center().x() - veri.w / 2) < 1 and abs(y.center().y() - veri.h / 2) < 1
+    yol = Path(tempfile.mkdtemp()) / "s.json"
+    assert tahtasekil.kendi_oku(yol) == []
+    yol.write_bytes(tahtasekil.kendi_yaz([("Benim", [O(1), O(2, x=9)]), ("İkinci", [veri])]))
+    assert tahtasekil.kendi_oku(yol) == [("Benim", (O(1), O(2, x=9))), ("İkinci", (veri,))]
+    yol.write_text(yol.read_text(encoding="utf-8").replace('"kutu"', '"yok"'), encoding="utf-8")
+    assert [ad for ad, _ in tahtasekil.kendi_oku(yol)] == ["İkinci"], "bozuk şekil ötekileri götürmez"
+    yol.write_text("{")
+    assert tahtasekil.kendi_oku(yol) == []
 
 
 def test_gorunum():
@@ -440,6 +471,44 @@ def test_dik_ok_cizmek():
     kapat(w, p)
 
 
+def test_kitaplik():
+    w, p, s = ac()
+    p.sekil_dosyasi = Path(tempfile.mkdtemp()) / "s.json"
+    p.e_sekiller.trigger()
+    assert not p.sekiller.ekle.isEnabled() and "Kilit" in p.sekiller.d
+    p.sekiller.d["Kilit"].click()
+    n = len(p.b.ogeler)
+    assert n > 1 and len(s.secim) == n and p.s.arac == "sec"
+    p.e_sekiller.trigger()
+    p.sekiller.d["Veri"].click()
+    veri = p.b.ogeler[-1]
+    assert T.kapali(veri) and T.orta(veri) != T.orta(p.b.ogeler[0])
+    assert p.p["dolgu"].isVisibleTo(p.panel), "kapalı şekil boyanır"
+    p.p["dolgu"].secildi.emit(T.DOLGULAR[0])
+    assert p.b.ogeler[-1].dolgu == T.DOLGULAR[0]
+    surukle(s, s.tahtada(dict(s.tutamaclar())["boy", 1, 1]), (900, 700))
+    assert T.kapali(p.b.ogeler[-1]) and p.b.ogeler[-1].w > veri.w
+    sor = C.QInputDialog.getText
+    C.QInputDialog.getText = lambda *a, **k: ("Benimki", True)
+    try:
+        p.e_sekiller.trigger()
+        p.sekiller.ekle.click()
+    finally:
+        C.QInputDialog.getText = sor
+    p.e_sekiller.trigger()
+    p.sekiller.d["Benimki"].click()
+    assert p.b.ogeler[-1].dolgu == T.DOLGULAR[0] and len(p.b.ogeler) == n + 2
+    p.e_sekiller.trigger()
+    p.sekil_sil(0)
+    assert tahtasekil.kendi_oku(p.sekil_dosyasi) == []
+    # elle çizilen çizginin ucu başına gelince kapanır
+    p.adim(T.Belge((T.noktali(O(1, tur="cizgi"), [(100, 100), (300, 100), (300, 300), (110, 200)]),)))
+    s.sec({1})
+    surukle(s, (110, 200), (103, 102))
+    assert T.kapali(p.b.ogeler[0]) and ("nokta", 0) not in dict(s.tutamaclar())
+    kapat(w, p)
+
+
 def test_yazmak():
     w, p, s = ac()
     p._arac("yazi")
@@ -585,6 +654,10 @@ def ekranlar(d):
     p.grab().save(str(d / "tahta-kilavuz.png"))
     fare(s, QEvent.MouseMove, s.ekranda((x, y)), tuslar=Qt.ControlModifier)
     fare(s, QEvent.MouseButtonRelease, s.ekranda((x, y)), tuslar=Qt.ControlModifier)
+    p.e_sekiller.trigger()
+    QTest.qWait(300)
+    p.sekiller.grab().save(str(d / "tahta-sekiller.png"))
+    p.sekiller.close()
     p.zemin.secildi.emit("#22252b")
     p.e_izgara.trigger()
     s.sec(())
