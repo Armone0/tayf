@@ -29,6 +29,7 @@ from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikoto import Otomasyonlu
+from muzikkit import COK_KAYITLI, Kitli, PedPaneli
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
 from muzikses import Klipli
 from parcalar import AnaPencere, Isci, Kaydirici
@@ -41,7 +42,7 @@ TUSLAR = [(0x2C, "Z"), (0x1F, "S"), (0x2D, "X"), (0x20, "D"), (0x2E, "C"), (0x2F
 ILK_YERLESIM = [230, 490], False, False, False
 OLCULER = ((2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (3, 8), (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (10, 8), (12, 8))
 GRUPLAR = {"sentez": {"o1": "1. dalga", "o2": "2. dalga", "o3": "3. dalga", "gur": "Karışım", "a": "Ses zarfı", "suz": "Süzgeç", "lh": "Dalgalanma", "kay": "Perde"},
-           "fm": {"oran": "Titreştiriciler", "a": "Ses zarfı"}, "org": {"c0": "Çekmeler", "tik": "Karakter"}, "ornek": {"temel": "Perde", "bas": "Kayıt", "a": "Ses zarfı"},
+           "fm": {"oran": "Titreştiriciler", "a": "Ses zarfı"}, "org": {"c0": "Çekmeler", "tik": "Karakter"}, "kayit": {"perde": "Perde", "parlak": "Ses"}, "ornek": {"temel": "Perde", "bas": "Kayıt", "a": "Ses zarfı"},
            "eko": {"ak": "Alt uç", "b1": "Bantlar", "ust": "Üst uç"}}
 BIRIM = {"Süre (sn)": " sn", "Hız (Hz)": " Hz", "Karışım": "%", "Tutma": "%", "Oda düzeyi": "%", "Yankı düzeyi": "%"}  # kutuda, sayının yanında
 
@@ -248,8 +249,8 @@ ARAC_KAROLARI = (
     ("Türk müziği", (("Makam ezgisi", "Makam ezgisi", "nota"), ("Tezene vuruşu", "Tezene", "tel"), ("Süsle", "Süsle", "imza"), ("Koma seslerine çek", "Komala", "koma"), ("Makamlar", "Makamlar", "kitap"))),
 )
 ARAC_AD = {"Strum": "Tel tarama", "Flam": "Çift vuruş"}  # ekrandaki adı; besteci.ARACLAR'daki anahtar değişmez
-TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "ornek": "dalga"}
-HAZIR_SIMGE = {"Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum"}
+TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "ornek": "dalga", "kayit": "nota", "kit": "davul"}
+HAZIR_SIMGE = {"Kit": "adimlar", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum"}
 
 
 def karo_paneli(m, gruplar, islev):
@@ -308,7 +309,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -326,7 +327,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         self.aktar_dur, self.arac_ayar, self.vurulan = False, {}, []
         self.motor = seshizmet.SesMotoru(self)
         self.tanitilan, self.tanit_saat = None, QTimer(self, singleShot=True, interval=140)
-        self.tanit_saat.timeout.connect(lambda: self.motor.tanit(self.tanitilan))
+        self.tanit_saat.timeout.connect(lambda: self._tanit_cal(self.tanitilan))
         self.motor.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
         self.motor.hata.connect(self._ses_hatasi)
         self.simgeler = {"piyano": tema._ciz("piyano", tema.YAZI3, 32)}
@@ -742,6 +743,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         E(m, "Farklı kaydet...", self.farkli_kaydet, "Ctrl+Shift+S")
         m.addSeparator()
         E(m, "Ses dosyası ekle...", self.ses_ekle_sor, "Ctrl+I")
+        E(m, "SoundFont ya da SFZ ekle...", self.cok_kayitli_sor)
+        E(m, "Kayıtlardan çalgı kur...", self.calgi_kur_sor)
         E(m, "MIDI dosyası al...", self.midi_al_sor)
         E(m, "MIDI olarak kaydet...", self.midi_ver_sor)
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
@@ -899,8 +902,17 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         ana.setObjectName("ana")
         ana.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
-    def _hazir_menusu(self, m, islev, dosyali=False):
+    def _hazir_menusu(self, m, islev, dosyali=False, kit=True):
+        """islev(ad): hazır sesin adı, saklanan sesin yolu ya da ses dosyası için None. kit: kitler de görünür."""
+        m.addAction(tema.simge("ara"), "Seslerde ara...", lambda: self.ses_ara(islev, kit))
+        a = m.addMenu(tema.simge("kaydet"), "Benim seslerim")
+        a.aboutToShow.connect(lambda a=a: self._sakli_menusu(a, islev, kit))
+        a.hovered.connect(lambda e: self._tanit(e.data()))
+        a.aboutToHide.connect(lambda: self._tanit(None))
+        m.addSeparator()
         for grup, h in calgi.HAZIR.items():
+            if grup == "Kit" and not kit:
+                continue
             a = m.addMenu(tema.simge(HAZIR_SIMGE.get(grup, "nota")), grup)
             for ad in h:
                 a.addAction(ad, lambda ad=ad: islev(ad)).setData(ad)
@@ -1246,7 +1258,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         nota = None
         if self.kayitta and self.caliyor and not self.sarki:
             g, d = self.izgara(self.piyano), self.desen()
-            davul = self.kanal()["tur"] == "davul"
+            davul = self.kanal()["tur"] in ("davul", "kit")
             t = self.motor.tik
             nota = self.nota(int(round(t / g) * g) % d["uzun"], 0 if davul and g % ADIM == 0 else g, p, guc)
             d["nota"].setdefault(str(self.kanal_no), []).append(nota)
@@ -1511,7 +1523,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         self.k_ad.setText(k["ad"])
         self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border-radius: 4px; min-width: 16px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
         tema.menu_tak(self.k_renk, self._renk_menusu(QMenu(self.k_renk), lambda r: (k.update(renk=r), self.degisti(notalar=False), self.kanal_goster(True))))
-        ses_ad = k["ayar"].get("ses") if k["tur"] == "ornek" else k["ayar"]["tur"] if k["tur"] == "davul" else calgi.hazir_adi(k["tur"], k["ayar"])
+        ses_ad = k["ayar"].get("ses") if k["tur"] in ("ornek", "kayit") else k["ayar"]["tur"] if k["tur"] == "davul" else calgi.hazir_adi(k["tur"], k["ayar"])
         ses_ad = "" if ses_ad == calgi.ADLAR[k["tur"]] else ses_ad
         self.k_calgi.setText(" " + calgi.ADLAR[k["tur"]] + (f" · {ses_ad}" if ses_ad else ""))
         self.k_calgi.setIcon(tema.simge(TUR_SIMGE.get(k["tur"], "nota")))
@@ -1526,7 +1538,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
     def _panel(self, paneller, yigin, tur, tanimlar, islev):
         """Türün ayar panelini gösterir; panel ilk istenişte kurulur."""
         if tur and tur not in paneller:
-            p = paneller[tur] = self.ayar_paneli(tur, tanimlar[tur], islev, (lambda ad: ["efekt", self.efekt_no, ad]) if paneller is self.e_paneller else None)
+            p = paneller[tur] = PedPaneli(self, satir) if tur == "kit" else self.ayar_paneli(tur, tanimlar[tur], islev, (lambda ad: ["efekt", self.efekt_no, ad]) if paneller is self.e_paneller else None)
             yigin.addWidget(p)
         for t, p in paneller.items():
             p.setVisible(t == tur)
@@ -1612,8 +1624,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         if ad is None:
             self.ses_ekle_sor()
             return
-        k = beste.kanal_ekle(self.v, *calgi.hazir(ad), ad)
-        self._kanal_eklendi(k)
+        t = self.ses_tanimi(ad)
+        if t:
+            self._kanal_eklendi(beste.kanal_ekle(self.v, *t))
 
     def _kanal_eklendi(self, k):
         self.degisti()
@@ -1628,13 +1641,17 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         if ad is None:
             self.ses_ekle_sor(self.kanal())
             return
+        t = self.ses_tanimi(ad)
+        if not t:
+            return
+        tur, ayar, ad = t
         k = self.kanal()
         eski = k["ad"]
         if any(eski in h for h in calgi.HAZIR.values()):  # adını kullanıcı vermediyse yeni sesin adını alsın
             k["ad"] = ad
             if k["iz"] and self.v["mikser"][k["iz"]]["ad"] == eski:
                 self.v["mikser"][k["iz"]]["ad"] = ad
-        k["tur"], ayar = calgi.hazir(ad)
+        k["tur"] = tur
         k["ayar"], k["kes"] = {**calgi.varsayilan(k["tur"]), **ayar}, k["tur"] == "davul"
         self.degisti()
         self.kanal_goster(True)
@@ -1664,6 +1681,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
     def kanal_menusu(self, k, yer):
         m = QMenu(self)
         self._hazir_menusu(m.addMenu("Çalgıyı değiştir"), self.calgi_degistir, True)
+        m.addAction("Sesi sakla...", lambda: self.sesi_sakla_sor(k))
         m.addAction("Piyanoda aç", lambda: self.piyano_ac(k["id"]))
         m.addAction("Hepsini çal" if k["solo"] else "Yalnız bunu çal", lambda: self.kanal_solo(k))
         g = m.addMenu("Grubu")
@@ -1681,7 +1699,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         m.exec_(yer)
 
     def kanal_kopyala(self, k):
-        y = beste.kanal_ekle(self.v, k["tur"], dict(k["ayar"]), f"{k['ad']} 2")
+        y = beste.kanal_ekle(self.v, k["tur"], json.loads(json.dumps(k["ayar"])), f"{k['ad']} 2")
         y.update({a: json.loads(json.dumps(k[a])) for a in ("duzey", "pan", "perde", "kes", "salinim", "kesgrup", "katman", "grup") if a in k})
         self._kanal_eklendi(y)
 
@@ -2062,13 +2080,16 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         return True
 
     def ses_ekle_sor(self, kanal=None):
-        tur = " ".join("*" + u for u in ses.ACILAN)
+        tur = " ".join("*" + u for u in (*ses.ACILAN, *COK_KAYITLI))
         yollar, _ = QFileDialog.getOpenFileNames(self, "Ses dosyası ekle", "", f"Ses dosyaları ({tur})")
         for y in yollar[:1] if kanal else yollar:
             self.ses_ekle(y, kanal)
 
     def ses_ekle(self, yol, kanal=None):
         """Ses dosyasını yeni bir kanala koyar; kanal verilirse onun çalgısı olur."""
+        if Path(yol).suffix.lower() in COK_KAYITLI:
+            self.cok_kayitli_ekle(yol, kanal)
+            return
         ad = self.ses_ac(yol)
         if not ad:
             return
@@ -2154,7 +2175,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         QMessageBox.warning(self, "Dışa aktarılamadı", m)
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*ses.ACILAN, beste.UZANTI, ".mid", ".midi") for u in e.mimeData().urls()):
+        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*ses.ACILAN, *COK_KAYITLI, beste.UZANTI, ".mid", ".midi") for u in e.mimeData().urls()):
             e.acceptProposedAction()
 
     def dropEvent(self, e):
@@ -2165,7 +2186,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
                 self.proje_yukle(y)
             elif y.suffix.lower() in (".mid", ".midi"):
                 self.midi_al(y)
-            elif self.duzen.rect().contains(yer := self.duzen.mapFrom(self, e.pos())):  # şarkı düzenine bırakıldı: klip
+            elif y.suffix.lower() not in COK_KAYITLI and self.duzen.rect().contains(yer := self.duzen.mapFrom(self, e.pos())):  # şarkı düzenine bırakıldı: klip
                 ad = self.ses_ac(y)
                 if ad:
                     self.klip_koy(ad, self.duzen.yapis(max(0, self.duzen.t(max(yer.x(), self.duzen.SOL))), None, True) if n == 0 else son, self.duzen.satiri(yer.y()))

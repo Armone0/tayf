@@ -68,6 +68,11 @@ class Istek(deque):
         self.geldi.set()
 
 
+def cesit(tik):
+    """Aynı sesin birkaç kaydı varsa hangisinin çalacağını notanın yerine göre dağıtır; her dinleyişte aynıdır."""
+    return int(tik / beste.ADIM) * 2654435761 >> 13
+
+
 class Plan:
     """Projenin çalmaya hazır özeti. Notalar değişmediyse öncekinden alınır."""
 
@@ -78,7 +83,7 @@ class Plan:
         for k in v["kanallar"]:
             a = dict(k["ayar"])
             g = 0.0 if k["sessiz"] or solo and not k["solo"] else kazanc(k["duzey"])
-            self.kanal[k["id"]] = (k["tur"], a, (k["tur"], tuple(a.items()), id(ornekler.get(a.get("ses")))), g * ses.yay(1, k["pan"] / 100), k["iz"], k["perde"],
+            self.kanal[k["id"]] = (k["tur"], a, calgi.anahtar(k["tur"], a, ornekler), g * ses.yay(1, k["pan"] / 100), k["iz"], k["perde"],
                                    frozenset(x["id"] for x in v["kanallar"] if (k["kes"] if x is k else k.get("kesgrup") and k["kesgrup"] == x.get("kesgrup"))))
         self.katman = {k["id"]: k["katman"] for k in v["kanallar"] if k.get("katman")}
         if eski:
@@ -135,7 +140,7 @@ class Plan:
             acik = set(n)
         return {i for i in acik if not M[i]["sessiz"]}
 
-    def nota(self, depo, kanal, perde, tut, son=None, bekleme=False, bicem=(), hiz=1):
+    def nota(self, depo, kanal, perde, tut, son=None, bekleme=False, bicem=(), hiz=1, guc=100, no=0):
         """Notanın sesi; saklanmamışsa hesaplanır. son: {(kanal, perde): en son çalınanın anahtarı}.
         bekleme: yenisi arka planda hazırlanıyorsa aynı tuşun önceki sesiyle yetin."""
         tur, a, anahtar, _, _, kay, _ = self.kanal[kanal]
@@ -144,7 +149,8 @@ class Plan:
         if bicem:
             vurus, fark, kay = bicem
             bicem = vurus, fark, round(kay / hiz / 256) * 256  # süre vuruştan örneğe
-        k = anahtar, perde, tut, bicem
+        katman = calgi.katman(tur, a, perde, guc, no)
+        k = anahtar, perde, tut, bicem, katman
         x = depo.al(k)
         if x is None and bekleme:
             x = depo.al(son.get((kanal, perde)))
@@ -153,7 +159,7 @@ class Plan:
         if son is not None:
             son[kanal, perde] = k
         if x is None:
-            x = calgi.uret(tur, a, perde, tut, self.ornekler, bicem)
+            x = calgi.uret(tur, a, perde, tut, self.ornekler, bicem, katman)
             depo.koy(k, x)
         return x
 
@@ -222,7 +228,7 @@ class Motor:
         p = self.plan
         for k in (kanal, *p.katman.get(kanal, ())) if p else ():
             if k in p.kanal:
-                self.istek.append(("bas", k, perde, guc, p.nota(self.depo, k, perde, tut)))
+                self.istek.append(("bas", k, perde, guc, p.nota(self.depo, k, perde, tut, guc=guc, no=int(time.monotonic() * 1000))))
 
     def birak(self, kanal, perde):
         for k in (kanal, *self.plan.katman.get(kanal, ())) if self.plan else ():
@@ -273,7 +279,7 @@ class Motor:
                     if s.canli and s.kanal == a[0] and s.perde == a[1] and a[0] in p.kanal:
                         tur, ayar, *_ = p.kanal[a[0]]
                         if tur not in calgi.KISA:
-                            self._sustur(s, 0, max(int(ses.sure(ayar.get("r", 20)) * HIZ), 600))
+                            self._sustur(s, 0, max(int(calgi.birakis(tur, ayar) * HIZ), 600))
 
     @staticmethod
     def _sustur(s, n, sure):
@@ -283,7 +289,11 @@ class Motor:
             s.sus, s.sus_n = yer, sure
 
     def _baslat(self, p, kanal, perde, guc, pan, n, x, canli=False):
-        _, _, _, _, _, _, kes = p.kanal[kanal]
+        tur, ayar, _, _, _, ek, kes = p.kanal[kanal]
+        for q in calgi.kesenler(tur, ayar, perde + ek):
+            for s in self.sesler:
+                if s.kanal == kanal and s.perde == q - ek and s.i > 0:
+                    self._sustur(s, n, 300)
         if kes:
             for s in self.sesler:
                 if s.kanal in kes and s.i > 0:  # birlikte başlayanlar birbirini kesmez
@@ -340,7 +350,7 @@ class Motor:
                     break
                 if kanal in p.kanal and (p.kanal[kanal][3].any() or kanal in p.kazanc) and not (atla and self.zar.random() * 100 < atla):
                     n = min(int(n0 + (b - self.tik) / hiz), BLOK - 1)
-                    self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul, bicem, hiz))
+                    self._baslat(p, kanal, perde, guc, pan, n, p.nota(self.depo, kanal, perde, u / hiz, self.son, self.mesgul, bicem, hiz, guc, cesit(b)))
             if self.metronom:
                 vurus, olcu = p.olcu
                 for v in range(int(np.ceil(self.tik / vurus)), int(np.ceil(son / vurus))):
@@ -523,16 +533,19 @@ class Hazirlayici(threading.Thread):
                     break
                 p.klip_sesi(self.m.depo, t[2])
             gorulen = set()
-            for b, u, kanal, perde, *_, bicem in p.olay[i:] + p.olay[:i]:
+            for b, u, kanal, perde, guc, *_, bicem in p.olay[i:] + p.olay[:i]:
                 if self.uyan.is_set() or self.kapan:
                     break  # proje değişti: yeni hâliyle baştan
-                if kanal in p.kanal and (kanal, perde, u, bicem) not in gorulen:
-                    gorulen.add((kanal, perde, u, bicem))
+                if kanal not in p.kanal:
+                    continue
+                k = kanal, perde, u, bicem, calgi.katman(*p.kanal[kanal][:2], perde + p.kanal[kanal][5], guc, cesit(b))
+                if k not in gorulen:
+                    gorulen.add(k)
                     if self.m.depo.boy > SAKLA * 0.9:
                         break
                     t = time.perf_counter()
                     try:
-                        p.nota(self.m.depo, kanal, perde, u / p.hiz(b), bicem=bicem, hiz=p.hiz(b))
+                        p.nota(self.m.depo, kanal, perde, u / p.hiz(b), bicem=bicem, hiz=p.hiz(b), guc=guc, no=cesit(b))
                     except Exception:  # noqa: BLE001  aynı hata çalarken görünür
                         break
                     time.sleep(max(0.001, (time.perf_counter() - t) * min(self.m.yuk, 1)))  # ağır projede sesi hesaplayan iş parçacığına yer aç

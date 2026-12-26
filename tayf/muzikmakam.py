@@ -249,7 +249,7 @@ class Makamli:
     def ince(self, p):
         """Tuşun makamdaki gerçek yeri, sent."""
         m = self.makam() if self.v.get("koma", 1) else None
-        return makam.ince(m, self.v["gam"][0], p) if m and self.kanal()["tur"] != "davul" else 0
+        return makam.ince(m, self.v["gam"][0], p) if m and self.kanal()["tur"] not in ("davul", "kit") else 0
 
     def nota(self, t, uzun, p, guc=100):
         """Yeni nota; makam seçiliyse koma farkıyla."""
@@ -280,7 +280,7 @@ class Makamli:
 
     def ritim_sakla(self, _=False, ad=None):
         d = self.desen()
-        sesler = [{"ad": k["ad"], "tur": k["tur"], "ayar": k["ayar"], "nota": d["nota"][str(k["id"])]} for k in self.v["kanallar"] if d["nota"].get(str(k["id"])) and k["tur"] != "ornek"]
+        sesler = [{"ad": k["ad"], "tur": k["tur"], "ayar": k["ayar"], "nota": d["nota"][str(k["id"])]} for k in self.v["kanallar"] if d["nota"].get(str(k["id"])) and not calgi.sesleri(k["tur"], k["ayar"])]
         if not sesler:
             self.haber("Bu desende saklanacak nota yok. Kendi ses dosyalarınla çalan kanallar ritimlerine eklenmez.")
             return

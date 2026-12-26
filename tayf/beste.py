@@ -17,6 +17,7 @@ import numpy as np
 
 import calgi
 import dosya
+import kayitli
 import klip
 import makam
 import otomasyon
@@ -24,7 +25,7 @@ import ses
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 4, ".tmz"
+SURUM, UZANTI = 5, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 10
 VURUSLAR = ("Kendiliğinden", "Aşağı", "Yukarı", "Bağlı", "Tarama", "Parmak")  # notanın 9. değeri
@@ -386,11 +387,11 @@ def sarki_olaylari(v):
 def kaydet(v, ornekler, yol):
     """Proje ve kullandığı ses dosyaları tek dosyada durur; taşınınca bozulmaz."""
     b = io.BytesIO()
-    kullanilan = {k["ayar"].get("ses") for k in v["kanallar"] if k["tur"] == "ornek"}
+    kullanilan = {s for k in v["kanallar"] for s in calgi.sesleri(k["tur"], k["ayar"])}
     klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
-        surum = 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        surum = 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
         z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
             if ad in kullanilan | klipler:
@@ -408,6 +409,23 @@ def _sinirla(ayar, tanim):
         else:
             c[ad] = min(max(x, g[0]), g[1]) if type(x) in (int, float) and x == x else g[-1]
     return c
+
+
+def calgi_denetle(tur, ayar):
+    """Dosyadan gelen çalgı ayarları, güvenilir hâliyle."""
+    a = _sinirla(ayar, calgi.AYARLAR[tur])
+    if tur in ("ornek", "kayit"):
+        a["ses"] = str(ayar.get("ses", ""))
+    if tur == "kayit":
+        a["bolge"] = kayitli.denetle(ayar.get("bolge", []))
+    if tur == "kit":
+        a["pedler"] = []
+        for p in ayar["pedler"][:calgi.PEDLER]:
+            if p["tur"] == "kit" or p["tur"] and p["tur"] not in calgi.AYARLAR:
+                raise ValueError("ped")
+            a["pedler"].append({"ad": str(p["ad"])[:40], "tur": p["tur"], "ayar": calgi_denetle(p["tur"], p["ayar"]) if p["tur"] else {}, "perde": _sayi(p["perde"], -48, 48),
+                                "duzey": _sayi(p["duzey"], 0, 125), "pan": _sayi(p["pan"], -100, 100), "grup": _sayi(p["grup"], 0, KES_GRUBU)})
+    return a
 
 
 def _sayi(x, az, cok):
@@ -452,7 +470,7 @@ def denetle(v):
     for k in v["kanallar"]:
         if k["tur"] not in calgi.AYARLAR:
             raise ValueError("bilinmeyen çalgı")
-        k["ayar"] = {**_sinirla(k["ayar"], calgi.AYARLAR[k["tur"]]), **({"ses": str(k["ayar"].get("ses", ""))} if k["tur"] == "ornek" else {})}
+        k["ayar"] = calgi_denetle(k["tur"], k["ayar"])
         _sayi(k["duzey"], 0, 125), _sayi(k["pan"], -100, 100), _sayi(k["perde"], -48, 48), _sayi(k["iz"], 0, n - 1)
         _sayi(k.get("salinim", 100), 0, 200), _sayi(k.get("kesgrup", 0), 0, KES_GRUBU)
         if k.get("katman"):
@@ -531,11 +549,12 @@ def midi_yaz(yol, v, sarki=True, desen=None):
         s = []
         for b, u, no, p, g, *_ in olay:
             if no == k["id"]:
-                p = davul.get(k["ayar"]["tur"], 60) if k["tur"] == "davul" else min(127, max(0, round(p) + k["perde"]))
+                ped = calgi.ped(k["ayar"], p + k["perde"]) if k["tur"] == "kit" else k
+                p = davul.get(ped["ayar"].get("tur"), 60) if ped and ped["tur"] == "davul" else min(127, max(0, round(p) + k["perde"]))
                 s += [(round(b), 1, p, g), (max(round(b + u), round(b) + 1), 0, p, 0)]
         if not s:
             continue
-        kan, son = 9 if k["tur"] == "davul" else [x for x in range(16) if x != 9][i % 15], 0
+        kan, son = 9 if k["tur"] in ("davul", "kit") else [x for x in range(16) if x != 9][i % 15], 0
         ad = k["ad"].encode()
         veri = b"\x00\xff\x03" + _degisken(len(ad)) + ad
         for t, ac_, p, g in sorted(s):

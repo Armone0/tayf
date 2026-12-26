@@ -71,7 +71,7 @@ class Hizmet:
         elif ad == "dinle":
             m.istek.append(("dinle", a[0]))
         elif ad == "tanit":  # burada hesaplanır, pencere beklemez
-            m.istek.append(("dinle", calgi.tanit(a[0])))
+            m.istek.append(("dinle", calgi.tanit(a[0]) if a[1] is None else calgi.tanit_ses(*a[1])))
         else:
             getattr(m, ad)(*a)
 
@@ -249,9 +249,9 @@ class SesMotoru(QObject):
         """Kaydı projeden bağımsız çalar; None: durdurur."""
         self._yolla("dinle", x)
 
-    def tanit(self, ad):
-        """Hazır çalgının kısa örneğini çalar."""
-        self._yolla("tanit", ad)
+    def tanit(self, ad, tanim=None):
+        """Hazır çalgının kısa örneğini çalar. tanim: hazır değilse (tür, ayarlar, grup, kayıtlar)."""
+        self._yolla("tanit", ad, tanim)
 
     def sifirla(self):
         self._yolla("sifirla")

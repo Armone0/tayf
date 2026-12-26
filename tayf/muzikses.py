@@ -13,10 +13,12 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFil
                              QTreeView, QVBoxLayout, QWidget)
 
 import beste
+import calgi
 import klip
 import motor
 import ses
 import tema
+from muzikkit import COK_KAYITLI
 from muzikparca import KLIP_RENGI as RENK, DalgaGoster, MenuDugmesi, Resimli, _saydam, _yaz
 from parcalar import Isci, Kaydirici
 
@@ -594,8 +596,8 @@ class Klipli:
             w.p["uzun"] = min(w.p["uzun"], beste.klip_boyu(self.v, w.p, sn - w.p["klip"]["bas"]))
         else:
             for k in self.v["kanallar"]:
-                if k["tur"] == "ornek" and k["ayar"].get("ses") == eski:
-                    k["ayar"]["ses"] = w.ad
+                if k["tur"] in ("ornek", "kit"):
+                    k["ayar"] = calgi.sesleri_degistir(k["tur"], k["ayar"], {eski: w.ad})
         self.degisti()
         self.klip_goster()
         self.kanal_goster(True)
@@ -783,7 +785,7 @@ class Klipli:
             s.addLayout(h)
         s = sutun("Bilgisayardaki sesler", 5)
         self.s_model = QFileSystemModel(self)
-        self.s_model.setNameFilters(["*" + u for u in ses.ACILAN])
+        self.s_model.setNameFilters(["*" + u for u in (*ses.ACILAN, *COK_KAYITLI)])
         self.s_model.setNameFilterDisables(False)
         self.s_model.setFilter(QDir.AllDirs | QDir.Files | QDir.NoDotAndDotDot)
         a = self.s_agac = QTreeView(objectName="agac")
@@ -863,14 +865,14 @@ class Klipli:
             self._klasor_ac(yol)
 
     def _dosya_sec(self, yol):
-        if Path(yol).is_file():
+        if Path(yol).is_file() and Path(yol).suffix.lower() not in COK_KAYITLI:
             self.ses_isci.ekle(yol, lambda: ses.oku(yol)[:, :30 * ses.HIZ])
 
     def _dosya_koy(self, kanal=False):
         yol = self.s_model.filePath(self.s_agac.currentIndex()) if self.s_hazir else ""
         if not yol or not Path(yol).is_file():
             self.haber("Önce soldan bir ses dosyası seç.")
-        elif kanal:
+        elif kanal or Path(yol).suffix.lower() in COK_KAYITLI:
             self.ses_ekle(yol)
         elif ad := self.ses_ac(yol):
             self.dinle(None)

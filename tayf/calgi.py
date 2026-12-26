@@ -1,14 +1,17 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Çalgılar: her nota baştan sona hesaplanır, motor sonucu saklar. Kayıtlı ses yoktur, hepsi hesapla üretilir. Arayüzü bilmez.
+"""Çalgılar: her nota baştan sona hesaplanır, motor sonucu saklar. Ses dosyası, kayıtlı çalgı ve kit dışındakiler hesapla üretilir. Arayüzü bilmez.
 
 Her çalgının ayarları AYARLAR'dadır: (anahtar, etiket, en az, en çok, varsayılan) ya da (anahtar, etiket, seçenekler, varsayılan).
 Üretici işlev (ayar, perde, tut, ornekler) alır; tut tuşun basılı kaldığı örnek sayısıdır; (2, n) döndürür.
 """
+import copy
+import json
 from functools import lru_cache
 
 import numpy as np
 
+import kayitli
 import ses
 from ses import HIZ, bantla, gurultu, hz, siklik, sure, zarf
 
@@ -50,14 +53,74 @@ AYARLAR = {
     "ornek": [("temel", "Kayıttaki perde", 0, 127, 60), ("perde", "Perde", -24, 24, 0), ("ince", "İnce ayar", -100, 100, 0), ("bas", "Başlangıç", 0, 99, 0),
               ("son", "Bitiş", 1, 100, 100), ("ters", "Ters çal", ("Hayır", "Evet"), "Hayır"), ("don", "Döngü", ("Hayır", "Evet"), "Hayır"),
               ("tam", "Bırakınca sus", ("Hayır", "Evet"), "Hayır"), ("a", "Giriş", 0, 100, 0), ("d", "Düşüş", 0, 100, 50), ("s", "Tutma", 0, 100, 100), ("r", "Bırakış", 0, 100, 10)],
+    "kayit": [("perde", "Perde", -24, 24, 0), ("ince", "İnce ayar", -100, 100, 0), ("parlak", "Parlaklık", 0, 100, 100), ("a", "Giriş", 0, 100, 0), ("birak", "Bırakış (%)", 10, 400, 100)],
+    "kit": [],
 }
-ADLAR = {"davul": "Davul", "sentez": "Sentezleyici", "fm": "FM", "tel": "Telli çalgı", "baglama": "Bağlama", "ney": "Ney", "piyano": "Piyano", "org": "Org", "ornek": "Ses dosyası"}
+PEDLER = 16
+PED_ILK = 60  # ilk pedin perdesi: adımların ve klavyenin Z tuşunun perdesi. MIDI pedlerinin gönderdiği 36-51 de aynı pedleri çalar
+PED = {"ad": "", "tur": "", "ayar": {}, "perde": 0, "duzey": 100, "pan": 0, "grup": 0}  # tur boşsa ped boştur
+ADLAR = {"davul": "Davul", "sentez": "Sentezleyici", "fm": "FM", "tel": "Telli çalgı", "baglama": "Bağlama", "ney": "Ney", "piyano": "Piyano", "org": "Org", "ornek": "Ses dosyası", "kayit": "Kayıtlı çalgı", "kit": "Davul kiti"}
 BICEMLI = ("baglama", "ney")  # notanın vuruş biçimini bilenler
-KISA = ("davul",)  # tuşun ne kadar basılı kaldığına bakmayanlar
+KISA = ("davul", "kit")  # tuşun ne kadar basılı kaldığına bakmayanlar
 
 
 def varsayilan(tur):
     return {a[0]: a[-1] for a in AYARLAR[tur]}
+
+
+def sesleri(tur, ayar):
+    """Çalgının kullandığı kayıtların adları."""
+    if tur == "kit":
+        return {s for p in ayar.get("pedler", ()) if p["tur"] for s in sesleri(p["tur"], p["ayar"])}
+    return {ayar["ses"]} if tur in ("ornek", "kayit") and ayar.get("ses") else set()
+
+
+def sesleri_degistir(tur, ayar, yeni):
+    """Ayarların kullandığı kayıt adlarını değiştirir. yeni: {eski ad: yeni ad}."""
+    if tur == "kit":
+        return {**ayar, "pedler": [{**p, "ayar": sesleri_degistir(p["tur"], p["ayar"], yeni)} for p in ayar.get("pedler", ())]}
+    return {**ayar, "ses": yeni.get(ayar["ses"], ayar["ses"])} if tur in ("ornek", "kayit") and "ses" in ayar else ayar
+
+
+def anahtar(tur, ayar, ornekler):
+    """Aynı sesi verecek ayarların ortak anahtarı."""
+    a = tuple(x for x in ayar.items() if type(x[1]) is not list)
+    ek = json.dumps([x for x in ayar.values() if type(x) is list]) if len(a) < len(ayar) else ""
+    return tur, a, ek, tuple(id(ornekler.get(s)) for s in sorted(sesleri(tur, ayar)))
+
+
+def katman(tur, ayar, perde, guc, no):
+    """Güce ve sıraya göre değişen seslerde hangi kayıtların çalacağı; öbürlerinde hep aynı."""
+    if tur == "kayit":
+        return kayitli.sec(ayar.get("bolge"), perde + ayar["perde"], guc, no)
+    if tur == "kit":
+        p = ped(ayar, perde)
+        return katman(p["tur"], {**varsayilan(p["tur"]), **p["ayar"]}, 60 + p["perde"], guc, no) if p else ()
+    return ()
+
+
+def ped(ayar, perde):
+    i, l = ped_no(perde), ayar.get("pedler", ())
+    return l[i] if i is not None and i < len(l) and l[i]["tur"] else None
+
+
+def ped_no(perde):
+    perde = round(perde)
+    return next((perde - b for b in (PED_ILK, 36) if 0 <= perde - b < PEDLER), None)
+
+
+def kesenler(tur, ayar, perde):
+    """Kitte bu pedle aynı kesme grubundaki perdeler."""
+    p = ped(ayar, perde) if tur == "kit" else None
+    return [b + i for b in (PED_ILK, 36) for i, q in enumerate(ayar["pedler"]) if q["grup"] == p["grup"]] if p and p["grup"] else ()
+
+
+def birakis(tur, ayar):
+    """Canlı çalınan tuş bırakılınca kaç saniyede susacağı."""
+    if tur == "kayit":
+        r = [b[kayitli.A["r"]] for b in ayar.get("bolge", ())]
+        return (sum(r) / len(r) if r else 0.1) * ayar["birak"] / 100
+    return sure(ayar.get("r", 20))
 
 
 
@@ -389,13 +452,36 @@ def ornek(a, perde, tut, ornekler=None):
     return ses.hizlandir(x, oran, n) * z[:n]
 
 
-URETICI = {"davul": davul, "sentez": sentez, "fm": fm, "tel": tel, "baglama": baglama, "ney": ney, "piyano": piyano, "org": org, "ornek": ornek}
+def kayit(a, perde, tut, ornekler=None, secili=None):
+    x, b = (ornekler or {}).get(a.get("ses")), a.get("bolge")
+    if x is None or not b:
+        return np.zeros((2, 64), np.float32)
+    secili = kayitli.sec(b, perde + a["perde"]) if secili is None else secili
+    c = kayitli.cal(x, b, secili, perde + a["perde"], tut, a["ince"] / 100, a["birak"] / 100)
+    if a["parlak"] < 100:
+        c = bantla(c, lambda f: ses.suzgec_yanit("Alçak geçiren", f, 400 * 45 ** (a["parlak"] / 100), 0, 1))
+    if a["a"]:
+        m = min(max(int(sure(a["a"]) * HIZ), 24), c.shape[1])
+        c[:, :m] *= np.linspace(0, 1, m, dtype=np.float32) ** 2
+    return c
 
 
-def uret(tur, ayar, perde, tut, ornekler=None, bicem=()):
-    """bicem: (vuruş, önceki notanın perde farkı, kayma süresi (örnek)); beste.desen_olaylari verir."""
+def kit(a, perde, tut, ornekler=None, secili=None):
+    """Her perdede ayrı bir çalgı; sesler tuşa bakmadan sonuna kadar çalar."""
+    p = ped(a, perde)
+    if not p:
+        return np.zeros((2, 64), np.float32)
+    x = uret(p["tur"], p["ayar"], 60 + p["perde"], (10 if p["tur"] == "kayit" else 0.5) * HIZ, ornekler, katman=secili)
+    return x * ses.yay((p["duzey"] / 100) ** 2, p["pan"] / 100)[:, None]
+
+
+URETICI = {"davul": davul, "sentez": sentez, "fm": fm, "tel": tel, "baglama": baglama, "ney": ney, "piyano": piyano, "org": org, "ornek": ornek, "kayit": kayit, "kit": kit}
+
+
+def uret(tur, ayar, perde, tut, ornekler=None, bicem=(), katman=None):
+    """bicem: (vuruş, önceki notanın perde farkı, kayma süresi (örnek)); beste.desen_olaylari verir. katman: katman()'ın seçtikleri."""
     vurus, fark, kay = bicem or (0, 0, 0)
-    ek = {"baglama": (vurus or 1,), "ney": (vurus, fark, kay)}.get(tur, ())
+    ek = {"baglama": (vurus or 1,), "ney": (vurus, fark, kay), "kayit": (katman,), "kit": (katman,)}.get(tur, ())
     x = URETICI[tur]({**varsayilan(tur), **ayar}, perde, max(int(tut), 64), ornekler, *ek)
     if fark and kay and tur != "ney":
         x = kaydir(x, fark, kay)
@@ -420,7 +506,23 @@ def _s(**a):
     return "sentez", a
 
 
+def _k(*pedler, **a):
+    """Kit: (ad, tür, ayarlar[, kesme grubu]) ya da hazır davulun adı."""
+    l = []
+    for p in pedler:
+        ad, (tur, ayar), grup = p if type(p) is tuple else (p, _d(p), 0)
+        l.append({**PED, "ad": ad, "tur": tur, "ayar": {**varsayilan(tur), **ayar}, "grup": grup})
+    return "kit", {"pedler": l + [{**PED, "ayar": {}} for _ in range(PEDLER - len(l))]}
+
+
 HAZIR = {
+    "Kit": {"Stüdyo kiti": _k("Kick", "Kenar", "Trampet", "Alkış", ("Kapalı zil", _d("Kapalı zil"), 1), ("Açık zil", _d("Açık zil"), 1), ("Alt tom", _d("Tom", perde=-5), 0), ("Orta tom", _d("Tom"), 0),
+                              ("Üst tom", _d("Tom", perde=5), 0), ("Ride", _d("Zil (ride)"), 0), "Çarpma zili", "Marakas", "Çıngırak"),
+            "Elektronik kit": _k(("Derin kick", _d("Kick", perde=-5, sonum=190, vurus=30, surus=35), 0), ("Sert kick", _d("Kick", perde=2, sonum=70, vurus=95, surus=55), 0),
+                                 ("Kısa trampet", _d("Trampet", perde=3, sonum=55, parlak=80), 0), "Alkış", ("Kısa zil", _d("Kapalı zil", sonum=60, parlak=80), 1), ("Açık zil", _d("Açık zil", sonum=70), 1),
+                                 "Kenar", "Çıngırak", ("Pes tom", _d("Tom", perde=-9, sonum=150), 0), ("Tiz tom", _d("Tom", perde=4, sonum=130), 0), "Marakas", "Çarpma zili"),
+            "Yöresel kit": _k("Darbuka düm", "Darbuka tek", "Def", ("Tiz tek", _d("Darbuka tek", perde=4), 0), ("Kısa düm", _d("Darbuka düm", sonum=60), 0), ("Pes düm", _d("Darbuka düm", perde=-5, sonum=140), 0),
+                              ("Kısa def", _d("Def", sonum=50), 0), "Alkış", "Marakas", "Çıngırak")},
     "Davul": {"Kick": _d("Kick"), "Derin kick": _d("Kick", perde=-5, sonum=190, vurus=30, surus=35), "Sert kick": _d("Kick", perde=2, sonum=70, vurus=95, surus=55),
               "Trampet": _d("Trampet"), "Kısa trampet": _d("Trampet", perde=3, sonum=55, parlak=80), "Alkış": _d("Alkış"), "Kapalı zil": _d("Kapalı zil"),
               "Açık zil": _d("Açık zil"), "Tom": _d("Tom"), "Kenar": _d("Kenar"), "Çıngırak": _d("Çıngırak"), "Ride": _d("Zil (ride)"),
@@ -456,7 +558,7 @@ HAZIR = {
 
 
 def hazir(ad):
-    return next(h[ad] for h in HAZIR.values() if ad in h)
+    return copy.deepcopy(next(h[ad] for h in HAZIR.values() if ad in h))
 
 
 def hazir_adi(tur, ayar):
@@ -469,16 +571,18 @@ _EZGI = ((60, 0, 0.3), (64, 0.24, 0.3), (67, 0.48, 0.9))
 _TANIT = {"Davul": ((60, 0, 0.1),), "Bas": ((36, 0, 0.28), (36, 0.32, 0.14), (43, 0.48, 0.6)), "Akor ve zemin": ((48, 0, 1.0), (60, 0, 1.0), (64, 0, 1.0)),
           "Tuşlu": ((60, 0, 0.9), (64, 0.12, 0.8), (67, 0.24, 0.7), (72, 0.36, 0.6)),
           "Telli": tuple((p, i * 0.09, 1.3 - i * 0.09) for i, p in enumerate((48, 55, 60, 64, 67, 72)))}
-_TANIT_TUR = {"davul": _TANIT["Davul"], "baglama": ((62, 0, 0.3), (65, 0.26, 0.2), (64, 0.42, 0.2), (62, 0.58, 0.8)), "ney": ((69, 0, 0.55), (72, 0.5, 0.35), (71, 0.8, 0.8))}
+_TANIT_TUR = {"davul": _TANIT["Davul"], "kit": tuple((60 + p, i * 0.22, 0.1) for i, p in enumerate((0, 4, 2, 5, 0, 2))), "baglama": ((62, 0, 0.3), (65, 0.26, 0.2), (64, 0.42, 0.2), (62, 0.58, 0.8)), "ney": ((69, 0, 0.55), (72, 0.5, 0.35), (71, 0.8, 0.8))}
 
 
 @lru_cache(80)
 def tanit(ad):
     """Hazır sesin bir iki saniyelik örneği. Dönen dizi saklanır, değiştirilmez."""
-    tur, ayar = hazir(ad)
-    grup = next(g for g, h in HAZIR.items() if ad in h)
+    return tanit_ses(*hazir(ad), next(g for g, h in HAZIR.items() if ad in h))
+
+
+def tanit_ses(tur, ayar, grup="", ornekler=None):
     notalar = _TANIT_TUR.get(tur) or _TANIT.get(grup, _EZGI)
-    sesler = [(int(b * HIZ), uret(tur, ayar, p, int(s * HIZ))) for p, b, s in notalar]
+    sesler = [(int(b * HIZ), uret(tur, ayar, p, int(s * HIZ), ornekler)) for p, b, s in notalar]
     n = min(max(b + x.shape[1] for b, x in sesler), int(2.4 * HIZ))
     c = np.zeros((2, n), np.float32)
     for b, x in sesler:
