@@ -6,7 +6,7 @@ import subprocess
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QEvent, QMutex, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
+from PyQt5.QtCore import QEvent, QMutex, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
                              QSlider, QToolBar, QToolButton, QWidget)
@@ -203,6 +203,20 @@ class AnaPencere(QMainWindow):
         e.setToolTip(f"{self.SOL_PANEL[1] if yan == 'sol' else 'Sağ paneli'} {'gizle' if acik else 'göster'} ({e.shortcut().toString()})")
 
 
+class YerliMenu(QMenu):
+    """Düğmesinin üstünde ("ust") ya da sağında ("sag") açılan menü; Qt'ninki aşağı açılıp başka yerleri örtüyor."""
+
+    def __init__(self, dugme, yon):
+        super().__init__(dugme)
+        self.dugme, self.yon = dugme, yon
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        d, ekran = self.dugme, QApplication.desktop().availableGeometry(self.dugme)
+        p = d.mapToGlobal(QPoint(0, -self.height() - 4) if self.yon == "ust" else QPoint(d.width() + 4, 0))
+        self.move(max(ekran.left(), min(p.x(), ekran.right() - self.width())), max(ekran.top(), min(p.y(), ekran.bottom() - self.height())))
+
+
 def ayrac(d, bosluk=10):
     """Panelde iki işi birbirinden ayıran ince çizgi ve altındaki boşluk."""
     c = QFrame(objectName="ayrac")
@@ -394,21 +408,22 @@ class Kaydirici(QWidget):
     degisti = pyqtSignal(float)
     simge = None  # bütün kaydırıcılar aynı simgeyi paylaşır
 
-    def __init__(self, etiket, az, cok, adim=1, sifir=0, renkler=None, arac=False, birim=""):
-        """arac=True: fotoğraf ayarı değil araç ayarı; baştan dolar, değişti diye işaretlenmez."""
+    def __init__(self, etiket, az, cok, adim=1, sifir=0, renkler=None, arac=False, birim="", bolen=1):
+        """arac=True: fotoğraf ayarı değil araç ayarı; baştan dolar, değişti diye işaretlenmez.
+        bolen: kutuda değerin bölünmüşü yazar (saniyenin onda biri tutulur, saniye görünür); az, cok, deger() ve sinyal bölünmemiştir."""
         super().__init__()
-        self.adim, self.sifir, self.arac, self.isaret = adim, sifir, arac, None
+        self.adim, self.sifir, self.arac, self.bolen, self.isaret = adim, sifir, arac, bolen, None
         self.ad = QLabel(etiket, objectName="ad")
         self.ad.setFixedWidth(108)
         self.kutu = _Kutu(objectName="deger")
-        self.kutu.setDecimals(2 if adim < 0.1 else 1 if adim < 1 else 0)
-        self.kutu.setRange(az, cok)
-        self.kutu.setSingleStep(adim)
+        self.kutu.setDecimals(2 if adim / bolen < 0.1 else 1 if adim / bolen < 1 else 0)
+        self.kutu.setRange(az / bolen, cok / bolen)
+        self.kutu.setSingleStep(adim / bolen)
         self.kutu.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.kutu.setKeyboardTracking(False)
         self.kutu.setAlignment(Qt.AlignRight)
         self.kutu.setSuffix(birim)
-        self.kutu.setFixedSize(52 if birim else 46, 20)
+        self.kutu.setFixedSize(52, 20)
         self.kutu.setAccessibleName(etiket)
         self.cubuk = _Cubuk(round((az if arac else sifir) / adim), renkler)
         self.cubuk.setRange(round(az / adim), round(cok / adim))
@@ -434,7 +449,7 @@ class Kaydirici(QWidget):
         self.setFixedHeight(26)
         self.yaz(sifir)
         self.cubuk.valueChanged.connect(lambda v: self._yeni(v * self.adim))
-        self.kutu.valueChanged.connect(self._yeni)
+        self.kutu.valueChanged.connect(lambda v: self._yeni(v if bolen == 1 else round(v * bolen)))
         self.cubuk.sifirla.connect(lambda: self._yeni(self.sifir))
         self.sifirla.clicked.connect(self._sifirla)
 
@@ -448,7 +463,7 @@ class Kaydirici(QWidget):
 
     def yaz(self, v):
         """Sinyal göndermeden değeri gösterir."""
-        for o, x in ((self.cubuk, round(v / self.adim)), (self.kutu, v)):
+        for o, x in ((self.cubuk, round(v / self.adim)), (self.kutu, v / self.bolen)):
             o.blockSignals(True)
             o.setValue(x)
             o.blockSignals(False)
@@ -464,7 +479,7 @@ class Kaydirici(QWidget):
                 o.style().polish(o)
 
     def deger(self):
-        return self.kutu.value()
+        return self.kutu.value() if self.bolen == 1 else round(self.kutu.value() * self.bolen)
 
 
 class ResimIzgarasi(QListWidget):

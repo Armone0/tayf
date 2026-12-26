@@ -34,7 +34,7 @@ import islem
 import tema
 import zeka
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, ayrac
+from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, ayrac
 
 BICIM = QImage.Format_ARGB32_Premultiplied
 KARISIM = {
@@ -73,7 +73,7 @@ IPUCU = {
     "sekil": "Sürükleyerek çiz; her şekil ayrı katman olur · Shift: kare, daire ya da 45° adım",
     "kalem": "Tıkla: köşe · Tıkla-sürükle: eğri · İlk noktaya tıkla: kapat · Enter: bitir · Noktayı sürükle: taşı · "
              "Çizgiye tıkla: nokta ekle · Alt + tıkla: köşe/eğri · Sağ tık: noktayı sil",
-    "damlalik": "Fırça rengini fotoğraftan almak için tıkla."}
+    "damlalik": "Tıkladığın yerin rengini alır."}
 SEKIL_ISLEM = [("Birleştir", "united", "Alttaki şekille tek şekil yapar"),
                ("Çıkar", "subtracted", "Alttaki şekilden bu şekli keser"),
                ("Kesiştir", "intersected", "Yalnızca iki şeklin ortak yerini bırakır")]
@@ -2040,7 +2040,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 continue
             if uye[0] not in self.arac_grubu:
                 b = QToolButton(popupMode=QToolButton.InstantPopup)
-                tema.menu_tak(b, QMenu(b))
+                tema.menu_tak(b, YerliMenu(b, "sag"))
                 b.setDefaultAction(e)
                 self.arac_cubugu.addWidget(b)
                 self.arac_grubu.update(dict.fromkeys(uye, b))
@@ -2634,6 +2634,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.arac_panel.setVisible(ad != "tasi")
         self.arac_simge.setPixmap(tema.simge(ad, tema.VURGU).pixmap(16, 16))
         self.arac_baslik.setText(ARAC_AD[ad])
+        self._renk_yaz(self.s.renk)
         self.renk.setVisible(ad not in ("tasi", "silgi", "leke", "klon", "sivi"))
         self.boy.setVisible(ad in ("firca", "silgi", "leke", "klon", "sivi", "hizli"))
         self.yumusak.setVisible(ad in ("firca", "silgi", "klon"))
@@ -2658,14 +2659,19 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         s.sekil_tur, s.kalinlik, s.dolu = self.sekil_tur.currentData(), self.kalinlik.deger(), self.dolu.isChecked()
         self.dolu.setEnabled(s.sekil_tur in ("dikdortgen", "elips"))
 
+    def _renk_adi(self):
+        """Aynı renk her araçta başka işe yarar; seçim araçlarında Alt+Backspace bununla doldurur."""
+        return {"yazi": "Yazı rengi", "sekil": "Şekil rengi", "kalem": "Şekil rengi",
+                **dict.fromkeys(("dikdortgen", "elips", "kement", "degnek", "hizli"), "Doldurma rengi")}.get(self.s.arac, self.RENK_ADI)
+
     def _renk_yaz(self, r):
         r = QColor(r.red(), r.green(), r.blue())
         self.s.renk = r
         self.renk.setIcon(tema.renk_simgesi(r.name()))
-        self.renk.setText(f" {self.RENK_ADI}  {r.name()}")
+        self.renk.setText(f" {self._renk_adi()}  {r.name()}")
 
     def _renk_sec(self):
-        r = QColorDialog.getColor(self.s.renk, self, self.RENK_ADI)
+        r = QColorDialog.getColor(self.s.renk, self, self._renk_adi())
         if r.isValid():
             self._renk_yaz(r)
 
