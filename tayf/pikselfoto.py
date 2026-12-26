@@ -15,11 +15,12 @@ import piksel as P
 import tema
 from katman import _dugmeler
 from parcalar import Kaydirici
+from pikselarac import bayer, en_yakin, lab
 
 KAYNAK_COK = 2048  # kaynak önce buna iner: sonuç zaten en çok 1024 piksel
 TITRETME = (("Yok, düz alanlar", "yok"), ("Düzenli desen", "desen"), ("Dağınık", "dagit"))
 RENK_SAYISI = (2, 4, 8, 12, 16, 24, 32, 48, 64)
-BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) / 16 - 15 / 32
+BAYER = bayer(4).astype(np.float32) - 0.5
 
 
 # ---------- motor ----------
@@ -62,10 +63,6 @@ def ayarla(r, parlaklik=0, kontrast=0, doygunluk=0):
     return np.clip(x + parlaklik * 1.28, 0, 255)
 
 
-def _lab(r):
-    return cv2.cvtColor((r.astype(np.float32) / 255).reshape(-1, 1, 3), cv2.COLOR_RGB2LAB).reshape(-1, 3)
-
-
 def palet_bul(r, n):
     """(m, 3) pikselden n renk, gözün gördüğü farka göre; aynı resim hep aynı paleti verir."""
     tek = np.unique(np.rint(r).astype(np.uint8), axis=0)
@@ -73,22 +70,11 @@ def palet_bul(r, n):
         r = r[::max(1, len(r) // 40000)]
         cv2.setRNGSeed(1)
         son = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.2)
-        m = cv2.kmeans(_lab(r), min(n, len(r)), None, son, 2, cv2.KMEANS_PP_CENTERS)[2]
+        m = cv2.kmeans(lab(r), min(n, len(r)), None, son, 2, cv2.KMEANS_PP_CENTERS)[2]
         tek = cv2.cvtColor(m.reshape(-1, 1, 3), cv2.COLOR_LAB2RGB).reshape(-1, 3)
         tek = np.unique(np.clip(np.rint(tek * 255), 0, 255).astype(np.uint8), axis=0)
     tek = tek[np.argsort(tek @ np.array([0.3, 0.59, 0.11]), kind="stable")]
     return tuple(P.onalti(x) for x in tek)
-
-
-def en_yakin(r, palet):
-    """Her piksele en yakın palet renginin sırası."""
-    tek, yer = np.unique(np.rint(r).astype(np.uint8), axis=0, return_inverse=True)
-    a, b = _lab(tek), _lab(palet)
-    s = np.empty(len(a), np.int64)
-    for i in range(0, len(a), 16384):
-        x = a[i:i + 16384]
-        s[i:i + 16384] = ((x ** 2).sum(1)[:, None] - 2 * x @ b.T + (b ** 2).sum(1)).argmin(1)
-    return s[yer.reshape(-1)]
 
 
 def cevir(kaynak, en, boy, renkler=16, titretme="yok", parlaklik=0, kontrast=0, doygunluk=0):

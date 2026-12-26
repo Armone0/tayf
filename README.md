@@ -107,11 +107,12 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 <img src="docs/ekran/piksel.jpg" alt="Mergen: ortada ızgaralı tuvalde piksel piksel çizilmiş baykuş, üstte fırça ayarları, sağda renk kaydırıcıları, palet ve katmanlar, altta animasyonun kareleri" width="100%">
 
-- **Çizim:** kalem, silgi, doldurma, çizgi, dikdörtgen ve elips; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
+- **Çizim:** kalem, silgi, doldurma, çizgi, eğri, dikdörtgen, çokgen, elips ve sprey; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
 - **Ayna:** yarısını çiz, öbür yarısı kendisi çıkar; ekseni istediğin yere sürükle
 - **Yazı:** Türkçe harfli iki piksel yazı tipi ya da bilgisayarındaki yazı tipleri, bulanmadan
 - **Karo modu:** çizim yan yana döşenir, kenardan çıkan çizgi karşıdan girer; dikişsiz desen için
-- **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, çevir, kopyala, başka uygulamadan resim yapıştır
+- **Işık, gölge, geçiş:** gölge fırçası rengi paletteki komşu tona çeker; renk geçişi titretmeyle karışır; seçtiğin pikseller fırça ucu olur
+- **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, tuvalde serbestçe döndür ve büyüt, çevir, kopyala, başka uygulamadan resim yapıştır
 - **Renk:** ton, doygunluk ve parlaklık kaydırıcıları; seçili rengin gölge ve ışık tonları kendisi çıkar
 - **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç
 - **Katmanlar:** sırala, gizle, birleştir, saydamlaştır; dış çizgi ekle, bir rengi her yerde değiştir
