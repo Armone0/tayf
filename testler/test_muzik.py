@@ -13,7 +13,7 @@ import numpy as np
 from PyQt5.QtCore import QMimeData, QPoint, Qt, QTimer, QUrl
 from PyQt5.QtGui import QDropEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QMenu, QMessageBox, QToolButton
+from PyQt5.QtWidgets import QApplication, QMenu, QMessageBox, QToolButton
 
 import beste
 import besteci
@@ -21,11 +21,13 @@ import gecis
 import makam
 import motor
 import muzik
+import muzikkit
 import muzikmakam
 import muzikses
 import ses
 import uygulama
 from beste import ADIM, OLCU, PPQ
+import test_ses
 from test_uygulama import bekle
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -721,6 +723,68 @@ def klipler(w, d):
     w.sekme.setCurrentIndex(0)
 
 
+def kitler(w, d):
+    """Ped ekranı, saklanan sesler, seslerde arama, SoundFont alma, kayıtlardan çalgı kurma."""
+    w.yeni()
+    w.kanal_ekle("Stüdyo kiti")
+    k, p = w.kanal(), w.k_paneller["kit"]
+    alan, basilan, bas = p.alan, [], w.motor.bas
+    w.motor.bas = lambda *a: basilan.append(a[1:3])
+    try:
+        r = alan.yer(5).toRect()
+        QTest.mouseClick(alan, Qt.LeftButton, pos=r.topLeft() + QPoint(5, 5))
+        QTest.mouseClick(alan, Qt.LeftButton, pos=r.bottomLeft() + QPoint(5, -5))
+        assert [x[0] for x in basilan] == [65, 65] and basilan[1][1] > basilan[0][1] + 40, basilan
+    finally:
+        del w.motor.bas
+    assert alan.sec == 5 and "Açık zil" in p.ses.text() and p.grup.currentIndex() == 1
+    p.ses_sec("Darbuka tek")
+    assert k["ayar"]["pedler"][5]["ad"] == "Darbuka tek" and k["ayar"]["pedler"][5]["tur"] == "davul"
+    ses.wav_yaz(d / "vur.wav", np.ones((2, 3000), np.float32) * 0.3)
+    p.dosya_koy(15, d / "vur.wav")
+    assert k["ayar"]["pedler"][15]["ayar"]["ses"] == "vur"
+    w.gecmise_git(-1)
+    assert not w.kanal()["ayar"]["pedler"][15]["tur"]
+    w.gecmise_git(1)
+    w.sesi_sakla(w.kanal(), "Benim: kitim", "Deneme")
+    s = w.sakli_sesler()
+    assert [(x["ad"], x["etiket"], x["tur"]) for x in s] == [("Benim  kitim", "Deneme", "kit")], s
+    w.kayitli = w.gecmis[w.sira]
+    w.yeni()
+    w.ornekler = {"vur": np.zeros((2, 10), np.float32)}  # aynı adda başka kayıt varsa karışmasın
+    w.kanal_ekle(s[0]["yol"])
+    ad = w.kanal()["ayar"]["pedler"][15]["ayar"]["ses"]
+    assert ad != "vur" and w.ornekler[ad].shape[1] == 3000
+    a = muzikkit.SesPenceresi(w)
+    a.ara.setText("deneme KİT")
+    assert a.liste.count() == 1
+    a.liste.setCurrentRow(0)
+    assert a.tamam.isEnabled() and a.sil.isVisibleTo(a)
+    a.ara.setText("bağlama")
+    assert {a.liste.item(i).data(Qt.UserRole) for i in range(a.liste.count())} == {"Bağlama", "Şelpe bağlama"}
+    a.reject()
+    assert not any("Kit" == x[1] or x[1] == "Deneme" for x in muzikkit.SesPenceresi(w, False).satirlar)
+    cek(w, "kit")
+
+    test_ses.sf2_yaz(d / "a.sf2")
+
+    def sec():
+        q = QApplication.activeModalWidget()
+        q.liste.setCurrentRow(1)
+        q._sec()
+    QTimer.singleShot(200, sec)
+    w.ses_ekle(d / "a.sf2")
+    assert w.kanal()["tur"] == "kayit" and w.kanal()["ad"] == "Pes" and len(w.kanal()["ayar"]["bolge"]) == 3
+    for n in ("C3", "C4"):
+        ses.wav_yaz(d / f"Arp_{n}.wav", np.ones((2, 3000), np.float32) * 0.3)
+    w.calgi_kur([d / "Arp_C3.wav", d / "Arp_C4.wav"])
+    assert w.kanal()["ad"] == "Arp" and [b[4] for b in w.kanal()["ayar"]["bolge"]] == [48, 60]
+    w.kanal_kopyala(w.kanal())
+    w.sekme.setCurrentIndex(1)
+    QTest.qWait(50)
+    w.kayitli = w.gecmis[w.sira]
+
+
 def dosyalar(w, d):
     x = np.zeros((2, 20000), np.float32)
     x[:, :8000] = 0.4 * np.sin(np.arange(8000) * 0.06)
@@ -822,6 +886,8 @@ def main(d):
     print("tamam dosyalar")
     klipler(w, d)
     print("tamam klipler")
+    kitler(w, d)
+    print("tamam kitler")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

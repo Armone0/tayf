@@ -7,6 +7,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Korkut, çalgı örnekleri:** çalgı menülerinde bir sesin üstünde durunca kısa örneği çalar, ayrılınca susar.
+- **Korkut, davul kiti:** 16 pedli yeni çalgı. Her pedin sesi, düzeyi, yönü, perdesi ve kesme grubu ayrıdır; pede ses dosyası bırakılabilir. Üç hazır kit gelir: Stüdyo, Elektronik, Yöresel.
+- **Korkut, çok kayıtlı çalgılar:** SoundFont (SF2) ve SFZ dosyaları açılır; güce göre başka kayıt çalar. "Kayıtlardan çalgı kur" dosya adlarındaki notaları okuyup kendi çalgını yapar.
+- **Korkut, Benim seslerim:** kanalın sesi etiketiyle saklanır, her projede kullanılır. "Seslerde ara" bütün sesleri tek listede arar ve çalar.
 - **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
 - **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
 - **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.

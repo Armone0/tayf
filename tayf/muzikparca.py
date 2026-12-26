@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import QInputDialog, QLabel, QMenu, QPushButton, QScrollBar
 
 import beste
 import besteci
+import calgi
 import makam
 import sesefekt
 import klip
@@ -1044,6 +1045,8 @@ class PiyanoRulosu(ZamanIzgarasi):
         # tuşlar
         c.setClipRect(QRect(0, self.UST, self.SOL, a.height()))
         c.fillRect(QRect(0, self.UST, self.SOL, a.height()), QColor("#bcbcbc"))
+        kanal = beste.bul(self.P.v["kanallar"], self.P.kanal_no)
+        kit = kanal["ayar"] if kanal and kanal["tur"] == "kit" else None
         for s in range(s0, s1 + 1):
             p, y = 127 - s, self.y(s)
             if p % 12 in SIYAH:
@@ -1057,7 +1060,10 @@ class PiyanoRulosu(ZamanIzgarasi):
                 c.fillRect(QRectF(self.SOL - 5, y, 4, self.satir), QColor({"Karar": tema.VURGU, "Güçlü": "#35a66f"}.get(g, "#969696")))
                 if self.satir >= 12:
                     _yaz(c, QRectF(4, y, 40, self.satir), g, 9, "#e4e4e4" if p % 12 in SIYAH else "#5a5a5a")
-            if p % 12 == 0:
+            ped = kit and self.satir >= 12 and calgi.ped(kit, p + kanal["perde"])
+            if ped:
+                _yaz(c, QRectF(4, y, self.SOL * (0.62 if p % 12 in SIYAH else 1) - 6, self.satir), ped["ad"], 9, "#e4e4e4" if p % 12 in SIYAH else "#3a3a3a")
+            elif p % 12 == 0:
                 _yaz(c, QRectF(0, y, self.SOL - 5 - 3 * bool(g), self.satir), nota_adi(p), 10, "#3a3a3a", Qt.AlignRight | Qt.AlignVCenter)
         c.fillRect(QRectF(self.SOL - 1, self.UST, 1, a.height()), QColor(tema.GIRDI))
         c.setClipping(False)

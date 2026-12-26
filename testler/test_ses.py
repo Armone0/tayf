@@ -3,6 +3,7 @@
 """Müzik motoru: ses dosyaları, çalgılar, efektler, mikser, proje ve MIDI dosyaları. Çalıştır: python testler/test_ses.py"""
 import copy
 import json
+import struct
 import tempfile
 import time
 import zipfile
@@ -16,6 +17,7 @@ from PyQt5.QtCore import QCoreApplication
 import beste
 import besteci
 import calgi
+import kayitli
 import klip
 import makam
 import motor
@@ -615,6 +617,103 @@ def turk_muzigi(d):
     assert np.isfinite(x).all() and np.abs(x).max() > 0.05
 
 
+def sf2_yaz(yol, hiz=22050):
+    """İki bölgeli küçük SoundFont: altta dönen La4, üstte iki güç katmanlı La5."""
+    t = np.arange(hiz) / hiz
+    a, b = ((np.sin(2 * np.pi * f * t) * 15000).astype("<i2") for f in (440, 880))
+    z = np.zeros(46, "<i2")
+
+    def bol(ad, d):
+        return ad + struct.pack("<I", len(d)) + d + b"\0" * (len(d) % 2)
+
+    def gen(*l):
+        return b"".join(struct.pack("<Hh", *x) for x in l)
+
+    def ad(s, *x):
+        return struct.pack("<20s" + x[0], s, *x[1:])
+
+    def ar(x, y):
+        return struct.unpack("<h", bytes([x, y]))[0]
+    o = hiz + 46
+    pdta = [(b"phdr", ad(b"Deneme", "HHHIII", 0, 0, 0, 0, 0, 0) + ad(b"Pes", "HHHIII", 1, 0, 1, 0, 0, 0) + ad(b"EOP", "HHHIII", 0, 0, 2, 0, 0, 0)),
+            (b"pbag", struct.pack("<6H", 0, 0, 1, 0, 3, 0)), (b"pmod", b"\0" * 10), (b"pgen", gen((41, 0), (51, -12), (41, 0), (0, 0))),
+            (b"inst", ad(b"I", "H", 0) + ad(b"EOI", "H", 3)), (b"ibag", struct.pack("<8H", 0, 0, 4, 0, 7, 0, 11, 0)), (b"imod", b"\0" * 10),
+            (b"igen", gen((43, ar(0, 71)), (54, 1), (38, -1200), (53, 0), (43, ar(72, 127)), (44, ar(0, 63)), (53, 1), (43, ar(72, 127)), (44, ar(64, 127)), (48, 100), (53, 1), (0, 0))),
+            (b"shdr", ad(b"a", "IIIIIBbHH", 0, hiz, 100, 100 + hiz // 10, hiz, 69, 0, 0, 1) + ad(b"b", "IIIIIBbHH", o, o + hiz, 0, 0, hiz, 81, 0, 0, 1) + b"\0" * 46)]
+    r = b"sfbk" + bol(b"LIST", b"INFO" + bol(b"ifil", b"\2\0\1\0")) + bol(b"LIST", b"sdta" + bol(b"smpl", np.concatenate([a, z, b, z]).tobytes())) + bol(b"LIST", b"pdta" + b"".join(bol(*x) for x in pdta))
+    Path(yol).write_bytes(b"RIFF" + struct.pack("<I", len(r)) + r)
+
+
+def kayitlilar(d):
+    """Çok kayıtlı çalgılar ve kitler: SoundFont, SFZ, kayıtlardan kurma, güç katmanı, çeşitler, kesme, dosya."""
+    def cal(x, b, perde, guc=100, tut=HIZ, no=0):
+        a = {**calgi.varsayilan("kayit"), "ses": "S", "bolge": b}
+        k = calgi.katman("kayit", a, perde, guc, no)
+        return k, calgi.uret("kayit", a, perde, tut, {"S": x}, katman=k)
+    sf2_yaz(d / "a.sf2")
+    f = kayitli.SF2(d / "a.sf2")
+    assert [x[2] for x in f.hazirlar] == ["Deneme", "Pes"], f.hazirlar
+    x, b = f.al(0)
+    for perde, guc, bolge, frekans in ((57, 100, (0,), 220), (69, 100, (0,), 440), (81, 100, (2,), 880), (81, 30, (1,), 880)):
+        k, y = cal(x, b, perde, guc)
+        assert k == bolge and abs(tepe_hz(y) - frekans) < 2, (perde, guc, k, tepe_hz(y))
+    assert np.abs(cal(x, b, 69, tut=4 * HIZ)[1][:, 3 * HIZ:4 * HIZ]).max() > 0.4, "döngü sürmüyor"
+    assert abs(tepe_hz(cal(*f.al(1), 69)[1]) - 220) < 2, "hazır çalgının perde kayması"
+    (d / "bozuk.sf2").write_bytes(b"RIFF0000sfbk")
+    hata(lambda: kayitli.SF2(d / "bozuk.sf2"))
+
+    (d / "s").mkdir()
+    for ad, frekans in (("A3", 220), ("a4 v1", 440), ("a4 v2", 440), ("vur", 100)):
+        ses.wav_yaz(d / "s" / f"{ad}.wav", sinus(frekans, HIZ // 2, 0.8 if "v2" in ad else 0.3))
+    (d / "c.sfz").write_text("""// deneme
+<control> default_path=S\\
+#define $REL 0.3
+<global> ampeg_release=$REL
+<group> lokey=0 hikey=c4 pitch_keycenter=a3
+<region> sample=A3.wav
+<group> lokey=c#4 hikey=g5 pitch_keycenter=69
+<region> sample=A4 V1.WAV hivel=80
+<region> sample=a4 v2.wav lovel=81 volume=-3
+<region> sample=yok.wav
+<group> key=100 seq_length=2 loop_mode=one_shot
+<region> sample=vur.wav seq_position=1
+<region> sample=vur.wav seq_position=2 tune=100
+""".replace("S\\", "s\\"), "utf-8")
+    x, b = kayitli.sfz_oku(d / "c.sfz")
+    assert len(b) == 5 and x.shape[1] == 4 * (HIZ // 2), (len(b), x.shape)
+    for perde, guc, frekans in ((57, 100, 220), (60, 90, 261.6), (69, 40, 440), (69, 100, 440), (100, 100, 100)):
+        assert abs(tepe_hz(cal(x, b, perde, guc, tut=HIZ // 3)[1]) - frekans) < 4, (perde, guc)
+    assert cal(x, b, 69, 40)[0] != cal(x, b, 69, 100)[0] and cal(x, b, 100, no=0)[0] != cal(x, b, 100, no=1)[0]
+    assert len({motor.cesit(t) % 4 for t in range(0, OLCU * 4, PPQ)}) > 1, "vuruş başlarında hep aynı çeşit"
+
+    assert [kayitli.addan_perde(a) for a in ("Gitar_C#3_f", "piyano A4 v2", "Bb2", "Trampet 1", "C10")] == [49, 69, 46, None, None]
+    x, b, bilinen = kayitli.kur([("G_A3", sinus(220, 9000)), ("G_A4_yumusak", sinus(440, 9000, 0.2)), ("G_A4_sert", sinus(440, 9000, 0.7))])
+    assert bilinen and cal(x, b, 63)[0] == (0,) and cal(x, b, 69, 20)[0] == (1,) and cal(x, b, 127, 127)[0] == (2,)
+    assert not kayitli.kur([("vur", sinus(100, 900))])[2]
+
+    v = beste.bos()
+    k = beste.kanal_ekle(v, "kayit", {"ses": "Piyanom", "bolge": b}, "Piyanom")
+    q = beste.kanal_ekle(v, *calgi.hazir("Stüdyo kiti"), "Kit")
+    q["ayar"]["pedler"][15].update(ad="Vur", tur="ornek", ayar={**calgi.varsayilan("ornek"), "ses": "vur"})
+    nota = v["desenler"][0]["nota"]
+    nota[str(k["id"])], nota[str(q["id"])] = [[0, PPQ, 69, 100, 0]], [[0, ADIM, 60, 100, 0], [PPQ, ADIM, 65, 100, 0], [PPQ + ADIM, ADIM, 40, 100, 0], [3 * PPQ, ADIM, 75, 100, 0]]
+    o = {"Piyanom": x, "vur": sinus(300, 4000), "kullanılmayan": sinus(1, 10)}
+    beste.kaydet(v, o, d / "k.tmz")
+    v2, o2 = beste.ac(d / "k.tmz")
+    assert v2["kanallar"] == v["kanallar"] and set(o2) == {"Piyanom", "vur"}
+    v2["kanallar"] = [z for z in v2["kanallar"] if z["id"] == q["id"]]
+    acik = motor.dok(v2, o2, False, 1)
+    v2["kanallar"][0]["ayar"]["pedler"][5]["grup"] = 0  # açık zil artık kesilmesin
+    serbest = motor.dok(v2, o2, False, 1)
+    bas = int((PPQ + ADIM) / PPQ * 0.5 * HIZ) + 4000
+    assert np.abs(acik[:, bas:bas + 6000]).max() < 0.6 * np.abs(serbest[:, bas:bas + 6000]).max(), "kapalı zil açık zili kesmedi"
+    assert np.abs(acik[:, int(1.5 * HIZ) + 200:int(1.5 * HIZ) + 3000]).max() > 0.05, "pede konan kayıt çalmıyor"
+    for bozuk in ({"bolge": [[1, 2]]}, {"bolge": [[*b[0][:-1], "x"]]}):
+        z = json.loads(json.dumps(v))
+        next(c for c in z["kanallar"] if c["tur"] == "kayit")["ayar"].update(bozuk)
+        hata(lambda z=z: beste.denetle(z))
+
+
 def klipler(d):
     """Ses klipleri: yerinde ve aynen çalar, bölünce ses değişmez, tempoya uyar, ters döner, dosyada kalır."""
     t = np.arange(4 * HIZ) / HIZ
@@ -690,7 +789,7 @@ def klipler(d):
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, tanitim, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, tanitim, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()
