@@ -399,7 +399,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             b.setFont(y)
             b.clicked.connect(lambda ac, a=alan: self._yazi_yaz(**{a: ac}))
         self.y_hiza, g = {}, QButtonGroup(self)
-        for a, ad in (("sol", "Sola yasla"), ("orta", "Ortala"), ("sag", "Sağa yasla")):
+        for a, ad in (("sol", "Sola yasla"), ("orta", "Ortala"), ("sag", "Sağa yasla"), ("iki", "İki yana yasla")):
             b = self.y_hiza[a] = dugme("", f"metin_{a}", ad)
             g.addButton(b)
             b.clicked.connect(lambda _, a=a: self._yazi_yaz(hiza=a))

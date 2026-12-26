@@ -17,7 +17,7 @@ from muzikparca import NOTA_AD, _saydam, _yaz, virgul
 from parcalar import Isci
 
 MIKROFON = -1
-HEDEF = -14  # müzik dinleme sitelerinin çoğunun getirdiği yükseklik, LUFS
+HEDEFLER = ((-14, "Spotify, YouTube"), (-16, "Apple Music"), (-23, "Televizyon"))  # sesin getirildiği yükseklik, LUFS
 
 
 def nota_yaz(p):
@@ -245,7 +245,7 @@ class Yuksek(Kart):
     def __init__(self):
         super().__init__("SES YÜKSEKLİĞİ", 210)
         self.y, self.sarki = olcum.Yukseklik(), None
-        self.setToolTip(f"Kulağa göre yükseklik (LUFS). Müzik dinleme siteleri şarkıyı çoğunlukla {HEDEF} LUFS'a getirir; gerçek tepe -1 dB'yi geçmesin.")
+        self.setToolTip("Kulağa göre yükseklik (LUFS). Dinleme siteleri şarkıyı kendi hedefine getirir; gerçek tepe -1 dB'yi geçmesin.")
 
     def sifirla(self):
         self.y, self.sarki = olcum.Yukseklik(), None
@@ -319,6 +319,7 @@ class Olcerler(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.dugmeler = []  # dar pencerede yazısı kalkan düğmeler
         self.d, self.ustuste = QGridLayout(self), None
         self.d.setContentsMargins(8, 0, 8, 8)
         self.d.setSpacing(8)
@@ -338,7 +339,10 @@ class Olcerler(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._diz(self.height() >= 300)
-        self.uyum.setVisible(self.width() >= 880)  # dar pencerede yazılar kesilmesin
+        genis = self.width() >= 880  # dar pencerede yazılar kesilmesin
+        self.uyum.setVisible(genis)
+        for b in self.dugmeler:
+            b.setText(f" {b.accessibleName()}" if genis else "")
 
     def ver(self, x):
         for o in (self.buyuk, self.uyum, self.yuksek, self.akort):
@@ -363,6 +367,9 @@ class Olcumlu:
         for ad, etiket in (("spektrum", "Spektrum"), ("spektrogram", "Spektrogram"), ("osiloskop", "Osiloskop")):
             b = self.o_dugme[ad] = QPushButton(tema.simge({"spektrum": "olcer", "osiloskop": "dalga"}.get(ad, "zaman")), f" {etiket}", checkable=True, checked=ad == "spektrum")
             b.setIconSize(QSize(14, 14))
+            b.setAccessibleName(etiket)
+            b.setToolTip(etiket)
+            self.olcerler.dugmeler.append(b)
             b.clicked.connect(lambda _, ad=ad: self.olcerler.buyuk.sec(ad))
             self.o_tur.addButton(b)
         sifirla = QPushButton("Sıfırla")
@@ -371,6 +378,14 @@ class Olcumlu:
         self.o_sarki = QPushButton("Bütün şarkıyı ölç")
         self.o_sarki.setToolTip("Şarkıyı çalmadan baştan sona hesaplar")
         self.o_sarki.clicked.connect(self.sarkiyi_olc)
+        self.o_hedef = QComboBox()
+        for x, ad in HEDEFLER:
+            self.o_hedef.addItem(f"{x} LUFS", x)
+            self.o_hedef.setItemData(self.o_hedef.count() - 1, ad, Qt.ToolTipRole)
+        self.o_hedef.setAccessibleName("Yükseklik hedefi")
+        self.o_hedef.setToolTip("Şarkının yüksekliği neyle karşılaştırılsın: " + ", ".join(f"{ad} {x}" for x, ad in HEDEFLER))
+        self.o_hedef.setCurrentIndex(max(self.o_hedef.findData(next(iter(self._sakli("lufs")), None)), 0))
+        self.o_hedef.activated.connect(self._hedef_yaz)
         self.o_la = QSpinBox()
         self.o_la.setRange(400, 480)
         self.o_la.setSuffix(" Hz")
@@ -382,12 +397,17 @@ class Olcumlu:
         self.o_isci = Isci(self, True)
         self.o_isci.bitti.connect(self._sarki_olculdu)
         self.o_isci.hata.connect(lambda _, m: (self.o_sarki.setEnabled(True), self.haber(f"Ölçülemedi: {m}")))
-        return alan(serit(self.o_kaynak, dilimler(self.o_dugme.values()), None, "La", self.o_la, sifirla, self.o_sarki), self.olcerler)
+        return alan(serit(self.o_kaynak, dilimler(self.o_dugme.values()), None, "La", self.o_la, "Hedef", self.o_hedef, sifirla, self.o_sarki), self.olcerler)
 
     def _la_yaz(self, x):
         self.olcerler.akort.la = x
         self.olcerler.akort.update()
         self._sakli("la", [x])
+
+    def _hedef_yaz(self):
+        self._sakli("lufs", [self.o_hedef.currentData()])
+        if self.olcerler.yuksek.sarki:
+            self._hedefi_soyle()
 
     def _olcum_ac(self):
         """Sekme açılınca: izlerin listesi yenilenir."""
@@ -442,9 +462,13 @@ class Olcumlu:
         self.o_sarki.setEnabled(True)
         self.olcerler.yuksek.sarki = y
         self.olcerler.yuksek.update()
-        fark = HEDEF - y.butun
+        self._hedefi_soyle()
+
+    def _hedefi_soyle(self):
+        y, hedef = self.olcerler.yuksek.sarki, self.o_hedef.currentData()
+        fark = hedef - y.butun
         if y.butun < -70:
             self.haber("Şarkıdan ses çıkmadı.")
         else:
             sonuc = "hedefine uygun" if abs(fark) < 1 else f"hedefinin {_db(abs(fark))} dB {'altında' if fark > 0 else 'üstünde'}"
-            self.haber(f"Şarkı {_db(y.butun)} LUFS, gerçek tepe {_db(y.tepe)} dB. {HEDEF} LUFS {sonuc}.")
+            self.haber(f"Şarkı {_db(y.butun)} LUFS, gerçek tepe {_db(y.tepe)} dB. {hedef} LUFS {sonuc}.")
