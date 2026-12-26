@@ -73,6 +73,21 @@ def _exif(im):
     return e.tobytes() if len(e) else b""
 
 
+def bilgi_yaz(exif, ne="hepsi", yazar="", telif=""):
+    """Kaydedilecek dosyanın çekim bilgisi. ne: "hepsi", "konumsuz" ya da "yok"; yazar ve telif verilirse her durumda eklenir."""
+    e = Image.Exif()
+    if exif and ne != "yok":
+        e.load(exif)
+        if ne == "konumsuz":
+            e.pop(0x8825, None)
+    for t, v in ((315, yazar), (33432, telif)):  # UTF-8 baytı: Pillow yazıyı ASCII'ye çevirip Türkçe harfi "?" yapardı
+        if v.strip():
+            e[t] = v.strip().encode()
+    if yazar.strip():
+        e[40093] = yazar.strip().encode("utf-16-le") + b"\0\0"  # Windows'un Özellikler penceresi bunu okur
+    return e.tobytes() if len(e) else b""
+
+
 def _on_alti_bit(yol, a):
     """OpenCV'nin atladıkları: saydam yer beyaz olur, renk profili sRGB'ye çevrilir, çekim bilgisi okunur."""
     try:

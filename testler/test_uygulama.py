@@ -517,7 +517,7 @@ def main(cikti):
         cik = d / "çıktı"
         cik.mkdir()
         (cik / "foto 1_duzenli.jpg").write_bytes(b"eski")
-        w._toplu_aktar(w._secili(), cik, ".jpg", 90, 300, True)
+        w._toplu_aktar(w._secili(), cik, ".jpg", 90, 300, ("hepsi",))
         assert w.aktar["toplam"] == 3
         bekle(lambda: not w.aktar["kalan"])
         assert (cik / "foto 1_duzenli.jpg").read_bytes() == b"eski", "var olanın üstüne yazmamalı"
@@ -530,15 +530,15 @@ def main(cikti):
         # biri bozuksa diğerleri yine kaydedilir, tek uyarı çıkar; durdurunca kalanlar iptal olur
         uyari = []
         QMessageBox.warning = lambda *x: uyari.append(x[2])
-        w._toplu_aktar([d / "bozuk.jpg", d / "foto 1.png"], cik, ".png", 90, 200, False)
+        w._toplu_aktar([d / "bozuk.jpg", d / "foto 1.png"], cik, ".png", 90, 200, ("yok",))
         bekle(lambda: not w.aktar["kalan"])
         assert w.bildirim.yazi.text() == "✓ 1 fotoğraf aktarıldı"
         assert len(uyari) == 1 and "bozuk" in uyari[0] and (cik / "foto 1_duzenli.png").exists()
-        w._toplu_aktar([d / "bozuk.jpg"], cik, ".png", 90, 200, False)
+        w._toplu_aktar([d / "bozuk.jpg"], cik, ".png", 90, 200, ("yok",))
         assert w.bildirim.yazi.text() == "Dışa aktarılıyor: 1 / 1" and w.bildirim.goster.isHidden()
         bekle(lambda: not w.aktar["kalan"])
         assert w.bildirim.isHidden(), "başarısız aktarmada aktarıldı denmemeli"
-        w._toplu_aktar([d / "foto 0.jpg"] * 6, cik, ".tif", 90, 0, False)
+        w._toplu_aktar([d / "foto 0.jpg"] * 6, cik, ".tif", 90, 0, ("yok",))
         w._aktarmayi_durdur()
         bekle(lambda: not w.aktar["kalan"])
         assert len(list(cik.glob("*.tif"))) <= 2 and not list(cik.glob("*.tmp"))

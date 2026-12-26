@@ -2413,13 +2413,15 @@ class Pencere(AnaPencere):
         sus, en_cok, keskin = d.sus(), round(d.en_cok.value() * 1e6), d.keskin.currentData()
         self.ayar.setValue("keskin", keskin)
         self.ayar.setValue("sus", json.dumps(sus))
+        for k, v in zip(("cekim_bilgisi", "yazar", "telif"), d.bilgi()):
+            self.ayar.setValue(k, v)
         klasor = Path(self.ayar.value("aktar_klasor", str(self.yol.parent)))
         kalite, uzun = d.kalite.value(), d.uzun.currentData()
         if len(secili) > 1 and d.hepsi.isChecked():
             hedef = QFileDialog.getExistingDirectory(self, f"{len(secili)} fotoğraf nereye kaydedilsin?", str(klasor))
             if hedef:
                 self.ayar.setValue("aktar_klasor", hedef)
-                self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.exif.isChecked(), sus, en_cok, keskin)
+                self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.bilgi(), sus, en_cok, keskin)
             return
         hedef, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(dosya.bos_ad(klasor / f"{self.yol.stem}_{self._kopya_eki()}{uz}", self.aktar["hedefler"])), f"*{uz}")
         if not hedef:
@@ -2431,11 +2433,11 @@ class Pencere(AnaPencere):
                 return
         self.ayar.setValue("aktar_klasor", str(hedef.parent))
         yol, im, p = self.yol, self.foto["tam"], copy.deepcopy(self.p)
-        exif = self.foto["exif"] if d.exif.isChecked() else b""
+        exif = dosya.bilgi_yaz(self.foto["exif"], *d.bilgi())
         self._aktar_ekle(hedef, lambda: dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif, sus, en_cok, keskin))
 
-    def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, exif_ekle, sus=None, en_cok=0, keskin=""):
-        """Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
+    def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, bilgi, sus=None, en_cok=0, keskin=""):
+        """bilgi: DisaAktarPenceresi.bilgi(). Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
         for yol in yollar:
             try:
                 p = copy.deepcopy(self.p) if yol == self.yol else dosya.ayar_oku(yol)[0]
@@ -2446,7 +2448,7 @@ class Pencere(AnaPencere):
 
             def is_(yol=yol, hedef=hedef, p=p):
                 im, exif = dosya.ac(yol)
-                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif if exif_ekle else b"", sus, en_cok, keskin)
+                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, dosya.bilgi_yaz(exif, *bilgi), sus, en_cok, keskin)
             self._aktar_ekle(hedef, is_)
         self._aktar_goster(klasor)
 
