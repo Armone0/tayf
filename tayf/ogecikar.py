@@ -179,3 +179,5 @@ class CikarPenceresi(QDialog):
         self.sonuc = kes(self.im, self.adimlar[-1])
         if self.sonuc is not None:
             self.accept()
+        else:
+            self._goster("Seçim çok küçük, öğe çıkmadı. Nesnenin başka yerine de tıkla.")

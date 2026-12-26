@@ -126,15 +126,15 @@
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "plan", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara."}
 ]},
 {"id":"faz3","no":"Faz 3","ad":"Tasarım ve şablonlar","tarih":"","ozet":"Marka, şablon ve yazı stilleri.","isler":[
-  {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "tasarim", "d": "plan"},
+  {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "tasarim", "d": "bitti", "not": "Birden çok marka saklanır, tasarıma tek tıkla uygulanır.", "pr": 142},
   {"id": "3.2", "ad": "Boyuta uyarlama", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Gönderiyi hikâyeye ya da kapağa çevirme.", "pr": 59},
-  {"id": "3.3", "ad": "Daha çok şablon", "m": "tasarim", "d": "plan", "ilgili": ["sablon", "tasarimmodul"], "not": "İlk 18 şablon modülle geldi. Kalanlar: takvim, duvar kâğıdı, özgeçmiş, menü ve her türden daha çoğu."},
+  {"id": "3.3", "ad": "Daha çok şablon", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "tasarimmodul"], "not": "52 hazır tasarım: takvim, duvar kâğıdı, özgeçmiş, menü, belge ve kapaklar da var.", "pr": 142},
   {"id": "3.4", "ad": "Renk geçişli yazı, gölge ve dış çizgi", "m": "tulpar", "d": "plan", "ilgili": ["ayarkatman"]},
-  {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "tasarim", "d": "plan", "bekler": ["3.1"]},
+  {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "tasarim", "d": "bitti", "bekler": ["3.1"], "not": "Birbirine yakışan yazı tipi ikilileri de tek tıkla uygulanır.", "pr": 142},
   {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "plan"},
-  {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tasarim", "d": "bitti", "ilgili": ["ikon", "tasarimmodul"], "not": "80'den çok şekil, çerçeve, çizgi, süs ve ikon.", "pr": 59},
+  {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tasarim", "d": "bitti", "ilgili": ["ikon", "tasarimmodul"], "not": "160'tan çok şekil, çerçeve, renkli çıkartma, çizgi, süs ve ikon; 14 desen, 6 doku.", "pr": 142},
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "plan", "ilgili": ["gonder"]},
-  {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "ayzit", "d": "plan", "ilgili": ["3.1"]}
+  {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["3.1"], "pr": 142}
 ]},
 {"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"PDF modülünün kendisi açıldı; buradaki işler onun ve Ulukayın'ın devamı.","isler":[
   {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "pdf", "d": "bitti", "bekler": ["pdfmodul"], "pr": 53},
@@ -165,7 +165,7 @@
   {"id": "tahtaduzen", "ad": "Tahtada dolaşan ok, çok noktalı çizgi, hizalama, kilit ve biçim kopyalama", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul", "tahtadikok"], "pr": 141},
   {"id": "tahtacerceve", "ad": "Tahtada çerçeve, resim kırpma, yazı arama, tek tuşla bağlı şekil", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 143},
   {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},
-  {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "hareket", "d": "plan"}
+  {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Bu fazın bir kısmı öne alındı; bayraklar, süzme ve kamera kalibrasyonu bitti.","isler":[
   {"id": "6.1", "ad": "Başka fotoğrafın renklerini aktarma", "m": "ayzit", "d": "plan"},

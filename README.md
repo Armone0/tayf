@@ -93,14 +93,16 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 <img src="docs/ekran/tasarim.jpg" alt="Umay: solda hazır tasarımlar, ortada seçili yazısıyla ürün gönderisi, sağda yazı ayarları, altta sayfa şeridi" width="100%">
 
-- **Şablonlar:** gönderi, hikâye, video kapağı, sunum, davetiye, afiş, kartvizit, albüm ve kitap kapağı; kendi tasarımını da şablon yaparsın
-- **Öğeler:** 80'den çok şekil, fotoğraf çerçevesi, çizgi, süs ve ikon; tıkla ya da sürükle, fotoğrafı çerçevenin üstüne bırak
+- **Şablonlar:** 52 hazır tasarım: gönderi, hikâye, video kapağı, sunum, davetiye, afiş, kartvizit, özgeçmiş, menü, takvim, duvar kâğıdı, albüm ve kitap kapağı; kendi tasarımını da şablon yaparsın
+- **Öğeler:** 160'tan çok şekil, fotoğraf çerçevesi, renkli çıkartma, çizgi, süs ve ikon; tıkla ya da sürükle, fotoğrafı çerçevenin üstüne bırak
 - **Görselden öğe çıkarma:** fotoğrafta bir nesneye tıkla, zemini saydam ayrı bir öğe olsun ve Öğelerim'de kalsın
-- **Yazı:** hazır yazı takımları; tuvalin üstünde çift tıkla ve yaz; gölge, neon, içi boş, yankı gibi tıklanan 9 efekt, kavis ve harf aralığı
-- **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir
-- **Zemin:** düz renk, renk geçişi, desen ya da fotoğraf
+- **Yazı:** hazır yazı takımları; tuvalin üstünde çift tıkla ve yaz; gölge, neon, içi boş, yankı gibi tıklanan 9 efekt, kavis ve harf aralığı; beğendiğin yazının stilini sakla, birbirine yakışan yazı tiplerini tek tıkla uygula
+- **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir; paleti fotoğraftan da çıkarır
+- **Marka:** renklerini, yazı tiplerini ve logonu bir kez kaydet, her tasarıma tek tıkla uygula
+- **Zemin:** düz renk, renk geçişi, desen, doku ya da fotoğraf
 - **Boyut:** gönderiyi hikâyeye, sunuma ya da afişe uyarlar
 - **İçe aktarma:** PowerPoint (`.pptx`) ve PDF, düzenlenebilir katmanlar olarak açılır; eksik ya da farklı gelen her şeyi listeler. Canva tasarımı da oradan PPTX ya da PDF indirilerek alınır
+- **Hareket:** öğelere giriş, çıkış ve sürekli hareket, sayfa geçişi; GIF ya da sessiz MP4
 - PNG, JPEG ve çok sayfalı PDF; projesi `.tds` dosyasıdır
 
 ### Mergen: piksel çizim
@@ -208,9 +210,9 @@ Ayar dosyası kullanan uygulamalar için:
 {"mcpServers": {"tayf": {"command": "C:\\Tayf\\Tayf.exe", "args": ["--mcp", "C:\\Fotograflar"]}}}
 ```
 
-**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar ve Ulukayın'da açık olan işini görür, ekrandakini sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafın kalitesini artırır: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Ülgen'de yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Tulpar'da serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Ülgen, Tulpar ve Ulukayın'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez. Korkut'ta açık müziğe kanal, nota, ritim, düzen ve efekt ekler; sesi duyamaz, nasıl duyulduğunu ona sen söylersin.
+**Açık pencerede:** Tayf'ta **Araçlar > Yapay zekâ bu pencerede çalışabilsin**'i işaretlersen yapay zekâ Ayzıt, Ülgen, Tulpar, Ulukayın ve Umay'da açık olan işini görür, ekrandakini sen izlerken düzenler. Gökyüzünü ve konuyu kendisi bulur; zemin, bayrak ya da lamba gibi bir yeri de ayrıca seçip yalnız orayı değiştirir. Her değişiklik tek **Ctrl+Z** ile geri alınır. İstersen fotoğrafın kalitesini artırır: bu, fotoğrafın yanına yeni dosya yazar ve Ctrl+Z ile geri alınmaz. Ülgen'de yazı, şekil, efekt ve ayar katmanı ekler, arka planı gizler; Tulpar'da serbest eğrilerle logo ve şekil çizer. Fotoğraf ayarları her zamanki gibi fotoğrafın yanına kendiliğinden yazılır; Ülgen, Tulpar ve Ulukayın'daki işi kaydetmek sana kalır. İzin her açılışta kapalı gelir; izin yokken Tayf bu bilgisayardaki yapay zekâ aracına yalnız açık olduğunu belli eder. Kilitlediğin öğeleri yerinden oynatamaz, silemez. Korkut'ta açık müziğe kanal, nota, ritim, düzen ve efekt ekler; sesi duyamaz, nasıl duyulduğunu ona sen söylersin.
 
-- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen bu dört modülde ve Korkut'ta açık olan işin bu klasörlerin dışında olsa da görünür.
+- Dosyalarda yalnızca `--mcp`'den sonra yazdığın klasörlerde çalışır; birden çok klasör yazabilirsin. Pencere izni verirsen bu beş modülde ve Korkut'ta açık olan işin bu klasörlerin dışında olsa da görünür.
 - Orijinal fotoğrafların üstüne yazmaz, dosya silmez.
 - Tayf internete bağlanmaz, ama yapay zekânın baktığı resimler kullandığın yapay zekâ hizmetine gider.
 - Tayf'ı güncellemeden önce yapay zekâ uygulamasını kapat; arka planda çalışan Tayf dosyaları kilitler.
@@ -260,7 +262,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
-- Umay'da hareketli gönderi ve marka seti yok. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
+- Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.

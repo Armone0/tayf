@@ -505,12 +505,15 @@ class _Pptx:
             if c is not None and c.get("hidden") in ("1", "true") or ph is not None and not kendi:  # yerleşimdeki "başlık ekleyin" yerleri çizilmez
                 continue
             ad = (c.get("name") if c is not None else "") or ""
-            if t == "grpSp":
-                self.grubu(e, L, donusum, kendi)
-            elif t == "graphicFrame":
-                self.cerceve(e, L, donusum)
-            else:
-                self.sekil(e, ph, ad, L, donusum)
+            try:
+                if t == "grpSp":
+                    self.grubu(e, L, donusum, kendi)
+                elif t == "graphicFrame":
+                    self.cerceve(e, L, donusum)
+                else:
+                    self.sekil(e, ph, ad, L, donusum)
+            except (AttributeError, IndexError, KeyError, TypeError, ValueError, ZeroDivisionError):  # bir nesne yüzünden dosyanın kalanı kaybolmasın
+                self.rapor.yaz("Okunamayan bir nesne alınmadı", self.no)
 
     def yeri(self, x, donusum):
         """a:xfrm -> _Yer"""
@@ -578,7 +581,10 @@ class _Pptx:
         geo = next((g for s in (e, *ust) for t in ("prstGeom", "custGeom") if (g := s.find(f"{P}spPr/{A}{t}")) is not None), None)
         yol, w, h = None, max(yer.w, 0.01), max(yer.h, 0.01)
         if geo is not None and geo.tag == f"{A}custGeom":
-            yol = _serbest_yol(geo, w, h)
+            try:
+                yol = _serbest_yol(geo, w, h)
+            except (KeyError, ValueError, TypeError, IndexError, ZeroDivisionError):  # tanınmayan formül
+                self.rapor.yaz("Serbest çizilmiş şekil dikdörtgene döndü", self.no)
         elif geo is not None:
             ayar = {g.get("name"): float(g.get("fmla").split()[1]) for g in geo.iterfind(f"{A}avLst/{A}gd") if g.get("fmla", "").startswith("val ")}
             yol = _hazir_yol(geo.get("prst"), w, h, ayar)

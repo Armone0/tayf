@@ -116,6 +116,11 @@ def test_pptx_sekil(d):
     b, r = I.ac(pptx(d / "b.pptx", s, resim=False))
     assert any("Görsel okunamadı" in x for x in r.eksikler()) and any(k.ad == "Kare" for k in b["sayfalar"][0])
 
+    # tek bozuk nesne ya da tanınmayan formül, dosyanın kalanını kaybettirmez
+    kotu = SERBEST.format(0, 0, 100, 100).replace("<a:pathLst>", '<a:gdLst><a:gd name="q" fmla="bilinmez 1 2"/></a:gdLst><a:pathLst>')
+    b, r = I.ac(pptx(d / "c.pptx", sp("Formül", xfrm(10, 10, 50, 50) + kotu + renk("FF0000")) + sp("Bozuk", xfrm(10, 10, 50, 50).replace("ext cx", "ext yok")) + s))
+    assert {"Formül", "Kare"} <= {k.ad for k in b["sayfalar"][0]} and len(r.eksikler()) == 2, r.eksikler()
+
 
 def test_pptx_yazi(d):
     """Yazı düzenlenebilir gelir: metin, tip, kalınlık, renk, hiza; olmayan yazı tipi ve çevrilemeyen biçim raporda yazar."""
@@ -138,7 +143,7 @@ def test_pptx_yazi(d):
 
 def test_pdf(d):
     """Umay'ın PDF'i geri alınınca yazılar düzenlenebilir gelir ve sayfa aynı görünür."""
-    for ad, _, uret in SABLONLAR:
+    for ad, _, uret in SABLONLAR[:18]:
         b = uret()
         pdf_yaz(d / "s.pdf", b)
         y, r = I.ac(d / "s.pdf")

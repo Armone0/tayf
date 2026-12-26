@@ -6,6 +6,13 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Umay, hareketli gönderi:** yeni Hareket bölümünde öğelere giriş, çıkış ve sürekli hareket verirsin (belirme, yükselme, zıplama, daktilo, nabız...); sayfa süresi ve geçişi seçilir, tuvalde önizlenir. GIF ya da sessiz MP4 olarak kaydedilir.
+- **Umay, yapay zekâ:** bağladığın yapay zekâ uygulaması, izin verince Umay'da şablon açar, öğe ve yazı ekler, palet, marka ve hareket uygular; her şey Ctrl+Z ile geri alınır.
+- **Umay, marka seti:** yeni Marka bölümünde renklerini, başlık ve metin yazı tipini, logolarını bir kez kaydedersin; "Bu tasarıma uygula" bütün sayfaları markanın renklerine ve yazı tiplerine çevirir. Birden çok marka saklanır.
+- **Umay, yazı stilleri:** seçili yazının tipi, boyu, rengi, kavisi ve efekti saklanır, başka yazıya tek tıkla verilir. "Yakışan yazı tipleri" başlık ve metin için birbirine uyan ikilileri bütün tasarıma uygular.
+- **Umay, fotoğraftan palet:** Renk bölümünde fotoğraftan dört palet çıkar; tıklayınca tasarım o renklere geçer.
+- **Umay, 34 yeni tasarım:** aylık ve yıllık takvim, haftalık plan, masaüstü ve telefon duvar kâğıdı, özgeçmiş, menü, başarı belgesi, iş ilanı, kanal ve profil kapağı, tarif, müşteri yorumu, geri sayım, el ilanı, podcast ve roman kapağı ve başkaları.
+- **Umay, yeni öğeler:** 27 renkli çıkartma (gülen güneş, kedi, pasta, indirim rozeti, polaroid, telefon ekranı, yapışkan not...), yeni şekil, çizgi, süs, çerçeve ve ikonlar; 8 yeni desen ve kâğıt, keten, mermer gibi 6 doku.
 - **Mergen, yeni araçlar:** eğri (C), çokgen (P), sprey (J), titretmeli renk geçişi (Shift+G) ve gölge (K). Gölge aracı pikseli paletteki komşu tona çeker. Aynı düğmeyi paylaşan araçlar şeridin başındaki simgeden seçilir.
 - **Mergen, serbest dönüştürme (Ctrl+T):** seçili pikselleri tuvalde tutamaçlarından büyüt, döndür, taşı; renkler karışmaz.
 - **Mergen, resimli fırça (Ctrl+B):** seçtiğin pikseller kalemin ucu olur.
