@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 
 from PyQt5.QtCore import QByteArray, QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPixmapCache
 from PyQt5.QtSvg import QSvgRenderer
 
 import dosya
@@ -177,6 +177,10 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
 
 
 def _ciz(ad, renk, boy, cizgi=1.5):
+    anahtar = f"tayf {ad} {renk} {boy} {cizgi}"
+    p = QPixmapCache.find(anahtar)  # katman listesi her adımda yeniden kurulur, simgeler baştan çizilmesin
+    if p and not p.isNull():
+        return p
     p = QPixmap(boy, boy)
     p.fill(Qt.transparent)
     c = QPainter(p)
@@ -184,6 +188,7 @@ def _ciz(ad, renk, boy, cizgi=1.5):
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="{YOLLAR[ad]}" fill="none" stroke="{renk}" '
         f'stroke-width="{cizgi}" stroke-linecap="round" stroke-linejoin="round"/></svg>'.encode())).render(c, QRectF(0, 0, boy, boy))
     c.end()
+    QPixmapCache.insert(anahtar, p)
     return p
 
 

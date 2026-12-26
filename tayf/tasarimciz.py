@@ -150,7 +150,8 @@ class Izgara(QWidget):
             self.g.addWidget(k, i // self.sutun, i % self.sutun)
         for k in self.kutucuklar:
             k.setVisible(k in kalan)
-        self.setVisible(bool(kalan))
+        if self.parent() or not kalan:  # düzene girmeden gösterilen parça ayrı pencere olarak açılır
+            self.setVisible(bool(kalan))
         return len(kalan)
 
 
