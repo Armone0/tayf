@@ -40,11 +40,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
-<<<<<<< HEAD
 - **Mergen:** satır arası eksi olan yazı hata veriyordu. Çokgen, eğri ya da dönüştürme sürerken başka bir işe geçince çizim kaybolmaz, yerine oturur. Hızı 60 yapınca kutu 59'a dönmez. Telefon fotoğrafı yan açılmaz.
-=======
 - Akana'da şekli sürüklerken silmek ya da geri almak, bırakınca eski hâli geri getiriyordu. Yazı yazarken başka araca geçince çubukta Seç aracı işaretli kalıyordu.
->>>>>>> origin/canli
 - Program açılırken ve Umay'da bölüm değiştirirken bir an görünüp kapanan boş pencere artık çıkmaz.
 - **Umay, Ulukayın, Ülgen, Tulpar, hız:** fare gezerken tuval baştan çizilmez; çerçevedeki fotoğraf ve katman listesi daha hızlı yenilenir.
 

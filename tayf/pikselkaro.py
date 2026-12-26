@@ -210,7 +210,7 @@ class KaroPenceresi(QDialog):
         g = QGridLayout()
         self.dugmeler = {}
         for i, (k, ad, f) in enumerate((("topla", "Katmandan topla", p.karo_topla), ("ac", "Resimden aç...", p.karo_ac_sor),
-                                        ("sil", "Karoyu setten çıkar", self._sil), ("bosalt", "Seti boşalt", lambda: p.adim(p.b._replace(karolar=()))))):
+                                        ("sil", "Karoyu setten çıkar", self._sil), ("bosalt", "Seti boşalt", self._bosalt))):
             b = self.dugmeler[k] = QPushButton(ad, autoDefault=False)
             b.clicked.connect(lambda _, f=f: (p.s.bitir(), f()))
             g.addWidget(b, i // 2, i % 2)
@@ -251,6 +251,10 @@ class KaroPenceresi(QDialog):
         self.p.s.karo_no = None
         self.p.adim(self.p.b._replace(karolar=L[:i] + L[i + 1:]))
 
+    def _bosalt(self):
+        b = self.p.b
+        self.p.adim(b._replace(karolar=(), karo=b.karo if any(k.karo for k in b.katmanlar) else ()))  # karo çizgileri de kalksın
+
     def _katman(self, v):
         self.p.s.bitir()
         b = self.p.b
@@ -287,13 +291,13 @@ class Karolar:
     def karo_topla(self):
         boy = self.karo_pen.boyu() if self.karo_pen and not self.b.karolar else self._karo_boyu()
 
-        def f():
-            b = topla(self.b, self.s.i, *boy)
-            if len(b.karolar) == len(self.b.karolar):
-                self.statusBar().showMessage("Bu katmanda sete girecek yeni karo yok.", 6000)
-            else:
-                self.adim(b)
-        self._dene("Toplanamadı", f)
+        self._dene("Toplanamadı", lambda: self._seti_yaz(topla(self.b, self.s.i, *boy)))
+
+    def _seti_yaz(self, b):
+        if len(b.karolar) == len(self.b.karolar):
+            self.statusBar().showMessage("Sete girecek yeni karo yok.", 6000)
+        else:
+            self.adim(b)
 
     def karo_ac_sor(self):
         yol = QFileDialog.getOpenFileName(self, "Karo seti resmi aç", self.klasor or "", "Resimler (*.png *.webp *.gif *.bmp)")[0]
@@ -303,7 +307,7 @@ class Karolar:
     def karo_ac(self, yol):
         """Resim karo boyuna bölünür, boş ve tekrarlayan karolar alınmaz."""
         w, h = self.karo_pen.boyu() if self.karo_pen and not self.b.karolar else self._karo_boyu()
-        self._dene("Açılamadı", lambda: self.adim(ekle(self.b, w, h, hucreler(tablo_resmi(yol), w, h).reshape(-1, h, w, 4))))
+        self._dene("Açılamadı", lambda: self._seti_yaz(ekle(self.b, w, h, hucreler(tablo_resmi(yol), w, h).reshape(-1, h, w, 4))))
 
     def harita_sor(self):
         self.s.bitir()
