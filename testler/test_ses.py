@@ -734,6 +734,7 @@ def calma():
     m.yukle(v, False, 1, {})
     h, c = motor.Hazirlayici(m), motor.Calar(m)
     h.uyan.set()
+    c.ayar = {"aygit": "Takılı olmayan aygıt", "tampon": "Güvenli"}  # bulunamayınca Windows'un seçtiği
     c.start()
     time.sleep(0.5)
     assert m.depo.boy, "notalar çalmadan hazırlanır"

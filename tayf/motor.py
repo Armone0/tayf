@@ -4,6 +4,7 @@
 
 Notalar çalgıdan bütün olarak bir kez alınır ve saklanır; parça üretirken yalnız toplanır. Ses aygıtına yazan iş parçacığı da buradadır.
 """
+import ctypes
 import random
 import sys
 import threading
@@ -751,6 +752,17 @@ def aygitlar():
     return list(dict.fromkeys(d.deviceName() for d in QAudioDeviceInfo.availableDevices(QAudio.AudioOutput)))
 
 
+def aygit_bul(ad):
+    """Adı verilen ses çıkışı; takılı değilse None. Ses iş parçacığından çağrılır: Windows'ta aygıtları saymak o iş parçacığında COM ister, yoksa program çöker."""
+    from PyQt5.QtMultimedia import QAudio, QAudioDeviceInfo
+    com = sys.platform == "win32" and ctypes.windll.ole32.CoInitializeEx(None, 0) in (0, 1)
+    try:
+        return next((d for d in QAudioDeviceInfo.availableDevices(QAudio.AudioOutput) if d.deviceName() == ad), None)
+    finally:
+        if com:
+            ctypes.windll.ole32.CoUninitialize()
+
+
 class Calar(QThread):
     """Motorun sesini aygıta yazar. Aygıt yoksa sessizce, gerçek zamanda ilerler; böylece ekran yine çalışır."""
     aygit_yok = pyqtSignal(str)
@@ -787,7 +799,7 @@ class Calar(QThread):
         self.en_kat = TAMPONLAR[self.ayar["tampon"]][0]
         self.kat = min(self.kat, self.en_kat)
         self.yazilanlar.clear()
-        d = next((d for d in QAudioDeviceInfo.availableDevices(QAudio.AudioOutput) if d.deviceName() == self.ayar["aygit"]), None) or QAudioDeviceInfo.defaultOutputDevice()  # seçilen takılı değilse Windows'unki
+        d = self.ayar["aygit"] and aygit_bul(self.ayar["aygit"]) or QAudioDeviceInfo.defaultOutputDevice()  # seçilen takılı değilse Windows'unki
         if d.isNull() or not d.isFormatSupported(b):
             return None
         c = QAudioOutput(d, b)
