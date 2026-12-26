@@ -43,14 +43,14 @@ def cizgi():
     """Farklı düğme gruplarının arasındaki ince ayraç."""
     o = QWidget()
     o.setFixedSize(1, 20)
-    o.setStyleSheet(f"background: {tema.KENAR};")
+    o.setObjectName("dikayrac")
     return o
 
 
-def _yaz(c, r, metin, boy=11, renk=tema.YAZI2, hiza=Qt.AlignLeft | Qt.AlignVCenter, kalin=False):
+def _yaz(c, r, metin, boy=11, renk=None, hiza=Qt.AlignLeft | Qt.AlignVCenter, kalin=False):
     f = _font(boy, kalin)
     c.setFont(f)
-    c.setPen(QColor(renk))
+    c.setPen(QColor(renk or tema.YAZI2))
     c.drawText(QRectF(r), int(hiza), QFontMetrics(f).elidedText(metin, Qt.ElideRight, int(r.width())))
 
 
@@ -293,7 +293,7 @@ class KanalRafi(Resimli):
             c.drawRoundedRect(QRectF(111, y + 5, 5, 24), 2, 2)
             self._adi(c, y, k, solo)
             c.setRenderHint(QPainter.Antialiasing, False)
-            c.drawPixmap(QRectF(236, y + 9, 16, 16), self.P.simgeler["piyano"], QRectF(self.P.simgeler["piyano"].rect()))
+            c.drawPixmap(QRect(236, y + 9, 16, 16), tema._ciz("piyano", tema.YAZI3, 32))
             notalar = d["nota"].get(str(k["id"]), [])
             if not self.adimli(notalar):
                 r = QRectF(self.SOL, y + 4, self.ax(son) - self.SOL - 2, self.SATIR - 8)

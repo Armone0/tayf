@@ -2785,7 +2785,7 @@ class Pencere(AnaPencere):
 
     def _yapay_etiketi(self, p):
         y = QLabel("● Yapay zekâ izinli")
-        y.setStyleSheet(f"color: {tema.VURGU}")
+        y.setObjectName("vurgulu")
         y.setVisible(self.e_yapay.isChecked())
         p.statusBar().addPermanentWidget(y)
         self.yapay_bilgiler.append(y)
@@ -3320,7 +3320,7 @@ def uygulama():
     tema.yazi_tiplerini_yukle(VERI)
     a.setStyleSheet(tema.stil(VERI))
     a.setWindowIcon(QIcon(tema.uygulama_simgesi()))
-    gecis.koyu_baslik(a)
+    gecis.bicimle(a)
     return a
 
 

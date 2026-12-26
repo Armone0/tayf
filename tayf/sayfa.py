@@ -419,7 +419,7 @@ class Sayfa(DuzenStudyo):
         self.kutu_uydur = QPushButton(tema.simge("sigdir"), " Kutuyu metne uydur")
         self.kutu_uydur.clicked.connect(lambda: self._kutu_yaz(yuk=0))
         self.kutu_tasti = QLabel("Metin kutuya sığmıyor, sonu görünmüyor.", wordWrap=True)
-        self.kutu_tasti.setStyleSheet("color: #ff7b7b")
+        self.kutu_tasti.setObjectName("hata")
         f.addWidget(self.kutu_uydur)
         f.addWidget(self.kutu_tasti)
         d = self.secili_ic

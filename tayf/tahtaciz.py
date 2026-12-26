@@ -1714,10 +1714,7 @@ class TahtaPenceresi(AnaPencere):
         ray.addSeparator()
         m.addSeparator()
         self.e_kilit = E(m, "Aracı bırakma", lambda _: None, "Q", True)
-        s = tema.simge("kilitacik")
-        for boy in (20, 40):
-            s.addPixmap(tema._ciz("kilit", tema.VURGU, boy), QIcon.Normal, QIcon.On)
-        self.e_kilit.setIcon(s)
+        self.e_kilit.setIcon(tema.simge("igne"))  # kilit simgesi öğeyi kilitlemenin
         self.e_kilit.setToolTip("Aracı bırakma (Q)\nAçıkken arka arkaya çizersin; kapalıyken her şekilden sonra Seç aracına döner.")
         ray.addAction(self.e_kilit)
         m = gorunum = cubuk.addMenu("&Görünüm")
