@@ -6,11 +6,20 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Umay, hareketli gönderi:** yeni Hareket bölümünde öğelere giriş, çıkış ve sürekli hareket verirsin (belirme, yükselme, zıplama, daktilo, nabız...); sayfa süresi ve geçişi seçilir, tuvalde önizlenir. GIF ya da sessiz MP4 olarak kaydedilir.
+- **Umay, yapay zekâ:** bağladığın yapay zekâ uygulaması, izin verince Umay'da şablon açar, öğe ve yazı ekler, palet, marka ve hareket uygular; her şey Ctrl+Z ile geri alınır.
 - **Umay, marka seti:** yeni Marka bölümünde renklerini, başlık ve metin yazı tipini, logolarını bir kez kaydedersin; "Bu tasarıma uygula" bütün sayfaları markanın renklerine ve yazı tiplerine çevirir. Birden çok marka saklanır.
 - **Umay, yazı stilleri:** seçili yazının tipi, boyu, rengi, kavisi ve efekti saklanır, başka yazıya tek tıkla verilir. "Yakışan yazı tipleri" başlık ve metin için birbirine uyan ikilileri bütün tasarıma uygular.
 - **Umay, fotoğraftan palet:** Renk bölümünde fotoğraftan dört palet çıkar; tıklayınca tasarım o renklere geçer.
 - **Umay, 34 yeni tasarım:** aylık ve yıllık takvim, haftalık plan, masaüstü ve telefon duvar kâğıdı, özgeçmiş, menü, başarı belgesi, iş ilanı, kanal ve profil kapağı, tarif, müşteri yorumu, geri sayım, el ilanı, podcast ve roman kapağı ve başkaları.
 - **Umay, yeni öğeler:** 27 renkli çıkartma (gülen güneş, kedi, pasta, indirim rozeti, polaroid, telefon ekranı, yapışkan not...), yeni şekil, çizgi, süs, çerçeve ve ikonlar; 8 yeni desen ve kâğıt, keten, mermer gibi 6 doku.
+- **Mergen, yeni araçlar:** eğri (C), çokgen (P), sprey (J), titretmeli renk geçişi (Shift+G) ve gölge (K). Gölge aracı pikseli paletteki komşu tona çeker. Aynı düğmeyi paylaşan araçlar şeridin başındaki simgeden seçilir.
+- **Mergen, serbest dönüştürme (Ctrl+T):** seçili pikselleri tuvalde tutamaçlarından büyüt, döndür, taşı; renkler karışmaz.
+- **Mergen, resimli fırça (Ctrl+B):** seçtiğin pikseller kalemin ucu olur.
+- **Mergen, palet:** "Çizimi palete uydur" bütün katman ve kareleri seçtiğin palete ya da az sayıda renge indirir, istersen titretir. "Yalnız bu paletle çiz" açıkken başka renk kullanılmaz. Palette bir renge çift tıklayıp değiştirince çizimdeki pikselleri de değişir.
+- **Mergen, katmanlar:** karışım modları (çarpma, ekran, toplama ve ötekiler) ve gruplar. Karışım modu ya da gizli grup kullanan `.tpx` dosyasını eski Tayf açmaz.
+- **Mergen, bağlı kareler:** Kareler menüsünden bağlanan karelerin birine çizince hepsi değişir.
+- **Mergen, örnek resim:** Görünüm menüsünden seçilen resim tuvalde soluk durur, çizime karışmaz (F4).
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
 - **Ayzıt, manzara ve derinlik maskesi:** Yapay zekâ yeşilliği, suyu, dağı, binayı ya da yolu bulur; Derinlik, seçtiğin uzaklıktaki yerleri seçer. Fotoğrafa tıklayınca o uzaklık alınır.
 - **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
@@ -22,6 +31,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Kütüphane, Araçlar:** seçtiklerinden adları yazılı kontakt baskı (PDF) ya da Akana'da ortak renkleriyle moodboard yapar; etiketlerine göre klasörlere ayırır (geri alınır); dışarıda taşıdığın fotoğrafın eski yerinde kalan ayarını bulup yanına götürür.
 - **Önizleme, 360° fotoğraf:** eni boyunun iki katı olan küre fotoğrafta "360°" düğmesi çıkar; içinde sürükleyerek gezer, tekerlekle yaklaşırsın.
 - **Ayzıt, tek renk ayarı:** Renk karışımındaki "Nokta rengi" ile fotoğrafta bir renge tıkla; yalnız o rengin tonu, doygunluğu, parlaklığı ve yayılımı değişir. En çok 8 renk seçilir, ayarlar hazır ayara ve kopyalamaya da girer.
+- **Akana, oklar ve çizgiler:** dik açılı ok artık aradaki öteki şekillerin de çevresinden dolaşır, şekil çekilince kısa yola döner. Ok ve çizgi tıklaya tıklaya da çizilir: her tıklama bir nokta, Enter bitirir, başladığın yere tıklarsan kapalı şekil olur. Ok uçlarına daire, çubuk ve eşkenar dörtgen eklendi.
+- **Akana, düzenleme:** birden çok öğeyi hizalama, aralıklarını eşitleme ve birlikte döndürme; yatay ve dikey çevirme (`Shift+H`, `Shift+V`); kilitleme (`Ctrl+Alt+L`, kilitli öğe sağ tıkla seçilir); biçimi kopyalayıp yapıştırma (`Ctrl+Alt+C`, `Ctrl+Alt+V`); şekli değiştirme; yeri, ölçüyü ve açıyı sayıyla yazma (`Ctrl+Alt+O`). Yazı şeklin üstünde ya da altında durabilir; yazıyı yandan çekince satırlara bölünür.
+- **Akana, çerçeve:** `F` ile öğelerin çevresine çerçeve çiz; içindekiler onunla taşınır ve kopyalanır, seçili çerçeve tek başına dışa aktarılır. `.excalidraw` dosyalarının çerçeveleri de açılır ve yazılır.
+- **Akana, resim kırpma, arama ve hızlı şema:** resme çift tıklayıp kenarlarını çekince kırpılır, kırpılan yer geri açılabilir. `Ctrl+F` tahtadaki yazıları arar. Seçili şekilde `Ctrl` + ok tuşu o yana bağlı yeni şekil koyar, `Alt` + ok tuşu bağlı şekle geçer.
 - **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
 - **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.
 - **Akana, `.excalidraw` olarak kaydetme:** Dışa aktar penceresinde tür olarak seçilir; şekiller, oklar, yazılar ve resimler öbür programda düzenlenebilir kalır.
@@ -33,6 +46,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- Akana'da şekli sürüklerken silmek ya da geri almak, bırakınca eski hâli geri getiriyordu. Yazı yazarken başka araca geçince çubukta Seç aracı işaretli kalıyordu.
 - Program açılırken ve Umay'da bölüm değiştirirken bir an görünüp kapanan boş pencere artık çıkmaz.
 - **Umay, Ulukayın, Ülgen, Tulpar, hız:** fare gezerken tuval baştan çizilmez; çerçevedeki fotoğraf ve katman listesi daha hızlı yenilenir.
 

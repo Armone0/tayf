@@ -102,21 +102,24 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Zemin:** düz renk, renk geçişi, desen, doku ya da fotoğraf
 - **Boyut:** gönderiyi hikâyeye, sunuma ya da afişe uyarlar
 - **İçe aktarma:** PowerPoint (`.pptx`) ve PDF, düzenlenebilir katmanlar olarak açılır; eksik ya da farklı gelen her şeyi listeler. Canva tasarımı da oradan PPTX ya da PDF indirilerek alınır
+- **Hareket:** öğelere giriş, çıkış ve sürekli hareket, sayfa geçişi; GIF ya da sessiz MP4
 - PNG, JPEG ve çok sayfalı PDF; projesi `.tds` dosyasıdır
 
 ### Mergen: piksel çizim
 
 <img src="docs/ekran/piksel.jpg" alt="Mergen: ortada ızgaralı tuvalde piksel piksel çizilmiş baykuş, üstte fırça ayarları, sağda renk kaydırıcıları, palet ve katmanlar, altta animasyonun kareleri" width="100%">
 
-- **Çizim:** kalem, silgi, doldurma, çizgi, dikdörtgen ve elips; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
+- **Çizim:** kalem, silgi, doldurma, çizgi, eğri, dikdörtgen, çokgen, elips ve sprey; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
 - **Ayna:** yarısını çiz, öbür yarısı kendisi çıkar; ekseni istediğin yere sürükle
 - **Yazı:** Türkçe harfli iki piksel yazı tipi ya da bilgisayarındaki yazı tipleri, bulanmadan
 - **Karo modu:** çizim yan yana döşenir, kenardan çıkan çizgi karşıdan girer; dikişsiz desen için
-- **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, çevir, kopyala, başka uygulamadan resim yapıştır
+- **Işık, gölge, geçiş:** gölge fırçası rengi paletteki komşu tona çeker; renk geçişi titretmeyle karışır; seçtiğin pikseller fırça ucu olur
+- **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, tuvalde serbestçe döndür ve büyüt, çevir, kopyala, başka uygulamadan resim yapıştır
 - **Renk:** ton, doygunluk ve parlaklık kaydırıcıları; seçili rengin gölge ve ışık tonları kendisi çıkar
-- **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç
-- **Katmanlar:** sırala, gizle, birleştir, saydamlaştır; dış çizgi ekle, bir rengi her yerde değiştir
-- **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösterme, yürüme ve zıplama gibi bölümlere etiket
+- **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç; çizimi titreterek az renge indir, yalnız paletle çiz, paletteki rengi değiştirince çizim de değişsin
+- **Katmanlar:** sırala, grupla, gizle, birleştir, saydamlaştır; çarpma ve ekran gibi karışım modları; dış çizgi ekle, bir rengi her yerde değiştir
+- **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösterme, yürüme ve zıplama gibi bölümlere etiket, birine çizince hepsi değişen bağlı kareler
+- **Örnek resim:** bakarak çizmek için tuvalde soluk durur, çizime karışmaz
 - **GIF ve PNG:** hareketli GIF açar ve verir; gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
 - **Fotoğraftan:** fotoğrafı istediğin boya ve renk sayısına indirir; Ayzıt, Ülgen ve Umay'dan da gönderilir
 - **Sprite tablosu:** kareleri tek resme dizer, oyun motoru için yanına JSON yazar; hazır tabloyu da karelere ayırıp açar
@@ -127,8 +130,10 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Sonsuz tahta:** istediğin yöne kay, yakınlaş; beyaz, krem ya da koyu zemin
 - **Elle çizilmiş görünüm:** kutu, eşkenar dörtgen, elips, ok, çizgi; titremeyi kapatınca cetvelle çizilmiş gibi durur
-- **Bağlanan oklar:** bir şekilden ötekine sürükle; şekli taşıyınca ok peşinden gelir, ortasından çekince bükülür; istersen yalnız dik açılarla gider
+- **Bağlanan oklar:** bir şekilden ötekine sürükle; şekli taşıyınca ok peşinden gelir, ortasından çekince bükülür; istersen yalnız dik açılarla, aradaki şekillerin çevresinden dolaşarak gider. Ok ve çizgi tıklaya tıklaya da çizilir
 - **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
+- **Çerçeve:** öğeleri bir arada taşır, tek başına dışa aktarılır
+- **Düzenleme:** hizala, dağıt, çevir, kilitle, biçimi kopyala, resmi kırp, yazılarda ara; `Ctrl` + ok tuşu bağlı yeni şekil koyar
 - **Hizalama:** taşırken kılavuz çizgileri çıkar, istersen her şey noktalara oturur
 - **Yazı:** şekle ya da oka çift tıkla ve yaz; kutu yazıya göre uzar
 - **Kalem ve silgi:** hızlıca karala, üstünden geçerek sil; resim yapıştır ya da sürükle
@@ -256,9 +261,9 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
-- Umay'da hareketli gönderi yok. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
+- Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
-- Akana'da dik açılı ok yalnız bağlı olduğu iki şeklin çevresinden dolaşır, aradaki başka şekli görmez; çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasını açarken çerçeveler gelmez; yazı tipi iki yönde de değişir.
+- Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
 - PSD dosyalarını açmaz.

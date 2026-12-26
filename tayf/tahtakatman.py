@@ -8,9 +8,9 @@ from PyQt5.QtGui import QPainterPath, QTransform
 
 import tahta as T
 from katman import Katman, vektor_katmani, yoldan
-from tahtaciz import _alan, _resim, _satir_eni, _satirlar, _yol, yazi_yeri
+from tahtaciz import _alan, _satir_eni, _satirlar, _yol, kirpik, yazi_yeri
 
-ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "cizgi": "Çizgi", "ok": "Ok", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim"}
+ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "cizgi": "Çizgi", "ok": "Ok", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve"}
 EN_COK_KATMAN = 600  # bundan kalabalık tahta oralarda ağır kalır
 
 
@@ -76,7 +76,7 @@ def _oge(o):
     L, yer = [], yazi_yeri(o)
     ad = ADLAR[o.tur]
     if o.tur == "resim":
-        im = _resim(o.resim)
+        im = kirpik(o)
         if not im.isNull():
             boy = max(1, round(im.width() * o.h / o.w))
             if abs(boy - im.height()) > 1:  # tahtada eni boyu ayrı değişmiş
