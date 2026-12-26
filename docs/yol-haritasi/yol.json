@@ -159,7 +159,7 @@
   {"id": "tahtahiza", "ad": "Tahtada hizalama kılavuzu ve ızgaraya oturtma", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 122},
   {"id": "tahtadikok", "ad": "Tahtada dik açılı ok", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 123},
   {"id": "tahtakitap", "ad": "Tahtada hazır şekiller", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 124},
-  {"id": "tahtaaktar", "ad": "Tahtayı açık biçimde kaydetme", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"]},
+  {"id": "tahtaaktar", "ad": "Tahtayı açık biçimde kaydetme", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 125},
   {"id": "tahtavektor", "ad": "Tahtadan Tulpar ve Ulukayın'a düzenlenebilir şekil", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul", "cizim"]},
   {"id": "tahtaal", "ad": "Öbür modüllerden tahtaya gönderme", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"]},
   {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},

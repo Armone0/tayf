@@ -73,12 +73,9 @@ def _font(tip, boy=100):
     return f
 
 
-@lru_cache(2048)
-def yazi_yolu(metin, tip, boy, hiza, en):
-    """Yazının yolu, eni ve boyu. en: satırın sığacağı genişlik, 0 ise satır kendiliğinden bölünmez."""
-    f = _font(tip)
-    fm, k = QFontMetricsF(f), boy / 100
-    satirlar = []
+def _satirlar(metin, tip, boy, en):
+    """en: satırın sığacağı genişlik, 0 ise satır kendiliğinden bölünmez."""
+    fm, k, satirlar = QFontMetricsF(_font(tip)), boy / 100, []
     for s in metin.split("\n"):
         satir = ""
         for i, kelime in enumerate(s.split(" ") if en else [s]):
@@ -93,6 +90,14 @@ def yazi_yolu(metin, tip, boy, hiza, en):
                 aday = kelime
             satir = aday
         satirlar.append(satir)
+    return satirlar
+
+
+@lru_cache(2048)
+def yazi_yolu(metin, tip, boy, hiza, en):
+    """Yazının yolu, eni ve boyu."""
+    f = _font(tip)
+    fm, k, satirlar = QFontMetricsF(f), boy / 100, _satirlar(metin, tip, boy, en)
     enler = [fm.horizontalAdvance(s) for s in satirlar]
     w, y = max(enler), QPainterPath()
     y.setFillRule(Qt.WindingFill)
@@ -236,8 +241,7 @@ def svg(ogeler, zemin=None):
         don = f" rotate({o.aci:.3f} {o.w / 2:.2f} {o.h / 2:.2f})" if o.aci else ""
         L.append(f'<g transform="translate({o.x:.2f} {o.y:.2f}){don}"' + (f' opacity="{o.opaklik:.2f}"' if o.opaklik < 1 else "") + ">")
         if o.resim:
-            tur = "jpeg" if o.resim[:2] == b"\xff\xd8" else "webp" if o.resim[8:12] == b"WEBP" else "gif" if o.resim[:3] == b"GIF" else "png"
-            L.append(f'<image width="{o.w:.2f}" height="{o.h:.2f}" preserveAspectRatio="none" xlink:href="data:image/{tur};base64,{base64.b64encode(o.resim).decode()}"/>')
+            L.append(f'<image width="{o.w:.2f}" height="{o.h:.2f}" preserveAspectRatio="none" xlink:href="data:image/{T.resim_turu(o.resim)};base64,{base64.b64encode(o.resim).decode()}"/>')
         yazi, kirp = yazi_yeri(o), ""
         if yazi and T.cizgi_mi(o):
             L.append(f'<defs><clipPath id="k{i}"><path clip-rule="evenodd" d="{_qt_svg(_yazi_disi(o, yazi[1]))}"/></clipPath></defs>')
@@ -254,6 +258,13 @@ def svg(ogeler, zemin=None):
             L.append(f'<path transform="translate({yazi[1].x():.2f} {yazi[1].y():.2f})" d="{_qt_svg(yazi[0])}" fill="{T.yazi_rengi(o)}"/>')
         L.append("</g>")
     return "\n".join([*L, "</svg>"])
+
+
+def excalidraw(ogeler, zemin):
+    def yazi(o):
+        r = yazi_yeri(o)[1]
+        return r.x(), r.y(), r.width(), r.height(), "\n".join(_satirlar(o.metin, o.tip, o.boy, _satir_eni(o)))
+    return T.excalidraw_yaz(T.Belge(tuple(ogeler), zemin or "#ffffff"), yazi)
 
 
 def resim_hazirla(veri):
@@ -1060,7 +1071,7 @@ class AktarPenceresi(QDialog):
         self.setWindowTitle("Dışa aktar")
         f = QFormLayout(self)
         self.tur, self.kat = QComboBox(), QComboBox()
-        for ad, k in (("PNG, resim", "png"), ("SVG, büyütünce bozulmaz", "svg")):
+        for ad, k in (("PNG, resim", "png"), ("SVG, büyütünce bozulmaz", "svg"), (".excalidraw, başka tahtalarda düzenlenir", "excalidraw")):
             self.tur.addItem(ad, k)
         for ad, k in (("Gerçek boy", 1), ("2 kat, paylaşmak için", 2), ("4 kat, baskı için", 4)):
             self.kat.addItem(ad, k)
@@ -1074,7 +1085,11 @@ class AktarPenceresi(QDialog):
         f.addRow("", self.zemin)
         f.addRow("", self.secili)
         f.addRow(_dugmeler(self))
-        self.tur.currentIndexChanged.connect(lambda _: self.kat.setEnabled(self.tur.currentData() == "png"))
+        self.tur.currentIndexChanged.connect(self._degisti)
+
+    def _degisti(self):
+        self.kat.setEnabled(self.tur.currentData() == "png")
+        self.zemin.setEnabled(self.tur.currentData() != "excalidraw")  # orada zemin tahtanın rengidir
 
 
 class SekilDugmesi(QPushButton):
@@ -1744,17 +1759,20 @@ class TahtaPenceresi(AnaPencere):
         if d.exec_() != QDialog.Accepted:
             return
         tur = d.tur.currentData()
-        yol = self._hedef_sor(f"{tur.upper()} olarak dışa aktar", f".{tur}", f"{tur.upper()} (*.{tur})")
+        ad = ".excalidraw" if tur == "excalidraw" else tur.upper()
+        yol = self._hedef_sor(f"{ad} olarak dışa aktar", f".{tur}", f"{ad} (*.{tur})")
         if yol:
             self.aktar(yol, d.kat.currentData(), d.zemin.isChecked(), d.secili.isChecked())
 
     def aktar(self, yol, kat=2, zemin=True, secili=False):
-        """Uzantısına göre PNG ya da SVG yazar."""
+        """Uzantısına göre PNG, SVG ya da .excalidraw yazar."""
         L, r = self.s.secililer() if secili else self.b.ogeler, self.b.zemin if zemin else None
 
         def f():
             if yol.suffix.lower() == ".svg":
                 return dosya.bayt_yaz(yol, svg(L, r).encode())
+            if yol.suffix.lower() == ".excalidraw":
+                return dosya.bayt_yaz(yol, excalidraw(L, self.b.zemin))
             t = QBuffer()
             t.open(QBuffer.WriteOnly)
             if not resme(L, r, kat).save(t, "PNG"):

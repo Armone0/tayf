@@ -252,6 +252,45 @@ def test_excalidraw():
         assert "bozuk" in hata_mi(lambda: T.excalidraw_oku(bozuk)), bozuk
 
 
+def excalidraw_ornegi():
+    """Her türden öğe: kaydetme gidiş dönüşü bunun üstünde denenir."""
+    ek = [T.Oge(20, "resim", 0, 700, 60, 40, aci=30, resim=b"\x89PNG"),
+          T.noktali(O(21, tur="cizgi", yuvarlak=False, dolgu="#bfe3c8", metin="Kapalı", grup=4), [(200, 700), (360, 700), (330, 780), (170, 780), (200, 700)]),
+          O(22, x=500, y=700, w=120, h=70, grup=4, aci=15), O(23, x=800, y=560, w=120, h=70, yuvarlak=False, metin="Hedef"),
+          ok(24, (0, 0), (1, 1), bas=T.Bag(22, 0.7, 0.5), son=T.Bag(23), dik=True, uc_bas="ucgen", metin="dik")]
+    b = ornek()
+    return T.oturt(b._replace(ogeler=b.ogeler + tuple(ek), zemin="#faf6ec"))
+
+
+def test_excalidraw_yazma():
+    b = excalidraw_ornegi()
+    veri = C.excalidraw(b.ogeler, b.zemin)
+    c, eksik = T.excalidraw_oku(veri)
+    assert not eksik and c.zemin == b.zemin
+    E = json.loads(veri)["elements"]
+    d = {e["id"]: e for e in E}
+    assert len(d) == len(E) and all(d[e["containerId"]] for e in E if e.get("containerId"))
+    for e in E:
+        for x in e["boundElements"]:
+            assert x["id"] in d
+    yazi = next(e for e in E if e.get("containerId") == "o3")
+    assert "\n" in yazi["text"] and "\n" not in yazi["originalText"], "şeklin içindeki yazı satırlarına bölünür"
+    sade = [o for o in c.ogeler if not (o.tur == "yazi" and o.metin in ("Kapalı",))]
+    assert len(sade) == len(b.ogeler) == len(c.ogeler) - 1
+    for o, y in zip(b.ogeler, sade):
+        y = C.sigdir(y) if y.tur == "yazi" else y  # pencere de açarken böyle yapar
+        for k in ("tur", "cizgi", "dolgu", "stil", "puruz", "tohum", "uc_bas", "uc_son", "dik", "tip", "resim", "kalinlik", "x", "y", "w", "h", "aci", "boy", "opaklik", "metin"):
+            if k in ("tip", "boy") and not o.metin or k == "metin" and o.id == 21:
+                continue
+            m, n = getattr(o, k), getattr(y, k)
+            assert abs(m - n) < 0.01 if isinstance(m, (int, float)) else m == n, (o.id, k, m, n)
+        assert all(yakin(p, q) for p, q in zip(T.mutlak(o), T.mutlak(y)))
+        assert bool(o.bas) == bool(y.bas) and bool(o.son) == bool(y.son)
+    dik = sade[-1]
+    assert yakin((dik.bas.u, dik.bas.v), (0.7, 0.5)) and yakin((dik.son.u, dik.son.v), (0.5, 0.5))
+    assert sade[11].grup == sade[12].grup > 0
+
+
 # ---------- pencere ----------
 
 def fare(s, tur, q, tus=Qt.LeftButton, tuslar=Qt.NoModifier):
@@ -576,6 +615,8 @@ def test_disa_aktarma(d):
     dizi = lambda x: np.frombuffer(x.convertToFormat(QImage.Format_RGB32).scaled(200, 140, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).constBits().asstring(200 * 140 * 4), np.uint8)
     fark = np.abs(dizi(im).astype(int) - dizi(v)).mean()
     assert fark < 4, fark
+    p.aktar(d / "a.excalidraw")
+    assert len(T.excalidraw_oku((d / "a.excalidraw").read_bytes())[0].ogeler) == len(p.b.ogeler)
     # kaydet, aç
     p.proje = str(d / "a.tht")
     assert p.kaydet() and not p.kaydedilmemis()
