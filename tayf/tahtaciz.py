@@ -25,7 +25,7 @@ ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt 
            ("kutu", "Kutu", "R", "Sürükle; Shift kare yapar."),
            ("baklava", "Eşkenar dörtgen", "D", "Sürükle; Shift eşit kenarlı yapar."),
            ("elips", "Elips", "O", "Sürükle; Shift daire yapar."),
-           ("ok", "Ok", "A", "Bir şekilden ötekine sürükle: ok ikisine bağlanır, şekli taşıyınca peşinden gelir. Shift düzgün açılarda tutar."),
+           ("ok", "Ok", "A", "Bir şekilden ötekine sürükle: ok ikisine bağlanır, şekli taşıyınca peşinden gelir. Shift düzgün açılarda tutar. Sağdan dik açılı yapabilirsin."),
            ("cizgi", "Çizgi", "L", "Sürükle; Shift düzgün açılarda tutar. Sonra ortasındaki noktadan bükebilirsin."),
            ("kalem", "Kalem", "P", "Serbest çiz."),
            ("yazi", "Yazı", "T", "Tıkla ve yaz. Şeklin üstüne tıklarsan içine yazar."),
@@ -40,7 +40,7 @@ PANO = "application/x-tayf-tahta"
 EN_AZ, EN_COK = 0.05, 16.0
 # ayar -> hangi türlerde işe yarar
 ILGILI = {"cizgi": (*T.SEKILLER, *T.CIZGILER, "yazi"), "dolgu": T.SEKILLER, "doku": T.SEKILLER, "kalinlik": (*T.SEKILLER, *T.CIZGILER),
-          "stil": (*T.SEKILLER, "cizgi", "ok"), "puruz": (*T.SEKILLER, "cizgi", "ok"), "yuvarlak": ("kutu", "baklava", "cizgi", "ok"), "uc_bas": ("ok",), "uc_son": ("ok",),
+          "stil": (*T.SEKILLER, "cizgi", "ok"), "puruz": (*T.SEKILLER, "cizgi", "ok"), "yuvarlak": ("kutu", "baklava", "cizgi", "ok"), "dik": ("ok",), "uc_bas": ("ok",), "uc_son": ("ok",),
           "tip": ("yazi",), "boy": ("yazi",), "hiza": ("yazi",), "opaklik": T.TURLER}
 
 
@@ -314,7 +314,7 @@ class Tahta(QWidget):
     def __init__(self):
         super().__init__()
         self.b, self.secim, self.arac, self.n, self.kay = None, frozenset(), "sec", 1.0, QPointF(-200, -150)
-        self.stil = {"cizgi": T.KOYU, "dolgu": "", "doku": "tarama", "kalinlik": 2.0, "stil": "duz", "puruz": 1, "yuvarlak": True, "opaklik": 1.0,
+        self.stil = {"cizgi": T.KOYU, "dolgu": "", "doku": "tarama", "kalinlik": 2.0, "stil": "duz", "puruz": 1, "yuvarlak": True, "dik": False, "opaklik": 1.0,
                      "uc_bas": "", "uc_son": "ok", "tip": "el", "boy": 28.0, "hiza": "orta"}
         self.is_, self.yazan, self.hedef, self.bosluk, self.izgara = None, None, None, False, False  # süren iş; yazılan öğe; okun bağlanacağı öğe
         self.kilavuzlu, self.oturt, self.serbest, self.kilavuz = True, False, False, []  # hizalama açık mı; ızgaraya oturtma; Ctrl basılı; görünen kılavuzlar
@@ -393,7 +393,7 @@ class Tahta(QWidget):
         if self.bosluk or self.arac == "el" or self.is_ and self.is_["tur"] == "kay":
             self.setCursor(Qt.ClosedHandCursor if self.is_ else Qt.OpenHandCursor)
         elif self.arac == "sec":
-            self.setCursor(Qt.ArrowCursor if not tut else Qt.CrossCursor if tut[0] in ("dondur", "nokta", "ara") else
+            self.setCursor(Qt.ArrowCursor if not tut else Qt.CrossCursor if tut[0] in ("dondur", "nokta", "ara", "kol") else
                            Qt.SizeHorCursor if not tut[2] else Qt.SizeVerCursor if not tut[1] else Qt.SizeFDiagCursor if tut[1] == tut[2] else Qt.SizeBDiagCursor)
         else:
             self.setCursor(Qt.IBeamCursor if self.arac == "yazi" else Qt.CrossCursor)
@@ -482,7 +482,7 @@ class Tahta(QWidget):
         if self.arac == "sec" and not (self.is_ and self.is_["tur"] in ("tasi", "alan")):
             c.setBrush(QColor("#ffffff"))
             for t, q in self.tutamaclar():
-                c.setOpacity(0.55 if t[0] == "ara" else 1)
+                c.setOpacity(0.55 if t[0] in ("ara", "kol") else 1)
                 if t[0] == "boy":
                     c.drawRoundedRect(QRectF(q.x() - 4.5, q.y() - 4.5, 9, 9), 2, 2)
                 else:
@@ -504,7 +504,7 @@ class Tahta(QWidget):
         c.restore()
 
     def tutamaclar(self):
-        """[(ne işe yaradığı, ekrandaki yeri)]: ("boy", sx, sy), ("dondur",), ("nokta", i) ya da ("ara", i)."""
+        """[(ne işe yaradığı, ekrandaki yeri)]: ("boy", sx, sy), ("dondur",), ("nokta", i), ("ara", i) ya da ("kol", eksen)."""
         S = self.secililer()
         if not S:
             return []
@@ -514,6 +514,12 @@ class Tahta(QWidget):
         o = S[0]
         if o.tur in ("cizgi", "ok"):
             L = T.mutlak(o)
+            if o.dik:
+                sonuc = [(("nokta", i), self.ekranda(p)) for i, p in enumerate((L[0], L[-1]))]
+                if len(L) == 4:  # ortadaki parça yana çekilir
+                    a, b = L[1:3]
+                    sonuc.append((("kol", 0 if abs(a[0] - b[0]) < 0.01 else 1), self.ekranda(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))))
+                return sonuc
             N = T.ornekle(o)
             ara = [N[i * 10 + 5] if len(N) > len(L) else ((a[0] + b[0]) / 2 - o.x, (a[1] + b[1]) / 2 - o.y) for i, (a, b) in enumerate(zip(L, L[1:]))]
             sonuc = [(("nokta", i), self.ekranda(p)) for i, p in enumerate(L)]
@@ -708,6 +714,8 @@ class Tahta(QWidget):
     def _nokta(self, s, q, p, shift):
         o, i = s["S"][0], s["t"][1]
         L = T.mutlak(o)
+        if o.dik:
+            L = [L[0], L[-1]]
         if s["t"][0] == "ara":
             i += 1
             L.insert(i, p)
@@ -725,6 +733,14 @@ class Tahta(QWidget):
         self.b = T.degistir(s["b0"], [T.noktali(o, L)])
 
     _ara = _nokta
+
+    def _kol(self, s, q, p, shift):
+        """Dik açılı okun orta parçasını kaydırır; kendi yerine yaklaşınca oraya oturur."""
+        o, i = s["S"][0], s["t"][1]
+        if self._oturuyor():
+            p = T.izgarada(p)
+        d = o.dirsek + p[i] - T.mutlak(o)[1][i]
+        self.b = T.degistir(s["b0"], [o._replace(dirsek=0.0 if abs(d) < self._pay() and not self.serbest else d)])
 
     def _kalem(self, s, q, p, shift):
         if math.dist(p, s["L"][-1]) * self.n >= 1.5 and len(s["L"]) < T.EN_COK_NOKTA:
@@ -777,7 +793,7 @@ class Tahta(QWidget):
         if s["tur"] in ("nokta", "ara") and "i" in s:  # komşusunun üstüne bırakılan nokta silinir
             o, i = self.oge(s["S"][0].id), s["i"]
             L = T.mutlak(o)
-            if len(L) > 2 and 0 < i < len(L) - 1 and min(math.dist(L[i], L[i - 1]), math.dist(L[i], L[i + 1])) * self.n < 10:
+            if not o.dik and len(L) > 2 and 0 < i < len(L) - 1 and min(math.dist(L[i], L[i - 1]), math.dist(L[i], L[i + 1])) * self.n < 10:
                 del L[i]
                 self.b = T.degistir(self.b, [T.noktali(o, L)])
         self.is_, self.hedef, self.kilavuz = None, None, []
@@ -928,10 +944,14 @@ def cizgi_simgesi(kalinlik=2.0, stil="duz", uc="", bas=False):
             c.translate(30, 0)
             c.scale(-1, 1)
         k = QPen(QColor(renk), kalinlik, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-        if stil != "duz":
+        if stil in ("kesik", "nokta"):
             k.setDashPattern([2.5, 2.5] if stil == "kesik" else [0.1, 2.6])
         c.setPen(k)
-        c.drawLine(QPointF(4, 8), QPointF(20 if uc == "ucgen" else 26, 8))
+        if stil == "dik":
+            c.drawPolyline(QPointF(4, 13), QPointF(13, 13), QPointF(13, 5), QPointF(26, 5))
+            c.translate(0, -3)
+        else:
+            c.drawLine(QPointF(4, 8), QPointF(20 if uc == "ucgen" else 26, 8))
         c.setPen(QPen(QColor(renk), kalinlik, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         if uc:
             if uc == "ucgen":
@@ -1114,6 +1134,7 @@ class TahtaPenceresi(AnaPencere):
                   "stil": Secenekler("Çizgi", [(v, ad, cizgi_simgesi(2, v)) for v, ad in (("duz", "Düz"), ("kesik", "Kesik"), ("nokta", "Noktalı"))]),
                   "puruz": Secenekler("El titremesi", [(0, "Yok", None), (1, "Az", None), (2, "Çok", None)]),
                   "yuvarlak": Secenekler("Köşeler", [(False, "Keskin", None), (True, "Yumuşak", None)]),
+                  "dik": Secenekler("Okun yolu", [(False, "Düz", cizgi_simgesi(1.6, uc="ok")), (True, "Dik açılı", cizgi_simgesi(1.6, "dik", "ok"))]),
                   "uc_bas": Secenekler("Okun başı", uclar(True)), "uc_son": Secenekler("Okun sonu", uclar(False)),
                   "tip": Secenekler("Yazı tipi", [("el", "El yazısı", None), ("duz", "Düz", None), ("kitap", "Kitap", None)]),
                   "boy": Secenekler("Yazı boyu", [(20.0, "Küçük", None), (28.0, "Orta", None), (40.0, "Büyük", None), (64.0, "Dev", None)]),
@@ -1386,6 +1407,8 @@ class TahtaPenceresi(AnaPencere):
         """Seçili öğelere uygular; sonra çizilecekler de öyle olur."""
         self.s.stil[k] = v
         L = [o._replace(**{k: v}) for o in self.s.secililer() if o.tur in ILGILI[k] or k in ("tip", "boy", "hiza") and o.metin]
+        if k == "dik":  # düz oka dönünce dirsekler kalmasın
+            L = [T.noktali(o, [T.mutlak(o)[0], T.mutlak(o)[-1]])._replace(dirsek=0.0) for o in L]
         if L:
             self.adim(T.degistir(self.b, [sigdir(o) if k in ("tip", "boy", "hiza") else o for o in L]), k if k == "opaklik" else "")
         self._panel_yenile()

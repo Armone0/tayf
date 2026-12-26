@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Akana'nın hesabı: tahtadaki öğeler, elle çizilmiş görünüm, şekle bağlanan oklar ve dosyası. Arayüzü bilmez."""
 import base64
+import heapq
 import json
 import math
 import random
@@ -61,6 +62,8 @@ class Oge(NamedTuple):
     hiza: str = "orta"
     grup: int = 0
     resim: bytes = b""
+    dik: bool = False  # dik açılı ok: ara noktaları kendisi bulur
+    dirsek: float = 0.0  # dik açılı okun orta parçası kendi yerinden kaç birim kaydırıldı
 
 
 class Belge(NamedTuple):
@@ -200,7 +203,7 @@ def _ornekle(L, egri):
 
 def ornekle(o):
     """Çizginin göründüğü yol, kutunun köşesine göre sık noktalar."""
-    return _ornekle(o.noktalar, o.yuvarlak and o.tur != "kalem")
+    return _ornekle(o.noktalar, o.yuvarlak and not o.dik and o.tur != "kalem")
 
 
 def yol_ortasi(o):
@@ -355,9 +358,120 @@ def _kenar(o, dis, hedef):
     return dondur((a[0] + rx * t, a[1] + ry * t), orta(o), o.aci)
 
 
+YONLER = ((1, 0), (0, 1), (-1, 0), (0, -1))
+DIRSEK = 24  # dik açılı ok şekilden bu kadar uzaklaşmadan dönmez
+
+
+def dik_yol(a, b, ak=None, bk=None, au=None, bu=None):
+    """a'dan b'ye yalnız yatay ve dikey giden en kısa, en az dönen yol. ak, bk: ucun bağlı olduğu şeklin kutusu; au, bu: yön -> okun şekle değdiği yer."""
+    ana = (1 if b[0] >= a[0] else -1, 0) if abs(b[0] - a[0]) >= abs(b[1] - a[1]) else (0, 1 if b[1] >= a[1] else -1)
+    au, bu = au or {ana: (a, 0)}, bu or {(-ana[0], -ana[1]): (b, 0)}
+    K = ak or (*a, *a), bk or (*b, *b)
+    engel = [k for k, var, uc in ((K[0], ak, b), (K[1], bk, a)) if var and not (k[0] < uc[0] < k[2] and k[1] < uc[1] < k[3])]
+    if len(engel) == 2 and all(K[0][i] < K[1][i + 2] and K[1][i] < K[0][i + 2] for i in (0, 1)):
+        engel = []  # üst üste binen şekillerin arasından geçilecek yer yok
+    cizgi, orta_, dis = ({a[0], b[0]}, {a[1], b[1]}), [{a[0], b[0]}, {a[1], b[1]}], []
+    for ben, o, bagli in ((K[0], K[1], ak), (K[1], K[0], bk)):
+        d = [ben[i] + (DIRSEK if i > 1 else -DIRSEK) * bool(bagli) for i in range(4)]
+        for i in (0, 1):
+            if o[i] > ben[i + 2]:
+                m = (o[i] + ben[i + 2]) / 2
+                d[i + 2] = min(d[i + 2], m)
+                orta_[i].add(m)
+            elif o[i + 2] < ben[i]:
+                m = (o[i + 2] + ben[i]) / 2
+                d[i] = max(d[i], m)
+                orta_[i].add(m)
+            cizgi[i].update((d[i], d[i + 2]), orta_[i])
+        dis.append(d)
+    X, Y = sorted(cizgi[0]), sorted(cizgi[1])
+
+    def cikis(d, yon, p):
+        return (d[2] if yon[0] > 0 else d[0], p[1]) if yon[0] else (p[0], d[3] if yon[1] > 0 else d[1])
+
+    kuyruk, varis, n = [], {}, 0
+    for yon, (p, ek) in au.items():
+        q = cikis(dis[0], yon, p)
+        heapq.heappush(kuyruk, (math.dist(p, q) + ek, n, X.index(q[0]), Y.index(q[1]), yon, (q, p)))
+        n += 1
+    for yon, (p, ek) in bu.items():
+        q = cikis(dis[1], yon, p)
+        varis[X.index(q[0]), Y.index(q[1]), yon] = math.dist(p, q) + ek, q, p
+    gorulen = set()
+    while kuyruk:
+        tutar, _, i, j, yon, iz = heapq.heappop(kuyruk)
+        if yon is None:
+            return _sadele(_ac(iz))
+        if (i, j, yon) in gorulen:
+            continue
+        gorulen.add((i, j, yon))
+        for bitis in YONLER:
+            v = varis.get((i, j, bitis))
+            if v and bitis != yon:
+                n += 1
+                heapq.heappush(kuyruk, (tutar + v[0] + 50 * (yon != (-bitis[0], -bitis[1])), n, i, j, None, (v[2], iz)))
+        for yeni in YONLER:
+            i2, j2 = i + yeni[0], j + yeni[1]
+            if yeni == (-yon[0], -yon[1]) or not (0 <= i2 < len(X) and 0 <= j2 < len(Y)):
+                continue
+            x0, x1, y0, y1 = *sorted((X[i], X[i2])), *sorted((Y[j], Y[j2]))
+            if any(x1 > k[0] and x0 < k[2] and y1 > k[1] and y0 < k[3] for k in engel):
+                continue
+            kenarda = (Y[j] not in orta_[1]) if yeni[0] else (X[i] not in orta_[0])
+            n += 1
+            heapq.heappush(kuyruk, (tutar + x1 - x0 + y1 - y0 + 50 * (yeni != yon) + kenarda, n, i2, j2, yeni, ((X[i2], Y[j2]), iz)))
+    p, q = next(iter(au.values()))[0], next(iter(bu.values()))[0]
+    return _sadele([p, (q[0], p[1]), q])
+
+
+def _ac(iz):
+    L = []
+    while len(iz) == 2 and isinstance(iz[1][0], tuple):
+        L.append(iz[0])
+        iz = iz[1]
+    return [*L, *iz][::-1]
+
+
+def _sadele(L):
+    """Aynı doğru üstündeki ara noktaları atar."""
+    S = L[:1]
+    for p in L[1:]:
+        if math.dist(p, S[-1]) < 1e-6:
+            continue
+        if len(S) > 1 and any(abs(S[-2][i] - S[-1][i]) < 1e-6 and abs(p[i] - S[-1][i]) < 1e-6 for i in (0, 1)):
+            S.pop()
+        S.append(p)
+    return S if len(S) > 1 else [L[0], L[-1]]
+
+
+def _dik_oturt(o, bas, son):
+    def deg(oge, p, y):
+        q = _kenar(oge, (p[0] + y[0] * 1e5, p[1] + y[1] * 1e5), p)
+        return (q[0], p[1]) if y[0] else (p[0], q[1])  # döndürmenin yuvarlaması yolu eğmesin
+
+    L, uclar = mutlak(o), []
+    for oge, bag, p in ((bas, o.bas, L[0]), (son, o.son, L[-1])):
+        if not oge:
+            uclar.append((p, None, None))
+            continue
+        p, u, v = bag_yeri(oge, bag), bag.u - 0.5, bag.v - 0.5
+        # kenara yakın bırakılan ok o kenardan çıkmayı yeğler
+        istenen = None if not (u or v) else (math.copysign(1, u), 0) if abs(u) >= abs(v) else (0, math.copysign(1, v))
+        uclar.append((p, kutusu(oge), {y: (deg(oge, p, y), 0 if istenen in (None, y) else 120) for y in YONLER}))
+    (a, ak, au), (b, bk, bu) = uclar
+    L = dik_yol(a, b, ak, bk, au, bu)
+    if o.dirsek and len(L) == 4:
+        i = 0 if abs(L[1][0] - L[2][0]) < 1e-6 else 1
+        for n in (1, 2):
+            L[n] = tuple(x + o.dirsek * (k == i) for k, x in enumerate(L[n]))
+    return noktali(o, L)._replace(bas=o.bas if bas else None, son=o.son if son else None)
+
+
 def ok_oturt(o, ogeler):
     """Bağlı uçları şekillerinin kenarına getirir. ogeler: id -> öğe."""
     bas, son = (x and ogeler.get(x.id) for x in (o.bas, o.son))
+    if o.dik:
+        return _dik_oturt(o, bas, son)
     if not (bas or son):
         return o._replace(bas=None, son=None) if o.bas or o.son else o
     L = mutlak(o)
@@ -374,7 +488,7 @@ def ok_oturt(o, ogeler):
 def oturt(b, idler=None):
     """Verilen öğelere bağlı okları (idler None ise hepsini) yeniden oturtur."""
     d = {o.id: o for o in b.ogeler}
-    L = tuple(ok_oturt(o, d) if (o.bas or o.son) and (idler is None or o.id in idler or any(x and x.id in idler for x in (o.bas, o.son))) else o for o in b.ogeler)
+    L = tuple(ok_oturt(o, d) if (o.bas or o.son or o.dik) and (idler is None or o.id in idler or any(x and x.id in idler for x in (o.bas, o.son))) else o for o in b.ogeler)
     return b._replace(ogeler=L)
 
 
@@ -434,7 +548,7 @@ def grubuyla(b, idler):
 
 def olcekle(o, k, sabit):
     """Sabit noktaya göre her yönde k kat."""
-    return o._replace(x=sabit[0] + (o.x - sabit[0]) * k, y=sabit[1] + (o.y - sabit[1]) * k, w=o.w * k, h=o.h * k, boy=o.boy * k,
+    return o._replace(x=sabit[0] + (o.x - sabit[0]) * k, y=sabit[1] + (o.y - sabit[1]) * k, w=o.w * k, h=o.h * k, boy=o.boy * k, dirsek=o.dirsek * k,
                       noktalar=tuple((x * k, y * k) for x, y in o.noktalar))
 
 
@@ -576,7 +690,20 @@ def _murekkep(L, kalinlik):
 
 def _cizgi_yolu(rnd, o, g):
     L = o.noktalar
-    if o.yuvarlak and len(L) > 2:
+    if o.dik and o.yuvarlak and len(L) > 2:
+        yol, once = [], L[0]
+        for o_, p, q in zip(L, L[1:], [*L[2:], None]):
+            giris = p
+            if q:
+                giris, cikis = (tuple(p[i] + (x[i] - p[i]) * min(14 / (math.dist(p, x) or 1), 0.5) for i in (0, 1)) for x in (o_, q))
+            parca = _el_cizgisi(rnd, once, giris, g) if g else [("M", *once), ("L", *giris)]
+            yol += parca[1:] if yol else parca
+            if q:
+                s = yol[-1][-2:]
+                yol.append(("C", *(s[i] + (p[i] - s[i]) * 2 / 3 for i in (0, 1)), *(cikis[i] + (p[i] - cikis[i]) * 2 / 3 for i in (0, 1)), *cikis))
+                once = cikis
+        return yol
+    if o.yuvarlak and not o.dik and len(L) > 2:
         P = [(x + rnd.uniform(-g, g), y + rnd.uniform(-g, g)) for x, y in L] if g else L
         return [("M", *P[0]), *_egri(P)]
     if g:
@@ -589,7 +716,7 @@ def _uc(o, bas):
     L = ornekle(o)
     L = L if bas else L[::-1]
     boy = min(12 + o.kalinlik * 4, sum(math.dist(a, b) for a, b in zip(L, L[1:])) * 0.5)
-    geri = next((p for p in L if math.dist(p, L[0]) >= boy * 0.7), L[-1])
+    geri = L[1] if o.dik else next((p for p in L if math.dist(p, L[0]) >= boy * 0.7), L[-1])
     aci = math.atan2(geri[1] - L[0][1], geri[0] - L[0][0])
     return [(L[0][0] + boy * math.cos(aci + s), L[0][1] + boy * math.sin(aci + s)) for s in (-0.42, 0.42)], L[0]
 
@@ -627,7 +754,7 @@ def _cizim(o):
 
 def cizim(o):
     """Öğenin çizilecek parçaları, kutusunun köşesine göre. Aynı öğe her seferinde aynı çizilir; yeri değişince yeniden hesaplanmaz."""
-    return _cizim(o._replace(id=0, x=0.0, y=0.0, aci=0.0, opaklik=1.0, bas=None, son=None, metin="", tip="", boy=0.0, hiza="", grup=0, resim=b""))
+    return _cizim(o._replace(id=0, x=0.0, y=0.0, aci=0.0, dirsek=0.0, opaklik=1.0, bas=None, son=None, metin="", tip="", boy=0.0, hiza="", grup=0, resim=b""))
 
 
 def svg_yolu(yol):
@@ -676,7 +803,7 @@ def _duzelt(o):
                    doku=sec(o.doku, DOKULAR, "doku"), kalinlik=_sayi(o.kalinlik, 0.5, 100), stil=sec(o.stil, STILLER, "stil"), puruz=int(_sayi(o.puruz, 0, 3)),
                    yuvarlak=bool(o.yuvarlak), opaklik=_sayi(o.opaklik, 0, 1), tohum=int(_sayi(o.tohum, 0, 2 ** 31)), bas=bag(o.bas), son=bag(o.son),
                    uc_bas=sec(o.uc_bas, UCLAR, "uc_bas"), uc_son=sec(o.uc_son, UCLAR, "uc_son"), metin=str(o.metin)[:20_000], tip=sec(o.tip, YAZI_TIPLERI, "tip"),
-                   boy=_sayi(o.boy, 1, 5000), hiza=sec(o.hiza, HIZALAR, "hiza"), grup=int(o.grup))
+                   boy=_sayi(o.boy, 1, 5000), hiza=sec(o.hiza, HIZALAR, "hiza"), grup=int(o.grup), dik=bool(o.dik) and o.tur == "ok", dirsek=_sayi(o.dirsek))
     if o.tur in CIZGILER:
         L = _noktalar(o.noktalar)
         if len(L) < 2 and o.tur != "kalem":
@@ -732,7 +859,7 @@ def excalidraw_oku(veri):
                     e.get("strokeWidth") or 2, {"dashed": "kesik", "dotted": "nokta"}.get(e.get("strokeStyle"), "duz"), e.get("roughness") or 0, bool(e.get("roundness")),
                     (100 if e.get("opacity") is None else e["opacity"]) / 100, abs(int(e.get("seed") or 1)) % 2 ** 31, e.get("points") or (),
                     bag("startBinding"), bag("endBinding"), uc("startArrowhead"), uc("endArrowhead"),
-                    grup=gruplar.setdefault(g[-1], len(gruplar) + 1) if g else 0)
+                    grup=gruplar.setdefault(g[-1], len(gruplar) + 1) if g else 0, dik=bool(e.get("elbowed")))
             if tur == "resim":
                 o = o._replace(resim=base64.b64decode(dosyalar[e["fileId"]]["dataURL"].split(",", 1)[1]))
             elif tur == "yazi":
