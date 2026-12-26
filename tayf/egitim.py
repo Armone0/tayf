@@ -403,7 +403,7 @@ def piksel_egitimi(p):
         ("Katmanlar", "Gölgeyi, yüzü, zemini ayrı katmana çiz ki sonra tek tek değiştirebilesin. Göz simgesi katmanı gizler.",
          lambda: [p.liste], None, None),
         ("Hareket ver", "Alttaki şeritte <b>Yeni kare</b> düğmesine bas ya da Alt+N: çizimin kopyası gelir. Üstünde küçük bir değişiklik yap, "
-         "<b>Enter</b> ile oynat. <b>Soğan zarı</b> önceki kareyi soluk gösterir.",
+         "<b>Enter</b> ile oynat. <b>Önceki ve sonraki kare</b> düğmesi (F3) komşu kareleri soluk gösterir.",
          lambda: [p.kare_kap], lambda: (p.e_kareler.isChecked() or p.e_kareler.trigger(), basla("kalem")()), lambda: len(p.b.kareler) > 1),
         ("Kaydet ve paylaş", "<b>Dışa aktar</b> PNG ve hareketli GIF yapar; paylaşmak için 8 ya da 10 kat büyüt. <b>Gönder</b> çizimi öbür modüllere taşır. Hepsi bu!",
          lambda: [p.ust_ana], None, None),
