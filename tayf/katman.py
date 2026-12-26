@@ -640,6 +640,23 @@ def katmanlari_ciz(im, katmanlar, T, alan=None, oran=lambda k: 1.0):
         basla(ara, T1, None)  # sınırsız: tuvalin dışında kalan parçanın gölgesi içeri düşebilir
         duz.ciz(c, oran(k))
         c.end()
+        if not k.stil and not any(x.ayar or x.stil for x in ustundekiler):  # yalnız tabanın dolu yeri işlenir: çerçevedeki fotoğraf bütün ekran kadar iş çıkarmasın
+            x, y, gw, gh = cv2.boundingRect(cv2.extractChannel(dizi(ara), 3))
+            if gw:
+                ara = ara.copy(x, y, gw, gh)
+                ara.setDevicePixelRatio(o)
+                _kirpilanlari_ciz(dizi(ara), ara, ustundekiler, T1 * QTransform.fromTranslate(-x / o, -y / o), oran)
+                ara.setDevicePixelRatio(1)
+            basla(im)
+            if gw:
+                c.save()
+                c.resetTransform()
+                c.scale(1 / o, 1 / o)
+                c.setOpacity(k.opaklik)
+                c.setCompositionMode(KARISIM[k.karisim])
+                c.drawImage(x - 1, y - 1, ara)
+                c.restore()
+            continue
         a = dizi(ara)
 
         def kirpilanlar(a):
@@ -1516,7 +1533,8 @@ class Sahne(QWidget):
             else:
                 fark = math.atan2(q.y() - y, q.x() - x) - math.atan2(q0.y() - y, q0.x() - x)
                 k.aci = aci_oturt(aci + math.degrees(fark), e.modifiers())
-        self.update()
+        if self.tut or self.arac != "tasi":  # düğmesiz gezinirken taşıma aracında değişen bir şey yok
+            self.update()
 
     def mouseReleaseEvent(self, e):
         tut, k, self.tut, self.tutulan, self.kilavuz = self.tut, self.tutulan, None, None, []
@@ -1569,7 +1587,8 @@ class Sahne(QWidget):
 
     def leaveEvent(self, e):
         self.fare = QPointF(-1, -1)
-        self.update()
+        if self.arac != "tasi":
+            self.update()
 
     # --- çizim ---
 
@@ -2018,9 +2037,9 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         s.addWidget(QLabel("Katmanlar", objectName="altbaslik"), 1)
         self.ayar_ekle_d.setMinimumWidth(136)
         s.addWidget(self.ayar_ekle_d)
-        self.ayar_ekle_d.setHidden(self.CIZIM)
         d.addStretch(1)
         d.addLayout(s)
+        self.ayar_ekle_d.setHidden(self.CIZIM)  # düzene girdikten sonra: önce gösterilse ayrı pencere olarak açılırdı
         d.addWidget(self.liste, 1000)  # payı _liste_boyu ile sınırlı: üstteki ayarlar değişince yeri zıplamaz
         s = QHBoxLayout()
         s.setSpacing(4)

@@ -440,9 +440,9 @@ class Pencere(AnaPencere):
             ic.setVisible(v)
             b.setIcon(tema.simge("acik" if v else "kapali", tema.YAZI2, tema.YAZI2))
         b.toggled.connect(ac)
-        ac(acik)
         self.panel.addWidget(b)
         self.panel.addWidget(ic)
+        ac(acik)  # düzene girdikten sonra: önce gösterilse ayrı pencere olarak açılırdı
         d.baslik = b
         self.bolumler.append((b, islev))
         return d

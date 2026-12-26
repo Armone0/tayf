@@ -7,10 +7,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import QPoint, QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSizeF, Qt
 from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import egitim
@@ -236,6 +236,38 @@ def test_tuvalde_yazma():
     kapat(p)
 
 
+def test_akici():
+    """Panel kurulurken başka pencere açılıp kapanmaz; fareyle gezinmek tasarımı baştan çizdirmez."""
+    class Goz(QObject):
+        def eventFilter(self, o, e):
+            if e.type() == QEvent.Show and isinstance(o, QWidget) and o.isWindow():
+                acilan.append(type(o).__name__)
+            elif e.type() == QEvent.Paint and p and o is p.s:
+                cizilen.append(o)
+            return False
+    acilan, cizilen, p, goz = [], [], None, Goz()
+    QApplication.instance().installEventFilter(goz)
+    try:
+        p = pencere()
+        for kod, *_ in p.BOLUMLER:
+            p.bolum_ac(kod)
+        ana = uygulama.Pencere()
+        for i in range(1, len(ana._moduller())):
+            ana._modul(i)
+        assert acilan == ["Tasarim"], acilan
+        ana.close()
+        QTest.mouseMove(p.s, QPoint(190, 200))
+        QTest.qWait(200)
+        cizilen.clear()
+        for x in range(10):
+            QTest.mouseMove(p.s, QPoint(200 + 5 * x, 200))
+        QTest.qWait(50)
+        assert p.s.arac == "tasi" and not cizilen, len(cizilen)
+    finally:
+        QApplication.instance().removeEventFilter(goz)
+    kapat(p)
+
+
 def test_oge_cikar(d):
     """Tıklanan nesne saydam zeminli, kırpılmış öğe olur; Öğelerim'de saklanır, tasarıma konur, silinir. Model yerine rengi seçen sahte bulucu var."""
     im = bos(3000, 2000)
@@ -457,7 +489,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

@@ -11,6 +11,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Akana, `.excalidraw` olarak kaydetme:** Dışa aktar penceresinde tür olarak seçilir; şekiller, oklar, yazılar ve resimler öbür programda düzenlenebilir kalır.
 - **Akana, hazır şekiller:** `S` tuşu akış şeması, ekran taslağı ve simge şekillerini açar; seçtiğin öğeleri kendi şekillerine ekleyebilirsin. Ucu başına getirilen çizgi kapalı şekil olur: boyanır, içine yazılır, ok bağlanır.
 
+### Düzeltildi
+
+- Program açılırken ve Umay'da bölüm değiştirirken bir an görünüp kapanan boş pencere artık çıkmaz.
+- **Umay, Ulukayın, Ülgen, Tulpar, hız:** fare gezerken tuval baştan çizilmez; çerçevedeki fotoğraf ve katman listesi daha hızlı yenilenir.
+
 ## [2.13] - 2026-12-26
 
 Korkut'a gerçek çalgı kayıtları, VST3 eklentileri ve Sahne geldi; bütün modüllerin tasarımı elden geçti.
