@@ -55,7 +55,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor |
-| `pikselciz.py`, `pikselkare.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; araçların ve karelerin hesabı, paletler ve dosyası |
+| `pikselciz.py`, `pikselkare.py`, `pikseltablo.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; sprite tablosu; araçların ve karelerin hesabı, paletler ve dosyası |
 | `tahtaciz.py`, `tahta.py` | Akana: beyaz tahta penceresi; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
 | `muzikoto.py`, `otomasyon.py` | Otomasyon ve Denetçiler sekmeleri; eğrilerin, denetçilerin ve formülün hesabı |

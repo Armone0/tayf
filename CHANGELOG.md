@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Mergen, sprite tablosu:** animasyonun kareleri tek PNG'ye dizilir, yanına oyun motorlarının okuduğu JSON yazılır (yerler, süreler, etiketler). Var olan tablo JSON'uyla ya da kare boyu sorularak animasyon olarak açılır.
 - **Mergen, karo modu:** çizim yan yana döşenmiş görünür, kenardan çıkan çizgi karşı kenardan girer; dikişsiz desen böyle çizilir. Doldurma da kenarı aşar. "Deseni yarım kaydır" ek yerini ortaya getirir.
 - **Korkut, çalgı örnekleri:** çalgı menülerinde bir sesin üstünde durunca kısa örneği çalar, ayrılınca susar.
 - **Korkut, davul kiti:** 16 pedli yeni çalgı. Her pedin sesi, düzeyi, yönü, perdesi ve kesme grubu ayrıdır; pede ses dosyası bırakılabilir. Üç hazır kit gelir: Stüdyo, Elektronik, Yöresel.

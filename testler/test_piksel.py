@@ -21,6 +21,7 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import piksel as P
 import pikselciz as C
 import pikselkare as K
+import pikseltablo as T
 import uygulama
 
 KIRMIZI, YESIL = "#ff0000", "#00ff00"
@@ -347,6 +348,63 @@ def pencere(en=16, boy=16):
     p.s.renkler[:] = [KIRMIZI, YESIL]
     QTest.qWait(50)
     return p
+
+
+def test_tablo(d):
+    """Kareler tabloya dizilir, JSON'dan ya da elle bölünerek aynen geri gelir."""
+    a = [P.dondur(dolu(4, 2, P.onalti((40 + i * 30, 0, 9)))) for i in range(6)]
+    b = P.kareli(a, [100, 50, 50, 200, 100, 80], "K", ())._replace(etiketler=(P.Etiket("yürü", 1, 3, "gidipgel"), P.Etiket("dur", 2, 4)))
+    ayni = lambda L, M: len(L) == len(M) and all(np.array_equal(x, y) for x, y in zip(L, M))
+    Y = lambda k: T.yerler(b, list(range(6)), k)
+    assert Y("sira")[5] == (5, 0) and Y("sutun")[5] == (0, 5) and T.olcu(b, Y("kare"), 0, 1) == (8, 6)
+    assert Y("etiket") == [(0, 2), (0, 0), (1, 0), (2, 0), (0, 1), (1, 2)], "iç içe etikette kare bir kez yer alır"
+    for dizilis in ("kare", "sira", "sutun", "etiket"):
+        for bosluk, kat in ((0, 1), (2, 3)):
+            im, v = T.tablo(b, "k.png", None, dizilis, bosluk, kat)
+            im = im.repeat(kat, 0).repeat(kat, 1)
+            assert (v["meta"]["size"]["w"], v["meta"]["size"]["h"]) == im.shape[1::-1]
+            L, sureler, etiketler = T.jsondan(im, json.dumps(v))
+            assert ayni(L, [x.repeat(kat, 0).repeat(kat, 1) for x in a]) and tuple(sureler) == b.kareler and etiketler == b.etiketler
+    v = T.tablo(b, "k.png", b.etiketler[1])[1]
+    assert len(v["frames"]) == 3 and [(e["from"], e["to"]) for e in v["meta"]["frameTags"]] == [(0, 1), (0, 2)]
+    # başka araçların yazdığı: ad -> kare sözlüğü, kırpılmış ve yatırılmış
+    im = np.zeros((4, 4, 4), np.uint8)
+    im[1, 1], im[2, 1] = (1, 2, 3, 255), (4, 5, 6, 255)
+    k = {"frame": {"x": 1, "y": 1, "w": 2, "h": 1}, "rotated": True, "spriteSourceSize": {"x": 1, "y": 2, "w": 2, "h": 1}, "sourceSize": {"w": 5, "h": 4}}
+    L = T.jsondan(im, json.dumps({"frames": {"a.png": k}}))[0]
+    assert L[0].shape == (4, 5, 4) and L[0][2, 1:3, 0].tolist() == [1, 4] and (L[0][..., 3] > 0).sum() == 2
+    for bozuk in ("[]", "{", '{"frames": []}', '{"frames": [{"frame": {"x": 3, "y": 0, "w": 9, "h": 1}}]}', '{"frames": [{"frame": 5}]}', '{"frames": 5}'):
+        assert hata_mi(lambda: T.jsondan(im, bozuk))
+    # elle bölme
+    im = T.tablo(b, "k.png", None, "kare", 1)[0]
+    assert ayni(T.bol(im, 4, 2, 0, 0, 1), a) and len(T.bol(im, 4, 2, 4 + 1, 0, 1)) == 3
+    im = np.concatenate([a[0], np.zeros_like(a[0])], 1)
+    assert len(T.bol(im, 4, 2)) == 1 and len(T.bol(im, 4, 2, bos_at=False)) == 2 and hata_mi(lambda: T.bol(im, 9, 2))
+    assert T.tahmin(128, 32) == (32, 32) and T.tahmin(96, 64) == (32, 32) and T.tahmin(17, 13) == (17, 13) and T.tahmin(60, 40) == (20, 20) and T.tahmin(128, 128) == (64, 64)
+    assert hata_mi(lambda: T.tablo(b, "k.png", None, "sira", 64, 200))
+    # pencerede
+    p = pencere()
+    p._baslat(b, "k.tpx")
+    pen = T.TabloPenceresi(p, b)
+    assert "8 x 6" in pen.olcu.text() and pen.dizilis.count() == 4
+    p.tablo_aktar(d / "tablo.png", True, dizilis="sira", kat=2)
+    p.kayitli = p.b
+    for ad in ("tablo.png", "tablo.json"):
+        p.tablo_ac(d / ad)
+        assert p.b.en == 8 and len(p.b.kareler) == 6 and p.b.etiketler == b.etiketler and p.b.kareler == b.kareler and not p.kaydedilmemis()
+    (d / "tablo.json").unlink()
+    sorulan = []
+
+    def exec_(s):
+        sorulan.append(s.sayi.text())
+        s.en.setValue(8)
+        s.boy.setValue(4)
+        return s.Accepted
+    eski, T.BolPenceresi.exec_ = T.BolPenceresi.exec_, exec_
+    p.tablo_ac(d / "tablo.png")
+    T.BolPenceresi.exec_ = eski
+    assert sorulan and len(p.b.kareler) == 6 and p.b.boy == 4 and not p.b.etiketler
+    p.close()
 
 
 def test_beyaz_zemin():
