@@ -860,6 +860,13 @@ def main(cikti):
         w._gez(-2 + 1)
         bekle(lambda: w.yol.name == "foto 1.jpg")
         # sayı kutusuna yazarken rakamlar yıldız vermez
+        # Hazır ayarlar menüsündeki "Ayarsız" hepsini sıfırlar; tekerleğe basınca sekmesi açılır
+        w.kaydiricilar["kontrast"]._yeni(30)
+        w._hazir_menu_doldur()
+        next(e for e in w.hazir_menu.actions() if e.text() == "Ayarsız").trigger()
+        assert w.p["kontrast"] == 0
+        w.tekerler["parlak"].basildi.emit()
+        assert w.tekerler["parlak"].secili and not w.tekerler["golge"].secili
         x = w.kaydiricilar["kontrast"].kutu
         x.setFocus()
         x.selectAll()

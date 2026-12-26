@@ -64,7 +64,7 @@ YENILIK = "2.10"  # bu sürümün turunu görmeyene açılışta bir kez haber v
 MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
 PARCA_LISTE = {"ekle": "Eklenen", "cikar": "Çıkarılan", "kesis": "Ortak yer"}
-PARCA_AD = {"ekle": ("+", "Maskeye ekle"), "cikar": ("−", "Maskeden çıkar"), "kesis": ("∩", "Yalnız ortak yer kalsın")}
+PARCA_AD = {"ekle": ("yeni", "Maskeye ekle"), "cikar": ("cikar", "Maskeden çıkar"), "kesis": ("kesistir", "Yalnız ortak yer kalsın")}  # simge, ad
 GOKKUSAGI = ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"]
 CUBUK_RENK = {"sicaklik": ["#3b7dff", "#888", "#ffb52e"], "ton": ["#37b24d", "#888", "#d63bd0"],
               "doygunluk": ["#777", "#a66", "#f33"], "canlilik": ["#777", "#a66", "#f33"]}
@@ -227,7 +227,9 @@ class Pencere(AnaPencere):
             E(y, ad, lambda n=n: self._isaret_ver("bayrak", n), tus)
         y.addSeparator()
         for n, ad in enumerate(["Rengi kaldır"] + [r[0] for r in islem.ETIKET_RENK]):
-            E(y, ad, lambda n=n: self._isaret_ver("renk_etiketi", n), str(n + 5) if 0 < n < 5 else None)
+            e = E(y, ad, lambda n=n: self._isaret_ver("renk_etiketi", n), str(n + 5) if 0 < n < 5 else None)
+            if n:
+                e.setIcon(tema.renk_noktasi(islem.ETIKET_RENK[n - 1][1]))
         E(m, "İki fotoğrafı karşılaştır...", self.karsilastir_ac, "Shift+K")
         m.addSeparator()
         E(m, "Otomatik ışık", self.otomatik, "Ctrl+U")
@@ -238,7 +240,7 @@ class Pencere(AnaPencere):
                        for k, ad in ((None, "Çekildiği gibi"), *((k, v[0]) for k, v in islem.CEKIM_ISIGI.items()))}
         m.addMenu(self.duzelt_menu)
         self.e_buyut = E(m, "Yapay zekâyla netleştir ve büyüt...", self.buyut_sor)
-        self.e_buyut.setIconText("Netleştir ve büyüt")
+        self.e_buyut.setIconText(" Netleştir ve büyüt")
         self.e_buyut.setToolTip("Yapay zekâ greni temizler, ayrıntıyı netleştirir; istersen fotoğrafı büyütür")
         m.addSeparator()
         y = m.addMenu("Birleştir")
@@ -513,7 +515,7 @@ class Pencere(AnaPencere):
         self.duzelt_menu = QMenu("Eğikliği düzelt", self)
         for tur, ad in (("ufuk", "Ufku düzelt"), ("dikey", "Devrilen dik çizgileri düzelt"), ("tam", "Dik ve yatay çizgileri düzelt")):
             self._eylem(self.duzelt_menu, ad, lambda tur=tur: self.duzelt(tur))
-        self.duzelt_d = QPushButton("Kendisi düzeltsin")
+        self.duzelt_d = QPushButton("Kendisi düzeltsin", objectName="secim")  # üstündeki Oran kutusuyla aynı görünür
         self.duzelt_d.setToolTip("Fotoğraftaki ufuk ve bina gibi düz çizgileri bulup eğikliği ve perspektifi ayarlar")
         tema.menu_tak(self.duzelt_d, self.duzelt_menu)
         bitti, sifir = QPushButton("Bitti", objectName="ana"), QPushButton("Sıfırla", toolTip="Kırpmayı, ufuk düzeltmeyi ve perspektifi sıfırlar")
@@ -612,7 +614,7 @@ class Pencere(AnaPencere):
                 b.setFixedSize(38, 38)
                 b.clicked.connect(lambda _, f=islev: f())
                 s.addWidget(b, 0, 2 * i, Qt.AlignCenter)
-                s.addWidget(QLabel(ad, objectName="ipucu"), 1, 2 * i, Qt.AlignCenter)
+                s.addWidget(QLabel(f"{ad} ▾" if sim == "kisi" else ad, objectName="ipucu"), 1, 2 * i, Qt.AlignCenter)
             for i in range(len(dugmeler)):
                 s.setColumnMinimumWidth(2 * i, 50)
             for i in range(len(dugmeler) - 1):
@@ -656,8 +658,8 @@ class Pencere(AnaPencere):
         birlestir, diger = QPushButton(tema.simge("birlestir"), " Birleştir"), QPushButton(tema.simge("diger"), " Diğer")
         birlestir.setToolTip("Bu maskeye başka bir yer ekler, ondan çıkarır ya da ikisinin ortak yerini bırakır")
         bm = QMenu(self)
-        for birles, (isaret, ad) in PARCA_AD.items():
-            y = bm.addMenu(f"{isaret}  {ad}")
+        for birles, (sim, ad) in PARCA_AD.items():
+            y = bm.addMenu(tema.simge(sim), ad)
             for tur in ("firca", "dogrusal", "dairesel", "renk", "parlaklik"):
                 y.addAction(tema.simge(MASKE_SIMGE[tur]), MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
             y.addSeparator()
@@ -765,6 +767,7 @@ class Pencere(AnaPencere):
         self.nokta_renk.clicked.connect(lambda: self.maske_ekle("renk"))
         d.addSpacing(6)
         d.addWidget(self.nokta_renk)
+        self.hsl_sekme.currentChanged.connect(lambda i: self.nokta_renk.setVisible(i < 3))  # Kamera bütün renkleri birlikte kaydırır
         d = self.renk_bolum = self._bolum("Renklendirme", oynadi(islem.RENKLENDIRME), False)
         self.tekerler = self._teker_kur(d, self._teker)
         sekme = QTabWidget()
@@ -775,6 +778,10 @@ class Pencere(AnaPencere):
             self._ayar_ekle(y, islem.RENKLENDIRME[3 * i:3 * i + 3])
             sekme.addTab(w, ad)
         d.addWidget(sekme)
+        for i, t in enumerate(self.tekerler.values()):
+            t.basildi.connect(lambda i=i, s=sekme: s.setCurrentIndex(i))
+        sekme.currentChanged.connect(self._teker_sec)
+        self._teker_sec(0)
         self._ayar_ekle(d, islem.RENKLENDIRME[-1:])
         self.kaydiricilar["rb_denge"].setToolTip("Sağa: daha çok yer parlak sayılır. Sola: daha çok yer gölge sayılır")
         self._gruplar(self._bolum("Detay ve efekt", oynadi(islem.DETAY), False), ("Belirginlik", islem.DETAY[:3]),
@@ -859,6 +866,15 @@ class Pencere(AnaPencere):
         h.addWidget(self.cekim)
         d.addLayout(h)
         d.addWidget(alan)
+        self.panel_bos = QWidget()  # fotoğraf yokken soluk ayarların yerine
+        y = QVBoxLayout(self.panel_bos)
+        y.setContentsMargins(24, 48, 24, 24)
+        y.setSpacing(10)
+        o = QLabel("Fotoğraf açınca ışık, renk ve öbür ayarlar burada çıkar.", objectName="ipucu", wordWrap=True)
+        o.setAlignment(Qt.AlignCenter)
+        y.addWidget(o)
+        y.addStretch(1)
+        d.addWidget(self.panel_bos, 1)
         kap.setFixedWidth(310)
         self.panel_dok = QDockWidget("Ayar paneli", self, objectName="panel")
         self.panel_dok.setTitleBarWidget(QWidget())
@@ -1204,6 +1220,9 @@ class Pencere(AnaPencere):
         for e in self.foto_araclari:
             e.setEnabled(bool(self.foto))
         self.panel_ic.setEnabled(bool(self.foto))
+        for o in (self.panel_alan, self.histogram):
+            o.setVisible(bool(self.foto))
+        self.panel_bos.setVisible(not self.foto)
         self.bos.setVisible(not self.foto)
         self._hazir_guc_goster()
         for baslik, islev in self.bolumler:
@@ -1246,6 +1265,7 @@ class Pencere(AnaPencere):
             self.gecmis_liste.addItem(i)
             if n == self.sira:
                 self.gecmis_liste.setCurrentItem(i)
+        self.gecmis_liste.setFixedHeight(min(190, self.gecmis_liste.sizeHintForRow(0) * self.gecmis_liste.count() + 8))
 
     def _gecmis_ac(self, n):
         if n >= len(self.gecmis):
@@ -1372,6 +1392,11 @@ class Pencere(AnaPencere):
             else:
                 s.addLayout(y)
         return tekerler
+
+    def _teker_sec(self, i):
+        """Altta kaydırıcıları duran tekerleği belli eder."""
+        for n, t in enumerate(self.tekerler.values()):
+            t.sec(n == i)
 
     def _teker(self, b, ton, miktar):
         self.p[f"rb_{b}_t"], self.p[f"rb_{b}_d"] = ton, miktar
@@ -1612,6 +1637,8 @@ class Pencere(AnaPencere):
     def _hazir_menu_doldur(self):
         m = self.hazir_menu
         m.clear()
+        m.addAction("Ayarsız", lambda: self._hazir_uygula(islem.varsayilan()))
+        m.addSeparator()
         for ad, d in HAZIR.items():
             m.addAction(ad, lambda d=d: self._hazir_uygula({**islem.varsayilan(), **d}))
         if self.hazirlar:

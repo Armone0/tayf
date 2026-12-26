@@ -228,6 +228,8 @@ def ayrac(d, bosluk=10):
 class RenkTekeri(QWidget):
     """Yön rengi, merkeze uzaklık miktarı verir. Çift tık sıfırlar."""
     degisti = pyqtSignal(float, float)  # ton 0..360, miktar 0..100
+    basildi = pyqtSignal()
+    secili = False
 
     def __init__(self, ad):
         super().__init__()
@@ -244,6 +246,10 @@ class RenkTekeri(QWidget):
         a = (np.dstack([renk, np.ones_like(r)]) * alfa * 255).astype(np.uint8).copy()
         self.resim = QImage(a.data, 168, 168, 672, QImage.Format_RGBA8888_Premultiplied).copy()
 
+    def sec(self, secili):
+        self.secili = secili
+        self.update()
+
     def yaz(self, ton, miktar):
         self.ton, self.miktar = ton, miktar
         self.update()
@@ -257,6 +263,7 @@ class RenkTekeri(QWidget):
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
+            self.basildi.emit()
             self._al(e)
 
     def mouseMoveEvent(self, e):
@@ -272,6 +279,9 @@ class RenkTekeri(QWidget):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         c.setOpacity(1 if self.isEnabled() else 0.3)
         c.drawImage(QRectF(0, 0, 84, 84), self.resim)
+        if self.secili:
+            c.setPen(QPen(VURGU, 1.5))
+            c.drawEllipse(QPointF(42, 42), 41, 41)
         a, r = math.radians(self.ton), self.miktar / 100 * 40
         q = QPointF(42 + r * math.cos(a), 42 - r * math.sin(a))
         for renk, kalin in ((Qt.black, 3.5), (Qt.white, 1.8)):
