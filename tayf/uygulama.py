@@ -3110,6 +3110,8 @@ def kontrol():
     from PyQt5.QtMultimedia import QAudioDeviceInfo
     QAudioDeviceInfo.availableDevices(1)  # ses eklentisi pakette mi
     x = motor.dok(beste.bos() | {"parcalar": []}, {}, False, 1)
+    import gercek
+    assert all(gercek.al(ad) is not None for ad in (*gercek.CALGILAR, *gercek.DAVULLAR))  # çalgı kayıtları pakette mi
     ses.yaz(VERI / "kontrol.mp3", np.full((2, 9000), 0.1, np.float32), "MP3, 192 kbit/sn")
     assert ses.oku(VERI / "kontrol.mp3").shape[1] > 8000 and x.dtype == np.float32
     (VERI / "kontrol.mp3").unlink()

@@ -1869,25 +1869,20 @@ class Studyo(AnaPencere):
         d = QVBoxLayout(kap)
         d.setContentsMargins(12, 10, 12, 10)
         self.panel = kap
-
-        def baslikli():
-            """Simgeli başlığı olan bölüm: (bölüm, içinin yerleşimi, simge, ad). Bölüm gizlenince altındaki çizgi de gider."""
-            b, simge, ad = QWidget(), QLabel(), QLabel(objectName="altbaslik")
-            ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
-            dis, s, ic = QVBoxLayout(b), QHBoxLayout(), QVBoxLayout()
-            dis.setContentsMargins(0, 0, 0, 0)
-            s.setSpacing(8)
-            s.addWidget(simge)
-            s.addWidget(ad, 1)
-            dis.addLayout(s)
-            dis.addLayout(ic)
-            dis.addSpacing(6)
-            ayrac(dis, 4)
-            d.addWidget(b)
-            return b, ic, simge, ad
-        self.arac_panel, self.arac_ic, self.arac_simge, self.arac_baslik = baslikli()
-        self.secili_panel, self.secili_ic, self.secili_simge, self.secili_ad = baslikli()
-        d, dis = self.arac_ic, d
+        # Seçili katmanın simgeli başlığı ve ayarları. Bölüm gizlenince altındaki çizgi de gider.
+        self.secili_panel, self.secili_simge, self.secili_ad = QWidget(), QLabel(), QLabel(objectName="altbaslik")
+        self.secili_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
+        b, s, self.secili_ic = QVBoxLayout(self.secili_panel), QHBoxLayout(), QVBoxLayout()
+        b.setContentsMargins(0, 0, 0, 0)
+        s.setSpacing(8)
+        s.addWidget(self.secili_simge)
+        s.addWidget(self.secili_ad, 1)
+        b.addLayout(s)
+        b.addLayout(self.secili_ic)
+        b.addSpacing(6)
+        ayrac(b, 4)
+        d.addWidget(self.secili_panel)
+        dis = d
         self.boy = Kaydirici("Boyut", 2, 600, 1, 60, arac=True, birim=" px")
         self.boy.degisti.connect(lambda v: self._firca(boy=v))
         self.yumusak = Kaydirici("Yumuşaklık", 0, 100, 1, 50, arac=True, birim="%")
@@ -1896,7 +1891,8 @@ class Studyo(AnaPencere):
         self.renk.clicked.connect(self._renk_sec)
         self.tolerans = Kaydirici("Tolerans", 0, 150, 1, 32, arac=True)
         self.tolerans.degisti.connect(lambda v: setattr(self.s, "tolerans", int(v)))
-        self.bitisik = QCheckBox("Yalnızca bitişik alanı seç")
+        self.bitisik = QCheckBox("Bitişik")
+        self.bitisik.setToolTip("Yalnızca bitişik alanı seç. Kapalıyken resimdeki bütün benzer renkler seçilir.")
         self.bitisik.setChecked(True)
         self.bitisik.toggled.connect(lambda v: setattr(self.s, "bitisik", v))
         self.sekil_tur = QComboBox()
@@ -1904,12 +1900,10 @@ class Studyo(AnaPencere):
             self.sekil_tur.addItem(ad, tur)
         self.sekil_tur.setAccessibleName("Şekil türü")
         self.sekil_tur.currentIndexChanged.connect(self._sekil_ayar)
-        self.kalinlik = Kaydirici("Çizgi kalınlığı", 1, 200, 1, 6, arac=True, birim=" px")
+        self.kalinlik = Kaydirici("Kalınlık", 1, 200, 1, 6, arac=True, birim=" px")
         self.kalinlik.degisti.connect(self._sekil_ayar)
         self.dolu = QCheckBox("İçini doldur")
         self.dolu.toggled.connect(self._sekil_ayar)
-        for o in (self.sekil_tur, self.kalinlik, self.dolu, self.boy, self.yumusak, self.tolerans, self.bitisik, self.renk):
-            d.addWidget(o)
         d = self.secili_ic
         self._renk_yaz(QColor("#ffffff"))
         self.vektor_panel = QWidget()
@@ -2186,6 +2180,35 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
         self._panel_dugmeleri(gorunum, t)
+        self._secenek_kur()
+
+    def _secenek_kur(self):
+        """Üst çubuğun altındaki şerit: seçili aracın ayarları. Araç değişince sağ paneldeki katmanlar yerinden oynamaz."""
+        self.addToolBarBreak()
+        t = self.secenek = self.addToolBar("Araç seçenekleri")
+        t.setObjectName("secenek")
+        t.setMovable(False)
+        t.setContextMenuPolicy(Qt.PreventContextMenu)
+        t.setFixedHeight(38)  # içi boşalsa da alçalmasın
+        self.arac_simge, self.arac_baslik = QLabel(), QLabel(objectName="altbaslik")
+        self.arac_baslik.setMinimumWidth(104)  # araç değişince sağındakiler yerinden oynamasın
+        kap = QWidget(objectName="bosluk")
+        kap.setMinimumWidth(1)  # ayarlar pencerenin en az genişliğini büyütmesin, » menüsüne düşmesin
+        kap.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        s = self.arac_ic = QHBoxLayout(kap)
+        s.setContentsMargins(4, 0, 0, 0)
+        s.setSpacing(12)
+        for o in (self.boy, self.yumusak, self.tolerans, self.kalinlik):
+            o.ad.setMinimumWidth(0)
+            o.ad.setMaximumWidth(108)
+            o.cubuk.setMinimumWidth(48)
+            o.setMaximumWidth(270)
+        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.boy, self.yumusak, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk):
+            s.addWidget(o, 100 if isinstance(o, Kaydirici) else 0)
+        s.addStretch(1)
+        for o in (self.sekil_tur, self.bitisik, self.dolu, self.renk):
+            o.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        t.addWidget(kap)
 
     def _secim_menusu(self, m):
         E = self._eylem
@@ -2643,6 +2666,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         for e in self.secim_eylem:
             e.setEnabled(s.secim is not None)
         self.panel.setEnabled(var)
+        self.secenek.setEnabled(var)
         self.bos.setVisible(not var)
         self.liste_bos.setVisible(not s.katmanlar)
         self.e_geri.setEnabled(self.sira > 0)
@@ -2744,7 +2768,6 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.s.setCursor({"tasi": Qt.SizeAllCursor, "yazi": Qt.IBeamCursor}.get(ad, Qt.CrossCursor))
         if ad in self.arac_grubu:
             self.arac_grubu[ad].setDefaultAction(self.e_arac[ad])
-        self.arac_panel.setVisible(ad != "tasi")
         self.arac_simge.setPixmap(tema.simge(ad, tema.VURGU).pixmap(16, 16))
         self.arac_baslik.setText("Yeni şekil" if ad == "sekil" else ARAC_AD[ad])
         self._renk_yaz(self.s.renk)
@@ -2781,7 +2804,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         r = QColor(r.red(), r.green(), r.blue())
         self.s.renk = r
         self.renk.setIcon(tema.renk_simgesi(r.name()))
-        self.renk.setText(f" {self._renk_adi()}  {r.name()}")
+        self.renk.setText(f" {self._renk_adi()}")
+        self.renk.setToolTip(f"{self._renk_adi()}: {r.name()}")
 
     def _renk_sec(self):
         r = QColorDialog.getColor(self.s.renk, self, self._renk_adi())

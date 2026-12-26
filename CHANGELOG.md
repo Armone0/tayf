@@ -33,6 +33,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, ses ayarları:** Çalma menüsünden ses çıkışı ve gecikme seçilir.
 - **Korkut, Sahne sekmesi:** desenler ve ses klipleri kutulara konur, tıklayınca ölçü başında başlar; sütun başlığı hepsini birden başlatır. Kutuya MIDI ya da klavye tuşu atanır, bitince yinelenir, durur ya da sıradakine geçer. "Düzenden doldur" kutuları şarkından kurar, "Çalınanı düzene yaz" canlı çalışını yeni bir düzene dizer.
 - **Korkut, yapay zekâyla kullanma:** izin verilince Claude gibi uygulamalar açık müziği okur; kanal, nota, ritim, düzen ve efekt ekler. Her değişiklik Ctrl+Z ile geri alınır.
+- **Korkut, gerçek çalgı kayıtları:** çalgı menüsünde "Gerçek çalgılar" (naylon ve çelik gitar, iki bas, kuyruklu piyano, duvar piyanosu, konser arpı, klavsen) ve "Gerçek davullar" (davul takımı, darbuka, def, tef, ziller; 22 ses), ayrıca iki kit: Gerçek kit ve Gerçek yöresel kit. Kayıtlar yalnız kullanılınca belleğe alınır, proje dosyasını büyütmez.
 - **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
 - **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
 - **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.
@@ -42,6 +43,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Değişti
 
+- **Ülgen, Tulpar, Ulukayın:** seçili aracın ayarları (boyut, renk, kalınlık, tolerans) sağ panelden üst çubuğun altındaki şeride taşındı; araç değişince katman listesi yerinden oynamaz. Umay'da şerit yalnız bir çizim aracı seçilince çıkar.
 - **Korkut, telli çalgılar ve ney:** gitar, ut, kopuz, arp, klavsen, bağlama ve cura yeni bir hesapla çalıyor: tizler çabuk sönüyor, gövde ve tırnak duyuluyor, cızırtı kalktı. Neyin nefesi dalgalanıyor. Bu çalgıları kullanan eski projelerin sesi de değişir.
 - **Bütün modüller, aynı ad:** dışa aktarırken o adda dosya varsa önerilen adın sonuna (1), (2) eklenir. Projeyi kaydet yine aynı dosyaya yazar. Ülgen, Tulpar, Ulukayın ve Umay son kullandığın dosya türünü önerir.
 - **Umay, Ulukayın, Tulpar, çoklu seçim:** opaklık, karışım, renk, kenar, efekt ve yazı ayarları seçililerin hepsine uygulanır; değerler farklıysa "karışık" yazar.

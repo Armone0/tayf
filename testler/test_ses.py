@@ -20,6 +20,7 @@ import beste
 import besteci
 import calgi
 import derin
+import gercek
 import vst
 import kayitli
 import klip
@@ -1325,9 +1326,57 @@ def sahneler():
     assert ("iz", 1, "duzey") in m.oto
 
 
+def gercekler():
+    """Programla gelen çalgı kayıtları: perde, düzey, güç katmanı, proje dosyası, kayıt yoksa yedek."""
+    hepsi = (*gercek.CALGILAR, *gercek.DAVULLAR)
+    assert set(gercek.liste()) == set(hepsi) == set(gercek.YEDEK) and all(calgi.hazir(ad) for ad in (*hepsi, *gercek.YEDEK.values()))
+    assert sum(f.stat().st_size for f in gercek.KLASOR.iterdir()) < 45e6 and (gercek.KLASOR / "LISANS.txt").exists()
+    for ad in hepsi:
+        al = gercek.al(ad)
+        assert al.dtype == np.int16 and all(b[kayitli.A["yer"]] + b[kayitli.A["boy"]] <= al.shape[1] for b in gercek.bolgeler(ad)), ad
+    for ad in gercek.CALGILAR:
+        tur, a = calgi.hazir(ad)
+        for perde in (30, 41) if "bas" in ad else (45, 60, 73):
+            x = calgi.uret(tur, a, perde, HIZ)
+            f = 440 * 2 ** ((perde - 69) / 12)
+            s = np.abs(np.fft.rfft(x.mean(0)[4000:HIZ] * np.hanning(HIZ - 4000), 1 << 18))
+            guc = [sum(s[round(f * k * o / HIZ * (1 << 18))] for k in range(1, 6)) for o in (1, 2 ** (0.5 / 12), 2 ** (-0.5 / 12))]
+            assert guc[0] > 3 * max(guc[1:]), (ad, perde, guc)
+            assert x.shape[0] == 2 and 0.05 < np.abs(x).max() < 1.2, (ad, perde, np.abs(x).max())
+    for ad in gercek.DAVULLAR:
+        tur, a = calgi.hazir(ad)
+        x = calgi.uret(tur, a, 60, 64)
+        kisa = calgi.uret(tur, {**a, "sonum": 30}, 60, 64)
+        assert 0.5 < np.abs(x).max() < 1.1 and np.array_equal(x, calgi.uret(tur, a, 60, HIZ)) and kisa.shape[1] < x.shape[1] * 0.4, ad
+    a = {**calgi.varsayilan("gercek"), "calgi": "Çelik gitar"}
+    assert calgi.katman("gercek", a, 43, 40, 0) != calgi.katman("gercek", a, 43, 120, 0)
+    v = beste.bos()
+    k = beste.kanal_ekle(v, *calgi.hazir("Konser arpı"), "Arp")
+    v["desenler"][0]["nota"][str(k["id"])] = [[0, 96, 60, 100, 0]]
+    kit = beste.kanal_ekle(v, *calgi.hazir("Gerçek yöresel kit"), "Kit")
+    assert calgi.kayitlari(v) >= {"Konser arpı", "Gerçek düm"}
+    with tempfile.TemporaryDirectory() as t:
+        beste.kaydet(v, {}, Path(t) / "a.tmz")
+        v2, o = beste.ac(Path(t) / "a.tmz")
+        assert v2["surum"] == 9 and not o and (Path(t) / "a.tmz").stat().st_size < 20000, "kayıtlar projeye girmez"
+        assert v2["kanallar"][-1]["ayar"] == json.loads(json.dumps(kit["ayar"])) and v2["kanallar"][-2]["ayar"]["calgi"] == "Konser arpı"
+    x = motor.dok(v, {}, False, 1)
+    assert np.abs(x).max() > 0.03
+    eski, sesler = gercek.KLASOR, dict(gercek._sesler)
+    try:  # dosyalar silinmişse hesaplanan ses çalar
+        gercek.KLASOR = Path("yok")
+        gercek._sesler.clear()
+        gercek.liste.cache_clear()
+        assert np.abs(calgi.uret("gercek", a, 60, 9000)).max() > 0.05 and np.abs(calgi.uret("vurma", {}, 60, 64)).max() > 0.05
+    finally:
+        gercek.KLASOR = eski
+        gercek._sesler.update(sesler)
+        gercek.liste.cache_clear()
+
+
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, moduller, yardimcilar, sahneler, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, gercekler, eklentiler, moduller, yardimcilar, sahneler, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

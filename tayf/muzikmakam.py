@@ -249,7 +249,7 @@ class Makamli:
     def ince(self, p):
         """Tuşun makamdaki gerçek yeri, sent."""
         m = self.makam() if self.v.get("koma", 1) else None
-        return makam.ince(m, self.v["gam"][0], p) if m and self.kanal()["tur"] not in ("davul", "kit") else 0
+        return makam.ince(m, self.v["gam"][0], p) if m and self.kanal()["tur"] not in calgi.KISA else 0
 
     def nota(self, t, uzun, p, guc=100):
         """Yeni nota; makam seçiliyse koma farkıyla."""

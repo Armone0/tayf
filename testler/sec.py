@@ -28,7 +28,7 @@ GRUPLAR = [
 # Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
 # yoksa bir modül değişince hepsinin testi çalışırdı. Ana pencere aynı zamanda Ayzıt'tır: test_uygulama.py
 # onun kullandıklarını da dener, şu ayrı modüller dışında. Buraya yazılmayan modülde fazladan test çalışır, eksik değil.
-MODULLER = {"katman", "cizim", "sayfa", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf",
+MODULLER = {"katman", "cizim", "sayfa", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "gercek", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf",
             "piksel", "pikselciz", "pikselkare", "pikseltablo", "pikselyazi", "pikselfoto", "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tahta", "tahtaciz"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
 KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen"}
@@ -81,6 +81,8 @@ def sec(degisen):
         return set(bag)
     secilen = set()
     for yol in degisen:
+        if yol.startswith("tayf/kayitlar/"):  # yalnız gercek.py okur
+            yol = "tayf/gercek.py"
         if belge(yol):
             continue
         if duzen(yol):

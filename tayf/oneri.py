@@ -68,7 +68,7 @@ def sablon(ad):
 
 def rol(k, notalar):
     """Kanalın bu notalarla şarkıdaki işi: davul, bas, akor ya da ezgi."""
-    if k["tur"] in ("davul", "kit") or k["ad"] in VURMALI:
+    if k["tur"] in calgi.KISA or k["ad"] in VURMALI:
         return "davul"
     perde = sorted(n[2] + k["perde"] for n in notalar)
     birlikte = len(notalar) / len({n[0] for n in notalar})

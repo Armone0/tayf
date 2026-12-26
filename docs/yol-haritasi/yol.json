@@ -107,6 +107,7 @@
   {"id": "muzik12", "ad": "VST3 eklentileri", "m": "sesvideo", "d": "bitti", "bekler": ["muzik11"], "pr": 107},
   {"id": "muzik13", "ad": "Modüler alan", "m": "sesvideo", "d": "bitti", "bekler": ["muzik12"], "pr": 109},
   {"id": "muzik14", "ad": "Sahne ve yardımcılar", "m": "sesvideo", "d": "bitti", "bekler": ["muzik13"], "pr": 112},
+  {"id": "muzikkayit", "ad": "Gerçek çalgı kayıtları", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik8"], "not": "Gitar, bas, piyano, arp ve klavsenden 8 çalgı, 22 vurmalı ses ve 2 kit.", "pr": 116},
   {"id": "tasarimduzelt", "ad": "Hazır tasarımda deneyenlerin düzeltmeleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Düz açıya oturan döndürme, seçili öğelerin hepsine ayar, gruplama, şekilleri geri ayırma, sayfadan taşan öğeyi tutma.", "pr": 89},
   {"id": "tasarimyazi", "ad": "Yazı efektleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Tıklanan 9 hazır efekt, kavis, harf aralığı ve tuvalin üstünde yazma.", "pr": 92},
   {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94}
