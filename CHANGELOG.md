@@ -2,7 +2,9 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.13] - 2026-12-26
+
+Korkut'a gerçek çalgı kayıtları, VST3 eklentileri ve Sahne geldi; bütün modüllerin tasarımı elden geçti.
 
 ### Eklendi
 
