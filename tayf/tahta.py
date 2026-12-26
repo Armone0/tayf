@@ -409,7 +409,7 @@ def dik_yol(a, b, ak=None, bk=None, au=None, bu=None):
             v = varis.get((i, j, bitis))
             if v and bitis != yon:
                 n += 1
-                heapq.heappush(kuyruk, (tutar + v[0] + 50 * (yon != (-bitis[0], -bitis[1])), n, i, j, None, (v[2], iz)))
+                heapq.heappush(kuyruk, (tutar + v[0] + (50 if bk else 60) * (yon != (-bitis[0], -bitis[1])), n, i, j, None, (v[2], iz)))
         for yeni in YONLER:
             i2, j2 = i + yeni[0], j + yeni[1]
             if yeni == (-yon[0], -yon[1]) or not (0 <= i2 < len(X) and 0 <= j2 < len(Y)):
@@ -419,7 +419,7 @@ def dik_yol(a, b, ak=None, bk=None, au=None, bu=None):
                 continue
             kenarda = (Y[j] not in orta_[1]) if yeni[0] else (X[i] not in orta_[0])
             n += 1
-            heapq.heappush(kuyruk, (tutar + x1 - x0 + y1 - y0 + 50 * (yeni != yon) + kenarda, n, i2, j2, yeni, ((X[i2], Y[j2]), iz)))
+            heapq.heappush(kuyruk, (tutar + x1 - x0 + y1 - y0 + (60 if not ak and iz[0] == a else 50) * (yeni != yon) + kenarda, n, i2, j2, yeni, ((X[i2], Y[j2]), iz)))
     p, q = next(iter(au.values()))[0], next(iter(bu.values()))[0]
     return _sadele([p, (q[0], p[1]), q])
 
