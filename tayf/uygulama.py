@@ -2551,6 +2551,8 @@ class Pencere(AnaPencere):
                 p.gonderildi.connect(self._cizim_geldi)
                 p.sayfaya_gonderildi.connect(self._cizim_sayfaya)
             p.resim_gonderildi.connect(self._resim_geldi)
+            if i == 8:
+                p.sekiller_gonderildi.connect(self._sekiller_geldi)
             if i in (5, 6, 8):  # yapay zekâ araçları PDF'i, piksel çizimini ve beyaz tahtayı bilmez
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar if i == 5 else p.b) and self._ulgen_dolu()))
                 return p
@@ -2694,6 +2696,15 @@ class Pencere(AnaPencere):
         self._sayfa_goster()
         if self.sayfa._dene("Eklenemedi", lambda: self.sayfa.cizim_al(w, h, katmanlar)):
             self._geldi(self.sayfa, "Çizim sayfaya eklendi.")
+
+    def _sekiller_geldi(self, hedef, w, h, katmanlar):
+        """Akana'nın çizimi Tulpar'a ya da Ulukayın'a resme dönmeden gelir."""
+        if hedef == "sayfa":
+            self._cizim_sayfaya(w, h, katmanlar)
+            return
+        self._cizim_goster()
+        if self.cizim._dene("Eklenemedi", lambda: self.cizim.cizim_al(w, h, katmanlar)):
+            self._geldi(self.cizim, "Çizim eklendi. Şekilleri, renkleri ve yazıları burada düzenleyebilirsin.")
 
     def _ulgen_dolu(self):
         return bool(self.studyo and self.studyo.s.w)

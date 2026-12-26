@@ -802,6 +802,14 @@ class DuzenStudyo(Studyo):
                 k.x, k.y = k.x + self.s.w / 2 - orta.x(), k.y + self.s.h / 2 - orta.y()
         self._ekle(katmanlar)
 
+    def cizim_al(self, w, h, katmanlar):
+        """Tulpar'dan ya da Akana'dan gelen şekil ve yazılar ortaya gelir; sayfadan büyükse küçülür. Kendi grupları yoksa tek grup olurlar."""
+        gruplu, o = any(k.grup for k in katmanlar), min(1, self.s.w / w, self.s.h / h)
+        for k in katmanlar:
+            k.x, k.y, k.olcek = self.s.w / 2 + (k.x - w / 2) * o, self.s.h / 2 + (k.y - h / 2) * o, k.olcek * o
+            k.grup = k.grup if gruplu else int(len(katmanlar) > 1)
+        self._pano_ekle(proje_bayt(self.s.w, self.s.h, katmanlar))
+
     # --- çerçeveye fotoğraf, ikon ---
 
     def _cerceve(self):
