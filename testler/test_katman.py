@@ -1304,7 +1304,7 @@ def test_bolumler(d, cek):
     w.show()
     w.bolume_git(2)
     c = w.cizim
-    assert c.s.w == 1920 and set(c.e_arac) == set(K.CIZIM_ARACLARI) and c.s.arac == "kalem"
+    assert c.s.w == 1920 and set(c.e_arac) == set(K.CIZIM_ARACLARI) and c.s.arac == "tasi"
     assert not c.maske_ekle_d.isVisible() and not c.arka_sil_d.isVisible() and not c.boy.isVisible()
     assert c.isVisible() and not w.isVisible(), "ekranda yalnız seçilen modül durur"
     c.gonder()  # boş sayfada gönderecek bir şey yok
@@ -1387,6 +1387,7 @@ def test_secenek_seridi():
         if not w.s.w:
             w.resimden_ac(K.qimage(np.full((300, 400, 3), 255, np.uint8)), "x")
         w.resize(1000, 700)
+        QTest.qWait(60)  # üst çubuk simgeye geçsin, yer ondan sonra ölçülür
         yerler = set()
         for k in w.e_arac:
             w._arac(k)
