@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Tasarım bölümünün kontrolleri. Çalıştır: python testler/test_tasarim.py [ekran görüntüsü klasörü]"""
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -418,6 +419,15 @@ def test_foto():
         assert len(p.s.katmanlar) == n + 1 and (p.s.katman().x, p.s.katman().y) == (800, 1100)
         assert [k.ad for k in p.foto_izgara.kutucuklar] == ["manzara.png"] and yol.read_bytes() == once
         p.grab()
+        kapat(p)
+        ikinci = Path(t) / "ikinci.png"
+        ikinci.write_bytes(once)
+        p = pencere()  # yeni açılışta bölüme girmeden eklenen fotoğraf eskilerini silmez
+        p.VERI = Path(t)
+        p._ayar_dosyasi().setValue("tasarim_foto", json.dumps([str(yol)]))
+        p.foto_ekle(ikinci)
+        p.bolum_ac("foto")
+        assert [k.ad for k in p.foto_izgara.kutucuklar] == ["ikinci.png", "manzara.png"]
         kapat(p)
 
 

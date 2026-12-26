@@ -21,7 +21,7 @@ from arsiv import duz
 from duzen import DuzenTuvali, kutusu
 from katman import Katman, resim_oku, taban
 from parcalar import VURGU, Kaydirici
-from sayfa import KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
+from sayfa import EN_COK, KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
 from tasarimparca import TASI, Izgara, Kutucuk, ciz
@@ -337,6 +337,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     def _panel_kur(self):
         self.fotolar, self.acik_bolum, self.sayfa_i, self.klasor_ice, self.itme = [], None, {}, "", None
+        self.foto_okundu = False
         super()._panel_kur()
         self.islem_d[0].setText("Tek şekil")
         self.islem_d[0].setToolTip("Seçili şekillerden tek renkli tek şekil yapar. Renkleri ayrı kalsın istiyorsan Grupla'yı kullan.")
@@ -721,13 +722,18 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         d.addSpacing(6)
         self.foto_izgara = Izgara(None, 2)
         d.addWidget(self.foto_izgara)
-        if self.VERI:
+        self._fotolari_oku()
+        self._fotolari_goster()
+
+    def _fotolari_oku(self):
+        """Önceki oturumların fotoğraflarını bir kez okur; bölüm hiç açılmadan fotoğraf eklenince de liste kaybolmaz."""
+        if self.VERI and not self.foto_okundu:
+            self.foto_okundu = True
             try:
                 yollar = json.loads(self._ayar_dosyasi().value("tasarim_foto", "[]"))
-                self.fotolar = [*self.fotolar, *(y for y in yollar if isinstance(y, str) and y not in self.fotolar and Path(y).is_file())][:EN_COK_FOTO]
+                self.fotolar = [y for y in yollar if isinstance(y, str) and Path(y).is_file()][:EN_COK_FOTO]
             except (TypeError, ValueError):
                 pass
-        self._fotolari_goster()
 
     @staticmethod
     def _kucuk_foto(yol, kenar=236):
@@ -880,6 +886,9 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self._bitir()
         if not self.s.w or not self.proje and len(self.sayfalar) == 1 and not self.s.katmanlar:
             self._hazir_ac(b, ad)
+            return
+        if len(self.sayfalar) + len(b["sayfalar"]) - 1 > EN_COK:  # çok sayfalı kendi şablonu
+            self.statusBar().showMessage(f"Bir belgede en çok {EN_COK} sayfa olur.", 6000)
             return
         (w, h), (w2, h2) = ((x["w"], x["h"]) for x in (b["bilgi"], self.bilgi))
         yeni = [T.uyarla(s, w, h, w2, h2) if (w, h) != (w2, h2) else [k.kopya() for k in s] for s in b["sayfalar"]]
@@ -1110,6 +1119,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             self.resim_al(resim_oku(yol), Path(yol).stem, q)
         if not self._dene("Eklenemedi", ekle):
             return
+        self._fotolari_oku()
         if yol not in self.fotolar:
             self.fotolar = [yol, *self.fotolar][:EN_COK_FOTO]
             if "foto" in self.sayfa_i:
