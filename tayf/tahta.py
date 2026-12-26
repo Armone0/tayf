@@ -263,6 +263,64 @@ def alandakiler(b, x0, y0, x1, y1):
     return [o for o in b.ogeler if (k := kutusu(o))[0] >= x0 and k[1] >= y0 and k[2] <= x1 and k[3] <= y1]
 
 
+# ---------- hizalama ----------
+
+IZGARA = 20  # noktalı zeminin aralığı
+
+
+def izgarada(p):
+    return round(p[0] / IZGARA) * IZGARA, round(p[1] / IZGARA) * IZGARA
+
+
+def _eksende(k, kutular, i, uclar, pay):
+    """Kutunun i ekseninde (0 yatay, 1 dikey) kaç birim kayarsa hizaya geleceği; yakınında hiza yoksa None. uclar: denenecek kenarlar (0 baş, 0.5 orta, 1 son)."""
+    en, j = k[i + 2] - k[i], 1 - i
+    aday = []
+    for o in kutular:
+        for u in uclar:
+            aday += [o[i] + (o[i + 2] - o[i]) * v - (k[i] + en * u) for v in (0, 0.5, 1)]
+    if len(uclar) == 3:  # taşırken: aynı sıradaki komşularla eşit aralık
+        S = sorted((o for o in kutular if o[j] < k[j + 2] and o[j + 2] > k[j]), key=lambda o: o[i])
+        for a, b in zip(S, S[1:]):
+            ara = b[i] - a[i + 2]
+            if ara > 0:
+                aday += [b[i + 2] + ara - k[i], a[i] - ara - k[i + 2]]
+            if ara > en:
+                aday.append((a[i + 2] + b[i] - en) / 2 - k[i])
+    d = min(aday, key=abs, default=None)
+    return d if d is not None and abs(d) <= pay else None
+
+
+def yasla(k, kutular, pay, x=(0, 0.5, 1), y=(0, 0.5, 1)):
+    """k kutusunu ötekilerin kenar ve ortalarına yaslar: (dx, dy, kılavuz çizgileri). x, y: hizalanacak kenarlar; boyutlarken yalnız çekilen kenar."""
+    d = [(_eksende(k, kutular, i, u, pay) if u else None) for i, u in enumerate((x, y))]
+    k = [k[0] + (d[0] or 0), k[1] + (d[1] or 0), k[2] + (d[0] or 0), k[3] + (d[1] or 0)]
+    cizgiler = []
+    for i, u in enumerate((x, y)):
+        if d[i] is None:
+            continue
+        j, bulundu = 1 - i, {}
+        for o in kutular:
+            for yer in {k[i] + (k[i + 2] - k[i]) * t for t in u}:
+                if any(abs(o[i] + (o[i + 2] - o[i]) * v - yer) < 0.01 for v in (0, 0.5, 1)):
+                    a, b = bulundu.get(round(yer, 2), (k[j], k[j + 2]))
+                    bulundu[round(yer, 2)] = min(a, o[j]), max(b, o[j + 2])
+        for yer, (a, b) in bulundu.items():
+            cizgiler.append(((yer, a), (yer, b)) if i == 0 else ((a, yer), (b, yer)))
+        if not bulundu:  # eşit aralık: aradaki boşluklar çizilir
+            S = sorted([o for o in kutular if o[j] < k[j + 2] and o[j + 2] > k[j]] + [k], key=lambda o: o[i])
+            n = S.index(k)
+            bosluk = lambda m: S[m + 1][i] - S[m][i + 2] if 0 <= m < len(S) - 1 else None
+            for ikili in ((n - 1, n), (n - 2, n - 1), (n, n + 1)):
+                if None not in (b := [bosluk(m) for m in ikili]) and abs(b[0] - b[1]) < 0.01:
+                    orta_ = (k[j] + k[j + 2]) / 2
+                    for m in ikili:
+                        a, c = S[m][i + 2], S[m + 1][i]
+                        cizgiler.append(((a, orta_), (c, orta_)) if i == 0 else ((orta_, a), (orta_, c)))
+                    break
+    return d[0] or 0, d[1] or 0, cizgiler
+
+
 # ---------- bağlı oklar ----------
 
 def bag_bul(b, p, pay, haric=()):

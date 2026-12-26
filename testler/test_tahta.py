@@ -104,6 +104,19 @@ def test_boyutlar():
     assert T.grubuyla(g, {1}) == {1, 3} and T.grubuyla(T.grupla(g, {1, 3}, True), {1}) == {1}
 
 
+def test_hizalama():
+    A, B = (0, 0, 100, 50), (300, 200, 400, 250)
+    assert T.yasla((4, 300, 104, 350), [A, B], 6) == (-4, 0, [((0, 0), (0, 350)), ((50, 0), (50, 350)), ((100, 0), (100, 350))])
+    assert T.yasla((20, 300, 90, 350), [A, B], 6)[:2] == (-5, 0), "ortası ortaya"
+    assert T.yasla((500, 900, 510, 950), [A, B], 6) == (0, 0, [])
+    assert T.yasla((97, 7, 97, 7), [A], 6, x=(0,), y=())[:2] == (3, 0), "yalnız çekilen kenar"
+    C = (160, 0, 260, 50)  # A ile arası 60
+    dx, dy, L = T.yasla((323, 5, 400, 40), [A, C], 6)
+    assert dx == -3 and L[:2] == [((100, 25), (160, 25)), ((260, 25), (320, 25))], (dx, L)
+    assert T.yasla((189, 5, 249, 40), [A, (340, 0, 440, 50)], 6)[0] == 1, "iki komşunun tam arası"
+    assert T.izgarada((29, -31)) == (20, -40)
+
+
 def test_gorunum():
     for tur in T.SEKILLER:
         for d in ({}, {"puruz": 0}, {"puruz": 2, "yuvarlak": False, "stil": "kesik"}, {"dolgu": "#ff0000", "doku": "capraz"}, {"dolgu": "#ff0000", "doku": "duz"}):
@@ -327,6 +340,38 @@ def test_secmek():
     kapat(w, p)
 
 
+def test_yaslama():
+    w, p, s = ac()
+    p.adim(T.Belge((O(1, x=100, y=100), O(2, x=401, y=307))))
+    fare(s, QEvent.MouseButtonPress, QPointF(450, 330))
+    fare(s, QEvent.MouseMove, QPointF(300, 200))
+    fare(s, QEvent.MouseMove, QPointF(153, 230))
+    assert s.b.ogeler[1].x == 100 and s.kilavuz
+    s.repaint()
+    fare(s, QEvent.MouseMove, QPointF(153, 230), tuslar=Qt.ControlModifier)
+    assert s.b.ogeler[1].x == 104 and not s.kilavuz, "Ctrl serbest bırakır"
+    fare(s, QEvent.MouseMove, QPointF(153, 230))
+    fare(s, QEvent.MouseButtonRelease, QPointF(153, 230))
+    assert p.b.ogeler[1].x == 100 and not s.kilavuz
+    s.sec({2})
+    surukle(s, s.tahtada(dict(s.tutamaclar())["boy", 1, 0]), (258, 240))
+    surukle(s, s.tahtada(dict(s.tutamaclar())["boy", 1, 0]), (208, 240))
+    assert p.b.ogeler[1].w == 100, "kenar üsttekinin kenarına oturur"
+    p.e_izgara.trigger()
+    p.oturt_ac.click()
+    assert s.oturt and p.e_oturt.isChecked() and p.e_izgara.isChecked()
+    surukle(s, (150, 130), (187, 171))
+    assert (p.b.ogeler[0].x, p.b.ogeler[0].y) == (140, 140)
+    p._arac("elips")
+    surukle(s, (503, 502), (611, 588))
+    assert p.b.ogeler[2][2:6] == (500, 500, 120, 80), p.b.ogeler[2]
+    p.e_kilavuz.trigger()
+    p.e_oturt.trigger()
+    surukle(s, (560, 540), (151 + 60, 540))
+    assert p.b.ogeler[2].x == 151 and not p.oturt_ac.isChecked()
+    kapat(w, p)
+
+
 def test_yazmak():
     w, p, s = ac()
     p._arac("yazi")
@@ -464,6 +509,14 @@ def ekranlar(d):
     s.sec({3})
     QTest.qWait(300)
     p.grab().save(str(d / "tahta-cizim.png"))
+    s.sec({1})
+    x, y = T.orta(p.b.ogeler[0])
+    fare(s, QEvent.MouseButtonPress, s.ekranda((x, y)))
+    fare(s, QEvent.MouseMove, s.ekranda((x + 60, y + 30)))
+    fare(s, QEvent.MouseMove, s.ekranda((x + 3, y + 41)))
+    p.grab().save(str(d / "tahta-kilavuz.png"))
+    fare(s, QEvent.MouseMove, s.ekranda((x, y)), tuslar=Qt.ControlModifier)
+    fare(s, QEvent.MouseButtonRelease, s.ekranda((x, y)), tuslar=Qt.ControlModifier)
     p.zemin.secildi.emit("#22252b")
     p.e_izgara.trigger()
     s.sec(())
