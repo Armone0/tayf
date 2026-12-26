@@ -247,6 +247,8 @@ class SayfaTuvali(DuzenTuvali):
             w, h = k.boyut()
             koseler = [k.matris().map(QPointF(x, y)) for x in (0, w) for y in (0, h)]
             self.karsi = max(koseler, key=lambda n: math.hypot(n.x() - q.x(), n.y() - q.y()))
+            fark = 2 * QPointF(k.x, k.y) - self.karsi - q  # ekrandan taşan kutunun tutamacı gerçek köşesinden uzakta durur
+            self.tutus = fark if fark.manhattanLength() * self.olcek() > 20 else QPointF()
 
     def mouseMoveEvent(self, e):
         k = self.tutulan
@@ -255,7 +257,7 @@ class SayfaTuvali(DuzenTuvali):
             return
         # Metin kutusunun köşesi yazıyı büyütmez, kutuyu genişletir; karşı köşe yerinde kalır.
         T = QTransform().rotate(k.aci).scale(k.olcek, k.olcek)
-        d, pay, boy = T.inverted()[0].map(self.tuvale(e.localPos()) - self.karsi), 2 * k._pay(), k.yazi["boy"]
+        d, pay, boy = T.inverted()[0].map(self.tuvale(e.localPos()) + self.tutus - self.karsi), 2 * k._pay(), k.yazi["boy"]
         en, yuk = min(max(abs(d.x()) - pay, boy), 30000), min(max(abs(d.y()) - pay, boy), 30000)
         k.yazi.update(en=en, yuk=yuk)
         k.degisti()
@@ -743,7 +745,13 @@ class Sayfa(DuzenStudyo):
 
     def _kutu_yaz(self, **d):
         """Kutunun alanlarını değiştirir; sol üst köşesi yerinde kalır. yuk=0: metne uyan yükseklik."""
-        k = self.s.katman()
+        self._kutu_uygula(self.s.katman(), d)
+        self.s.update()
+        self.bekle.start()
+        self._katman_goster()
+
+    @staticmethod
+    def _kutu_uygula(k, d):
         once = k.matris().map(QPointF(0, 0))
         k.yazi = {**KUTU, **k.yazi, **d}
         k.degisti()
@@ -752,9 +760,6 @@ class Sayfa(DuzenStudyo):
             k.degisti()
         fark = once - k.matris().map(QPointF(0, 0))
         k.x, k.y = k.x + fark.x(), k.y + fark.y()
-        self.s.update()
-        self.bekle.start()
-        self._katman_goster()
 
     def _yazi_tikla(self, q):
         if any(k.yazi and k.gorunur and k.isabet(q, 0) for k in self.s.katmanlar):

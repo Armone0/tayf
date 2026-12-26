@@ -4,8 +4,22 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Umay, Ulukayın, Tulpar, döndürme:** Sola ve sağa 90° çevirme ile Düzelt düğmeleri. Döndürürken 0, 90, 180 ve 270 dereceye kendiliğinden oturur (Ctrl: serbest); açı imlecin yanında görünür.
+- **Umay, Ulukayın, Tulpar, gruplama:** birkaç öğe seçilince Grupla, grup seçilince Grubu çöz düğmesi çıkar. Tek şekil yapılanlar "Şekilleri geri ayır" ile kendi renklerine döner.
+- **Umay, Ulukayın, Tulpar, Sayfaya sığdır:** sayfadan taşan öğe seçiliyken çıkar.
+
+### Değişti
+
+- **Umay, Ulukayın, Tulpar, çoklu seçim:** opaklık, karışım, renk, kenar, efekt ve yazı ayarları seçililerin hepsine uygulanır; değerler farklıysa "karışık" yazar.
+- **Umay:** "Birleştir" artık "Tek şekil" adını taşır ve yalnız birkaç şekil seçiliyken görünür; seçili şekillerin hepsine işler.
+
 ### Düzeltildi
 
+- **Çerçevedeki fotoğraf:** bir kez döndürülünce düz hâline getirilemiyordu; açı kutusu artık açık, tutamaçlar çerçeveyle birlikte döner.
+- **Ekrandan taşan öğe:** tutamaçları görünen kenarda durur, küçültülebilir (Ülgen'de de).
+- **Umay:** uzayan yazı altındakinin üstüne binmez, onu aşağı iter; kısalınca geri döner.
 - **Korkut, soru pencereleri:** düğmeler Türkçe (Tamam, Vazgeç), başlık kesilmiyor.
 
 ## [2.12.1] - 2026-12-25

@@ -38,9 +38,9 @@ def bekle(kosul, sure=15):
         QTest.qWait(10)
 
 
-def suruk(w, pos):
+def suruk(w, pos, tus=Qt.NoModifier):
     """QTest.mouseMove basılı tuşu bildirmiyor ve gizli pencerede olay üretmiyor; olayı doğrudan gönder."""
-    QApplication.sendEvent(w, QMouseEvent(QEvent.MouseMove, QPointF(pos), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    QApplication.sendEvent(w, QMouseEvent(QEvent.MouseMove, QPointF(pos), Qt.NoButton, Qt.LeftButton, tus))
 
 
 def main(cikti):

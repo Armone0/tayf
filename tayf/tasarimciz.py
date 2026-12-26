@@ -15,7 +15,7 @@ import tasarim as T
 import tasarimal
 import tema
 from arsiv import duz
-from duzen import DuzenTuvali
+from duzen import DuzenTuvali, kutusu
 from katman import Katman, bos, katmanlari_ciz, renk_simgesi, resim_oku, taban
 from parcalar import VURGU, Kaydirici
 from sayfa import KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
@@ -275,7 +275,7 @@ class TasarimTuvali(SayfaTuvali):
             c.setPen(QPen(VURGU, 1.3))
             c.setBrush(Qt.white)
             aci = self._yazi_kutusu().aci if self._yazi_kutusu() else 0
-            for q in self._tutamaclar()[1].get("en", ()):
+            for q in self.tutamaclar()[1].get("en", ()):
                 c.save()
                 c.translate(q)
                 c.rotate(aci)
@@ -290,6 +290,7 @@ class TasarimTuvali(SayfaTuvali):
             q = k.matris().inverted()[0].map(self.basla[0])
             self.yon = 1 if q.x() > w / 2 else -1
             self.karsi = k.matris().map(QPointF(0 if self.yon > 0 else w, 0))  # öteki yandaki üst köşe yerinde kalır
+            self.tutus = k.matris().map(QPointF(w if self.yon > 0 else 0, q.y())) - self.basla[0]
         elif self.tut == "lastik" and not e.modifiers() & Qt.ShiftModifier and self.aktif >= 0:
             self.aktif = -1
             self.tiklandi.emit(-1)
@@ -300,7 +301,7 @@ class TasarimTuvali(SayfaTuvali):
             return
         k = self.tutulan
         M = QTransform().rotate(k.aci).scale(k.olcek, k.olcek)
-        d, pay = M.inverted()[0].map(self.tuvale(e.localPos()) - self.karsi), 2 * k._pay()
+        d, pay = M.inverted()[0].map(self.tuvale(e.localPos()) + self.tutus - self.karsi), 2 * k._pay()
         k.yazi["en"] = min(max(d.x() * self.yon - pay, k.yazi["boy"]), 30000)
         k.degisti()
         yuksekligi_uydur(k)
@@ -336,8 +337,10 @@ class Tasarim(Sayfa):
     # --- paneller ---
 
     def _panel_kur(self):
-        self.fotolar, self.acik_bolum, self.sayfa_i, self.klasor_ice = [], None, {}, ""
+        self.fotolar, self.acik_bolum, self.sayfa_i, self.klasor_ice, self.itme = [], None, {}, "", None
         super()._panel_kur()
+        self.islem_d[0].setText("Tek şekil")
+        self.islem_d[0].setToolTip("Seçili şekillerden tek renkli tek şekil yapar. Renkleri ayrı kalsın istiyorsan Grupla'yı kullan.")
         self.kutu_panel.setParent(self.panel)  # Ulukayın'ın kutu ayarları burada görünmez, yerine yazi_panel
         self.kutu_panel.hide()
         self._yazi_paneli()
@@ -362,7 +365,7 @@ class Tasarim(Sayfa):
         self.y_boy.setSuffix(" px")
         self.y_boy.setKeyboardTracking(False)
         self.y_boy.setAccessibleName("Yazı boyu")
-        self.y_boy.valueChanged.connect(lambda v: self._yazi_yaz(boy=max(4, round(v / self.s.katman().olcek))))
+        self.y_boy.valueChanged.connect(lambda v: self._yazi_yaz(gorunen_boy=v))
         f.addWidget(self.y_metin)
         f.addWidget(self.y_font)
         s = QHBoxLayout()
@@ -441,6 +444,7 @@ class Tasarim(Sayfa):
                            ("Belge ayarları...", "Boyutu değiştir...")):
             e[eski].setText(yeni)
             e[eski].setToolTip(yeni.rstrip(".") + (f" ({e[eski].shortcut().toString()})" if e[eski].shortcut() else ""))
+        e["Birleştir"].setText("Tek şekil yap")
         for ad in ("Ana sayfayı düzenle", "Sayfa numarası ekle"):
             e[ad].setVisible(False)
         dosya_menu = next(m for m in self.menuBar().findChildren(QMenu) if e["Proje aç..."] in m.actions())
@@ -834,18 +838,31 @@ class Tasarim(Sayfa):
         else:
             self.statusBar().showMessage("Önce bir yazı seç.", 5000)
 
-    def _yazi_yaz(self, **d):
+    def _yazi_yaz(self, gorunen_boy=None, **d):
+        """Metin yalnız etkin yazıya, öbür ayarlar seçili bütün yazılara uygulanır. gorunen_boy: tuvaldeki boy, piksel."""
         k = self.s.katman()
         if not (k and k.yazi) or k.kilit:
             return
-        if k.kutulu():
-            d["yuk"] = 0  # yükseklik metne uyar
-            if d.keys() & {"boy", "font", "kalin", "italik"}:
-                self._genislet(k, d)
         if "metin" in d:
             k.ad = d["metin"].strip().split("\n")[0][:24] or "Yazı"
             self.liste.item(self.liste.count() - 1 - self.s.aktif).setText(k.ad)
-        self._kutu_yaz(**d)
+        yazilar = [k] if "metin" in d else [x for x in self._hedefler() if x.yazi]
+        for x in yazilar:
+            y = {**d, **({"boy": max(4, round(gorunen_boy / x.olcek))} if gorunen_boy else {})}
+            if x.kutulu():
+                y["yuk"] = 0  # yükseklik metne uyar
+                if y.keys() & {"boy", "font", "kalin", "italik"}:
+                    self._genislet(x, y)
+            if len(yazilar) == 1 and x.kutulu() and not x.aci % 360:
+                if not (self.itme and self.itme.gecerli(x, self.s.katmanlar)):
+                    self.itme = T.Itme(x, self.s.katmanlar)
+                self._kutu_uygula(x, y)
+                self.itme.uygula()
+            else:
+                self._kutu_uygula(x, y)
+        self.s.update()
+        self.bekle.start()
+        self._katman_goster()
 
     @staticmethod
     def _genislet(k, d):
@@ -863,6 +880,12 @@ class Tasarim(Sayfa):
         r = QColorDialog.getColor(QColor(self.s.katman().yazi["renk"]), self, "Yazı rengi")
         if r.isValid():
             self._yazi_yaz(renk=r.name())
+
+    def _yer_goster(self):
+        super()._yer_goster()
+        cok = sum(bool(k.vektor) for k in self._hedefler()) > 1 if self.s.katman() else False
+        for b in self.islem_d:  # tek şekilde anlamsız; gruplamayla karışmasın
+            b.setVisible(cok)
 
     # --- fotoğraf ---
 
