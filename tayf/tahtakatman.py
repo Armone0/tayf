@@ -8,9 +8,8 @@ from PyQt5.QtGui import QPainterPath, QTransform
 
 import tahta as T
 from katman import Katman, vektor_katmani, yoldan
-from tahtaciz import _alan, _satir_eni, _satirlar, _yol, kirpik, yazi_yeri
+from tahtaciz import ADLAR, _alan, _satir_eni, _satirlar, _yol, kirpik, yazi_yeri
 
-ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "cizgi": "Çizgi", "ok": "Ok", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve"}
 EN_COK_KATMAN = 600  # bundan kalabalık tahta oralarda ağır kalır
 
 

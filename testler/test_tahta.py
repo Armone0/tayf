@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QByteArray, QEvent, QPointF, Qt
+import pypdfium2 as pdfium
+from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
@@ -25,6 +26,8 @@ import tahtakatman
 import tahtasekil
 import uygulama
 from katman import birlestir
+
+cikti = None
 
 
 def O(no, tur="kutu", x=0, y=0, w=100, h=60, **d):
@@ -1104,6 +1107,80 @@ def test_disa_aktarma(d):
     p.kurtar()
     assert p.b == b and p.kaydedilmemis()
     p.kurtarma = None
+    kapat(w, p)
+
+
+SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs>
+<rect x="20" y="20" width="100" height="60" fill="#ffcc00" stroke="#112233" stroke-width="4"/><circle cx="220" cy="60" r="40" fill="none" stroke="#0000ff" stroke-width="3" stroke-dasharray="9 9"/>
+<g id="b"><path d="M20 200 L100 150 L180 200" fill="none" stroke="#008800" stroke-width="5"/><path d="M300 150 C350 100 400 200 450 150 Z" fill="#aa00aa"/></g>
+<rect x="300" y="20" width="80" height="60" transform="rotate(30 340 50)" fill="#00aaaa"/><rect x="450" y="20" width="100" height="60" fill="url(#g)"/>
+<path d="M20 250h100v100h-100z M45 275v50h50v-50z" fill="#333333"/><text x="300" y="300" font-size="40" font-family="serif" fill="#cc0000">Merhaba</text></svg>"""
+
+
+def test_svg_ac(d):
+    w, p, s = ac()
+    (d / "a.svg").write_text(SVG, encoding="utf-8")
+    p.proje_yukle(d / "a.svg")
+    L = p.b.ogeler
+    assert [o.tur for o in L] == ["kutu", "elips", "cizgi", "cizgi", "kutu", "resim", "resim", "yazi"], [o.tur for o in L]
+    k, e = L[0], L[1]
+    assert [round(v, 2) for v in (k.x, k.y, k.w, k.h, k.kalinlik, k.aci)] == [20, 20, 100, 60, 4, 0] and (k.dolgu, k.cizgi) == ("#ffcc00", "#112233") and e.stil == "kesik" and abs(e.w - 80) < 0.1
+    assert L[2].grup == L[3].grup != 0 and T.kapali(L[3]) and abs(L[4].aci - 30) < 0.01 and L[7].metin == "Merhaba" and L[7].tip == "kitap"
+    # tahtada çizilen, SVG'nin kendisine benzer
+    r = QSvgRenderer(QByteArray(SVG.encode()))
+    a, b = QImage(600, 230, QImage.Format_RGB32), C.resme(L, "#ffffff", 1, QRectF(0, 0, 600, 230)).convertToFormat(QImage.Format_RGB32)
+    a.fill(Qt.white)
+    c = QPainter(a)
+    r.render(c, QRectF(0, 0, 600, 400))
+    c.end()
+    x, y = (np.frombuffer(i.constBits().asstring(i.sizeInBytes()), np.uint8).astype(int) for i in (a, b))
+    assert np.abs(x - y).mean() < 2.5, np.abs(x - y).mean()
+    s.sigdir()
+    QTest.qWait(50)
+    if cikti:
+        p.grab().save(str(cikti / "tahta-svg.png"))
+    n = len(L)
+    p.svg_koy(SVG.encode())
+    assert len(p.b.ogeler) == 2 * n and len(s.secim) == n and len({o.grup for o in s.secililer()}) == 1
+    p.git(-1)
+    assert len(p.b.ogeler) == n
+    kapat(w, p)
+
+
+def test_pdf_aktar(d):
+    w, p, s = ac()
+    p.adim(T.Belge((O(1, x=0, y=0, dolgu="#ff0000", doku="duz"), O(2, "cerceve", 500, 0, 400, 300, metin="B"), O(3, x=600, y=100, dolgu="#0000ff", doku="duz"),
+                    O(4, "cerceve", 0, 10, 300, 200, metin="A"), O(5, "yazi", 20, 100, 100, 30, metin="Yazı"))))
+    p.aktar(d / "tek.pdf")
+    p.aktar(d / "cok.pdf", cerceveler=True)
+    with pdfium.PdfDocument(d / "tek.pdf") as a, pdfium.PdfDocument(d / "cok.pdf") as b:
+        assert len(a) == 1 and len(b) == 2 and [round(x / 0.75) for x in b[0].get_size()] == [300, 200] and [round(x / 0.75) for x in b[1].get_size()] == [400, 300]
+        im = b[1].render(scale=1 / 0.75).to_pil().convert("RGB")
+        r, g, m = im.getpixel((150, 130))
+        assert m > 200 and r < 60 and im.getpixel((20, 20)) == (255, 255, 255)
+    f = C.AktarPenceresi(p, p.b, frozenset({1}))
+    assert f.secili.isEnabled() and not f.sayfa.isEnabled()
+    f.tur.setCurrentIndex(f.tur.findData("pdf"))
+    assert f.sayfa.isEnabled() and f.sayfa.isChecked() and not f.secili.isEnabled()
+    kapat(w, p)
+
+
+def test_oge_listesi():
+    w, p, s = ac()
+    p.adim(T.Belge((O(1, x=0, metin="Bir"), O(2, "elips", 3000, 0), O(3, x=300, kilitli=True))))
+    L = p.liste
+    assert [L.item(i).text() for i in range(L.count())] == ["Kutu (kilitli)", "Elips", "Bir"]
+    L.setCurrentRow(1)
+    assert s.secim == {2} and s.rect().contains(s.ekranda((3050, 30)).toPoint())  # listeden seçilen görünür olur
+    s.sec((1,))
+    assert [i.text() for i in L.selectedItems()] == ["Bir"]
+    L.model().moveRow(QModelIndex(), 2, QModelIndex(), 0)
+    QTest.qWait(20)
+    assert [o.id for o in p.b.ogeler] == [2, 3, 1] and L.item(0).text() == "Bir"
+    p.git(-1)
+    assert [o.id for o in p.b.ogeler] == [1, 2, 3] and L.item(0).text() == "Kutu (kilitli)"
+    p.e_liste.trigger()
+    assert not p.liste_kart.isVisibleTo(p.panel)
     kapat(w, p)
 
 

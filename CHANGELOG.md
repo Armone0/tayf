@@ -6,6 +6,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Akana, PDF:** Dışa aktar'da PDF; çizgiler ve yazılar büyütünce bozulmaz. Çerçevelerin varsa her biri ayrı sayfa olur.
+- **Akana, SVG açma:** kutular, elipsler, çizgiler ve yazılar düzenlenebilir gelir; açık tahtaya da eklenir. Tahtanın çizemediği parça resim olur.
+- **Akana, öğe listesi:** sağda bütün öğeler sırayla durur; tıkla ve bul, sürükle ve öne ya da arkaya al.
 - **Ulukayın, akan yazı:** kutuya sığmayan yazı yeni sayfalara ya da başka kutulara akar. Yazıyı ya da kutuyu değiştirince gerisi kendiliğinden yeniden akar; bir kutuyu silince yazısı kaybolmaz.
 - **Ulukayın, birden çok ana sayfa:** kapak, bölüm başı gibi ayrı ana sayfalar yaparsın, her sayfa için hangisinin görüneceğini soldan seçersin.
 - **Ulukayın, matbaa PDF'i:** Dışa aktar'da CMYK PDF, istersen kesim çizgileriyle. Matbaanın renk profilini Dosya > Matbaa renk profili ile verirsin; vermezsen Windows'taki kullanılır.
