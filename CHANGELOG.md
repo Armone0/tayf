@@ -6,6 +6,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Ayzıt, film şeridi süzgeci:** şeridin solundaki huniden yıldıza, bayrağa ya da renge göre süzersin; altında kaç fotoğrafın göründüğü yazar.
+- **Ayzıt, 16 bit TIFF:** çekim bilgisi, yazar, telif ve renk profili artık TIFF'e de yazılır.
 - **Ülgen, katman klasörleri:** katmanları Ctrl ya da Shift ile seç, Ctrl+G ile klasöre koy. Klasör birlikte gizlenir, solar, karışır, taşınır, çoğalır, silinir; Ctrl+M ile tek resim olur.
 - **Ülgen, PSD açma:** Photoshop dosyaları (`.psd`, `.psb`) katmanları, klasörleri, maskeleri ve efektleriyle açılır; düz renkli şekiller ve tek biçimli yazılar düzenlenebilir gelir. Karşılığı olmayanları söyler. Açık işe klasör olarak da eklenir.
 - **Ülgen, kalem basıncı:** çizim tabletinde bastıkça iz kalınlaşır; Araçlar > Kalem basıncı'ndan koyuluğu da değiştirebilir.

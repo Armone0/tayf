@@ -206,10 +206,7 @@ class DisaAktarPenceresi(QDialog):
         s, kayipli = self.sus(), self.bicim.currentData() in (".jpg", ".webp")
         self.kalite.setEnabled(kayipli)
         self.en_cok.setEnabled(kayipli)
-        tiff = self.bicim.currentData() == ".tif"  # 16 bit TIFF'e bilgi yazılmıyor
-        self.exif.setEnabled((self.exif_var or self.hepsi.isChecked()) and not tiff)
-        for o in (self.yazar, self.telif):
-            o.setEnabled(not tiff)
+        self.exif.setEnabled(self.exif_var or self.hepsi.isChecked())
         for o in (self.kenar, self.renk):
             o.setEnabled(s["cerceve"] != "yok")
         self.yazi.setEnabled(s["filigran"] == "yazi")

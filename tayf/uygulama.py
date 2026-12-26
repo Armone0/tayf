@@ -337,6 +337,10 @@ class Pencere(AnaPencere):
             e.setIcon(tema.renk_noktasi(renk))
         for e in (self.e_en_az, *self.e_suz.values()):
             e[0].setChecked(True)
+        y.addSeparator()
+        self.e_suz_yok = E(y, "Bütün fotoğrafları göster", self._suzgeci_kaldir, foto=False)
+        self.b_suz.setPopupMode(QToolButton.InstantPopup)
+        tema.menu_tak(self.b_suz, y)
         self.alan_menu = m.addMenu("Çalışma alanı")
         self.alan_menu.aboutToShow.connect(self._alan_menu_doldur)
         E(m, "Tema ve arayüz boyutu...", lambda: self.ayarlari_ac("gorunum"), foto=False)
@@ -437,7 +441,24 @@ class Pencere(AnaPencere):
         self.serit_dok = QDockWidget("Fotoğraflar", self, objectName="serit")
         self.serit_dok.setTitleBarWidget(QWidget())
         self.suzgec = {"yildiz": 0, "bayrak": None, "renk_etiketi": None}  # en az yıldız; gösterilen bayraklar ve renkler, None hepsi
-        self.serit_dok.setWidget(self.serit)
+        kutu = QWidget(objectName="seritkutu")
+        kutu.setAttribute(Qt.WA_StyledBackground)
+        d = QVBoxLayout()
+        self.b_suz = QToolButton(autoRaise=True)
+        self.b_suz.setIcon(tema.simge("huni"))
+        self.b_suz.setFixedSize(32, 32)
+        self.suz_sayi = QLabel(objectName="ipucu", alignment=Qt.AlignCenter)
+        d.addStretch()
+        d.addWidget(self.b_suz, 0, Qt.AlignHCenter)
+        d.addWidget(self.suz_sayi)
+        d.addStretch()
+        y = QHBoxLayout(kutu)
+        y.setContentsMargins(6, 0, 0, 0)
+        y.setSpacing(4)
+        y.addLayout(d)
+        y.addWidget(self.serit, 1)
+        self.suz_sayi.setFixedWidth(46)
+        self.serit_dok.setWidget(kutu)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.serit_dok)
 
     def _bolum(self, ad, islev, acik=True):
@@ -1096,8 +1117,7 @@ class Pencere(AnaPencere):
         self.ayar.setValue("son", json.dumps([str(klasor)] + son[:7]))
         self._son_menu_doldur()
         self.kucuk_isci.bosalt()
-        for e in (self.e_en_az, *self.e_suz.values()):
-            e[0].trigger()
+        self._suzgeci_kaldir()
         self.serit.blockSignals(True)
         self.serit.clear()
         bos = QImage(96, 64, QImage.Format_RGB32)
@@ -1110,6 +1130,7 @@ class Pencere(AnaPencere):
             self._isaret_goster(i, islem.isaretler(dosya.kunye_oku(f)))
             self.serit.addItem(i)
             self.kucuk_isci.ekle(f, lambda f=f: qresim(dosya.kucuk_resim(f)))
+        self._suz_yaz()
         self.serit.setCurrentRow(liste.index(yol) if yol in liste else 0)
         self.serit.blockSignals(False)
         self.serit.scrollToItem(self.serit.currentItem())
@@ -1592,6 +1613,7 @@ class Pencere(AnaPencere):
                 yeni = {**i.data(Qt.UserRole + 1), **{k: p[k] for k in islem.ISARET if k in p}}
                 if yeni != i.data(Qt.UserRole + 1):
                     self._isaret_goster(i, yeni)
+                    self._suz_yaz()
 
     def _isaret_ver(self, k, n):
         """Açık fotoğrafa ve şeritte seçili diğerlerine verir. Aynı renge yeniden basmak rengi kaldırır."""
@@ -1637,11 +1659,29 @@ class Pencere(AnaPencere):
                              lambda y: self.p if y == self.yol else islem.isaretler(dosya.kunye_oku(y)),
                              lambda y, k, n: self._isaretle([y], k, n)).exec_()
 
+    def _suzgeci_kaldir(self):
+        for e in (self.e_en_az, *self.e_suz.values()):
+            e[0].trigger()
+
+    def tema_degisti(self):
+        self._suz_yaz()
+
+    def _suz_yaz(self):
+        """Şeridin solundaki huni: süzgeç açıksa dolu renkte durur, altında kaç fotoğrafın göründüğü yazar."""
+        s, n = self.suzgec, self.serit.count()
+        acik = bool(s["yildiz"]) or s["bayrak"] is not None or s["renk_etiketi"] is not None
+        gorunen = sum(not self.serit.item(i).isHidden() for i in range(n))
+        self.b_suz.setIcon(tema.simge("huni", tema.VURGU) if acik else tema.simge("huni"))
+        self.b_suz.setToolTip(f"Süzgeç açık: {n} fotoğraftan {gorunen} tanesi görünüyor" if acik else "Şeridi yıldıza, bayrağa ya da renge göre süz")
+        self.suz_sayi.setText(f"{gorunen} / {n}" if acik else str(n or ""))
+        self.e_suz_yok.setEnabled(acik)
+
     def _suz(self, k, deger):
         self.suzgec[k], gizli = deger, 0
         for i in map(self.serit.item, range(self.serit.count())):
             self._isaret_goster(i, i.data(Qt.UserRole + 1))
             gizli += i.isHidden()
+        self._suz_yaz()
         if gizli == self.serit.count() > 0:
             self.statusBar().showMessage("Bu işaretleri taşıyan fotoğraf yok.", 6000)
 

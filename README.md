@@ -46,7 +46,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 - **Yapay zekâyla netleştirme ve büyütme:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **360° fotoğraf:** önizlemede içinde sürükleyerek gezersin
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
-- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; yazar ve telif bilgisi, istersen konumsuz; sırayı gösteren kuyruk
+- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; çekim, yazar ve telif bilgisi, istersen konumsuz; sırayı gösteren kuyruk
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
 

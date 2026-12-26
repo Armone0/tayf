@@ -215,6 +215,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "daire": "M10 4c4.200 0 7.500 2.700 7.500 6s-3.300 6-7.500 6-7.500-2.700-7.500-6 3.300-6 7.500-6z",
     "imlec": "M5 3l11 6.500-5 1.200-2.600 4.600z",
     "ara": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17",
+    "huni": "M3 4h14l-5.500 6.500V16l-3-1.800v-3.700z",
     "kova": "M8.500 3.500L15.500 10.500 9.500 16.500 3 10z M8.500 3.500L6.500 1.700 M3.500 10.300h11.800 M17 13c1 1.500 1.300 2.200 1.300 2.800a1.300 1.300 0 0 1-2.600 0c0-.6.3-1.300 1.300-2.800z",
     "pikseller": "M3 3h4.700v4.700H3z M7.700 7.700h4.700v4.700H7.700z M12.300 3H17v4.700h-4.700z M3 12.300h4.700V17H3z M12.300 12.300H17V17h-4.700z",
     "sprey": "M7 8h6v9.500H7z M8.500 8V5.500h3V8 M8.500 5.500V4h2 M13.500 3h.01 M15.500 5h.01 M16 2.500h.01 M17.500 4h.01",
@@ -560,7 +561,8 @@ QListWidget::item:selected {{ background: {SECILI}; color: {YAZI}; border-left: 
 QListWidget#maskeler::item {{ padding: 6px; }}
 QListWidget#maskeler::item:selected {{ background: {MASKE_SECILI}; border: 1px solid {VURGU}; color: {YAZI}; }}
 QFrame#ayrac {{ background: {KENAR}; border: none; }}
-QListWidget#serit {{ background: {PANEL}; border: none; border-top: 1px solid {CIZGI}; border-radius: 0; }}
+QWidget#seritkutu {{ background: {PANEL}; border-top: 1px solid {CIZGI}; }}
+QListWidget#serit {{ background: {PANEL}; border: none; border-radius: 0; }}
 QListWidget#serit::item {{ padding: 3px; border-radius: 6px; }}
 QListWidget#serit::item:selected {{ border: 1px solid {VURGU}; }}
 QTabBar::tab {{ background: {CUBUK}; color: {YAZI2}; padding: 5px 10px; border-bottom: 2px solid transparent; }}
