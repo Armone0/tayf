@@ -330,6 +330,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.kanal_no, self.desen_no, self.iz_no, self.efekt_no = self.v["kanallar"][0]["id"], 1, 0, None
         self.sarki, self.konumlar, self.tik, self.caliyor = False, {False: 0.0, True: 0.0}, 0.0, False
         self.oktav, self.basili, self.kayitta, self.pano = 0, {}, False, None
+        self._son_oynama = None  # kayıtta son oynatılan düğme: (hedef, desen, vuruş)
         self._makamlarim = None  # saklananlar, ilk istenişte okunur
         self.aktar_dur, self.arac_ayar, self.vurulan = False, {}, []
         self.motor = seshizmet.SesMotoru(self)
@@ -858,7 +859,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.e_cal = E(m, "Çal ya da duraklat", self.cal, "Space")
         self.e_cal.setAutoRepeat(False)
         basa = E(m, "Durdur ve başa dön", self.dur, "Home")
-        self.e_kayit = E(m, "Çalarken notaları kaydet", self._kayit_ac, "Ctrl+R", secmeli=True)
+        self.e_kayit = E(m, "Çalarken notaları ve düğmeleri kaydet", self._kayit_ac, "Ctrl+R", secmeli=True)
         E(m, "Mikrofondan kaydet ya da bitir", self.mikrofon_ac, "Ctrl+Shift+R")
         self.e_metronom = E(m, "Metronom", self._metronom_ac, "Ctrl+M", secmeli=True)
         E(m, "Tempoyu vurarak gir", self.tempo_vur, "F8")
@@ -912,7 +913,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         ks = QHBoxLayout(kapsul)
         ks.setContentsMargins(5, 3, 8, 3)
         ks.setSpacing(3)
-        for e, ad, r in ((basa, "Durdur ve başa dön", "basa"), (self.e_cal, "Çal ya da duraklat", "cal"), (self.e_kayit, "Çalarken notaları kaydet", "kayit"), (self.e_metronom, "Metronom", "metronom")):
+        for e, ad, r in ((basa, "Durdur ve başa dön", "basa"), (self.e_cal, "Çal ya da duraklat", "cal"), (self.e_kayit, "Çalarken notaları ve düğmeleri kaydet", "kayit"), (self.e_metronom, "Metronom", "metronom")):
             e.setIcon(tema.simge(r))
             e.setToolTip(f"{ad} ({e.shortcut().toString()})" if not e.shortcut().isEmpty() else ad)
             b = QToolButton(autoRaise=True)
@@ -1243,9 +1244,6 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.konumlar[self.sarki] = self.tik
             self.sarki = sarki
             self.tik = 0.0 if self.caliyor else self.konumlar[sarki]
-            if sarki and self.kayitta:
-                self.e_kayit.setChecked(False)
-                self.kayitta = False
             self.yeni_nota = True
             self._motora_ver()
             self.motor.git(self.tik)
@@ -1268,9 +1266,12 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
     def _kayit_ac(self, v):
         self.kayitta = v
-        if v:
+        self._son_oynama = None
+        if v and self.caliyor and (self.sarki or self.sahnede):
+            self.statusBar().showMessage("Şimdi oynattığın düğmeler çalışına yazılır; durunca Çalınanı düzene yaz'a bas." if self.sahnede else "Şimdi oynattığın düğmeler düzene otomasyon olarak yazılır. Nota yazmak için desen kipine geç (L).", 8000)
+        elif v:
             self.kip(False)
-            self.statusBar().showMessage("Çal'a bas, sonra klavyeyle ya da piyanodaki tuşlarla çal: notalar açık desene yazılır.", 8000)
+            self.statusBar().showMessage("Çal'a bas, sonra klavyeyle ya da piyanodaki tuşlarla çal: notalar açık desene, oynattığın düğmeler eğriye yazılır.", 8000)
 
     def sustur(self):
         if self.caliyor:
@@ -1378,7 +1379,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         ses_p = p + self.ince(p) / 100 if self.ince(p) else p
         self.motor.bas(self.kanal_no, ses_p, guc)
         nota = None
-        if self.kayitta and self.caliyor and not self.sarki:
+        if self.kayitta and self.caliyor and not self.sarki and not self.sahnede:
             g, d = self.izgara(self.piyano), self.desen()
             davul = self.kanal()["tur"] in calgi.KISA
             t = self.motor.tik

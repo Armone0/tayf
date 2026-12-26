@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Korkut'un Otomasyon ve Denetçiler sekmeleri, ayara sağ tıklayınca çıkan menü ve MIDI düğmeleri. Hesap otomasyon.py'de."""
+import json
 import math
 
 from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
@@ -411,33 +412,67 @@ class Otomasyonlu:
     def oto_parcasi(self, h):
         """Şarkı boyunca (boşsa dört ölçü) yeni bir otomasyon deseni ve düzende parçası."""
         v = self.v
-        uzun = min(beste.sarki_sonu(v), beste.OLCU * 256) or 4 * self.olcu(True)[1]
-        d = beste.desen_ekle(v)
-        d.update(ad=otomasyon.ad(v, h)[:40], uzun=uzun)
+        d = self._oto_deseni(h, 0, min(beste.sarki_sonu(v), beste.OLCU * 256) or 4 * self.olcu(True)[1])
         self._egri_ac(d, h)
-        iz = next((i for i in range(len(v["izler"])) if not any(p["iz"] == i for p in v["parcalar"])), None)
-        if iz is None:
-            v["izler"].append({"ad": f"İz {len(v['izler']) + 1}", "sessiz": False})
-            iz = len(v["izler"]) - 1
-        v["parcalar"].append({"id": beste.yeni_no(v), "iz": iz, "bas": 0, "uzun": uzun, "ofset": 0, "desen": d["id"]})
         self.egri_no = 0
         self.degisti()
         self.duzen.olc()
         self.desen_sec(d["id"])
         self.sekme.setCurrentIndex(3)
 
+    def _oto_deseni(self, h, bas, uzun):
+        """h için boş bir desen ve düzende boş bir ize konan parçası."""
+        v = self.v
+        d = beste.desen_ekle(v)
+        d.update(ad=otomasyon.ad(v, h)[:40], uzun=uzun)
+        iz = next((i for i in range(len(v["izler"])) if not any(p["iz"] == i for p in v["parcalar"])), None)
+        if iz is None:
+            v["izler"].append({"ad": f"İz {len(v['izler']) + 1}", "sessiz": False})
+            iz = len(v["izler"]) - 1
+        v["parcalar"].append({"id": beste.yeni_no(v), "iz": iz, "bas": bas, "uzun": uzun, "ofset": 0, "desen": d["id"]})
+        return d
+
     def oynandi(self, h, oran=None):
-        """Kayıt açıkken çalarken elle değişen ayar açık desenin eğrisine yazılır."""
-        if not (self.kayitta and self.caliyor and not self.sarki and otomasyon.aralik(self.v, h)):
+        """Kayıt açıkken çalarken elle değişen ayar eğriye yazılır: desen kipinde açık desene, şarkıda düzendeki otomasyon parçasına, sahnede çalışın kaydına."""
+        if not (self.kayitta and self.caliyor and otomasyon.aralik(self.v, h)):
             self._son_oynama = None
             return
-        d = self.desen()
-        l = self._egri_ac(d, h)["nokta"]
-        t, son = int(self.motor.tik) % d["uzun"], getattr(self, "_son_oynama", None)
-        t0 = son[1] if son and son[0] == h and son[1] <= t and t - son[1] < PPQ else t
-        l[:] = sorted([n for n in l if not t0 <= n[0] <= t or n[0] == t0 != t] + [[t, otomasyon.oku(self.v, h) if oran is None else oran, 0]], key=lambda n: n[0])
-        self._son_oynama = h, t
+        oran = otomasyon.oku(self.v, h) if oran is None else oran
+        if self.sahnede:
+            if not any(x[1] == h for x in self.sahne_oto):
+                self.sahne_oto.append((0, list(h), self._onceki_oran(h)))
+            self.sahne_oto.append((int(self.motor.tik), list(h), oran))
+            return
+        if self.sarki:
+            d, t = self._sarki_egrisi(h, int(self.motor.tik))
+        else:
+            d, t = self.desen(), int(self.motor.tik) % self.desen()["uzun"]
+        l, son = self._egri_ac(d, h)["nokta"], self._son_oynama
+        ayni = son and son[:2] == (h, d["id"]) and son[2] <= t and t - son[2] < PPQ
+        otomasyon.isle(l, t, oran, son[2] if ayni else None if self.sarki else t)
+        self._son_oynama = h, d["id"], t
         self._oto_goster()
+
+    def _onceki_oran(self, h):
+        """Ayarın bu hareketten önceki değeri, 0-1."""
+        eski = json.loads(self.gecmis[self.sira])
+        return otomasyon.oku(eski if otomasyon.aralik(eski, h) else self.v, h)
+
+    def _sarki_egrisi(self, h, t):
+        """Şarkının t vuruşunda h'yi oynatan desen ve desendeki vuruş; yoksa düzene yeni bir otomasyon parçası konur."""
+        v = self.v
+        p = otomasyon.parcasi(v, h, t)
+        if p and t < p["bas"] + p["uzun"]:
+            d = beste.bul(v["desenler"], p["desen"])
+            return d, (p["ofset"] + t - p["bas"]) % d["uzun"]
+        sinir = beste.OLCU * 256
+        bas = max(p["bas"] + p["uzun"] if p else 0, t // sinir * sinir)
+        uzun = max(beste.ADIM, min(max(beste.sarki_sonu(v), t + 1) - bas, sinir))
+        d = self._oto_deseni(h, bas, uzun)
+        d["oto"] = [{"hedef": list(h), "nokta": [[0, self._onceki_oran(h), 0]]}]
+        self.degisti(sonra=True)
+        self.duzen.olc()
+        return d, t - bas
 
     # --- denetçiler ---
 

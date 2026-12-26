@@ -402,6 +402,7 @@ class KanalRafi(Resimli):
             v = g[1] + (g[0] - e.y()) * (1.5 if tur == "pan" else 1)
             k[tur] = round(max(az, min(cok, 0 if tur == "pan" and abs(v) < 5 else v)))
             QToolTip.showText(e.globalPos(), f"{'Yön' if tur == 'pan' else 'Düzey'} {k[tur]}")
+            self.P.oynandi(["kanal", k["id"], tur])
             self.P.degisti(notalar=False, sonra=True)
             self.P.kanal_goster()
 
@@ -414,6 +415,7 @@ class KanalRafi(Resimli):
         i, ad, _ = self._yer(e.pos())
         if ad in ("pan", "duzey"):
             self.kanallar()[i][ad] = {"pan": 0, "duzey": 78}[ad]
+            self.P.oynandi(["kanal", self.kanallar()[i]["id"], ad])
             self.P.degisti(notalar=False)
         else:
             self.mousePressEvent(e)
@@ -430,6 +432,7 @@ class KanalRafi(Resimli):
                     self.adim_yaz(x, self.adim_degeri(x) + (1 if self.deger == "Perde" else 5) * yon)
             else:
                 k[ad] = max(-100 if ad == "pan" else 0, min(100 if ad == "pan" else 125, k[ad] + 3 * yon))
+                self.P.oynandi(["kanal", k["id"], ad])
             self.P.degisti(notalar=ad == "adim", bekle=True)
             e.accept()
         elif e.modifiers() & Qt.ShiftModifier:
@@ -1464,6 +1467,7 @@ class MikserGorunumu(Resimli):
             v = max(-100, min(100, v + (y - e.y()) * 1.5 * ince))
             v = 0 if abs(v) < 5 and ince == 1 else v
         m[ad] = round(v, 1)
+        self.P.oynandi(["iz", next(i for i, x in enumerate(self.P.v["mikser"]) if x is m), ad])
         self.P.degisti(notalar=False, sonra=True)
 
     def mouseReleaseEvent(self, _):
@@ -1475,6 +1479,7 @@ class MikserGorunumu(Resimli):
         i, ad = self._bul(e.pos())
         if ad in ("kol", "pan"):
             self.P.v["mikser"][i]["duzey" if ad == "kol" else "pan"] = 80 if ad == "kol" else 0
+            self.P.oynandi(["iz", i, "duzey" if ad == "kol" else "pan"])
             self.P.degisti(notalar=False)
         elif i is not None and e.y() < 40:
             self.P.mikser_adlandir(i)
