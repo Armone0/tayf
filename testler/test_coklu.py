@@ -97,6 +97,25 @@ def test_hareket_izi():
         assert iz < 0.03 and nesne > 0.15, ad
 
 
+def test_gokyuzu_degistir():
+    im = np.full((600, 900, 3), (170, 195, 225), np.uint8)
+    im[380:] = np.random.default_rng(0).integers(30, 110, (220, 900, 3), np.uint8)
+    im[200:380, 400:404] = 20  # ince direk
+    gok = np.full((500, 1000, 3), (230, 130, 70), np.uint8)
+    gok[420:] = np.random.default_rng(1).integers(0, 90, (80, 1000, 3), np.uint8)
+    s = coklu.gokyuzu_degistir(im, gok)
+    assert s.shape == im.shape and s.dtype == np.uint8 and np.abs(s[20:340, 20:380].astype(int) - (230, 130, 70)).max() < 12, "gökyüzü yenisi"
+    assert np.corrcoef(s[420:].ravel(), im[420:].ravel())[0, 1] > 0.9 and s[420:, :, 0].mean() > s[420:, :, 2].mean(), "yer durur, ışığı ısınır"
+    assert s[260:340, 401:403].max() < 80, "gökyüzünün önündeki ince direk durur"
+    duvar = np.random.default_rng(2).integers(0, 255, (300, 400, 3), np.uint8)
+    for a, b, soz in ((duvar, gok, "bulunamadı"), (im, duvar, "Seçtiğin")):
+        try:
+            coklu.gokyuzu_degistir(a, b)
+            raise AssertionError("gökyüzü olmayan fotoğrafta durmalı")
+        except ValueError as e:
+            assert soz in str(e)
+
+
 def test_uzun_pozlama():
     """Durağan yer aynı kalır, bir karede geçen silinir; yıldız izi en parlağı tutar."""
     taban = ornek(300, 200)
@@ -244,6 +263,7 @@ if __name__ == "__main__":
     test_hareket_izi()
     test_moodboard_ve_kontakt()
     test_uzun_pozlama()
+    test_gokyuzu_degistir()
     test_odak()
     test_panorama()
     with tempfile.TemporaryDirectory() as d:
