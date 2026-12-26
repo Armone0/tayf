@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import QPointF, Qt, QTimer
-from PyQt5.QtGui import QColor, QImage
+from PyQt5.QtCore import QEvent, QPointF, Qt, QTimer
+from PyQt5.QtGui import QColor, QImage, QMouseEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QPushButton, QShortcut
 
@@ -61,6 +61,30 @@ def main(d):
     assert kapat.mapTo(o, kapat.rect().center()).y() < 60 and kapat.mapTo(o, kapat.rect().topRight()).x() < o.width(), "kapatma üstte, görünür yerde"
     kapat.click()
     assert not o.isVisible()
+    # 360°: yalnız küre fotoğrafta çıkar; bakılan yön ve kenar birleşimi doğru, sürükleyince döner
+    assert o.kure_d.isHidden()
+    a = np.zeros((600, 1200, 3), np.uint8)
+    a[..., 0] = np.abs(np.arange(1200) - 600)[None] * 255 // 600  # ortası siyah, iki kenarı kırmızı: dikişte sıçrama yok
+    a[:200, :, 1], a[400:, :, 2] = 255, 255
+    onden, arkadan, yukari = (onizle.kure_bak(a, 300, 200, *b) for b in ((0, 0, 60), (180, 0, 60), (0, 90, 60)))
+    assert onden[100, 150, 0] < 3 and arkadan[100, 150, 0] > 250 and np.abs(np.diff(arkadan[100, :, 0].astype(int))).max() < 4
+    assert (yukari[..., 1] == 255).all() and onizle.kure_bak(a, 300, 200, 0, -90, 60)[..., 2].min() == 255 and onden[100, :, 1:].max() == 0
+    sag = onizle.kure_bak(a, 300, 200, 90, 0, 60)
+    assert abs(int(sag[100, 150, 0]) - 127) < 3 and sag[100, 299, 0] > sag[100, 0, 0]
+    o = onizle.Onizleme(w, "küre", lambda _: K.qimage(a))
+    exec_(o)
+    o.goster()
+    assert not o.kure_d.isHidden() and o.kure.isHidden()
+    o.kure_d.click()
+    assert np.array_equal(o.kure.a, a), "resmin kendisi gösterilir"
+    assert o.alan.isHidden() and not o.kure.isHidden() and "sürükle" in o.bilgi.text()
+    QTest.mousePress(o.kure, Qt.LeftButton, pos=o.kure.rect().center())
+    o.kure.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, QPointF(o.kure.rect().center()) - QPointF(200, 0), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    QTest.mouseRelease(o.kure, Qt.LeftButton)
+    assert o.kure.yon > 5 and o.kure.egim == 0
+    cek(o, "95_onizle_kure")
+    o.reject()
+    assert o.kure.a is None
     del onizle.Onizleme.exec_  # sabırsızca üç kez basılınca üst üste açılmaz
     acik = []
 
