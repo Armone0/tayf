@@ -1007,6 +1007,27 @@ def main(cikti):
         assert "saç bulunamadı" in istenen[-1] and len(w.p["maskeler"]) == n
         uygulama.arkaplan.kisi_maskesi, QMessageBox.information = bulan, bilgi
 
+        # manzara menüsü; derinlikte tıklanan uzaklık seçilir
+        a_, uygulama.arkaplan.manzara_maskesi = uygulama.arkaplan.manzara_maskesi, lambda im, yer: np.full(im.shape[:2], 200, np.uint8)
+        b_, uygulama.arkaplan.derinlik = uygulama.arkaplan.derinlik, lambda im: np.repeat(np.linspace(0, 255, im.shape[1]).astype(np.uint8)[None], im.shape[0], 0)
+        try:
+            w.maske_dugme["Manzara"].click()
+            menu = QApplication.activePopupWidget()
+            assert [e.text() for e in menu.actions()] == list(uygulama.arkaplan.MANZARA_YERI)
+            menu.actions()[2].trigger()
+            menu.close()
+            assert w.p["maskeler"][-1]["ad"] == "Dağ ve kaya" and w._maske_simgesi(w.p["maskeler"][-1]) == "manzara" and w.uzak_alt.isHidden()
+            w.maske_dugme["Derinlik"].click()
+        finally:
+            uygulama.arkaplan.manzara_maskesi, uygulama.arkaplan.derinlik = a_, b_
+        m = w._maske()
+        assert m["ad"] == "Derinlik" and not w.uzak_alt.isHidden() and w.isik_alt.isHidden() and w._maske_simgesi(m) == "derinlik"
+        QTest.mouseClick(t, Qt.LeftButton, pos=t.rect().center())
+        assert 0.35 < (m["alt"] + m["ust"]) / 2 < 0.65 and m["ust"] - m["alt"] < 0.25, m
+        w.uzak_ust._yeni(90)
+        assert m["ust"] == 0.9
+        cek("19_derinlik")
+
         # açılamayan dosya uygulamayı kapatmaz
         uyarilar = []
         QMessageBox.warning = lambda *x: uyarilar.append(x[2])
