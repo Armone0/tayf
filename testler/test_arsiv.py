@@ -425,7 +425,14 @@ def test_pencere(d, cek):
     assert dag.exists() and not (f / "Dağ").exists() and k.ad_geri.isHidden()
     bekle(lambda: hazir() and dag in k.kunyeler)
     (f / "Tatil" / "dag.jpg").write_bytes(ham[dag])
-    dag.unlink()
+
+    def sil():  # şerit küçük resmi o anda okuyor olabilir; Windows okunan dosyayı sildirmez
+        try:
+            dag.unlink()
+        except PermissionError:
+            return False
+        return True
+    bekle(sil)
     k.yenile()
     bekle(lambda: hazir() and f / "Tatil" / "dag.jpg" in k.kunyeler)
     k.kayip_bul()
