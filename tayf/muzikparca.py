@@ -69,7 +69,7 @@ class Sekmeler(QTabWidget):
         if not self.dar:
             self.tam = self.tabBar().sizeHint().width()
         kose = self.cornerWidget()
-        self.dar = self.tam + (kose.sizeHint().width() if kose else 0) > self.width()
+        self.dar = self.tam + (kose.sizeHint().width() if kose and not kose.isHidden() else 0) > self.width()
         for i, ad in enumerate(self.adlar):
             ad = "" if self.dar and i != self.currentIndex() else ad
             if self.tabText(i) != ad:

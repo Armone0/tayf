@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from PyQt5.QtCore import QByteArray, QPointF, QRectF, QSize, Qt
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QIconEngine, QPainter, QPainterPath, QPen, QPixmap, QPixmapCache
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QIconEngine, QPainter, QPainterPath, QPen, QPixmap, QPixmapCache, QPolygonF
 from PyQt5.QtSvg import QSvgRenderer
 
 import dosya
@@ -431,6 +431,16 @@ def stil(klasor):
     for ad, renk, cizgi in (("tik", VURGU_YAZI, 2.5), ("goz", YAZI, 1.5), ("gozkapali", YAZI3, 1.5), ("acik", YAZI2, 1.5), ("ustok", YAZI2, 2.5),
                             ("acma", VURGU, 2.5), ("acma_kapali", SIFIR, 2.5), ("altok", YAZI2, 2.5), ("altok_kapali", SIFIR, 2.5), ("ustok_kapali", SIFIR, 2.5)):
         _ciz(OKLAR.get(ad, ad), renk, 32, cizgi).save(str(klasor / f"{ad}.png"))
+    for ad, boy in (("kose", 8), ("kose@2x", 16)):  # altında başka araçlar olan düğmenin köşesi
+        r = QPixmap(boy, boy)
+        r.fill(Qt.transparent)
+        c = QPainter(r)
+        c.setRenderHint(QPainter.Antialiasing)
+        c.setPen(Qt.NoPen)
+        c.setBrush(QColor(YAZI2))
+        c.drawPolygon(QPolygonF([QPointF(x * boy, y * boy) for x, y in ((0.65, 0.1), (0.65, 0.65), (0.1, 0.65))]))
+        c.end()
+        r.save(str(klasor / f"{ad}.png"))
     k = klasor.as_posix()
     return f"""
 * {{ font-family: 'Segoe UI'; font-size: 12px; }}
@@ -443,7 +453,7 @@ QMenu {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 10px; pa
 QMenu::item {{ padding: 5px 28px 5px 24px; border-radius: 6px; }}
 QMenu::item:disabled, QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {KAPALI}; }}
 QMenu::separator {{ height: 1px; background: {CIZGI}; margin: 4px; }}
-QMenu::icon {{ padding-left: 6px; }}
+QMenu::icon {{ padding-left: 6px; }} QMenu::icon:checked {{ background: {SECILI}; border: 1px solid {VURGU}; border-radius: 4px; padding: 2px; margin-left: 4px; }}
 QToolBar {{ background: {CUBUK}; border: none; border-bottom: 1px solid {GIRDI}; spacing: 2px; padding: 5px 6px; }}
 QToolBar::separator {{ width: 1px; background: {KENAR}; margin: 4px 6px; }}
 QToolBar#genis {{ spacing: 6px; padding: 8px 8px; }} QToolBar#genis::separator {{ margin: 4px 10px; }}
@@ -454,6 +464,9 @@ QToolButton:hover {{ background: {UZERI}; }}
 QToolButton:checked {{ background: {SECILI}; border-color: {KENAR}; }}
 QToolButton:focus {{ border-color: {VURGU}; }} QToolButton:disabled {{ color: {KAPALI}; }}
 QToolBar#ray QToolButton {{ padding: 7px; }}
+QToolBar#ray QToolButton[aile="true"], QToolBar#ray QToolButton[aile="true"]:hover, QToolBar#ray QToolButton[aile="true"]:checked {{
+    background-image: url("{k}/kose.png"); background-repeat: no-repeat; background-position: bottom right; }}
+QToolBar#ray QToolButton[aile="true"]::menu-indicator {{ image: none; width: 0; }}
 QToolBar#ray QToolButton#bolum {{ padding: 7px 2px 5px 2px; min-width: 56px; font-size: 11px; color: {YAZI2}; }}
 QToolBar#ray QToolButton#bolum:checked {{ color: {VURGU}; }}
 QToolBar#ray QToolButton:checked {{ border: 1px solid transparent; border-left: 2px solid {VURGU}; }}
@@ -558,7 +571,7 @@ QLabel#lcd {{ background: {GIRDI}; border: 1px solid {KART_KENAR}; border-radius
 QWidget#kart {{ background: {KART}; border: 1px solid {KART_KENAR}; border-radius: 10px; }}
 QLabel#kartbaslik {{ color: {YAZI3}; font-size: 10px; font-weight: 600; }}
 QLabel#hata {{ color: {HATA}; }} QLabel#vurgulu {{ color: {VURGU}; }} QFrame#dikayrac {{ background: {KENAR}; border: none; }}
-QTabWidget::pane {{ border: none; }} QTabWidget::tab-bar {{ alignment: center; }}
+QTabWidget::pane {{ border: none; }} QTabWidget::tab-bar {{ alignment: center; }} Sekmeler::tab-bar {{ alignment: left; }}
 QScrollBar:vertical {{ width: 6px; background: transparent; }} QScrollBar:horizontal {{ height: 6px; background: transparent; }}
 QScrollBar::handle {{ background: {RAY}; border-radius: 3px; min-height: 24px; min-width: 24px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}

@@ -931,7 +931,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.tempo.setDecimals(1)
         self.tempo.valueChanged.connect(lambda x: self._genel("tempo", x))
         self.salinim.setRange(0, 100)
-        self.salinim.setSuffix(" %")
+        self.salinim.setPrefix("%")
         self.salinim.valueChanged.connect(lambda x: self._genel("salinim", x))
         self.salinim.setToolTip("Salınım: çift adımları geciktirir, ritim sallanır")
         self.uzun.setFixedWidth(84)
@@ -1857,6 +1857,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
 
     def _sekme_degisti(self):
         i = self.sekme.currentIndex()
+        self.sekme.cornerWidget().setVisible(i in (0, 1, 3, 4))  # öbür sekmeler desene bağlı değil
+        self.sekme.daralt()
         self.klip_no = None  # sağda yeniden sekmenin kendi ayarları
         self._panel_sec()
         self.duzen.update()

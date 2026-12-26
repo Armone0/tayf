@@ -62,6 +62,7 @@ OBJEKTIF = [
 SACAK = [("sacak_mor", "Mor saçak", 0, 100, 1), ("sacak_yesil", "Yeşil saçak", 0, 100, 1)]
 LUT = [("lut_guc", "LUT gücü", 0, 100, 1)]
 LUT_KLASOR = None  # uygulama açılırken verir
+MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_AYAR = [ISIK[0], ISIK[1], ISIK[2], ISIK[3], RENK[0], RENK[3], DETAY[1],
               ("ton_kay", "Rengi kaydır", -180, 180, 1)]  # yalnız maskede
 MASKE_TEMEL = len(MASKE_AYAR)  # sonrakiler arayüzde "Daha fazla ayar" altında durur
@@ -176,6 +177,9 @@ def fark_adi(a, b):
         k = degisen[0]
         if k in ("maskeler", "lekeler", "renkler"):
             ad, fark = {"maskeler": "Maske", "lekeler": "Leke düzeltmesi", "renkler": "Nokta rengi"}[k], len(b[k]) - len(a[k])
+            if k == "maskeler" and fark > 0:
+                m = next((m for m in b[k] if m not in a[k]), b[k][-1])
+                return f"Maske eklendi: {m.get('ad') or MASKE_AD[m['tur']]}"
             return f"{ad} eklendi" if fark > 0 else f"{ad} silindi" if fark < 0 else f"{ad} değişti"
         tanim = next((t for t in KAYDIRICILAR if t[0] == k), None)
         if tanim:

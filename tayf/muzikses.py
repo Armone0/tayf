@@ -790,6 +790,7 @@ class Klipli:
         self.s_model.setNameFilterDisables(False)
         self.s_model.setFilter(QDir.AllDirs | QDir.Files | QDir.NoDotAndDotDot)
         a = self.s_agac = QTreeView(objectName="agac")
+        self.s_model.directoryLoaded.connect(self._sistemi_gizle)
         a.setHeaderHidden(True)
         a.setDragEnabled(True)
         a.setAccessibleName("Bilgisayardaki sesler")
@@ -850,6 +851,13 @@ class Klipli:
         if not self.kaydeden:
             self._aygitlari_goster()
         self._sesleri_goster()
+
+    def _sistemi_gizle(self, yol):
+        """Programların kendi klasörleri (AppData, noktayla başlayanlar) ses arayanın yolunu uzatmasın."""
+        ust = self.s_model.index(yol)
+        for i in range(self.s_model.rowCount(ust)):
+            ad = self.s_model.fileName(self.s_model.index(i, 0, ust))
+            self.s_agac.setRowHidden(i, ust, ad.startswith(".") or ad == "AppData")
 
     def _klasor_ac(self, yol):
         yol = yol if Path(yol).is_dir() else str(Path.home())

@@ -11,6 +11,16 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ayarlar penceresi:** ana menünün sağ üstünde ve her modülde Düzen > Ayarlar (Ctrl+,). Aranabilir; tema, arayüz boyutu, açılış, ara kayıt aralığı, ses çıkışı, yazı tipleri ve yedekleme burada. Ana menüde Ayarlar'ın yanındaki küçük düğme koyu ve açık tema arasında geçer.
 - **Kısayolları değiştirme:** Korkut'taki gibi artık her modülün menü komutlarına istediğin tuş verilir.
 
+### Değişti
+
+- **Araç şeridi:** Ülgen, Mergen ve Bitig'de altında başka araçlar olan düğmenin köşesinde küçük bir üçgen var.
+- **Ayzıt:** Nokta rengi seçilince Renk karışımı bölümü kendiliğinden açılır. Geçmiş, eklenen maskenin türünü yazar. "Renge göre" menüsünde renkler görünür.
+- **Korkut:** sekmeler sola yaslandı; desen seçimi yalnız desenle ilgili sekmelerde durur. Bilgisayardaki sesler listesinde programların kendi klasörleri görünmez.
+- **Akana:** sağ tık menüsünde yalnız o an işe yarayan komutlar var.
+- **Mergen:** gruptaki katmanlar bir çizgiyle birbirine bağlanır.
+- **Bitig:** kalın ve italik, yazı boyutunun yanında iki düğme.
+- Yüzdeler her yerde aynı yazılır: %100.
+
 ## [2.15] - 2026-12-26
 
 ### Değişti
