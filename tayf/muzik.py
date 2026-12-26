@@ -29,8 +29,9 @@ from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
 from muzikmakam import Makamli
 from muzikoto import Otomasyonlu
+from muzikefekt import BozmaEgrisi, Efektli, EkolayzerEgrisi
 from muzikkit import COK_KAYITLI, Kitli, PedPaneli
-from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, EkolayzerEgrisi, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
+from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sor, cizgi, virgul
 from muzikses import Klipli
 from parcalar import AnaPencere, Isci, Kaydirici
 
@@ -43,8 +44,9 @@ ILK_YERLESIM = [230, 490], False, False, False
 OLCULER = ((2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (3, 8), (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (10, 8), (12, 8))
 GRUPLAR = {"sentez": {"o1": "1. dalga", "o2": "2. dalga", "o3": "3. dalga", "gur": "Karışım", "a": "Ses zarfı", "suz": "Süzgeç", "lh": "Dalgalanma", "kay": "Perde"},
            "fm": {"oran": "Titreştiriciler", "a": "Ses zarfı"}, "org": {"c0": "Çekmeler", "tik": "Karakter"}, "kayit": {"perde": "Perde", "parlak": "Ses"}, "ornek": {"temel": "Perde", "bas": "Kayıt", "a": "Ses zarfı"},
-           "eko": {"ak": "Alt uç", "b1": "Bantlar", "ust": "Üst uç"}}
-BIRIM = {"Süre (sn)": " sn", "Hız (Hz)": " Hz", "Karışım": "%", "Tutma": "%", "Oda düzeyi": "%", "Yankı düzeyi": "%"}  # kutuda, sayının yanında
+           "eko": {"ak": "Alt uç", "b1": "Seçili bant", "ust": "Üst uç"}, "cokbant": {"f1": "Sınırlar", "aesik": "Alt bant", "oesik": "Orta bant", "uesik": "Üst bant", "gir": "Bütün bantlar"},
+           "amfi": {"bas": "Ton", "kabin": "Çıkış"}, "kayitoda": {"on": "Yanıt", "alt": "Ton"}}
+BIRIM = {"Süre (sn)": " sn", "Hız (Hz)": " Hz", "Karışım": "%", "Tutma": "%", "Oda düzeyi": "%", "Yankı düzeyi": "%", "Uzunluk": "%", "Boyut": "%", "Genişlik": "%"}  # kutuda, sayının yanında
 
 
 class AyarPaneli(QWidget):
@@ -54,10 +56,12 @@ class AyarPaneli(QWidget):
     def __init__(self, tur, tanim, menu=None):
         """menu(ad, yer): kaydırıcıya sağ tıklanınca."""
         super().__init__(objectName="bosluk")
-        self.o, d = {}, QVBoxLayout(self)
+        self.o, d, gizli = {}, QVBoxLayout(self), getattr(sesefekt.EFEKTLER.get(tur), "GIZLI", ())
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(2)
         for ad, etiket, *g in tanim:
+            if ad in gizli:
+                continue
             if ad in GRUPLAR.get(tur, {}):
                 d.addSpacing(6)
                 d.addWidget(QLabel(GRUPLAR[tur][ad], objectName="grup"))
@@ -77,6 +81,12 @@ class AyarPaneli(QWidget):
                     o.customContextMenuRequested.connect(lambda yer, o=o, ad=ad: menu(ad, o.mapToGlobal(yer)))
                 d.addWidget(o)
             self.o[ad] = o
+
+    def bant_goster(self, i):
+        """Ekolayzerde yalnız i. bandın kaydırıcıları görünür; öbürleri eğriden seçilir."""
+        for ad, o in self.o.items():
+            if ad[0] == "b":
+                o.setVisible(ad[1] == str(i))
 
     def yaz(self, ayar):
         for ad, o in self.o.items():
@@ -309,7 +319,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -669,8 +679,18 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
         self.m_cikis_satir.setLayout(satir("Çıkış", self.m_cikis))
         self.m_cikis_satir.layout().setContentsMargins(0, 1, 0, 1)
         d.addWidget(self.m_cikis_satir)
+        self.m_gen = Kaydirici("Genişlik", 0, 200, 1, 100, birim="%")
+        self.m_gen.setToolTip("Sağ ile solun farkı. 0: tek kanal, 200: en geniş")
+        self.m_gen.degisti.connect(lambda x: self._iz_yaz("gen", int(x), True))
+        d.addWidget(self.m_gen)
+        self.m_degis, self.m_faz = QCheckBox("Sağ ile sol yer değiştirsin"), QCheckBox("Fazı ters çevir")
+        self.m_faz.setToolTip("Aynı kaynağın iki kaydı birbirini zayıflatıyorsa birinde aç")
+        for ad, o in (("degis", self.m_degis), ("faz", self.m_faz)):
+            o.clicked.connect(lambda x, ad=ad: self._iz_yaz(ad, x))
+            d.addWidget(o)
         self.m_gonder = QVBoxLayout()
         self.m_gonder.setSpacing(2)
+        d.addSpacing(4)
         d.addLayout(self.m_gonder)
         self.m_gonder_ekle = MenuDugmesi(tema.simge("yeni"), "Başka ize gönder")
         tema.menu_tak(self.m_gonder_ekle, QMenu(self.m_gonder_ekle))
@@ -683,6 +703,13 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
             m.addAction(grup).setEnabled(False)  # bölüm başlığı
             for tur in turler:
                 m.addAction(f"   {sesefekt.EFEKTLER[tur].AD}", lambda tur=tur: self.efekt_ekle(tur))
+        m.addSeparator()
+        z = m.addMenu("Hazır zincirler")
+        for ad, l in sesefekt.ZINCIRLER.items():
+            z.addAction(ad, lambda ad=ad, l=l: self.zincir_ekle(l, ad))
+        z = self.e_zincirler = m.addMenu("Benim zincirlerim")
+        z.aboutToShow.connect(lambda z=z: self._zincir_menusu(z))
+        m.addAction("Zinciri sakla...", self.zincir_sakla_sor)
         tema.menu_tak(b, m)
         self.e_ekle_d = b
         s.addWidget(b, 1)
@@ -704,8 +731,22 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
         d.addSpacing(4)
         self.e_ad = QLabel(objectName="altbaslik")
         d.addWidget(self.e_ad)
-        self.e_egri = EkolayzerEgrisi()
-        d.addWidget(self.e_egri)
+        self.e_egri, self.e_bozma = EkolayzerEgrisi(), BozmaEgrisi()
+        for o in (self.e_egri, self.e_bozma):
+            o.degisti.connect(self._egriden)
+            d.addWidget(o)
+        self.e_egri.secildi.connect(self._bant_goster)
+        self.e_hazir = MenuDugmesi("Hazır eğriler")
+        m = QMenu(self.e_hazir)
+        for ad, l in sesefekt.CizgiBozma.HAZIR.items():
+            m.addAction(ad, lambda l=l: self._egri_koy(l))
+        tema.menu_tak(self.e_hazir, m)
+        d.addWidget(self.e_hazir)
+        self.e_dosya = MenuKutusu()
+        self.e_dosya.menu().aboutToShow.connect(self._oda_menusu)
+        self.e_dosya_satir = QWidget(objectName="bosluk")
+        self.e_dosya_satir.setLayout(satir("Oda kaydı", self.e_dosya))
+        d.addWidget(self.e_dosya_satir)
         self.e_yan = QComboBox()
         self.e_yan.activated.connect(self._yan_yaz)
         self.e_yan.setToolTip("Efekt, seçilen izin sesine göre açılıp kapanır. Kick çalınca bası kısmak gibi.")
@@ -716,6 +757,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
         d.addWidget(self.e_kisma)
         self.e_paneller, self.e_yigin = {}, QVBoxLayout()
         d.addLayout(self.e_yigin)
+        self.e_kar = Kaydirici("Yuva karışımı", 0, 100, 1, 100, arac=True, birim="%")
+        self.e_kar.setToolTip("Efektli sesin payı. 0: efekt duyulmaz, 100: yalnız efektli ses")
+        self.e_kar.degisti.connect(self._yuva_yaz)
+        d.addWidget(self.e_kar)
         dis.addStretch(1)
         self.panel = QStackedWidget()
         self.panel.addWidget(kanal)
@@ -1191,6 +1236,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
                 v = {k: max(vuran.get(k, 0) * 1.6, self.raf.vuran.get(k, 0) - 0.12) for k in {*vuran, *self.raf.vuran}}
                 self.raf.yurut({k: x for k, x in v.items() if x > 0.02}, self.calan_adim())
         e = self.efekt()
+        egri = bool(e) and e["tur"] == "eko" and e["acik"] and self.e_egri.isVisible()
+        m.izle(e["id"] if egri else None)
+        if egri:
+            self.e_egri.tayf_yaz(m.tayf)
         if e and self.panel.currentIndex() == 1 and e["id"] in m.kisma:
             self.e_kisma.setText(virgul(f"Şu an kıstığı: {abs(m.kisma[e['id']]):.1f} dB"))
         self.yuk_yazi.setText(f"İşlemci %{min(m.yuk, 9.99) * 100:.0f}")
@@ -1843,6 +1892,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
             if i != self.iz_no:
                 self.m_cikis.addItem(self._iz_adi(i), i)
         self.m_cikis.setCurrentIndex(self.m_cikis.findData(m["cikis"]))
+        self.m_gen.yaz(m["gen"])
+        self.m_degis.setChecked(m["degis"])
+        self.m_faz.setChecked(m["faz"])
         while self.m_gonder.count():
             w = self.m_gonder.takeAt(0).widget()
             w.hide()
@@ -1882,15 +1934,23 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
         self.e_ad.setVisible(bool(e))
         self.e_bos.setVisible(not self.e_liste.count())
         self.e_egri.setVisible(bool(e) and e["tur"] == "eko")
+        self.e_bozma.setVisible(bool(e) and e["tur"] == "cizgi")
+        self.e_hazir.setVisible(bool(e) and e["tur"] == "cizgi")
+        self.e_dosya_satir.setVisible(bool(e) and e["tur"] == "kayitoda" and e["ayar"]["yer"] == "Kendi dosyam")
+        self.e_kar.setVisible(bool(e) and not any(x[1] == "Karışım" for x in sinif.AYARLAR))
         self.e_yan_satir.setVisible(bool(e) and sinif.YAN)
-        self.e_kisma.setVisible(bool(e) and e["tur"] in ("komp", "sinir"))
+        self.e_kisma.setVisible(bool(e) and e["tur"] in ("komp", "sinir", "cokbant"))
         self.e_kisma.setText("Şu an kıstığı: 0,0 dB")
         p = self._panel(self.e_paneller, self.e_yigin, e and e["tur"], {t: s.AYARLAR for t, s in sesefekt.EFEKTLER.items()}, self._efekt_yaz)
         if not e:
             return
         p.yaz(e["ayar"])
+        self.e_kar.yaz(e["kar"])
+        self._egriye(e)
         if e["tur"] == "eko":
-            self.e_egri.yaz(e["ayar"])
+            self._bant_goster(self.e_egri.sec)
+        elif e["tur"] == "kayitoda":
+            self.e_dosya.setText(e["ayar"].get("ses") or "Seç...")
         if sinif.YAN:
             self.e_yan.clear()
             self.e_yan.addItem("Kendisi", 0)
@@ -1912,9 +1972,36 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, AnaPencere):
         e = self.efekt()
         e["ayar"][ad] = x
         self.oynandi(["efekt", e["id"], ad])
-        if e["tur"] == "eko":
-            self.e_egri.yaz(e["ayar"])
+        self._egriye(e)
+        if ad == "yer":
+            self.e_dosya_satir.setVisible(x == "Kendi dosyam")
         self.degisti(notalar=False, bekle=True)
+
+    def _egriye(self, e):
+        o = {"eko": self.e_egri, "cizgi": self.e_bozma}.get(e["tur"])
+        if o:
+            o.yaz(e["ayar"])
+
+    def _egriden(self, ad, x):
+        self._efekt_yaz(ad, x)
+        self.e_paneller[self.efekt()["tur"]].yaz(self.efekt()["ayar"])
+
+    def _egri_koy(self, l):
+        self.efekt()["ayar"].update(zip(sesefekt.CizgiBozma.GIZLI, l))
+        self._egriye(self.efekt())
+        self.degisti(notalar=False)
+
+    def _bant_goster(self, i):
+        if 0 < i <= sesefekt.Ekolayzer.BANT and "eko" in self.e_paneller:
+            self.e_paneller["eko"].bant_goster(i)
+
+    def _yuva_yaz(self, x):
+        self.efekt()["kar"] = int(x)
+        self.degisti(notalar=False, bekle=True)
+
+    def _iz_yaz(self, ad, x, bekle=False):
+        self.v["mikser"][self.iz_no][ad] = x
+        self.degisti(notalar=False, bekle=bekle)
 
     def efekt_ekle(self, tur):
         m = self.v["mikser"][self.iz_no]

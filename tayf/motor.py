@@ -29,6 +29,11 @@ SESSIZ = np.zeros((2, BLOK), np.float32)
 CANLI_TUT = 5 * HIZ   # klavyeden basılan nota en çok bu kadar sürer
 
 
+TAYF_F = 20 * 1000 ** (np.arange(80) / 79)  # ekrandaki tayfın sıklıkları
+TAYF_I = np.maximum.accumulate(np.round(TAYF_F * 8 * BLOK / HIZ).astype(int))
+TAYF_P = np.hanning(8 * BLOK)
+
+
 def kazanc(v):
     """0-125 arası düzey ayarı -> çarpan; 80 = olduğu gibi."""
     return (v / 80) ** 2
@@ -185,6 +190,7 @@ class Motor:
         self.metronom, self.durunca_sus, self.sonsuz = False, True, False  # sonsuz: mikrofon kaydında şarkı bitince durma
         self.oran, self.sessizlik = {}, {}
         self.oto, self.denetim, self.son_tepe = {}, otomasyon.Isleyici(), []  # {hedef: şu anki değeri}, denetçiler, izlerin önceki parçadaki tepesi
+        self.izle, self.izlenen = None, deque(maxlen=8)  # ekranda tayfı çizilen efektin no'su, son çıkışı
         self.mesgul, self.son, self.no = False, {}, 0  # notalar arka planda hazırlanıyor, nota()'daki son, çal/dur/git emirlerinin sayısı
         self.yuk = 0.0
         t = np.arange(1800) / HIZ
@@ -201,7 +207,9 @@ class Motor:
         yeni = Plan(v, sarki, desen, ornekler, e if ayni else None)
         for m in v["mikser"]:
             for x in m["efekt"]:
-                self._efekt(x).hazirla(x["ayar"])  # uzun hesaplar (odanın yankısı gibi) çalmayı bekletmesin
+                ef = self._efekt(x)
+                ef.ornekler = ornekler
+                ef.hazirla(x["ayar"])  # uzun hesaplar (odanın yankısı gibi) çalmayı bekletmesin
         self.plan = yeni
 
     def _efekt(self, e):
@@ -374,6 +382,25 @@ class Motor:
             return v[:, None]
         return np.linspace(e, v, BLOK, axis=1, dtype=np.float32)
 
+    def _iz_sesi(self, i, m, x):
+        """İzin genişliği, sağ sol değişimi ve fazı; efektlerden sonra, koldan önce."""
+        g = self._yumusak(("g", i), np.array([m.get("gen", 100) / 100], np.float32))
+        if g.size > 1 or g[0, 0] != 1:
+            o, y = (x[0] + x[1]) / 2, (x[0] - x[1]) / 2 * g[0]
+            x = np.stack([o + y, o - y])
+        if m.get("degis"):
+            x = x[::-1]
+        return -x if m.get("faz") else x
+
+    def tayf(self):
+        """İzlenen efektin çıkışının tayfı: TAYF_F sıklıklarında dB; izlenen yoksa None."""
+        l = list(self.izlenen)
+        if self.izle is None or len(l) < 8:
+            return None
+        g = np.abs(np.fft.rfft(np.concatenate(l) * TAYF_P)) / (TAYF_P.sum() / 2)
+        g = np.maximum.reduceat(g, TAYF_I)
+        return (20 * np.log10(g + 1e-6)).astype(np.float32)
+
     def uret(self):
         """Sıradaki parça: (2, BLOK) float32."""
         p = self.plan
@@ -446,11 +473,14 @@ class Motor:
                     ef = self._efekt(e)
                     ek = ekler.get(("efekt", e["id"]))
                     ef.a, ef.tempo = {**e["ayar"], **ek} if ek else e["ayar"], tempo
-                    if e["tur"] == "titreme" and self.caliyor:
+                    if self.caliyor and hasattr(ef, "yer"):
                         ef.yer = basta / PPQ
                     y = e["yan"]
-                    x = ef.isle(x, None if not y or y == i or not ef.YAN or y >= len(M) else cikti[y] if cikti[y] is not None else np.zeros((2, BLOK), np.float32))
-            if self.sessizlik[i] > 40 and np.abs(x).max() < 1e-5 and not any(e["tur"] == "yanki" for e in m["efekt"]):  # yankının tekrarları arasında uzun boşluk olabilir
+                    x = ef.calistir(x, None if not y or y == i or not ef.YAN or y >= len(M) else cikti[y] if cikti[y] is not None else np.zeros((2, BLOK), np.float32), e.get("kar", 100))
+                    if e["id"] == self.izle:
+                        self.izlenen.append(x.mean(0))
+            x = self._iz_sesi(i, m, x)
+            if self.sessizlik[i] > 40 and np.abs(x).max() < 1e-5 and not any(sesefekt.EFEKTLER[e["tur"]].BOSLUK for e in m["efekt"]):  # yankının tekrarları arasında uzun boşluk olabilir
                 self.sessizlik[i] = 9999
             cikti[i] = x = x * self._yumusak(i, kazanc(m["duzey"]) * ses.yay(1, m["pan"] / 100) * np.float32(i in p.duyulan))
             y = np.abs(x).max(1)
