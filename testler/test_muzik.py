@@ -878,10 +878,10 @@ def eklentiler(w, d):
     """VST3: arama, menüler, panel, denetim bağlama, pencerede değişen ayarın projeye yazılması."""
     import base64
 
-    import eklenti
+    import vst
     betik = str(Path(__file__).with_name("sahte_eklenti.py"))
-    eklenti._komut = lambda *a: [sys.executable, betik, *a]
-    eklenti.klasorler = lambda ek=(): [Path(x) for x in ek]
+    vst._komut = lambda *a: [sys.executable, betik, *a]
+    vst.klasorler = lambda ek=(): [Path(x) for x in ek]
     w.yeni()
     w.motor.kapat()
     w.motor.ayri = False  # sahte eklentiyi bu işlem başlatsın

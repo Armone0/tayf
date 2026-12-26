@@ -16,7 +16,7 @@ from PyQt5.QtCore import QEventLoop, QThread, pyqtSignal
 
 import beste
 import calgi
-import eklenti
+import vst
 import klip
 import otomasyon
 import ses
@@ -223,7 +223,7 @@ class Motor:
         """VST3 çalgılarını açar; projeden çıkan eklentileri kapatır."""
         kanal = {k["id"]: k["ayar"] for k in v["kanallar"] if k["tur"] == "eklenti"}
         for no, a in kanal.items():
-            b = self.calgilar.get(no) or eklenti.Bagli()
+            b = self.calgilar.get(no) or vst.Bagli()
             b.esle(a)
             b.a = a
             self.calgilar[no] = b

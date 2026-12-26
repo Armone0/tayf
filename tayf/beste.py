@@ -18,7 +18,7 @@ import numpy as np
 import calgi
 import derin
 import dosya
-import eklenti
+import vst
 import kayitli
 import klip
 import makam
@@ -452,7 +452,7 @@ def _sinirla(ayar, tanim):
 def eklenti_denetle(a):
     """Eklentinin yeri, adı, saklanan durumu ve denetimlerin bağlandığı ayarlar."""
     bag = a.get("bag") or []
-    return {"yol": str(a.get("yol", "")), "ad": str(a.get("ad", ""))[:200], "durum": str(a.get("durum", "")), "bag": [str(x) for x in bag[:eklenti.DENETIM]] + [""] * (eklenti.DENETIM - len(bag))}
+    return {"yol": str(a.get("yol", "")), "ad": str(a.get("ad", ""))[:200], "durum": str(a.get("durum", "")), "bag": [str(x) for x in bag[:vst.DENETIM]] + [""] * (vst.DENETIM - len(bag))}
 
 
 def calgi_denetle(tur, ayar):

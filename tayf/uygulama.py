@@ -18,8 +18,8 @@ if "--ses-motoru" in sys.argv:  # paketteki müzik modülünün ses işlemi: pen
     seshizmet.calis(sys.argv[-1])
 
 if "--eklenti" in sys.argv or "--eklenti-tara" in sys.argv:  # müzik modülünün VST3 eklentisi: kendi işleminde
-    import eklenti
-    eklenti.ana(sys.argv)
+    import vst
+    vst.ana(sys.argv)
 
 import cv2
 import numpy as np

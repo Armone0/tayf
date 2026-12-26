@@ -8,7 +8,7 @@ from functools import lru_cache
 
 import numpy as np
 
-import eklenti
+import vst
 import makam
 import ses
 from ses import BLOK, HIZ, db
@@ -1169,14 +1169,14 @@ class PerdeDuzeltme(_Kaydiran):
 
 
 class Eklenti(Efekt):
-    """VST3 efekti; eklenti.py'deki ayrı işlemde çalışır."""
+    """VST3 efekti; vst.py'deki ayrı işlemde çalışır."""
     AD, BOSLUK = "VST3 eklentisi", True
-    AYARLAR = eklenti.AYARLAR
+    AYARLAR = vst.AYARLAR
     BOLEN = {ad: 10 for ad, *_ in AYARLAR}
     SURE = 0.5  # yanıt için en uzun bekleme (sn)
 
     def kur(self):
-        self.b = eklenti.Bagli()
+        self.b = vst.Bagli()
 
     def hazirla(self, a):
         self.b.esle(a)

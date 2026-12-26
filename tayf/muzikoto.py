@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QLine
                              QVBoxLayout, QWidget)
 
 import beste
-import eklenti
+import vst
 import otomasyon
 import sesefekt
 import tema
@@ -311,7 +311,7 @@ class Otomasyonlu:
             b = a.addMenu(k["ad"])
             for ad in otomasyon.SESLER:
                 ekle(b, ["kanal", k["id"], ad])
-            for ad, *_ in eklenti.AYARLAR if k["tur"] == "eklenti" else ():
+            for ad, *_ in vst.AYARLAR if k["tur"] == "eklenti" else ():
                 if otomasyon.aralik(v, ["kanal", k["id"], ad]):
                     ekle(b, ["kanal", k["id"], ad])
         a = m.addMenu("Mikser")

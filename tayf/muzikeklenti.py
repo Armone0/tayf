@@ -8,7 +8,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QFileDialog, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
 
 import dosya
-import eklenti
+import vst
 import tema
 from parcalar import Isci, Kaydirici
 
@@ -168,7 +168,7 @@ class Eklentili:
         def ilerle(i, n, ad):
             self.taraniyor.emit(i, n, ad)
             return not self.tarama_dur
-        self.tarama_isci.ekle("tara", lambda: eklenti.tara(ek, eski, ilerle))
+        self.tarama_isci.ekle("tara", lambda: vst.tara(ek, eski, ilerle))
 
     def _taramayi_durdur(self):
         self.tarama_dur = True
@@ -183,7 +183,7 @@ class Eklentili:
         self.bildir(f"✓ {n} VST3 eklentisi bulundu: {c} çalgı, {n - c} efekt" if n else "VST3 eklentisi bulunamadı. Eklentilerin başka yerdeyse klasörünü ekle.")
 
     def eklenti_efekti(self, yol, ad):
-        self.efekt_ekle("eklenti", yol=yol, ad=ad, durum="", bag=[""] * eklenti.DENETIM)
+        self.efekt_ekle("eklenti", yol=yol, ad=ad, durum="", bag=[""] * vst.DENETIM)
 
     def _eklentileri_yurut(self):
         """Motordan gelen haberler: pencerede değişen ayarlar projeye yazılır."""

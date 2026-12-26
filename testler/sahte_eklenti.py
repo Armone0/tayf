@@ -83,5 +83,5 @@ class VST3Plugin:
 
 if __name__ == "__main__":
     sys.modules["pedalboard"] = types.SimpleNamespace(VST3Plugin=VST3Plugin)
-    import eklenti
-    eklenti.ana(sys.argv)
+    import vst
+    vst.ana(sys.argv)

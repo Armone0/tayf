@@ -12,7 +12,7 @@ from functools import lru_cache
 import numpy as np
 
 import derin
-import eklenti
+import vst
 import kayitli
 import ses
 from ses import HIZ, bantla, gurultu, hz, siklik, sure, zarf
@@ -58,9 +58,9 @@ AYARLAR = {
     "kayit": [("perde", "Perde", -24, 24, 0), ("ince", "İnce ayar", -100, 100, 0), ("parlak", "Parlaklık", 0, 100, 100), ("a", "Giriş", 0, 100, 0), ("birak", "Bırakış (%)", 10, 400, 100)],
     "kit": [],
     **derin.AYARLAR,
-    "eklenti": eklenti.AYARLAR,
+    "eklenti": vst.AYARLAR,
 }
-BOLEN = {**derin.BOLEN, "eklenti": {ad: 10 for ad, *_ in eklenti.AYARLAR}}  # ekranda bölünerek yazılan ayarlar
+BOLEN = {**derin.BOLEN, "eklenti": {ad: 10 for ad, *_ in vst.AYARLAR}}  # ekranda bölünerek yazılan ayarlar
 PEDLER = 16
 PED_ILK = 60  # ilk pedin perdesi: adımların ve klavyenin Z tuşunun perdesi. MIDI pedlerinin gönderdiği 36-51 de aynı pedleri çalar
 PED = {"ad": "", "tur": "", "ayar": {}, "perde": 0, "duzey": 100, "pan": 0, "grup": 0}  # tur boşsa ped boştur

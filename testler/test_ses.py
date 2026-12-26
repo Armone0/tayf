@@ -20,7 +20,7 @@ import beste
 import besteci
 import calgi
 import derin
-import eklenti
+import vst
 import kayitli
 import klip
 import makam
@@ -165,7 +165,7 @@ def perde_efektleri():
 def sahte_eklentiler():
     """Eklenti işleminin yerine testler/sahte_eklenti.py çalışır."""
     betik = str(Path(__file__).with_name("sahte_eklenti.py"))
-    eklenti._komut = lambda *a: [sys.executable, betik, *a]
+    vst._komut = lambda *a: [sys.executable, betik, *a]
 
 
 def eklentiler(d):
@@ -175,13 +175,13 @@ def eklentiler(d):
     (k / "alt").mkdir(parents=True)
     for ad in ("gecikmeli", "alt/calgi", "iki", "bozuk", "cokme"):
         (k / f"{ad}.vst3").write_bytes(b"x")
-    eski_k, eklenti.klasorler = eklenti.klasorler, lambda ek=(): [Path(x) for x in ek]
+    eski_k, vst.klasorler = vst.klasorler, lambda ek=(): [Path(x) for x in ek]
     gorulen = []
-    l = eklenti.tara([k], {}, lambda i, n, ad: gorulen.append(ad))
+    l = vst.tara([k], {}, lambda i, n, ad: gorulen.append(ad))
     b = {Path(y).stem: e for y, e in l.items()}
     assert len(gorulen) == 5 and [x["ad"] for x in b["iki"]["l"]] == ["Bir", "İki"] and b["calgi"]["l"][0]["calgi"] and "bozuk" in b["bozuk"]["hata"] and not b["bozuk"]["l"]
-    assert eklenti.tara([k], l, lambda *a: gorulen.append(1)) == l and len(gorulen) == 5, "değişmeyen dosya yeniden açılmaz"
-    eklenti.klasorler = eski_k
+    assert vst.tara([k], l, lambda *a: gorulen.append(1)) == l and len(gorulen) == 5, "değişmeyen dosya yeniden açılmaz"
+    vst.klasorler = eski_k
     # gecikmeli eklentiden geçen iz ile düz iz aynı anda duyulur, baştaki boşluk atılır
     v = beste.bos()
     x = np.zeros((2, HIZ), np.float32)
