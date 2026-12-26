@@ -22,7 +22,7 @@ from parcalar import kart, klasorde_goster
 BOLUMLER = (
     ("gorunum", "Görünüm ve Tema", "palet", "Renkler, yazıların boyu ve geçişler. Bütün modüllerde aynıdır.",
      ("tema", "vurgu", "modul_rengi", "notr_tuval", "notr_ton", "arayuz_boyutu", "animasyon")),
-    ("genel", "Genel ve Dosyalar", "klasor", "Tayf'ın açılışı, ara kayıtlar ve klasörler.", ("baslangic", "yenilik_haber", "kurtarma_dk")),
+    ("genel", "Genel ve Dosyalar", "klasor", "Tayf'ın açılışı, ara kayıtlar ve klasörler.", ("baslangic", "yenilik_haber", "tepside", "kurtarma_dk")),
     ("kisayol", "Kısayollar", "adimlar", "Menülerdeki komutların tuşları. Modülü seç, komuta tıkla, yeni tuşa bas.", ()),
     ("yapay", "Performans ve Yapay Zekâ", "otomatik", "Hepsi bu bilgisayarda çalışır, internete bir şey gönderilmez.", ("yapay_cekirdek",)),
     ("ses", "Ses (Korkut)", "nota", "Müzik modülünün ses çıkışı.", ("muzik/ses",)),
@@ -414,6 +414,9 @@ class AyarPenceresi(QDialog):
         k = self._kart(d, "Açılış")
         self._satir(k, "Tayf açılınca", "", self._secim("baslangic", (("Ana menüyü göster", "menu"), ("Son modülle başla", "son")), "menu"), ara="başlangıç")
         self._satir(k, self._onay("yenilik_haber", "Yeni sürümde yenilikler turunu haber ver", True))
+        k = self._kart(d, "Kapanış")
+        self._satir(k, self._onay("tepside", "Kapatınca saatin yanında bekle", False),
+                    "Ana menü kapatılınca Tayf arkada durur, simgesine tıklayınca hemen açılır; beklerken bellek kullanır. Tamamen kapatmak için simgeye sağ tıkla, Çık'ı seç.", ara="tepsi tray arka plan simge")
         k = self._kart(d, "Ara kayıt")
         self._satir(k, "Kaydedilmemiş işi sakla", "Tayf beklenmedik kapanırsa işin sonraki açılışta geri gelir. Ayzıt'ta gerekmez, ayarlar kendiliğinden kaydedilir.",
                     self._secim("kurtarma_dk", (("Dakikada bir", 1), ("3 dakikada bir", 3), ("5 dakikada bir", 5), ("Kapalı", 0)), 1, int), ara="otomatik kurtarma yedek çökme")

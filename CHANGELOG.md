@@ -8,6 +8,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Sayı kutuları:** bütün modüllerde kutuya basılı tutup sağa ya da sola çekince değer artar, azalır. Shift hızlandırır, Ctrl inceltir. Bütün çekiş tek Ctrl+Z ile geri alınır; yalnız tıklarsan eskisi gibi elle yazarsın.
 - **Korkut, elektro gitar:** gerçek kayıtlardan üç yeni çalgı: temiz, distorsiyonlu ve sert distorsiyonlu. "Rock grubu" şablonu artık bunlarla açılır.
+- **Kapatma:** modülün çarpısı artık yalnız o modülü kapatır; arkada açık işin varsa ona, yoksa ana menüye dönersin. Tayf'ı ana menünün çarpısı ya da Dosya > Çıkış kapatır.
+- **Saatin yanında bekleme:** Ayarlar > Genel ve Dosyalar'da açarsan ana menüyü kapatınca Tayf saatin yanında bekler, simgesine tıklayınca hemen açılır. Kapalı gelir; tamamen kapatmak için simgeye sağ tıkla, Çık'ı seç.
 - **Tulpar, SVG açma:** SVG dosyaları şekilleri, yazıları, renk geçişleri ve gruplarıyla açılır, her parçası düzenlenir. Açık çizime de eklenir; dosyayı pencereye bırakman yeter.
 - **Tulpar, kesikli çizgi ve ok ucu:** çizgi kesikli ya da noktalı olur; başına ve sonuna ok, açık ok ya da yuvarlak konur. SVG'ye de öyle yazılır.
 - **Tulpar:** hazır yazı efektleri (ışıltı, yankı gibi) SVG'ye resim olarak yazılır; eskiden bu çizim SVG olarak kaydedilemiyordu.

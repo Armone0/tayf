@@ -3559,7 +3559,10 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             self.bolume_git.emit(-1)
 
     def closeEvent(self, e):
-        if self.uygulamayi_kapat:
+        if self.modulu_kapat and e.spontaneous():  # pencerenin çarpısı yalnız bu modülü kapatır; Çıkış bütün Tayf'ı
+            e.ignore()
+            self.modulu_kapat()
+        elif self.uygulamayi_kapat:
             e.setAccepted(self.uygulamayi_kapat())
         elif self.birakilabilir():
             self.belge_birak()

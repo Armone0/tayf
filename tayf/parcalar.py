@@ -46,6 +46,7 @@ class AnaPencere(Kisayollu, QMainWindow):
     """Fotoğraf, Katman Stüdyosu ve Çizim pencerelerinin ortak menü yardımcısı."""
     VERI = None  # kullanıcının veri klasörü; Fotoğraf penceresi verir
     kurtarma_dk = 1  # ara kaydın aralığı; 0 kapalı
+    modulu_kapat = None  # pencerenin çarpısı: yalnız bu modülü kapatır; uygulama verir
     ayarlari_ac = None  # Ayarlar penceresini açar; uygulama verir
 
     def __init__(self):

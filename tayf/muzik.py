@@ -824,6 +824,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         m.addSeparator()
         E(m, "Müziği kapat", self.belgeyi_kapat, "Ctrl+W")
+        E(m, "Çıkış", self.close)
 
         m = cubuk.addMenu("Dü&zen")
         self.e_geri, self.e_ileri = E(m, "Geri al", lambda: self.gecmise_git(-1), "Ctrl+Z"), E(m, "İleri al", lambda: self.gecmise_git(1), "Ctrl+Y")
@@ -2471,7 +2472,10 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.tarama_isci.kapat()
 
     def closeEvent(self, e):
-        if self.uygulamayi_kapat:
+        if self.modulu_kapat and e.spontaneous():  # pencerenin çarpısı yalnız bu modülü kapatır; Çıkış bütün Tayf'ı
+            e.ignore()
+            self.modulu_kapat()
+        elif self.uygulamayi_kapat:
             e.setAccepted(self.uygulamayi_kapat())
         elif self.birakilabilir():
             self.belge_birak()
