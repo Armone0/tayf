@@ -290,6 +290,52 @@ def ad_plani(fotolar, desen):
     return plan
 
 
+def klasor_plani(fotolar):
+    """[(eski, yeni)]; fotolar: [(yol, etiketler)]. Her fotoğraf bulunduğu klasörde ilk etiketinin adını taşıyan alt klasöre gider."""
+    plan, dolu = [], {}
+    for yol, etiketler in fotolar:
+        ad = next(filter(None, (re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", e).strip(" .") for e in etiketler)), "")
+        if not ad or _anahtar(yol.parent.name) == _anahtar(ad):  # etiketsiz ya da zaten yerinde
+            continue
+        _ad_denetle(ad, "")
+        k = yol.parent / ad
+        d = dolu.setdefault(_anahtar(k), {_anahtar(f) for f in k.iterdir()} if k.is_dir() else set())
+        n = 1
+        while not d.isdisjoint(hedef := [_anahtar(f"{k / (yol.stem + (f' ({n})' if n > 1 else '') + yol.suffix)}{ek}") for ek in EKLER]):
+            n += 1
+        d.update(hedef)
+        plan.append((yol, k / (yol.stem + (f" ({n})" if n > 1 else "") + yol.suffix)))
+    return plan
+
+
+def sahipsizler(klasorler, yollar):
+    """Fotoğrafı dışarıda taşınmış ayar dosyaları: [(eski fotoğraf yolu, yeni yeri ya da None)]. Hiçbir dosyaya dokunmaz.
+
+    Yeni yer, kütüphanede aynı adlı ve kendi ayarı olmayan tek fotoğraftır; birden çoksa seçilmez.
+    """
+    adli = {}
+    for y in yollar:
+        if not dosya.ayar_yolu(y).exists():
+            adli.setdefault(_anahtar(y.name), []).append(y)
+    sonuc, son = [], EKLER[1]
+    for k in klasorler:
+        for kok, altlar, adlar in os.walk(k):
+            altlar[:] = sorted(a for a in altlar if not a.startswith((".", "$")))
+            for ad in sorted(adlar):
+                y = Path(kok, ad[:-len(son)])
+                if ad.endswith(son) and y.suffix.lower() in dosya.UZANTILAR and not y.exists() and all(y != e for e, _ in sonuc):
+                    sonuc.append((y, adli.get(_anahtar(y.name), [])))
+    sayi = {}
+    for y, _ in sonuc:
+        sayi[_anahtar(y.name)] = sayi.get(_anahtar(y.name), 0) + 1
+    return [(y, a[0] if len(a) == 1 and sayi[_anahtar(y.name)] == 1 else None) for y, a in sonuc]
+
+
+def sahiplendir(eski, yeni):
+    """Sahipsiz ayar dosyasını taşınmış fotoğrafın yanına götürür; orada ayar varsa dokunmaz."""
+    _yerini_degistir(dosya.ayar_yolu(eski), dosya.ayar_yolu(yeni))
+
+
 def _yerini_degistir(k, h):
     if h.exists() and _anahtar(h) != _anahtar(k):
         raise FileExistsError(f"{h.name} zaten var")
@@ -325,11 +371,15 @@ def adlandir(plan):
     """({eski: yeni}, hata). Bir adım başarısız olursa yapılanların hepsi geri alınır; geri alınamayan sözlükte kalır.
 
     shortcut: elektrik kesilirse geri alma çalışmaz; dosyalar silinmez ama bir kısmı yeni adında kalır."""
-    kalan, yapilan = {_anahtar(e): (e, y) for e, y in plan if e.name != y.name}, []
+    kalan, yapilan = {_anahtar(e): (e, y) for e, y in plan if str(e) != str(y)}, []
     hata = ""
 
     def tasi(e, y):
+        y.parent.mkdir(exist_ok=True)  # etikete göre klasörleme
         _tasi(e, y)
+        if e.parent.parent == y.parent:
+            with suppress(OSError):
+                e.parent.rmdir()  # geri alınca boşalan klasör; içinde dosya varsa silinmez
         yapilan.append((e, y))
     try:
         while kalan:
@@ -355,4 +405,4 @@ def adlandir(plan):
     asil = {}  # {şimdiki yer: ilk yer}
     for e, y in yapilan:
         asil[y] = asil.pop(e, e)
-    return {e: y for y, e in asil.items() if e.name != y.name}, hata
+    return {e: y for y, e in asil.items() if str(e) != str(y)}, hata

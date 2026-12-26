@@ -7,11 +7,13 @@ import random
 from functools import lru_cache
 from pathlib import Path
 
+import cv2
 from PyQt5.QtCore import QBuffer, QByteArray, QMimeData, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget, QFileDialog, QFormLayout, QGridLayout,
                              QHBoxLayout, QInputDialog, QLabel, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QVBoxLayout, QWidget)
 
+import coklu
 import dosya
 import tahta as T
 import tahtasekil
@@ -1673,6 +1675,20 @@ class TahtaPenceresi(AnaPencere):
             raise ValueError("Resim alınamadı.")
         self.s.yazmayi_bitir()
         self.resim_koy(bytes(t.data()), self._bos_yer())
+
+    def pano_al(self, resimler, renkler):
+        """Moodboard: uint8 RGB resimler kırpılmadan satır satır dizilir, altına ortak renkleri gelir; hepsi ayrı ayrı taşınır, tek geri almayla gider."""
+        kutular = coklu.yan_yana([r.shape[1] / r.shape[0] for r in resimler], 1200, 300, 16)
+        L = []
+        for r, (x, y, w, h) in zip(resimler, kutular):
+            L.append(T.Oge(len(L) + 1, "resim", x=x, y=y, w=w, h=h, resim=cv2.imencode(".jpg", cv2.cvtColor(r, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()))
+        alt = max(y + h for _, y, _, h in kutular) + 24
+        for i, (r, g, b) in enumerate(renkler):
+            renk = f"#{r:02x}{g:02x}{b:02x}"
+            L.append(T.Oge(len(L) + 1, "elips", x=i * 96, y=alt, w=80, h=80, cizgi=renk, dolgu=renk, doku="duz", puruz=0))
+        self.s.yazmayi_bitir()
+        self._ortala(L, self._bos_yer())
+        self.s.sigdir()
 
     def resim_sor(self):
         yol = QFileDialog.getOpenFileName(self, "Resim ekle", self.klasor or "", f"Resimler ({' '.join('*' + u for u in RESIMLER)})")[0]

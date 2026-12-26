@@ -5,6 +5,7 @@ import math
 
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 import islem
 
@@ -47,6 +48,68 @@ def _diz(oran, W, H, bosluk):
             x += oran[i] * boy + bosluk
         y += yuk + bosluk
     return ceza, kutular
+
+
+def yan_yana(oranlar, en, yuk, bosluk):
+    """Kırpmadan dizme (moodboard): her satır en genişliğini doldurur, son satır yuk yüksekliğinde kalabilir. [(x, y, w, h)]"""
+    kutular, satir, y = [], [], 0.0
+    for i, o in enumerate(oranlar):
+        satir.append(o)
+        h = (en - bosluk * (len(satir) - 1)) / sum(satir)
+        son = i == len(oranlar) - 1
+        if h <= yuk or son:
+            h, x = min(h, yuk * 1.3), 0.0
+            for s in satir:
+                kutular.append((x, y, s * h, h))
+                x += s * h + bosluk
+            y, satir = y + h + bosluk, []
+    return kutular
+
+
+def ana_renkler(resimler, n=6):
+    """Fotoğrafların ortak paleti: birbirinden ayrı en çok n renk [(r, g, b)], koyudan açığa. resimler: uint8 RGB."""
+    p = np.concatenate([cv2.resize(r, (48, 48), interpolation=cv2.INTER_AREA).reshape(-1, 3) for r in resimler])
+    lab = cv2.cvtColor(p[None].astype(np.float32) / 255, cv2.COLOR_RGB2LAB)[0]
+    cv2.setRNGSeed(1)  # aynı fotoğraflar hep aynı renkleri versin
+    _, no, orta = cv2.kmeans(lab, min(n * 2, len(lab)), None, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.5), 2, cv2.KMEANS_PP_CENTERS)
+    sayi, secilen = np.bincount(no.ravel(), minlength=len(orta)), []
+    # Yalnız çokluğa bakılsa küçük ama canlı renkler (kırmızı şemsiye) hiç gelmezdi
+    for i in np.argsort(-np.sqrt(sayi) * (20 + np.hypot(orta[:, 1], orta[:, 2]))):
+        if sayi[i] and all(np.linalg.norm(orta[i] - orta[j]) > 12 for j in secilen):
+            secilen.append(i)
+    secilen = sorted(secilen[:n], key=lambda i: orta[i, 0])
+    rgb = cv2.cvtColor(orta[None, secilen], cv2.COLOR_LAB2RGB)[0]
+    return [tuple(int(v) for v in np.clip(r * 255 + 0.5, 0, 255)) for r in rgb]
+
+
+def kontakt(resimler, adlar, sutun, W=1654, H=2339):
+    """Kontakt baskının sayfaları (A4, 200 dpi; uint8 RGB), sırayla: fotoğraflar kırpılmadan ızgarada, altında adı."""
+    kenar, ara = round(W * 0.05), round(W * 0.02)
+    en = (W - 2 * kenar - (sutun - 1) * ara) // sutun
+    px = max(14, min(30, en // 13))
+    yazi = 2 * px
+    satir = max(1, (H - 2 * kenar + ara) // (round(en * 0.75) + yazi + ara))
+    boy = (H - 2 * kenar + ara) // satir - yazi - ara
+    try:
+        f = ImageFont.truetype("segoeui.ttf", px)
+    except OSError:
+        f = ImageFont.load_default(px)
+    sayfa = None
+    for i, (r, ad) in enumerate(zip(resimler, adlar)):
+        n = i % (sutun * satir)
+        if n == 0:
+            if sayfa:
+                yield np.array(sayfa)
+            sayfa = Image.new("RGB", (W, H), "white")
+        x, y = kenar + n % sutun * (en + ara), kenar + n // sutun * (boy + yazi + ara)
+        k = min(en / r.shape[1], boy / r.shape[0])
+        r = cv2.resize(r, (max(1, round(r.shape[1] * k)), max(1, round(r.shape[0] * k))), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        sayfa.paste(Image.fromarray(r), (x + (en - r.shape[1]) // 2, y + (boy - r.shape[0]) // 2))
+        while f.getlength(ad) > en and len(ad) > 4:
+            ad = ad[:-4].rstrip() + "..." if not ad.endswith("...") else ad[:-5].rstrip() + "..."
+        ImageDraw.Draw(sayfa).text((x + en / 2, y + boy + yazi / 2), ad, "#333333", f, "mm")
+    if sayfa:
+        yield np.array(sayfa)
 
 
 def _doldur(im, w, h):

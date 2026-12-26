@@ -197,6 +197,13 @@ def bayt_yaz(yol, veri):
     os.replace(gecici, yol)
 
 
+def pdf_yaz(yol, sayfalar, dpi):
+    """uint8 RGB sayfalardan PDF; sayfalar sırayla okunur."""
+    sayfalar, tampon = map(Image.fromarray, sayfalar), io.BytesIO()
+    next(sayfalar).save(tampon, "PDF", save_all=True, append_images=sayfalar, resolution=dpi, quality=90)
+    bayt_yaz(yol, tampon.getbuffer())
+
+
 def json_yaz(yol, veri):
     bayt_yaz(yol, json.dumps(veri, ensure_ascii=False).encode("utf-8"))
 

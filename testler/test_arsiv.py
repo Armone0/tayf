@@ -233,6 +233,31 @@ def test_adlandir(d):
     assert dosya.kunye_oku(k / "y.jpg")["baslik"] == "a"
 
 
+def test_klasorle(d):
+    """İlk etiketin klasörüne ayarıyla gider, geri alınca boşalan klasör kalkar; taşınmış fotoğrafın ayarı bulunur."""
+    a, b, c, dolu = (foto(d / ad, i) for i, ad in enumerate(("a.jpg", "b.jpg", "c.jpg", "Deniz/a.jpg")))
+    dosya.json_yaz(dosya.ayar_yolu(a), {"yildiz": 3})
+    plan = arsiv.klasor_plani([(a, ["Deniz", "Yaz"]), (b, ["Gün: batımı"]), (c, []), (dolu, ["deniz"])])
+    assert plan == [(a, d / "Deniz" / "a (2).jpg"), (b, d / "Gün  batımı" / "b.jpg")], plan
+    yeni, hata = arsiv.adlandir(plan)
+    assert not hata and yeni == dict(plan) and dosya.kunye_oku(plan[0][1])["yildiz"] == 3 and not a.exists() and dolu.exists()
+    geri, hata = arsiv.adlandir([(y, e) for e, y in yeni.items()])
+    assert not hata and a.exists() and b.exists() and dosya.kunye_oku(a)["yildiz"] == 3 and not (d / "Gün  batımı").exists() and dolu.exists()
+    try:
+        arsiv.klasor_plani([(a, ["CON"])])
+        raise SystemExit("Windows'un ayırdığı klasör adı geçti")
+    except ValueError:
+        pass
+    # dışarıda taşınan: tek adayı olan bağlanır, iki adaylı ve hiç bulunmayan yalnız söylenir
+    for ad in ("tek.jpg", "iki.jpg", "yok.jpg"):
+        dosya.json_yaz(dosya.ayar_yolu(d / ad), {"yildiz": 5})
+    tek, iki, iki2 = foto(d / "x" / "tek.jpg", 7), foto(d / "x" / "iki.jpg", 8), foto(d / "y" / "iki.jpg", 9)
+    liste = dict(arsiv.sahipsizler([str(d), str(d / "x")], [a, b, c, dolu, tek, iki, iki2]))
+    assert liste == {d / "tek.jpg": tek, d / "iki.jpg": None, d / "yok.jpg": None}, liste
+    arsiv.sahiplendir(d / "tek.jpg", tek)
+    assert dosya.kunye_oku(tek)["yildiz"] == 5 and not dosya.ayar_yolu(d / "tek.jpg").exists()
+
+
 def test_pencere(d, cek):
     f = d / "f"
     acik = foto(f / "acik.jpg", 0, exif("2024:06:01 10:00:00"))
@@ -389,6 +414,49 @@ def test_pencere(d, cek):
     assert not k.ad_geri.isHidden()
     k.ad_geri.click()
     assert not haber and dag.exists() and not yeni_dag.exists() and dosya.kunye_oku(dag)["baslik"] == "Zirve" and k.ad_geri.isHidden()
+    # etikete göre klasörle ve geri al; taşınmış fotoğrafın ayarı yanına gelir
+    bekle(lambda: hazir() and dag in k.kunyeler)
+    soru, QMessageBox.question = QMessageBox.question, lambda *x: haber.append(x[2]) or QMessageBox.Yes
+    k._kunye_degistir({dag: {"etiket": ["Dağ"]}})
+    k._klasorle_sor([dag])
+    assert "Dağ" in haber.pop() and (f / "Dağ" / "dag.jpg").exists() and k.ad_geri.text() == "Taşımayı geri al"
+    bekle(lambda: hazir() and f / "Dağ" / "dag.jpg" in k.kunyeler)
+    k.ad_geri.click()
+    assert dag.exists() and not (f / "Dağ").exists() and k.ad_geri.isHidden()
+    bekle(lambda: hazir() and dag in k.kunyeler)
+    (f / "Tatil" / "dag.jpg").write_bytes(ham[dag])
+
+    def sil():  # şerit küçük resmi o anda okuyor olabilir; Windows okunan dosyayı sildirmez
+        try:
+            dag.unlink()
+        except PermissionError:
+            return False
+        return True
+    bekle(sil)
+    k.yenile()
+    bekle(lambda: hazir() and f / "Tatil" / "dag.jpg" in k.kunyeler)
+    k.kayip_bul()
+    assert "1 fotoğraf" in haber.pop() and dosya.kunye_oku(f / "Tatil" / "dag.jpg")["baslik"] == "Zirve"
+    (f / "Tatil" / "dag.jpg").rename(dag)
+    dosya.ayar_yolu(f / "Tatil" / "dag.jpg").rename(dosya.ayar_yolu(dag))
+    k.yenile()
+    QMessageBox.question = soru
+    # seçililerden kontakt baskı ve moodboard
+    bekle(lambda: hazir() and dag in k.kunyeler)
+    sor, kaydet = uygulama.QInputDialog.getInt, uygulama.QFileDialog.getSaveFileName
+    uygulama.QInputDialog.getInt, uygulama.QFileDialog.getSaveFileName = lambda *x: (3, True), lambda *x: (str(d / "kontakt"), "")
+    k.istendi.emit("kontakt", [dag, gol])
+    bekle(lambda: (d / "kontakt.pdf").exists() and not w.aktar["kalan"])
+    uygulama.QInputDialog.getInt, uygulama.QFileDialog.getSaveFileName = sor, kaydet
+    k.istendi.emit("moodboard", [dag, gol])
+    bekle(lambda: w.tahta and w.tahta.b and w.tahta.b.ogeler)
+    turler = [o.tur for o in w.tahta.b.ogeler]
+    assert turler.count("resim") == 2 and turler.count("elips") >= 2
+    w.tahta.resize(1200, 800)
+    cek(w.tahta, "arsiv_4_moodboard")
+    w.tahta.yeni()  # kapanırken kaydetmeyi sormasın
+    w._goster(w)
+    w.kutuphane_ac()
     # klasördeki bir engel hiçbir adı değiştirmez
     bekle(lambda: hazir() and dag in k.kunyeler)
     k.adlandir([(gol, f / "x.png"), (dag, acik)])
@@ -425,7 +493,7 @@ if __name__ == "__main__":
         d = Path(d)
         uygulama.VERI = d / "veri"
         a = uygulama.uygulama()
-        for f in (test_cekim_onbellek, test_kunye, test_benzer, test_ad_plani, test_adlandir):
+        for f in (test_cekim_onbellek, test_kunye, test_benzer, test_ad_plani, test_adlandir, test_klasorle):
             (d / f.__name__).mkdir()
             f(d / f.__name__)
             print("tamam", f.__name__)

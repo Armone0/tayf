@@ -118,6 +118,29 @@ def test_uzun_pozlama():
             pass
 
 
+def test_moodboard_ve_kontakt():
+    """Dizme kırpmaz, satırlar taşmaz ve binmez; palet baskın ve canlı renkleri bulur; kontakt baskıda sayfa ve sıra doğru."""
+    oran = [1.5, 0.66, 1, 1.78, 0.75, 1.5, 1.5]
+    k = coklu.yan_yana(oran, 1200, 300, 16)
+    assert len(k) == 7 and all(abs(w / h - o) < 1e-6 for (_, _, w, h), o in zip(k, oran))
+    for i, a in enumerate(k):
+        assert a[0] >= 0 and a[0] + a[2] <= 1200.01
+        assert all(a[0] + a[2] <= b[0] + 0.01 or b[0] + b[2] <= a[0] + 0.01 or a[1] + a[3] <= b[1] + 0.01 for b in k[i + 1:])
+    r = np.full((90, 120, 3), (20, 40, 120), np.uint8)
+    r[:20, :30] = 230, 40, 30
+    p = coklu.ana_renkler([r, np.full((50, 50, 3), 240, np.uint8)])
+    for renk in ((20, 40, 120), (230, 40, 30), (240, 240, 240)):
+        assert min(np.abs(np.subtract(q, renk)).max() for q in p) < 12, (renk, p)
+    renkler = [(i * 8, 255 - i * 8, 90) for i in range(30)]
+    s = list(coklu.kontakt((np.full((60, 90, 3), c, np.uint8) for c in renkler), [f"çok uzun bir fotoğraf adı {i:03}.jpg" for i in range(30)], 4))
+    assert len(s) == 2 and all(x.shape == (2339, 1654, 3) for x in s)
+    assert all((s[0] == c).all(2).sum() > 20000 for c in renkler[:16]) and (s[1] == renkler[-1]).all(2).sum() > 20000
+    with tempfile.TemporaryDirectory() as d:
+        y = Path(d) / "k.pdf"
+        dosya.pdf_yaz(y, iter(s), 200)
+        assert y.read_bytes()[:5] == b"%PDF-" and y.read_bytes().count(b"/Type /Page\n") == 2
+
+
 def test_odak():
     r = np.random.default_rng(5)
     net = cv2.resize(r.integers(0, 255, (300, 450, 3), np.uint8), (900, 600), interpolation=cv2.INTER_NEAREST)
@@ -219,6 +242,7 @@ if __name__ == "__main__":
     test_kolaj()
     test_hdr()
     test_hareket_izi()
+    test_moodboard_ve_kontakt()
     test_uzun_pozlama()
     test_odak()
     test_panorama()
