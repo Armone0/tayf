@@ -14,26 +14,6 @@ ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "cizg
 EN_COK_KATMAN = 600  # bundan kalabalık tahta oralarda ağır kalır
 
 
-def _kesik(yol, desen, kalinlik):
-    """Kesikli çizgi: her parçası ayrı yol. Tulpar'ın çizgisinde kesik ayarı yoktur."""
-    sonuc, dolu, bos = QPainterPath(), desen[0] * kalinlik, desen[1] * kalinlik
-    for L in yol.toSubpathPolygons(QTransform()):
-        kalan, acik = dolu, True
-        sonuc.moveTo(L[0])
-        for a, b in zip(list(L), list(L)[1:]):
-            uz, git = math.hypot(b.x() - a.x(), b.y() - a.y()), 0.0
-            while uz - git > kalan:
-                git += kalan
-                p = a + (b - a) * (git / uz)
-                sonuc.lineTo(p) if acik else sonuc.moveTo(p)
-                acik = not acik
-                kalan = dolu if acik else bos
-            kalan -= uz - git
-            if acik:
-                sonuc.lineTo(b)
-    return sonuc
-
-
 def _disinda(yol, r):
     """Yolun dikdörtgenin dışında kalan parçaları: okun yazısının altı boş kalır."""
     sonuc = QPainterPath()
@@ -89,13 +69,11 @@ def _oge(o):
         yol = _yol(v.yol)
         if v.kalinlik and yer and T.cizgi_mi(o):
             yol = _sade(_disinda(yol, yer[1].adjusted(-6, -2, 6, 2)))
-        if v.kesik:
-            yol = _kesik(yol, v.kesik, v.kalinlik)
-        if parcalar and v.kalinlik and parcalar[-1][1:] == [v.renk, v.kalinlik]:
+        if parcalar and v.kalinlik and parcalar[-1][1:] == [v.renk, v.kalinlik, v.kesik]:
             parcalar[-1][0] = parcalar[-1][0] + yoldan(yol)
         else:
-            parcalar.append([yoldan(yol), v.renk, v.kalinlik])
-    for i, (yollar, renk, kalinlik) in enumerate(parcalar):
+            parcalar.append([yoldan(yol), v.renk, v.kalinlik, v.kesik])
+    for i, (yollar, renk, kalinlik, kesik) in enumerate(parcalar):
         if not yollar:
             continue
         dolgu = o.dolgu and i == 0 and renk == o.dolgu and len(parcalar) > 1
@@ -104,6 +82,8 @@ def _oge(o):
             for n in y["n"]:
                 n[0], n[1] = n[0] + o.x, n[1] + o.y
         L.append(vektor_katmani(f"{ad} dolgusu" if dolgu else ad, yollar, None if kalinlik else renk, renk if kalinlik else None, kalinlik or 1))
+        if kesik and kalinlik:
+            L[-1].vektor["kesik"] = [float(x) for x in kesik]
     if yer:
         r, boy = yer[1], max(1, round(o.boy))
         satirlar = _satirlar(o.metin, o.tip, o.boy, _satir_eni(o))

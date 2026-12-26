@@ -211,6 +211,12 @@ def maske_resmi(m):
 
 # Vektör: {"yollar": [{"kapali", "n": [[x, y, giriş dx, dy, çıkış dx, dy], ...]}], "dolgu", "cizgi": renk ya da None,
 #          "kalinlik", "w", "h"}. İsteğe bağlı "gecis": {"renk", "aci", "daire"}: dolgu renginden bu renge geçer. Noktalar katmanın kendi koordinatında, tutamaçlar noktaya göredir.
+#          "kesik": KESIK'ten ad ya da kalınlığın katı olarak uzunluklar (açılan SVG); "uc": [baş, son], UCLAR'dan, yalnız açık yolda çizilir.
+KESIK = {"kesik": (3.0, 3.0), "nokta": (0.01, 2.2)}  # dolu ve boş uzunluk, kalınlığın katı
+UCLAR = {"": "Düz", "ok": "Ok", "acik": "Açık ok", "daire": "Yuvarlak"}
+KAPLAR = {"duz": (Qt.FlatCap, "butt"), "kare": (Qt.SquareCap, "square")}  # "kap": açılan SVG'nin çizgi ucu; yoksa yuvarlak
+KOSELER = {"yuvarlak": (Qt.RoundJoin, "round"), "kesik": (Qt.BevelJoin, "bevel")}  # "kose": yoksa sivri
+
 
 def yol_kur(v):
     yol = QPainterPath()
@@ -225,6 +231,75 @@ def yol_kur(v):
         if y["kapali"]:
             yol.closeSubpath()
     return yol
+
+
+def kesik_boylari(v):
+    return KESIK[v["kesik"]] if isinstance(v["kesik"], str) else v["kesik"]
+
+
+def cizgi_kalemi(v):
+    """Kenar çizgisinin kalemi; kesikli ve noktalı çizgi dahil."""
+    k = QPen(QColor(v["cizgi"]), v["kalinlik"], Qt.SolidLine, KAPLAR.get(v.get("kap"), (Qt.RoundCap,))[0], KOSELER.get(v.get("kose"), (Qt.MiterJoin,))[0])
+    if v.get("kesik"):
+        k.setDashPattern(kesik_boylari(v))
+    return k
+
+
+def _kisalt(n, uz):
+    """Açık yolun sonundan uz kadar keser: (yeni noktalar, eski uca bakan yön)."""
+    a, b = n[-2], n[-1]
+    p = QPainterPath(QPointF(*a[:2]))
+    p.cubicTo(a[0] + a[4], a[1] + a[5], b[0] + b[2], b[1] + b[3], b[0], b[1])
+    boy = p.length()
+    t = p.percentAtLength(max(boy - uz, boy * 0.02)) if boy > 0 else 0
+    if t <= 0:
+        return n, QPointF(1, 0)
+    P = [np.array(q, float) for q in (a[:2], (a[0] + a[4], a[1] + a[5]), (b[0] + b[2], b[1] + b[3]), b[:2])]
+    if not any(a[4:]) and not any(b[2:4]):  # düz kenar düz kalsın
+        son = [*(P[0] + (P[3] - P[0]) * (1 - min(uz / boy, 0.98))), 0.0, 0.0, 0.0, 0.0]
+        yeni = [*n[:-1], [float(x) for x in son]]
+    else:
+        A = [P[i] + (P[i + 1] - P[i]) * t for i in range(3)]  # de Casteljau
+        B = [A[i] + (A[i + 1] - A[i]) * t for i in range(2)]
+        q = B[0] + (B[1] - B[0]) * t
+        yeni = [*n[:-2], [*a[:4], *(float(x) for x in A[0] - P[0])], [*(float(x) for x in q), *(float(x) for x in B[0] - q), 0.0, 0.0]]
+    q = QPointF(b[0] - yeni[-1][0], b[1] - yeni[-1][1])
+    return yeni, q / (math.hypot(q.x(), q.y()) or 1)
+
+
+def cizgi_ve_uclar(v):
+    """Kenar çizgisinin yolu ve uçlarındaki ok ile yuvarlakların dolu yolu. Ucu olan çizgi, kalın ucu sivriyi örtmesin diye biraz kısalır."""
+    uc, dolu = v.get("uc") or ("", ""), QPainterPath()
+    if not any(uc):
+        return yol_kur(v), dolu
+    dolu.setFillRule(Qt.WindingFill)
+    yollar, kal = [], v["kalinlik"]
+    for y in v["yollar"]:
+        n = y["n"]
+        if y["kapali"] or len(n) < 2:
+            yollar.append(y)
+            continue
+        for tur in (uc[1], uc[0]):  # önce son; sonra yol ters çevrilip baş
+            if tur:
+                e, (kisa, yon) = QPointF(*n[-1][:2]), _kisalt(n, {"ok": 3, "acik": 0.7, "daire": 0.5}[tur] * kal)
+                dik = QPointF(-yon.y(), yon.x())
+                if tur == "daire":
+                    dolu.addEllipse(e, 1.7 * kal, 1.7 * kal)
+                elif tur == "ok":
+                    kok = e - yon * 4 * kal
+                    dolu.addPolygon(QPolygonF([e, kok + dik * 1.8 * kal, kok - dik * 1.8 * kal, e]))
+                else:
+                    kanat, uc_ = QPainterPath(), e - yon * 0.7 * kal
+                    kanat.addPolygon(QPolygonF([uc_ - yon * 3 * kal + dik * 2.4 * kal, uc_, uc_ - yon * 3 * kal - dik * 2.4 * kal]))
+                    k = QPainterPathStroker()
+                    k.setWidth(kal)
+                    k.setCapStyle(Qt.RoundCap)
+                    k.setJoinStyle(Qt.RoundJoin)
+                    dolu.addPath(k.createStroke(kanat))
+                n = kisa
+            n = [[*q[:2], *q[4:], *q[2:4]] for q in reversed(n)]
+        yollar.append({"kapali": False, "n": n})
+    return yol_kur({"yollar": yollar}), dolu
 
 
 def gecis_yeri(v):
@@ -401,6 +476,8 @@ class Katman:
         r = yol_kur(v).boundingRect() if len(noktalar) > 1 else QRectF(*(noktalar[0][:2] if noktalar else (0, 0)), 0, 0)  # basılıp sürüklenmemiş şekil boştur
         pay = 1 + (v["kalinlik"] / 2 if v["cizgi"] else 0)
         r.adjust(-pay, -pay, pay, pay)
+        if v["cizgi"] and any(v.get("uc") or ()):
+            r = r.united(cizgi_ve_uclar(v)[1].boundingRect().adjusted(-1, -1, 1, 1))
         orta = self.matris().map(r.center())
         for n in noktalar:
             n[0] -= r.x()
@@ -408,11 +485,14 @@ class Katman:
         v["w"], v["h"], self.x, self.y = r.width(), r.height(), orta.x(), orta.y()
 
     def _vektor_ciz(self, c):
-        v, yol = self.vektor, yol_kur(self.vektor)
+        v = self.vektor
         if v["dolgu"]:
-            c.fillPath(yol, dolgu_fircasi(v))
+            c.fillPath(yol_kur(v), dolgu_fircasi(v))
         if v["cizgi"]:
-            c.strokePath(yol, QPen(QColor(v["cizgi"]), v["kalinlik"], Qt.SolidLine, Qt.RoundCap, Qt.MiterJoin))
+            yol, uclar = cizgi_ve_uclar(v)
+            c.strokePath(yol, cizgi_kalemi(v))
+            if not uclar.isEmpty():
+                c.fillPath(uclar, QColor(v["cizgi"]))
 
     def _pay(self):
         """Yazının çevresinde kenar çizgisi, gölge ve hazır efekt için bırakılan yer."""
@@ -549,8 +629,8 @@ class Katman:
             else:
                 c.drawImage(QRectF(0, 0, w, h), im)
         elif self.vektor:
-            if self.vektor["dolgu"] and self.vektor["cizgi"] and (self.opaklik < 1 or self.karisim != "Normal"):
-                # Dolgu ile çizgi önce tek görüntü olur; yoksa üst üste geldikleri yer iki kez karışır.
+            if self.vektor["cizgi"] and (self.vektor["dolgu"] or any(self.vektor.get("uc") or ())) and (self.opaklik < 1 or self.karisim != "Normal"):
+                # Dolgu, çizgi ve ucu önce tek görüntü olur; yoksa üst üste geldikleri yer iki kez karışır.
                 ara = bos(c.device().width(), c.device().height())
                 ara.setDevicePixelRatio(c.device().devicePixelRatioF())
                 e = QPainter(ara)
@@ -712,18 +792,26 @@ def _svg_yol(yol):
     return "".join(d)
 
 
+def _svg_resim(im, en, boy, ad):
+    t = QBuffer()
+    t.open(QBuffer.WriteOnly)
+    if not im.save(t, "PNG"):
+        raise OSError(f"{ad} katmanı kaydedilemedi.")
+    return f'<image width="{en:g}" height="{boy:g}" preserveAspectRatio="none" xlink:href="data:image/png;base64,{base64.b64encode(bytes(t.data())).decode()}"/>'
+
+
 def svg(katmanlar, w, h):
     """Görünür katmanlar SVG olarak. Yazı da yola çevrilir: açan bilgisayarda yazı tipi olmasa da aynı görünür."""
-    def yol(d, dolgu, cizgi=None, kalinlik=0.0, kural="evenodd", birlesim="miter", ek=""):
+    def yol(d, dolgu, cizgi=None, kalinlik=0.0, kural="evenodd", birlesim="miter", ek="", uc="round"):
         return (f'<path d="{d}" fill="{dolgu or "none"}" fill-rule="{kural}" stroke="{cizgi or "none"}" '
-                f'stroke-width="{kalinlik:.3f}" stroke-linecap="round" stroke-linejoin="{birlesim}"{ek}/>')
+                f'stroke-width="{kalinlik:.3f}" stroke-linecap="{uc}" stroke-linejoin="{birlesim}"{ek}/>')
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">']
     for i, k in enumerate(katmanlar):
         if not k.gorunur or kirpma_gizli(katmanlar, i):
             continue
         kirpma = yol_kirpmasi(katmanlar, i)
-        if k.ayar or k.stil or k.yazi and k.yazi.get("efekt") or k.kirp and kirpma is None:
-            raise ValueError("Ayar katmanı, katman efekti, yazı efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
+        if k.ayar or k.stil or k.kirp and kirpma is None:
+            raise ValueError("Ayar katmanı, katman efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
         if kirpma is not None:
             s.append(f'<clipPath id="k{i}"><path d="{_svg_yol(kirpma)}" clip-rule="evenodd"/></clipPath><g clip-path="url(#k{i})">')
         T = k.matris()
@@ -732,6 +820,7 @@ def svg(katmanlar, w, h):
         if k.vektor:
             v = k.vektor
             d = "".join(_svg_yol(yol_kur({"yollar": [y]})) + "Z" * y["kapali"] for y in v["yollar"])
+            cizgi, uclar = cizgi_ve_uclar(v) if v["cizgi"] else (None, QPainterPath())
             dolgu = v["dolgu"]
             if dolgu and v.get("gecis"):
                 a, b = gecis_yeri(v)
@@ -740,7 +829,17 @@ def svg(katmanlar, w, h):
                 s.append(f'<{tur}Gradient id="r{i}" gradientUnits="userSpaceOnUse" {yer}><stop offset="0" stop-color="{dolgu}"/>'
                          f'<stop offset="1" stop-color="{v["gecis"]["renk"]}"/></{tur}Gradient>')
                 dolgu = f"url(#r{i})"
-            s.append(yol(d, dolgu, v["cizgi"], v["kalinlik"]))
+            kesik = f' stroke-dasharray="{" ".join(f"{x * v["kalinlik"]:.3f}" for x in kesik_boylari(v))}"' if v.get("kesik") else ""
+            bicim = {"ek": kesik, "uc": KAPLAR.get(v.get("kap"), (0, "round"))[1], "birlesim": KOSELER.get(v.get("kose"), (0, "miter"))[1]}
+            if uclar.isEmpty():
+                s.append(yol(d, dolgu, v["cizgi"], v["kalinlik"], **bicim))
+            else:  # uçlu çizgi dolgudan ayrı yazılır: yolu biraz kısadır
+                if dolgu:
+                    s.append(yol(d, dolgu))
+                s += yol(_svg_yol(cizgi), None, v["cizgi"], v["kalinlik"], **bicim), yol(_svg_yol(uclar), v["cizgi"], kural="nonzero")
+        elif k.yazi and k.yazi.get("efekt"):  # ışıltı, yankı gibi efektlerin SVG karşılığı yok: iki kat büyük resim olarak girer
+            _, im = k._yazi_resmi(2)
+            s.append(_svg_resim(im, *k.boyut(), k.ad))
         elif k.yazi:
             y, d = k.yazi, _svg_yol(k._yazi_yolu())
             kenar = 2 * y.get("kenar", 0)
@@ -762,11 +861,7 @@ def svg(katmanlar, w, h):
                 b, g, r = a[0, 0, :3]
                 s.append(f'<rect width="{en}" height="{boy}" fill="#{r:02x}{g:02x}{b:02x}"/>')
             else:
-                t = QBuffer()
-                t.open(QBuffer.WriteOnly)
-                if not QImage(a.data, en, boy, en * 4, BICIM).save(t, "PNG"):
-                    raise OSError(f"{k.ad} katmanı kaydedilemedi.")
-                s.append(f'<image width="{en}" height="{boy}" xlink:href="data:image/png;base64,{base64.b64encode(bytes(t.data())).decode()}"/>')
+                s.append(_svg_resim(QImage(a.data, en, boy, en * 4, BICIM), en, boy, k.ad))
         s.append("</g>" * (1 if kirpma is None else 2))
     return "\n".join(s + ["</svg>\n"])
 
@@ -852,6 +947,23 @@ def _parca_oku(d, derin):
             "karisim": d["karisim"] if d["karisim"] in KARISIM else "Normal", "stil": efekt.stil(d["stil"]) if d.get("stil") else None}
 
 
+def _cizgi_oku(v):
+    """Kenar çizgisinin isteğe bağlı biçimi; bozuk olan atılır."""
+    d, kesik, uc = {}, v.get("kesik"), v.get("uc")
+    if isinstance(kesik, str) and kesik in KESIK:
+        d["kesik"] = kesik
+    elif isinstance(kesik, list) and 2 <= len(kesik) <= 16 and len(kesik) % 2 == 0:
+        kesik = [min(max(float(x), 0.0), 1e4) for x in kesik]
+        if sum(kesik) > 0.05:
+            d["kesik"] = kesik
+    if isinstance(uc, list) and len(uc) == 2 and any(uc):
+        d["uc"] = [u if isinstance(u, str) and u in UCLAR else "" for u in uc]
+    for ad, olan in (("kap", KAPLAR), ("kose", KOSELER)):
+        if isinstance(v.get(ad), str) and v[ad] in olan:
+            d[ad] = v[ad]
+    return d
+
+
 def _vektor_oku(v, derin=0):
     sayi, renk = _sayi_oku, _renk_oku
     yollar = [{"kapali": bool(y["kapali"]), "n": [[sayi(x) for x in n] for n in y["n"]]} for y in v["yollar"]]
@@ -861,6 +973,7 @@ def _vektor_oku(v, derin=0):
     return {"yollar": yollar, "dolgu": renk(v["dolgu"]), "cizgi": renk(v["cizgi"]),
             "kalinlik": min(max(sayi(v["kalinlik"]), 0.01), 5000), "w": sayi(v["w"]), "h": sayi(v["h"]),
             **({"gecis": {"renk": renk(str(g["renk"])), "aci": sayi(g["aci"]) % 360, "daire": bool(g["daire"])}} if g else {}),
+            **_cizgi_oku(v),
             **({"qr": str(v["qr"])[:2000]} if v.get("qr") else {}),
             **({"parcalar": [_parca_oku(d, derin + 1) for d in v["parcalar"]], "yer": [sayi(x) for x in v["yer"]][:4]}
                if derin < 20 and v.get("parcalar") and len(v.get("yer") or ()) == 4 else {})}
@@ -1854,6 +1967,7 @@ class Studyo(AnaPencere):
               ("Akana'daki tahtaya", "tahta", "tahta"), ("Mergen'e, piksel çizim olarak", "piksel", "pikseller"),
               ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
+    EK_UZANTI = ()  # resim açma penceresinde fotoğrafların yanında görünen, modülün kendi açtığı türler
     VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
     uygulamayi_kapat = None  # pencere kapatılınca bütün Tayf'ı kapatan işlev; Fotoğraf penceresi verir
@@ -1978,6 +2092,22 @@ class Studyo(AnaPencere):
         self.vektor_kalin = Kaydirici("Kenar kalınlığı", 1, 200, 1, 6, arac=True, birim=" px")
         self.vektor_kalin.degisti.connect(lambda x: self._vektor_yaz(kalinlik=x))
         v.addWidget(self.vektor_kalin)
+        self.kesik, self.uclar = QComboBox(), (QComboBox(), QComboBox())
+        for ad, deger in (("Düz çizgi", None), ("Kesikli", "kesik"), ("Noktalı", "nokta")):
+            self.kesik.addItem(ad, deger)
+        self.kesik.setAccessibleName("Çizgi türü")
+        self.kesik.activated.connect(lambda _: self._vektor_yaz(kesik=self.kesik.currentData()))
+        for o, bas in zip(self.uclar, ("Baş", "Son")):
+            for deger, ad in UCLAR.items():
+                o.addItem(f"{bas}: {ad.lower()}", deger)
+            o.setAccessibleName(f"Çizginin {'başı' if bas == 'Baş' else 'sonu'}")
+            o.activated.connect(lambda _: self._vektor_yaz(uc=[x.currentData() for x in self.uclar]))
+        v.addWidget(self.kesik)
+        s = QHBoxLayout()
+        s.setSpacing(4)
+        for o in self.uclar:
+            s.addWidget(o, 1)
+        v.addLayout(s)
         s = QHBoxLayout()
         s.setSpacing(4)
         self.islem_d = []
@@ -2107,8 +2237,12 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         E(m, "Şablondan yeni...", self.sablondan, "Ctrl+Alt+N", foto=False)
         ac = E(m, "Fotoğraf aç...", self.fotograf_ac, "Ctrl+O", foto=False)
         E(m, "Proje aç...", self.proje_ac, "Ctrl+Shift+O", foto=False)
+        if self.BOLUM == 2:
+            E(m, "SVG aç...", self.svg_sor, foto=False)
         m.addSeparator()
         resim = E(m, "Resmi katman olarak ekle...", self.resim_ekle, "Ctrl+Shift+P")
+        if self.BOLUM == 2:
+            E(m, "SVG'yi çizime ekle...", lambda: self.svg_sor(True))
         m.addSeparator()
         kaydet = E(m, "Projeyi kaydet", self.proje_kaydet, "Ctrl+S")
         E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
@@ -2417,7 +2551,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         return not hata
 
     def _resim_sor(self, baslik):
-        tur = " ".join("*" + u for u in sorted(dosya.UZANTILAR))
+        tur = " ".join("*" + u for u in (*sorted(dosya.UZANTILAR), *self.EK_UZANTI))
         return QFileDialog.getOpenFileName(self, baslik, "", f"Resimler ({tur})")[0]
 
     def yeni_tuval(self):
@@ -2562,7 +2696,9 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
 
     def fotograf_ac(self):
         yol = self._resim_sor("Fotoğraf aç")
-        if yol and self.birakilabilir():
+        if yol.lower().endswith(self.EK_UZANTI):
+            self.proje_yukle(yol)
+        elif yol and self.birakilabilir():
             self._dene("Açılamadı", lambda: self.resimden_ac(resim_oku(yol), Path(yol).name, yol))
 
     def proje_ac(self):
@@ -2777,6 +2913,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 self.gecis_daire.setChecked(g["daire"])
                 self.gecis_aci.yaz(g["aci"])
             self.vektor_kalin.yaz(v["kalinlik"])
+            self.kesik.setVisible(bool(v["cizgi"]))
+            self.kesik.setCurrentIndex(self.kesik.findData(v.get("kesik")))
+            for o, u in zip(self.uclar, v.get("uc") or ("", "")):
+                o.setVisible(bool(v["cizgi"]) and not all(y["kapali"] for y in v["yollar"]))
+                o.setCurrentIndex(o.findData(u))
             self.geri_ayir_d.setVisible(self.CIZIM and bool(v.get("parcalar")))
         maske = bool(k and k.maske)
         self.maske_ekle_d.setVisible(bool(k and (k.im or k.ayar) and not maske))
@@ -2933,6 +3074,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         k.opaklik, k.karisim, k.kirp, k.grup = alt.opaklik, alt.karisim, alt.kirp, alt.grup
         if v.get("gecis"):
             k.vektor["gecis"] = {**v["gecis"], "aci": (v["gecis"]["aci"] + alt.aci) % 360}
+        k.vektor.update({ad: v[ad] for ad in ("kesik", "kap", "kose") if v.get(ad)})
         k.vektor["yer"] = [k.x, k.y, k.olcek, k.aci]
         k.vektor["parcalar"] = [{"ad": x.ad, "yer": [x.x, x.y, x.olcek, x.aci], "opaklik": x.opaklik, "karisim": x.karisim,
                                  **copy.deepcopy({"stil": x.stil, "vektor": x.vektor})} for x in parca]

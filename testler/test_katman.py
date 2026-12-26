@@ -144,11 +144,7 @@ def test_dayaniklilik():
         except ValueError:
             pass
     k.yazi["efekt"] = K.yaziefekt.yeni("neon", "#ffcc00")
-    try:
-        K.svg([k], 60, 60)
-        raise AssertionError("efekt SVG'de sessizce kayboldu")
-    except ValueError:
-        pass
+    assert "<image" in K.svg([k], 60, 60), "efektli yazı SVG'ye resim olarak girer"
 
 
 def test_studyo(d, cek):

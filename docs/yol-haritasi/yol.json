@@ -114,7 +114,8 @@
   {"id": "pikselkalan", "ad": "Piksel çizimde ileri araçlar, karo seti ve harita", "m": "piksel", "d": "bitti", "ilgili": ["pikseloyun"], "not": "Eğri, çokgen, sprey, renk geçişi, gölge ve resimli fırça, serbest dönüştürme, palete uydurma, karışım modu, gruplar, bağlı kareler, örnek resim, karo haritası.", "pr": 144},
   {"id": "temaayar", "ad": "Beş tema ve Ayarlar penceresi", "m": "ortak", "d": "bitti", "ilgili": ["9.2"], "not": "Beş tema, beş vurgu rengi, nötr fotoğraf tuvali, aranabilen Ayarlar ve yedekleme."},
   {"id": "pdfform", "ad": "PDF'te form, parola, kayıtlı imza ve değiştirme", "m": "pdf", "d": "bitti", "ilgili": ["pdfmodul"], "not": "Form alanlarını doldurma, AES-256 parola, bul ve değiştir, saklanan imza, çökmeye karşı ara kayıt."},
-  {"id": "kutucek", "ad": "Sayı kutularını fareyle çekerek ayarlama", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Bütün modüllerde; Shift hızlandırır, Ctrl inceltir, bir çekiş tek geri alma."}
+  {"id": "kutucek", "ad": "Sayı kutularını fareyle çekerek ayarlama", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Bütün modüllerde; Shift hızlandırır, Ctrl inceltir, bir çekiş tek geri alma."},
+  {"id": "kesikok", "ad": "Tulpar'da SVG açma, kesikli çizgi ve ok ucu", "m": "tulpar", "d": "bitti", "ilgili": ["5.1"], "not": "Şekil, yazı, geçiş ve gruplar düzenlenebilir gelir."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -151,7 +152,7 @@
   {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]}
 ]},
 {"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Çizimin eksikleri, GIF ve kısa video.","isler":[
-  {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "plan", "ilgili": ["cizim"]},
+  {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"]},
   {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "plan"},
   {"id": "5.3", "ad": "Serbest yol üzerinde yazı", "m": "tulpar", "d": "plan"},
   {"id": "5.4", "ad": "Vektör fırça", "m": "tulpar", "d": "plan"},

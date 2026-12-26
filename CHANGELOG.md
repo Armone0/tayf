@@ -8,6 +8,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Sayı kutuları:** bütün modüllerde kutuya basılı tutup sağa ya da sola çekince değer artar, azalır. Shift hızlandırır, Ctrl inceltir. Bütün çekiş tek Ctrl+Z ile geri alınır; yalnız tıklarsan eskisi gibi elle yazarsın.
 - **Korkut, elektro gitar:** gerçek kayıtlardan üç yeni çalgı: temiz, distorsiyonlu ve sert distorsiyonlu. "Rock grubu" şablonu artık bunlarla açılır.
+- **Tulpar, SVG açma:** SVG dosyaları şekilleri, yazıları, renk geçişleri ve gruplarıyla açılır, her parçası düzenlenir. Açık çizime de eklenir; dosyayı pencereye bırakman yeter.
+- **Tulpar, kesikli çizgi ve ok ucu:** çizgi kesikli ya da noktalı olur; başına ve sonuna ok, açık ok ya da yuvarlak konur. SVG'ye de öyle yazılır.
+- **Tulpar:** hazır yazı efektleri (ışıltı, yankı gibi) SVG'ye resim olarak yazılır; eskiden bu çizim SVG olarak kaydedilemiyordu.
 - **Bitig, form doldurma:** doldurulabilir PDF'lerde alanlar mavi görünür; tıkla ve yaz, kutuyu işaretle, listeden seç. Tab sıradaki alana geçer. Türkçe harfler doğru görünür.
 - **Bitig, parola:** Dosya > Parola koy. Kaydedilen PDF yalnız parolayla açılır (AES-256). Parolalı açılan PDF, kaydedilince de aynı parolayla kalır.
 - **Bitig, bul ve değiştir:** aranan yazıyı tek tek ya da hepsini birden değiştirir.
@@ -17,6 +20,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Düzeltildi
 
 - **Ayarlar:** tema, vurgu ve tuval rengi seçince pencere takılmıyor; geçiş yaklaşık dört kat hızlı.
+- **Akana'dan Tulpar'a:** kesikli çizgi artık onlarca ayrı parça değil, tek çizgi olarak gider.
 - **Bitig:** başka bir PDF'in arkasına eklenen form sayfasında yazılı değerler kaybolmaz.
 
 ## [2.17] - 2026-12-26
