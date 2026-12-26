@@ -98,11 +98,16 @@ class Metin(Katman):
                     yol.addPath(f.pathForGlyph(i).translated(q + QPointF(self._pay(), self._pay())))
         return yol
 
+    def _satir_kutulari(self):
+        if not self.kutulu():
+            return super()._satir_kutulari()
+        return [r.translated(self._pay(), self._pay()) for s in self.duzen()[0] if (r := s.naturalTextRect()).width() > 0]
+
     def ciz(self, c, ekran_orani=1.0):
         y, kutulu = self.yazi, self.kutulu()
         ozel = y and (self._pay() or y.get("kavis"))  # tuvalde görüntü olarak çizilir
         # PDF'te kenarlı ve kavisli yazı da vektör kalır; gölge bulanık, yarı saydam kenar ise üst üste bindiği için resim olur
-        vektor = ozel and isinstance(c.device(), QPdfWriter) and not y.get("golge") and (self.opaklik == 1 or not y.get("kenar"))
+        vektor = ozel and isinstance(c.device(), QPdfWriter) and not y.get("golge") and not y.get("efekt") and (self.opaklik == 1 or not y.get("kenar"))
         if not vektor and (ozel or not kutulu):
             super().ciz(c, ekran_orani)
             return
@@ -752,13 +757,13 @@ class Sayfa(DuzenStudyo):
 
     @staticmethod
     def _kutu_uygula(k, d):
-        once = k.matris().map(QPointF(0, 0))
+        once = k.matris().map(QPointF(k._pay(), k._pay()))
         k.yazi = {**KUTU, **k.yazi, **d}
         k.degisti()
         if k.kutulu() and not k.yazi["yuk"]:
             k.yazi["yuk"] = min(math.ceil(k.duzen()[1]), 30000)
             k.degisti()
-        fark = once - k.matris().map(QPointF(0, 0))
+        fark = once - k.matris().map(QPointF(k._pay(), k._pay()))
         k.x, k.y = k.x + fark.x(), k.y + fark.y()
 
     def _yazi_tikla(self, q):

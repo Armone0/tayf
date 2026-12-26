@@ -460,7 +460,7 @@ def tasarim_egitimi(p):
         ("Umay: hazır tasarımlar", "Gönderi, hikâye, afiş ve sunum için. Boş sayfadan değil, hazır bir tasarımdan başlarsın.", lambda: [], None, None),
         ("Şablon seç", "Soldan beğendiğin tasarıma tıkla. Sayfanın yerine geçer, boyutuna kendisi uyar.",
          lambda: [p.yigin], basla("sablon"), yapildi),
-        ("Yazıyı değiştir", "Tasarımdaki bir yazıya <b>çift tıkla</b> ve sağdaki kutuya yaz. Yazı tipi, boyu ve rengi hemen altında.",
+        ("Yazıyı değiştir", "Tasarımdaki bir yazıya <b>çift tıkla</b> ve yaz. Yazı tipi, rengi, kavisi ve hazır <b>efektler</b> sağda.",
          lambda: [p.s, p.panel], basla("yazi"), yapildi),
         ("Öğe ekle", "Bir şekle, ikona ya da çerçeveye tıkla ya da tasarıma sürükle. Fotoğrafı çerçevenin üstüne bırakırsan içine oturur.",
          lambda: [p.yigin, p.s], basla("oge"), yapildi),
