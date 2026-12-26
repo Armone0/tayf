@@ -1,12 +1,14 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Çizim ve Sayfa'nın ortak düzenleme araçları. Çalıştır: python testler/test_duzen.py [görüntü klasörü]"""
+import io
+import math
 import sys
 import tempfile
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QMimeData, QPoint, QPointF, Qt
+from PyQt5.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QImage, QPainter, QWheelEvent
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
@@ -147,6 +149,108 @@ def test_toplu_donusum():
     kapat(p)
 
 
+def test_dondurme():
+    """Düz açılara oturur, 90 derece çevrilir ve sıfırlanır; çerçevedeki fotoğraf çerçevesiyle birlikte döner."""
+    p = kur(kare("a", 900, 700, 400, 200))
+    orta = QPointF(p.s.katman().x, p.s.katman().y)
+
+    def dondur(aci, tus=Qt.NoModifier):
+        T = p.s.gorunus()
+        m, r = T.map(orta), math.radians(aci - 90)
+        hedef = m + QPointF(math.cos(r), math.sin(r)) * 200
+        q = p.s.tutamaclar()[1]["dondur"][0].toPoint()
+        QTest.mousePress(p.s, Qt.LeftButton, tus, q)
+        suruk(p.s, hedef, tus)
+        QTest.mouseRelease(p.s, Qt.LeftButton, tus, hedef.toPoint())
+        return p.s.secililer()
+    assert dondur(93)[0].aci == 90 and 35 < dondur(38)[0].aci < 41 and dondur(4)[0].aci == 0
+    assert 2 < dondur(4, Qt.ControlModifier)[0].aci < 6, "Ctrl ile oturmaz"
+    p.aci_sifirla()
+    p.foto_koy(foto(), "f", p._cerceve())
+    assert len(p.s.secililer()) == 2 and p.yer_kutu["aci"].isEnabled()
+    p.yer_kutu["aci"].setValue(33)
+    assert [round(k.aci) for k in p.s.secililer()] == [33, 33] and len({(round(k.x), round(k.y)) for k in p.s.secililer()}) == 1
+    assert [k.aci for k in dondur(178)] == [180, 180]
+    p.cevir(-90)
+    assert [k.aci for k in p.s.secililer()] == [90, 90]
+    p.aci_sifirla()
+    assert [k.aci for k in p.s.secililer()] == [0, 0] and not p.don_d[2].isEnabled()
+    kapat(p)
+
+
+def test_tasan():
+    """Ekrandan büyük öğenin tutamaçları görünen kenarda durur ve tutulur; Sayfaya sığdır onu sayfaya alır."""
+    p = kur(kare("a", 100, 100, 300, 200))
+    k = p.s.katman()
+    assert p.sigdir_d.isHidden()
+    p.yer_kutu["olcek"].setValue(3000)
+    assert not p.sigdir_d.isHidden()
+    n = [q for q in (x for t in p.s.tutamaclar()[1].values() for x in t)]
+    assert all(p.s.rect().contains(q.toPoint()) for q in n)
+    q, m = p.s.tutamaclar()[1]["boyut"][2], p.s.gorunus().map(QPointF(k.x, k.y))
+    QTest.mousePress(p.s, Qt.LeftButton, Qt.NoModifier, q.toPoint())
+    suruk(p.s, (q + m) / 2)
+    QTest.mouseRelease(p.s, Qt.LeftButton, Qt.NoModifier, ((q + m) / 2).toPoint())
+    assert 14 < k.olcek < 16, k.olcek
+    p.sayfaya_sigdir()
+    r = D.kutusu([k])
+    assert QRectF(-1, -1, p.s.w + 2, p.s.h + 2).contains(r) and p.sigdir_d.isHidden() and max(r.width() / p.s.w, r.height() / p.s.h) > 0.99
+    kapat(p)
+
+
+def test_toplu_ayar():
+    """Sağdaki ayar seçililerin hepsine tek geri alma adımıyla uygulanır; çerçevede yalnız çerçeveye."""
+    p = kur(*uc())
+    a, b, c = p.s.katmanlar[-3:]
+    a.opaklik = 0.5
+    p.adim()
+    bas(p, 400, 400)
+    bas(p, 1000, 600, Qt.ShiftModifier)
+    assert p.secili_ad.text() == "Seçili: 2 öğe" and "karışık" in p.opaklik.ad.text() and not p.grupla_d.isHidden() and p.grup_coz_d.isHidden()
+    sira = p.sira
+    p.opaklik._yeni(30)
+    p._vektor_yaz(dolgu="#00ff00")
+    p._bekleyeni_yaz()
+    assert [k.opaklik for k in (a, b, c)] == [0.3, 0.3, 1] and [k.vektor["dolgu"] for k in (a, b, c)] == ["#00ff00", "#00ff00", "#cc0000"]
+    assert p.sira == sira + 1 and "karışık" not in p.opaklik.ad.text()
+    p.gecis_ac.click()
+    p._gecis_yaz(aci=10)
+    assert a.vektor["gecis"]["aci"] == b.vektor["gecis"]["aci"] == 10 and a.vektor["gecis"] is not b.vektor["gecis"]
+    p.grupla_d.click()
+    assert p.grupla_d.isHidden() and not p.grup_coz_d.isHidden()
+    p.grup_coz_d.click()
+    assert not p.s.katmanlar[-3].grup and not p.grupla_d.isHidden()
+    bas(p, 1800, 1300)
+    p.foto_koy(foto(), "f", p._cerceve())
+    p.opaklik._yeni(40)
+    p._bekleyeni_yaz()
+    assert c.opaklik == 0.4 and p.s.katman().opaklik == 1
+    kapat(p)
+
+
+def test_geri_ayir(d):
+    """Tek şekil yapılanlar projeden açıldıktan, taşınıp döndürüldükten sonra da kendi renkleriyle ayrılır."""
+    p = kur(kare("a", 300, 300, 200, 200, "#ff0000"), kare("b", 400, 400, 200, 200, "#0000ff"))
+    p.hepsini_sec()
+    n = len(p.s.katmanlar)
+    p.sekil_islem("united")
+    assert len(p.s.katmanlar) == n - 1 and not p.geri_ayir_d.isHidden()
+    k = p.s.katman()
+    D.donustur([k], QPointF(k.x + 100, k.y), 90, 2)
+    p.adim()
+    w, h, L = K.proje_oku(io.BytesIO(K.proje_bayt(p.s.w, p.s.h, p.s.katmanlar)))
+    p.s.katmanlar[:] = L
+    p.adim()
+    p.sekil_ayir()
+    assert secili(p) == ["a", "b"] and len(p.s.katmanlar) == n
+    a, b = p.s.secililer()
+    assert (a.vektor["dolgu"], b.vektor["dolgu"]) == ("#ff0000", "#0000ff") and a.aci == b.aci == 90 and a.olcek == b.olcek == 2
+    assert abs(b.x - a.x + 200) < 1 and abs(b.y - a.y - 200) < 1, (a.x, a.y, b.x, b.y)
+    p.git(-1)
+    assert len(p.s.katmanlar) == n - 1
+    kapat(p)
+
+
 def test_grup_kilit(d, cek):
     p = kur(*uc())
     p.hepsini_sec()
@@ -246,7 +350,7 @@ def test_hizala():
     p.yer_kutu["x"].setValue(50)
     p.yer_kutu["y"].setValue(60)
     r = D.kutusu(p.s.secililer())
-    assert (round(r.left(), 3), round(r.top(), 3)) == (50, 60) and not p.yer_kutu["aci"].isEnabled()
+    assert (round(r.left(), 3), round(r.top(), 3)) == (50, 60) and not p.yer_kutu["olcek"].isEnabled()
     bas(p, 1800, 1300)
     p.yer_kutu["olcek"].setValue(50)
     p.yer_kutu["aci"].setValue(-90)
@@ -635,7 +739,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("grup", lambda: test_grup_kilit(Path(d), cek)),
+        for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("dondurme", test_dondurme), ("tasan", test_tasan), ("toplu_ayar", test_toplu_ayar), ("geri_ayir", lambda: test_geri_ayir(Path(d))), ("grup", lambda: test_grup_kilit(Path(d), cek)),
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),

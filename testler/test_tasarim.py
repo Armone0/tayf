@@ -132,6 +132,33 @@ def test_yazi():
     kapat(p)
 
 
+def test_uzayan_yazi():
+    """Uzayan yazı altındakinin üstüne binmez, kısalınca alttaki yerine döner; ayar seçili bütün yazılara uygulanır."""
+    p = pencere()
+    p.hazir_yazi("Metin ekle")
+    ust = p.s.katman()
+    p.hazir_yazi("Metin ekle")
+    alt = p.s.katman()
+    alt.y = ust.y + ust.boyut()[1] + 10
+    p.oge_koy("Şekiller", "Kare", QPointF(540, 150))
+    kare_ = p.s.katman()
+    p.adim()
+    yer, kare_y = alt.y, kare_.y
+    p.s.tiklandi.emit(next(i for i, k in enumerate(p.s.katmanlar) if k is ust))
+    p.y_metin.setPlainText("bir\niki\nüç\ndört")
+    kutu = Z.kutusu
+    assert alt.y > yer + 50 and kutu([alt]).top() >= kutu([ust]).bottom() and kare_.y == kare_y
+    p.y_metin.setPlainText("bir")
+    assert abs(alt.y - yer) < 0.01
+    p.s._sec([ust, alt], next(i for i, k in enumerate(p.s.katmanlar) if k is alt))
+    p._yazi_yaz(renk="#123456")
+    p.y_boy.setValue(80)
+    assert {k.yazi["renk"] for k in (ust, alt)} == {"#123456"} and {round(k.yazi["boy"] * k.olcek) for k in (ust, alt)} == {80}
+    assert all(b.isHidden() for b in p.islem_d), "tek şekil varken birleştirme düğmesi çıkmaz"
+    p._bekleyeni_yaz()
+    kapat(p)
+
+
 def test_fare():
     """Köşe yazıyı büyütür, yan tutamaç genişliğini değiştirir (öbür kenar yerinde kalır), boş yer seçimi bırakır."""
     p = pencere()
@@ -286,7 +313,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_fare, test_renk_zemin, test_foto):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, test_fare, test_renk_zemin, test_foto):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

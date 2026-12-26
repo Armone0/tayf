@@ -505,3 +505,41 @@ def uyarla(katmanlar, w, h, w2, h2):
         else:
             tasi(i, kenar(r.x(), r.width(), w, w2), kenar(r.y(), r.height(), h, h2), o)
     return L
+
+
+class Itme:
+    """Uzayan yazı altındakinin üstüne binmesin: değen parçalar aşağı kayar, yazı kısalınca eski yerlerine döner."""
+
+    def __init__(self, k, katmanlar):
+        self.k, self.sayi, self.alt, self.pay = k, len(katmanlar), kutusu([k]), k.yazi["boy"] * k.olcek
+        d = {}
+        for i, x in enumerate(katmanlar):
+            if x is k or x.kilit or x.ayar or not x.gorunur:
+                continue
+            t = taban(katmanlar, i) if x.kirp else None
+            d.setdefault(("g", x.grup) if x.grup and x.grup != k.grup else id(x if t is None else katmanlar[t]), []).append(x)
+        self.parcalar = sorted(((kutusu(b), [(x, x.y) for x in b]) for b in d.values()), key=lambda p: p[0].top())
+        self._not()
+
+    def _not(self):
+        self.son = [(x, x.x, x.y) for _, b in self.parcalar for x, _ in b]
+        self.ust = kutusu([self.k]).top()
+
+    def gecerli(self, k, katmanlar):
+        """Arada başka bir şey oynadıysa, eklendiyse ya da geri alındıysa yerler yeniden okunur."""
+        return (k is self.k and len(katmanlar) == self.sayi and abs(kutusu([k]).top() - self.ust) < 0.5
+                and all(any(x is y for y in katmanlar) and (x.x, x.y) == (a, b) for x, a, b in self.son))
+
+    def uygula(self):
+        engeller = [(self.alt, kutusu([self.k]))]
+        for r, b in self.parcalar:
+            kay = 0
+            for eski, yeni in engeller:
+                bosluk = r.top() - eski.bottom()
+                if bosluk >= -0.3 * self.pay and min(r.right(), yeni.right()) > max(r.left(), yeni.left()):
+                    kay = max(kay, yeni.bottom() + min(bosluk, 0.25 * self.pay) - r.top())
+            for x, y in b:
+                x.y = y + kay
+            if kay:
+                engeller.append((r, r.translated(0, kay)))
+        self._not()
