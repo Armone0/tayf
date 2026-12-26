@@ -368,6 +368,26 @@ def test_nokta_renk():
     assert I.fark_adi(ayarli(), iki) == "Nokta rengi eklendi"
 
 
+def test_renk_aktar():
+    """Renk dağılımı örneğe yaklaşır, eğriler yükselir ve geçerlidir; kendi rengini alan fotoğraf değişmez."""
+    rng = np.random.default_rng(1)
+    im = cv2.GaussianBlur(rng.integers(0, 256, (120, 160, 3), np.uint8), (0, 0), 3)
+    im = cv2.normalize(im, None, 20, 230, cv2.NORM_MINMAX)
+    kirp = I.varsayilan()["kirp"]
+    ornek = np.clip(im[::-1] / 255 * np.float32([1.0, 0.7, 0.45]) + np.float32([0.1, 0, 0]), 0, 1).astype(np.float32)
+    p = I.renk_aktar(im, kirp, ornek)
+    ort = lambda c: c.reshape(-1, 3).mean(0)
+    once, sonra = np.abs(ort(im / 255) - ort(ornek)).max(), np.abs(ort(I.isle(im, p)) - ort(ornek)).max()
+    assert sonra < once * 0.4, (once, sonra)
+    assert I.temizle(json.loads(json.dumps(p))) == p
+    for k in "rgb":
+        n = np.array(p["egri"][k])
+        assert (np.diff(n[:, 0]) > 0).all() and (np.diff(n[:, 1]) >= 0).all(), n
+    p = I.renk_aktar(im, kirp, I.isle(im, ayarli()))
+    assert np.abs(I.isle(im, p) - im / 255).max() < 0.02 and p["doygunluk"] == 0
+    I.renk_aktar(im * 0, kirp, ornek), I.renk_aktar(im, kirp, ornek * 0)  # düz fotoğraf çökertmez
+
+
 def test_toz_goster():
     """Düz göğe konan silik toz görünür, yumuşak geçiş karanlık kalır; bölge ölçekle büyür."""
     for k in (1, 2):
