@@ -43,6 +43,10 @@ class Biquad:
                                  (A + 1 + (A - 1) * c + r, -2 * (A - 1 + (A + 1) * c), A + 1 + (A - 1) * c - r)),
             "yuksekraf": lambda: ((A * (A + 1 + (A - 1) * c + r), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - r)),
                                   (A + 1 - (A - 1) * c + r, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - r))}[tur]()
+        self.koy(b, a)
+
+    def koy(self, b, a):
+        """Katsayıları doğrudan verir."""
         self.b, (a1, a2) = np.array(b) / a[0], np.array(a[1:]) / a[0]
         self.a1, self.a2 = a1, a2
         kok = np.sqrt(complex(a1 * a1 - 4 * a2))

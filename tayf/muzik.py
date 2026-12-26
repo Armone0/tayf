@@ -28,6 +28,7 @@ import tema
 from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
 from muzikmakam import Makamli
+from muzikolcum import Olcumlu
 from muzikoto import Otomasyonlu
 from muzikefekt import BozmaEgrisi, Efektli, EkolayzerEgrisi
 from muzikkit import COK_KAYITLI, Kitli, PedPaneli
@@ -319,7 +320,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, AnaPencere):
     AD, BOLUM = "Korkut", 4
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -513,7 +514,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
         for w, ad in zip(self._oto_kur(serit, izgara, alan), ("Otomasyon", "Denetçiler")):
             self.sekme.addTab(w, ad)
         self.sekme.addTab(self._sesler_kur(Olcer), "Sesler")
-        for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz", "dalga")):
+        self.sekme.addTab(self._olcum_kur(serit, dilimler, alan), "Ölçerler")
+        for i, r in enumerate(("adimlar", "piyano", "faderler", "egri", "topuz", "dalga", "olcer")):
             self.sekme.setTabIcon(i, tema.simge(r, tema.YAZI2))
         self.sekme.currentChanged.connect(lambda _: self._sekme_degisti())
         self.duzen_d = MenuDugmesi("Düzen 1")
@@ -846,7 +848,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
         E(m, "MIDI klavyeyi bul", self.midi_yenile)
 
         m = cubuk.addMenu("&Görünüm")
-        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"))):
+        for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"), ("Ölçerler", "Shift+F12"))):
             E(m, ad, lambda i=i: self.sekme.setCurrentIndex(i), tus).setIcon(self.sekme.tabIcon(i))
         m.addSeparator()
         self.e_ters = E(m, "Düzen altta", lambda _: self._yerlesim_degisti(), secmeli=True)
@@ -1224,6 +1226,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
                 self.tik = m.tik
                 self._konum_goster()
         self._oto_yurut()
+        self._olcum_yurut()
         for o in (self.duzen, self.piyano, self.egriler):
             if o.isVisible():
                 o.yurut()
@@ -1267,6 +1270,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
             if self.caliyor:
                 self.cal()
             self.ekran_t.stop()
+            if self.o_mik:
+                self.o_mik.kapat()
+                self.o_mik = None
             self.midi.kapat()
             self.motor.kapat()
 
@@ -1778,6 +1784,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
         self.duzen.update()
         if i == 5:
             self._sesler_ac()
+        elif i == 6:
+            self._olcum_ac()
         elif i == 1:
             self.piyano.ortala()
             self.piyano.setFocus()
@@ -2347,6 +2355,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, AnaPencere):
         self.sesi_kapat()
         self.ses_isci.kapat()
         self.dok_isci.kapat()
+        self.o_isci.kapat()
         self.aktar_isci.kapat()
 
     def closeEvent(self, e):

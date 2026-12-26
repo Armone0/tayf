@@ -23,6 +23,7 @@ import motor
 import muzik
 import muzikkit
 import muzikmakam
+import muzikolcum
 import muzikses
 import ses
 import uygulama
@@ -845,6 +846,71 @@ def kitler(w, d):
     w.kayitli = w.gecmis[w.sira]
 
 
+def olcerler(w):
+    """Ölçerler sekmesi: çalan sesi alır, kapanınca bırakır; mikrofondan akort; bütün şarkının yüksekliği."""
+    w.belge(beste.ornek(), {}, "örnek")
+    w.sekme.setCurrentIndex(6)
+    o = w.olcerler
+    assert w.motor.dinlenen == 0 and w.o_kaynak.count() == len(w.v["mikser"]) + 1
+    w.kip(True)
+    w.cal()
+    bekle(lambda: o.yuksek.y.kisa > -40, 60)
+    assert o.buyuk.d is not None and o.buyuk.d.max() > -50 and o.uyum.u is not None
+    for ad in ("spektrogram", "osiloskop"):
+        w.o_dugme[ad].click()
+        QTest.qWait(150)
+        assert o.buyuk.tur == ad
+    assert (o.buyuk.gram != o.buyuk.renkler[0]).any()
+    ms = o.buyuk.ms
+    o.buyuk.fare = QPoint(100, 50)
+    for ad in ("spektrum", "spektrogram", "osiloskop"):
+        o.buyuk.sec(ad)
+        assert not o.grab().isNull()
+    w.cal()
+    assert o.buyuk.dalga().shape == (2, int(ms / 1000 * ses.HIZ))
+    w.sekme.setCurrentIndex(0)
+    bekle(lambda: w.motor.dinlenen is None, 5)
+    w.sekme.setCurrentIndex(6)
+    acik = []
+
+    class Sahte:
+        hiz = 22050
+
+        def __init__(self, ad, veri):
+            self.n = 0
+            self.t = QTimer(w, interval=20, timeout=lambda: veri(self.ses()))
+            self.t.start()
+            acik.append(self)
+
+        def ses(self):
+            t = (np.arange(441) + self.n) / 22050
+            self.n += 441
+            return (np.sin(2 * np.pi * 147.5 * t) * 0.3).astype(np.float32)[None].repeat(2, 0)
+
+        def kapat(self):
+            self.t.stop()
+            acik.remove(self)
+    eski, w.mikrofon = w.mikrofon, Sahte
+    w.o_kaynak.setCurrentIndex(w.o_kaynak.findData(-1))
+    w._olcum_kaynagi()
+    bekle(lambda: o.akort.f and abs(o.akort.f - 147.5) < 0.5, 20)
+    assert len(acik) == 1 and w.motor.dinlenen is None and muzikolcum.olcum.nota(o.akort.f)[0] == 50
+    cek(w, "olcer")
+    w.sekme.setCurrentIndex(0)
+    bekle(lambda: not acik, 5)
+    w.mikrofon = eski
+    w.sekme.setCurrentIndex(6)
+    w.sarkiyi_olc()
+    bekle(lambda: o.yuksek.sarki is not None, 90)
+    assert -30 < o.yuksek.sarki.butun < -5 and "LUFS" in w.bildirim.yazi.text() and w.o_sarki.isEnabled() and len(o.yuksek.satirlar()) == 3
+    o.sifirla()
+    assert o.yuksek.sarki is None and len(o.yuksek.satirlar()) == 5
+    w.o_la.setValue(432)
+    assert o.akort.la == 432 and w._sakli("la") == [432]
+    w.sekme.setCurrentIndex(0)
+    w.kayitli = w.gecmis[w.sira]
+
+
 def dosyalar(w, d):
     x = np.zeros((2, 20000), np.float32)
     x[:, :8000] = 0.4 * np.sin(np.arange(8000) * 0.06)
@@ -950,6 +1016,8 @@ def main(d):
     print("tamam klipler")
     kitler(w, d)
     print("tamam kitler")
+    olcerler(w)
+    print("tamam olcerler")
     w.yeni()
     makamlar(w)
     print("tamam makamlar")

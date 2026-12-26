@@ -21,6 +21,7 @@ import kayitli
 import klip
 import makam
 import motor
+import olcum
 import otomasyon
 import ses
 import sesefekt
@@ -272,6 +273,36 @@ def mikser():
     v = bir_vurus()
     v["salinim"], v["desenler"][0]["nota"] = 50, {"1": [[0, 0, 60, 100, 0], [ADIM, 0, 60, 100, 0]]}
     assert [o[0] for o in beste.desen_olaylari(v, v["desenler"][0])] == [0, ADIM + ADIM / 3]
+
+
+def olcumler():
+    # BS.1770: tek kanalda tam düzeyde 997 Hz -3,01 LUFS
+    s = sinus(997, 12 * HIZ, 1.0)
+    y = olcum.olc(s * [[1], [0]])
+    assert max(abs(y.butun + 3.01), abs(y.anlik + 3.01), abs(y.kisa + 3.01)) < 0.02 and abs(y.tepe) < 0.02
+    # sessiz yer sayılmaz; parça boyu sonucu değiştirmez
+    x = np.concatenate([s * 0.1, s * 0, s * 0.05], 1).astype(np.float32)
+    a, b = olcum.olc(x), olcum.Yukseklik()
+    for i in range(0, x.shape[1], 777):
+        b.ver(x[:, i:i + 777])
+    assert abs(a.butun - b.butun) < 0.05 and -23 < a.butun < -21 and 5.5 < a.aralik < 8.5
+    # gerçek tepe örneklerin arasındadır
+    t = np.arange(HIZ)
+    q = np.sin(np.pi / 2 * t + np.pi / 4)
+    y = olcum.olc(np.stack([q, q]).astype(np.float32))
+    assert np.abs(q).max() < 0.708 and abs(y.tepe) < 0.2
+    assert olcum.Yukseklik().butun == -np.inf
+    # perde: temeli zayıf telli çalgıda bile doğru oktav
+    t = np.arange(8192) / HIZ
+    for f in (41.2, 82.41, 146.83, 440, 1318.5):
+        z = sum(np.sin(2 * np.pi * f * k * t + k) * g for k, g in ((1, 0.1), (2, 0.4), (3, 0.2)))
+        assert abs(1200 * np.log2(olcum.perde(z) / f)) < 1, f
+    assert olcum.perde(np.random.default_rng(0).normal(0, 0.1, 8192)) is None and olcum.perde(np.zeros(8192)) is None
+    assert olcum.nota(446)[0] == 69 and abs(olcum.nota(446)[1] - 23.4) < 0.1 and olcum.nota(432, 432) == (69, 0.0)
+    s = sinus(300, 5000)
+    assert olcum.uyum(s) > 0.999 and olcum.uyum(s * [[1], [-1]]) < -0.999 and olcum.uyum(s * 0) is None
+    d = olcum.Tayf().isle(sinus(1000, 8192, 0.5)[0])
+    assert abs(olcum.SIKLIK[d.argmax()] - 1000) < 40 and abs(d.max() + 6) < 0.6
 
 
 def projeler(d):
@@ -884,7 +915,7 @@ def klipler(d):
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

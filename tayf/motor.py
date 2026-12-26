@@ -190,6 +190,7 @@ class Motor:
         self.metronom, self.durunca_sus, self.sonsuz = False, True, False  # sonsuz: mikrofon kaydında şarkı bitince durma
         self.oran, self.sessizlik = {}, {}
         self.oto, self.denetim, self.son_tepe = {}, otomasyon.Isleyici(), []  # {hedef: şu anki değeri}, denetçiler, izlerin önceki parçadaki tepesi
+        self.dinlet, self.ham = None, deque(maxlen=64)  # ölçülen mikser izi, pencereye gidecek sesi
         self.izle, self.izlenen = None, deque(maxlen=8)  # ekranda tayfı çizilen efektin no'su, son çıkışı
         self.mesgul, self.son, self.no = False, {}, 0  # notalar arka planda hazırlanıyor, nota()'daki son, çal/dur/git emirlerinin sayısı
         self.yuk = 0.0
@@ -483,6 +484,8 @@ class Motor:
             if self.sessizlik[i] > 40 and np.abs(x).max() < 1e-5 and not any(sesefekt.EFEKTLER[e["tur"]].BOSLUK for e in m["efekt"]):  # yankının tekrarları arasında uzun boşluk olabilir
                 self.sessizlik[i] = 9999
             cikti[i] = x = x * self._yumusak(i, kazanc(m["duzey"]) * ses.yay(1, m["pan"] / 100) * np.float32(i in p.duyulan))
+            if i == self.dinlet:
+                self.ham.append(x)
             y = np.abs(x).max(1)
             tepe[i] = y.max()
             np.maximum(self.tepe[i], y, out=self.tepe[i])
