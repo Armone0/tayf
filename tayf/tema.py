@@ -346,6 +346,9 @@ QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4p
 QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik.png"); width: 12px; height: 12px;
     subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }}
 QToolButton::menu-indicator {{ right: 0; }}
+QToolButton#anahtar[popupMode="1"] {{ padding-right: 25px; }}
+QToolButton#anahtar::menu-button {{ width: 19px; border: none; border-left: 1px solid {KENAR}; }} QToolButton#anahtar::menu-button:hover {{ background: {KENAR}; }}
+QToolButton::menu-arrow {{ image: url("{k}/acik.png"); width: 12px; height: 12px; }}
 QToolButton#gonder {{ padding: 4px 25px 4px 12px; margin: 0 6px; }} QToolButton#gonder::menu-indicator {{ right: 9px; }}
 QPushButton[menulu="true"] {{ padding-right: 18px; text-align: left; }}
 QPushButton#secim {{ background: {GIRDI}; padding-left: 6px; }}

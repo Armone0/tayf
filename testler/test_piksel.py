@@ -835,7 +835,7 @@ def test_animasyon(d):
     surukle(s, (8, 8))
     p.kat_birlestir()
     assert len(p.b.katmanlar) == 1 and (8, 8) in dolular(p, KIRMIZI) and not P.tum(p.b, p.b.katmanlar[0])[0][8, 8, 3]
-    p.kare_ekle(False)
+    p.yeni_d.menu().actions()[0].trigger()
     assert p.b.kare == 2 and not p.im.any()
     p.kare_ekle(False)
     # kaydetme: gezinmek değişiklik sayılmaz, süre değiştirmek sayılır
