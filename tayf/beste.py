@@ -28,7 +28,7 @@ import modul
 import sesefekt
 
 PPQ, ADIM, OLCU = 96, 24, 384
-SURUM, UZANTI = 8, ".tmz"
+SURUM, UZANTI = 9, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 25
 YENI_EFEKT = ("kayitoda", "cokbant", "parlat", "cizgi", "amfi", "oyun")  # 6. biçimle gelenler
@@ -158,6 +158,11 @@ def _derin(v):
     """7. biçimle gelen çalgı ya da efekt var mı."""
     return (any(t in derin.AYARLAR or t == "eklenti" for k in v["kanallar"] for t in (k["tur"], *(p["tur"] for p in k["ayar"].get("pedler", ()))))
             or any(e["tur"] in DERIN_EFEKT for _, e in sesefekt.efektler(v)))
+
+
+def _gercek(v):
+    """9. biçimle gelen gerçek çalgı var mı."""
+    return any(t in calgi.GERCEK for k in v["kanallar"] for t in (k["tur"], *(p["tur"] for p in k["ayar"].get("pedler", ()))))
 
 
 def _yeni_mikser(v):
@@ -438,7 +443,7 @@ def kaydet(v, ornekler, yol):
     klipler = {p["klip"]["ses"] for x in (v, *v.get("duzenler", ())) for p in x.get("parcalar", ()) if "klip" in p} | {h["klip"]["ses"] for h in (v.get("sahne") or {}).get("hucre", ()) if "klip" in h}
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         boy = max((len(n) for d in v["desenler"] for l in d["nota"].values() for n in l), default=5)  # eski Tayf bunları okuyamaz, "daha yeni" desin
-        surum = 8 if any(e["tur"] == "modul" for _, e in sesefekt.efektler(v)) else 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
+        surum = 9 if _gercek(v) else 8 if any(e["tur"] == "modul" for _, e in sesefekt.efektler(v)) else 7 if _derin(v) else 6 if _yeni_mikser(v) else 5 if any(k["tur"] in ("kayit", "kit") for k in v["kanallar"]) else 4 if klipler else 3 if boy > 8 or any(k["tur"] in calgi.BICEMLI for k in v["kanallar"]) else 2 if boy > 5 else 1
         z.writestr("beste.json", json.dumps({**v, "surum": surum}, ensure_ascii=False))
         for ad, x in ornekler.items():
             if ad in kullanilan | klipler:
@@ -627,7 +632,7 @@ def midi_yaz(yol, v, sarki=True, desen=None):
                 s += [(round(b), 1, p, g), (max(round(b + u), round(b) + 1), 0, p, 0)]
         if not s:
             continue
-        kan, son = 9 if k["tur"] in ("davul", "kit") else [x for x in range(16) if x != 9][i % 15], 0
+        kan, son = 9 if k["tur"] in calgi.KISA else [x for x in range(16) if x != 9][i % 15], 0
         ad = k["ad"].encode()
         veri = b"\x00\xff\x03" + _degisken(len(ad)) + ad
         for t, ac_, p, g in sorted(s):

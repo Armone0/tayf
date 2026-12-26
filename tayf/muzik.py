@@ -270,8 +270,8 @@ ARAC_KAROLARI = (
     ("Türk müziği", (("Makam ezgisi", "Makam ezgisi", "nota"), ("Tezene vuruşu", "Tezene", "tel"), ("Süsle", "Süsle", "imza"), ("Koma seslerine çek", "Komala", "koma"), ("Makamlar", "Makamlar", "kitap"))),
 )
 ARAC_AD = {"Strum": "Tel tarama", "Flam": "Çift vuruş"}  # ekrandaki adı; besteci.ARACLAR'daki anahtar değişmez
-TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "tablo": "dalga", "topla": "olcer", "fm4": "piyano", "tane": "dalga", "yayli": "strum", "ornek": "dalga", "kayit": "nota", "kit": "davul", "eklenti": "tasarim"}
-HAZIR_SIMGE = {"Kit": "adimlar", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum", "Yaylı": "strum", "Dalga tablosu": "dalga", "Derin sentez": "piyano", "Tanecikli": "sivi"}
+TUR_SIMGE = {"davul": "davul", "tel": "tel", "baglama": "tel", "ney": "ney", "piyano": "piyano", "org": "piyano", "fm": "piyano", "sentez": "dalga", "tablo": "dalga", "topla": "olcer", "fm4": "piyano", "tane": "dalga", "yayli": "strum", "ornek": "dalga", "kayit": "nota", "gercek": "strum", "vurma": "davul", "kit": "davul", "eklenti": "tasarim"}
+HAZIR_SIMGE = {"Kit": "adimlar", "Gerçek çalgılar": "strum", "Gerçek davullar": "davul", "Davul": "davul", "Yöresel": "tel", "Bas": "sivi", "Solo": "ezgi", "Akor ve zemin": "akor", "Tuşlu": "piyano", "Telli": "strum", "Yaylı": "strum", "Dalga tablosu": "dalga", "Derin sentez": "piyano", "Tanecikli": "sivi"}
 
 
 def karo_paneli(m, gruplar, islev):
@@ -1381,7 +1381,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         nota = None
         if self.kayitta and self.caliyor and not self.sarki:
             g, d = self.izgara(self.piyano), self.desen()
-            davul = self.kanal()["tur"] in ("davul", "kit")
+            davul = self.kanal()["tur"] in calgi.KISA
             t = self.motor.tik
             nota = self.nota(int(round(t / g) * g) % d["uzun"], 0 if davul and g % ADIM == 0 else g, p, guc)
             d["nota"].setdefault(str(self.kanal_no), []).append(nota)
@@ -1647,7 +1647,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.k_ad.setText(k["ad"])
         self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border-radius: 4px; min-width: 16px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
         tema.menu_tak(self.k_renk, self._renk_menusu(QMenu(self.k_renk), lambda r: (k.update(renk=r), self.degisti(notalar=False), self.kanal_goster(True))))
-        ses_ad = k["ayar"].get("ses") if k["tur"] in ("ornek", "kayit") else k["ayar"].get("ad") if k["tur"] == "eklenti" else k["ayar"]["tur"] if k["tur"] == "davul" else calgi.hazir_adi(k["tur"], k["ayar"])
+        ses_ad = k["ayar"].get("ses") if k["tur"] in ("ornek", "kayit") else k["ayar"].get("ad") if k["tur"] == "eklenti" else k["ayar"]["tur"] if k["tur"] == "davul" else k["ayar"]["calgi"] if k["tur"] in calgi.GERCEK else calgi.hazir_adi(k["tur"], k["ayar"])
         ses_ad = "" if ses_ad == calgi.ADLAR[k["tur"]] else ses_ad
         self.k_calgi.setText(" " + calgi.ADLAR[k["tur"]] + (f" · {ses_ad}" if ses_ad else ""))
         self.k_calgi.setIcon(tema.simge(TUR_SIMGE.get(k["tur"], "nota")))

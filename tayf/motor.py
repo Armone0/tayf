@@ -17,6 +17,7 @@ from PyQt5.QtCore import QEventLoop, QThread, pyqtSignal
 
 import beste
 import calgi
+import gercek
 import vst
 import klip
 import modul
@@ -242,6 +243,8 @@ class Motor:
             ef = self._efekt(x)
             ef.ornekler = ornekler
             ef.hazirla(x["ayar"])  # uzun hesaplar (odanın yankısı gibi) çalmayı bekletmesin
+        for ad in calgi.kayitlari(v):  # dosyası ilk notada değil şimdi açılsın
+            gercek.al(ad)
         self._eklentiler(v)
         self.plan = yeni
 
