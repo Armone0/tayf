@@ -501,6 +501,14 @@ def test_aktar(d, cek):
         assert oku("y.pdf")[2][0] == (0, 0, 612, 859) and not sorular
         with Image.open(d / "x-3.png") as im:
             assert im.size == (2480, 3508) and im.convert("RGB").getpixel((5, 5)) == (255, 255, 255)
+        # önerilen ad: son kullanılan türde, dolu adın sonunda (1), (2); her sayfası ayrı dosya olan çıktıda sayfalara bakılır
+        proje, p.proje, sorulan = p.proje, str(d / "x.tsf"), []
+        QFileDialog.getSaveFileName = lambda *a: sorulan.append(a) or ("", "")
+        for tur, ad in (("PNG, her sayfa ayrı dosya (*.png)", "x (1).png"), ("PDF, bütün sayfalar (*.pdf)", "x (1).pdf")):
+            p.son_tur = tur
+            p.disa_aktar()
+            assert sorulan[-1][2] == str(d / ad) and sorulan[-1][3].startswith(tur), sorulan[-1]
+        p.proje = proje
         p.sayfaya_git(0)
         p._kutu_yaz(yuk=60)
         QFileDialog.getSaveFileName = lambda *a: (str(d / "x.png"), "")

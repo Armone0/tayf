@@ -329,8 +329,8 @@ def _sikistir(c, tur, kalite, en_cok, **ek):
 
 
 def bos_ad(yol, alinmis=()):
-    """Var olan bir dosyayla çakışmayan yol: gerekirse sonuna (2), (3)... ekler."""
-    hedef, n = yol, 2
+    """Var olan bir dosyayla çakışmayan yol: gerekirse sonuna (1), (2)... ekler."""
+    hedef, n = yol, 1
     while hedef.exists() or str(hedef).lower() in alinmis:
         hedef, n = yol.with_name(f"{yol.stem} ({n}){yol.suffix}"), n + 1
     return hedef

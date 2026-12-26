@@ -462,7 +462,7 @@ def main(cikti):
         bekle(lambda: not w.aktar["kalan"])
         assert (cik / "foto 1_duzenli.jpg").read_bytes() == b"eski", "var olanın üstüne yazmamalı"
         assert sorted(f.name for f in cik.iterdir()) == [
-            "foto 0_duzenli.jpg", "foto 1_duzenli (2).jpg", "foto 1_duzenli (3).jpg", "foto 1_duzenli.jpg"]
+            "foto 0_duzenli.jpg", "foto 1_duzenli (1).jpg", "foto 1_duzenli (2).jpg", "foto 1_duzenli.jpg"]
         assert max(Image.open(cik / "foto 0_duzenli.jpg").size) == 300
         assert w.bildirim.isVisible() and w.bildirim.yazi.text() == "✓ 3 fotoğraf aktarıldı" and w.bildirim.yol.exists()
         assert w.bildirim_sure.isActive()

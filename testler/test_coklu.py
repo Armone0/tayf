@@ -171,7 +171,7 @@ def test_susle(d):
     n, e = (np.array(Image.open(d / a)) for a in ("n.png", "e.png"))
     assert n.shape == e.shape and e.std() > n.std()
     (d / "x.jpg").write_bytes(b"")
-    assert dosya.bos_ad(d / "x.jpg").name == "x (2).jpg" and dosya.bos_ad(d / "y.jpg").name == "y.jpg"
+    assert dosya.bos_ad(d / "x.jpg").name == "x (1).jpg" and dosya.bos_ad(d / "y.jpg").name == "y.jpg"
 
 
 if __name__ == "__main__":
