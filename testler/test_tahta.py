@@ -117,6 +117,48 @@ def test_hizalama():
     assert T.izgarada((29, -31)) == (20, -40)
 
 
+def test_dik_ok():
+    def duz(L):
+        assert all(a[0] == b[0] or a[1] == b[1] for a, b in zip(L, L[1:])), L
+        assert all((a[0] == b[0]) != (b[0] == c[0]) for a, b, c in zip(L, L[1:], L[2:])), ("gereksiz nokta", L)
+
+    def yol(*S, u=(0.5, 0.5), v=(0.5, 0.5), **d):
+        b = T.oturt(T.Belge((*S, ok(9, (0, 0), (1, 1), bas=T.Bag(1, *u), son=T.Bag(2, *v), dik=True, **d))))
+        L = [tuple(round(x, 3) for x in p) for p in T.mutlak(b.ogeler[-1])]
+        duz(L)
+        for o in S:
+            k = T.kutusu(o)
+            for a, c in list(zip(L, L[1:]))[:-1 if o.aci else None]:  # dönmüş şeklin kutusu kendinden büyüktür, uç içine girer
+                assert max(a[0], c[0]) <= k[0] or min(a[0], c[0]) >= k[2] or max(a[1], c[1]) <= k[1] or min(a[1], c[1]) >= k[3], ("şeklin içinden geçiyor", L, k)
+        return L
+
+    A = O(1, x=0, y=0, w=100, h=60)
+    assert yol(A, O(2, x=300, y=0, w=100, h=60)) == [(108, 30), (292, 30)], "aynı hizada düz"
+    assert yol(A, O(2, x=300, y=30, w=100, h=60)) == [(108, 30), (200, 30), (200, 60), (292, 60)]
+    assert yol(A, O(2, x=300, y=30, w=100, h=60), dirsek=40)[1:3] == [(240, 30), (240, 60)]
+    assert len(yol(A, O(2, x=300, y=300, w=100, h=60))) == 3, "çaprazda tek dönüş"
+    assert yol(A, O(2, x=130, y=40, w=100, h=60))[1][0] == 115, "dar aralıkta tam ortadan"
+    assert len(yol(A, O(2, x=0, y=200, w=100, h=60), u=(0.8, 0.5), v=(0.8, 0.5))) == 4, "kenara yakın bırakılan o kenardan çıkar"
+    for i in range(24):  # çevresinde nereye konursa konsun şekillerin içinden geçmez
+        x, y = 260 * math.cos(i * math.tau / 24), 260 * math.sin(i * math.tau / 24)
+        for u in ((0.5, 0.5), (0.8, 0.5), (0.5, 0.2)):
+            yol(A, O(2, tur="baklava", x=x, y=y, w=90, h=80, aci=i * 7), u=u, v=(0.2, 0.5))
+    ust = T.oturt(T.Belge((A, O(2, x=50, y=30), ok(9, (0, 0), (1, 1), bas=T.Bag(1), son=T.Bag(2), dik=True))))
+    duz(T.mutlak(ust.ogeler[2]))
+    s = T.oturt(T.Belge((ok(1, (0, 0), (200, 80), dik=True),))).ogeler[0]
+    assert T.mutlak(s) == [(0, 0), (100, 0), (100, 80), (200, 80)]
+    assert T.mutlak(T.tasi(T.Belge((s,)), {1}, 10, 5).ogeler[0]) == [(10, 5), (110, 5), (110, 85), (210, 85)]
+    for p in (0, 1):
+        for y in (False, True):
+            assert T.cizim(s._replace(puruz=p, yuvarlak=y))
+    b = T.Belge((s._replace(dirsek=12.0),))
+    assert T.oku(T.yaz(b)) == b
+    t = time.perf_counter()
+    for i in range(100):
+        T.oturt(T.Belge((A, O(2, x=300 + i, y=200), ok(9, (0, 0), (1, 1), bas=T.Bag(1), son=T.Bag(2), dik=True))))
+    print("dik ok:", round((time.perf_counter() - t) * 10, 2), "ms")
+
+
 def test_gorunum():
     for tur in T.SEKILLER:
         for d in ({}, {"puruz": 0}, {"puruz": 2, "yuvarlak": False, "stil": "kesik"}, {"dolgu": "#ff0000", "doku": "capraz"}, {"dolgu": "#ff0000", "doku": "duz"}):
@@ -369,6 +411,32 @@ def test_yaslama():
     p.e_oturt.trigger()
     surukle(s, (560, 540), (151 + 60, 540))
     assert p.b.ogeler[2].x == 151 and not p.oturt_ac.isChecked()
+    kapat(w, p)
+
+
+def test_dik_ok_cizmek():
+    w, p, s = ac()
+    p.adim(T.Belge((O(1, x=100, y=100), O(2, x=500, y=300))))
+    p._arac("ok")
+    p.p["dik"].secildi.emit(True)
+    surukle(s, (190, 125), (505, 325))
+    o = p.b.ogeler[-1]
+    assert o.dik and o.bas and o.son and len(o.noktalar) == 4, o
+    kol = [t for t, _ in s.tutamaclar()]
+    assert kol == [("nokta", 0), ("nokta", 1), ("kol", 0)], kol
+    x, y = s.tahtada(s.tutamaclar()[2][1])
+    surukle(s, (x, y), (x + 50, y))
+    assert abs(p.b.ogeler[-1].dirsek - 50) < 1
+    surukle(s, (x + 50, y), (x + 2, y))
+    assert p.b.ogeler[-1].dirsek == 0
+    surukle(s, s.tahtada(s.tutamaclar()[1][1]), (400, 600))
+    o = p.b.ogeler[-1]
+    assert o.bas and not o.son and yakin(T.mutlak(o)[-1], (400, 600), 1)
+    s.repaint()
+    p.p["dik"].secildi.emit(False)
+    assert len(p.b.ogeler[-1].noktalar) == 2
+    p.git(-1)
+    assert p.b.ogeler[-1].dik
     kapat(w, p)
 
 
