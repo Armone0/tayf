@@ -217,6 +217,21 @@ def renk_simgesi(renk):
     return s
 
 
+def renk_noktasi(renk):
+    s = QIcon()
+    for oran in (1, 2):
+        p = QPixmap(16 * oran, 16 * oran)
+        p.fill(Qt.transparent)
+        c = QPainter(p)
+        c.setRenderHint(QPainter.Antialiasing)
+        c.setPen(Qt.NoPen)
+        c.setBrush(QColor(renk))
+        c.drawEllipse(QPointF(8 * oran, 8 * oran), 5 * oran, 5 * oran)
+        c.end()
+        s.addPixmap(p)
+    return s
+
+
 def menu_tak(dugme, menu):
     """Düğmeye menü verir ve okuna yer açar. Yazı sola yaslanır: ortalıyken Qt simgeli düğmede son harfi kesiyor."""
     dugme.setProperty("menulu", True)
@@ -313,6 +328,7 @@ QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik
 QToolButton::menu-indicator {{ right: 0; }}
 QToolButton#gonder {{ padding: 4px 25px 4px 12px; margin: 0 6px; }} QToolButton#gonder::menu-indicator {{ right: 9px; }}
 QPushButton[menulu="true"] {{ padding-right: 18px; text-align: left; }}
+QPushButton#secim {{ background: {GIRDI}; padding-left: 6px; }}
 QPushButton:hover {{ background: #404040; }} QPushButton:pressed {{ background: {UZERI}; }}
 QPushButton:checked {{ background: {SECILI}; border-color: {VURGU}; }}
 QPushButton:focus {{ border-color: {VURGU}; }}

@@ -11,6 +11,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Bütün modüller, düzen:** menü oku ve simge yazıya yapışmıyor, işaretlenen menü satırları öbürleriyle aynı hizada, açılır listede seçili olan amber, seçili sekme her yerde aynı biçimde.
 
 - **Korkut, efekt birimleri:** oda süresi saniye, dalgalanma hızı Hz, karışım yüzde olarak yazıyor. Eski projelerin sesi değişmez.
+- **Ayzıt, boş hâli:** fotoğraf yokken sağda soluk ayarlar yerine kısa bir açıklama var.
+- **Ayzıt, küçük düzenlemeler:** Hazır ayarlar menüsünde "Ayarsız", renk etiketlerinin yanında rengi, Renklendirme'de seçili tekerleğin çevresinde çizgi. Tekerleğe basınca altındaki sekme de ona geçiyor. Geçmiş listesi içindeki kadar yer kaplıyor.
 - **Ana menü:** eğitim listesi yukarı açılıyor, kartlarla aynı sırada; logonun ışık çubuğu inceldi, "Yakında" kartları soluk.
 - **Mergen, palet:** renkler 8 sütunda; 32 renk eşit bölünüyor.
 
