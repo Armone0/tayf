@@ -108,6 +108,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Çizim:** kalem, silgi, doldurma, çizgi, dikdörtgen ve elips; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
 - **Ayna:** yarısını çiz, öbür yarısı kendisi çıkar; ekseni istediğin yere sürükle
+- **Karo modu:** çizim yan yana döşenir, kenardan çıkan çizgi karşıdan girer; dikişsiz desen için
 - **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, çevir, kopyala, başka uygulamadan resim yapıştır
 - **Renk:** ton, doygunluk ve parlaklık kaydırıcıları; seçili rengin gölge ve ışık tonları kendisi çıkar
 - **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç

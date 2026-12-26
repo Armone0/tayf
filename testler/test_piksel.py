@@ -196,6 +196,51 @@ def test_dosyalar(d):
 
 # ---------- pencere ----------
 
+def test_karo():
+    """Döşenen desende kenardan çıkan karşı kenardan girer."""
+    iki = (True, True)
+
+    def ciz(en, yuk, L, karo=iki, **d):
+        y = P.Yol(en, yuk, karo)
+        y.noktalar(L)
+        return cizim(y.maske(**d))
+    assert ciz(4, 2, [(3, 0), (4, 0), (5, 1)]) == ["#..#", ".#.."] and ciz(4, 2, [(-1, -1)]) == ["....", "...#"]
+    assert ciz(4, 2, [(3, 0), (4, 0), (3, 2)], (True, False)) == ["#..#", "...."]
+    assert ciz(5, 5, [(0, 0)], boy=3) == ["##..#", "##..#", ".....", ".....", "##..#"], "kalın uç da sarar"
+    assert ciz(2, 2, [(0, 0)], boy=9) == ["##", "##"] and ciz(5, 1, [(500, 0)]) == ["#...."]
+    y = P.Yol(5, 4, iki)
+    y.sekil("dikdortgen", (3, 3), (6, 5))
+    assert cizim(y.maske()) == [".#.#.", "##.##", ".....", "##.##"]
+    im = P.boya(P.bos(5, 3), np.array([[0, 0, 1, 0, 0]] * 3, bool), P.renk(KIRMIZI))
+    assert cizim(P.benzer(im, 0, 0)) == ["##..."] * 3 and cizim(P.benzer(im, 0, 0, karo=(True, False))) == ["##.##"] * 3
+    assert cizim(P.benzer(im, 0, 0, karo=(False, True))) == ["##..."] * 3
+    b = P.dose(belge(im), 2, 1)
+    assert cizim(b.katmanlar[0].im[..., 3] > 0) == ["....#"] * 3 and np.array_equal(P.dose(b, 3, 2).katmanlar[0].im, im)
+    p = pencere()
+    s = p.s
+    once = s.n
+    p.karo_d.click()
+    assert s.karo == iki and p.e_karo[iki].isChecked() and s.n < once
+    surukle(s, (14, 5), (18, 5))
+    assert dolular(p, KIRMIZI) == {(14, 5), (15, 5), (0, 5), (1, 5), (2, 5)}
+    f = s.devicePixelRatioF()
+    assert s.grab().toImage().pixelColor((s.yeri(17, 5) * f).toPoint()).red() > 150, "komşu karoda da görünür"
+    p._arac("damlalik")
+    s.renkler[0] = YESIL
+    surukle(s, (-2, 5))
+    assert s.renkler[0] == KIRMIZI
+    p._arac("doldur")
+    s.renkler[0] = YESIL
+    surukle(s, (20, -3))
+    assert p.im[..., 3].all() and len(dolular(p, KIRMIZI)) == 5
+    p.e_karo[True, False].trigger()
+    assert s.karo == (True, False) and p.karo_d.isChecked()
+    p.karo_d.click()
+    assert s.karo == (False, False) and s.n == once and p.e_karo[False, False].isChecked()
+    p.kayitli = p.b
+    p.close()
+
+
 def test_kareler(d):
     a = [dolu(4, 3, P.onalti((i * 20, 0, 0))) for i in range(5)]
     b = P.kareli([P.dondur(x) for x in a], [100, 50, 50, 200, 100], "K", P.PALETLER["Dört yeşil"])
@@ -422,7 +467,7 @@ def test_ayna_ve_secenekler():
     for k in ("kalem", "elips", "doldur"):
         p._arac(k)
         QTest.qWait(20)
-        assert p.kutular["ayna_y"].isVisible(), "dar pencerede de şeridin tamamı sığar"
+        assert p.karo_d.isVisible(), "dar pencerede de şeridin tamamı sığar"
     p._arac("kalem")
     p.boylar[3].click()
     assert s.ayar["boy"] == p.boy.value() == p.boy_cubuk.value() == 3 and p.boylar[3].isChecked() and not p.boylar[1].isChecked()
@@ -822,6 +867,10 @@ def ekranlar(d):
     p.grab().save(str(d / "piksel-sogan.png"))
     p._arac("secim")
     surukle(p.s, (4, 5), (9, 9))
+    p._karo((True, True))
+    QTest.qWait(200)
+    p.grab().save(str(d / "piksel-karo.png"))
+    p._karo((False, False))
     p._arac("elips")
     p.kutular["ayna_x"].setChecked(True)
     QTest.qWait(200)
