@@ -54,6 +54,20 @@ def suruk(o, a, b, dugme=Qt.LeftButton, tus=Qt.NoModifier):
     QTest.mouseRelease(o, dugme, tus, b)
 
 
+def dar_pencere(w):
+    """En dar pencerede Dışa aktar görünür, sekmeler yanındaki kutuların altına girmez; genişleyince adlar geri gelir."""
+    for en in (1080, 1500, 1080):
+        w.resize(en, 700)
+        QTest.qWait(50)
+        ana = next(b for b in w.cubuk.findChildren(QToolButton) if b.objectName() == "ana")
+        assert ana.isVisible() and ana.geometry().right() <= w.cubuk.width(), en
+        cubuk, kose = w.sekme.tabBar(), w.sekme.cornerWidget()
+        assert cubuk.tabRect(cubuk.count() - 1).right() + cubuk.x() <= kose.x(), en
+        assert w.sekme.tabText(w.sekme.currentIndex()) and (en < 1500 or all(w.sekme.tabText(i) == ad for i, ad in enumerate(w.sekme.adlar)))
+    w.resize(1366, 700)
+    QTest.qWait(50)
+
+
 def raf(w):
     r = w.raf
 
@@ -1300,7 +1314,7 @@ def main(d):
     w.yeni()
     QTest.qWait(100)
     assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
-    for f in (raf, tanitim, ritim, piyano, araclar, duzen, zaman, otomasyonlar, mikser, calma):
+    for f in (dar_pencere, raf, tanitim, ritim, piyano, araclar, duzen, zaman, otomasyonlar, mikser, calma):
         f(w)
         print("tamam", f.__name__)
     efekt_yani(w, d)

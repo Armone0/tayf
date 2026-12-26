@@ -68,6 +68,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- Korkut, dar pencere: Dışa aktar düğmesi kaybolmaz; sekmelere yer kalmayınca yalnız açık sekmenin adı yazılır, öbürleri simge olur. Vuruş numaraları daha açık renkte, kanalın renk kutusunun adı ve kenarı var.
 - **Korkut, ses motoru:** durduğunda çıkan "Yeniden başlat" düğmesi hata veriyordu, artık çalışıyor.
 - **Çerçevedeki fotoğraf:** bir kez döndürülünce düz hâline getirilemiyordu; açı kutusu artık açık, tutamaçlar çerçeveyle birlikte döner.
 - **Ekrandan taşan öğe:** tutamaçları görünen kenarda durur, küçültülebilir (Ülgen'de de).
