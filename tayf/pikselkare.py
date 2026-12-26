@@ -351,7 +351,9 @@ class Kareler:
         self._bag_yenile()
         self.serit.yaz(b, self.kare_secim)
         self.fps.blockSignals(True)
-        self.fps.setValue(round(1000 / b.kareler[0]) if b and len(set(b.kareler)) == 1 else 0)
+        ayni = b and len(set(b.kareler)) == 1
+        if not (ayni and self.fps.value() and round(1000 / self.fps.value()) == b.kareler[0]):  # 60 da 59 da 17 ms'dir: yazılan sayı değişmesin
+            self.fps.setValue(round(1000 / b.kareler[0]) if ayni else 0)
         self.fps.blockSignals(False)
         self.fps.setSpecialValueText("Karışık" if b else " ")
         self.e_kare_sil.setEnabled(n > 1)
@@ -393,6 +395,7 @@ class Kareler:
         if not self.b:
             return
         a, z = self.kare_secim
+        self.s.bitir()
         self.s.vazgec()
         b = P.kareye(self.b, min(max(j, 0), len(self.b.kareler) - 1))
         self.kare_secim = (min(a, b.kare), max(z, b.kare)) if genislet else (b.kare, b.kare)
@@ -415,6 +418,7 @@ class Kareler:
     def _kare_isi(self, f, secim=None):
         """f(belge) yeni belge verir; sığmazsa ya da olmazsa nedeni durum çubuğunda yazar."""
         self.dur()
+        self.s.bitir()
         self.s.vazgec()
         try:
             b = f(self.b)
@@ -503,6 +507,7 @@ class Kareler:
             return
         if not self.b:
             return
+        self.s.bitir()
         self.s.vazgec()
         self.cal_sira = P.oynatma(self.b, self.aralik.currentData())
         if len(self.cal_sira) < 2:

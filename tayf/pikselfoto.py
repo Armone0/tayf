@@ -116,7 +116,8 @@ def renklere_indir(kaynak, palet, titretme="yok"):
 
 def palete_uydur(b, palet, titretme="yok"):
     """Bütün katmanlar ve kareler palete iner; palet çizimin paleti olur."""
-    return P._hepsine(b, lambda im: renklere_indir(im, palet, titretme), b.en, b.boy, b.secim)._replace(palet=tuple(palet))
+    return P._hepsine(b, lambda im: renklere_indir(im, palet, titretme), b.en, b.boy, b.secim)._replace(
+        palet=tuple(palet), karolar=tuple(renklere_indir(k, palet) for k in b.karolar))
 
 
 def cizimdeki_renkler(b):
