@@ -91,7 +91,7 @@
   {"id": "panelgizle", "ad": "Yan panelleri gizleme", "m": "ortak", "d": "bitti", "not": "F8 sol paneli, F7 sağ paneli gizler.", "pr": 58},
   {"id": "yayin28", "ad": "2.8.1'i yayınlama", "m": "ortak", "d": "bitti", "pr": 63}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Müzik stüdyosu büyüyor","tarih":"","ozet":"Korkut'un ilk on iki aşaması bitti; şimdi modüler alan var.","isler":[
+{"id":"menu","no":"Şimdi","ad":"Müzik stüdyosu büyüyor","tarih":"","ozet":"Korkut'un ilk on üç aşaması bitti; şimdi son aşama, sahne ve yardımcılar var.","isler":[
   {"id": "muzikhiz", "ad": "Müzik stüdyosunu hızlandırma", "m": "sesvideo", "d": "bitti", "ilgili": ["sesmodul"], "not": "Ses ayrı işlemde çalışır, ekranda yalnız değişen yer çizilir.", "pr": 65},
   {"id": "muzikpiyano", "ad": "Piyano araçları", "m": "sesvideo", "d": "bitti", "bekler": ["muzikhiz"], "not": "Akor, ezgi ve arpej üretme, nota kesme ve susturma, ince perde.", "pr": 66},
   {"id": "muzik3", "ad": "Adımlar ve ritim", "m": "sesvideo", "d": "bitti", "bekler": ["muzikpiyano"], "pr": 68},
@@ -104,13 +104,11 @@
   {"id": "muzik10", "ad": "Ölçüm", "m": "sesvideo", "d": "bitti", "bekler": ["muzik9"], "pr": 103},
   {"id": "muzik11", "ad": "Derin ses", "m": "sesvideo", "d": "bitti", "bekler": ["muzik10"], "pr": 105},
   {"id": "muzik12", "ad": "VST3 eklentileri", "m": "sesvideo", "d": "bitti", "bekler": ["muzik11"], "pr": 107},
-  {"id": "muzik13", "ad": "Modüler alan", "m": "sesvideo", "d": "simdi", "bekler": ["muzik12"]},
+  {"id": "muzik13", "ad": "Modüler alan", "m": "sesvideo", "d": "bitti", "bekler": ["muzik12"], "pr": 109},
+  {"id": "muzik14", "ad": "Sahne ve yardımcılar", "m": "sesvideo", "d": "simdi", "bekler": ["muzik13"]},
   {"id": "tasarimduzelt", "ad": "Hazır tasarımda deneyenlerin düzeltmeleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Düz açıya oturan döndürme, seçili öğelerin hepsine ayar, gruplama, şekilleri geri ayırma, sayfadan taşan öğeyi tutma.", "pr": 89},
   {"id": "tasarimyazi", "ad": "Yazı efektleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Tıklanan 9 hazır efekt, kavis, harf aralığı ve tuvalin üstünde yazma.", "pr": 92},
   {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94}
-]},
-{"id":"muzik","no":"Müzik","ad":"Müzik stüdyosunun sonraki aşamaları","tarih":"","ozet":"Biri bitince sıradakine geçilir.","isler":[
-  {"id": "muzik14", "ad": "Sahne ve yardımcılar", "m": "sesvideo", "d": "plan", "bekler": ["muzik13"]}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
