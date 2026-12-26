@@ -325,6 +325,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         self._makamlarim = None  # saklananlar, ilk istenişte okunur
         self.aktar_dur, self.arac_ayar, self.vurulan = False, {}, []
         self.motor = seshizmet.SesMotoru(self)
+        self.tanitilan, self.tanit_saat = None, QTimer(self, singleShot=True, interval=140)
+        self.tanit_saat.timeout.connect(lambda: self.motor.tanit(self.tanitilan))
         self.motor.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
         self.motor.hata.connect(self._ses_hatasi)
         self.simgeler = {"piyano": tema._ciz("piyano", tema.YAZI3, 32)}
@@ -901,11 +903,22 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         for grup, h in calgi.HAZIR.items():
             a = m.addMenu(tema.simge(HAZIR_SIMGE.get(grup, "nota")), grup)
             for ad in h:
-                a.addAction(ad, lambda ad=ad: islev(ad))
+                a.addAction(ad, lambda ad=ad: islev(ad)).setData(ad)
+            a.hovered.connect(lambda e: self._tanit(e.data()))
+            a.aboutToHide.connect(lambda: self._tanit(None))
         if dosyali:
             m.addSeparator()
             m.addAction(tema.simge("dalga"), "Ses dosyası...", lambda: islev(None))
         return m
+
+    def _tanit(self, ad):
+        """Menüde üstünde durulan çalgının örneği; hızla geçilenler çalmaz. None: susturur."""
+        if ad == self.tanitilan:
+            return
+        if self.tanitilan and not self.tanit_saat.isActive():
+            self.motor.dinle(None)
+        self.tanitilan = ad
+        self.tanit_saat.start() if ad else self.tanit_saat.stop()
 
     @staticmethod
     def _arac_dugmesi(ad, etiket, secili, yazili=False):

@@ -177,6 +177,28 @@ def piyano(w):
     cek(w, "piyano")
 
 
+def tanitim(w):
+    """Çalgı menüsünde üstünde durulan ses çalar, hızla geçilen çalmaz, menü kapanınca susar."""
+    olan, m = [], w.motor
+    m.tanit, m.dinle = olan.append, olan.append
+    ust = w._hazir_menusu(QMenu(w), lambda ad: None)
+    alt = next(a.menu() for a in ust.actions() if a.text() == "Yöresel")
+    try:
+        for a in alt.actions()[:4]:
+            alt.hovered.emit(a)
+        assert olan == [], olan
+        QTest.qWait(400)
+        assert olan == ["Bağlama"], olan
+        alt.aboutToHide.emit()
+        assert olan == ["Bağlama", None], olan
+        alt.hovered.emit(alt.actions()[0])
+        alt.aboutToHide.emit()
+        QTest.qWait(300)
+        assert olan == ["Bağlama", None], olan
+    finally:
+        del m.tanit, m.dinle
+
+
 def makamlar(w):
     """Makam seçimi, koma, işaretler, makam penceresi, kendi makamın, kendi ritmin."""
     w.piyano_ac(6)
@@ -793,7 +815,7 @@ def main(d):
     w.yeni()
     QTest.qWait(100)
     assert w.minimumSizeHint().width() <= 1366 and not w.kaydedilmemis() and not w.sarki
-    for f in (raf, ritim, piyano, araclar, duzen, zaman, otomasyonlar, mikser, calma):
+    for f in (raf, tanitim, ritim, piyano, araclar, duzen, zaman, otomasyonlar, mikser, calma):
         f(w)
         print("tamam", f.__name__)
     dosyalar(w, d)

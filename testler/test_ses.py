@@ -82,6 +82,14 @@ def calgilar():
     assert calgi.uret("ornek", {**a, "ses": "yok"}, 60, HIZ, {}).shape[0] == 2, "eksik ses dosyası çalmayı bozmaz"
 
 
+def tanitim():
+    """Her hazır sesin menüde çalan örneği duyulur, kısa ve patlamasız."""
+    for h in calgi.HAZIR.values():
+        for ad in h:
+            x = calgi.tanit(ad)
+            assert x.shape[0] == 2 and x.shape[1] <= 2.5 * HIZ and 0.45 < np.abs(x).max() <= 0.51 and np.abs(x[:, -1]).max() < 1e-3, (ad, x.shape)
+
+
 def efektler():
     r = np.random.default_rng(3)
     x = (r.normal(0, 0.2, (2, 200 * BLOK))).astype(np.float32)
@@ -524,6 +532,9 @@ def ayri_islem():
         assert s.tik == 50
         time.sleep(0.3)
         assert s.tik == 50 and s.yuk > 0, "eski konum geri gelmez"
+        s.tepeler()
+        s.tanit("Gitar")
+        bekle(lambda: (s.tepeler()[0] if s._tepe is not None else np.zeros(1)).max() > 0.05, "çalgı örneği duyulmuyor")
     s, hatalar = seshizmet.SesMotoru(), []
     s.hata.connect(hatalar.append)
     dene(s)
@@ -679,7 +690,7 @@ def klipler(d):
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, tanitim, efektler, mikser, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()
