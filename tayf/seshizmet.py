@@ -35,10 +35,13 @@ class Hizmet:
         self.m = motor.Motor()
         self.ornekler, self.uyari = {}, deque()
         self.h, self.c = motor.Hazirlayici(self.m), None
+        self.ayar = None  # seçilen ses çıkışı ve tampon
         self.giden = {}  # eklentilerin pencereye en son yollanan bilgisi
 
     def baslat(self):
         self.c = motor.Calar(self.m)
+        if self.ayar:
+            self.c.ayar = self.ayar
         self.c.aygit_yok.connect(lambda x: self.uyari.append(("aygit_yok", x)), 1)  # 1: doğrudan, olay döngüsü beklemez
         self.c.hata.connect(lambda x: self.uyari.append(("hata", x)), 1)
         self.c.start(self.c.TimeCriticalPriority)
@@ -74,6 +77,10 @@ class Hizmet:
         elif ad == "aygit":
             if self.c:
                 self.c.aygiti_yenile()
+        elif ad == "ses_ayari":
+            self.ayar = a[0]
+            if self.c:
+                self.c.ayarla(a[0])
         elif ad == "no":
             m.istek.append(("no", a[0]))
         elif ad == "dinle":
@@ -317,6 +324,10 @@ class SesMotoru(QObject):
 
     def kanal(self, no):
         self._yolla("kanal", no)
+
+    def ses_ayari(self, ayar):
+        """Ses çıkışı ve tampon: {"aygit": ad ya da "", "tampon": ad}."""
+        self._yolla("ses_ayari", ayar)
 
     def aygiti_yenile(self):
         self._yolla("aygit")

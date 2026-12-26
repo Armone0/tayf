@@ -734,6 +734,7 @@ def calma():
     m.yukle(v, False, 1, {})
     h, c = motor.Hazirlayici(m), motor.Calar(m)
     h.uyan.set()
+    c.ayar = {"aygit": "Takılı olmayan aygıt", "tampon": "Güvenli"}  # bulunamayınca Windows'un seçtiği
     c.start()
     time.sleep(0.5)
     assert m.depo.boy, "notalar çalmadan hazırlanır"
@@ -1175,9 +1176,55 @@ def moduller(d):
         hata(lambda: beste.denetle(v2))
 
 
+def yardimcilar():
+    """Şablonlar açılır ve çalar; düzen önerisi desenleri dizer; adımların adı okunur."""
+    import oneri
+    for ad in oneri.SABLONLAR:
+        v = oneri.sablon(ad)
+        beste.denetle(json.loads(json.dumps(v)))
+        assert (np.abs(motor.dok(v, {}, sarki=False, desen=v["desenler"][0]["id"])).max() > 0.05) == bool(oneri.SABLONLAR[ad][2]), ad
+    hata(lambda: oneri.duzen_kur(beste.bos(), "Şarkı"))
+    v = beste.ornek()
+    for bicim, l in oneri.BICIMLER.items():
+        w = json.loads(json.dumps(v))
+        oneri.duzen_kur(w, bicim)
+        w = beste.denetle(json.loads(json.dumps(w))) or w
+        n = sum(x[1] for x in l)
+        assert max(p["bas"] + p["uzun"] for p in w["parcalar"]) == n * OLCU and len(w["isaretler"]) == len(l)
+        assert len(w["duzenler"]) == 2 and w["duzenler"][0]["parcalar"] == v["parcalar"], "eski düzen durur"
+        assert oneri.fark(v, w) == f"Düzen eklendi: {bicim}"
+    # tek desende her iş varsa ayrılır, ikinci istekte yeniden kopyalanmaz
+    t = json.loads(json.dumps(v))
+    d = beste.desen_ekle(t)
+    for x in v["desenler"]:
+        d["nota"].update(x["nota"])
+    t["desenler"] = [d]
+    t["parcalar"] = []
+    oneri.duzen_kur(t, "Şarkı")
+    n = len(t["desenler"])
+    assert n > 3
+    oneri.rollere_ayir(t)
+    assert len(t["desenler"]) == n
+    # adımlar
+    g = [json.dumps(v)]
+    def adim(f):
+        w = json.loads(g[-1])
+        f(w)
+        g.append(json.dumps(w))
+    no = next(iter(v["desenler"][0]["nota"]))
+    adim(lambda w: w["kanallar"][0].update(duzey=10))
+    adim(lambda w: w["desenler"][0]["nota"][no].pop())
+    adim(lambda w: w["mikser"][1]["efekt"].append(beste.efekt(w, "oda")))
+    adim(lambda w: w["kanallar"].pop())
+    sakla = {}
+    a = oneri.adimlar(g, sakla)
+    assert a[1] == f"{v['kanallar'][0]['ad']}: düzey" and a[2].endswith("1 nota silindi") and "efekt eklendi" in a[3] and a[4] == f"Kanal silindi: {v['kanallar'][-1]['ad']}", a
+    assert oneri.adimlar(g, sakla) == a and len(sakla) == 4
+
+
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, moduller, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, moduller, yardimcilar, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()
