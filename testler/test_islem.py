@@ -343,6 +343,31 @@ def test_kalibrasyon():
     assert c[20, 30, 1] < -0.02 and c[20, 30, 0] > 0.01 and np.abs(c[20, 200:]).max() < 0.004
 
 
+def test_nokta_renk():
+    """Yalnız seçilen renk değişir; yayılım benzer rengi de katar; ayar dosyadan aynen döner, bozuğu elenir."""
+    im = np.zeros((60, 180, 3), np.uint8)
+    im[:, :60], im[:, 60:120], im[:, 120:] = (190, 40, 40), (190, 90, 40), (40, 80, 190)
+    ham = I.isle(im, ayarli())
+
+    def fark(**k):
+        c = I.isle(im, ayarli(renkler=[{**I.yeni_nokta_renk([190 / 255, 40 / 255, 40 / 255]), "yayilim": 10.0, **k}]))
+        return c, [np.abs(c - ham)[30, x].max() for x in (30, 90, 150)]
+    c, f = fark(ton=120.0)
+    assert c[30, 30].argmax() == 1 and f[0] > 0.3 and max(f[1:]) < 0.004, f
+    assert np.ptp(fark(doygunluk=-100.0)[0][30, 30]) < 0.01
+    assert fark(parlaklik=60.0)[0][30, 30, 0] > ham[30, 30, 0] + 0.1 and fark(parlaklik=-60.0)[0][30, 30, 0] < ham[30, 30, 0] - 0.1
+    f = fark(ton=120.0, yayilim=70.0)[1]
+    assert f[1] > 0.1 and f[2] < 0.004, f
+    iki = ayarli(renkler=[{**I.yeni_nokta_renk([v / 255 for v in im[30, x]]), "ton": 90.0, "yayilim": 10.0} for x in (30, 150)])
+    f = np.abs(I.isle(im, iki) - ham)[30]
+    assert f[30].max() > 0.2 and f[150].max() > 0.2 and f[90].max() < 0.004
+    assert I.temizle(json.loads(json.dumps(iki))) == iki
+    assert I.hafiflet(iki, 0.5)["renkler"][0]["ton"] == 45 and iki["renkler"][0]["ton"] == 90
+    assert I.temizle({"renkler": [5, {}, {"renk": [1, 2]}, {"renk": [9, 0, 0], "ton": 999}]})["renkler"] == [
+        {**I.yeni_nokta_renk([1.0, 0.0, 0.0]), "ton": 180.0}]
+    assert I.fark_adi(ayarli(), iki) == "Nokta rengi eklendi"
+
+
 def test_toz_goster():
     """Düz göğe konan silik toz görünür, yumuşak geçiş karanlık kalır; bölge ölçekle büyür."""
     for k in (1, 2):

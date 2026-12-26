@@ -68,6 +68,9 @@ MASKE_TEMEL = len(MASKE_AYAR)  # sonrakiler arayüzde "Daha fazla ayar" altında
 MASKE_AYAR += [ISIK[4], ISIK[5], RENK[1], RENK[2], DETAY[0], DETAY[2],
                ("keskinlik", "Keskinlik", -100, 100, 1), ("gren_azalt", "Gren azaltma", 0, 100, 1)]
 MASKE_RENK = [k for k in RENKLENDIRME if k[0][-2:] in ("_t", "_d")]  # maskede tekerler; parlaklığı pozlama, gölge ve parlak verir
+NOKTA_RENK = [("ton", "Ton", -180, 180, 1), ("doygunluk", "Doygunluk", -100, 100, 1),  # tek renk ayarı: p["renkler"]'in her biri
+              ("parlaklik", "Parlaklık", -100, 100, 1), ("yayilim", "Yayılım", 0, 100, 1)]
+NOKTA_COK = 8
 BIRLES = ("ekle", "cikar", "kesis")  # maskenin parçası: listede kendinden önceki asıl maskeyi değiştirir
 GORUNTULU = ("renk", "parlaklik")    # yeri fotoğrafın kendisine bakılarak bulunan maskeler
 
@@ -81,7 +84,7 @@ CEKIM_ISIGI = {"gun": ("Gün ışığı", 5500), "bulut": ("Bulutlu", 6500), "am
 KOPYA_COK = 12  # bir fotoğrafın en çok kopyası, aslı dahil
 YEREL = ("kirp", "maskeler", "lekeler", "cekim_isigi", *KUNYE)  # yalnız o fotoğrafa ait; kopyalanmaz, hazır ayara girmez
 KOPYA = [(ad, [k[0] for k in t]) for ad, t in (("Işık", ISIK), ("Renk", RENK))] + [  # seçerek kopyalamanın kutuları
-    ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in (*HSL.values(), KALIBRASYON) for k in t]),
+    ("Ton eğrisi", ["egri"]), ("Renk karışımı (HSL)", [k[0] for t in (*HSL.values(), KALIBRASYON) for k in t] + ["renkler"]),
     ("Renklendirme", [k[0] for k in RENKLENDIRME]), ("Detay ve efekt", [k[0] for k in DETAY]),
     ("Objektif düzeltme", [k[0] for k in OBJEKTIF + SACAK]), ("LUT", ["lut", "lut_guc"]),
     ("Kırpma ve döndürme", ["kirp"]), ("Maskeler", ["maskeler"]), ("Leke düzeltmeleri", ["lekeler"]),
@@ -107,6 +110,7 @@ def varsayilan():
     p["kirp"] = {"don": 0, "yatay": False, "dikey": False, "aci": 0.0, "dikey_p": 0.0, "yatay_p": 0.0,
                  "kutu": list(TAM_KARE)}
     p["maskeler"], p["lekeler"] = [], []
+    p["renkler"] = []  # yeni_nokta_renk() sözlükleri
     p.update(dict.fromkeys(ISARET, 0))
     p["etiket"], p["baslik"], p["not"] = [], "", ""
     p["lut"] = None  # LUT_KLASOR'deki dosyanın adı
@@ -169,8 +173,8 @@ def fark_adi(a, b):
         return f"Çekim ışığı: {CEKIM_ISIGI[b['cekim_isigi']['ad']][0] if b['cekim_isigi'] else 'çekildiği gibi'}"
     if len(degisen) == 1:
         k = degisen[0]
-        if k in ("maskeler", "lekeler"):
-            ad, fark = {"maskeler": "Maske", "lekeler": "Leke düzeltmesi"}[k], len(b[k]) - len(a[k])
+        if k in ("maskeler", "lekeler", "renkler"):
+            ad, fark = {"maskeler": "Maske", "lekeler": "Leke düzeltmesi", "renkler": "Nokta rengi"}[k], len(b[k]) - len(a[k])
             return f"{ad} eklendi" if fark > 0 else f"{ad} silindi" if fark < 0 else f"{ad} değişti"
         tanim = next((t for t in KAYDIRICILAR if t[0] == k), None)
         if tanim:
@@ -189,6 +193,25 @@ def hafiflet(p, g):
             if not (k.startswith("rb_") and k.endswith("_t")):
                 y[k] = p[k] * g
         y["egri"] = {k: [[a, a + (b - a) * g] for a, b in e] for k, e in p["egri"].items()}
+        for r in y["renkler"]:
+            r.update({k: r[k] * g for k in ("ton", "doygunluk", "parlaklik")})
+    return y
+
+
+def yeni_nokta_renk(renk):
+    """renk: seçilen yerin kaynaktaki rengi (0..1)."""
+    return {"renk": renk, "ton": 0.0, "doygunluk": 0.0, "parlaklik": 0.0, "yayilim": 30.0}
+
+
+def _nokta_maskeleri(p):
+    """Seçilen renkler, hesapta renk maskesi olarak: kaynağın rengine bakar, ışık ayarı değişince seçim kaymaz."""
+    y = []
+    for r in p["renkler"]:
+        if r["ton"] or r["doygunluk"] or r["parlaklik"]:
+            m = yeni_maske("renk")
+            m.update(renk=r["renk"], tolerans=r["yayilim"] / 100)
+            m["ayar"].update(ton_kay=r["ton"], doygunluk=r["doygunluk"], pozlama=r["parlaklik"] / 100 * 1.5)
+            y.append(m)
     return y
 
 
@@ -267,6 +290,11 @@ def temizle(d):
         if isinstance(m, list) and len(m) == 3 and all(isinstance(s, list) and len(s) == 3 for s in m):
             p["cekim_isigi"] = {"ad": isik["ad"], "m": [[_sayi(v, -50, 50) for v in s] for s in m]}
     p["egri"] = _egri_temizle(d.get("egri"))
+    renkler = d.get("renkler")
+    for r in renkler[:NOKTA_COK] if isinstance(renkler, list) else []:
+        if isinstance(r, dict) and isinstance(r.get("renk"), list) and len(r["renk"]) == 3:
+            y = yeni_nokta_renk([_sayi(v, 0, 1) for v in r["renk"]])
+            p["renkler"].append({**y, **{k: _sayi(r.get(k), az, cok, y[k]) for k, _, az, cok, _ in NOKTA_RENK}})
     k = d.get("kirp")
     if isinstance(k, dict):
         h = p["kirp"]
@@ -1267,7 +1295,7 @@ def _isle(kaynak, p, roi):
     im = np.multiply(kaynak, 1 / np.iinfo(kaynak.dtype).max, dtype=np.float32)
 
     # gren azaltmadan önce: ekrandaki kırmızı gösterimle aynı görüntüye bakar
-    maskeler = [(grup_ciz(g, M, (gw, gh), (w, h), im) * np.float32(g[0]["guc"]), g[0]) for g in maske_gruplari(p["maskeler"])
+    maskeler = [(grup_ciz(g, M, (gw, gh), (w, h), im) * np.float32(g[0]["guc"]), g[0]) for g in maske_gruplari(p["maskeler"] + _nokta_maskeleri(p))
                 if not g[0]["gizli"] and g[0]["guc"] and (g[0]["egri"] or any(g[0]["ayar"].values()))]
     maske_egri = [(alan, _egri_tablolari(m["egri"])) for alan, m in maskeler if m["egri"]]
     maskeler = [(alan, m["ayar"]) for alan, m in maskeler]
