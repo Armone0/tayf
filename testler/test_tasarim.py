@@ -17,6 +17,7 @@ import egitim
 import ogecikar
 import tasarim as T
 import tasarimciz as Z
+import tasarimmarka as M
 import uygulama
 import yaziefekt as Y
 import zeka
@@ -448,6 +449,90 @@ def test_dosya(cevap):
             Z.Tasarim.VERI = None
 
 
+def test_marka(d):
+    """Marka seti, yazı stilleri, yazı tipi eşleri ve fotoğraftan palet; hepsi yeniden açılınca yerinde."""
+    Z.Tasarim.VERI = d / "marka-veri"
+    p = pencere()
+    try:
+        p.sablon_koy(SABLON["İndirim"](), "İndirim")
+        p.bolum_ac("marka")
+        assert not p.m_uygula.isEnabled()
+        p.marka_ekle("Deneme")
+        m = p.marka()
+        assert m["renkler"] and p.m_uygula.isEnabled() and len(p.m_renk.kutucuklar) == len(m["renkler"])
+        m["renkler"] = []
+        for r in ("#101030", "#c02040", "#f8f0e0"):
+            p.marka_renk_ekle(r)
+        p._marka_font("baslik", "Oswald")
+        p._marka_font("govde", "Lora")
+        Image.new("RGB", (60, 40), "#c02040").save(d / "logo.png")
+        p.marka_logo_ekle(d / "logo.png")
+        p.marka_logo_ekle(d / "logo.png")
+        assert m["logolar"] == ["logo.png", "logo (1).png"] and len(p.m_logo.kutucuklar) == 2
+        p.marka_uygula()
+        assert {k.yazi["font"] for k in p.s.katmanlar if k.yazi} <= {"Oswald", "Lora"}
+        assert set(T.renkler(p.sayfalar)) >= {"#101030", "#c02040", "#f8f0e0"}, "markanın renkleri olduğu gibi geçer"
+        assert not any(k.tasti() for k in p.s.katmanlar if k.yazi)
+        p.git(-1)
+        assert "#c02040" not in T.renkler(p.sayfalar)
+        n = len(p.s.katmanlar)
+        p.m_logo.kutucuklar[0].click()
+        assert len(p.s.katmanlar) == n + 1 and p.s.katman().im
+        p._marka_cikar("logolar", 0)
+        assert [x.name for x in (p.VERI / "marka").iterdir()] == ["logo (1).png"]
+
+        p.bolum_ac("yazi")
+        i, j = [i for i, k in enumerate(p.s.katmanlar) if k.yazi][:2]
+
+        def sec(i):
+            p.s.ek, p.s.aktif = [], i
+            p._yenile()
+        sec(i)
+        k = p.s.katman()
+        k.yazi = {**k.yazi, "renk": "#123456", "font": "Pacifico", "harf": 5}
+        k.degisti()
+        p.stil_sakla()
+        p.stil_sakla()
+        assert len(p.depo["stiller"]) == 1
+        sec(j)
+        metin = p.s.katman().yazi["metin"]
+        p.stil_izgara.kutucuklar[0].click()
+        y = p.s.katman().yazi
+        assert (y["font"], y["renk"], y["harf"], y["metin"]) == ("Pacifico", "#123456", 5, metin) and not p.s.katman().tasti()
+        p.git(-1)
+        p.esi_uygula("Bebas Neue", "Montserrat")
+        assert {k.yazi["font"] for k in p.s.katmanlar if k.yazi} == {"Bebas Neue", "Montserrat"}
+
+        im = np.zeros((60, 100, 3), np.uint8)
+        im[:, :50], im[:, 50:] = (200, 40, 30), (20, 60, 160)
+        Image.fromarray(im).save(d / "iki.png")
+        paletler = T.foto_paletleri(Z.resim_oku(d / "iki.png"))
+        assert all(len(set(x)) == 5 for x in paletler.values()) and paletler == T.foto_paletleri(Z.resim_oku(d / "iki.png"))
+        ton = [Z.QColor(r) for r in paletler["Fotoğraftaki gibi"]]
+        assert any(r.red() > 150 > 100 > r.blue() for r in ton) and any(r.blue() > 130 > 60 > r.red() for r in ton)
+        p._resim_sor = lambda *_: str(d / "iki.png")
+        sec(i)
+        p.bolum_ac("renk")
+        p.fotodan_palet()
+        p.foto_palet.kutucuklar[1].click()
+        assert set(T.renkler(p.sayfalar)) <= set(paletler["Dengeli"])
+    finally:
+        kapat(p)
+    p = pencere()
+    try:
+        assert p.marka()["ad"] == "Deneme" and p.marka()["baslik"] == "Oswald" and len(p.depo["stiller"]) == 1
+        p.bolum_ac("marka")
+        p.marka_sil()
+        assert not p.marka() and not list((p.VERI / "marka").iterdir())
+    finally:
+        kapat(p)
+    (d / "marka-veri" / "marka.json").write_text("{bozuk")
+    assert M.depo_oku(d / "marka-veri" / "marka.json") == {"markalar": [], "secili": 0, "stiller": []}
+    assert (d / "marka-veri" / "marka.bozuk.json").exists(), "okunamayan dosya kenara ayrılır"
+    assert M.marka_oku({"ad": "a", "renkler": ["yok", 5, "#fff"], "logolar": ["../x.png", "y.png"]})["logolar"] == ["y.png"]
+    Z.Tasarim.VERI = None
+
+
 def test_uygulama(klasor):
     """Ana menüden açılır, Gönder iki yöne çalışır, eğitim baştan sona yapılır."""
     p = uygulama.Pencere()
@@ -489,7 +574,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici))):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

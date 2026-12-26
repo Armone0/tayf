@@ -5,12 +5,15 @@ Pencereyi bilmez. Şablonlar ve öğeler Tayf için çizildi; dışarıdan görs
 import math
 import random
 
+import cv2
+import numpy as np
 from PyQt5.QtCore import QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPainterPathStroker, QRadialGradient, QTransform
+from PyQt5.QtGui import QColor, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPainterPathStroker, QRadialGradient, QTransform
 
 import ikon
+import yaziefekt
 from duzen import cerceveye_koy, kutusu
-from katman import Katman, bos, taban, vektor_katmani, yoldan
+from katman import Katman, bos, dizi, taban, vektor_katmani, yoldan
 from sayfa import BILGI, KUTU, Metin
 
 EKRAN = {"dpi": 96, "kenar": 0.0, "sutun": 1, "aralik": 0.0, "tasma": 0.0}
@@ -89,16 +92,52 @@ def renk_degistir(sayfalar, esleme):
 
 
 def palet_esle(var, palet):
-    """Tasarımın renklerini koyudan açığa sırasını bozmadan palete yayar; beşten çok renk varsa aradakiler karışımdır."""
+    """Tasarımın renklerini koyudan açığa sırasını bozmadan palete yayar; paletten çok renk varsa aradakiler karışımdır."""
     var, p = sorted(var, key=parlaklik), sorted(palet, key=parlaklik)
     if len(var) == 1:
-        return {var[0]: p[2]}
+        return {var[0]: p[len(p) // 2]}
     d = {}
-    for i, r in enumerate(var):
-        yer = i * (len(p) - 1) / (len(var) - 1)
+    if len(p) == 1:  # tek renkten açıklı koyulu palet
+        r = QColor(p[0])
+        p = [r.darker(320).name(), p[0], QColor.fromHslF(max(r.hslHueF(), 0), r.hslSaturationF() * 0.5, 0.95).name()]
+    son, n = len(p) - 1, len(var) - 1
+    yerler = [round(i * son / n) for i in range(n + 1)]
+    if n > son:  # paletin her rengi en az bir yerde olduğu gibi geçer, kalanlar aradadır
+        yerler = np.interp(range(n + 1), [round(j * n / son) for j in range(son + 1)], range(son + 1)).tolist()
+    for r, yer in zip(var, yerler):
         a, b = QColor(p[int(yer)]), QColor(p[min(int(yer) + 1, len(p) - 1)])
         d[r] = QColor(*(round(x + (y - x) * (yer % 1)) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3]))).name()
     return d
+
+
+def foto_paletleri(im):
+    """Fotoğraftan çıkan beşer renklik paletler, koyudan açığa: {ad: renkler}."""
+    a = dizi(im.scaled(120, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+    a = a.reshape(-1, 4) if a.shape[1] * 4 == a.strides[0] else a.reshape(-1, 4).copy()
+    a = a[a[:, 3] > 200][:, 2::-1]  # saydam yer renk sayılmaz
+    if len(a) < 5:
+        a = np.full((5, 3), 128, np.uint8)
+    lab = cv2.cvtColor((a[None] / 255).astype(np.float32), cv2.COLOR_RGB2LAB)[0]
+    cv2.setRNGSeed(1)  # aynı fotoğraf hep aynı paleti versin
+    _, yer, orta = cv2.kmeans(lab, min(12, len(np.unique(lab, axis=0))), None, (3, 30, 0.5), 3, cv2.KMEANS_PP_CENTERS)
+    sayi = np.bincount(yer.ravel(), minlength=len(orta)) / len(lab)
+    secilen = [int(sayi.argmax())]  # en çok olan, sonra ötekilere en uzak ve en canlı olanlar
+    while len(secilen) < 5:
+        uzak = np.min([np.linalg.norm(orta - orta[i], axis=1) for i in secilen], 0)
+        i = int((uzak * (0.35 + np.sqrt(sayi)) * (1 + np.hypot(orta[:, 1], orta[:, 2]) / 60)).argmax())
+        if uzak[i] < 1:
+            break
+        secilen.append(i)
+    L = sorted(orta[secilen].tolist())
+    while len(L) < 5:  # tek renkli fotoğraf
+        L = sorted([*L, [min(max(L[-1][0] + (18 if L[-1][0] < 80 else -18 * len(L)), 5), 97), *L[-1][1:]]])
+
+    def palet(isik, renk):
+        lab = np.float32([[min(max(i + (h - i) * isik, 0), 100), x * renk, y * renk] for (i, x, y), h in zip(L, (14, 34, 56, 78, 96))])
+        rgb = cv2.cvtColor(lab[None], cv2.COLOR_LAB2RGB)[0]
+        return tuple("#%02x%02x%02x" % tuple(int(v) for v in np.clip(x * 255 + 0.5, 0, 255)) for x in rgb)
+    # Tasarımda yazı okunsun diye açıklı koyulu olanlar da önerilir.
+    return {"Fotoğraftaki gibi": palet(0, 1), "Dengeli": palet(0.75, 1), "Canlı": palet(0.6, 1.5), "Yumuşak": palet(0.6, 0.55)}
 
 
 def zemin_rengi(katmanlar):
@@ -349,6 +388,76 @@ KOMBINLER = {
                             ("Yazının kısa özeti burada durur, iki satıra kadar uzar.", 46, r, 20, {"font": "Lora", "hiza": "sol"})),
     "İndirim": lambda r, v: (("%50", 330, v, 0, {"font": "Bebas Neue", "aralik": 85}), ("BÜYÜK İNDİRİM", 72, r, 0, {"kalin": True, "harf": 5})),
     "Dış çizgili": lambda r, v: (("YENİ", 230, zit(r), 0, {"kalin": True, "kenar": 5, "kenar_renk": r}), ("sezon başladı", 66, r, 0, {"font": "Poppins"}))}
+
+
+# Birbirine yakışan (başlık, metin) yazı tipleri; hepsi Tayf'la gelir.
+ESLER = (("Montserrat", "Poppins"), ("Playfair Display", "Lora"), ("Bebas Neue", "Montserrat"), ("Oswald", "Poppins"), ("Pacifico", "Poppins"),
+         ("Caveat", "Montserrat"), ("Playfair Display", "Poppins"), ("Lora", "Montserrat"), ("Bebas Neue", "Lora"), ("Oswald", "Lora"))
+
+
+def _en_uzun(k):
+    return max((QFontMetricsF(k._font()).horizontalAdvance(x) for x in k.yazi["metin"].split()), default=0)
+
+
+def _tip_ver(k, font):
+    """Yazı tipini değiştirir; kutusu uzamasın ve kelime bölünmesin diye gerekirse yazıyı küçültür, ortası yerinde kalır."""
+    if k.yazi["font"] == font:
+        return
+    orta, yuk = (k.x, k.y), k.duzen()[1] if k.kutulu() else 0
+    k.yazi = {**k.yazi, "font": font}
+    k.degisti()
+    if k.kutulu():
+        ilk = k.yazi["boy"]
+        while k.yazi["boy"] > max(4, ilk * 0.4) and (k.duzen()[1] > yuk * 1.08 or _en_uzun(k) > k.yazi["en"]):
+            k.yazi["boy"] = max(4, int(k.yazi["boy"] * 0.95))
+            k.degisti()
+        k.yazi["yuk"] = max(1, math.ceil(k.duzen()[1]))
+        k.degisti()
+    k.x, k.y = orta
+
+
+def yazi_tipi_ver(sayfalar, baslik, govde):
+    """Her sayfada büyük yazılar baslik, küçükler govde yazı tipini alır; yeni sayfalar döner, verilenler değişmez."""
+    sonuc = [[k.kopya() for k in s] for s in sayfalar]
+    for s in sonuc:
+        yazilar = [k for k in s if k.yazi and not k.kilit]
+        cok = max((k.yazi["boy"] * k.olcek for k in yazilar), default=0)
+        for k in yazilar:
+            _tip_ver(k, baslik if k.yazi["boy"] * k.olcek >= cok * 0.6 else govde)
+    return sonuc
+
+
+STIL = {"font": "Montserrat", "renk": "#1d1d1d", "kalin": False, "italik": False, "kenar": 0, "kenar_renk": "#000000", "golge": False, "kavis": 0, "harf": 0,
+        "aralik": 120, "hiza": "orta"}
+
+
+def stil_al(k, w, h):
+    """Yazının metni dışındaki her şeyi; boyu sayfaya göre oranlıdır, başka boydaki tasarımda da aynı durur."""
+    y = {**KUTU, **k.yazi}
+    return stil_oku({**{a: y.get(a, v) for a, v in STIL.items()}, "efekt": y.get("efekt"), "oran": y["boy"] * k.olcek / min(w, h),
+                     "kenar": (y.get("kenar") or 0) / y["boy"]})
+
+
+def stil_oku(d):
+    """Dosyadan gelen stil; bozuk alan başlangıcına döner, stil değilse None."""
+    if not isinstance(d, dict) or not isinstance(d.get("font"), str):
+        return None
+
+    def sayi(a, az, cok, ilk):
+        v = d.get(a)
+        return min(max(v, az), cok) if type(v) in (int, float) and math.isfinite(v) else ilk
+
+    def renk(a):
+        return QColor(d[a]).name() if isinstance(d.get(a), str) and QColor(d[a]).isValid() else STIL[a]
+    return {"font": d["font"], "renk": renk("renk"), "kenar_renk": renk("kenar_renk"), **{a: d.get(a) is True for a in ("kalin", "italik", "golge")},
+            "kenar": sayi("kenar", 0, 1, 0), "kavis": round(sayi("kavis", -100, 100, 0)), "harf": round(sayi("harf", -20, 200, 0)), "aralik": sayi("aralik", 10, 1000, 120),
+            "hiza": d["hiza"] if d.get("hiza") in ("sol", "orta", "sag", "iki") else "orta", "efekt": yaziefekt.oku(d.get("efekt")), "oran": sayi("oran", 0.005, 2, 0.06)}
+
+
+def stil_yazisi(stil, w, h, olcek=1.0):
+    """Stilin bu sayfadaki yazı alanları."""
+    boy = min(max(4, round(stil["oran"] * min(w, h) / olcek)), 5000)
+    return {**{a: v for a, v in stil.items() if a != "oran"}, "boy": boy, "kenar": round(stil["kenar"] * boy)}
 
 
 def zit(r):
