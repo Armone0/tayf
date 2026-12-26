@@ -1235,15 +1235,13 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, AnaPencere):
         self.a_simge, self.a_ad = QLabel(), QLabel(objectName="altbaslik")
         self.a_ad.setContentsMargins(4, 0, 6, 0)
         self.a_ad.setMinimumWidth(84)  # araç değişince sağındakiler yerinden oynamasın
-        t.addWidget(self.a_simge)
-        t.addWidget(self.a_ad)
         self.aile_d = QToolButton(popupMode=QToolButton.InstantPopup)
-        self.aile_d.setIcon(tema.simge("diger"))
         self.aile_d.setToolTip("Bu düğmenin öbür araçları")
         self.aile_d.setAccessibleName("Bu düğmenin öbür araçları")
         self.aile_d.setFocusPolicy(Qt.TabFocus)
         self.aile_d.setMenu(QMenu(self.aile_d))
-        self.aile_e = t.addWidget(self.aile_d)
+        self.aile_e, self.a_simge_e = t.addWidget(self.aile_d), t.addWidget(self.a_simge)  # ikisi aynı yerde: ailesi olan aracın simgesi menü açar
+        t.addWidget(self.a_ad)
         self.sec_e = {}  # ayar -> şeritteki öğeleri
 
         def koy(grup, w):
@@ -1477,6 +1475,8 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, AnaPencere):
             self.arac_cubugu.removeAction(eski)
             self.ray_e[n] = k
         self.aile_e.setVisible(n is not None)
+        self.a_simge_e.setVisible(n is None)
+        self.aile_d.setIcon(self.e_arac[k].icon())
         self.aile_d.menu().clear()
         for x in AILE[n] if n is not None else ():
             self.aile_d.menu().addAction(self.e_arac[x])
