@@ -99,6 +99,16 @@ def egri(nokta, t):
     return y0 + (y1 - y0) * bukul((t - t0) / (t1 - t0), b)
 
 
+def isle(nokta, t, y, onceki=None):
+    """Elle oynatılan değeri eğriye yazar. onceki: aynı hareketin bir önceki vuruşu; yeni harekette None, eğri t'ye kadar eski yolunda kalır."""
+    ek = [[t, y, 0]]
+    if onceki is None:
+        eski, onceki = egri(nokta, t), t
+        if eski is not None and eski != y:
+            ek.insert(0, [t, eski, 0])
+    nokta[:] = sorted([n for n in nokta if not onceki <= n[0] <= t or n[0] == onceki != t] + ek, key=lambda n: n[0])
+
+
 BICIMLER = {
     "Yükselen": [(0, 0, 0), (1, 1, 0)], "Alçalan": [(0, 1, 0), (1, 0, 0)], "Yavaş yükselen": [(0, 0, 60), (1, 1, 0)],
     "Üçgen": [(0, 0, 0), (0.5, 1, 0), (1, 0, 0)], "Dalga": [(0, 0.5, -45), (0.25, 1, 45), (0.5, 0.5, -45), (0.75, 0, 45), (1, 0.5, 0)],
@@ -177,6 +187,19 @@ def dalga(a, vurus, no):
             "Rastgele": random.Random(i * 7919 + no).random()}[a["bicim"]]
 
 
+def _duyulanlar(v, desenler):
+    """Düzende susturulmamış desen parçaları, sırayla."""
+    solo = [i for i, z in enumerate(v["izler"]) if z.get("solo")]
+    return sorted((p for p in v["parcalar"] if p.get("desen") in desenler and not p.get("sessiz") and not v["izler"][p["iz"]]["sessiz"] and (not solo or p["iz"] in solo)),
+                  key=lambda p: p["bas"])
+
+
+def parcasi(v, h, t):
+    """Şarkının t vuruşunda h'nin değerini veren parça (bitmiş olabilir) ya da None."""
+    oynatan = {d["id"] for d in v["desenler"] if any(e["hedef"] == h and e["nokta"] for e in d.get("oto", ()))}
+    return next((p for p in reversed(_duyulanlar(v, oynatan)) if p["bas"] <= t), None)
+
+
 class Harita:
     """Projedeki eğrilerin ve bağların çalmaya hazır hâli."""
 
@@ -185,9 +208,7 @@ class Harita:
         if parcalar is not None:
             pass  # sahnede çalan kutular
         elif sarki:
-            solo = [i for i, z in enumerate(v["izler"]) if z.get("solo")]
-            parcalar = sorted((p for p in v["parcalar"] if p.get("desen") in desenler and not p.get("sessiz") and not v["izler"][p["iz"]]["sessiz"] and (not solo or p["iz"] in solo)),
-                              key=lambda p: p["bas"])
+            parcalar = _duyulanlar(v, desenler)
         else:
             parcalar = [{"desen": desen, "bas": 0, "uzun": desenler[desen]["uzun"], "ofset": 0}]
         for p in parcalar:

@@ -297,8 +297,27 @@ def main(d):
     assert q.v["tempo"] == 92 and q.v["gam"] == [2, "Hicaz"] and len(q.v["parcalar"]) == 2 and [e["tur"] for e in q.v["mikser"][0]["efekt"]] == ["oda", "sinir"] and "Neyim" in m
     assert "[1,1,75,90]" in muzik("pencere_muzik_bak", desen="Ezgim")
     assert "değişmiş" in muzik("pencere_muzik_degistir", True, surum=v, islemler=islemler[:1])
+    # makam, otomasyon, denetçi, sahne
+    v = surum(muzik("pencere_muzik_bak"))
+    assert "Hicaz: karar La" in muzik("pencere_muzik_bak", liste="makamlar") and "tur=efekt iz=0 sira=1 (Oda)" in muzik("pencere_muzik_bak", liste="hedefler")
+    n, d = len(q.v["parcalar"]), {"tur": "kanal", "kim": "Neyim", "ayar": "duzey"}
+    m = muzik("pencere_muzik_degistir", surum=v, islemler=[
+        {"is": "makam", "ad": "Uşşak", "uyarla": True}, {"is": "notalar", "desen": "Ezgim", "kanal": "Neyim", "notalar": [[3, 1, 71]], "ekle": True},
+        {"is": "otomasyon", "hedef": d, "noktalar": [[0, 0], [8, 100]]}, {"is": "otomasyon", "hedef": {**d, "ayar": "pan"}, "desen": "Ezgim", "bicim": "Dalga", "yinele": 4, "en_az": -50, "en_cok": 50},
+        {"is": "denetci_ekle", "tur": "lfo", "ad": "Salla", "ayar": {"bicim": "Kare"}}, {"is": "denetci_bagla", "denetci": "Salla", "hedef": {"tur": "iz", "iz": 0, "ayar": "duzey"}, "en_az": 40, "en_cok": 60},
+        {"is": "sahne_kutu", "satir": 2, "sutun": 2, "desen": "Ezgim", "bitince": "Dur"}, {"is": "sahne", "sutun": 2, "ad": "Nakarat", "baslama": "Vuruş başında"}])
+    ezgi, oto = next(x for x in q.v["desenler"] if x["ad"] == "Ezgim"), q.v["desenler"][-1]
+    assert q.v["gam"] == [9, "Uşşak makamı"] and "Nakarat" in m and "Salla, lfo" in m
+    assert ezgi["nota"][str(q.v["kanallar"][-1]["id"])][-1][5] < 0, "Uşşakta si tuşu koma kadar pestir"
+    assert oto["oto"][0]["nokta"] == [[0, 0, 0], [768, 0.8, 0]] and len(q.v["parcalar"]) == n + 1 and min(y for _, y, _ in ezgi["oto"][0]["nokta"]) == 0.25
+    dizi = [{"is": "sahne_duzene", "sira": [[1, 2], [2, 4]], "ad": "Sahneden"}, {"is": "otomasyon_sil", "hedef": d}, {"is": "denetci_sil", "denetci": "Salla"}]
+    muzik("pencere_muzik_degistir", surum=surum(m), islemler=dizi)
+    assert q.v["duzenler"][q.v["duzen"]]["ad"] == "Sahneden" and [(p["iz"], p["uzun"]) for p in q.v["parcalar"]] == [(0, 768), (1, 1536)] and not q.v["denetim"] and oto["id"] not in [x["id"] for x in q.v["desenler"]]
+    muzik("pencere_geri_al", bolum="muzik")
+    muzik("pencere_geri_al", bolum="muzik")
     v, n = surum(muzik("pencere_muzik_bak")), len(q.gecmis)
-    for kotu in ({"is": "kanal_ekle", "ses": "Yok böyle ses"}, {"is": "notalar", "desen": "Ezgim", "kanal": "Neyim", "notalar": [[99, 1, 60]]}, {"is": "parca", "desen": "Ezgim", "iz": 2, "bas": 4},
+    for kotu in ({"is": "makam", "ad": "Yok böyle"}, {"is": "makam", "ad": "Benim", "aralik": [9, 9, 9]}, {"is": "otomasyon", "hedef": {**d, "ayar": "yok"}, "bicim": "Dalga"}, {"is": "otomasyon", "hedef": d, "noktalar": [[0, 900]]},
+                 {"is": "denetci_ekle", "tur": "formul", "formul": "__import__('os')"}, {"is": "sahne_duzene", "sira": [[7, 1]]}, {"is": "kanal_ekle", "ses": "Yok böyle ses"}, {"is": "notalar", "desen": "Ezgim", "kanal": "Neyim", "notalar": [[99, 1, 60]]}, {"is": "parca", "desen": "Ezgim", "iz": 2, "bas": 4},
                  {"is": "efekt_ekle", "iz": 1, "tur": "oda", "ayar": {"yok": 1}}, {"is": "desen", "desen": "Yok"}, {"is": "adimlar", "desen": "Usulüm", "kanal": "Neyim", "adimlar": "xyz"}, {"is": "ne"}):
         muzik("pencere_muzik_degistir", True, surum=v, islemler=[{"is": "proje", "tempo": 60}, kotu])
     assert len(q.gecmis) == n and q.v["tempo"] == 92, "biri hatalıysa hiçbiri uygulanmaz"

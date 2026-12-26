@@ -32,9 +32,12 @@ import hareket
 import ikon
 import islem
 import liste
+import makam
+import otomasyon
 import qr
 import rehber
 import sablon
+import sahne
 import sayfa as belgeler
 import tasarim
 import tasarimsablon
@@ -965,6 +968,10 @@ DUZEY, PAN, M_IZ = sayi(0, 125, "Düzey; 80 olağan"), sayi(-100, 100, "-100 sol
 OLCU_NO, D_IZ, KUTU_NO = sayi(1, 5000, "Kaçıncı ölçüde; ilk ölçü 1"), sayi(1, 500, "Düzen izi; ilki 1", "integer"), sayi(1, 8, tur="integer")
 KANAL = dict(ad=metin(maxLength=60), duzey=DUZEY, pan=PAN, sessiz=dogru("Sustur"), iz=M_IZ)
 E_AYAR = {"type": "object", "description": "Efektin ayarları, {ad: değer}; adlar liste=efektler ile gelir"}
+HEDEF_AYAR = {**nesne(("tur", "ayar"), tur=metin("Neyin ayarı", enum=["kanal", "iz", "efekt", "denetci"]), kim={**NO, "description": "Kanalın ya da denetçinin adı ya da numarası"}, iz=M_IZ,
+                      sira=sayi(1, 25, "Efektin izdeki sırası", "integer"), ayar=metin("duzey, pan ya da efektin, denetçinin ayarı", maxLength=40)), "description": "Oynayacak ayar; olanlar ve sınırları liste=hedefler ile gelir"}
+DENETCI = dict(ad=metin(maxLength=40), ayar={"type": "object", "description": "; ".join(f"{t}: {', '.join(f'{a[0]} ({'/'.join(a[2])})' if isinstance(a[2], tuple) else f'{a[0]} {a[2]}..{a[3]}' for a in l)}" for t, l in otomasyon.AYARLAR.items())},
+               formul=metin("formul türünde 0-1 veren hesap: v vuruş, a b c düğmeler, sin cos tri kare min max...", maxLength=300), kaynak=metin("zarf: kanalın adı; tepe: mikser izinin numarası", maxLength=80))
 MUZIK = {
     "proje": nesne(tempo=sayi(20, 400), salinim=sayi(0, 100), gam=metin("Gamın adı: Majör, Minör, Hicaz, Dor... ya da Yok", maxLength=40), kok=sayi(0, 11, "0 Do, 2 Re, 9 La", "integer"), notlar=metin("Proje notları", maxLength=20000)),
     "kanal_ekle": nesne(("ses",), ses=metin("Hazır sesin adı (liste=sesler)", maxLength=80), **KANAL),
@@ -986,7 +993,28 @@ MUZIK = {
     "efekt_ekle": nesne(("iz", "tur"), iz=M_IZ, tur=metin("Efektin kısa adı (liste=efektler)", maxLength=20), ayar=E_AYAR),
     "efekt": nesne(("iz", "sira"), iz=M_IZ, sira=sayi(1, 25, "İzdeki sırası", "integer"), ayar=E_AYAR, acik=dogru("Açık mı")),
     "efekt_sil": nesne(("iz", "sira"), iz=M_IZ, sira=sayi(1, 25, "İzdeki sırası", "integer")),
-    "sahne_kutu": nesne(("satir", "sutun"), satir=KUTU_NO, sutun=KUTU_NO, desen={**NO, "description": "Canlı çalma kutusuna konacak desen; boşsa kutu boşalır"}),
+    "makam": nesne(("ad",), ad=metin("Hicaz, Rast, Uşşak... (liste=makamlar). Sonra yazılan notalar koma perdelerini kendiliğinden alır", maxLength=30), kok=sayi(0, 11, "Karar sesi, 0 Do; boşsa makamın alışılmış kararı", "integer"),
+                   koma=dogru("false: piyano perdeleriyle çalsın"), uyarla=dogru("Var olan notalar da makamın koma perdesine çekilsin; tuşları değişmez"),
+                   aralik={"type": "array", "items": sayi(2, 53, tur="integer"), "minItems": 3, "maxItems": 12, "description": "Yeni makam kurmak için: karardan başlayan aralıklar, koma; toplamı 53"},
+                   guclu=sayi(2, 12, "Yeni makamın güçlüsü kaçıncı ses", "integer"), seyir=metin("Yeni makamın seyri", enum=list(makam.SEYIR))),
+    "otomasyon": nesne(("hedef",), hedef=HEDEF_AYAR, desen={**NO, "description": "Eğri bu desene yazılır, desenle yinelenir; boşsa düzene ayrı otomasyon parçası konur"},
+                       bas=OLCU_NO, olcu=sayi(0.25, 256, "Düzendeki parçanın uzunluğu; boşsa şarkının sonuna kadar"),
+                       noktalar={"type": "array", "minItems": 1, "maxItems": 500, "description": "[yer, değer, bükülme]: yer parçanın ya da desenin başından dörtlük vuruş, değer ayarın kendi biriminde, bükülme -100..100 (boşsa 0, düz)",
+                                 "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3}},
+                       bicim=metin("noktalar yerine hazır biçim", enum=list(otomasyon.BICIMLER)), yinele=sayi(0.25, 1024, "Biçim kaç dörtlükte bir yinelensin; boşsa bir kez"),
+                       en_az=sayi(-100000, 100000, "Biçimin en alçak değeri, ayarın biriminde"), en_cok=sayi(-100000, 100000, "Biçimin en yüksek değeri")),
+    "otomasyon_sil": nesne(("hedef",), hedef=HEDEF_AYAR, desen={**NO, "description": "Boşsa ayarın bütün eğrileri"}),
+    "denetci_ekle": nesne(("tur",), tur=metin("Ayarı kendiliğinden oynatır. lfo: dalga, tepe: bir izin sesini izler, zarf: notayla açılır, formul: yazdığın hesap, xy: elle", enum=list(otomasyon.ADLAR)), **DENETCI),
+    "denetci": nesne(("denetci",), denetci=NO, **DENETCI),
+    "denetci_sil": nesne(("denetci",), denetci=NO),
+    "denetci_bagla": nesne(("denetci", "hedef"), denetci=NO, hedef=HEDEF_AYAR, en_az=sayi(0, 100, "Yüzde; en_cok'tan büyükse ters çalışır"), en_cok=sayi(0, 100, "Yüzde"),
+                           cikis=metin("Yalnız xy", enum=["x", "y"]), kaldir=dogru("Bağı kaldır")),
+    "sahne_kutu": nesne(("satir", "sutun"), satir=KUTU_NO, sutun=KUTU_NO, desen={**NO, "description": "Canlı çalma kutusuna konacak desen; desen de bitince de boşsa kutu boşalır"},
+                        bitince=metin("Kutu bitince ne olsun", enum=list(sahne.BITINCE))),
+    "sahne": nesne(baslama=metin("Basılan kutu ne zaman başlasın", enum=list(sahne.BEKLE)), sutun=KUTU_NO, satir=KUTU_NO, ad=metin("Verilen sütunun ya da satırın adı; boş yazı siler", maxLength=40)),
+    "sahne_doldur": nesne(),
+    "sahne_duzene": nesne(("sira",), sira={"type": "array", "minItems": 1, "maxItems": 200, "description": "Sahneyi çalınmış gibi yeni bir düzene dizer, eskisi durur: [sütun, kaç ölçü] sırayla",
+                                           "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}}, ad=metin("Yeni düzenin adı", maxLength=40)),
 }
 for ad, s in MUZIK.items():
     s["properties"] = {"is": {"type": "string", "const": ad}, **s["properties"]}
@@ -1051,9 +1079,9 @@ ARACLAR = {
                         nesne(("surum", "islemler"), surum=SURUM, islemler={"type": "array", "minItems": 1, "maxItems": 60, "items": {"type": "object", "anyOf": list(UMAY.values())}})),
     "pencere_geri_al": (pencereye("pencere_geri_al"), False, "Açık pencerede son adım senin değişikliğinse geri alır.", nesne(("bolum",), bolum=metin(enum=[*BOLUM["enum"], "muzik"]))),
     "pencere_muzik_bak": (pencereye("pencere_muzik_bak"), True, "Kullanıcının Korkut'ta (müzik stüdyosu) açık projesini yazıyla anlatır: kanallar, desenler, düzen, mikser. desen verilirse notalarını da; liste verilirse seçilebilecek adları yazar.",
-                          nesne(desen=NO, liste=metin("Proje yerine adları göster", enum=["sesler", "efektler", "ritimler"]))),
+                          nesne(desen=NO, liste=metin("Proje yerine adları göster", enum=["sesler", "efektler", "ritimler", "makamlar", "hedefler"]))),
     "pencere_muzik_degistir": (pencereye("pencere_muzik_degistir"), False,
-                               "Korkut'ta açık müziğe kanal, desen, nota, ritim, düzen parçası, efekt ekler ya da değiştirir. İşlemler sırayla uygulanır, sonraki işlem yeni eklenene adıyla başvurabilir; biri hatalıysa hiçbiri uygulanmaz. "
+                               "Korkut'ta açık müziğe kanal, desen, nota, ritim, makam, düzen parçası, efekt, otomasyon ve sahne kutusu ekler ya da değiştirir. İşlemler sırayla uygulanır, sonraki işlem yeni eklenene adıyla başvurabilir; biri hatalıysa hiçbiri uygulanmaz. "
                                "Sesi duyamazsın: düzeyleri 60-90 arasında, basları 28-50, ezgiyi 60-84 perdelerinde tut, kullanıcıya nasıl duyulduğunu sor. Kullanıcı Ctrl+Z ile geri alabilir; kaydetmek ona kalır.",
                                nesne(("surum", "islemler"), surum=metin("Son yanıttaki surum"), islemler={"type": "array", "minItems": 1, "maxItems": 200, "items": {"type": "object", "anyOf": list(MUZIK.values())}})),
 }

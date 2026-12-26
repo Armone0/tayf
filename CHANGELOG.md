@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Korkut, çalarken otomasyon kaydı:** kayıt açıkken Şarkı kipinde oynattığın düğmeler düzene otomasyon olarak yazılır. Sahne kipinde de "Çalınanı düzene yaz" ile çalışına eklenir. Kanal ve mikser kaydırıcıları da artık kaydedilir.
+- **Korkut, yapay zekâ:** makam seçer ya da kurar (koma perdeleriyle), otomasyon eğrisi çizer, denetçi ekleyip bağlar, sahneyi doldurur ve düzene dizer.
+
 ## [2.19] - 2026-12-26
 
 ### Eklendi
