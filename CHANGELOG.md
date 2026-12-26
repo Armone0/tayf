@@ -12,6 +12,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Umay, 34 yeni tasarım:** aylık ve yıllık takvim, haftalık plan, masaüstü ve telefon duvar kâğıdı, özgeçmiş, menü, başarı belgesi, iş ilanı, kanal ve profil kapağı, tarif, müşteri yorumu, geri sayım, el ilanı, podcast ve roman kapağı ve başkaları.
 - **Umay, yeni öğeler:** 27 renkli çıkartma (gülen güneş, kedi, pasta, indirim rozeti, polaroid, telefon ekranı, yapışkan not...), yeni şekil, çizgi, süs, çerçeve ve ikonlar; 8 yeni desen ve kâğıt, keten, mermer gibi 6 doku.
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
+- **Ayzıt, manzara ve derinlik maskesi:** Yapay zekâ yeşilliği, suyu, dağı, binayı ya da yolu bulur; Derinlik, seçtiğin uzaklıktaki yerleri seçer. Fotoğrafa tıklayınca o uzaklık alınır.
 - **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
 - **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.
 - **Ayzıt, HDR ve odak birleştirmede hareket izi:** çekimler arasında yürüyen insan, sallanan dal gibi şeyler artık yarı saydam iz bırakmaz, tek çekimden alınır.

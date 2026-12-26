@@ -247,6 +247,8 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - HDR, odak birleştirme, panorama, uzun pozlama ve yıldız izi yalnızca yapay görüntülerle denendi. HDR'de hareket eden şey ortadaki çekimde bembeyaz ya da simsiyahsa iz yine kalabilir.
 - Büyütme eksik ayrıntıyı tahmin eder: yazı, plaka ya da yüz gibi yerlerde gerçekte olmayan bir şey çizebilir. Büyük fotoğrafta dakikalar sürer. Odağı kaçmış fotoğrafı düzeltmez; kumaş gibi çok sık desenleri değiştirebilir.
 - Kişi maskesi fotoğraftaki bütün kişileri birlikte seçer; saç telini tek tek, gözü ve dudağı ayrıca seçemez. Kedi gibi hayvanları da kişi sanabilir.
+- Manzara maskesi yeşilliği, suyu, dağı, binayı ve yolu kabaca ayırır: yakın çekimde ve iç mekânda yanılır, bulanık arka planı su sanabilir.
+- Derinlik tek fotoğraftan tahmin edilir; metre değil, fotoğrafın içindeki yakın ve uzak sırasıdır. Ayna ve cam yanıltabilir.
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Gökyüzü değiştirme bu tanımaya dayanır. Kafes kule ve sık dal arasındaki gökyüzü eski hâliyle kalabilir, gökyüzünün önündeki açık renkli ince nesne silinebilir; sudaki yansıma değişmez.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
@@ -282,6 +284,8 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [LaMa](https://github.com/advimman/lama) (nesne silme modeli, [OpenCV](https://huggingface.co/opencv/inpainting_lama) üzerinden) | Apache-2.0 |
 | [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (tıklanan nesneyi bulma modeli, [ONNX kopyası](https://huggingface.co/Acly/MobileSAM) üzerinden) | Apache-2.0 |
 | [MediaPipe Selfie Multiclass](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (kişi bulma modeli, ONNX'e çevrildi) | [Apache-2.0](tayf/model/kisi-LISANS.txt) |
+| [DeepLabv3+](https://github.com/tensorflow/models/tree/master/research/deeplab) (manzara modeli, ONNX'e çevrildi) | [Apache-2.0](tayf/model/manzara-LISANS.txt) |
+| [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (derinlik modeli, [ONNX kopyası](https://github.com/fabio-sim/Depth-Anything-ONNX) üzerinden) | [Apache-2.0](tayf/model/derinlik-LISANS.txt) |
 | [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](tayf/yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](tayf/model/buyut-LISANS.txt) |
 | [VCSL](https://github.com/sgossner/VCSL) (piyano, arp, klavsen, davul, darbuka ve def kayıtları) | [CC0-1.0](tayf/kayitlar/LISANS.txt) |

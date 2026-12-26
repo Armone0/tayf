@@ -360,7 +360,8 @@ def temizle(d):
             y["tolerans"] = _sayi(m.get("tolerans"), 0, 1, 0.3)
             if isinstance(m.get("renk"), list) and len(m["renk"]) == 3:
                 y["renk"] = [_sayi(v, 0, 1) for v in m["renk"]]
-        elif m["tur"] == "parlaklik":
+        elif m["tur"] == "parlaklik" or (m["tur"] == "resim" and "alt" in m):  # alt'ı olan resim: derinlik
+            y = {"alt": 0.0, "ust": 1.0, "yumusak": 0.2, **y}
             y["alt"], y["ust"], y["yumusak"] = (_sayi(m.get(a), 0, 1, y[a]) for a in ("alt", "ust", "yumusak"))
             y["ust"] = max(y["alt"], y["ust"])
         elif m["tur"] == "resim":
@@ -729,6 +730,19 @@ def resim_maskesi(ad, m):
     return {**yeni_maske("resim"), "ad": ad, "png": base64.b64encode(cv2.imencode(".png", kucult(m, 1024))[1]).decode()}
 
 
+def maske_degeri(m, nokta, boyut):
+    """Resim maskesinin tıklanan yerdeki ham değeri (0..1). boyut: fotoğrafın (h, w)'si."""
+    r, (h, w) = _maske_resmi(m["png"]), boyut[:2]
+    x, y = nokta[0] * max(h, w) / w * r.shape[1], nokta[1] * max(h, w) / h * r.shape[0]
+    return float(r[min(max(int(y), 0), r.shape[0] - 1), min(max(int(x), 0), r.shape[1] - 1)])
+
+
+def derinlik_maskesi(d):
+    """d: arkaplan.derinlik çıktısı. Resim maskesidir ama derinliği taşır; alt ile üst arasında kalan uzaklık seçilir. Başta yakındakiler seçilidir."""
+    orta = cv2.threshold(d, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[0] / 255
+    return {**resim_maskesi("Derinlik", d), "alt": round(min(orta + 0.05, 1), 2), "ust": 1.0, "yumusak": 0.2}
+
+
 def kirpma_onerileri(im, konu=None, yuz=None, oran=None):
     """En çok üç kırpma kutusu [x0, y0, x1, y1] (0..1), iyiden kötüye; kırpmaya değmezse boş. im: kırpılmamış uint8 RGB; konu, yuz: varsa maskeleri (yüz kesilmez); oran: en/boy.
 
@@ -1070,8 +1084,12 @@ def _renk_maskesi(im, m, olcek):
 
 
 def _parlaklik_maskesi(im, m, olcek):
-    """Parlaklığı alt ile üst arasında kalan yerler (0..1); kenarı yumusak kadar dışarı doğru azalır."""
-    Y = cv2.cvtColor(cv2.GaussianBlur(np.clip(im, 0, 1), (0, 0), max(0.4, olcek)), cv2.COLOR_RGB2GRAY)
+    """Parlaklığı alt ile üst arasında kalan yerler (0..1)."""
+    return _aralik(cv2.cvtColor(cv2.GaussianBlur(np.clip(im, 0, 1), (0, 0), max(0.4, olcek)), cv2.COLOR_RGB2GRAY), m)
+
+
+def _aralik(Y, m):
+    """Y'nin alt ile üst arasında kaldığı yerler (0..1); kenarı yumusak kadar dışarı doğru azalır."""
     f = max(0.5 * m["yumusak"], 0.01)
     s = np.clip(np.minimum(Y - m["alt"], m["ust"] - Y) / f + 1, 0, 1)
     return s * s * (3 - 2 * s)
@@ -1129,6 +1147,8 @@ def maske_ciz(m, M, boyut, kaynak_boyut, im=None):
         r = _maske_resmi(m["png"])
         T = M @ _kaydir(-0.5, -0.5) @ np.diag([kaynak_boyut[0] / r.shape[1], kaynak_boyut[1] / r.shape[0], 1.0]) @ _kaydir(0.5, 0.5)
         s = np.clip(_bukul(r, T, boyut, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), 0, 1)
+        if "alt" in m:
+            s = _aralik(s, m)
     elif m["tur"] == "firca":
         w, h = (max(1, round(v * TUVAL / L)) for v in kaynak_boyut)
         v = tuple((tuple(map(tuple, x["n"])), x["r"], x["y"], x["sil"]) for x in m["vuruslar"])

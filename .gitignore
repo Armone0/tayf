@@ -5,5 +5,7 @@ graphify-out/
 tayf/model/*.onnx
 !tayf/model/buyut.onnx
 !tayf/model/kisi.onnx
+!tayf/model/manzara.onnx
+!tayf/model/derinlik.onnx
 # kişisel tasarım notları
 docs/*-tasarim.md

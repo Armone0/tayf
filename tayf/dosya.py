@@ -5,6 +5,7 @@ import io
 import json
 import os
 import struct
+import time
 from pathlib import Path
 
 import cv2
@@ -194,7 +195,14 @@ def bayt_yaz(yol, veri):
     """Yarım dosya bırakmadan yazar."""
     gecici = Path(f"{yol}.tmp")
     gecici.write_bytes(veri)
-    os.replace(gecici, yol)
+    for kalan in range(9, -1, -1):
+        try:
+            os.replace(gecici, yol)
+            return
+        except PermissionError:  # Windows: dosya o an okunuyor olabilir (kütüphane taraması, virüs tarayıcı)
+            if not kalan:
+                raise
+            time.sleep(0.1)
 
 
 def pdf_yaz(yol, sayfalar, dpi):
