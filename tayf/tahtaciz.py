@@ -1174,6 +1174,7 @@ class TahtaPenceresi(AnaPencere):
     """Her iş yeni bir tahta.Belge'dir; geçmiş bunları tutar, değişmeyen öğeler ortaktır."""
     AD, BOLUM = "Akana", 8
     bolume_git = pyqtSignal(int)
+    sekiller_gonderildi = pyqtSignal(str, float, float, list)
     resim_gonderildi = pyqtSignal(str, QImage, str)
     GONDER = (("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Umay'daki tasarıma", "tasarim", "tasarim"), ("Tulpar'daki çizime", "cizim", "kalem"),
               ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"),
@@ -1791,9 +1792,19 @@ class TahtaPenceresi(AnaPencere):
             Onizleme(self, self.ad, lambda _: self.buyuk()).exec_()
 
     def gonder(self, hedef):
-        """Başka işin üstüne konacaksa arkası saydam gider; koyu tahta açık renkli çizgileri görünsün diye zeminiyle."""
-        if self._dolu():
-            self.resim_gonderildi.emit(hedef, self.buyuk(hedef in ("foto", "tuval", "pdf") or T.koyu_mu(self.b.zemin)), self._sade_ad())
+        """Tulpar'a ve Ulukayın'a düzenlenebilir şekil, ötekilere resim olarak. Başka işin üstüne konacaksa arkası saydam gider; koyu tahta açık renkli çizgileri görünsün diye zeminiyle."""
+        if not self._dolu():
+            return
+        koyu = T.koyu_mu(self.b.zemin)
+        if hedef in ("cizim", "sayfa"):
+            from tahtakatman import EN_COK_KATMAN, katmanlar
+            w, h, L = katmanlar(self.b.ogeler, self.b.zemin if koyu else None)
+            if len(L) <= EN_COK_KATMAN:
+                self.sekiller_gonderildi.emit(hedef, w, h, L)
+                return
+            self.bildir("Tahta çok kalabalık: tek resim olarak gönderildi.")
+            self.bildirim_sure.start()
+        self.resim_gonderildi.emit(hedef, self.buyuk(hedef in ("foto", "tuval", "pdf") or koyu), self._sade_ad())
 
     def resim_yaz(self, yol, im):
         if not im.save(yol, "PNG"):

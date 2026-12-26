@@ -20,8 +20,10 @@ from PyQt5.QtWidgets import QApplication, QMessageBox
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import tahta as T
 import tahtaciz as C
+import tahtakatman
 import tahtasekil
 import uygulama
+from katman import birlestir
 
 
 def O(no, tur="kutu", x=0, y=0, w=100, h=60, **d):
@@ -591,6 +593,48 @@ def ornek():
          T.Oge(9, "yazi", 60.0, 500.0, metin="Not: ışığı, gölgeyi ve şekli\nönce kâğıtta dene", hiza="sol", boy=34.0, cizgi="#3b5fc0"),
          T.noktali(T.Oge(10, "kalem", kalinlik=3.0, cizgi="#c77d12"), [(700 + i * 3, 560 + 28 * math.sin(i / 6) * (1 - i / 130)) for i in range(100)])]
     return T.oturt(T.Belge(tuple(C.sigdir(o) for o in L)))
+
+
+def test_duzenlenebilir_gonderme():
+    b = excalidraw_ornegi()
+    foto = QImage(60, 40, QImage.Format_RGB32)
+    foto.fill(QColor("#336699"))
+    t = C.QBuffer()
+    t.open(C.QBuffer.WriteOnly)
+    foto.save(t, "PNG")
+    L = [o._replace(resim=bytes(t.data())) if o.resim else o for o in b.ogeler]
+    w0, h0, K = tahtakatman.katmanlar(L, "#ffffff")
+    # katmanlardan kurulan resim tahtadakiyle aynıdır
+    x, y = birlestir(K, round(w0), round(h0)), C.resme(L, "#ffffff", 1)
+    dizi = lambda im: np.frombuffer(im.convertToFormat(QImage.Format_RGB32).scaled(400, 300, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).constBits().asstring(400 * 300 * 4), np.uint8).astype(int)
+    fark = np.abs(dizi(x) - dizi(y))
+    assert fark.mean() < 1 and (fark > 90).mean() < 0.002, (fark.mean(), (fark > 90).mean())
+    assert {k.yazi["metin"] for k in K if k.yazi} >= {"Fikir", "Beğendik\nmi?", "Not: ışığı, gölgeyi ve şekli", "önce kâğıtta dene", "hayır"}
+    assert sum(bool(k.im) for k in K) == 1 and all(k.vektor or k.yazi or k.im for k in K)
+    kapali, kutu = (next(k for k in K if k.yazi and k.yazi["metin"] == "Kapalı"), next(k for k in K if k.aci == 15))
+    assert kapali.grup == kutu.grup, "tahtadaki grup grup kalır"
+    w, p, s = ac()
+    p.adim(T.Belge(tuple(L)))
+    p.gonder("cizim")
+    c = w.cizim
+    assert c.isVisible() and len(c.s.katmanlar) == len(K), "zemin yerine Tulpar'ın kendi arka planı"
+    yazi = next(k for k in c.s.katmanlar if k.yazi and k.yazi["metin"] == "Fikir")
+    dolgu = next(k for k in c.s.katmanlar if k.ad == "Elips dolgusu")
+    assert yazi.grup == dolgu.grup > 0 and dolgu.vektor["cizgi"] == "#f8dd9e"
+    w.bolume_git(8)
+    p.zemin.secildi.emit("#22252b")
+    p.gonder("sayfa")
+    assert w.sayfa.isVisible() and [k.vektor["dolgu"] for k in w.sayfa.s.katmanlar if k.ad == "Tahta zemini"] == ["#22252b"], "açık çizgiler beyaz kâğıtta kaybolmasın"
+    w.bolume_git(8)
+    gelen, eski = [], tahtakatman.EN_COK_KATMAN
+    tahtakatman.EN_COK_KATMAN = 5
+    p.resim_gonderildi.connect(lambda *a: gelen.append(a[0]))
+    p.gonder("cizim")
+    tahtakatman.EN_COK_KATMAN = eski
+    assert gelen == ["cizim"] and w.cizim.s.katmanlar[-1].im
+    for x in (w.cizim, w.sayfa):
+        x.kayitli = x.sira
+    kapat(w, p)
 
 
 def test_disa_aktarma(d):
