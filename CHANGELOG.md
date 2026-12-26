@@ -2,12 +2,17 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [2.19] - 2026-12-26
+## [Yayınlanmadı]
 
 ### Eklendi
 
 - **Korkut, çalarken otomasyon kaydı:** kayıt açıkken Şarkı kipinde oynattığın düğmeler düzene otomasyon olarak yazılır. Sahne kipinde de "Çalınanı düzene yaz" ile çalışına eklenir. Kanal ve mikser kaydırıcıları da artık kaydedilir.
 - **Korkut, yapay zekâ:** makam seçer ya da kurar (koma perdeleriyle), otomasyon eğrisi çizer, denetçi ekleyip bağlar, sahneyi doldurur ve düzene dizer.
+
+## [2.19] - 2026-12-26
+
+### Eklendi
+
 - **Komut arama:** her modülde ve ana menüde Ctrl+K; menülerdeki komutları, modülleri ve son açtığın dosyaları yazarak bulur, Enter ile çalıştırır. Kütüphane ile Mergen'in karo seti Ctrl+Shift+K oldu.
 - **Son açılanlar:** ana menünün altında ve modüllerin Dosya menüsünde. Dosya, en son açıldığı modülde açılır.
 - **Seçimin üstünde araç çubuğu:** Akana, Umay, Ulukayın ve Tulpar'da seçili öğenin üstünde çoğaltma, sıralama, kilit ve silme; Akana'da renkler de. Görünüm menüsünden kapanır.
