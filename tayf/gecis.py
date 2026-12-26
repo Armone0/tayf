@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import QAbstractButton, QApplication, QComboBox, QListView,
 import tema
 
 SURE = 260  # ms
+ANIMASYON = None  # Ayarlar'daki seçim; None Windows'a uyar
 # DwmSetWindowAttribute numaraları
 ANIMASYONSUZ, GIZLI, KOYU, BASLIK_RENGI, BASLIK_YAZISI = 3, 13, 20, 35, 36
 
@@ -159,6 +160,14 @@ def basligi_boya(p):
         _dwm(p, nitelik, r.red() | r.green() << 8 | r.blue() << 16)
 
 
+def basliklari_boya():
+    """Tema değişince açık pencerelerin başlık çubuğu da değişir."""
+    if _windows():
+        for p in QApplication.topLevelWidgets():
+            if p.isVisible() and p.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
+                basligi_boya(p)
+
+
 def _basligi_birak():
     """Python kapandıktan sonra Qt süzgeci çağırırsa süreç çöker; önce çıkarılır."""
     Bicimci.uyg.removeEventFilter(Bicimci.tek)
@@ -202,7 +211,9 @@ def sessiz_gizle(p):
 
 
 def animasyon_acik():
-    """Windows'ta animasyonları kapatmış olan burada da görmez."""
+    """Ayarlar'da seçilmediyse Windows'ta animasyonları kapatmış olan burada da görmez."""
+    if ANIMASYON is not None:
+        return ANIMASYON
     if not _windows():
         return True
     v = ctypes.c_int(1)

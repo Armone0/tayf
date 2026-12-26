@@ -1,23 +1,20 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Korkut'un yardımcı pencereleri: şablonlar, proje notları, düzen önerisi, geçmiş listesi, kısayollar, ses ayarları."""
+"""Korkut'un yardımcı pencereleri: şablonlar, proje notları, düzen önerisi, geçmiş listesi, ses ayarları."""
 import json
-import re
 from pathlib import Path
 
-from PyQt5.QtCore import QSettings, Qt
-from PyQt5.QtGui import QKeySequence
-from PyQt5.QtWidgets import QAbstractItemView, QComboBox, QDialog, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout
+from PyQt5.QtWidgets import QAbstractItemView, QComboBox, QDialog, QHBoxLayout, QLabel, QListWidget, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget
 
 import beste
 import motor
 import oneri
 import tema
+from kisayol import Kisayollu
 from muzikefekt import dosya_adi
 from muzikparca import Sor
 
 EN_UZUN_NOT = 20000
-CALAN_TUSLAR = set("ZSXDCVGBHNJMQ2W3ER5T6Y7UI9O0P")  # bilgisayar klavyesiyle nota çalan tuşlar
 
 
 class Notlar(QDialog):
@@ -80,120 +77,20 @@ class Gecmis(QDialog):
             self.P.gecmise_git(i - self.P.sira)
 
 
-class Kisayollar(QDialog):
-    """Menülerdeki komutların kısayolları. Değişen kısayol hemen geçerli olur."""
+def ses_ayari(ayar, yeni=None):
+    """{"aygit": "" ya da ad, "tampon": motor.TAMPONLAR'daki ad}. ayar: Kisayollu._ayar gibi okuyup yazan işlev."""
+    a = ayar("muzik/ses", yeni) or {}
+    return {"aygit": str(a.get("aygit", "")), "tampon": a.get("tampon") if a.get("tampon") in motor.TAMPONLAR else motor.TAMPON}
+
+
+class SesAyarlari(QWidget):
+    """Ses çıkışı ve gecikme; seçilince hemen geçerli olur. P: ses_ayari() işlevi olan."""
 
     def __init__(self, P):
-        super().__init__(P)
-        self.P = P
-        self.setWindowTitle("Kısayolları değiştir")
-        self.resize(560, 560)
-        d = QVBoxLayout(self)
-        self.ara = QLineEdit(placeholderText="Komut ara")
-        self.ara.setClearButtonEnabled(True)
-        self.ara.textChanged.connect(self._suz)
-        d.addWidget(self.ara)
-        self.agac = QTreeWidget()
-        self.agac.setHeaderLabels(["Komut", "Kısayol"])
-        self.agac.setColumnWidth(0, 340)
-        self.agac.setAccessibleName("Komutlar")
-        self.agac.currentItemChanged.connect(lambda *_: self._secildi())
-        d.addWidget(self.agac, 1)
-        s = QHBoxLayout()
-        self.tus = QKeySequenceEdit()
-        self.tus.setAccessibleName("Yeni kısayol")
-        self.tus.editingFinished.connect(self._ata)
-        self.kaldir, self.ilk = QPushButton("Kaldır"), QPushButton("İlk hâli")
-        self.kaldir.clicked.connect(lambda: self._yaz(""))
-        self.ilk.clicked.connect(lambda: self._yaz(None))
-        for o in (QLabel("Yeni kısayol", objectName="ad"), self.tus, self.kaldir, self.ilk):
-            s.addWidget(o, int(o is self.tus))
-        d.addLayout(s)
-        s = QHBoxLayout()
-        self.durum = QLabel("Komutu seç, kutuya tıkla ve tuşlara bas.", objectName="ipucu", wordWrap=True)
-        hepsi = QPushButton("Hepsini ilk hâline getir")
-        hepsi.clicked.connect(self._sifirla)
-        s.addWidget(self.durum, 1)
-        s.addWidget(hepsi)
-        d.addLayout(s)
-        self._doldur()
-
-    def _doldur(self):
-        self.agac.clear()
-        gruplar = {}
-        for kimlik, e in self.P.komutlar.items():
-            menu, ad = kimlik.split("/", 1)
-            if menu not in gruplar:
-                gruplar[menu] = QTreeWidgetItem(self.agac, [menu, ""])
-                gruplar[menu].setFlags(Qt.ItemIsEnabled)
-                gruplar[menu].setExpanded(True)
-            o = QTreeWidgetItem(gruplar[menu], [ad, ""])
-            o.setData(0, Qt.UserRole, kimlik)
-            self._satir(o, e)
-        self._secildi()
-
-    def _satir(self, o, e):
-        o.setText(1, e.shortcut().toString(QKeySequence.NativeText))
-        o.setForeground(1, tema.QColor(tema.VURGU if e.shortcut().toString() != self.P.ilk_kisayol[o.data(0, Qt.UserRole)] else tema.YAZI2))
-
-    def _suz(self, m):
-        m = m.casefold()
-        for i in range(self.agac.topLevelItemCount()):
-            g = self.agac.topLevelItem(i)
-            var = False
-            for j in range(g.childCount()):
-                o = g.child(j)
-                o.setHidden(m not in o.text(0).casefold())
-                var |= not o.isHidden()
-            g.setHidden(not var)
-
-    def kimlik(self):
-        o = self.agac.currentItem()
-        return o.data(0, Qt.UserRole) if o else None
-
-    def sec(self, kimlik):
-        for i in range(self.agac.topLevelItemCount()):
-            for j in range(self.agac.topLevelItem(i).childCount()):
-                if self.agac.topLevelItem(i).child(j).data(0, Qt.UserRole) == kimlik:
-                    self.agac.setCurrentItem(self.agac.topLevelItem(i).child(j))
-
-    def _secildi(self):
-        k = self.kimlik()
-        for o in (self.tus, self.kaldir, self.ilk):
-            o.setEnabled(bool(k))
-        self.tus.setKeySequence(self.P.komutlar[k].shortcut() if k else QKeySequence())
-
-    def _ata(self):
-        t = self.tus.keySequence().toString().split(", ")[0]
-        if self.kimlik() and t and t != self.P.komutlar[self.kimlik()].shortcut().toString():
-            self._yaz(t)
-
-    def _yaz(self, t):
-        """t: yeni kısayol, "" yok, None ilk hâli."""
-        k = self.kimlik()
-        if not k:
-            return
-        eski = self.P.kisayol_ver(k, self.P.ilk_kisayol[k] if t is None else t)
-        self.durum.setText(eski or "Kısayol değişti.")
-        self._satir(self.agac.currentItem(), self.P.komutlar[k])
-        self._secildi()
-
-    def _sifirla(self):
-        self.P.kisayollari_sifirla()
-        self._doldur()
-        self.durum.setText("Bütün kısayollar ilk hâlinde.")
-
-
-class SesAyarlari(QDialog):
-    """Ses çıkışı ve gecikme; seçilince hemen geçerli olur."""
-
-    def __init__(self, P):
-        super().__init__(P)
-        self.P = P
-        self.setWindowTitle("Ses ayarları")
-        self.setMinimumWidth(420)
+        super().__init__(P if isinstance(P, QWidget) else None)
         a = P.ses_ayari()
         d = QVBoxLayout(self)
+        d.setContentsMargins(0, 0, 0, 0)
         self.aygit, self.tampon = QComboBox(), QComboBox()
         self.aygit.addItem("Windows'un seçtiği", "")
         for ad in motor.aygitlar():
@@ -220,18 +117,8 @@ class SesAyarlari(QDialog):
 
 class Yardimcili:
     """Muzik penceresinin yardımcı işlevleri."""
-
-    def _ayar(self, ad, yeni=None):
-        """ayarlar.ini'deki JSON değer; yeni verilirse yazılır."""
-        if not self.VERI:
-            return yeni
-        a = QSettings(str(self.VERI / "ayarlar.ini"), QSettings.IniFormat)
-        if yeni is not None:
-            a.setValue(ad, json.dumps(yeni))
-        try:
-            return json.loads(a.value(ad) or "null")
-        except (ValueError, TypeError):
-            return None
+    _ayar = Kisayollu._ini
+    KISAYOL, CALAN = "muzik/kisayollar", frozenset("ZSXDCVGBHNJMQ2W3ER5T6Y7UI9O0P")
 
     def _pencere(self, ad, sinif):
         """Bir kez kurulan, açık kalabilen yardımcı pencere."""
@@ -330,69 +217,14 @@ class Yardimcili:
         self.git(0.0, True)
         self.haber(f"Yeni düzen: {', '.join(f'{b} {n}' for b, n in l)} ölçü. Eski düzen yerinde duruyor.")
 
-    # --- kısayollar ---
-
-    def _kisayol_kur(self):
-        """Menülerdeki komutları toplar, saklanan kısayolları uygular."""
-        self.komutlar = {}
-
-        def topla(m, menu):
-            for e in m.actions():
-                if e.menu():
-                    topla(e.menu(), menu)
-                elif e.text() and not e.isSeparator():
-                    self.komutlar.setdefault(f"{menu}/{e.text().replace('&', '').rstrip('.')}", e)
-        for a in self.menuBar().actions():
-            topla(a.menu(), a.text().replace("&", ""))
-        self.ilk_kisayol = {k: e.shortcut().toString() for k, e in self.komutlar.items()}
-        for k, t in (self._ayar("muzik/kisayollar") or {}).items():
-            if k in self.komutlar and isinstance(t, str):
-                self.komutlar[k].setShortcut(QKeySequence(t))
-
-    def kisayol_ver(self, k, t):
-        """Komuta kısayol verir. Başka komuttaysa ondan alınır; söylenecek bir şey varsa döndürür."""
-        if t.upper() in CALAN_TUSLAR:
-            return f"{t} tuşu nota çalıyor. Ctrl, Alt ya da Shift ile birlikte dene."
-        haber = None
-        if t:
-            if any(b.shortcut().toString() == t for b in self.findChildren(QPushButton)):
-                return f"{t} piyanodaki araçların kısayolu. Başka bir tuş seç."
-            for x, e in self.komutlar.items():
-                if x != k and e.shortcut().toString() == t:
-                    e.setShortcut(QKeySequence())
-                    haber = f"{t} artık bu komutta. \"{x.split('/', 1)[1]}\" kısayolsuz kaldı."
-        self.komutlar[k].setShortcut(QKeySequence(t))
-        self._kisayol_yaz()
-        return haber
-
-    def _kisayol_yaz(self):
-        self._ayar("muzik/kisayollar", {k: e.shortcut().toString() for k, e in self.komutlar.items() if e.shortcut().toString() != self.ilk_kisayol[k]})
-        self._ipuclarini_yaz()
-
-    def _ipuclarini_yaz(self):
-        """Üst çubuktaki düğmelerin ipucunda yazan kısayol komutunkiyle aynı kalsın."""
-        for e in self.komutlar.values():
-            if e.toolTip() != e.text().replace("&", "").rstrip(".") and not e.icon().isNull():
-                t = e.shortcut().toString()
-                e.setToolTip(re.sub(r" \([^()]*\)$", "", e.toolTip()) + (f" ({t})" if t else ""))
-
-    def kisayollari_sifirla(self):
-        for k, e in self.komutlar.items():
-            e.setShortcut(QKeySequence(self.ilk_kisayol[k]))
-        self._kisayol_yaz()
-
-    def kisayollari_degistir(self):
-        Kisayollar(self).exec_()
+    def tema_degisti(self):
+        self.kanal_goster(True)
 
     # --- ses ayarları ---
 
     def ses_ayari(self, yeni=None):
-        """{"aygit": "" ya da ad, "tampon": motor.TAMPONLAR'daki ad}; yeni verilirse saklanır ve motora yollanır."""
-        a = self._ayar("muzik/ses", yeni) or {}
-        a = {"aygit": str(a.get("aygit", "")), "tampon": a.get("tampon") if a.get("tampon") in motor.TAMPONLAR else motor.TAMPON}
+        """Yeni verilirse saklanır ve motora yollanır."""
+        a = ses_ayari(self._ayar, yeni)
         if yeni:
             self.motor.ses_ayari(a)
         return a
-
-    def ses_ayarlari_ac(self):
-        SesAyarlari(self).exec_()

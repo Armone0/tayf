@@ -18,7 +18,7 @@ import pdf
 import tema
 from katman import Studyo, resim_oku
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, YerliMenu, bos_karti_gizle, kart
+from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, SimgeEtiketi, YerliMenu, bos_karti_gizle, kart
 
 ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle, köşesinden büyüt, üstteki yuvarlaktan döndür."),
            ("duzenle", "Yazıyı ve resmi değiştir", "D", "PDF'in kendi yazısına ya da resmine tıkla; düzenlenebilir hâle gelir."),
@@ -1060,7 +1060,7 @@ class PdfPenceresi(AnaPencere):
         self.ara_panel.hide()
         # başlık
         s = QHBoxLayout()
-        self.p_simge, self.p_ad = QLabel(), QLabel(objectName="altbaslik")
+        self.p_simge, self.p_ad = SimgeEtiketi(boy=20), QLabel(objectName="altbaslik")
         self.p_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         s.setContentsMargins(4, 0, 4, 0)
         s.setSpacing(8)
@@ -1399,7 +1399,7 @@ class PdfPenceresi(AnaPencere):
         tur = k["tur"] if k else arac
         d = k or self.s.stil.get(arac, {})
         metin = not k and arac == "metin" and self.s.metin and self.s.metin[1].strip()
-        self.p_simge.setPixmap(tema.simge(SIMGE.get(tur, {"resim": "ac"}.get(tur, tur)), tema.VURGU).pixmap(20, 20))
+        self.p_simge.yaz(SIMGE.get(tur, {"resim": "ac"}.get(tur, tur)))
         self.p_ad.setText(f"Seçili: {AD[tur]}" if k else AD[tur] if tur != "yazi" else "Yazı ekle")
         self.y_panel.setVisible(tur == "yazi")
         self.y_metin.setVisible(bool(k))

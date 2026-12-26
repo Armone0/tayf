@@ -74,6 +74,7 @@ class DuzenTuvali(Sahne):
     kaydirildi = pyqtSignal()    # ok tuşuyla taşındı
     izgara = cetvel = False
     birim = 1.0, "px", 20        # bir birim kaç piksel, adı, ızgara aralığı (birim)
+    foto = False
 
     def __init__(self):
         super().__init__()

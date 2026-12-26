@@ -40,8 +40,8 @@ class Kutucuk(QAbstractButton):
         self.clicked.connect(lambda: islev(None))
 
     def paintEvent(self, _):
-        if self.hazir is None:
-            self.hazir = self.resim()
+        if self.hazir is None or self.koyu != tema.KOYU:  # kimi resmin zemini temaya uyar
+            self.hazir, self.koyu = self.resim(), tema.KOYU
         c = QPainter(self)
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         alan = QRectF(0, 0, self.width(), self.height() - (18 if self.adi else 0)).adjusted(0.5, 0.5, -0.5, -0.5)

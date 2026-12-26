@@ -1000,7 +1000,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            QTimer(self, interval=60000, timeout=self.kurtarma_yaz).start()
+            self._kurtarma_saati()
         self.s = Tuval()
         self.setCentralWidget(self.s)
         self.s.degisti.connect(self.adim)
@@ -1676,6 +1676,9 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         for k, L in zip(self.hsv, ([(i / 6 % 1, 1, 1) for i in range(7)], [(h, 0, p), (h, 1, p)], [(h, d, 0), (h, d, 1)])):
             k.cubuk.renkler = [QColor.fromHsvF(*x).name() for x in L]
             k.cubuk.update()
+
+    def tema_degisti(self):
+        self._renk_yenile()
 
     def _renk_yenile(self):
         r = self.s.renkler

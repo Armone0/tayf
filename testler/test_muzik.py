@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import QApplication, QMenu, QMessageBox, QToolButton
 import beste
 import besteci
 import gecis
+import kisayol
 import makam
 import motor
 import oneri
@@ -1042,7 +1043,7 @@ def yardimcilar(w):
     w.p_not.close()
     p.close()
     # kısayollar
-    k = muzikyardim.Kisayollar(w)
+    k = kisayol.Kisayollar(w)
     geri, ornek = w.komutlar["Düzen/Geri al"], w.komutlar["Dosya/Örnek şarkıyı aç"]
     k.sec("Dosya/Örnek şarkıyı aç")
     k._yaz("Ctrl+Z")

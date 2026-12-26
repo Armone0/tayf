@@ -546,9 +546,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     def _baslik(self, d, metin, aciklama=None):
         d.addWidget(QLabel(metin, objectName="altbaslik"))
         if aciklama:
-            y = QLabel(aciklama, wordWrap=True)
-            y.setStyleSheet(f"color: {tema.YAZI3}")
-            d.addWidget(y)
+            d.addWidget(QLabel(aciklama, wordWrap=True, objectName="aciklama"))
 
     def _sablon_bolumu(self, d):
         self._baslik(d, "Hazır tasarımlar", "Birine tıkla, sonra yazısını ve fotoğrafını değiştir.")

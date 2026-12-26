@@ -108,13 +108,13 @@ class DalgaAlani(Resimli):
 
     def ciz(self, c):
         w, h = self.width(), self.height()
-        c.fillRect(self.rect(), QColor("#151515"))
+        c.fillRect(self.rect(), QColor(tema.gri("#151515")))
         ust, o = 18, (h + 10) / 2
         sn = next((g for g in (0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30, 60) if g * ses.HIZ / self.oran > 60), 120)
         i = int(self.bas / ses.HIZ / sn)
         while (x := self.px(i * sn * ses.HIZ)) < w:
             if x >= 0:
-                c.fillRect(QRectF(int(x), 0, 1, h), QColor("#2a2a2a"))
+                c.fillRect(QRectF(int(x), 0, 1, h), QColor(tema.gri("#2a2a2a")))
                 _yaz(c, QRectF(x + 4, 0, 60, ust), f"{i * sn:g} sn", 10, tema.YAZI2)
             i += 1
         b, s = self.secim
@@ -135,12 +135,12 @@ class DalgaAlani(Resimli):
             c.setBrush(_saydam(RENK, 150))
             c.drawPolygon(QPolygonF([QPointF(a, o - y * gen) for a, y in zip(x.tolist(), ustd.tolist())] + [QPointF(a, o - y * gen) for a, y in zip(x[::-1].tolist(), alt[::-1].tolist())]))
         c.setRenderHint(QPainter.Antialiasing, False)
-        c.fillRect(QRectF(8, o, w - 16, 1), QColor(255, 255, 255, 40))
+        c.fillRect(QRectF(8, o, w - 16, 1), tema.isik(40))
         for n in self.isaretler:
             c.fillRect(QRectF(int(self.px(n)), ust, 1, h - ust), QColor(tema.VURGU))
             c.fillRect(QRectF(int(self.px(n)), ust, 6, 4), QColor(tema.VURGU))
         if s == b:
-            c.fillRect(QRectF(int(self.px(b)), ust, 1, h - ust), QColor("#ffffff"))
+            c.fillRect(QRectF(int(self.px(b)), ust, 1, h - ust), QColor(tema.YAZI))
 
     def ustu(self, c):
         pass
@@ -185,7 +185,7 @@ def klip_ciz(c, r, gorunen, x, ozet, p, sn_tik, px, renk):
     c.setClipRect(QRectF(gorunen).intersected(r.adjusted(0, 12, 0, 0)))
     c.drawPolygon(QPolygonF([QPointF(i, o - y * g) for i, y in zip(t, ust.tolist())] + [QPointF(i, o - y * g + 0.5) for i, y in zip(t[::-1], alt[::-1].tolist())]))
     sn_px = sn_tik / px / max(klip.oran({**k, "uy": 0}, 120), 1e-6)  # yaklaşık: eğim yalnız gösterim
-    c.setPen(QPen(QColor(255, 255, 255, 170), 1))
+    c.setPen(QPen(tema.isik(170), 1))
     if k["giris"] / 1000 / sn_px > 4:
         c.drawLine(QPointF(r.x(), r.bottom()), QPointF(r.x() + k["giris"] / 1000 / sn_px, r.y() + 12))
     if k["cikis"] / 1000 / sn_px > 4:

@@ -2,6 +2,15 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Beş tema:** Obsidyen, Gece Kayası, Sıcak Kâğıt, Saf Stüdyo ve Yüksek Kontrast. Amber, Zümrüt, Turkuaz, Bakır ya da Kobalt vurgu seçilir; istersen vurgu her modülde kendi rengini alır. Tema seçilince bütün pencereler hemen değişir.
+- **Fotoğrafın arkası:** Ayzıt ve Ülgen'de tuval açık temada da nötr gri kalır; Ayarlar'dan kapatılır.
+- **Ayarlar penceresi:** ana menünün sağ üstünde ve her modülde Düzen > Ayarlar (Ctrl+,). Aranabilir; tema, arayüz boyutu, açılış, ara kayıt aralığı, ses çıkışı, yazı tipleri ve yedekleme burada. Ana menüde Ayarlar'ın yanındaki küçük düğme koyu ve açık tema arasında geçer.
+- **Kısayolları değiştirme:** Korkut'taki gibi artık her modülün menü komutlarına istediğin tuş verilir.
+
 ## [2.15] - 2026-12-26
 
 ### Değişti

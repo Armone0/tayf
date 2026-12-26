@@ -17,8 +17,10 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import ayarpencere
 import gecis
 import katman as K
+import tema
 import uygulama
 from menu import DALLAR, MODULLER
 from test_uygulama import bekle
@@ -359,8 +361,77 @@ def paneller():
     w.bolume_git(4)
     assert not w.muzik.e_panel
     p.kayitli = p.sira
+    ayarlar(w, d)
     w.close()
     assert w.kapandi
+
+
+def ayarlar(w, d):
+    """Ayarlar penceresi: her modülden açılır, tema hemen geçer, arama bulur, kısayol ve yedek saklanır."""
+    w.menu_goster()
+    w.menu.ayar_d.click()
+    a = w.ayar_pencere
+    assert a.isVisible() and a.liste.count() == a.yigin.count() == len(ayarpencere.BOLUMLER)
+    a._tema_sec("kagit")
+    assert not tema.KOYU and w.ayar.value("tema") == "kagit" and tema.PANEL in QApplication.instance().styleSheet()
+    assert tema.FOTO_ZEMIN == tema.NOTR[0] != tema.TUVAL, "açık temada da fotoğrafın arkası nötr gri"
+    cek(a, "ayarlar")
+    w.menu.tema_d.click()
+    assert tema.KOYU and tema.AKTIF == "obsidyen"
+    w.menu.tema_d.click()
+    assert tema.AKTIF == "kagit"
+    a.sec("genel")
+    a.ara.setText("NÖTR gri")  # büyük küçük harf ve Türkçe harf farkı aranmaz
+    assert a.liste.currentRow() == 0 and a.liste.item(0).text().endswith("(1)")
+    a.ara.clear()
+    a.sec("ses")
+    a.sec("kisayol")
+    a.k_modul.setCurrentIndex(1)
+    a._kisayol_goster()
+    st = w.studyo
+    a.k_liste.sec("Düzen/Geri al")
+    a.k_liste._yaz("Ctrl+Alt+Z")
+    assert st.e_geri.shortcut().toString() == "Ctrl+Alt+Z" and "Ctrl+Alt+Z" in st.e_geri.toolTip()
+    a.k_liste._yaz("Ctrl+,")
+    assert st.e_geri.shortcut().toString() == "Ctrl+Alt+Z", "Ayarlar'ın kısayolu başka komuta verilmez"
+    w.ayar.sync()
+    (uygulama.VERI / "sablon").mkdir(exist_ok=True)
+    (uygulama.VERI / "sablon" / "benim.txt").write_text("a")
+    (uygulama.VERI / "eklenti_izin.json").write_text("[]")
+    ayarpencere.yedekle(uygulama.VERI, d / "yedek.zip")
+    adlar = zipfile.ZipFile(d / "yedek.zip").namelist()
+    assert "ayarlar.ini" in adlar and "sablon/benim.txt" in adlar and "eklenti_izin.json" not in adlar and "tik.png" not in adlar
+    hedef = d / "yeni veri"
+    ayarpencere.geri_yukle(hedef, d / "yedek.zip")
+    assert (hedef / "sablon" / "benim.txt").read_text() == "a" and "kagit" in (hedef / "ayarlar.ini").read_text()
+    for icerik in ({"a.txt": "a"}, {"ayarlar.ini": "", "../kacak.txt": "a"}):
+        with zipfile.ZipFile(d / "kotu.zip", "w") as z:
+            for ad, v in icerik.items():
+                z.writestr(ad, v)
+        try:
+            ayarpencere.geri_yukle(hedef, d / "kotu.zip")
+            assert False, "yedek olmayan dosya geri yüklendi"
+        except ValueError:
+            pass
+    assert not (d / "kacak.txt").exists()
+    a.k_liste._sifirla()
+    assert st.e_geri.shortcut().toString() == "Ctrl+Z"
+    a.sec("gorunum")
+    a._bolumu_sifirla()
+    assert tema.AKTIF == "obsidyen" and w.ayar.value("tema") is None
+    w.ayar.setValue("modul_rengi", True)
+    a.close()
+    QTest.qWait(50)
+    assert w.ayar_pencere is None
+    w.bolume_git(2)
+    assert tema.AKTIF_VURGU == "zumrut", "modül rengine uy"
+    for i in range(len(MODULLER)):
+        w.bolume_git(i)
+        m = next(x.menu() for x in w.ekrandaki().menuBar().actions() if x.text().replace("&", "") == "Düzen")
+        assert m.actions()[-1].shortcut().toString() == "Ctrl+,"
+    m.actions()[-1].trigger()
+    assert w.ayar_pencere.isVisible()
+    w.ayar_pencere.close()
 
 
 if __name__ == "__main__":

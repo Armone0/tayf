@@ -4,12 +4,13 @@
 import math
 from pathlib import Path
 
-from PyQt5.QtCore import QElapsedTimer, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QElapsedTimer, QEvent, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QWidget
+from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QToolButton, QWidget
 
 import gecis
 import tema
+from kisayol import AYARLAR
 from parcalar import YerliMenu
 
 # Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta. (ad, simge, tür, ne işe yarar, adı nereden)
@@ -124,6 +125,8 @@ class AnaMenu(QWidget):
     secildi = pyqtSignal(int)        # modül
     dosya_istendi = pyqtSignal()
     birakildi = pyqtSignal(object)   # sürüklenen dosyanın yolu
+    ayar_istendi = pyqtSignal()
+    tema_istendi = pyqtSignal()
     egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu
 
     def __init__(self, kapat):
@@ -164,6 +167,33 @@ class AnaMenu(QWidget):
             b.setObjectName("hap")
             b.setIconSize(QSize(16, 16))
             d.addWidget(b)
+
+        self.sag = QWidget(self, objectName="bosluk")
+        d = QHBoxLayout(self.sag)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(4)
+        self.tema_d, self.ayar_d = QToolButton(objectName="menudugme"), QToolButton(objectName="menudugme", text="Ayarlar")
+        self.tema_d.clicked.connect(self.tema_istendi)
+        self.tema_d.setAccessibleName("Tema")
+        self.ayar_d.setIcon(tema.simge("ayarlar", tema.YAZI2))
+        self.ayar_d.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.ayar_d.setShortcut(AYARLAR)
+        self.ayar_d.setToolTip(f"Ayarlar ({AYARLAR})")
+        self.ayar_d.clicked.connect(self.ayar_istendi)
+        for b in (self.tema_d, self.ayar_d):
+            b.setIconSize(QSize(16, 16))
+            d.addWidget(b)
+        self._tema_simgesi()
+
+    def _tema_simgesi(self):
+        """Düğme tıklanınca gelecek olanı gösterir: koyu temada güneş, açık temada ay."""
+        self.tema_d.setIcon(tema.simge("parlaklik" if tema.KOYU else "ay", tema.YAZI2))
+        self.tema_d.setToolTip("Açık temaya geç" if tema.KOYU else "Koyu temaya geç")
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.StyleChange and hasattr(self, "tema_d"):
+            self._tema_simgesi()
 
     def isler(self, liste):
         """Kartlara açık işleri yazar; sıra MODULLER'deki gibidir."""
@@ -238,6 +268,8 @@ class AnaMenu(QWidget):
         self.kollar = [self._kol_yolu(W / 2 + (i - (n - 1) / 2) * 34, QRectF(y[0]).center().x()) for i, y in enumerate(self.yerler)]
         self.alt.adjustSize()
         self.alt.move((W - self.alt.width()) // 2, H - 88)
+        self.sag.adjustSize()
+        self.sag.move(W - self.sag.width() - 16, 14)
         self.update()
 
     def resizeEvent(self, e):

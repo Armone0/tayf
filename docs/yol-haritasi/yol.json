@@ -111,7 +111,8 @@
   {"id": "tasarimyazi", "ad": "Yazı efektleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Tıklanan 9 hazır efekt, kavis, harf aralığı ve tuvalin üstünde yazma.", "pr": 92},
   {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94},
   {"id": "pikseloyun", "ad": "Piksel çizimde oyun çıktısı ve yeni araçlar", "m": "piksel", "d": "bitti", "ilgili": ["pikselanim"], "not": "Sprite tablosu ve JSON, karo modu, Türkçe harfli piksel yazı, fotoğrafı piksel çizime çevirme.", "pr": 121},
-  {"id": "pikselkalan", "ad": "Piksel çizimde ileri araçlar, karo seti ve harita", "m": "piksel", "d": "bitti", "ilgili": ["pikseloyun"], "not": "Eğri, çokgen, sprey, renk geçişi, gölge ve resimli fırça, serbest dönüştürme, palete uydurma, karışım modu, gruplar, bağlı kareler, örnek resim, karo haritası.", "pr": 144}
+  {"id": "pikselkalan", "ad": "Piksel çizimde ileri araçlar, karo seti ve harita", "m": "piksel", "d": "bitti", "ilgili": ["pikseloyun"], "not": "Eğri, çokgen, sprey, renk geçişi, gölge ve resimli fırça, serbest dönüştürme, palete uydurma, karışım modu, gruplar, bağlı kareler, örnek resim, karo haritası.", "pr": 144},
+  {"id": "temaayar", "ad": "Beş tema ve Ayarlar penceresi", "m": "ortak", "d": "bitti", "ilgili": ["9.2"], "not": "Beş tema, beş vurgu rengi, nötr fotoğraf tuvali, aranabilen Ayarlar ve yedekleme."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -200,7 +201,7 @@
 ]},
 {"id":"faz9","no":"Faz 9","ad":"Tayf 3.0: genel kullanım","tarih":"","ozet":"Bütün modülleri birleştiren rahatlıklar.","isler":[
   {"id": "9.1", "ad": "Komut arama", "m": "ortak", "d": "plan"},
-  {"id": "9.2", "ad": "Kısayolları değiştirme", "m": "ortak", "d": "plan", "bekler": ["9.1"]},
+  {"id": "9.2", "ad": "Kısayolları değiştirme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Ayarlar penceresinde, bütün modüllerin menü komutları için."},
   {"id": "9.3", "ad": "Geçmiş ve proje sürümleri", "m": "ortak", "d": "plan", "bekler": ["9.2"], "ilgili": ["kopyalar"], "not": "Geçmiş paneli Ayzıt'ta var, öbür modüllere de gelecek."},
   {"id": "9.4", "ad": "Eklenti izinleri ve paylaşım paketi", "m": "ortak", "d": "plan", "ilgili": ["eklenti"]},
   {"id": "9.5", "ad": "Linux ve macOS sürümü", "m": "ortak", "d": "plan", "bekler": ["9.3"], "not": "Denemek için o sistemler gerekir."}

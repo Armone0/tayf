@@ -24,7 +24,7 @@ if "--eklenti" in sys.argv or "--eklenti-tara" in sys.argv:  # müzik modülün�
 import cv2
 import numpy as np
 from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter, QPixmap
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
     QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
@@ -47,10 +47,12 @@ from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, proje_modulu, qimage, resim_oku
 from onizle import Onizleme
+from kisayol import AYARLAR
 from kutuphane import Kutuphane
-from menu import MODULLER, AnaMenu
+from ayarpencere import AyarPenceresi
+from menu import DALLAR, MODULLER, AnaMenu
 from muzik import Muzik
-from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
+from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, SimgeEtiketi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
 from pencereler import BuyutPenceresi, DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 from pikselciz import PikselPenceresi
 from tahtaciz import TahtaPenceresi
@@ -98,7 +100,7 @@ class Pencere(AnaPencere):
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
-        Studyo.VERI = Muzik.VERI = VERI
+        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VERI
         self.ayar = ayarlar()
         self.yol = self.foto = None       # foto: {"tam", "orta", "kucuk", "exif"}
         self.p = islem.varsayilan()
@@ -125,7 +127,8 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
-        self.menu, self.kapandi = None, False
+        self.menu, self.kapandi, self.ayar_pencere = None, False, None
+        AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
         self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
@@ -158,6 +161,8 @@ class Pencere(AnaPencere):
         self._serit_kur()
         self._panel_kur()
         self._menu_kur()
+        self._kisayol_kur()
+        self._ayarlar_ekle(self, 0)
         self.bilgi, self.yakinlik = QLabel("  Fotoğraf yok"), QLabel()
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().addWidget(self.bilgi)
@@ -330,10 +335,7 @@ class Pencere(AnaPencere):
             e[0].setChecked(True)
         self.alan_menu = m.addMenu("Çalışma alanı")
         self.alan_menu.aboutToShow.connect(self._alan_menu_doldur)
-        b = m.addMenu("Arayüz boyutu")
-        g = QActionGroup(self)
-        for y in BOYUTLAR:
-            E(b, f"%{y}", lambda _, y=y: self._boyut_sec(y), None, True, foto=False, grup=g).setChecked(y == arayuz_boyutu())
+        E(m, "Tema ve arayüz boyutu...", lambda: self.ayarlari_ac("gorunum"), foto=False)
         E(m, "Tam ekran", lambda v: self.showFullScreen() if v else self.showNormal(), "F11", True, foto=False)
 
         m = cubuk.addMenu("&Yardım")
@@ -393,13 +395,12 @@ class Pencere(AnaPencere):
         d = QVBoxLayout(self.bos)
         d.setContentsMargins(24, 36, 24, 28)
         d.setSpacing(8)
-        r = QLabel()
-        r.setPixmap(tema.simge("ac", tema.YAZI3).pixmap(40, 40))
+        r = SimgeEtiketi("ac", tema.YAZI3, 40)
         satirlar = (r, QLabel("Fotoğrafı buraya sürükle", objectName="bosbaslik"),
                     QLabel("veya bilgisayarından bir fotoğraf ya da klasör aç"))
         for o in satirlar:
             o.setAlignment(Qt.AlignCenter)
-            d.addWidget(o)
+            d.addWidget(o, alignment=Qt.AlignCenter)
         s = QHBoxLayout()
         s.addStretch(1)
         for ad, islev, ana in (("Fotoğraf aç", self.fotograf_ac, True), ("Klasör aç", self.klasor_ac, False),
@@ -663,9 +664,7 @@ class Pencere(AnaPencere):
         s.setHorizontalSpacing(8)
         s.setVerticalSpacing(8)
         for i, (sim, hareket, ne) in enumerate((("leke", "Tıkla ya da boya", "Lekeyi siler"), ("geri", "Alt + tıkla", "Düzeltmeyi kaldırır"))):
-            o = QLabel()
-            o.setPixmap(tema.simge(sim, tema.YAZI2).pixmap(QSize(16, 16)))
-            s.addWidget(o, i, 0)
+            s.addWidget(SimgeEtiketi(sim, tema.YAZI2), i, 0)
             s.addWidget(QLabel(hareket), i, 1)
             s.addWidget(QLabel(ne, objectName="ad"), i, 2)
         s.setColumnMinimumWidth(1, 100)
@@ -744,7 +743,7 @@ class Pencere(AnaPencere):
         d.setContentsMargins(0, 14, 0, 0)
         d.setSpacing(0)  # kaydırıcıların arası öbür bölümlerdeki gibi
         ayrac(d)
-        self.maske_simge, self.maske_ad = QLabel(), QLabel(objectName="altbaslik")
+        self.maske_simge, self.maske_ad = SimgeEtiketi(), QLabel(objectName="altbaslik")
         self.maske_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
         s = QHBoxLayout()
         s.setSpacing(8)
@@ -2190,7 +2189,7 @@ class Pencere(AnaPencere):
             for o, k, tur in ((self.isik_alt, "alt", "parlaklik"), (self.isik_ust, "ust", "parlaklik"), (self.uzak_alt, "alt", "resim"), (self.uzak_ust, "ust", "resim")):
                 o.setVisible(m["tur"] == tur and "alt" in m)
                 o.yaz(m.get(k, 0) * 100)
-            self.maske_simge.setPixmap(tema.simge(self._maske_simgesi(m), tema.VURGU).pixmap(QSize(16, 16)))
+            self.maske_simge.yaz(self._maske_simgesi(m))
             self.maske_ad.setText("Seçili: " + (m.get("ad") or MASKE_AD[m["tur"]]))
             self.maske_sil_d.setText("Parçayı sil" if m["birles"] else "Maskeyi sil")
             self.e_maske_gizle.setChecked(m["gizli"])
@@ -2742,6 +2741,10 @@ class Pencere(AnaPencere):
         if onceki is not p:
             p.restoreGeometry(onceki.saveGeometry())
         p.setWindowState(p.windowState() & ~Qt.WindowMinimized)
+        modul = -1 if p is self.menu else self._moduller().index(p)
+        tema_yukle(modul)
+        if modul >= 0:
+            self.ayar.setValue("son_modul", modul)
         with nullcontext() if p.isVisible() else gecis.perde(p):
             p.show()
             p.raise_()
@@ -2765,6 +2768,10 @@ class Pencere(AnaPencere):
             setattr(self, ad, p)
             p.uygulamayi_kapat = self.close
             p.bolume_git.connect(self.bolume_git)
+            if i != 4:  # Korkut kendi kurar
+                p.KISAYOL = "kisayollar/" + ad
+                p._kisayol_kur()
+            self._ayarlar_ekle(p, i)
             if i == 4:  # görsel alıp vermez
                 return p
             if i == 2:
@@ -2783,6 +2790,53 @@ class Pencere(AnaPencere):
             p.arac_menu.setToolTipsVisible(True)
             self._yapay_etiketi(p)
         return p
+
+    def _ayarlar_ekle(self, p, i):
+        """Düzen menüsünün sonuna Ayarlar'ı koyar."""
+        p.ayarlari_ac = lambda bolum="gorunum": self.ayarlar_penceresi(bolum, i)
+        m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Düzen")
+        m.addSeparator()
+        p._eylem(m, "Ayarlar...", lambda: p.ayarlari_ac(), AYARLAR, foto=False).setIcon(tema.simge("ayarlar"))
+
+    def ayarlar_penceresi(self, bolum="gorunum", modul=-1):
+        """Ayarlar ekrandaki pencerenin üstünde açılır; açıksa öne gelir."""
+        d = self.ayar_pencere
+        if d is None:
+            d = self.ayar_pencere = AyarPenceresi(self, self.ekrandaki(), self.ayarlari_uygula, bolum, modul)
+            d.destroyed.connect(lambda: setattr(self, "ayar_pencere", None))
+            d.open()
+        else:
+            d.sec(bolum)
+        d.raise_()
+        d.activateWindow()
+
+    def ayarlari_uygula(self):
+        """Değişen ayarları açık pencerelere geçirir."""
+        p = self.ekrandaki()
+        tema_yukle(-1 if p is self.menu else self._moduller().index(p))
+        AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
+        for x in self._moduller()[1:]:
+            if x and hasattr(x, "kurtarma_saat"):
+                x.kurtarma_araligi(AnaPencere.kurtarma_dk)
+
+    def tema_gecis(self):
+        """Ana menüdeki küçük düğme: son kullanılan koyu ve açık tema arasında gider gelir."""
+        self.ayar.setValue("tema_koyu" if tema.KOYU else "tema_acik", tema.AKTIF)
+        ad = self.ayar.value("tema_acik", "kagit") if tema.KOYU else self.ayar.value("tema_koyu", "obsidyen")
+        self.ayar.setValue("tema", ad)
+        self.ayarlari_uygula()
+
+    @staticmethod
+    def veri():
+        return VERI
+
+    @staticmethod
+    def arayuz_boylari():
+        return BOYUTLAR, arayuz_boyutu()
+
+    def son_klasorleri_temizle(self):
+        self.ayar.remove("son")
+        self._son_menu_doldur()
 
     def _yapay_etiketi(self, p):
         y = QLabel("● Yapay zekâ izinli")
@@ -2804,6 +2858,8 @@ class Pencere(AnaPencere):
             m.dosya_istendi.connect(self.dosya_sor)
             m.birakildi.connect(self.dosya_ac)
             m.egitim_istendi.connect(self.egitim_ac)
+            m.ayar_istendi.connect(self.ayarlar_penceresi)
+            m.tema_istendi.connect(self.tema_gecis)
         self._durdu()
         foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
         self.menu.isler([foto, *(p and p.ozet() for p in self._moduller()[1:])])
@@ -3204,13 +3260,9 @@ class Pencere(AnaPencere):
             del kayitli[ad]
             dosya.json_yaz(VERI / "alanlar.json", kayitli)
 
-    def _boyut_sec(self, y):
-        self.ayar.setValue("arayuz_boyutu", y)
-        k = QMessageBox(QMessageBox.Question, "Arayüz boyutu", "Yeni boyut, uygulama yeniden açılınca geçerli olur.", parent=self)
-        simdi = k.addButton("Şimdi yeniden aç", QMessageBox.AcceptRole)
-        k.addButton("Sonra", QMessageBox.RejectRole)
-        k.exec_()
-        if k.clickedButton() is simdi and self.close():
+    def yeniden_ac(self):
+        """Tayf'ı kapatıp yeniden açar; kaydedilmemiş iş varsa önce sorulur."""
+        if self.close():
             betik = [] if getattr(sys, "frozen", False) else [str(Path(__file__).resolve())]
             os.environ.pop("QT_SCALE_FACTOR", None)  # yeni süreç kendi ayarını okusun
             QProcess.startDetached(sys.executable, betik + ([str(self.yol)] if self.yol else []))
@@ -3300,12 +3352,43 @@ def ayarlar():
     return QSettings(str(VERI / "ayarlar.ini"), QSettings.IniFormat)
 
 
-def arayuz_boyutu():
+def _tam(s, ad, yoksa):
+    """Tam sayı ayar; dosya elle bozulduysa varsayılanı."""
     try:
-        y = int(ayarlar().value("arayuz_boyutu", BOYUT))
+        return int(s.value(ad, yoksa))
     except (TypeError, ValueError):
-        return BOYUT
+        return yoksa
+
+
+def arayuz_boyutu():
+    y = _tam(ayarlar(), "arayuz_boyutu", BOYUT)
     return y if y in BOYUTLAR else BOYUT
+
+
+DAL_VURGU = "amber", "zumrut", "tas", "turkuaz"  # "Modül rengine uy" açıkken menu.DALLAR'ın vurguları
+
+
+def tema_yukle(modul=-1):
+    """Ayarlardaki temayı uygular; açık pencereler de yeniden boyanır. modul: ekrandaki modülün sırası, -1 ana menü."""
+    s = ayarlar()
+    ad, vurgu = s.value("tema", "obsidyen"), s.value("vurgu", "amber")
+    if s.value("modul_rengi", False, bool) and modul >= 0:
+        vurgu = next(v for v, (_, dal) in zip(DAL_VURGU, DALLAR) if modul in dal)
+    notr = tema.NOTR[_tam(s, "notr_ton", 0) == 1] if s.value("notr_tuval", True, bool) else None
+    gecis.ANIMASYON = {"acik": True, "kapali": False}.get(s.value("animasyon", ""))
+    arkaplan.CEKIRDEK = max(1, (os.cpu_count() or 2) // 2) if _tam(s, "yapay_cekirdek", 0) else 0
+    yeni = str(VERI), ad if ad in tema.TEMALAR else "obsidyen", vurgu if vurgu in tema.VURGULAR else "amber", notr
+    if yeni != tema_yukle.son:
+        tema_yukle.son = yeni
+        tema.uygula(*yeni[1:])
+        QApplication.instance().setStyleSheet(tema.stil(VERI))
+        for w in QApplication.allWidgets():  # rengini kurulurken yazan parçalar
+            if hasattr(w, "tema_degisti"):
+                w.tema_degisti()
+        gecis.basliklari_boya()
+
+
+tema_yukle.son = None
 
 
 def uygulama():
@@ -3319,7 +3402,8 @@ def uygulama():
     a.setStyle("Fusion")
     VERI.mkdir(exist_ok=True)
     tema.yazi_tiplerini_yukle(VERI)
-    a.setStyleSheet(tema.stil(VERI))
+    tema_yukle.son = None
+    tema_yukle()
     a.setWindowIcon(QIcon(tema.uygulama_simgesi()))
     gecis.bicimle(a)
     return a
@@ -3388,8 +3472,12 @@ if __name__ == "__main__":
         p.dosya_ac(Path(sys.argv[1]).resolve())  # neyle çalışacağı belli: menü sorulmaz
     else:
         p.menu_goster()
+        if p.ayar.value("baslangic") == "son":
+            son = _tam(p.ayar, "son_modul", -1)
+            if 0 <= son < len(MODULLER):
+                p.bolume_git(son)
         if p.ayar.value("yenilik_goruldu") != YENILIK:
-            if p.ayar.value("egitim_goruldu"):  # ilk kez açan için her şey yeni
+            if p.ayar.value("egitim_goruldu") and p.ayar.value("yenilik_haber", True, bool):  # ilk kez açan için her şey yeni
                 p.menu.ipucu = "Yeni özellikler geldi: Eğitim düğmesinden Yenilikler turu'nu aç."
             p.ayar.setValue("yenilik_goruldu", YENILIK)
     p.kurtarma_baslat()
