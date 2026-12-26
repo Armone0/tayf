@@ -2,7 +2,7 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.17] - 2026-12-26
 
 ### Eklendi
 
