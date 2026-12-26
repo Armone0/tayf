@@ -415,7 +415,7 @@ class Kareler:
         if self.b:
             self.kare_git(((self.b.kare if self.calan is None else self.calan) + yon) % len(self.b.kareler))
 
-    def _kare_isi(self, f, secim=None):
+    def _kare_isi(self, f, secim=None, anahtar=""):
         """f(belge) yeni belge verir; sığmazsa ya da olmazsa nedeni durum çubuğunda yazar."""
         self.dur()
         self.s.bitir()
@@ -427,7 +427,7 @@ class Kareler:
             return
         if b is not self.b:
             self.kare_secim = secim(b) if secim else (b.kare, b.kare)
-            self.adim(b)
+            self.adim(b, anahtar)
 
     def kare_ekle(self, kopya=True):
         a, z = self.kare_secim
@@ -456,7 +456,7 @@ class Kareler:
     def _fps(self, v):
         if v and self.b:
             secim = self.kare_secim
-            self._kare_isi(lambda b: P.kare_sure(b, 0, len(b.kareler) - 1, round(1000 / v)), lambda _: secim)
+            self._kare_isi(lambda b: P.kare_sure(b, 0, len(b.kareler) - 1, round(1000 / v)), lambda _: secim, "fps")
         else:
             self._kare_yenile()
 

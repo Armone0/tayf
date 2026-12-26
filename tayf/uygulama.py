@@ -36,6 +36,7 @@ import dosya
 import eklenti
 import gecis
 import islem
+import kutucek
 import tema
 import yapay
 import zeka
@@ -1214,6 +1215,8 @@ class Pencere(AnaPencere):
 
     def _durdu(self):
         self.bekle.stop()
+        if kutucek.ertele(self._durdu):
+            return
         if not self.foto:
             return
         if self.p != self.gecmis[self.sira]:

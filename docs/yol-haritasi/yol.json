@@ -113,7 +113,8 @@
   {"id": "pikseloyun", "ad": "Piksel çizimde oyun çıktısı ve yeni araçlar", "m": "piksel", "d": "bitti", "ilgili": ["pikselanim"], "not": "Sprite tablosu ve JSON, karo modu, Türkçe harfli piksel yazı, fotoğrafı piksel çizime çevirme.", "pr": 121},
   {"id": "pikselkalan", "ad": "Piksel çizimde ileri araçlar, karo seti ve harita", "m": "piksel", "d": "bitti", "ilgili": ["pikseloyun"], "not": "Eğri, çokgen, sprey, renk geçişi, gölge ve resimli fırça, serbest dönüştürme, palete uydurma, karışım modu, gruplar, bağlı kareler, örnek resim, karo haritası.", "pr": 144},
   {"id": "temaayar", "ad": "Beş tema ve Ayarlar penceresi", "m": "ortak", "d": "bitti", "ilgili": ["9.2"], "not": "Beş tema, beş vurgu rengi, nötr fotoğraf tuvali, aranabilen Ayarlar ve yedekleme."},
-  {"id": "pdfform", "ad": "PDF'te form, parola, kayıtlı imza ve değiştirme", "m": "pdf", "d": "bitti", "ilgili": ["pdfmodul"], "not": "Form alanlarını doldurma, AES-256 parola, bul ve değiştir, saklanan imza, çökmeye karşı ara kayıt."}
+  {"id": "pdfform", "ad": "PDF'te form, parola, kayıtlı imza ve değiştirme", "m": "pdf", "d": "bitti", "ilgili": ["pdfmodul"], "not": "Form alanlarını doldurma, AES-256 parola, bul ve değiştir, saklanan imza, çökmeye karşı ara kayıt."},
+  {"id": "kutucek", "ad": "Sayı kutularını fareyle çekerek ayarlama", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Bütün modüllerde; Shift hızlandırır, Ctrl inceltir, bir çekiş tek geri alma."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
