@@ -9,6 +9,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Bitig:** karartmanın altında kalan eklenmiş yazı artık aramada ve kopyalanan metinde çıkmaz.
 - **Bozuk dosyalar:** bozuk Ülgen ve Korkut projesi, PowerPoint, WAV, dışa aktarma ayarı ya da çekim tarihi programı hataya düşürmez; ne olduğu yazılır.
 - **Korkut:** projedeki VST3 eklentisi yalnız VST3 klasörlerinden ya da senin eklediğin klasörden açılır; başkasından gelen proje başka yerdeki bir dosyayı çalıştıramaz. Mikrofonla kaydederken başka modüle geçince kayıt biter ve düzene konur. Yapay zekâ izni menüsü burada da var.
+- **Korkut sesleri:** Pirinç üfleme ve Buzlu piyano daha temiz; dalga sıfırdan kaymıyor. Davul grubu zinciri ve beş hazır modülün dördü sesi patlatmaz.
+- **Korkut şablonları:** açılınca hemen çalar. Film müziği'nde dört ölçülük akor var, her şablonun ilk deseni şarkı düzeninde durur.
+- **Korkut, dar pencere:** Sesler'in düğmeleri ve Ölçerler'in yazıları kesilmez.
 - **Ayzıt:** art arda iki modüle gönderilen fotoğraf birbirinin yerine gitmez. Dışa aktarma iptal edilince kaynak fotoğraf kaydedilmiş gibi yazmaz.
 - **Umay:** seçim yokken katmanın gözüne tıklamak hata vermez, kalem yeni yolu en üste çizer. Tasarım dosyası pencereye bırakılınca açılır; Ülgen, Tulpar ve Ulukayın'da da öyle.
 - **Ulukayın:** en alttaki katmanın karışım modu PDF'te de ekrandaki gibi görünür.

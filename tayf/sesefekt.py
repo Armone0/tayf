@@ -1223,7 +1223,7 @@ GRUPLAR = (("Ton", ("eko", "suzgec")), ("Perde", ("akort", "perdekay", "siklikka
 # Hazır efekt zincirleri: (tür, varsayılandan farklı ayarlar)
 ZINCIRLER = {
     "Vokal": (("eko", {"ak": 90, "b1": -3, "b3": 3, "ust": 2}), ("komp", {"esik": -22, "oran": 3, "a": 8, "kaz": 8}), ("yanki", {"nota": "1/8", "geri": 25, "kar": 10}), ("oda", {"sure": 16, "kar": 16})),
-    "Davul grubu": (("vurus", {"vur": 15}), ("cokbant", {"aesik": -20, "oesik": -20, "uesik": -24, "akaz": 2, "ukaz": 2}), ("parlat", {"guc": 20})),
+    "Davul grubu": (("vurus", {"vur": 15}), ("cokbant", {"aesik": -20, "oesik": -20, "uesik": -24, "akaz": 2, "ukaz": 2}), ("parlat", {"guc": 20}), ("sinir", {})),
     "Bas": (("eko", {"ak": 30, "b1": -2}), ("komp", {"esik": -24, "oran": 4, "a": 15, "kaz": 7}), ("parlat", {"tur": "Sıcak", "guc": 30}), ("genislik", {"gen": 100, "mono": 150})),
     "Elektro gitar": (("kapi", {"esik": -58}), ("amfi", {}), ("yanki", {"nota": "1/8 noktalı", "geri": 30, "kar": 14}), ("kayitoda", {"yer": "Yaylı", "kar": 12})),
     "Geniş zemin": (("eko", {"ak": 160}), ("koro", {"kar": 40}), ("kayitoda", {"yer": "Tabak", "kar": 35, "alt": 200})),

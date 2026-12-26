@@ -6,6 +6,8 @@
 """
 from functools import lru_cache
 
+import math
+
 import numpy as np
 
 import ses
@@ -253,7 +255,16 @@ def fm4(a, perde, tut, ornekler=None):
         X = np.fft.rfft(x, m)[:, :m // 4 + 1]
         X[:, int(20500 / HIZ * m / 2):] = 0
         x = np.fft.irfft(X, m // 2)[:, :n] / 2
+    x = x - _kayma(x, max(1, round(HIZ / f0 * 2 * math.ceil(0.02 * f0))))
     return (x * z * 0.4 / len(duyulan) ** 0.5).astype(np.float32)
+
+
+def _kayma(x, en):
+    """Dalganın sıfırdan ne kadar kaydığı: çevresindeki en örneğin ortalaması. Titreştirici sesle aynı sıklıktaysa FM dalgayı yukarı ya da aşağı iter."""
+    n = x.shape[1]
+    t = np.concatenate((np.zeros((2, 1)), np.cumsum(x, 1, dtype=np.float64)), 1)
+    a, b = np.maximum(np.arange(n) - en // 2, 0), np.minimum(np.arange(n) - en // 2 + en, n)
+    return (t[:, b] - t[:, a]) / (b - a)
 
 
 # --- tanecikli ---

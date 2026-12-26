@@ -317,16 +317,16 @@ sesefekt.EFEKTLER["modul"] = Modul
 # Hazır modüller: kutular {ad: (tür, ayarlar, sütun, satır)}, ses bağları (kaynak, hedef[, düzey, yan]), denetçi bağları, makrolar {no: (ad, değer)}
 HAZIR = {
     "Paralel sıkıştırma": ({"s": ("komp", {"esik": -38, "oran": 10, "a": 2, "r": 140, "kaz": 14}, 1, 1), "m": ("makro", {"no": 1}, 1, 2)},
-                           (("giris", "cikis"), ("giris", "s"), ("s", "cikis")), (("m", "s", "cik", 0, 100),), {1: ("Sıkışık ses", 60)}),
+                           (("giris", "cikis", 68), ("giris", "s"), ("s", "cikis", 68)), (("m", "s", "cik", 0, 100),), {1: ("Sıkışık ses", 60)}),
     "Kirli bas, temiz alt": ({"alt": ("suzgec", {"tur": "Alçak geçiren", "kesim": 28, "rez": 0}, 1, 0), "ust": ("suzgec", {"tur": "Yüksek geçiren", "kesim": 28, "rez": 0}, 1, 1),
                               "kir": ("bozma", {"tur": "Lamba", "guc": 45}, 2, 1), "m": ("makro", {"no": 1}, 1, 2), "n": ("makro", {"no": 2}, 2, 2)},
                              (("giris", "alt"), ("giris", "ust"), ("alt", "cikis"), ("ust", "kir"), ("kir", "cikis")), (("m", "kir", "guc", 0, 90), ("n", "kir", "cik", 0, 100)), {1: ("Kir", 50), 2: ("Üst düzeyi", 80)}),
     "Çekilen yankı": ({"oda": ("oda", {"sure": 35, "kar": 100}, 1, 1), "t": ("takip", {"guc": 200, "a": 5, "r": 350}, 1, 2)},
-                      (("giris", "cikis"), ("giris", "oda"), ("giris", "t"), ("oda", "cikis", 65)), (("t", "oda", "cik", 100, 15),), {}),
+                      (("giris", "cikis", 82), ("giris", "oda"), ("giris", "t"), ("oda", "cikis", 53)), (("t", "oda", "cik", 100, 15),), {}),
     "Dolaşan süzgeç": ({"s": ("suzgec", {"tur": "Alçak geçiren", "rez": 35}, 1, 0), "l": ("lfo", {"bicim": "Sinüs", "sure": "1/1"}, 0, 2), "m": ("makro", {"no": 1}, 1, 2)},
-                       (("giris", "s"), ("s", "cikis")), (("l", "s", "kesim", 35, 90), ("m", "s", "rez", 0, 80)), {1: ("Tını", 45)}),
+                       (("giris", "s"), ("s", "cikis", 82)), (("l", "s", "kesim", 35, 90), ("m", "s", "rez", 0, 80)), {1: ("Tını", 45)}),
     "Yankının yankısı": ({"y": ("yanki", {"nota": "1/8 noktalı", "geri": 45, "kar": 100}, 1, 1), "o": ("oda", {"sure": 40, "kar": 60}, 2, 1), "m": ("makro", {"no": 1}, 1, 2), "n": ("makro", {"no": 2}, 2, 2)},
-                         (("giris", "cikis"), ("giris", "y"), ("y", "o"), ("o", "cikis")), (("m", "y", "geri", 0, 90), ("n", "o", "cik", 0, 100)), {1: ("Tekrar", 50), 2: ("Yankı düzeyi", 60)}),
+                         (("giris", "cikis", 82), ("giris", "y"), ("y", "o"), ("o", "cikis", 82)), (("m", "y", "geri", 0, 90), ("n", "o", "cik", 0, 100)), {1: ("Tekrar", 50), 2: ("Yankı düzeyi", 60)}),
 }
 
 

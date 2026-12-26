@@ -176,7 +176,7 @@ class Yardimcili:
                 self.belge(*d[0], ad.stem)
         else:
             self.belge(oneri.sablon(ad), {}, "Yeni müzik")
-            self.haber("Şablon açıldı. Ritim, Bas, Akorlar ve Ezgi desenleri doldurulmayı bekliyor.")
+            self.haber("Şablon açıldı, çalmaya hazır. Boş desenleri doldurup düzene ekleyebilirsin.")
 
     def sablon_sakla_sor(self):
         ad, tamam = Sor.metin(self, "Şablon olarak sakla", "Adı:", self.ad)

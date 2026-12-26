@@ -392,6 +392,19 @@ class Mikrofon:
         return list(dict.fromkeys(d.deviceName() for d in QAudioDeviceInfo.availableDevices(QAudio.AudioInput)))
 
 
+class _DarSayfa(QWidget):
+    """Dar pencerede düğmelerinin yazısı kesilmez, yalnız simgesi kalır; adı ipucunda okunur."""
+
+    def __init__(self):
+        super().__init__()
+        self.dugmeler = {}  # {düğme: yazısı}
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        for b, ad in self.dugmeler.items():
+            b.setText(ad if self.width() >= 900 else "")
+
+
 class Klipli:
     """Muzik penceresinin ses klipleri bölümü."""
 
@@ -762,7 +775,7 @@ class Klipli:
     # --- Sesler sekmesi ---
 
     def _sesler_kur(self, Olcer):
-        w = QWidget()
+        w = _DarSayfa()
         d = QHBoxLayout(w)
         d.setContentsMargins(8, 8, 8, 8)
         d.setSpacing(12)
@@ -780,7 +793,9 @@ class Klipli:
             for ad, simge, ipucu, islev in l:
                 b = QPushButton(tema.simge(simge), f" {ad}")
                 b.setToolTip(ipucu)
+                b.setAccessibleName(ad)
                 b.clicked.connect(lambda _, f=islev: f())
+                w.dugmeler[b] = b.text()
                 h.addWidget(b)
             h.addStretch(1)
             s.addLayout(h)
@@ -798,8 +813,8 @@ class Klipli:
         a.clicked.connect(lambda i: self._dosya_sec(self.s_model.filePath(i)))
         a.doubleClicked.connect(lambda i: self._dosya_koy())
         s.addWidget(a, 1)
-        dugmeler(s, ("Klasör", "klasor", "Hangi klasör görünsün", self._klasor_sor), ("Düzene koy", "zaman", "Seçili dosyayı çalma çizgisine klip olarak koyar", self._dosya_koy),
-                 ("Kanal yap", "adimlar", "Seçili dosyayı çalgı gibi çalınan bir kanal yapar", lambda: self._dosya_koy(True)))
+        dugmeler(s, ("Klasör", "klasor", "Hangi klasör görünsün", self._klasor_sor), ("Düzene koy", "zaman", "Düzene koy: seçili dosyayı çalma çizgisine klip olarak koyar", self._dosya_koy),
+                 ("Kanal yap", "adimlar", "Kanal yap: seçili dosyayı çalgı gibi çalınan bir kanal yapar", lambda: self._dosya_koy(True)))
         s = sutun("Projedeki kayıtlar", 4)
         self.s_liste = QListWidget()
         self.s_liste.setAccessibleName("Projedeki kayıtlar")
@@ -807,7 +822,7 @@ class Klipli:
         self.s_liste.itemClicked.connect(lambda i: self.dinle(self.ornekler.get(i.text())))
         self.s_liste.itemDoubleClicked.connect(lambda i: self._kayit_isi("klip"))
         s.addWidget(self.s_liste, 1)
-        dugmeler(s, ("Düzene koy", "zaman", "Kaydı çalma çizgisine koyar", lambda: self._kayit_isi("klip")), ("Kanal yap", "adimlar", "Kaydı çalgı gibi çalınan bir kanal yapar", lambda: self._kayit_isi("kanal")),
+        dugmeler(s, ("Düzene koy", "zaman", "Düzene koy: kaydı çalma çizgisine koyar", lambda: self._kayit_isi("klip")), ("Kanal yap", "adimlar", "Kanal yap: kaydı çalgı gibi çalınan bir kanal yapar", lambda: self._kayit_isi("kanal")),
                  ("Düzenle", "dalga", "Dalga düzenleyicide aç", lambda: self._kayit_isi("dalga")))
         s = sutun("Mikrofon", 3)
         self.m_aygit, self.m_kaydet = QComboBox(), QPushButton(tema.simge("kayit"), " Kayda başla", checkable=True)
