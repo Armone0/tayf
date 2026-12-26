@@ -1,9 +1,11 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Müzik motoru: ses dosyaları, çalgılar, efektler, mikser, proje ve MIDI dosyaları. Çalıştır: python testler/test_ses.py"""
+import base64
 import copy
 import json
 import struct
+import sys
 import tempfile
 import time
 import zipfile
@@ -18,6 +20,7 @@ import beste
 import besteci
 import calgi
 import derin
+import vst
 import kayitli
 import klip
 import makam
@@ -157,6 +160,85 @@ def perde_efektleri():
         e.a["tas"] = tas
         y = _isle(e, x, sinus(220, 2 * HIZ, 0.3))
         assert np.sqrt((y[:, HIZ // 2:HIZ] ** 2).mean()) > 0.02 and np.abs(y[:, -HIZ // 4:]).max() < 1e-3 and np.isfinite(y).all(), tas
+
+
+def sahte_eklentiler():
+    """Eklenti işleminin yerine testler/sahte_eklenti.py çalışır."""
+    betik = str(Path(__file__).with_name("sahte_eklenti.py"))
+    vst._komut = lambda *a: [sys.executable, betik, *a]
+
+
+def eklentiler(d):
+    """VST3: tarama, gecikme dengeleme, MIDI, denetimler, pencereden gelen durum, çökme."""
+    sahte_eklentiler()
+    k = d / "vst"
+    (k / "alt").mkdir(parents=True)
+    for ad in ("gecikmeli", "alt/calgi", "iki", "bozuk", "cokme"):
+        (k / f"{ad}.vst3").write_bytes(b"x")
+    eski_k, vst.klasorler = vst.klasorler, lambda ek=(): [Path(x) for x in ek]
+    gorulen = []
+    l = vst.tara([k], {}, lambda i, n, ad: gorulen.append(ad))
+    b = {Path(y).stem: e for y, e in l.items()}
+    assert len(gorulen) == 5 and [x["ad"] for x in b["iki"]["l"]] == ["Bir", "İki"] and b["calgi"]["l"][0]["calgi"] and "bozuk" in b["bozuk"]["hata"] and not b["bozuk"]["l"]
+    assert vst.tara([k], l, lambda *a: gorulen.append(1)) == l and len(gorulen) == 5, "değişmeyen dosya yeniden açılmaz"
+    vst.klasorler = eski_k
+    # gecikmeli eklentiden geçen iz ile düz iz aynı anda duyulur, baştaki boşluk atılır
+    v = beste.bos()
+    x = np.zeros((2, HIZ), np.float32)
+    x[:, 500:520] = 0.05
+    for i in (1, 2):
+        c = beste.kanal_ekle(v, "ornek", {"ses": "a"}, f"k{i}")
+        c["iz"], c["duzey"] = i, 100
+        v["desenler"][0]["nota"][str(c["id"])] = [[0, 24, 60, 100, 0]]
+    duz = motor.dok(v, {"a": x}, False, 1)
+    e = beste.efekt(v, "eklenti", yol=str(k / "gecikmeli.vst3"), ad="Bir")
+    v["mikser"][1]["efekt"].append(e)
+    y = motor.dok(v, {"a": x}, False, 1)
+    n = min(duz.shape[1], y.shape[1], HIZ)
+    assert n > 1000 and np.abs(y[:, :n] - duz[:, :n]).max() < 1e-4, np.abs(y[:, :n] - duz[:, :n]).max()
+    e["ayar"].update(bag=["kazanc"] + [""] * 7, p1=0)  # denetim eklentinin ayarını sürer
+    z = motor.dok(v, {"a": x}, False, 1)
+    assert abs(np.abs(z).max() / np.abs(duz).max() - 0.5) < 0.02
+    # çalgı: notanın perdesi, uzunluğu, gücü
+    v = beste.bos()
+    c = beste.kanal_ekle(v, "eklenti", {"yol": str(k / "alt" / "calgi.vst3"), "ad": "Bir", "durum": base64.b64encode(b"0.250").decode()}, "vst")
+    v["desenler"][0]["nota"][str(c["id"])] = [[0, 96, 69, 100, 0]]
+    v["tempo"] = 120
+    y = motor.dok(v, {}, False, 1)
+    assert abs(tepe_hz(y[:, 2000:20000]) - 440) < 4 and np.abs(y[:, 22050 + 600:]).max() < 1e-3 and np.abs(y[:, :20000]).max() > 0.02
+    c["ayar"]["durum"] = ""
+    assert abs(np.abs(motor.dok(v, {}, False, 1)).max() / np.abs(y).max() - 2) < 0.05, "saklanan durum eklentiye geri verilir"
+    beste.kaydet(v, {}, d / "vst.tmz")
+    v2, _ = beste.ac(d / "vst.tmz")
+    assert v2["surum"] == 7 and v2["kanallar"][-1]["ayar"]["yol"] == c["ayar"]["yol"]
+    # ayrı ses işlemi üzerinden: pencere açılır, orada değişen durum gelir; çöken eklenti ötekileri susturmaz
+    s = seshizmet.SesMotoru(ayri=False)
+    s.ac()
+    e = beste.efekt(v, "eklenti", yol=str(k / "cokme.vst3"), ad="Bir")
+    v["mikser"][0]["efekt"].append(e)
+    s.yukle(v, False, 1, {})
+    hedef, gelen = ("kanal", c["id"]), {}
+
+    def bekle(kosul, sn=20):
+        son = time.monotonic() + sn
+        while time.monotonic() < son:
+            QCoreApplication.processEvents()
+            for h, x in s.eklenti_al().items():
+                gelen[h] = {**x, "durum": x["durum"] or gelen.get(h, {}).get("durum", "")}
+            if kosul():
+                return True
+            time.sleep(0.02)
+        return False
+    assert bekle(lambda: gelen.get(hedef, {}).get("hazir")) and [a[0] for a in gelen[hedef]["ayarlar"]] == ["kazanc", "ton"]
+    s.eklentiye(hedef, "pencere")
+    assert bekle(lambda: gelen[hedef]["acik"])
+    s.eklentiye(hedef, "pencere", False)
+    assert bekle(lambda: not gelen[hedef]["acik"] and gelen[hedef]["durum"]) and base64.b64decode(gelen[hedef]["durum"]) == b"0.250"
+    s.bas(c["id"], 69)
+    assert bekle(lambda: gelen.get(("efekt", e["id"]), {}).get("hata")) and not gelen[hedef]["hata"]
+    s.eklentiye(("efekt", e["id"]), "yenile")
+    assert bekle(lambda: gelen["efekt", e["id"]]["hazir"] and not gelen["efekt", e["id"]]["hata"])
+    s.kapat()
 
 
 def tanitim():
@@ -989,7 +1071,7 @@ def klipler(d):
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, eklentiler, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

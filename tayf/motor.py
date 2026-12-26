@@ -16,6 +16,7 @@ from PyQt5.QtCore import QEventLoop, QThread, pyqtSignal
 
 import beste
 import calgi
+import vst
 import klip
 import otomasyon
 import ses
@@ -151,6 +152,8 @@ class Plan:
         tur, a, anahtar, _, _, kay, _ = self.kanal[kanal]
         perde = min(max(perde + kay, 0), 127)
         tut = 0 if tur in calgi.KISA or tur == "ornek" and a["tam"] == "Hayır" and a["don"] == "Hayır" else max(256, round(tut / 256) * 256)
+        if tur == "eklenti":  # sesi eklenti canlı üretir, burada yalnız notanın boyu durur
+            return np.broadcast_to(np.float32(0), (2, tut))
         if bicem:
             vurus, fark, kay = bicem
             bicem = vurus, fark, round(kay / hiz / 256) * 256  # süre vuruştan örneğe
@@ -171,11 +174,12 @@ class Plan:
 
 class Ses:
     """Çalan bir nota. i: sıradaki örnek; eksiyse o kadar örnek sonra başlar."""
-    __slots__ = ("x", "i", "kanal", "perde", "g", "sus", "sus_n", "canli", "iz", "giris")
+    __slots__ = ("x", "i", "kanal", "perde", "g", "sus", "sus_n", "canli", "iz", "giris", "guc")
 
     def __init__(self, x, i, kanal, perde, g, canli=False):
         self.x, self.i, self.kanal, self.perde, self.g, self.canli = x, i, kanal, perde, g, canli
         self.sus, self.sus_n = None, 0  # susmaya başlayacağı yer, sönme süresi
+        self.guc = None  # VST3 çalgısında notanın gücü; çalmaya başlayınca eksiye döner
         self.iz, self.giris = None, None  # ses klibiyse mikser izi; (şimdiye dek geçen, giriş süresi)
 
 
@@ -198,6 +202,7 @@ class Motor:
         self.tik_sesi = [(np.sin(2 * np.pi * f * t) * np.exp(-t * 160) * 0.35).astype(np.float32) for f in (1600, 1050)]
         self.acik, self.klip_iste = {}, None  # çalan klipler {parça: (Ses, tanımı)}; hazır değilse çağrılır, yoksa o an hesaplanır
         self.tiklar, self.zar = [], random.Random()
+        self.calgilar, self.bek, self.gecikme, self.sure, self.hepsini_sus = {}, {}, 0, 0.5, False  # {kanal: VST3 çalgısı}, gecikmesi az olan yolların bekleyen sesi, ana çıkışın gecikmesi
 
     # --- arayüzden çağrılır ---
 
@@ -211,7 +216,40 @@ class Motor:
                 ef = self._efekt(x)
                 ef.ornekler = ornekler
                 ef.hazirla(x["ayar"])  # uzun hesaplar (odanın yankısı gibi) çalmayı bekletmesin
+        self._eklentiler(v)
         self.plan = yeni
+
+    def _eklentiler(self, v):
+        """VST3 çalgılarını açar; projeden çıkan eklentileri kapatır."""
+        kanal = {k["id"]: k["ayar"] for k in v["kanallar"] if k["tur"] == "eklenti"}
+        for no, a in kanal.items():
+            b = self.calgilar.get(no) or vst.Bagli()
+            b.esle(a)
+            b.a = a
+            self.calgilar[no] = b
+        for no in set(self.calgilar) - set(kanal):
+            self.calgilar.pop(no).kapat()
+        kalan = {e["id"] for m in v["mikser"] for e in m["efekt"] if e["tur"] == "eklenti"}
+        for no in [no for no, e in self.efekt.items() if type(e) is sesefekt.Eklenti and no not in kalan]:
+            self.efekt.pop(no).b.kapat()
+
+    def bagli(self):
+        """Projedeki bütün eklentiler: {("kanal" ya da "efekt", no): Bagli}."""
+        return {**{("kanal", no): b for no, b in list(self.calgilar.items())}, **{("efekt", no): e.b for no, e in list(self.efekt.items()) if type(e) is sesefekt.Eklenti}}
+
+    def eklentileri_bekle(self):
+        """Dosyaya çevirmeden önce: hepsi açılsın, açılamayan varsa söylesin."""
+        self.sure = 20
+        for e in self.efekt.values():
+            if type(e) is sesefekt.Eklenti:
+                e.SURE = 20
+        for b in self.bagli().values():
+            if b.k and (not b.k.hazir.wait(60) or b.k.hata):
+                raise ValueError(f"{b.k.kimlik[1] or 'VST3'} eklentisi açılamadı: {b.k.hata or 'çok uzun sürdü'} Eklentiyi projeden çıkarıp yeniden dene.")
+
+    def kapat(self):
+        for b in self.bagli().values():
+            b.kapat()
 
     def _efekt(self, e):
         """Efektin çalışan hâli; geri alınıp başka efekt eklenince aynı no başka türe geçebilir."""
@@ -271,7 +309,7 @@ class Motor:
             elif ad == "no":
                 self.no = a[0]
             elif ad == "sustur":
-                self.sesler = []
+                self.sesler, self.hepsini_sus = [], True
                 self.acik.clear()
             elif ad == "dinle":  # dosya tarayıcı ve dalga düzenleyici: doğrudan ana çıkışa
                 for s in self.sesler:
@@ -308,7 +346,9 @@ class Motor:
                 if s.kanal in kes and s.i > 0:  # birlikte başlayanlar birbirini kesmez
                     self._sustur(s, n, 220)
         self.denetim.basilan.add(kanal)
-        self.sesler.append(Ses(x, -n, kanal, perde, (guc / 100) ** 1.5 * ses.yay(1, pan / 100), canli))
+        s = Ses(x, -n, kanal, perde, (guc / 100) ** 1.5 * ses.yay(1, pan / 100), canli)
+        s.guc = min(max(int(guc), 1), 127) if tur == "eklenti" else None
+        self.sesler.append(s)
 
     def _klipler_sus(self, n=0):
         for s, _ in self.acik.values():
@@ -363,7 +403,7 @@ class Motor:
             if self.metronom:
                 vurus, olcu = p.olcu
                 for v in range(int(np.ceil(self.tik / vurus)), int(np.ceil(son / vurus))):
-                    self.tiklar.append([-min(int(n0 + (v * vurus - self.tik) / hiz), BLOK - 1), self.tik_sesi[v * vurus % olcu > 0]])
+                    self.tiklar.append([-min(int(n0 + (v * vurus - self.tik) / hiz), BLOK - 1) - self.gecikme, self.tik_sesi[v * vurus % olcu > 0]])
             kalan -= son - self.tik
             n0 += (son - self.tik) / hiz
             self.tik = son
@@ -393,6 +433,59 @@ class Motor:
             x = x[::-1]
         return -x if m.get("faz") else x
 
+    def _eklenti_notasi(self, s, kay, olay):
+        """VST3 çalgısındaki notanın bu parçadaki MIDI olayları; nota bitince False."""
+        n0, i, perde = max(-s.i, 0), max(s.i, 0), min(max(int(round(s.perde + kay)), 0), 127)
+        if s.guc > 0:
+            olay.append((n0, 1, bytes((0x90, perde, s.guc))))
+            s.guc = -s.guc
+        son = s.x.shape[1] if s.sus is None else min(s.sus, s.x.shape[1])
+        if son < i + BLOK - n0:
+            olay.append((n0 + max(son - i, 0), 0, bytes((0x80, perde, 0))))
+            return False
+        s.i = i + BLOK - n0
+        return True
+
+    def _eklenti_calgilari(self, olaylar, kanallar, ekler):
+        for no, b in list(self.calgilar.items()):
+            olay = [(n, m) for n, _, m in sorted(olaylar.get(no, ()))]
+            if self.hepsini_sus:
+                olay = [(0, bytes((0xB0, 123, 0))), (0, bytes((0xB0, 120, 0))), *olay]
+            if olay:
+                b.bos = 0
+            if getattr(b, "bos", 999) > 344 and not any(s.kanal == no for s in self.sesler):  # dört saniyedir sessiz
+                continue
+            x = b.isle({**b.a, **ekler.get(("kanal", no), {})}, None, olay, self.sure)
+            b.bos = 0 if np.abs(x).max() > 1e-5 else getattr(b, "bos", 0) + 1
+            kanallar[no] = x
+        self.hepsini_sus = False
+
+    def _gecikmeler(self, p, M):
+        """İzlerin girişinde ve çıkışında birikmiş gecikme (örnek): efektleri sesi geciktiren izlerle öbürleri aynı anda duyulsun diye."""
+        gir, cik = [0] * len(M), [0] * len(M)
+        for no, b in list(self.calgilar.items()):
+            if b.gecikme and no in p.kanal and p.kanal[no][4] < len(M):
+                gir[p.kanal[no][4]] = max(gir[p.kanal[no][4]], b.gecikme)
+        for i in p.sira:
+            cik[i] = gir[i] + sum(self.efekt[e["id"]].gecikme() for e in M[i]["efekt"] if e["acik"] and e["id"] in self.efekt)
+            for h in beste.baglar(p.v, i):
+                gir[h] = max(gir[h], cik[i])
+        self.gecikme = cik[0]
+        return gir, cik
+
+    def _beklet(self, k, x, n):
+        """Sesi n örnek geciktirir; k: (gittiği iz, geldiği yer)."""
+        b = self.bek.get(k)
+        if b is None or b.shape[1] != n:
+            y = np.zeros((2, n), np.float32)
+            if b is not None and n:
+                m = min(n, b.shape[1])
+                y[:, n - m:] = b[:, b.shape[1] - m:]
+            b = y
+        x = np.concatenate([b, x], 1)
+        self.bek[k] = x[:, BLOK:]
+        return x[:, :BLOK]
+
     def tayf(self):
         """İzlenen efektin çıkışının tayfı: TAYF_F sıklıklarında dB; izlenen yoksa None."""
         l = list(self.izlenen)
@@ -417,10 +510,24 @@ class Motor:
                 ekler.setdefault((tur, no), {})[ad] = x
         self.oto = oto
         yol, tempo = [None] * len(M), beste.tempo(p.v, basta) if p.sarki else p.v["tempo"]
-        kanallar = {}
+        kanallar, olaylar = {}, {}
         kalan = []
+        gir, cik = self._gecikmeler(p, M)
+        beslenen = set()
+
+        def kat(h, kaynak, x, gecik):
+            """Kaynağın sesini h izine, oradaki en geç kaynakla aynı anda duyulacak kadar bekletip ekler."""
+            k, n = (h, kaynak), gir[h] - gecik
+            if n > 0 or k in self.bek:
+                beslenen.add(k)
+                x = self._beklet(k, x, max(n, 0))
+            yol[h] = x if yol[h] is None else yol[h] + x
         for s in self.sesler:
             if s.iz is None and s.kanal not in p.kanal:
+                continue
+            if s.guc is not None:
+                if self._eklenti_notasi(s, p.kanal[s.kanal][5], olaylar.setdefault(s.kanal, [])):
+                    kalan.append(s)
                 continue
             b = kanallar.get(s.kanal)
             if b is None:
@@ -441,10 +548,14 @@ class Motor:
             if s.i < s.x.shape[1] and (s.sus is None or s.i < s.sus + s.sus_n):
                 kalan.append(s)
         self.sesler = kalan
+        if self.calgilar:
+            self._eklenti_calgilari(olaylar, kanallar, ekler)
         for k, b in kanallar.items():
             if type(k) is tuple:  # klip ya da dinlenen dosya; silinen klip son düzeyiyle söner
                 _, g, iz = p.klip.get(k[1]) or (None, self.oran.get(("k", k), np.ones(2, np.float32)), 0)
             else:
+                if k not in p.kanal:
+                    continue
                 _, _, _, g, iz, _, _ = p.kanal[k]
             if ("kanal", k) in ekler and k in p.kazanc:
                 a = {**p.kazanc[k], **ekler["kanal", k]}
@@ -453,12 +564,17 @@ class Motor:
             if type(k) is int:
                 self.kanal_tepe[k] = max(self.kanal_tepe.get(k, 0), float(np.abs(b).max()))
             iz = iz if iz < len(M) else 0
-            yol[iz] = b if yol[iz] is None else yol[iz] + b
+            kat(iz, ("kanal", k), b, self.calgilar[k].gecikme if k in self.calgilar else 0)
         if len(self.tepe) != len(M):
             self.tepe = np.zeros((len(M), 2), np.float32)
         cikti = [None] * len(M)
         tepe = [0.0] * len(M)
         for i in p.sira:
+            for k in [k for k in self.bek if k[0] == i and k not in beslenen]:  # kaynağı susmuş yolda kalan ses
+                x = self._beklet(k, np.zeros((2, BLOK), np.float32), self.bek[k].shape[1])
+                yol[i] = x if yol[i] is None else yol[i] + x
+                if not self.bek[k].any():
+                    del self.bek[k]
             m, x = M[i], yol[i]
             if ("iz", i) in ekler:
                 m = {**m, **ekler["iz", i]}
@@ -490,16 +606,17 @@ class Motor:
             tepe[i] = y.max()
             np.maximum(self.tepe[i], y, out=self.tepe[i])
             for h, g in m["gonder"]:
-                y = x * np.float32(kazanc(g * 0.8))
-                yol[h] = y if yol[h] is None else yol[h] + y
+                kat(h, ("gonder", i), x * np.float32(kazanc(g * 0.8)), cik[i])
             if i:
-                h = m["cikis"]
-                yol[h] = x if yol[h] is None else yol[h] + x
+                kat(m["cikis"], ("cikis", i), x, cik[i])
         self.son_tepe = tepe
         c = cikti[0] if cikti[0] is not None else np.zeros((2, BLOK), np.float32)
         if self.tiklar:
             c = c.copy()
             for t in self.tiklar:
+                if t[0] <= -BLOK:  # efektlerin gecikmesi kadar bekler
+                    t[0] += BLOK
+                    continue
                 n0, i = max(-t[0], 0), max(t[0], 0)
                 x = t[1][i:i + BLOK - n0]
                 c[:, n0:n0 + len(x)] += x
@@ -516,7 +633,15 @@ def dok(v, ornekler, sarki=True, desen=None, depo=None, ilerle=None, izler=None,
     v = {**v, "dongu": None}
     if izler is not None:
         v["mikser"] = [{**x, "solo": i == izler, "sessiz": x["sessiz"] and i != izler} for i, x in enumerate(v["mikser"])]
-    m.yukle(v, sarki, desen, ornekler)
+    try:
+        m.yukle(v, sarki, desen, ornekler)
+        m.eklentileri_bekle()
+        return _dok(m, v, sarki, ilerle, aralik)
+    finally:
+        m.kapat()
+
+
+def _dok(m, v, sarki, ilerle, aralik):
     m.plan.dongu = None
     if not m.plan.son:
         raise ValueError("Şarkı düzeni boş. Desenleri düzene yerleştir ya da yalnız deseni kaydet.")
@@ -538,7 +663,7 @@ def dok(v, ornekler, sarki=True, desen=None, depo=None, ilerle=None, izler=None,
         if sessiz > 40 and not m.sesler:
             c = c[:-sessiz + 2]
             break
-    return np.concatenate(c, 1)
+    return np.concatenate(c, 1)[:, m.gecikme:]  # efektlerin geciktirdiği kadar baştaki sessizlik atılır
 
 
 class Hazirlayici(threading.Thread):
@@ -610,7 +735,7 @@ class Calar(QThread):
 
     def duyulan(self):
         """Şu an kulağa gelen vuruş konumu ve onu başlatan emrin sayısı."""
-        n = self.yazilan - self.bekleyen
+        n = self.yazilan - self.bekleyen - self.m.gecikme
         for y, tik, no in list(self.iz)[::-1]:
             if y <= n:
                 return tik, no

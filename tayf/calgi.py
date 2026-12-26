@@ -12,6 +12,7 @@ from functools import lru_cache
 import numpy as np
 
 import derin
+import vst
 import kayitli
 import ses
 from ses import HIZ, bantla, gurultu, hz, siklik, sure, zarf
@@ -57,12 +58,13 @@ AYARLAR = {
     "kayit": [("perde", "Perde", -24, 24, 0), ("ince", "İnce ayar", -100, 100, 0), ("parlak", "Parlaklık", 0, 100, 100), ("a", "Giriş", 0, 100, 0), ("birak", "Bırakış (%)", 10, 400, 100)],
     "kit": [],
     **derin.AYARLAR,
+    "eklenti": vst.AYARLAR,
 }
-BOLEN = derin.BOLEN  # ekranda bölünerek yazılan ayarlar
+BOLEN = {**derin.BOLEN, "eklenti": {ad: 10 for ad, *_ in vst.AYARLAR}}  # ekranda bölünerek yazılan ayarlar
 PEDLER = 16
 PED_ILK = 60  # ilk pedin perdesi: adımların ve klavyenin Z tuşunun perdesi. MIDI pedlerinin gönderdiği 36-51 de aynı pedleri çalar
 PED = {"ad": "", "tur": "", "ayar": {}, "perde": 0, "duzey": 100, "pan": 0, "grup": 0}  # tur boşsa ped boştur
-ADLAR = {"davul": "Davul", "sentez": "Sentezleyici", "fm": "FM", "tel": "Telli çalgı", "baglama": "Bağlama", "ney": "Ney", "piyano": "Piyano", "org": "Org", "ornek": "Ses dosyası", "kayit": "Kayıtlı çalgı", "kit": "Davul kiti", **derin.ADLAR}
+ADLAR = {"davul": "Davul", "sentez": "Sentezleyici", "fm": "FM", "tel": "Telli çalgı", "baglama": "Bağlama", "ney": "Ney", "piyano": "Piyano", "org": "Org", "ornek": "Ses dosyası", "kayit": "Kayıtlı çalgı", "kit": "Davul kiti", **derin.ADLAR, "eklenti": "VST3 çalgısı"}
 BICEMLI = ("baglama", "ney")  # notanın vuruş biçimini bilenler
 KISA = ("davul", "kit")  # tuşun ne kadar basılı kaldığına bakmayanlar
 
@@ -517,7 +519,7 @@ def kit(a, perde, tut, ornekler=None, secili=None):
     return x * ses.yay((p["duzey"] / 100) ** 2, p["pan"] / 100)[:, None]
 
 
-URETICI = {"davul": davul, "sentez": sentez, "fm": fm, "tel": tel, "baglama": baglama, "ney": ney, "piyano": piyano, "org": org, "ornek": ornek, "kayit": kayit, "kit": kit, **derin.URETICI}
+URETICI = {"davul": davul, "sentez": sentez, "fm": fm, "tel": tel, "baglama": baglama, "ney": ney, "piyano": piyano, "org": org, "ornek": ornek, "kayit": kayit, "kit": kit, **derin.URETICI, "eklenti": lambda *a: np.zeros((2, 64), np.float32)}  # eklentinin sesi motorda, canlı üretilir
 
 
 def uret(tur, ayar, perde, tut, ornekler=None, bicem=(), katman=None):

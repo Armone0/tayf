@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QLine
                              QVBoxLayout, QWidget)
 
 import beste
+import vst
 import otomasyon
 import sesefekt
 import tema
@@ -310,13 +311,16 @@ class Otomasyonlu:
             b = a.addMenu(k["ad"])
             for ad in otomasyon.SESLER:
                 ekle(b, ["kanal", k["id"], ad])
+            for ad, *_ in vst.AYARLAR if k["tur"] == "eklenti" else ():
+                if otomasyon.aralik(v, ["kanal", k["id"], ad]):
+                    ekle(b, ["kanal", k["id"], ad])
         a = m.addMenu("Mikser")
         for i, z in enumerate(v["mikser"]):
             b = a.addMenu(self._iz_adi(i))
             for ad in otomasyon.SESLER:
                 ekle(b, ["iz", i, ad])
             for e in z["efekt"]:
-                e_m = b.addMenu(sesefekt.EFEKTLER[e["tur"]].AD)
+                e_m = b.addMenu(sesefekt.adi(e))
                 for ad, *_ in sesefekt.EFEKTLER[e["tur"]].AYARLAR:
                     if otomasyon.aralik(v, ["efekt", e["id"], ad]):
                         ekle(e_m, ["efekt", e["id"], ad])

@@ -8,6 +8,7 @@ from functools import lru_cache
 
 import numpy as np
 
+import vst
 import makam
 import ses
 from ses import BLOK, HIZ, db
@@ -154,6 +155,9 @@ class Efekt:
 
     def hazirla(self, a):
         """Bu ayarların uzun süren hesabını önceden yapar; ses üretilen iş parçacığından çağrılmaz."""
+
+    def gecikme(self):
+        return self.GECIK
 
     def yumusak(self, ad, v):
         """Değerin önceki parçadaki hâlinden şimdikine geçişi."""
@@ -1164,10 +1168,34 @@ class PerdeDuzeltme(_Kaydiran):
         return super().isle(x)
 
 
+class Eklenti(Efekt):
+    """VST3 efekti; vst.py'deki ayrı işlemde çalışır."""
+    AD, BOSLUK = "VST3 eklentisi", True
+    AYARLAR = vst.AYARLAR
+    BOLEN = {ad: 10 for ad, *_ in AYARLAR}
+    SURE = 0.5  # yanıt için en uzun bekleme (sn)
+
+    def kur(self):
+        self.b = vst.Bagli()
+
+    def hazirla(self, a):
+        self.b.esle(a)
+
+    def gecikme(self):
+        if self.GECIK != self.b.gecikme:  # eklenti açılınca bildirir
+            self.GECIK = self.b.gecikme
+            self.kuru = np.zeros((2, self.GECIK), np.float32)
+        return self.GECIK
+
+    def isle(self, x, yan=None):
+        self.gecikme()
+        return self.b.isle(self.a, x, (), self.SURE)
+
+
 EFEKTLER = {"eko": Ekolayzer, "suzgec": Suzgec, "komp": Kompresor, "sinir": Sinirlayici, "kapi": Kapi, "vurus": Vurus, "yanki": Yanki, "oda": Yankilanim, "koro": Koro,
             "flanger": Flanger, "fazer": Fazer, "bozma": Bozma, "bit": Bit, "genislik": Genislik, "titreme": Titreme, "kayitoda": KayitliOda,
             "cokbant": CokBant, "parlat": Parlat, "cizgi": CizgiBozma, "amfi": Amfi, "oyun": Oyun,
-            "vokoder": Vokoder, "perdekay": PerdeKaydirma, "akort": PerdeDuzeltme, "siklikkay": SiklikKaydirma}
+            "vokoder": Vokoder, "perdekay": PerdeKaydirma, "akort": PerdeDuzeltme, "siklikkay": SiklikKaydirma, "eklenti": Eklenti}
 
 
 # Ekleme menüsündeki bölümler; her efekt birinde olur
@@ -1184,6 +1212,11 @@ ZINCIRLER = {
     "Geniş zemin": (("eko", {"ak": 160}), ("koro", {"kar": 40}), ("kayitoda", {"yer": "Tabak", "kar": 35, "alt": 200})),
     "Eski radyo": (("bozma", {"tur": "Lamba", "guc": 25, "duz": -11}), ("kayitoda", {"yer": "Radyo", "kar": 100}), ("genislik", {"gen": 0})),
     "Ana çıkış": (("eko", {"ak": 28}), ("cokbant", {"aoran": 2, "ooran": 2, "uoran": 2, "aesik": -18, "oesik": -18, "uesik": -22, "akaz": 3, "okaz": 3, "ukaz": 3}), ("parlat", {"guc": 20}), ("sinir", {"kaz": 3}))}
+
+
+def adi(e):
+    """Efektin ekrandaki adı; VST3'te eklentinin adı."""
+    return e["ayar"].get("ad") or EFEKTLER[e["tur"]].AD
 
 
 def varsayilan(tur):

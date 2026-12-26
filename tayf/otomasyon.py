@@ -35,6 +35,10 @@ def _bul(v, h):
     tur, no, _ = h
     if tur == "iz":
         return (v["mikser"][no], SESLER) if 0 <= no < len(v["mikser"]) else None
+    if tur in ("efekt", "kanal"):  # VST3 eklentisinde yalnız bağlanmış denetimler, eklentinin ayarının adıyla
+        e = next((e for e in (v["kanallar"] if tur == "kanal" else (e for m in v["mikser"] for e in m["efekt"])) if e["id"] == no and e["tur"] == "eklenti"), None)
+        if e and (tur == "efekt" or h[2] not in SESLER):
+            return e["ayar"], {f"p{i}": [ad.replace("_", " ").capitalize(), 0, 1000] for i, ad in enumerate(e["ayar"].get("bag") or (), 1) if ad}
     if tur == "efekt":
         e = next((e for m in v["mikser"] for e in m["efekt"] if e["id"] == no), None)
         return e and (e["ayar"], {a: x for a, *x in sesefekt.EFEKTLER[e["tur"]].AYARLAR if not isinstance(x[1], tuple) and a not in sesefekt.EFEKTLER[e["tur"]].OTOSUZ})
@@ -57,7 +61,7 @@ def ad(v, h):
         kim = f"Mikser, {v['mikser'][no]['ad']}"
     elif tur == "efekt":
         i, e = next((i, e) for i, m in enumerate(v["mikser"]) for e in m["efekt"] if e["id"] == no)
-        kim = f"{v['mikser'][i]['ad']}, {sesefekt.EFEKTLER[e['tur']].AD}"
+        kim = f"{v['mikser'][i]['ad']}, {sesefekt.adi(e)}"
     else:
         kim = next(k["ad"] for k in v["kanallar" if tur == "kanal" else "denetim"] if k["id"] == no)
     return f"{kim}: {a[0]}"

@@ -18,6 +18,7 @@ import numpy as np
 import calgi
 import derin
 import dosya
+import vst
 import kayitli
 import klip
 import makam
@@ -30,7 +31,7 @@ SURUM, UZANTI = 7, ".tmz"
 RENKLER = ("#e8a33d", "#35a66f", "#4f9fd8", "#d8695f", "#a77bd1", "#2e8c94", "#c9b458", "#d17ba8", "#7f9e5b", "#9ba3a1")
 IZ_SAYISI, PARCA_IZI, EN_COK_EFEKT = 16, 20, 25
 YENI_EFEKT = ("kayitoda", "cokbant", "parlat", "cizgi", "amfi", "oyun")  # 6. biçimle gelenler
-DERIN_EFEKT = ("vokoder", "perdekay", "akort", "siklikkay")  # 7. biçimle gelenler
+DERIN_EFEKT = ("vokoder", "perdekay", "akort", "siklikkay", "eklenti")  # 7. biçimle gelenler
 VURUSLAR = ("Kendiliğinden", "Aşağı", "Yukarı", "Bağlı", "Tarama", "Parmak")  # notanın 9. değeri
 KES_GRUBU = 8  # kesme grubu sayısı; aynı gruptaki kanallar birbirini susturur
 
@@ -137,6 +138,8 @@ def efekt_denetle(e):
     if e["tur"] not in sesefekt.EFEKTLER:
         return None
     a = _sinirla(e["ayar"], sesefekt.EFEKTLER[e["tur"]].AYARLAR)
+    if e["tur"] == "eklenti":
+        a.update(eklenti_denetle(e["ayar"]))
     if e["tur"] == "kayitoda" and e["ayar"].get("ses"):
         a["ses"] = str(e["ayar"]["ses"])
     k = e.get("kar", 100)
@@ -146,7 +149,7 @@ def efekt_denetle(e):
 
 def _derin(v):
     """7. biçimle gelen çalgı ya da efekt var mı."""
-    return (any(t in derin.AYARLAR for k in v["kanallar"] for t in (k["tur"], *(p["tur"] for p in k["ayar"].get("pedler", ()))))
+    return (any(t in derin.AYARLAR or t == "eklenti" for k in v["kanallar"] for t in (k["tur"], *(p["tur"] for p in k["ayar"].get("pedler", ()))))
             or any(e["tur"] in DERIN_EFEKT for m in v["mikser"] for e in m["efekt"]))
 
 
@@ -446,11 +449,19 @@ def _sinirla(ayar, tanim):
     return c
 
 
+def eklenti_denetle(a):
+    """Eklentinin yeri, adı, saklanan durumu ve denetimlerin bağlandığı ayarlar."""
+    bag = a.get("bag") or []
+    return {"yol": str(a.get("yol", "")), "ad": str(a.get("ad", ""))[:200], "durum": str(a.get("durum", "")), "bag": [str(x) for x in bag[:vst.DENETIM]] + [""] * (vst.DENETIM - len(bag))}
+
+
 def calgi_denetle(tur, ayar):
     """Dosyadan gelen çalgı ayarları, güvenilir hâliyle."""
     a = _sinirla(ayar, calgi.AYARLAR[tur])
     if tur in ("ornek", "kayit"):
         a["ses"] = str(ayar.get("ses", ""))
+    if tur == "eklenti":
+        a.update(eklenti_denetle(ayar))
     if tur in derin.SESLI and ayar.get("ses"):
         a["ses"] = str(ayar["ses"])
     if tur == "topla" and ayar.get("cubuk"):
