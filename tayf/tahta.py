@@ -747,6 +747,8 @@ def dagit(b, idler, i):
 def cevir(b, idler, i):
     """Seçimi ortasından yatay (i 0) ya da dikey (i 1) çevirir; yazılar okunur kalır, resmin içi çevrilmez."""
     k = kapsam([o for o in b.ogeler if o.id in idler])
+    if k is None:
+        return b
     t = k[i] + k[i + 2]
     ters = lambda x: x and (x._replace(**{"uv"[i]: 1 - x[i + 1]}) if x.id in idler else x)
     L = []

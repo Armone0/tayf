@@ -202,6 +202,7 @@ def test_dosyalar(d):
 # ---------- pencere ----------
 
 def test_karo():
+    assert max(R.set_resmi([np.zeros((256, 256, 4), np.uint8)] * 1040, 256, 256)[0].shape) <= T.TABLO_COK
     """Döşenen desende kenardan çıkan karşı kenardan girer."""
     iki = (True, True)
 
@@ -827,6 +828,10 @@ def test_secim_ve_tasima():
     p.git(-1)
     p.git(-1)
     assert dolular(p, KIRMIZI) == {(2, 2), (3, 2), (4, 2)}
+    b = p.b
+    s.yuzdur(P.kaldir(p.im, b.secim), b._replace(secim=np.zeros_like(b.secim)))
+    assert p.b.secim is None, "tuvalin dışına taşınan seçim çizmeyi engellemez"
+    p.git(-1)
     ekran_dogru(p)
     # kopyala, yapıştır, sürükle
     p.kopyala()

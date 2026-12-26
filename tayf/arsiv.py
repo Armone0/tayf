@@ -149,8 +149,8 @@ def _gps(g):
 # ---------- sıralama ve koleksiyon ----------
 
 def an(k):
-    """Çekildiği an; bilinmiyorsa dosyanın tarihi."""
-    return k["tarih"] or k["degisme"]
+    """Çekildiği an; bilinmiyorsa ya da bozuksa dosyanın tarihi."""
+    return k["tarih"] if re.match(r"\d{4}-(0[1-9]|1[0-2])", k["tarih"] or "") else k["degisme"]
 
 
 def _ay(k):

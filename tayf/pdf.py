@@ -363,8 +363,18 @@ def ara(sayfalar, aranan):
                 k = [r for r in satir_kutulari(kutular[m.start():m.end()]) if not any(x.contains(r.center()) for x in kapali)]
                 if k:
                     sonuc.append((i, k))
-        sonuc += [(i, [ek_donusumu(e).mapRect(QRectF(0, 0, e["en"], e["boy"]))]) for e in s.ekler if e["tur"] == "yazi" and desen.search(sade(e["metin"]))]
+        sonuc += [(i, [ek_donusumu(e).mapRect(QRectF(0, 0, e["en"], e["boy"]))]) for e in gorunen_yazilar(s) if desen.search(sade(e["metin"]))]
     return sonuc
+
+
+def gorunen_yazilar(s):
+    """Eklenen yazılar; bir karartmaya değen gizli sayılır."""
+    def alan(e):  # döndürülmüş öğenin kendi biçimi: çapraz filigranın dış kutusu sayfanın çoğunu kaplar
+        y = QPainterPath()
+        y.addRect(0, 0, e["en"], e["boy"])
+        return ek_donusumu(e).map(y)
+    kapali = [alan(e) for e in s.ekler if e["tur"] == "karart"]
+    return [e for e in s.ekler if e["tur"] == "yazi" and not any(alan(e).intersects(k) for k in kapali)]
 
 
 def kapali_yerler(s, yazilar=True):
@@ -527,6 +537,7 @@ def kutulardan(tur, kutular, renk):
     r = QRectF()
     for k in kutular:
         r = r.united(k)
+    r = QRectF(r.x(), r.y(), max(r.width(), 0.1), max(r.height(), 0.1))  # düz bir sürüklemenin eni ya da boyu sıfır olabilir
     return ek(tur, r.x(), r.y(), r.width(), r.height(), renk=renk, kutular=tuple(
         ((k.x() - r.x()) / r.width(), (k.y() - r.y()) / r.height(), k.width() / r.width(), k.height() / r.height()) for k in kutular))
 
@@ -735,6 +746,8 @@ def _resimleri_kucult(pdf, dpi, kalite):
 
 def resimden_sayfa(im, dpi=None):
     """Resmi sayfa yapar: telefon fotoğrafı A4'e sığar, yönü resme uyar."""
+    if im.isNull():
+        raise ValueError("Resim boş ya da bozuk.")
     en, boy = A4 if im.height() >= im.width() else A4[::-1]
     if dpi:
         en, boy = im.width() * 72 / dpi, im.height() * 72 / dpi

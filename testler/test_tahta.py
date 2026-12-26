@@ -153,6 +153,7 @@ def test_cerceve():
     bul = lambda x, y: (o := T.bul(b, (x, y), 4)) and o.id
     assert bul(200, 120) is None and bul(200, 1) == 1 and bul(10, -10) == 1 and bul(300, -10) is None and bul(100, 80) == 2
     assert T.bag_bul(b, (200, 1), 4) is None
+    assert T.cevir(b, set(), 0) == b
     d = T.hizala(b, {1, 2, 4}, 1, 1)
     assert [o.y for o in d.ogeler[:4]] == [0, 50, 50, 240], "çerçevenin içindeki ayrıca hizalanmaz"
     assert T.oku(T.yaz(b)) == b and b'"surum": 2' in T.yaz(b) and b'"surum": 1' in T.yaz(T.Belge((O(1),)))

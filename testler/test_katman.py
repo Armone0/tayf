@@ -4,6 +4,7 @@
 
 Bölümlerin yarısı: python testler/test_katman.py 1/2   (öbür yarısı 2/2)
 """
+import io
 import json
 import math
 import re
@@ -128,6 +129,26 @@ def test_dayaniklilik():
     assert len(s.katmanlar) == n - 1
     st.kayitli = st.sira
     st.close()
+    # bozuk proje anlaşılır hata verir
+    k = K.Katman("yazı", 30, 30, None, dict(YAZI))
+    for alan, x in (("x", math.nan), ("aci", math.inf), ("opaklik", math.nan), ("olcek", math.nan), ("yazi", {**YAZI, "renk": "mor gibi"})):
+        with zipfile.ZipFile(io.BytesIO(K.proje_bayt(60, 60, [k]))) as z:
+            d = json.loads(z.read("katmanlar.json"))
+        d["katmanlar"][0][alan] = x
+        t = io.BytesIO()
+        with zipfile.ZipFile(t, "w") as z:
+            z.writestr("katmanlar.json", json.dumps(d))
+        try:
+            K.proje_oku(t)
+            raise AssertionError(alan)
+        except ValueError:
+            pass
+    k.yazi["efekt"] = K.yaziefekt.yeni("neon", "#ffcc00")
+    try:
+        K.svg([k], 60, 60)
+        raise AssertionError("efekt SVG'de sessizce kayboldu")
+    except ValueError:
+        pass
 
 
 def test_studyo(d, cek):

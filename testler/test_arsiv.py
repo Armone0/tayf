@@ -44,6 +44,7 @@ def icerik(d):
 
 
 def test_cekim_onbellek(d):
+    assert arsiv._ay({"tarih": "2024-99-01", "degisme": "2023-02-01 00:00:00"}).endswith("2023"), "bozuk tarih dosyanınkine döner"
     a, b, c, r = foto(d / "a.jpg", 1, exif(yon=6)), foto(d / "alt" / "b.png", 2, exif("2023:01:02 03:04:05", ("Nikon", "Z6"))), d / "bozuk.jpg", d / "ham.dng"
     c.write_bytes(b"degil")
     foto(d / "g.tif", 3, exif()).rename(r)

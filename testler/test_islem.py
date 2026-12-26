@@ -118,6 +118,16 @@ def test_maskeler():
     assert I.maske_ciz(m, M, b, (1200, 800)).max() < 0.1
 
 
+def test_duz_maske_egrisi():
+    """Eğrisi elle düz çizgiye getirilmiş maske, eğrisiz maskeyle aynıdır."""
+    p = ayarli()
+    p["maskeler"] = [I.yeni_maske("dairesel")]
+    p["maskeler"][0]["ayar"]["pozlama"] = 1
+    a = I.isle(ornek(60, 40), p)
+    p["maskeler"][0]["egri"] = {k: [[0, 0], [1, 1]] for k in ("rgb", "r", "g", "b")}
+    assert np.array_equal(a, I.isle(ornek(60, 40), p))
+
+
 def test_maske_fotografla_doner():
     p = I.varsayilan()
     p["maskeler"] = [I.yeni_maske("dairesel", (0.2, 0.2))]

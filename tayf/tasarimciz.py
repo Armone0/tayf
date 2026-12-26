@@ -1288,8 +1288,12 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
                 e.acceptProposedAction()
                 Kutucuk.tasinan(q)
         else:
-            for u in e.mimeData().urls():
-                self.foto_ekle(u.toLocalFile(), q)
+            L = [u.toLocalFile() for u in e.mimeData().urls()]
+            if L and L[0].lower().endswith(self.UZANTI):
+                self.proje_yukle(L[0])
+                return
+            for yol in L:
+                self.foto_ekle(yol, q)
 
     def egitim(self):
         from egitim import tasarim_egitimi

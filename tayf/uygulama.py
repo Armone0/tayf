@@ -297,7 +297,7 @@ class Pencere(AnaPencere):
         m.addSeparator()
         self.e_yapay = E(m, "Yapay zekâ bu pencerede çalışabilsin", self._yapay_izin, None, True, foto=False)
         m.setToolTipsVisible(True)
-        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması beş modülde açık olan işini görür, ekrandakini düzenler. Tayf kapanınca izin de kapanır.")
+        self.e_yapay.setToolTip("Bağladığın yapay zekâ uygulaması modüllerde açık olan işini görür, ekrandakini düzenler. Tayf kapanınca izin de kapanır.")
 
         self.hazir_menu = cubuk.addMenu("&Hazır ayarlar")
         self.hazir_menu.aboutToShow.connect(self._hazir_menu_doldur)
@@ -2501,7 +2501,7 @@ class Pencere(AnaPencere):
                 im, exif = dosya.ac(yol)
                 dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, dosya.bilgi_yaz(exif, *bilgi), sus, en_cok, keskin)
             self._aktar_ekle(hedef, is_)
-        self._aktar_goster(klasor)
+        self._aktar_goster()
 
     def kuyruk_ac(self):
         self.kuyruk_pencere = self.kuyruk_pencere or KuyrukPenceresi(self, self.kuyruk, self._aktar_iptal)
@@ -2524,7 +2524,7 @@ class Pencere(AnaPencere):
             satir["durum"] = "İptal edildi"
             self.aktar["kalan"] -= 1
             self.aktar["toplam"] -= 1
-            self._aktar_goster(self.yol)
+            self._aktar_goster()
 
     def _aktar_ekle(self, hedef, is_):
         self.kuyruk.append({"hedef": hedef, "durum": "Bekliyor"})
@@ -2532,7 +2532,7 @@ class Pencere(AnaPencere):
         self.aktar["kalan"] += 1
         self.aktar["hedefler"].add(str(hedef).lower())
         self.aktar_isci.ekle(hedef, is_)
-        self._aktar_goster(hedef)
+        self._aktar_goster()
 
     def _aktarildi(self, hedef, hata=None):
         for s in self.kuyruk:
@@ -2541,9 +2541,11 @@ class Pencere(AnaPencere):
         self.aktar["kalan"] -= 1
         if hata:
             self.aktar["hatalar"].append(f"{hedef.name}: {hata}")
-        self._aktar_goster(hedef)
+        else:
+            self.aktar["son"] = hedef
+        self._aktar_goster()
 
-    def _aktar_goster(self, hedef):
+    def _aktar_goster(self):
         """Sürerken ilerlemeyi, bitince sonucu gösterir."""
         a = self.aktar
         self._kuyruk_yenile()
@@ -2552,7 +2554,7 @@ class Pencere(AnaPencere):
             self.bildir(f"Dışa aktarılıyor: {a['toplam'] - a['kalan'] + 1} / {a['toplam']}")
             return
         self.aktar = {"toplam": 0, "kalan": 0, "hatalar": [], "hedefler": set()}
-        tamam = a["toplam"] - sum(1 for h in a["hatalar"] if "ayarı okunamadı" not in h)
+        tamam, hedef = a["toplam"] - sum(1 for h in a["hatalar"] if "ayarı okunamadı" not in h), a.get("son")
         self.statusBar().showMessage(f"Kaydedildi: {hedef}" if a["toplam"] == 1 and tamam else f"{tamam} fotoğraf kaydedildi.", 15000)
         if tamam:
             self.bildir(f"✓ Aktarıldı: {hedef.name}" if a["toplam"] == 1 else f"✓ {tamam} fotoğraf aktarıldı", hedef)
@@ -2567,7 +2569,7 @@ class Pencere(AnaPencere):
             s["durum"] = "İptal edildi"
         self.aktar["kalan"] -= n
         self.aktar["toplam"] -= n
-        self._aktar_goster(self.yol)
+        self._aktar_goster()
 
     # ================= kolaj ve HDR =================
 
@@ -2781,6 +2783,7 @@ class Pencere(AnaPencere):
                 p._kisayol_kur()
             self._ayarlar_ekle(p, i)
             if i == 4:  # görsel alıp vermez
+                self._yapay_ekle(p)
                 return p
             if i == 2:
                 p.gonderildi.connect(self._cizim_geldi)
@@ -2793,11 +2796,14 @@ class Pencere(AnaPencere):
                 return p
             if i in (3, 7):
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
-            p.arac_menu.addSeparator()
-            p.arac_menu.addAction(self.e_yapay)
-            p.arac_menu.setToolTipsVisible(True)
-            self._yapay_etiketi(p)
+            self._yapay_ekle(p)
         return p
+
+    def _yapay_ekle(self, p):
+        p.arac_menu.addSeparator()
+        p.arac_menu.addAction(self.e_yapay)
+        p.arac_menu.setToolTipsVisible(True)
+        self._yapay_etiketi(p)
 
     def _ayarlar_ekle(self, p, i):
         """Düzen menüsünün sonuna Ayarlar'ı koyar."""
@@ -3121,9 +3127,9 @@ class Pencere(AnaPencere):
     def _gonder(self, tazele, ad, varis):
         self._durdu()
         im, p = self.foto["tam"], copy.deepcopy(self.p)
-        self.gonderilen, self.varis = (tazele, self._ayarlar()), varis
+        etiket = self.yol, (tazele, self._ayarlar()), varis  # sonuç kendi gittiği yeri taşır: art arda gönderilenler karışmaz
         self.statusBar().showMessage(f"Fotoğraf {ad} için hazırlanıyor...")
-        self.studyo_isci.ekle(self.yol, lambda: qimage(islem.sekiz_bit(islem.isle(im, p))))
+        self.studyo_isci.ekle(etiket, lambda: qimage(islem.sekiz_bit(islem.isle(im, p))))
 
     def onizle(self):
         """Fotoğrafı bütün ayarlarıyla, tam boyda işleyip tam ekran gösterir."""
@@ -3133,9 +3139,10 @@ class Pencere(AnaPencere):
         im, p = self.foto["tam"], copy.deepcopy(self.p)
         Onizleme(self, self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))).exec_()
 
-    def _gonderilen_geldi(self, yol, im):
+    def _gonderilen_geldi(self, etiket, im):
+        yol, self.gonderilen, varis = etiket
         self.statusBar().clearMessage()
-        self.varis(yol, im)
+        varis(yol, im)
 
     def _studyoda_ac(self, yol, im):
         self._goster(self._modul(1))
@@ -3203,7 +3210,7 @@ class Pencere(AnaPencere):
         for y in self.yapay_bilgiler:
             y.setVisible(ac)
         p = self.ekrandaki()
-        p.bildir("Bağladığın yapay zekâ dört modülde de açık işini görür, ekrandakini düzenler. Kapatmak için Araçlar menüsü."
+        p.bildir("Bağladığın yapay zekâ modüllerde açık olan işini görür, ekrandakini düzenler. Aynı yerden ya da Ayarlar'dan kapatılır."
                  if ac else "Yapay zekâ artık bu pencereyi göremez.")
         p.bildirim_sure.start()
 

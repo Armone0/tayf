@@ -209,8 +209,10 @@ def wav_oku(yol):
     while i + 8 <= len(b):
         ad, n = b[i:i + 4], struct.unpack("<I", b[i + 4:i + 8])[0]
         if ad == b"fmt ":
+            if n < 16 or len(b) < i + 24:
+                raise ValueError("WAV dosyası bozuk.")
             tur, kanal, hiz, _, _, bit = struct.unpack("<HHIIHH", b[i + 8:i + 24])
-            if tur == 0xFFFE and n >= 26:
+            if tur == 0xFFFE and n >= 26 and len(b) >= i + 34:
                 tur = struct.unpack("<H", b[i + 32:i + 34])[0]
             bicim = tur, kanal, hiz, bit
         elif ad == b"data":
@@ -236,6 +238,8 @@ def wav_oku(yol):
     x = np.stack([x[0], x[min(1, kanal - 1)]])
     if not x.shape[1]:
         raise ValueError("WAV dosyasında ses yok.")
+    if hiz != HIZ and x.shape[1] * HIZ / hiz > EN_UZUN:  # çok düşük hız yazan bozuk dosya belleği doldurmasın
+        raise ValueError("Ses 20 dakikadan uzun.")
     return x if hiz == HIZ else hizlandir(x, hiz / HIZ)
 
 

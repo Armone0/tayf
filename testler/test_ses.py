@@ -67,6 +67,12 @@ def dosyalar(d):
     assert np.abs(ses.wav_oku(d / "a.wav") - x).max() < 1e-6
     (d / "bozuk.wav").write_bytes(b"RIFF0000WAVEfmt ")
     hata(lambda: ses.oku(d / "bozuk.wav"))
+    (d / "kisa.wav").write_bytes(b"RIFF0000WAVEfmt \x08\0\0\0" + bytes(8) + b"data\0\0\0\0")
+    hata(lambda: ses.oku(d / "kisa.wav"))
+    b = bytearray(ses.wav_bayt(sinus(440, 4000)))
+    b[24:28] = struct.pack("<I", 1)  # saniyede 1 örnek yazan dosya belleği doldurmaz
+    (d / "yavas.wav").write_bytes(b)
+    assert "uzun" in hata(lambda: ses.oku(d / "yavas.wav"))
 
 
 def calgilar():
@@ -184,6 +190,11 @@ def eklentiler(d):
     assert len(gorulen) == 5 and [x["ad"] for x in b["iki"]["l"]] == ["Bir", "İki"] and b["calgi"]["l"][0]["calgi"] and "bozuk" in b["bozuk"]["hata"] and not b["bozuk"]["l"]
     assert vst.tara([k], l, lambda *a: gorulen.append(1)) == l and len(gorulen) == 5, "değişmeyen dosya yeniden açılmaz"
     vst.klasorler = eski_k
+    vst.EK[:] = [str(k)]
+    assert vst.izinli(k / "alt" / "calgi.vst3") and not vst.izinli(d / "x.vst3") and not vst.izinli(k / "x.dll") and not vst.izinli(k / ".." / "x.vst3")
+    yabanci = vst.Bagli()  # tanınmayan yerden gelen eklenti açılmaz, bozuk durum hata vermez
+    yabanci.esle({"yol": str(d / "x.vst3"), "ad": "Bir", "durum": "a"})
+    assert yabanci.k.hazir.wait(5) and "klasör" in yabanci.k.hata and yabanci.k.surec is None
     # gecikmeli eklentiden geçen iz ile düz iz aynı anda duyulur, baştaki boşluk atılır
     v = beste.bos()
     x = np.zeros((2, HIZ), np.float32)
@@ -434,6 +445,7 @@ def mikser():
 
 
 def olcumler():
+    olcum.nota(0.0)  # sessizlikte hata vermez
     # BS.1770: tek kanalda tam düzeyde 997 Hz -3,01 LUFS
     s = sinus(997, 12 * HIZ, 1.0)
     y = olcum.olc(s * [[1], [0]])
@@ -481,6 +493,11 @@ def projeler(d):
     assert "yeni" in bozuk(surum=99)
     for degisen in ({"tempo": "hızlı"}, {"mikser": []}, {"parcalar": [{"bas": -5}]}, {"kanallar": [{**v["kanallar"][0], "tur": "yok"}]}, {"desenler": [{"id": 1, "uzun": 0}]}):
         bozuk(**degisen)
+    kesirli = copy.deepcopy(v)
+    kesirli["parcalar"][0].update(iz=0.0, uzun=384.0)
+    beste.kaydet(kesirli, {}, d / "k.tmz")
+    p = beste.ac(d / "k.tmz")[0]["parcalar"][0]
+    assert type(p["iz"]) is type(p["uzun"]) is int
     eski = copy.deepcopy(v)  # eksik ya da sınır dışı çalgı ayarı düzeltilir
     eski["kanallar"][0]["ayar"] = {"perde": 9999, "bilinmeyen": 1}
     beste.kaydet(eski, {}, d / "e.tmz")

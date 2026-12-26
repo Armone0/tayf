@@ -220,6 +220,8 @@ def pdf_yaz(yol, belge, tasma=False):
         n = max((j + 1 for j, k in enumerate(katmanlar) if k.gorunur and (k.ayar or k.stil or k.kirp and yol_kirpmasi(katmanlar, j) is None or k.karisim != "Normal")), default=0)
         if n:
             im = bos(math.ceil(w), math.ceil(h))
+            if any(k.gorunur and k.karisim != "Normal" for k in katmanlar[:n]):
+                im.fill(Qt.white)  # ekrandaki gibi kâğıtla karışsın
             katmanlari_ciz(im, katmanlar[:n], QTransform().translate(t, t))
             c.drawImage(QPointF(-t, -t), im)
         for j, k in enumerate(katmanlar[n:], n):
@@ -577,7 +579,7 @@ class Sayfa(DuzenStudyo):
         self.yer = yer
         s.katmanlar = [k.kopya() for k in (self.ana if yer < 0 else self.sayfalar[yer])]
         s.aktif = len(s.katmanlar) - 1
-        s.kalem = s.nokta = s.tut = s.tutulan = s.sekil = s.toplu = s.lastik = None
+        s.kalem = s.nokta = s.tut = s.tutulan = s.sekil = s.toplu = s.lastik = s.tek = None
 
     def sayfaya_git(self, yer):
         """yer: sayfa sırası, -1 ana sayfa. Geçiş geri alınacak bir adım sayılmaz."""

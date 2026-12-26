@@ -1325,6 +1325,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.sesi_kapat()
 
     def sesi_kapat(self):
+        if self.kaydeden:  # mikrofon açık kalmasın; o ana kadarki kayıt düzene konur
+            self._mikrofon_bitir()
         if self.motor.acik:
             if self.caliyor:
                 self.cal()

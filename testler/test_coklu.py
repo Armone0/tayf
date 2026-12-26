@@ -17,6 +17,11 @@ from test_islem import ornek
 
 
 def test_kolaj():
+    try:
+        coklu.kolaj([], 100, 100, 0, (0, 0, 0))
+        raise AssertionError("boş kolaj")
+    except ValueError:
+        pass
     r = np.random.default_rng(5)
     boylar = [(300, 200), (200, 300), (400, 300), (300, 300), (300, 400)]  # gerçek fotoğraf oranları
     t, en_az, en_cok_kirpma = time.perf_counter(), 9, 0
@@ -200,6 +205,8 @@ def test_susle(d):
     ilk = c.copy()
     yok = dosya.sus_temizle({"boy": "x", "kenar": None})
     assert yok == dosya.SUS and dosya.susle(c, yok) is c
+    bozuk = dosya.sus_temizle({"cerceve": "a:b", "renk": "mor gibi", "filigran": "x", "yer": "ay", "kenar": -5, "boy": 9999, "saydam": 0})
+    assert bozuk == {**dosya.SUS, "kenar": 0, "boy": 100, "saydam": 10}, "bozuk kayıt başlangıca döner"
     for tur, (a, b) in (("1:1", (1, 1)), ("4:5", (4, 5)), ("9:16", (9, 16))):
         s = dosya.susle(c, {**yok, "cerceve": tur, "kenar": 0, "renk": "#102030"})
         h, w = s.shape[:2]

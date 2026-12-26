@@ -498,6 +498,11 @@ def _sayi(x, az, cok):
     return x
 
 
+def _tam(d, anahtar, az, cok):
+    """Sıra numarası ve süre gibi tam sayı olması gereken alan; 4.0 gibi yazılmışsa 4 olur."""
+    d[anahtar] = round(_sayi(d[anahtar], az, cok))
+
+
 def _olcu_denetle(x):
     if x.get("olcu"):
         pay, payda = x["olcu"]
@@ -510,7 +515,7 @@ def _duzen_denetle(x):
     if not x["izler"]:
         raise ValueError("iz yok")
     for p in x["parcalar"]:
-        _sayi(p["bas"], 0, 1e8), _sayi(p["uzun"], 1, 1e8), _sayi(p["ofset"], 0, 1e8), _sayi(p["iz"], 0, len(x["izler"]) - 1)
+        _tam(p, "bas", 0, 1e8), _tam(p, "uzun", 1, 1e8), _tam(p, "ofset", 0, 1e8), _tam(p, "iz", 0, len(x["izler"]) - 1)
         if "klip" in p:
             p["klip"] = klip.denetle(p["klip"])
     for t, ad in x.get("isaretler", ()):
@@ -543,13 +548,13 @@ def denetle(v):
         raise ValueError("eksik bölüm")
     for k in v["kanallar"]:
         kanal_denetle(k)
-        _sayi(k["iz"], 0, n - 1)
+        _tam(k, "iz", 0, n - 1)
         if k.get("katman"):
             k["katman"] = [x for x in k["katman"] if x != k["id"] and bul(v["kanallar"], x)]
     _olcu_denetle(v)
     for d in v["desenler"]:
         _olcu_denetle(d)
-        _sayi(d["uzun"], ADIM, OLCU * 256)
+        _tam(d, "uzun", ADIM, OLCU * 256)
         for l in d["nota"].values():
             for b, u, p, g, y, *ek in l:
                 if len(ek) > 5 or len(ek) > 4 and ek[4] not in range(len(VURUSLAR)) or len(ek) > 1 and ek[1] not in (0, 1):
@@ -565,22 +570,22 @@ def denetle(v):
         v["not"] = str(v["not"])[:20000]
     _duzen_denetle(v)
     if v.get("duzenler"):
-        _sayi(v["duzen"], 0, len(v["duzenler"]) - 1)
+        _tam(v, "duzen", 0, len(v["duzenler"]) - 1)
         for i, x in enumerate(v["duzenler"]):
             x["ad"] = str(x["ad"])[:40]
             if i != v["duzen"]:
                 _duzen_denetle(x)
     for i, m in enumerate(v["mikser"]):
-        _sayi(m["duzey"], 0, 125), _sayi(m["pan"], -100, 100), _sayi(m["cikis"], 0, n - 1)
-        for h, g in m["gonder"]:
-            _sayi(h, 0, n - 1), _sayi(g, 0, 100)
+        _sayi(m["duzey"], 0, 125), _sayi(m["pan"], -100, 100), _tam(m, "cikis", 0, n - 1)
+        for g in m["gonder"]:
+            _tam(g, 0, 0, n - 1), _sayi(g[1], 0, 100)
         for k, x in IZ_EK.items():
             m.setdefault(k, x)
         _sayi(m["gen"], 0, 200)
         m["degis"], m["faz"] = bool(m["degis"]), bool(m["faz"])
         m["efekt"] = [e for e in map(efekt_denetle, m["efekt"]) if e][:EN_COK_EFEKT]
         for e in m["efekt"]:
-            _sayi(e["yan"], 0, n - 1)
+            _tam(e, "yan", 0, n - 1)
     sira(v)
     return v
 

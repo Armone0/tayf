@@ -262,7 +262,17 @@ SUS = {"cerceve": "yok", "kenar": 5, "renk": "#ffffff", "filigran": "yok", "yazi
 
 def sus_temizle(d):
     """Kayıtlı süs ayarını bilinen anahtar ve türlere indirger."""
-    return {k: d[k] if isinstance(d, dict) and type(d.get(k)) is type(v) else v for k, v in SUS.items()}
+    c = {k: d[k] if isinstance(d, dict) and type(d.get(k)) is type(v) else v for k, v in SUS.items()}
+    for k, secenek in (("cerceve", [x for _, x in CERCEVELER]), ("filigran", ("yok", "yazi", "logo")), ("yer", [x for _, x in YERLER])):
+        if c[k] not in secenek:
+            c[k] = SUS[k]
+    for k, az, cok in (("kenar", 0, 40), ("boy", 5, 100), ("saydam", 10, 100)):
+        c[k] = min(max(c[k], az), cok)
+    try:
+        ImageColor.getrgb(c["renk"])
+    except ValueError:
+        c["renk"] = SUS["renk"]
+    return c
 
 
 def _cerceve_boyut(w, h, s):

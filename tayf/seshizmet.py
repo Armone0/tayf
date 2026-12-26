@@ -23,6 +23,7 @@ from PyQt5.QtCore import QCoreApplication, QObject, pyqtSignal
 
 import calgi
 import motor
+import vst
 
 # Burada PyQt5 yalnız ses aygıtı içindir; pencereyle ilgili bir şey yüklenirse ses işlemi boşuna büyür.
 ANAHTAR = "TAYF_SES_ANAHTAR"
@@ -85,6 +86,8 @@ class Hizmet:
             m.istek.append(("no", a[0]))
         elif ad == "dinle":
             m.istek.append(("dinle", a[0]))
+        elif ad == "eklenti_klasor":
+            vst.EK[:] = a[0]
         elif ad == "eklenti":  # (hedef, işlem, ...)
             b = m.bagli().get(a[0])
             if b and a[1] == "yenile":
@@ -150,6 +153,7 @@ class SesMotoru(QObject):
             return
         self._bosalt()
         self.acik = True
+        self.eklenti_klasorleri(vst.EK)
         threading.Thread(target=self._kos if self.ayri else self._yerelde, args=(self.sira, self.tur, self.bitis), daemon=True).start()
 
     def kapat(self):
@@ -310,6 +314,11 @@ class SesMotoru(QObject):
     def eklentiye(self, hedef, islem, *a):
         """hedef: ("kanal" ya da "efekt", no); islem: pencere, durum_iste, yenile."""
         self._yolla("eklenti", hedef, islem, *a)
+
+    def eklenti_klasorleri(self, l):
+        """Kullanıcının eklediği VST3 klasörleri; eklenti başka yerden açılmaz."""
+        vst.EK[:] = list(l)
+        self._yolla("eklenti_klasor", list(l))
 
     def eklenti_al(self):
         """Son çağrıdan beri değişen eklenti bilgileri: {hedef: bilgi}."""

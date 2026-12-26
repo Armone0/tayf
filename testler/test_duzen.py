@@ -720,6 +720,13 @@ def test_gonder(d):
     w.sayfaya_gonder()
     bekle(lambda: len(p.s.katmanlar) == 3)
     assert p.s.katman().kirp and p.s.katman().grup == p.s.katmanlar[1].grup > 0
+    gelen = []
+    w._gonder(False, "a", lambda yol, im: gelen.append("a"))
+    QTest.qWait(1)
+    w._gonder(False, "b", lambda yol, im: gelen.append("b"))
+    bekle(lambda: "b" in gelen)
+    QTest.qWait(200)
+    assert gelen in (["b"], ["a", "b"]), "art arda gönderilen fotoğraf başka yere gitmez"
     w.studyoya_gonder()
     bekle(lambda: w.studyo and w.studyo.s.w)
     assert len(p.s.katmanlar) == 3

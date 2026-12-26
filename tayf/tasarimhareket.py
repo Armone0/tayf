@@ -161,6 +161,17 @@ def gif_yaz(yol, belge, ilerle=lambda i, n: True):
     return True
 
 
+def _gecici_klasor():
+    """Windows'un video yazıcısı yolda Türkçe harf olunca açılmayabiliyor: kullanıcı adında varsa ortak klasör kullanılır."""
+    ortak = os.environ.get("PROGRAMDATA")
+    if ortak and ortak.isascii() and not tempfile.gettempdir().isascii():
+        try:
+            return Path(tempfile.mkdtemp(prefix="tayf-", dir=ortak))
+        except OSError:
+            pass
+    return Path(tempfile.mkdtemp(prefix="tayf-"))
+
+
 def video_yaz(yol, belge, ilerle=lambda i, n: True):
     """Sessiz MP4; Windows'un kendi H.264 kodlayıcısıyla. Yazıldıysa True."""
     b = belge["bilgi"]
@@ -168,7 +179,7 @@ def video_yaz(yol, belge, ilerle=lambda i, n: True):
     en, boy = (max(64, round(x * oran / 2) * 2) for x in (b["w"], b["h"]))  # H.264 çift sayı ister
     o = Oynatici(belge, oran)
     n = max(1, round(o.sure * VIDEO_FPS))
-    klasor = Path(tempfile.mkdtemp(prefix="tayf-"))
+    klasor = _gecici_klasor()
     v = None
     try:
         gecici = klasor / "video.mp4"

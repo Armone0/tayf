@@ -710,6 +710,8 @@ class Tuval(Donusturme, KaroAraci, QWidget):
 
     def yuzdur(self, y, b, anahtar=""):
         """Yüzen parçasıyla yeni belge; sonraki taşıma aynı parçayı oynatır."""
+        if b.secim is not None and not b.secim.any():  # tuvalin dışına taşındı: boş seçim çizmeyi engellemesin
+            b = b._replace(secim=None)
         i = self.i
         self.degisti.emit(b, anahtar)
         self.yuzen = y, b, i

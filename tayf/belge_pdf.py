@@ -1850,7 +1850,7 @@ class PdfPenceresi(AnaPencere):
     @staticmethod
     def sayfa_metni(s):
         """Sayfadaki yazı; kaldırılan satırlar sayılmaz, eklenenler sona gelir."""
-        eklenen = "\n".join(e["metin"] for e in s.ekler if e["tur"] == "yazi")
+        eklenen = "\n".join(e["metin"] for e in pdf.gorunen_yazilar(s))
         if not s.kaynak:
             return eklenen
         metin, kutular = s.kaynak.harfler(s.no)
