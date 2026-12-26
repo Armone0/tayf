@@ -67,7 +67,6 @@ ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 
 PROJE = {".fdk": proje_modulu, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
          ".pptx": lambda _: 7, ".tht": lambda _: 8, ".excalidraw": lambda _: 8}  # proje dosyası -> modülünü bulan işlev
 YENILIK = "2.10"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
-MASKE_AD = {"firca": "Fırça", "dogrusal": "Doğrusal degrade", "dairesel": "Dairesel degrade", "renk": "Renk", "parlaklik": "Parlaklık", "resim": "Resim"}
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
 PARCA_LISTE = {"ekle": "Eklenen", "cikar": "Çıkarılan", "kesis": "Ortak yer"}
 PARCA_AD = {"ekle": ("yeni", "Maskeye ekle"), "cikar": ("cikar", "Maskeden çıkar"), "kesis": ("kesistir", "Yalnız ortak yer kalsın")}  # simge, ad
@@ -285,7 +284,7 @@ class Pencere(AnaPencere):
         m.addSeparator()
         y = m.addMenu("Yeni maske")
         for tur, tus in (("firca", "B"), ("dogrusal", "G"), ("dairesel", "D"), ("renk", "C"), ("parlaklik", "Shift+C")):
-            E(y, MASKE_AD[tur], lambda tur=tur: self.maske_ekle(tur), tus).setIcon(tema.simge(MASKE_SIMGE[tur]))
+            E(y, islem.MASKE_AD[tur], lambda tur=tur: self.maske_ekle(tur), tus).setIcon(tema.simge(MASKE_SIMGE[tur]))
         y.addSeparator()
         self._yer_ekle(y.addMenu(tema.simge("kisi"), "Kişiyi seç"), arkaplan.KISI_YERI)
         self._yer_ekle(y.addMenu(tema.simge("manzara"), "Manzaradan seç"), arkaplan.MANZARA_YERI)
@@ -331,6 +330,8 @@ class Pencere(AnaPencere):
                 ("renk_etiketi", "Renge göre", (("Hepsi", None), *((r[0], (n,)) for n, r in enumerate(islem.ETIKET_RENK, 1))))):
             alt, g = y.addMenu(baslik), QActionGroup(self)
             self.e_suz[k] = [E(alt, ad, lambda _, k=k, v=v: self._suz(k, v), None, True, foto=False, grup=g) for ad, v in secenekler]
+        for e, (_, renk) in zip(self.e_suz["renk_etiketi"][1:], islem.ETIKET_RENK):
+            e.setIcon(tema.renk_noktasi(renk))
         for e in (self.e_en_az, *self.e_suz.values()):
             e[0].setChecked(True)
         self.alan_menu = m.addMenu("Çalışma alanı")
@@ -475,6 +476,11 @@ class Pencere(AnaPencere):
             self._ayar_ekle(d, tanimlar)
         d.addSpacing(6)
 
+    def _hsl_sekmesi(self, i):
+        """Kamera sekmesi bütün renkleri kaydırır; tek rengin düğmesi orada durmaz."""
+        self.nokta_renk.setVisible(i < 3)
+        self._nokta_goster()
+
     def _nokta_kur(self, d):
         """Tek renk ayarı: seçilen renkler yan yana noktalar, altında seçili olanın kaydırıcıları."""
         self.nokta_no = 0
@@ -516,7 +522,7 @@ class Pencere(AnaPencere):
     def _nokta_goster(self):
         r = self.p["renkler"]
         self.nokta_no = min(self.nokta_no, max(0, len(r) - 1))
-        self.nokta_kutu.setVisible(bool(r))
+        self.nokta_kutu.setVisible(bool(r) and self.hsl_sekme.currentIndex() < 3)
         for i, b in enumerate(self.nokta_d):
             b.setVisible(i < len(r))
             if i < len(r):
@@ -762,7 +768,7 @@ class Pencere(AnaPencere):
         for birles, (sim, ad) in PARCA_AD.items():
             y = bm.addMenu(tema.simge(sim), ad)
             for tur in ("firca", "dogrusal", "dairesel", "renk", "parlaklik"):
-                y.addAction(tema.simge(MASKE_SIMGE[tur]), MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
+                y.addAction(tema.simge(MASKE_SIMGE[tur]), islem.MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
             y.addSeparator()
             self._yer_ekle(y.addMenu(tema.simge("kisi"), "Kişi"), arkaplan.KISI_YERI, birles)
             self._yer_ekle(y.addMenu(tema.simge("manzara"), "Manzara"), arkaplan.MANZARA_YERI, birles)
@@ -868,6 +874,7 @@ class Pencere(AnaPencere):
             sekme.addTab(w, ad)
         d.addWidget(sekme)
         self._nokta_kur(d)
+        sekme.currentChanged.connect(self._hsl_sekmesi)
         d = self.renk_bolum = self._bolum("Renklendirme", oynadi(islem.RENKLENDIRME), False)
         self.tekerler = self._teker_kur(d, self._teker)
         sekme = QTabWidget()
@@ -1995,6 +2002,7 @@ class Pencere(AnaPencere):
         if ad == "beyaz":
             self.statusBar().showMessage("Fotoğrafta gri ya da beyaz olması gereken bir yere tıkla.", 10000)
         if ad == "nokta":
+            self.hsl_sekme.setCurrentIndex(min(self.hsl_sekme.currentIndex(), 2))  # Kamera'da düğmesi yok
             self.statusBar().showMessage("Fotoğrafta değiştirmek istediğin renge tıkla.", 10000)
         if ad == "ust_egri":
             self.kanal.button(0).setChecked(True)  # basılan yerin parlaklığı bütün kanalların eğrisinde aranır
@@ -2004,7 +2012,7 @@ class Pencere(AnaPencere):
             self.hsl_sekme.setCurrentIndex("tdp".index(ad[-1]))
             self.statusBar().showMessage("Fotoğrafta bir renge bas, yukarı ya da aşağı sürükle. O renk her yerde birlikte değişir.", 10000)
         for tur, bolum in (("kirp", self.kirp_bolum), ("leke", self.leke_bolum), ("maske", self.maske_bolum),
-                           ("ust_egri", self.egri_bolum), *((f"ust_{t}", self.hsl_bolum) for t in "tdp")):
+                           ("ust_egri", self.egri_bolum), ("nokta", self.hsl_bolum), *((f"ust_{t}", self.hsl_bolum) for t in "tdp")):
             if ad == tur:
                 bolum.baslik.setChecked(True)
                 QTimer.singleShot(0, lambda b=bolum: self.panel_alan.verticalScrollBar().setValue(b.baslik.y()))
@@ -2157,7 +2165,7 @@ class Pencere(AnaPencere):
         for m in self.p["maskeler"]:
             no += not m["birles"]
             bas = f"{PARCA_LISTE[m['birles']]}: " if m["birles"] else f"{no}. "
-            i = QListWidgetItem(tema.maske_simgesi(self._maske_simgesi(m), bool(m["birles"])), bas + (m.get("ad") or MASKE_AD[m["tur"]]) + " (gizli)" * m["gizli"])
+            i = QListWidgetItem(tema.maske_simgesi(self._maske_simgesi(m), bool(m["birles"])), bas + (m.get("ad") or islem.MASKE_AD[m["tur"]]) + " (gizli)" * m["gizli"])
             i.setFlags(i.flags() | Qt.ItemIsUserCheckable)
             i.setCheckState(Qt.Unchecked if m["gizli"] else Qt.Checked)  # göz: tıklayınca gizlenir
             i.setToolTip("Göze tıkla: gizle ya da göster")
@@ -2190,7 +2198,7 @@ class Pencere(AnaPencere):
                 o.setVisible(m["tur"] == tur and "alt" in m)
                 o.yaz(m.get(k, 0) * 100)
             self.maske_simge.yaz(self._maske_simgesi(m))
-            self.maske_ad.setText("Seçili: " + (m.get("ad") or MASKE_AD[m["tur"]]))
+            self.maske_ad.setText("Seçili: " + (m.get("ad") or islem.MASKE_AD[m["tur"]]))
             self.maske_sil_d.setText("Parçayı sil" if m["birles"] else "Maskeyi sil")
             self.e_maske_gizle.setChecked(m["gizli"])
             self.tolerans.setVisible(m["tur"] == "renk")
@@ -2384,7 +2392,7 @@ class Pencere(AnaPencere):
         """Seçili maskeyi parçalarıyla kopyalar. ters: kopya, asıl maskenin dışında kalan yeri kaplar ve ayarsız başlar."""
         grup = islem.maske_grubu(self.p["maskeler"], self._maske())
         yeni = islem.grup_tersi(grup) if ters else copy.deepcopy(grup)
-        ad = (grup[0].get("ad") or MASKE_AD[grup[0]["tur"]]).removeprefix(yapay.BENDEN)  # kopya kullanıcınındır
+        ad = (grup[0].get("ad") or islem.MASKE_AD[grup[0]["tur"]]).removeprefix(yapay.BENDEN)  # kopya kullanıcınındır
         yeni[0]["ad"] = (ad + (" tersi" if ters else " kopyası"))[:40]
         if ters:
             yeni[0].update({k: islem.yeni_maske("firca")[k] for k in ("ayar", "egri")})

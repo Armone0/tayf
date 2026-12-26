@@ -2178,6 +2178,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 continue
             if uye[0] not in self.arac_grubu:
                 b = QToolButton(popupMode=QToolButton.InstantPopup)
+                b.setProperty("aile", True)
                 tema.menu_tak(b, YerliMenu(b, "sag"))
                 b.setDefaultAction(e)
                 self.arac_cubugu.addWidget(b)

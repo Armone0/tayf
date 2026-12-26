@@ -735,7 +735,7 @@ def test_kopyalar():
     bos = ayarli()
     maske = {**bos, "maskeler": [I.yeni_maske("firca")]}
     for x, y, ad in ((bos, ayarli(pozlama=0.5), "Pozlama +0.50"), (bos, ayarli(hsl_d5=-20), "Doygunluk, mavi -20"),
-                     (bos, ayarli(rb_golge_p=10), "Gölgeler, parlaklık +10"), (bos, maske, "Maske eklendi"), (maske, bos, "Maske silindi"),
+                     (bos, ayarli(rb_golge_p=10), "Gölgeler, parlaklık +10"), (bos, maske, "Maske eklendi: Fırça"), (maske, bos, "Maske silindi"),
                      (bos, ayarli(yildiz=2), "Yıldız"), (p, a, "Yeni kopya: Kopya 1"), (a, b, "Açılan: Asıl"), (b, bos, "Kopya silindi"),
                      (bos, ayarli(kontrast=5, pozlama=1), "Işık"), (bos, ayarli(kontrast=5, sicaklik=1), "Birkaç ayar: Işık, Renk")):
         assert I.fark_adi(x, y) == ad, (I.fark_adi(x, y), ad)

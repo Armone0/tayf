@@ -1254,6 +1254,8 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
             if k != "karo" and not any(k in a[1:] for a in AILE):
                 ray.addAction(e)
         self.ray_e = [a[0] for a in AILE]  # her ailenin rayda duranı
+        for k in self.ray_e:
+            ray.widgetForAction(self.e_arac[k]).setProperty("aile", True)
         m.addSeparator()
         E(m, "Seçimden fırça yap", self.firca_al, "Ctrl+B")
         E(m, "Fırçayı küçült", lambda: self._boy_degistir(-1), ",")
@@ -1542,6 +1544,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         p.fill(Qt.transparent)
         c = QPainter(p)
         if icerde:
+            c.fillRect(QRectF(5, 0, 2, 56), QColor(tema.SIFIR))  # gruptakileri birleştiren çizgi
             c.translate(16, 8)
             c.scale(40 / 56, 40 / 56)
         o = 56 / max(im.shape[:2])
@@ -1585,6 +1588,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
             eski = self.e_arac[self.ray_e[n]]
             self.arac_cubugu.insertAction(eski, self.e_arac[k])
             self.arac_cubugu.removeAction(eski)
+            self.arac_cubugu.widgetForAction(self.e_arac[k]).setProperty("aile", True)
             self.ray_e[n] = k
         self.aile_e.setVisible(n is not None)
         self.a_simge_e.setVisible(n is None)

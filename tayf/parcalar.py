@@ -541,7 +541,7 @@ class Kaydirici(QWidget):
         self.kutu.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.kutu.setKeyboardTracking(False)
         self.kutu.setAlignment(Qt.AlignRight)
-        self.kutu.setSuffix(birim)
+        self.kutu.setPrefix("%") if birim == "%" else self.kutu.setSuffix(birim)
         self.kutu.setFixedSize(52, 20)
         self.kutu.setAccessibleName(etiket)
         self.cubuk = _Cubuk(round((az if arac else sifir) / adim), renkler)

@@ -1089,17 +1089,24 @@ class PdfPenceresi(AnaPencere):
         for k, ad in (("sol", "Sola yasla"), ("orta", "Ortala"), ("sag", "Sağa yasla")):
             self.y_hiza.addItem(ad, k)
         self.y_hiza.activated.connect(lambda _: self._oz(hiza=self.y_hiza.currentData()))
-        self.y_kalin, self.y_italik = QCheckBox("Kalın"), QCheckBox("İtalik")
+        self.y_kalin, self.y_italik = QPushButton("K", checkable=True), QPushButton("İ", checkable=True)
+        for b, ad in ((self.y_kalin, "Kalın"), (self.y_italik, "İtalik")):
+            f = b.font()
+            f.setBold(True)
+            f.setItalic(b is self.y_italik)
+            b.setFont(f)
+            b.setFixedWidth(30)
+            b.setStyleSheet("padding: 5px 2px")
+            b.setToolTip(ad)
+            b.setAccessibleName(ad)
         self.y_kalin.clicked.connect(lambda v: self._oz(kalin=v))
         self.y_italik.clicked.connect(lambda v: self._oz(italik=v))
-        for o in (self.y_metin, satir("Yazı tipi", self.y_font), satir("Boyut (punto)", self.y_punto), satir("Hizalama", self.y_hiza)):
+        for o in (self.y_metin, satir("Yazı tipi", self.y_font), satir("Hizalama", self.y_hiza)):
             y.addWidget(o)
-        s = QHBoxLayout()
-        s.addSpacing(112)
-        s.addWidget(self.y_kalin)
-        s.addWidget(self.y_italik)
-        s.addStretch(1)
-        y.addLayout(s)
+        boy = satir("Boyut (punto)", self.y_punto)
+        boy.layout().addWidget(self.y_kalin)
+        boy.layout().addWidget(self.y_italik)
+        y.insertWidget(2, boy)
         d.addWidget(self.y_panel)
         # ortak
         self.renk_d, self.dolgu_ac, self.dolgu_d = QPushButton(" Seç"), QCheckBox("İçini doldur"), QPushButton(" Seç")
@@ -1226,6 +1233,7 @@ class PdfPenceresi(AnaPencere):
                 continue
             if uye[0] not in self.arac_grubu:
                 b = QToolButton(popupMode=QToolButton.InstantPopup)
+                b.setProperty("aile", True)
                 tema.menu_tak(b, YerliMenu(b, "sag"))
                 b.setDefaultAction(e)
                 ray.addWidget(b)

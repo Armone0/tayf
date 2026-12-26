@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QCo
 
 import coklu
 import dosya
+import kisayol
 import tahta as T
 import tahtasekil
 import tema
@@ -1795,7 +1796,14 @@ class TahtaPenceresi(AnaPencere):
         o = T.bul(self.b, self.s.tahtada(QPointF(yer)), self.s._pay(), True)
         if o and o.id not in self.s.secim:
             self.s.sec((o.id,))
-        self.duzen_menu.popup(self.s.mapToGlobal(yer))
+        m = QMenu(self)  # Düzen menüsünün yalnız şu an işe yarayan satırları
+        m.setAttribute(Qt.WA_DeleteOnClose)
+        for e in self.duzen_menu.actions():
+            if e.isSeparator() and m.actions() and not m.actions()[-1].isSeparator() or e.isEnabled() and not e.isSeparator() and e.shortcut().toString() != kisayol.AYARLAR:
+                m.addAction(e)
+        if m.actions()[-1].isSeparator():
+            m.removeAction(m.actions()[-1])
+        m.popup(self.s.mapToGlobal(yer))
 
     # --- geçmiş ---
 
