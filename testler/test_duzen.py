@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 from PyQt5.QtCore import QEvent, QMimeData, QPoint, QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter, QWheelEvent
+from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter, QPainterPath, QWheelEvent
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QAction, QApplication
@@ -19,6 +19,7 @@ import duzen as D
 import ikon
 import katman as K
 import sayfa as S
+import svgal as V
 import uygulama
 from cizim import Cizim
 from test_sayfa import ekran, kapat, pencere
@@ -671,6 +672,98 @@ def test_gecis(d, cek):
     kapat(c)
 
 
+def test_cizgi(d, cek):
+    """Kesikli çizgi ve ok ucu: çizimde, SVG'de ve projede aynı."""
+    yol = QPainterPath(QPointF(200, 300))
+    yol.cubicTo(300, 100, 500, 500, 700, 300)
+    c = kur(K.vektor_katmani("eğri", K.yoldan(yol), None, "#cc0000", 12), sinif=Cizim)
+    k = c.s.katman()
+    en = k.vektor["w"]
+    assert c.uclar[0].isVisible() and c.kesik.isVisible() and c.kesik.currentData() is None
+    for o, deger in ((c.uclar[1], "ok"), (c.uclar[0], "daire"), (c.kesik, "kesik")):
+        o.setCurrentIndex(o.findData(deger))
+        o.activated.emit(o.currentIndex())
+    assert k.vektor["uc"] == ["daire", "ok"] and k.vektor["kesik"] == "kesik" and k.vektor["w"] > en and abs(k.matris().map(QPointF(*k.vektor["yollar"][0]["n"][0][:2])).x() - 200) < 0.01
+    dolu = K.dizi(K.birlestir([k], 1000, 800))[:, :, 3] > 128
+    assert not dolu[:, 702:].any() and dolu[312, 688] and dolu[300, 200 - 15] and not dolu[:, 200 - 25].any(), "okun ucu yolun ucunda biter"
+    cek(c, "76_ok")
+    for uc in ("ok", "acik", "daire"):
+        c._vektor_yaz(uc=[uc, uc])
+        fark = np.abs(K.dizi(K.birlestir(c.s.katmanlar, 1000, 800)).astype(int) - K.dizi(svg_ciz(c)))
+        assert fark.mean() < 0.15, (uc, fark.mean())
+    K.proje_yaz(d / "c.fdk", 1000, 800, c.s.katmanlar)
+    v = K.proje_oku(d / "c.fdk")[2][-1].vektor
+    assert v["uc"] == ["daire", "daire"] and v["kesik"] == "kesik"
+    assert K._cizgi_oku({"kesik": "yok", "uc": ["x", 5], "kap": 3}) == {"uc": ["", ""]} and K._cizgi_oku({"kesik": [0, 0]}) == {}
+    c.katman_ekle(kare("kapalı", 100, 100))
+    assert c.kesik.isHidden() and c.uclar[0].isHidden()
+    kapat(c)
+
+
+SVG = '''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="400" viewBox="0 0 300 200">
+<style>.k{fill:#c33;stroke:navy} #z{fill:rgb(20,160,90)}</style>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff0"/><stop offset="1" stop-color="#00f"/></linearGradient>
+<radialGradient id="r"><stop offset="0" stop-color="white"/><stop offset="1" stop-color="purple"/></radialGradient>
+<clipPath id="c"><circle cx="40" cy="160" r="25"/></clipPath><g id="u"><rect width="14" height="14"/><circle cx="7" cy="7" r="4" fill="orange"/></g></defs>
+<rect width="300" height="200" fill="#eee"/>
+<rect class="k" x="10" y="10" width="50" height="30" rx="8" stroke-width="3"/>
+<ellipse id="z" cx="100" cy="30" rx="28" ry="15" transform="rotate(20 100 30)"/>
+<path d="M150 10h40v30h-40z M160 18h20v14h-20z" fill="url(#g)"/>
+<path d="M150 50h40v30h-40z M160 58h20v14h-20z" fill="url(#g)" fill-rule="evenodd"/>
+<circle cx="230" cy="35" r="25" fill="url(#r)"/>
+<path d="M10 90a20 12 30 1 0 30 0c5 20 20 20 30 0s20-20 30 0q10 20 20 0t20 0" fill="none" stroke="#080" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 6"/>
+<g opacity=".5" transform="translate(200 90) skewX(20) scale(1.5)"><use xlink:href="#u"/><use xlink:href="#u" x="20" fill="teal"/></g>
+<g clip-path="url(#c)"><rect x="10" y="130" width="60" height="30" fill="red"/><path d="M10 170H80" stroke="blue" stroke-width="8"/></g>
+<path d="M150 10" transform="translate(-20 130)"/>
+<polygon points="120,130 140,180 95,150 145,150 100,180" fill="#444"/>
+<polyline points="170,130 190,180 210,130" fill="none" stroke="crimson" stroke-width="8" stroke-linejoin="bevel"/>
+<text x="260" y="150" font-size="20" text-anchor="middle" font-family="DejaVu Sans" fill="#222">Ab<tspan fill="red" font-weight="bold">Cd</tspan></text>
+<text x="225" y="185" font-size="14" font-family="DejaVu Sans" transform="rotate(-10 225 185)">eğik yazı</text>
+</svg>'''
+
+
+def test_svg_ac(d, cek):
+    w, h, L, uyari = V.oku(SVG.encode())
+    assert (w, h, len(L), uyari) == (600, 400, 18, []) and [k.ad for k in L if k.grup == L[-3].grup] == ["Ab", "Cd"]
+    im = K.birlestir(L, w, h)
+    for x, y, renk in ((60, 50, "#cc3333"), (60, 18, "#000080"), (200, 60, "#14a05a"), (340, 45, None), (340, 130, "#eeeeee"), (460, 70, "#ffffff"), (30, 270, "#eeeeee"), (80, 300, "#ff0000"), (80, 340, "#0000ff"), (240, 310, "#444444")):
+        r = im.pixelColor(x, y)
+        assert renk is None and r.name() != "#eeeeee" or max(abs(a - b) for a, b in zip(r.getRgb(), QColor(renk or r).getRgb())) < 12, (x, y, r.name())
+    yeniden = V.oku(K.svg(L, w, h).encode())[2]  # kendi yazdığımız SVG aynı görünümle geri açılır
+    assert np.abs(K.dizi(im).astype(int) - K.dizi(K.birlestir(yeniden, w, h))).mean() < 0.4
+    # yolun bitişik yazımı, yay bayrakları, kısaltılmış komutlar
+    r = V.yol_oku("m10 10h10v10H10zm20-5a5 5 0 0110 0q5 5 10 0t10 0s1-1 2 0").boundingRect()
+    assert abs(r.right() - 62) < 0.01 and abs(r.top()) < 0.1, r
+    assert V.renk("#f008") == ("#ff0000", 0x88 / 255) and V.renk("rgba(0, 128, 255, .5)") == ("#0080ff", 0.5) and V.renk("hsl(120 100% 50%)") == ("#00ff00", 1.0) and V.renk("none") is None
+    for bozuk in (b"<svg", b"<html/>", b"<svg xmlns='http://www.w3.org/2000/svg'/>"):
+        try:
+            V.oku(bozuk)
+            raise SystemExit("bozuk SVG açıldı")
+        except ValueError:
+            pass
+    dongu = b"<svg xmlns='http://www.w3.org/2000/svg'><g id='a'><use href='#a'/></g></svg>"
+    try:
+        V.oku(dongu)
+        raise SystemExit("sonsuz döngü")
+    except ValueError:
+        pass
+    assert "resimler" in V.oku(b"<svg xmlns='http://www.w3.org/2000/svg'><image href='file:///c:/a.png' width='5' height='5'/><rect width='9' height='9'/></svg>")[3][0]
+    # pencerede: aç, çizime ekle, geri al; SVG'nin üstüne yazılmaz
+    (d / "ornek.svg").write_text(SVG, encoding="utf-8")
+    c = Cizim()
+    c.setAttribute(Qt.WA_DontShowOnScreen)
+    c.resize(1280, 800)
+    c.show()
+    c.proje_yukle(str(d / "ornek.svg"))
+    assert (c.s.w, c.s.h, len(c.s.katmanlar), c.proje) == (600, 400, 18, None) and c.s.katmanlar[0].ad == "Arka plan" and c.s.katmanlar[0].im
+    cek(c, "77_svg")
+    c._resim_ekle(str(d / "ornek.svg"))
+    assert len(c.s.katmanlar) == 36 and len({k.grup for k in c.s.katmanlar[18:]}) == 1
+    c.git(-1)
+    assert len(c.s.katmanlar) == 18
+    kapat(c)
+
+
 def test_kutu_cek():
     """Sayı kutusu basılı tutulup çekilince değer akar; bütün çekiş tek geri alma adımıdır."""
     c = kur(kare("a", 100, 100), sinif=Cizim)
@@ -789,7 +882,8 @@ if __name__ == "__main__":
         for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("dondurme", test_dondurme), ("tasan", test_tasan), ("toplu_ayar", test_toplu_ayar), ("geri_ayir", lambda: test_geri_ayir(Path(d))), ("grup", lambda: test_grup_kilit(Path(d), cek)),
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
-                      ("gecis", lambda: test_gecis(Path(d), cek)), ("kutu_cek", test_kutu_cek), ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
+                      ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kutu_cek", test_kutu_cek),
+                       ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

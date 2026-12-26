@@ -3,7 +3,7 @@
 """Çizim bölümü. Belge, katman, geçmiş ve dışa aktarma Katman Stüdyosu ile ortaktır."""
 from pathlib import Path
 
-from PyQt5.QtCore import QPointF, QRect, Qt, pyqtSignal
+from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import QFileDialog
 
@@ -17,6 +17,7 @@ class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"),)  # öbürlerine şekiller resme dönmeden, katman olarak gider
+    EK_UZANTI = (".svg", ".svgz")
     gonderildi = pyqtSignal(int, int, list)
     sayfaya_gonderildi = pyqtSignal(int, int, list)
 
@@ -29,6 +30,59 @@ class Cizim(DuzenStudyo):
         im = bos(w, h)
         im.fill(Qt.white)
         self.belge_ac(w, h, [Katman("Arka plan", w / 2, h / 2, im)], "Yeni çizim")
+
+    # --- SVG ---
+
+    def svg_sor(self, ekle=False):
+        yol, _ = QFileDialog.getOpenFileName(self, "SVG ekle" if ekle else "SVG aç", "", "SVG (*.svg *.svgz)")
+        if yol:
+            self.svg_ekle(yol) if ekle else self.proje_yukle(yol)
+
+    @staticmethod
+    def _svg_mi(yol):
+        return str(yol).lower().endswith(Cizim.EK_UZANTI)
+
+    def _svg_oku(self, yol):
+        import svgal
+        w, h, L, uyari = svgal.oku(Path(yol).read_bytes())
+        if uyari:
+            self.statusBar().showMessage("Tulpar'da karşılığı olmayanlar atlandı ya da sadeleşti: " + ", ".join(uyari) + ".", 20000)
+        return w, h, L
+
+    def proje_yukle(self, yol):
+        if not self._svg_mi(yol):
+            super().proje_yukle(yol)
+        elif self.birakilabilir():
+            self._dene("Açılamadı", lambda: self._svg_ac(yol))
+
+    def _svg_ac(self, yol):
+        """SVG yeni belge olur. Kaydedilince proje dosyası yazılır, SVG'nin üstüne yazılmaz."""
+        w, h, L = self._svg_oku(yol)
+        v, (en, boy) = L[0].vektor, L[0].boyut()
+        if v and v["dolgu"] and not v["cizgi"] and not v.get("gecis") and len(v["yollar"]) == 1 and len(v["yollar"][0]["n"]) == 4 and L[0].opaklik == 1 \
+                and L[0].matris().mapRect(QRectF(0, 0, en, boy)).adjusted(-0.6, -0.6, 0.6, 0.6).contains(QRectF(0, 0, w, h)):  # bütün sayfayı kaplayan düz dikdörtgen: kâğıdın kendisi
+            im = bos(w, h)
+            im.fill(QColor(v["dolgu"]))
+            L[0] = Katman("Arka plan", w / 2, h / 2, im)
+        self.belge_ac(w, h, L, Path(yol).name, str(yol))
+        self._arac("tasi")
+
+    def svg_ekle(self, yol):
+        """SVG'yi açık çizimin ortasına, tek grup olarak koyar."""
+        if not self.s.w:
+            self.proje_yukle(yol)
+            return
+
+        def ekle():
+            w, h, L = self._svg_oku(yol)
+            no = max((k.grup for k in self.s.katmanlar), default=0) + 1
+            for k in L:
+                k.grup = no if len(L) > 1 else 0
+            self.cizim_al(w, h, L)
+        self._dene("Eklenemedi", ekle)
+
+    def _resim_ekle(self, yol):
+        self.svg_ekle(yol) if self._svg_mi(yol) else super()._resim_ekle(yol)
 
     def svg_kaydet(self):
         ilk = Path(self.proje).with_suffix(".svg") if self.proje else Path.home() / "cizim.svg"
