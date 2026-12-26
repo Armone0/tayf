@@ -85,7 +85,6 @@
 {"id":"s2-8","no":"2.8.1","ad":"Piksel çizim ve tasarım modülleri","tarih":"25 Aralık 2026","ozet":"Tulpar'ın altında piksel çizim, Ayzıt'ın altında hazır tasarım modülü açıldı. GitHub'da yayında olan son sürüm.","isler":[
   {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56},
   {"id": "pikselanim", "ad": "Piksel çizimde animasyon", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"], "not": "Kare şeridi, oynatma, soğan zarı, etiketler; GIF açma ve kaydetme. Ekran düzeni de yenilendi.", "pr": 62},
-  {"id": "pikseloyun", "ad": "Piksel çizimde oyun çıktısı ve yeni araçlar", "m": "piksel", "d": "bitti", "ilgili": ["pikselanim"], "not": "Sprite tablosu ve JSON, karo modu, Türkçe harfli piksel yazı, fotoğrafı piksel çizime çevirme.", "pr": 121},
   {"id": "tasarimmodul", "ad": "Yeni modül: hazır tasarımlar", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "anadal"], "not": "Geçici adı Umay. Ana menüde Ayzıt'ın altında. İlk aşamada şablonlar, öğeler, hazır yazılar, paletler, zeminler ve boyut değiştirme var.", "pr": 59},
   {"id": "tasarimal", "ad": "PowerPoint ve PDF'ten tasarım alma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul", "pdfmodul"], "not": "Yazı, görsel ve şekiller düzenlenebilir gelir; eksik gelenler listelenir.", "pr": 60},
   {"id": "pikselekran", "ad": "Piksel çizimin yeni ekran düzeni", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"], "pr": 61},
@@ -110,7 +109,8 @@
   {"id": "muzikkayit", "ad": "Gerçek çalgı kayıtları", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik8"], "not": "Gitar, bas, piyano, arp ve klavsenden 8 çalgı, 22 vurmalı ses ve 2 kit.", "pr": 116},
   {"id": "tasarimduzelt", "ad": "Hazır tasarımda deneyenlerin düzeltmeleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Düz açıya oturan döndürme, seçili öğelerin hepsine ayar, gruplama, şekilleri geri ayırma, sayfadan taşan öğeyi tutma.", "pr": 89},
   {"id": "tasarimyazi", "ad": "Yazı efektleri", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Tıklanan 9 hazır efekt, kavis, harf aralığı ve tuvalin üstünde yazma.", "pr": 92},
-  {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94}
+  {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94},
+  {"id": "pikseloyun", "ad": "Piksel çizimde oyun çıktısı ve yeni araçlar", "m": "piksel", "d": "bitti", "ilgili": ["pikselanim"], "not": "Sprite tablosu ve JSON, karo modu, Türkçe harfli piksel yazı, fotoğrafı piksel çizime çevirme.", "pr": 121}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
