@@ -764,7 +764,9 @@ class Tasarim(MarkaBolumu, Sayfa):
         d.addWidget(Izgara("Renk geçişi", 6, [Kutucuk(f"{a}, {b}", renk(a, b), lambda _, a=a, b=b: self.zemin_koy(a, b), 39, 39, pay=0, birak=False) for a, b in T.GECISLER], 5))
         d.addWidget(Izgara("Desen", 3, [Kutucuk(ad, lambda a=ad: ciz([T.zemin(600, 600, "#13517a"), T.desen(a, 600, 600, "#ffffff")], 600, 600, 76, 76),
                                                 lambda _, a=ad: self.desen_koy(a), 82, 76, True, birak=False) for ad in T.DESENLER]))
-        for ad, f in (("Deseni kaldır", lambda: self.desen_koy(None)), ("Fotoğrafı zemin yap...", self.zemin_foto), ("Bu zemini bütün sayfalara uygula", self.zemini_yay)):
+        d.addWidget(Izgara("Doku", 3, [Kutucuk(ad, lambda a=ad: ciz([T.zemin(600, 600, "#7d8f8a"), T.doku(a, 600, 600)], 600, 600, 76, 76),
+                                               lambda _, a=ad: self.desen_koy(a), 82, 76, True, birak=False) for ad in T.DOKULAR]))
+        for ad, f in (("Deseni ya da dokuyu kaldır", lambda: self.desen_koy(None)), ("Fotoğrafı zemin yap...", self.zemin_foto), ("Bu zemini bütün sayfalara uygula", self.zemini_yay)):
             b = QPushButton(ad)
             b.clicked.connect(lambda _, f=f: f())
             d.addWidget(b)

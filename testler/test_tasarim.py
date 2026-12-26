@@ -68,7 +68,7 @@ def kutucuk(p, ad):
 
 def test_malzeme():
     """Her şablon, öğe ve hazır yazı kurulur; yazılar kutusuna sığar; boyut ve palet değişince de taşmaz."""
-    assert {t for _, t, _ in SABLONLAR} <= {b[1] for b in T.BOYUTLAR}
+    assert {t for _, t, _ in SABLONLAR} <= {*(b[1] for b in T.BOYUTLAR), "Takvim ve plan"} and len(SABLON) == len(SABLONLAR)
     for ad, _, uret in SABLONLAR:
         b = uret()
         w, h = b["bilgi"]["w"], b["bilgi"]["h"]
@@ -82,9 +82,14 @@ def test_malzeme():
         once = T.renkler(b["sayfalar"])
         yeni = T.renk_degistir(b["sayfalar"], T.palet_esle(once, T.PALETLER["Orman"]))
         assert set(T.renkler(yeni)) != set(once) == set(T.renkler(b["sayfalar"])), f"{ad}: palet kopyaya uygulanır"
+    for ad in (*T.DESENLER, *T.DOKULAR):
+        im = Z.ciz([T.zemin(600, 400, "#7d8f8a"), T.desen(ad, 600, 400, "#ffffff")], 600, 400, 150, 100, 1).toImage()
+        assert len({im.pixel(x, y) for x in range(0, 150, 3) for y in range(0, 100, 3)}) > 1, ad
     for tur, ogeler in T.OGELER.items():
         for ad in ogeler:
-            for k in T.oge(tur, ad, 500, 500, 200, "#123456"):
+            L = T.oge(tur, ad, 500, 500, 200, "#123456")
+            assert tur != "Çıkartmalar" or {k.grup for k in L} == {1} and not any(k.yazi and k.tasti() for k in L), ad
+            for k in L[:1] if tur == "Çıkartmalar" else L:  # çıkartmanın en altı bütününü taşır
                 assert QRectF(QPointF(0, 0), QSizeF(*k.boyut())).contains(k.matris().inverted()[0].map(QPointF(500, 500))) and k.boyut()[0] >= 10, ad
 
 

@@ -6,6 +6,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Umay, marka seti:** yeni Marka bölümünde renklerini, başlık ve metin yazı tipini, logolarını bir kez kaydedersin; "Bu tasarıma uygula" bütün sayfaları markanın renklerine ve yazı tiplerine çevirir. Birden çok marka saklanır.
+- **Umay, yazı stilleri:** seçili yazının tipi, boyu, rengi, kavisi ve efekti saklanır, başka yazıya tek tıkla verilir. "Yakışan yazı tipleri" başlık ve metin için birbirine uyan ikilileri bütün tasarıma uygular.
+- **Umay, fotoğraftan palet:** Renk bölümünde fotoğraftan dört palet çıkar; tıklayınca tasarım o renklere geçer.
+- **Umay, 34 yeni tasarım:** aylık ve yıllık takvim, haftalık plan, masaüstü ve telefon duvar kâğıdı, özgeçmiş, menü, başarı belgesi, iş ilanı, kanal ve profil kapağı, tarif, müşteri yorumu, geri sayım, el ilanı, podcast ve roman kapağı ve başkaları.
+- **Umay, yeni öğeler:** 27 renkli çıkartma (gülen güneş, kedi, pasta, indirim rozeti, polaroid, telefon ekranı, yapışkan not...), yeni şekil, çizgi, süs, çerçeve ve ikonlar; 8 yeni desen ve kâğıt, keten, mermer gibi 6 doku.
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
 - **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
 - **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.
