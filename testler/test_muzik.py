@@ -526,11 +526,10 @@ def mikser(w):
     assert len(e) == beste.EN_COK_EFEKT - 1
     w.e_liste.setCurrentRow(2)
     for tur, ad, kutu, tam in (("oda", "sure", 2.5, 25), ("fazer", "hiz", 1.23, 123)):  # ekranda saniye ve Hz, dosyada tam sayı
-        o, gelen = w.e_paneller[tur].o[ad], []
+        o, gelen = muzik.AyarPaneli(tur, muzik.sesefekt.EFEKTLER[tur].AYARLAR).o[ad], []
         o.degisti.connect(gelen.append)
         o.kutu.setValue(kutu)
         assert gelen == [tam] and o.deger() == tam and abs(o.kutu.value() - kutu) < 1e-6
-        o.degisti.disconnect(gelen.append)
     w.e_paneller["komp"].o["esik"]._yeni(-33)
     assert e[2]["ayar"]["esik"] == -33 and w.e_yan_satir.isVisible()
     w.e_yan.setCurrentIndex(w.e_yan.findData(1))
