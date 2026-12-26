@@ -24,7 +24,7 @@ def _qresim(a):
 
 def _gorunen(b, j):
     """Karenin görünüşünü belirleyen her şey. Resimleri kendisi tuttuğu için kimlikleri başkasına geçmez."""
-    return tuple((im, k.opaklik) for k in b.katmanlar if k.gorunur and k.opaklik > 0 for im in (k.im if j == b.kare else k.imler[j],))
+    return tuple((im, (k.opaklik, k.karisim)) for k in b.katmanlar if P.gorunur(b, k) and k.opaklik > 0 for im in (k.im if j == b.kare else k.imler[j],))
 
 
 class Ambar:
@@ -87,6 +87,7 @@ class KareSeridi(QWidget):
         self.basili = self.hedef = None
         self.zemin = None
         self.kucukler = Ambar(24_000_000, _kucuk)
+        self.bagli = ()  # seçili katmanda açık kareye bağlı olanlar
         self.setAccessibleName("Kareler")
         self.setFocusPolicy(Qt.NoFocus)
         self.setFixedHeight(self.UST + self.RESIM + 24)
@@ -138,6 +139,8 @@ class KareSeridi(QWidget):
             c.drawImage(k, q)
             c.setPen(QColor(tema.VURGU if i == acik else tema.YAZI2))
             c.drawText(QRectF(r.x(), r.bottom() - 19, r.width(), 16), Qt.AlignCenter, str(i + 1) if ayni else f"{i + 1} · {self.b.kareler[i]}")
+            if i in self.bagli:
+                c.fillRect(QRectF(r.center().x() - 12, r.bottom() - 4, 24, 2), VURGU)
             if i == acik:
                 c.setPen(QPen(VURGU, 1.5))
                 c.drawRect(r.adjusted(1.5, 1, -1.5, -1))
@@ -322,6 +325,10 @@ class Kareler:
         self.e_kare_ters = E(m, "Seçili karelerin sırasını ters çevir", self.kare_ters)
         E(m, "Kare süresi...", self.kare_sure_sor)
         m.addSeparator()
+        self.e_bagla = E(m, "Seçili kareleri bu katmanda bağla", self.kare_bagla)
+        self.e_bagla.setToolTip("Hepsi açık karedeki resmi alır; sonra birine çizmek hepsini değiştirir")
+        self.e_coz = E(m, "Karelerin bağını çöz", lambda: self.kare_bagla(False))
+        m.addSeparator()
         E(m, "Seçili karelere etiket ver...", self.etiket_ekle, "F2")
         self.etiket_menu = m.addMenu("Etiketler")
         m.addSeparator()
@@ -341,6 +348,7 @@ class Kareler:
         if not self.kare_secim[0] <= i <= self.kare_secim[1] or self.kare_secim[1] >= n:
             self.kare_secim = i, i
         self.kare_kap.setEnabled(bool(b))
+        self._bag_yenile()
         self.serit.yaz(b, self.kare_secim)
         self.fps.blockSignals(True)
         self.fps.setValue(round(1000 / b.kareler[0]) if b and len(set(b.kareler)) == 1 else 0)
@@ -362,6 +370,19 @@ class Kareler:
         self.aralik.setVisible(bool(etiketler))
         self.etiket_menu.setEnabled(bool(etiketler))
         self._kare_goster(i)
+
+    def _bag_yenile(self):
+        b = self.b
+        bag = b.katmanlar[self.s.i].bag if b else ()
+        self.serit.bagli = tuple(j for j, n in enumerate(bag) if n and n == bag[b.kare])
+        self.e_bagla.setEnabled(self.kare_secim[0] < self.kare_secim[1])
+        self.e_coz.setEnabled(any(bag[self.kare_secim[0]:self.kare_secim[1] + 1]))
+        self.serit.update()
+
+    def kare_bagla(self, bagla=True):
+        """Seçili kareler bu katmanda aynı resmi paylaşır."""
+        secim, i = self.kare_secim, self.s.i
+        self._kare_isi(lambda b: (P.kare_bagla if bagla else P.kare_coz)(b, i, *secim), lambda _: secim)
 
     def _kare_goster(self, i):
         self.kare_alan.ensureVisible(round(self.serit.yeri(i).center().x()), 0, KareSeridi.EN, 0)

@@ -9,6 +9,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Mergen, yeni araçlar:** eğri (C), çokgen (P), sprey (J), titretmeli renk geçişi (Shift+G) ve gölge (K). Gölge aracı pikseli paletteki komşu tona çeker. Aynı düğmeyi paylaşan araçlar şeridin başındaki simgeden seçilir.
 - **Mergen, serbest dönüştürme (Ctrl+T):** seçili pikselleri tuvalde tutamaçlarından büyüt, döndür, taşı; renkler karışmaz.
 - **Mergen, resimli fırça (Ctrl+B):** seçtiğin pikseller kalemin ucu olur.
+- **Mergen, palet:** "Çizimi palete uydur" bütün katman ve kareleri seçtiğin palete ya da az sayıda renge indirir, istersen titretir. "Yalnız bu paletle çiz" açıkken başka renk kullanılmaz. Palette bir renge çift tıklayıp değiştirince çizimdeki pikselleri de değişir.
+- **Mergen, katmanlar:** karışım modları (çarpma, ekran, toplama ve ötekiler) ve gruplar. Karışım modu ya da gizli grup kullanan `.tpx` dosyasını eski Tayf açmaz.
+- **Mergen, bağlı kareler:** Kareler menüsünden bağlanan karelerin birine çizince hepsi değişir.
+- **Mergen, örnek resim:** Görünüm menüsünden seçilen resim tuvalde soluk durur, çizime karışmaz (F4).
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
 - **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
 - **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.

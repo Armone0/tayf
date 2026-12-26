@@ -20,9 +20,11 @@ import dosya
 EN_COK = 1024      # tuvalin bir kenarı
 EN_BUYUK_FIRCA = 32
 PAY = EN_BUYUK_FIRCA  # yol, tuvalin dışında bu kadar daha izlenir: kalın fırçanın ucu içeri taşabilir
-SURUM = 2             # 2: birden çok kare. Tek kareli çizim 1 yazılır, eski Tayf da açar
+SURUM = 3             # 2: birden çok kare. 3: karışım modu, gizli grup. Gerekmeyince küçüğü yazılır, eski Tayf da açar
 KARE_COK = 500
 BELLEK_COK = 600_000_000  # bütün karelerin pikselleri
+KARISIMLAR = {"normal": "Normal", "carpma": "Çarpma", "koyu": "Koyult", "ekran": "Ekran", "acik": "Açıklaştır", "toplama": "Toplama",
+              "kaplama": "Kaplama", "yumusak": "Yumuşak ışık", "fark": "Fark"}
 YONLER = {"ileri": "Baştan sona", "geri": "Sondan başa", "gidipgel": "Gidip gel"}
 ARTI = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], np.uint8)
 
@@ -33,6 +35,22 @@ class Kat(NamedTuple):
     gorunur: bool = True
     opaklik: float = 1.0
     imler: tuple = (None,)  # öbür karelerdeki pikseller, her kare için bir tane; açık karenin yeri None, onunki im'dedir
+    karisim: str = "normal"
+    grup: int = 0      # Grup.no; 0: grupta değil. Aynı gruptakiler hep art arda durur
+    bag: tuple = ()    # her kare için bağ numarası, 0 bağsız. Aynı numaralı kareler birlikte değişir
+
+
+class Grup(NamedTuple):
+    no: int
+    ad: str
+    gorunur: bool = True
+
+
+class Ornek(NamedTuple):
+    """Bakarak çizmek için soluk duran resim; çizime karışmaz."""
+    im: np.ndarray
+    opaklik: float = 0.5
+    gorunur: bool = True
 
 
 class Etiket(NamedTuple):
@@ -54,12 +72,18 @@ class Belge(NamedTuple):
     kareler: tuple = (100,)
     kare: int = 0
     etiketler: tuple = ()
+    gruplar: tuple = ()
+    sinirli: bool = False  # yalnız paletteki renkler kullanılır
+    ornek: Ornek | None = None
 
     def kat(self, i, **d):
-        """i. katmanı değişmiş yeni belge."""
+        """i. katmanı değişmiş yeni belge. Açık kareye bağlı kareler de aynı pikselleri alır."""
+        L = list(self.katmanlar)
         if "im" in d:
             d["im"] = dondur(d["im"])
-        L = list(self.katmanlar)
+            bag = L[i].bag[self.kare] if L[i].bag else 0
+            if bag and "imler" not in d:
+                d["imler"] = tuple(d["im"] if n == bag and j != self.kare else im for j, (im, n) in enumerate(zip(L[i].imler, L[i].bag)))
         L[i] = L[i]._replace(**d)
         return self._replace(katmanlar=tuple(L))
 
@@ -370,20 +394,35 @@ def birlestir(b, kutu=None, yerine=None):
     x0, y0, x1, y1 = kutu or (0, 0, b.en, b.boy)
     sonuc = None
     for i, k in enumerate(b.katmanlar):
-        if not k.gorunur or k.opaklik <= 0:
+        if not gorunur(b, k) or k.opaklik <= 0:
             continue
         ust = (yerine or {}).get(i, k.im)[y0:y1, x0:x1]
         if sonuc is None and k.opaklik >= 1:
             sonuc = ust.copy()
         else:
-            sonuc = ust_uste(np.zeros_like(ust) if sonuc is None else sonuc, ust, k.opaklik)
+            sonuc = ust_uste(np.zeros_like(ust) if sonuc is None else sonuc, ust, k.opaklik, k.karisim)
     return np.zeros((y1 - y0, x1 - x0, 4), np.uint8) if sonuc is None else sonuc
 
 
-def ust_uste(alt, ust, opaklik=1.0):
+def gorunur(b, k):
+    """Katman ve varsa grubu açık."""
+    return k.gorunur and all(g.gorunur for g in b.gruplar if g.no == k.grup)
+
+
+def _karistir(a, u, kip):
+    """a: alttaki, u: üstteki renk; ikisi de 0 ile 1 arası."""
+    return (a * u if kip == "carpma" else np.minimum(a, u) if kip == "koyu" else a + u - a * u if kip == "ekran" else np.maximum(a, u) if kip == "acik"
+            else np.minimum(a + u, 1) if kip == "toplama" else np.where(a <= 0.5, 2 * a * u, 1 - 2 * (1 - a) * (1 - u)) if kip == "kaplama"
+            else (1 - 2 * u) * a * a + 2 * u * a if kip == "yumusak" else np.abs(a - u))
+
+
+def ust_uste(alt, ust, opaklik=1.0, karisim="normal"):
     a = ust[..., 3:].astype(np.float32) * (opaklik / 255)
     b = alt[..., 3:].astype(np.float32) / 255 * (1 - a)
     t = a + b
+    if karisim != "normal":  # altı saydam olan yerde üstün kendi rengi kalır
+        ort = alt[..., 3:].astype(np.float32) / 255
+        ust = ust[..., :3] * (1 - ort) + ort * 255 * _karistir(alt[..., :3].astype(np.float32) / 255, ust[..., :3].astype(np.float32) / 255, karisim)
     r = (ust[..., :3] * a + alt[..., :3] * b) / np.maximum(t, 1e-6)
     s = np.empty_like(alt)
     s[..., :3], s[..., 3:] = np.rint(r), np.rint(t * 255)
@@ -398,10 +437,10 @@ def tum(b, k):
     return (*k.imler[:b.kare], k.im, *k.imler[b.kare + 1:])
 
 
-def _dagit(b, imler, kareler, kare):
-    """imler: her katman için kare kare pikseller."""
+def _dagit(b, imler, kareler, kare, baglar=lambda t: t):
+    """imler: her katman için kare kare pikseller; baglar: bağ numaralarının yeni dizilişi."""
     return b._replace(kareler=tuple(kareler), kare=kare, katmanlar=tuple(
-        k._replace(im=L[kare], imler=(*L[:kare], None, *L[kare + 1:])) for k, L in zip(b.katmanlar, imler)))
+        k._replace(im=L[kare], imler=(*L[:kare], None, *L[kare + 1:]), bag=k.bag and tuple(baglar(k.bag))) for k, L in zip(b.katmanlar, imler)))
 
 
 def kareye(b, j):
@@ -432,7 +471,8 @@ def kare_ekle(b, ilk, son, kopya=True):
         L.append((*t[:son + 1], *(t[ilk:son + 1] if kopya else (k.im if duz_zemin(k) else bosluk,)), *t[son + 1:]))
     sureler = b.kareler[ilk:son + 1] if kopya else (b.kareler[son],)
     e = tuple(x._replace(ilk=x.ilk + n * (x.ilk > son), son=x.son + n * (x.son >= son)) for x in b.etiketler)
-    return _dagit(b, L, (*b.kareler[:son + 1], *sureler, *b.kareler[son + 1:]), son + 1)._replace(etiketler=e)
+    return _dagit(b, L, (*b.kareler[:son + 1], *sureler, *b.kareler[son + 1:]), son + 1,
+                  lambda t: (*t[:son + 1], *(0,) * n, *t[son + 1:]))._replace(etiketler=e)
 
 
 def kare_sil(b, ilk, son):
@@ -447,12 +487,12 @@ def kare_sil(b, ilk, son):
     L = [(*tum(b, k)[:ilk], *tum(b, k)[son + 1:]) for k in b.katmanlar]
     kare = b.kare if b.kare < ilk else max(b.kare - n, ilk)
     kareler = b.kareler[:ilk] + b.kareler[son + 1:]
-    return _dagit(b, L, kareler, min(kare, len(kareler) - 1))._replace(etiketler=tuple(e))
+    return _dagit(b, L, kareler, min(kare, len(kareler) - 1), lambda t: t[:ilk] + t[son + 1:])._replace(etiketler=tuple(e))
 
 
 def kare_sirala(b, sira):
     """sira: karelerin yeni dizilişi. Açık kare aynı kalır, etiketler yerinde durur."""
-    return _dagit(b, [tuple(tum(b, k)[i] for i in sira) for k in b.katmanlar], [b.kareler[i] for i in sira], list(sira).index(b.kare))
+    return _dagit(b, [tuple(tum(b, k)[i] for i in sira) for k in b.katmanlar], [b.kareler[i] for i in sira], list(sira).index(b.kare), lambda t: [t[i] for i in sira])
 
 
 def kare_tasi(b, ilk, son, hedef):
@@ -469,13 +509,29 @@ def kare_sure(b, ilk, son, ms):
     return b._replace(kareler=tuple(ms if ilk <= i <= son else x for i, x in enumerate(b.kareler)))
 
 
+def kare_bagla(b, i, ilk, son):
+    """i. katman ilk..son karelerinde açık karedeki pikselleri alır; sonra birine çizmek hepsini değiştirir."""
+    k = b.katmanlar[i]
+    bag = k.bag or (0,) * len(b.kareler)
+    no = max(bag) + 1
+    L = [k.im if ilk <= j <= son else im for j, im in enumerate(tum(b, k))]
+    L[b.kare] = None
+    return b.kat(i, bag=tuple(no if ilk <= j <= son else n for j, n in enumerate(bag)), imler=tuple(L))
+
+
+def kare_coz(b, i, ilk, son):
+    """Bağı kaldırır; pikseller olduğu gibi kalır."""
+    bag = tuple(0 if ilk <= j <= son else n for j, n in enumerate(b.katmanlar[i].bag))
+    return b.kat(i, bag=bag if any(bag) else ())
+
+
 def uydur(b, k):
     """Yeni katmana, açık kare dışındakilerde boş piksel verir."""
     n = len(b.kareler)
     if len(k.imler) == n:
         return k
     a = bos(b.en, b.boy)
-    return k._replace(imler=tuple(None if i == b.kare else a for i in range(n)))
+    return k._replace(bag=(), imler=tuple(None if i == b.kare else a for i in range(n)))
 
 
 def katman_birlestir(b, i):
@@ -483,9 +539,73 @@ def katman_birlestir(b, i):
     iki, L = b._replace(katmanlar=b.katmanlar[i - 1:i + 1]), []
     for j in range(len(b.kareler)):
         L.append(dondur(birlestir(kareye(iki, j))))
-    k = Kat(b.katmanlar[i - 1].ad, L[b.kare], imler=(*L[:b.kare], None, *L[b.kare + 1:]))
+    alt = b.katmanlar[i - 1]
+    k = Kat(alt.ad, L[b.kare], imler=(*L[:b.kare], None, *L[b.kare + 1:]), karisim=alt.karisim, grup=alt.grup)
     return b._replace(katmanlar=(*b.katmanlar[:i - 1], k, *b.katmanlar[i + 1:]))
 
+
+# ---------- katman grupları ----------
+
+def gruplari_duzelt(b):
+    """Boşalan grubu atar; öbeğinden kopmuş katmanı gruptan çıkarır."""
+    if not b.gruplar and not any(k.grup for k in b.katmanlar):
+        return b
+    adlar, bitti, once, L = {g.no for g in b.gruplar}, set(), 0, []
+    for k in b.katmanlar:
+        no = k.grup if k.grup in adlar and k.grup not in bitti else 0
+        if once and no != once:
+            bitti.add(once)
+        once = no
+        L.append(k if no == k.grup else k._replace(grup=no))
+    var = {k.grup for k in L}
+    if var >= adlar and all(x is y for x, y in zip(L, b.katmanlar)):
+        return b
+    return b._replace(katmanlar=tuple(L), gruplar=tuple(g for g in b.gruplar if g.no in var))
+
+
+def grupla(b, i, ad):
+    """i. katmandan yeni grup."""
+    no = max((g.no for g in b.gruplar), default=0) + 1
+    L = list(b.katmanlar)
+    eski = L[i].grup
+    if eski and i and i + 1 < len(L) and L[i - 1].grup == L[i + 1].grup == eski:  # ortasından çıkan katman grubu bölmesin
+        ust = max(j for j, k in enumerate(L) if k.grup == eski)
+        L.insert(ust, L.pop(i))
+        i = ust
+    L[i] = L[i]._replace(grup=no)
+    return gruplari_duzelt(b._replace(katmanlar=tuple(L), gruplar=(*b.gruplar, Grup(no, ad)))), i
+
+
+def grup_dagit(b, no):
+    return b._replace(gruplar=tuple(g for g in b.gruplar if g.no != no), katmanlar=tuple(k._replace(grup=0) if k.grup == no else k for k in b.katmanlar))
+
+
+def kat_tasi(b, i, yon):
+    """(belge, katmanın yeni sırası). Grubun kenarında bir adım gruba girer ya da çıkar, sıra değişmez."""
+    L, j = list(b.katmanlar), i + yon
+    k, komsu = L[i], L[j].grup if 0 <= j < len(L) else 0
+    if k.grup and komsu != k.grup:
+        L[i], j = k._replace(grup=0), i
+    elif komsu and not k.grup:
+        L[i], j = k._replace(grup=komsu), i
+    elif 0 <= j < len(L):
+        L[i], L[j] = L[j], L[i]
+    else:
+        return b, i
+    return gruplari_duzelt(b._replace(katmanlar=tuple(L))), j
+
+
+def grup_tasi(b, no, yon):
+    """Bütün grubu bir üstteki ya da alttaki katmanın veya grubun ötesine alır."""
+    L = list(b.katmanlar)
+    yer = [i for i, k in enumerate(L) if k.grup == no]
+    a, z = yer[0], yer[-1] + 1
+    j = z if yon > 0 else a - 1
+    if not 0 <= j < len(L):
+        return b
+    n = sum(k.grup == L[j].grup for k in L) if L[j].grup else 1
+    L = L[:a] + L[z:z + n] + L[a:z] + L[z + n:] if yon > 0 else L[:a - n] + L[a:z] + L[a - n:a] + L[z:]
+    return b._replace(katmanlar=tuple(L))
 
 def oynatma(b, etiket=None):
     """Oynarken karelerin sırası; başa dönünce aynı kare iki kez görünmez."""
@@ -496,16 +616,17 @@ def oynatma(b, etiket=None):
 
 def ayni_is(a, b):
     """Kaydedilecek bir fark yok: yalnız açık kare ya da seçim değişmiş olabilir."""
-    return (a.palet is b.palet and a.kareler == b.kareler and a.etiketler == b.etiketler and len(a.katmanlar) == len(b.katmanlar)
+    return (a.palet is b.palet and a.kareler == b.kareler and a.etiketler == b.etiketler and a.gruplar == b.gruplar and a.sinirli == b.sinirli
+            and a.ornek is b.ornek and len(a.katmanlar) == len(b.katmanlar)
             and (a.katmanlar is b.katmanlar or all(
-                x.ad == y.ad and x.gorunur == y.gorunur and x.opaklik == y.opaklik and all(p is q for p, q in zip(tum(a, x), tum(b, y)))
+                x.ad == y.ad and x.gorunur == y.gorunur and x[3] == y[3] and x[5:] == y[5:] and all(p is q for p, q in zip(tum(a, x), tum(b, y)))
                 for x, y in zip(a.katmanlar, b.katmanlar))))
 
 
 def dolu_alan(b):
     """Görünen katmanlarda, karelerin herhangi birinde dolu olan pikseller."""
     m = np.zeros((b.boy, b.en), bool)
-    for im in {id(im): im for k in b.katmanlar if k.gorunur and k.opaklik > 0 for im in tum(b, k)}.values():
+    for im in {id(im): im for k in b.katmanlar if gorunur(b, k) and k.opaklik > 0 for im in tum(b, k)}.values():
         m |= im[..., 3] > 0
     return m
 
@@ -700,9 +821,14 @@ def yaz(b):
                     adlar[id(im)] = f"{i}-{j}.png"
                     z.writestr(f"{i}-{j}.png", png(im), zipfile.ZIP_STORED)
                 L.append(adlar[id(im)])
-            katmanlar.append({"ad": k.ad, "gorunur": k.gorunur, "opaklik": k.opaklik, "kareler": L})
+            katmanlar.append({"ad": k.ad, "gorunur": k.gorunur, "opaklik": k.opaklik, "kareler": L, "karisim": k.karisim, "grup": k.grup, "bag": k.bag})
+        if b.ornek:
+            z.writestr("ornek.png", png(b.ornek.im), zipfile.ZIP_STORED)
+        yeni = any(k.karisim != "normal" for k in b.katmanlar) or not all(g.gorunur for g in b.gruplar)
         z.writestr("piksel.json", json.dumps({
-            "surum": 2 if len(b.kareler) > 1 else 1, "en": b.en, "boy": b.boy, "palet": b.palet, "kareler": b.kareler, "kare": b.kare,
+            "gruplar": [g._asdict() for g in b.gruplar], "sinirli": b.sinirli,
+            "ornek": {"opaklik": b.ornek.opaklik, "gorunur": b.ornek.gorunur} if b.ornek else None,
+            "surum": 3 if yeni else 2 if len(b.kareler) > 1 else 1, "en": b.en, "boy": b.boy, "palet": b.palet, "kareler": b.kareler, "kare": b.kare,
             "etiketler": [e._asdict() for e in b.etiketler], "katmanlar": katmanlar}, ensure_ascii=False))
     return t.getvalue()
 
@@ -727,13 +853,19 @@ def oku(yol):
                         if im.shape != (boy, en, 4):
                             raise KeyError("boy")
                 imler = [resimler[k["kareler"][j]] for j in range(n)]
+                bag = tuple(max(int(x), 0) for x in k.get("bag", ()))
                 L.append(Kat(str(k["ad"]), imler[kare], bool(k["gorunur"]), min(max(float(k["opaklik"]), 0.0), 1.0),
-                             (*imler[:kare], None, *imler[kare + 1:])))
+                             (*imler[:kare], None, *imler[kare + 1:]), k["karisim"] if k.get("karisim") in KARISIMLAR else "normal",
+                             int(k.get("grup", 0)), bag if len(bag) == n and any(bag) else ()))
             palet = tuple(r.lower() for r in v["palet"][:256] if re.fullmatch(r"#[0-9a-fA-F]{6}", r))
             if not L:
                 raise KeyError("katmanlar")
             etiketler = tuple(Etiket(str(e["ad"])[:60], int(e["ilk"]), int(e["son"]), e["yon"] if e["yon"] in YONLER else "ileri")
                               for e in v.get("etiketler", ())[:KARE_COK] if 0 <= int(e["ilk"]) <= int(e["son"]) < n)
-            return Belge(en, boy, tuple(L), palet, None, kareler, kare, etiketler)
+            gruplar = {int(g["no"]): Grup(int(g["no"]), str(g["ad"])[:60], bool(g["gorunur"])) for g in v.get("gruplar", ()) if int(g["no"]) > 0}
+            o = v.get("ornek")
+            if o:
+                o = Ornek(resim_oku(z.read("ornek.png")), min(max(float(o["opaklik"]), 0.0), 1.0), bool(o["gorunur"]))
+            return gruplari_duzelt(Belge(en, boy, tuple(L), palet, None, kareler, kare, etiketler, tuple(gruplar.values()), bool(v.get("sinirli")) and bool(palet), o))
     except (zipfile.BadZipFile, KeyError, TypeError, IndexError, json.JSONDecodeError, Image.UnidentifiedImageError) as e:
         raise ValueError(f"{Path(yol).name} bir piksel çizimi değil ya da bozuk.") from e

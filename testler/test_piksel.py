@@ -552,6 +552,69 @@ def test_arac_hesabi():
     assert {tuple(x) for x in e.im[e.maske]} <= {tuple(x) for x in r.reshape(-1, 4)} and 25 <= e.maske.sum() <= 45
 
 
+def test_karisim_grup_bag(d):
+    alt, ust = dolu(2, 1, "#808080").copy(), dolu(2, 1, "#ff8000").copy()
+    alt[0, 1] = 0
+    im = lambda kip, o=1.0: P.birlestir(P.Belge(2, 1, (P.Kat("a", alt), P.Kat("b", ust, karisim=kip, opaklik=o)), ()))
+    beklenen = {"normal": (255, 128, 0), "carpma": (128, 64, 0), "ekran": (255, 192, 128), "koyu": (128, 128, 0), "acik": (255, 128, 128), "toplama": (255, 255, 128),
+                "fark": (127, 0, 128)}
+    for kip, r in beklenen.items():
+        a = im(kip)
+        assert np.abs(a[0, 0, :3].astype(int) - r).max() <= 1 and tuple(a[0, 1]) == (255, 128, 0, 255), kip  # altı saydamsa kendi rengi
+    assert all(im(k, 0.0)[0, 0, 0] == 128 and im(k)[0, 0, 3] == 255 for k in P.KARISIMLAR)
+    # gruplar
+    b = belge(*[dolu(2, 2, KIRMIZI)] * 4)
+    adlar = lambda b: "".join(f"{k.ad[1]}{'abc'[k.grup - 1] if k.grup else ''} " for k in b.katmanlar).strip()
+    b, i = P.grupla(b, 1, "G")
+    assert adlar(b) == "0 1a 2 3" and i == 1
+    b, i = P.kat_tasi(b, 2, -1)
+    assert adlar(b) == "0 1a 2a 3" and i == 2, "kenardan gruba girer"
+    b, i = P.kat_tasi(b, 2, -1)
+    assert adlar(b) == "0 2a 1a 3" and i == 1
+    assert adlar(P.grup_tasi(b, 1, 1)) == "0 3 2a 1a" and adlar(P.grup_tasi(b, 1, -1)) == "2a 1a 0 3" and P.grup_tasi(P.grup_tasi(b, 1, 1), 1, 1) == P.grup_tasi(b, 1, 1)
+    assert adlar(P.kat_tasi(b, 1, -1)[0]) == "0 2 1a 3"
+    gizli = b._replace(gruplar=(b.gruplar[0]._replace(gorunur=False),))
+    assert not P.gorunur(gizli, gizli.katmanlar[1]) and P.gorunur(gizli, gizli.katmanlar[0])
+    assert adlar(P.gruplari_duzelt(b._replace(katmanlar=(b.katmanlar[1], b.katmanlar[0], b.katmanlar[2])))) == "2a 0 1"
+    assert not P.gruplari_duzelt(b._replace(katmanlar=(b.katmanlar[0],))).gruplar and adlar(P.grup_dagit(b, 1)) == "0 2 1 3"
+    # bağlı kareler
+    b = P.kare_ekle(P.kare_ekle(belge(dolu(2, 2, KIRMIZI)), 0, 0), 1, 1)
+    b = P.kare_bagla(b, 0, 1, 2)
+    mavi = dolu(2, 2, "#0000ff")
+    b = b.kat(0, im=mavi)
+    r = lambda b: [P.onalti(x[0, 0])[1:3] for x in P.tum(b, b.katmanlar[0])]
+    assert b.kare == 2 and r(b) == ["ff", "00", "00"]
+    assert r(P.kareye(b, 1).kat(0, im=dolu(2, 2, "#110000"))) == ["ff", "11", "11"] and r(P.kareye(b, 0).kat(0, im=mavi)) == ["00"] * 3
+    c = P.kare_ekle(b, 2, 2)
+    assert len(c.katmanlar[0].bag) == 4 and r(c.kat(0, im=dolu(2, 2, "#110000"))) == ["ff", "00", "00", "11"], "yeni kare bağsızdır"
+    c = P.kare_sirala(b, (2, 0, 1))
+    assert r(c.kat(0, im=dolu(2, 2, "#110000"))) == ["11", "ff", "11"]
+    assert r(P.kare_coz(b, 0, 2, 2).kat(0, im=dolu(2, 2, "#110000"))) == ["ff", "00", "11"] and P.kare_sil(b, 0, 0).katmanlar[0].bag == b.katmanlar[0].bag[1:]
+    # dosya
+    b = P.grupla(b, 0, "Kol")[0].kat(0, karisim="ekran")._replace(sinirli=True, ornek=P.Ornek(dolu(5, 3, YESIL), 0.25, False))
+    (d / "yeni3.tpx").write_bytes(P.yaz(b))
+    o = P.oku(d / "yeni3.tpx")
+    assert o.gruplar == b.gruplar and o.katmanlar[0].karisim == "ekran" and o.katmanlar[0].bag == b.katmanlar[0].bag and o.sinirli and o.ornek[1:] == (0.25, False)
+    assert np.array_equal(o.ornek.im, b.ornek.im) and P.ayni_is(b, b) and not P.ayni_is(b, b.kat(0, karisim="normal")) and not P.ayni_is(b, b._replace(sinirli=False))
+    surum = lambda b: json.loads(zipfile.ZipFile(io.BytesIO(P.yaz(b))).read("piksel.json"))["surum"]
+    assert surum(b) == 3 and surum(b.kat(0, karisim="normal")) == 2
+
+
+def test_palete_uydurma():
+    p = P.PALETLER["Sekiz gri"]
+    x = np.linspace(0, 255, 64).astype(np.uint8)
+    a = np.dstack([np.tile(x, (16, 1))] * 3 + [np.full((16, 64), 255, np.uint8)])
+    a[:4, :, 3] = 0
+    a[4:8, :, 3] = 90
+    b = P.kare_ekle(belge(a), 0, 0)
+    for t in ("yok", "desen", "dagit"):
+        s = F.palete_uydur(b, p, t)
+        assert set(P.resimden_palet(s.katmanlar[0].im)) <= set(p) and np.array_equal(s.katmanlar[0].im[..., 3], a[..., 3]) and s.palet == p, t
+        assert s.katmanlar[0].im is s.katmanlar[0].imler[0], "aynı kareler ortak kalır"
+        tam = dolu(8, 8, p[3])
+        assert np.array_equal(F.renklere_indir(tam, p, t), tam), "palette olan renk değişmez"
+
+
 def test_beyaz_zemin():
     """Yeni çizim beyaz açılır; zemin ayrı katmandır, silgi ona dokunmaz."""
     p = pencere()
@@ -855,6 +918,72 @@ def test_yeni_araclar():
     s.vazgec()
     p.git(-1)
     assert P.kutusu(p.im[..., 3] > 0) == (2, 2, 10, 10)
+    p.kayitli = p.b
+    p.close()
+
+
+def test_grup_ve_palet_penceresi(d):
+    p = pencere()
+    s = p.s
+    p.kat_ekle()
+    p.kat_ekle()
+    satirlar = lambda: [p.liste.item(i).text() for i in range(p.liste.count())]
+    p.liste.setCurrentRow(1)
+    p.grupla()
+    assert satirlar() == ["Katman 3", "Grup 1", "Katman 2", "Katman 1"] and s.i == 1 and p.liste.currentRow() == 2
+    p.liste.setCurrentRow(3)
+    p.kat_tasi(1)
+    assert [k.grup for k in p.b.katmanlar] == [1, 1, 0] and s.i == 0 and p.liste.currentRow() == 3
+    p.liste.itemClicked.emit(p.liste.item(1))
+    QTest.qWait(20)
+    assert satirlar() == ["Katman 3", "Grup 1", "Katman 1"], "kapalı grupta yalnız seçili katman görünür"
+    p.liste.item(1).setCheckState(Qt.Unchecked)
+    p.liste.itemClicked.emit(p.liste.item(1))
+    QTest.qWait(20)
+    assert not p.b.gruplar[0].gorunur and p.kapali == {1} and not s._boyanir()
+    n = p.sira
+    surukle(s, (3, 3))
+    assert p.sira == n
+    p.git(-1)
+    p.liste.itemClicked.emit(p.liste.item(1))
+    QTest.qWait(20)
+    p.liste.item(1).setText("Gövde")
+    QTest.qWait(20)
+    assert p.b.gruplar[0] == P.Grup(1, "Gövde") and len(satirlar()) == 4
+    p.grup_isi(lambda b, no: P.grup_tasi(b, no, 1))
+    assert [k.ad[-1] for k in p.b.katmanlar] == ["3", "1", "2"] and s.i == 1
+    p.karisim.setCurrentIndex(p.karisim.findData("carpma"))
+    p.karisim.activated.emit(0)
+    assert p.b.katmanlar[1].karisim == "carpma"
+    # bağlı kareler: birine çizince öbürü de değişir
+    p.kare_ekle()
+    p._kare_tikla(0, True)
+    p.kare_bagla()
+    surukle(s, (2, 2))
+    assert all(tuple(im[2, 2]) == P.renk(KIRMIZI) for im in P.tum(p.b, p.b.katmanlar[1])) and p.serit.bagli == (0, 1)
+    ekran_dogru(p)
+    p.kare_bagla(False)
+    assert not p.serit.bagli
+    # örnek resim yalnız ekranda
+    Image.fromarray(dolu(300, 200, YESIL)).save(d / "ornek.png")
+    once = P.birlestir(p.b)
+    p.ornek_ac(d / "ornek.png")
+    renk = s.grab().toImage().pixelColor((s.yeri(10, 8) * s.devicePixelRatioF()).toPoint())
+    assert renk.green() > renk.red() + 60 and np.array_equal(P.birlestir(p.b), once) and p.e_ornek[0].isChecked()
+    p.e_ornek[0].trigger()
+    assert not p.b.ornek.gorunur
+    # sınırlı palet
+    p.palet_yaz(P.PALETLER["Sekiz gri"])
+    p.palet_sinirla(True)
+    p.renk_yaz("#717070")
+    assert s.renkler[0] == "#6d6d6d" and s.renkler[1] in p.b.palet and p.e_sinirli.isChecked()
+    pen = F.PaletPenceresi(p, p.b, s.zemin)
+    assert P.resimden_palet(pen.resim.a)[0] in p.b.palet
+    eski, C.QColorDialog.getColor = C.QColorDialog.getColor, lambda *a: C.QColor("#123456")
+    surukle(s, (9, 9))
+    p.palet_degistir(p.b.palet.index("#6d6d6d"))
+    C.QColorDialog.getColor = eski
+    assert "#123456" in p.b.palet and P.onalti(p.im[9, 9]) == "#123456" and s.renkler[0] == "#123456"
     p.kayitli = p.b
     p.close()
 
