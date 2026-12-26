@@ -32,6 +32,7 @@ import efekt
 import eklenti
 import hareket
 import islem
+import kutucek
 import tema
 import yaziefekt
 import zeka
@@ -2643,6 +2644,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def adim(self):
         """Şu anki durumu geri alınabilir adım olarak saklar. Görüntüler değişene kadar bellekte paylaşılır."""
         self.bekle.stop()
+        if kutucek.ertele(self.adim):
+            return
         self.gecmis = self.gecmis[:self.sira + 1] + [([k.kopya() for k in self.s.katmanlar], self.s.aktif, self.s.secim)]
         if self.kayitli > self.sira:
             self.kayitli = self.kayitli if self.sira < 0 else -1  # kaydedilen adım silinen koldaydı

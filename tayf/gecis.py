@@ -10,6 +10,7 @@ from PyQt5.QtCore import QEasingCurve, QEvent, QObject, QPoint, QRect, QRectF, Q
 from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QAbstractButton, QApplication, QComboBox, QListView, QMenu, QMenuBar, QStyle, QStyledItemDelegate, QWidget
 
+import kutucek
 import tema
 
 SURE = 260  # ms
@@ -136,7 +137,7 @@ def _listeyi_yerlestir(kap, k):
 
 class Bicimci(QObject):
     """Uygulama süzgeci: menüleri ve açılır listeleri aynı görünüşe getirir, taşanı pencereye sığdırır. Windows'ta açılan her
-    pencerenin başlık çubuğunu daha görünmeden temanın rengine boyar."""
+    pencerenin başlık çubuğunu daha görünmeden temanın rengine boyar. Sayı kutularının fareyle çekilmesi de buradan geçer (kutucek)."""
 
     def eventFilter(self, o, e):
         t = e.type()
@@ -150,7 +151,7 @@ class Bicimci(QObject):
                 menuyu_sigdir(o)
             elif _windows() and o.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
                 basligi_boya(o)
-        return False
+        return kutucek.olay(o, e)
 
 
 def basligi_boya(p):

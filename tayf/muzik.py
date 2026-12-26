@@ -25,6 +25,7 @@ import otomasyon
 import ses
 import sesefekt
 import seshizmet
+import kutucek
 import tema
 from beste import ADIM, OLCU, PPQ
 from midigiris import MidiGiris
@@ -1119,6 +1120,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
     def adim(self):
         """Projenin şimdiki hâlini geçmişe yazar; değişiklik yoksa bir şey yapmaz."""
         self.bekle.stop()
+        if kutucek.ertele(self.adim):
+            return
         m = json.dumps(self.v)
         if m != self.gecmis[self.sira]:
             self.gecmis[self.sira + 1:] = [m]
