@@ -730,7 +730,9 @@ def test_svg_ac(d, cek):
         r = im.pixelColor(x, y)
         assert renk is None and r.name() != "#eeeeee" or max(abs(a - b) for a, b in zip(r.getRgb(), QColor(renk or r).getRgb())) < 12, (x, y, r.name())
     yeniden = V.oku(K.svg(L, w, h).encode())[2]  # kendi yazdığımız SVG aynı görünümle geri açılır
-    assert np.abs(K.dizi(im).astype(int) - K.dizi(K.birlestir(yeniden, w, h))).mean() < 0.4
+    fark = np.abs(K.dizi(im).astype(int) - K.dizi(K.birlestir(yeniden, w, h))).max(axis=2)
+    print("svg farkı", fark.mean(), fark[260:, 400:].mean())  # ikincisi yazıların yeri: yazı geri açılınca yol olur, Windows'ta kenarları biraz oynar
+    assert fark[:, :400].mean() < 0.6 and fark.mean() < 1.5, (fark.mean(), fark[:, :400].mean(), [round(float(x.mean()), 2) for x in np.hsplit(fark, 6)])
     # yolun bitişik yazımı, yay bayrakları, kısaltılmış komutlar
     r = V.yol_oku("m10 10h10v10H10zm20-5a5 5 0 0110 0q5 5 10 0t10 0s1-1 2 0").boundingRect()
     assert abs(r.right() - 62) < 0.01 and abs(r.top()) < 0.1, r
