@@ -335,6 +335,7 @@ QToolBar#secenek QToolButton:hover, QToolButton#anahtar:hover {{ background: {SE
 QToolBar#secenek QToolButton:disabled, QToolButton#anahtar:disabled {{ background: transparent; border-color: {SECILI}; }}
 QToolBar#secenek QToolButton:checked, QToolButton#anahtar:checked {{ color: {VURGU}; background: {SECILI}; }}
 QToolBar#secenek QSpinBox {{ padding: 2px 4px; }}
+QToolBar#secenek QToolButton#sifirla {{ padding: 0; background: transparent; border: none; }}
 QPushButton {{ background: #353535; border: 1px solid {KENAR}; border-radius: 4px; padding: 5px 10px; }}
 QPushButton::menu-indicator, QToolButton::menu-indicator {{ image: url("{k}/acik.png"); width: 12px; height: 12px;
     subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }}
