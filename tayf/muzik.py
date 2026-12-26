@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplicati
 import beste
 import besteci
 import calgi
+import dosya
 import motor
 import otomasyon
 import ses
@@ -2084,7 +2085,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
             self._her_seyi_goster()
 
     def midi_ver_sor(self):
-        yol, _ = QFileDialog.getSaveFileName(self, "MIDI olarak kaydet", str(Path.home() / f"{Path(self.ad).stem}.mid"), "MIDI (*.mid)")
+        yol, _ = QFileDialog.getSaveFileName(self, "MIDI olarak kaydet", str(dosya.bos_ad(Path.home() / f"{Path(self.ad).stem}.mid")), "MIDI (*.mid)")
         if yol:
             yol = yol if yol.lower().endswith((".mid", ".midi")) else yol + ".mid"
             if self._dene("Kaydedilemedi", lambda: beste.midi_yaz(yol, self.v, bool(self.v["parcalar"]), self.desen())):
@@ -2097,7 +2098,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, AnaPencere):
         ne, bicim = p.ne.currentText(), p.bicim.currentText()
         uz = ses.KAYIT[bicim][0]
         ad = Path(self.ad).stem + (f" {self.desen()['ad']}" if ne == "Açık desen" else "")
-        yol, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str((Path(self.proje).parent if self.proje else Path.home()) / f"{ad}{uz}"), f"Ses (*{uz})")
+        yol, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(dosya.bos_ad((Path(self.proje).parent if self.proje else Path.home()) / f"{ad}{uz}")), f"Ses (*{uz})")
         if yol:
             self.sese_cevir(yol if yol.lower().endswith(uz) else yol + uz, bicim, ne, p.tavan.isChecked() and p.tavan.isEnabled())
 

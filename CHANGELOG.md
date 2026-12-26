@@ -12,6 +12,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Değişti
 
+- **Bütün modüller, aynı ad:** dışa aktarırken o adda dosya varsa önerilen adın sonuna (1), (2) eklenir. Projeyi kaydet yine aynı dosyaya yazar. Ülgen, Tulpar, Ulukayın ve Umay son kullandığın dosya türünü önerir.
 - **Umay, Ulukayın, Tulpar, çoklu seçim:** opaklık, karışım, renk, kenar, efekt ve yazı ayarları seçililerin hepsine uygulanır; değerler farklıysa "karışık" yazar.
 - **Umay:** "Birleştir" artık "Tek şekil" adını taşır ve yalnız birkaç şekil seçiliyken görünür; seçili şekillerin hepsine işler.
 - **Bütün modüller, okunurluk:** sayı kutularının okları görünüyor; renk kareleri koyu zeminde kaybolmuyor, saydam renk damalı görünüyor. Kapalı düğmelerin yazısı açıldı, birimler (%, px, °) kutuda yazıyor.

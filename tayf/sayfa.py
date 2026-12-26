@@ -798,10 +798,12 @@ class Sayfa(DuzenStudyo):
         payli = f"PDF, {self.bilgi['tasma']:g} mm taşma payıyla (*.pdf)"
         if self.bilgi["tasma"]:
             turler[payli] = ".pdf"
-        ilk = (Path(self.proje) if self.proje else Path.home() / "belge").with_suffix(f".{self.CIKTI[0]}")
-        yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(ilk), ";;".join(turler))
+        sirali = sorted(turler, key=lambda t: t != self.son_tur)  # son kullanılan tür önce gelir ki ad da ona göre önerilsin
+        ilk = self._bos_cikti((Path(self.proje) if self.proje else Path.home() / "belge").with_suffix(turler[sirali[0]]))
+        yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(ilk), ";;".join(sirali))
         if not yol:
             return
+        self.son_tur = secilen
         if Path(yol).suffix.lower() not in (".pdf", ".png", ".jpg", ".jpeg"):
             yol += turler.get(secilen, f".{self.CIKTI[0]}")
         yol = Path(yol)
@@ -816,6 +818,13 @@ class Sayfa(DuzenStudyo):
             yaz = lambda: self.resimleri_yaz(yollar)
         if self._dene("Dışa aktarılamadı", yaz):
             self.bildir(f"✓ Aktarıldı: {yollar[0].name}" + (f" ve {len(yollar) - 1} sayfa daha" if len(yollar) > 1 else ""), yollar[0])
+
+    def _bos_cikti(self, yol):
+        """Önerilen ad doluysa sonuna (1), (2) ekler; her sayfası ayrı dosya olan çıktıda sayfaların adına bakar."""
+        aday, n = yol, 1
+        while any(y.exists() for y in ([aday] if yol.suffix == ".pdf" else self.resim_yollari(aday))):
+            aday, n = yol.with_name(f"{yol.stem} ({n}){yol.suffix}"), n + 1
+        return aday
 
     def resim_yollari(self, yol):
         n = len(self.sayfalar)

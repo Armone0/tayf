@@ -2492,16 +2492,20 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self._bekleyeni_yaz()
         Onizleme(self, self.ad, lambda _: birlestir(self.s.katmanlar, self.s.w, self.s.h)).exec_()
 
+    son_tur = ""  # son dışa aktarmada seçilen tür
+
     def disa_aktar(self):
         ilk = Path(self.kaynak or Path.home() / "resim")
         tur = ["JPEG (*.jpg)", "PNG, saydamlık korunur (*.png)"]
         if self.BOLUM == 2:
             tur.insert(0, "SVG, büyüyünce bozulmaz (*.svg)")
         saydam = self.CIZIM or any(k.maske for k in self.s.katmanlar)  # maskeli resim JPEG'de beyaz zemine düşer
-        yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(ilk.with_name(ilk.stem + "_katmanli" + (".png" if saydam else ".jpg"))),
-                                                   ";;".join(tur[::-1] if saydam else tur))
+        tur.sort(key=lambda t: (t != self.son_tur, ("png" in t) != saydam))  # son kullanılan tür önce gelir ki ad da ona göre önerilsin
+        uzanti = next(u for u in (".svg", ".png", ".jpg") if u in tur[0])
+        yol, secilen = QFileDialog.getSaveFileName(self, "Dışa aktar", str(dosya.bos_ad(ilk.with_name(f"{ilk.stem}_katmanli{uzanti}"))), ";;".join(tur))
         if not yol:
             return
+        self.son_tur = secilen
         uzanti = Path(yol).suffix.lower()
         if self.BOLUM == 2 and (uzanti == ".svg" or "svg" in secilen and uzanti not in (".jpg", ".jpeg", ".png")):
             return self.svg_yaz(yol)

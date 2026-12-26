@@ -1751,7 +1751,7 @@ class Pencere(AnaPencere):
 
     def tarif_kaydet(self):
         """Şu anki ayarları (LUT'u da içinde) başkasına verilebilecek tek dosya yapar."""
-        yol, _ = QFileDialog.getSaveFileName(self, "Tarifi dosyaya kaydet", str(Path(self.ayar.value("klasor", "")) / "tarifim.tayf"), "Tayf tarifi (*.tayf)")
+        yol, _ = QFileDialog.getSaveFileName(self, "Tarifi dosyaya kaydet", str(dosya.bos_ad(Path(self.ayar.value("klasor", "")) / "tarifim.tayf")), "Tayf tarifi (*.tayf)")
         if yol:
             self._tarif_yaz(Path(yol).with_suffix(".tayf"))
 
@@ -2271,7 +2271,7 @@ class Pencere(AnaPencere):
                 self.ayar.setValue("aktar_klasor", hedef)
                 self._toplu_aktar(secili, Path(hedef), uz, kalite, uzun, d.exif.isChecked(), sus, en_cok, keskin)
             return
-        hedef, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(klasor / f"{self.yol.stem}_{self._kopya_eki()}{uz}"), f"*{uz}")
+        hedef, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(dosya.bos_ad(klasor / f"{self.yol.stem}_{self._kopya_eki()}{uz}", self.aktar["hedefler"])), f"*{uz}")
         if not hedef:
             return
         hedef = Path(hedef)
