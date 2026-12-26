@@ -909,7 +909,7 @@ class Tuval(QWidget):
         elif self._bolme_x() is not None and abs(pos.x() - self._bolme_x()) < 14 and (
                 self.arac == "el" or abs(pos.y() - self.height() / 2) < 14):
             self.tut = "bolme"
-        elif self.arac in ("beyaz", "nokta") or (self.arac == "maske" and self.maske and self.maske["tur"] in islem.GORUNTULU):
+        elif self.arac in ("beyaz", "nokta") or (self.arac == "maske" and self.maske and (self.maske["tur"] in islem.GORUNTULU or "alt" in self.maske)):
             self.nokta_secildi.emit(self.kaynaga(pos))
         elif self.arac == "maske" and (self.nesne_bekle or self.maske and "noktalar" in self.maske):
             self.nesne_tiklandi.emit(self.kaynaga(pos), not e.modifiers() & Qt.AltModifier)

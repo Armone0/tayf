@@ -227,6 +227,19 @@ def test_parlaklik_maskesi():
     assert I.temizle({"maskeler": [{**m, "alt": 0.9, "ust": 0.2}]})["maskeler"][0]["ust"] == 0.9
 
 
+def test_derinlik_maskesi():
+    d = np.repeat(np.arange(256, dtype=np.uint8)[None], 40, 0)
+    m = I.derinlik_maskesi(d)
+    assert 0.4 < m["alt"] < 0.65 and m["ust"] == 1
+    m.update(alt=0.4, ust=0.6)
+    p = I.temizle({"maskeler": [m]})
+    assert p["maskeler"][0] == m, "projeye yazılıp okununca aralık durur"
+    M, b = I.donusum(256, 40, I.varsayilan())
+    s = I.maske_ciz(m, M, b, (256, 40))[20]
+    assert s[104:151].min() > 0.97 and s[:70].max() < 0.02 and s[185:].max() < 0.02
+    assert abs(I.maske_degeri(m, (0.5, 0.05), (40, 256)) - 0.5) < 0.02
+
+
 def test_maske_birlestirme():
     def daire(x, birles="", **k):
         return {**I.yeni_maske("dairesel", (x, 0.3)), "rx": 0.2, "ry": 0.2, "yumusak": 0.3, "birles": birles, **k}

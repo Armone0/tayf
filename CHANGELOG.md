@@ -14,6 +14,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Mergen, bağlı kareler:** Kareler menüsünden bağlanan karelerin birine çizince hepsi değişir.
 - **Mergen, örnek resim:** Görünüm menüsünden seçilen resim tuvalde soluk durur, çizime karışmaz (F4).
 - **Ayzıt, başka fotoğrafın renklerini alma:** Hazır ayarlar menüsünden bir fotoğraf seç; onun renkleri ve ışığı açık fotoğrafa gelir, gücünü sağdan ayarlarsın. Sonuç eğri ve doygunluktur: elle düzeltilir, hazır ayar olarak kaydedilir.
+- **Ayzıt, manzara ve derinlik maskesi:** Yapay zekâ yeşilliği, suyu, dağı, binayı ya da yolu bulur; Derinlik, seçtiğin uzaklıktaki yerleri seçer. Fotoğrafa tıklayınca o uzaklık alınır.
 - **Ayzıt, gökyüzünü değiştir:** Fotoğraf menüsünde. Seçtiğin başka bir fotoğrafın gökyüzünü koyar, yerin ışığını ona yaklaştırır; sonuç yanına yeni dosya olarak yazılır.
 - **Ayzıt, uzun pozlama ve yıldız izi:** Fotoğraf > Birleştir menüsünde. Art arda çekilmiş karelerden suyu ve bulutu akıtır, geçen insanları siler; gece karelerinden yıldızların izini çizer.
 - **Ayzıt, HDR ve odak birleştirmede hareket izi:** çekimler arasında yürüyen insan, sallanan dal gibi şeyler artık yarı saydam iz bırakmaz, tek çekimden alınır.
@@ -23,6 +24,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Kütüphane, Araçlar:** seçtiklerinden adları yazılı kontakt baskı (PDF) ya da Akana'da ortak renkleriyle moodboard yapar; etiketlerine göre klasörlere ayırır (geri alınır); dışarıda taşıdığın fotoğrafın eski yerinde kalan ayarını bulup yanına götürür.
 - **Önizleme, 360° fotoğraf:** eni boyunun iki katı olan küre fotoğrafta "360°" düğmesi çıkar; içinde sürükleyerek gezer, tekerlekle yaklaşırsın.
 - **Ayzıt, tek renk ayarı:** Renk karışımındaki "Nokta rengi" ile fotoğrafta bir renge tıkla; yalnız o rengin tonu, doygunluğu, parlaklığı ve yayılımı değişir. En çok 8 renk seçilir, ayarlar hazır ayara ve kopyalamaya da girer.
+- **Akana, oklar ve çizgiler:** dik açılı ok artık aradaki öteki şekillerin de çevresinden dolaşır, şekil çekilince kısa yola döner. Ok ve çizgi tıklaya tıklaya da çizilir: her tıklama bir nokta, Enter bitirir, başladığın yere tıklarsan kapalı şekil olur. Ok uçlarına daire, çubuk ve eşkenar dörtgen eklendi.
+- **Akana, düzenleme:** birden çok öğeyi hizalama, aralıklarını eşitleme ve birlikte döndürme; yatay ve dikey çevirme (`Shift+H`, `Shift+V`); kilitleme (`Ctrl+Alt+L`, kilitli öğe sağ tıkla seçilir); biçimi kopyalayıp yapıştırma (`Ctrl+Alt+C`, `Ctrl+Alt+V`); şekli değiştirme; yeri, ölçüyü ve açıyı sayıyla yazma (`Ctrl+Alt+O`). Yazı şeklin üstünde ya da altında durabilir; yazıyı yandan çekince satırlara bölünür.
 - **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
 - **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.
 - **Akana, `.excalidraw` olarak kaydetme:** Dışa aktar penceresinde tür olarak seçilir; şekiller, oklar, yazılar ve resimler öbür programda düzenlenebilir kalır.

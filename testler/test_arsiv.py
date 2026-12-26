@@ -233,6 +233,23 @@ def test_adlandir(d):
     assert dosya.kunye_oku(k / "y.jpg")["baslik"] == "a"
 
 
+def test_okunurken_yazma(d):
+    """Başka iş parçacığının o an okuduğu ayar dosyası da yazılır; dosya bırakılmazsa hata gizlenmez."""
+    gercek, sayac = os.replace, []
+
+    def mesgul(a, b):
+        sayac.append(1)
+        if len(sayac) < 3:
+            raise PermissionError("okunuyor")
+        gercek(a, b)
+    os.replace = mesgul
+    try:
+        dosya.json_yaz(d / "ayar.json", {"a": 1})
+    finally:
+        os.replace = gercek
+    assert len(sayac) == 3 and json.loads((d / "ayar.json").read_text(encoding="utf-8")) == {"a": 1}
+
+
 def test_klasorle(d):
     """İlk etiketin klasörüne ayarıyla gider, geri alınca boşalan klasör kalkar; taşınmış fotoğrafın ayarı bulunur."""
     a, b, c, dolu = (foto(d / ad, i) for i, ad in enumerate(("a.jpg", "b.jpg", "c.jpg", "Deniz/a.jpg")))
@@ -419,7 +436,8 @@ def test_pencere(d, cek):
     soru, QMessageBox.question = QMessageBox.question, lambda *x: haber.append(x[2]) or QMessageBox.Yes
     k._kunye_degistir({dag: {"etiket": ["Dağ"]}})
     k._klasorle_sor([dag])
-    assert "Dağ" in haber.pop() and (f / "Dağ" / "dag.jpg").exists() and k.ad_geri.text() == "Taşımayı geri al"
+    assert len(haber) == 1 and "Dağ" in haber[0], haber
+    assert haber.pop() and (f / "Dağ" / "dag.jpg").exists() and k.ad_geri.text() == "Taşımayı geri al"
     bekle(lambda: hazir() and f / "Dağ" / "dag.jpg" in k.kunyeler)
     k.ad_geri.click()
     assert dag.exists() and not (f / "Dağ").exists() and k.ad_geri.isHidden()
@@ -493,7 +511,7 @@ if __name__ == "__main__":
         d = Path(d)
         uygulama.VERI = d / "veri"
         a = uygulama.uygulama()
-        for f in (test_cekim_onbellek, test_kunye, test_benzer, test_ad_plani, test_adlandir, test_klasorle):
+        for f in (test_cekim_onbellek, test_kunye, test_benzer, test_ad_plani, test_adlandir, test_okunurken_yazma, test_klasorle):
             (d / f.__name__).mkdir()
             f(d / f.__name__)
             print("tamam", f.__name__)
