@@ -162,7 +162,9 @@ def test_bozuk(d):
         z.writestr("a.txt", "a")
     with zipfile.ZipFile(d / "dtd.pptx", "w") as z:
         z.writestr("ppt/presentation.xml", '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>')
-    for ad in ("x.pptx", "x.pdf", "bos.pptx", "dtd.pptx"):
+    with zipfile.ZipFile(d / "boysuz.pptx", "w") as z:
+        z.writestr("ppt/presentation.xml", "<a/>")
+    for ad in ("x.pptx", "x.pdf", "bos.pptx", "dtd.pptx", "boysuz.pptx"):
         try:
             I.ac(d / ad)
         except ValueError as e:

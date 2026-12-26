@@ -1210,11 +1210,17 @@ class Arama(QWidget):
         self.git(0)
 
     def git(self, yon):
-        self.L = T.ara(self.s.b, self.kutu.text()) if self.s.b else []
+        self.say()
         if self.L:
             self.i = (self.i + yon) % len(self.L)
             self.s.sec((self.L[self.i],))
             self.s.goster(self.s.oge(self.L[self.i]))
+            self.say()
+
+    def say(self):
+        """Bulunanları tahtanın son hâlinden sayar; geri almada ve silmede de çağrılır."""
+        self.L = T.ara(self.s.b, self.kutu.text()) if self.s.b else []
+        self.i = min(self.i, max(0, len(self.L) - 1))
         self.sayi.setText(f"{self.i + 1}/{len(self.L)}" if self.L else "Yok" if self.kutu.text().strip() else "")
 
     def eventFilter(self, w, e):
@@ -1846,6 +1852,8 @@ class TahtaPenceresi(AnaPencere):
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         self.panel.setEnabled(acik)
+        if self.arama.isVisible():
+            self.arama.say()
         self.setWindowTitle(f"{self.ad}{' *' if self.kaydedilmemis() else ''} - {self.AD}" if acik else self.AD)
         self._panel_yenile()
 
@@ -2112,7 +2120,7 @@ class TahtaPenceresi(AnaPencere):
             pass  # çok büyük seçim yalnız tahtaya yapıştırılabilir
         QApplication.clipboard().setMimeData(m)
         if kes and self._oynar():
-            self.adim(T.sil(self.b, {o.id for o in S}))
+            self.adim(T.sil(self.b, {o.id for o in S if not o.kilitli or o.id in self.s.secim}))  # çerçevenin içindeki kilitli öğe kalır
 
     def yapistir(self):
         m, p = QApplication.clipboard().mimeData(), self._bakilan()

@@ -1434,7 +1434,7 @@ def _isle(kaynak, p, roi):
     # gren azaltmadan önce: ekrandaki kırmızı gösterimle aynı görüntüye bakar
     maskeler = [(grup_ciz(g, M, (gw, gh), (w, h), im) * np.float32(g[0]["guc"]), g[0]) for g in maske_gruplari(p["maskeler"] + _nokta_maskeleri(p))
                 if not g[0]["gizli"] and g[0]["guc"] and (g[0]["egri"] or any(g[0]["ayar"].values()))]
-    maske_egri = [(alan, _egri_tablolari(m["egri"])) for alan, m in maskeler if m["egri"]]
+    maske_egri = [(alan, t) for alan, m in maskeler if m["egri"] and (t := _egri_tablolari(m["egri"])) is not None]  # düz çizgi hâlindeki eğri iş yapmaz
     maskeler = [(alan, m["ayar"]) for alan, m in maskeler]
     maske_renk = [(alan, r) for alan, ayar in maskeler if (r := _bolge_hazirla(ayar)[0])]
 

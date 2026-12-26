@@ -14,7 +14,7 @@ import dosya
 import piksel as P
 import tema
 from parcalar import VURGU
-from pikseltablo import tablo_resmi
+from pikseltablo import TABLO_COK, tablo_resmi
 
 # ---------- motor ----------
 
@@ -89,7 +89,7 @@ def koy(im, w, h, x, y, karo=None):
 
 def set_resmi(karolar, w, h, sutun=None):
     """Karoların dizildiği resim ve sütun sayısı."""
-    sutun = sutun or min(len(karolar), max(1, min(16, 1024 // w)))
+    sutun = sutun or min(len(karolar), max(1, min(16, 1024 // w), -(-len(karolar) // max(1, TABLO_COK // h))))  # boyu sınırı aşmasın
     s = np.zeros((-(-len(karolar) // sutun) * h, sutun * w, 4), np.uint8)
     for i, x in enumerate(karolar):
         koy(s, w, h, i % sutun, i // sutun, x)
@@ -124,6 +124,8 @@ def harita(b, resim_adi):
     if len(karolar) > 65536:
         raise ValueError("Çizimde çok fazla ayrı karo var. Karo boyunu büyüt.")
     resim, n = set_resmi(karolar, w, h)
+    if max(resim.shape) > TABLO_COK:
+        raise ValueError("Karo seti çok büyük bir resim olurdu. Karo boyunu büyüt.")
     return resim, {
         "type": "map", "version": "1.10", "orientation": "orthogonal", "renderorder": "right-down", "infinite": False, "width": sutun, "height": satir,
         "tilewidth": w, "tileheight": h, "nextlayerid": len(L) + 1, "nextobjectid": 1, "layers": L,

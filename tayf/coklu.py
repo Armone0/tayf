@@ -16,6 +16,8 @@ HDR_PIKSEL = 60e6
 
 def kolaj(resimler, W, H, bosluk, renk):
     """RGB uint8 resimleri sırayla satırlara ya da sütunlara dizer; sayfayı dolduracak kadar ortadan kırpar. bosluk: piksel."""
+    if not resimler:
+        raise ValueError("Kolaj için fotoğraf seçilmedi.")
     oran = np.array([r.shape[1] / r.shape[0] for r in resimler])
     yatay, dikey = _diz(oran, W, H, bosluk), _diz(1 / oran, H, W, bosluk)
     kutular = yatay[1] if yatay[0] <= dikey[0] else [(y0, x0, y1, x1) for x0, y0, x1, y1 in dikey[1]]

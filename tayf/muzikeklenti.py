@@ -127,6 +127,7 @@ class Eklentili:
                 self.eklentiler, self.eklenti_ek = dict(x["l"]), [str(y) for y in x["ek"]]
             except (ValueError, KeyError, OSError, TypeError):
                 pass  # bozuk liste yeniden taranır
+        self.motor.eklenti_klasorleri(self.eklenti_ek)
         self.tarama_isci = Isci(self, False)
         self.tarama_isci.bitti.connect(self._tarandi)
         self.tarama_isci.hata.connect(lambda _, m: self.haber(f"Eklentiler taranamadı: {m}"))
@@ -164,6 +165,7 @@ class Eklentili:
 
     def eklentileri_tara(self):
         self.tarama_dur = False
+        self.motor.eklenti_klasorleri(self.eklenti_ek)
         ek, eski = list(self.eklenti_ek), {y: e for y, e in self.eklentiler.items() if not e["hata"]}  # açılamayanlar yeniden denenir
 
         def ilerle(i, n, ad):

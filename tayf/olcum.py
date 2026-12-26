@@ -120,7 +120,7 @@ def uyum(x):
 
 def nota(f, la=440.0):
     """(MIDI perdesi, sent olarak sapma)"""
-    p = 69 + 12 * np.log2(f / la)
+    p = 69 + 12 * np.log2(max(f, 1e-3) / la)
     return int(round(p)), float((p - round(p)) * 100)
 
 

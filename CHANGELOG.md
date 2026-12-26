@@ -2,6 +2,20 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Düzeltildi
+
+- **Bitig:** karartmanın altında kalan eklenmiş yazı artık aramada ve kopyalanan metinde çıkmaz.
+- **Bozuk dosyalar:** bozuk Ülgen ve Korkut projesi, PowerPoint, WAV, dışa aktarma ayarı ya da çekim tarihi programı hataya düşürmez; ne olduğu yazılır.
+- **Korkut:** projedeki VST3 eklentisi yalnız VST3 klasörlerinden ya da senin eklediğin klasörden açılır; başkasından gelen proje başka yerdeki bir dosyayı çalıştıramaz. Mikrofonla kaydederken başka modüle geçince kayıt biter ve düzene konur. Yapay zekâ izni menüsü burada da var.
+- **Ayzıt:** art arda iki modüle gönderilen fotoğraf birbirinin yerine gitmez. Dışa aktarma iptal edilince kaynak fotoğraf kaydedilmiş gibi yazmaz.
+- **Umay:** seçim yokken katmanın gözüne tıklamak hata vermez, kalem yeni yolu en üste çizer. Tasarım dosyası pencereye bırakılınca açılır; Ülgen, Tulpar ve Ulukayın'da da öyle.
+- **Ulukayın:** en alttaki katmanın karışım modu PDF'te de ekrandaki gibi görünür.
+- **Tulpar:** yazı efekti SVG'ye sessizce atlanarak yazılmaz; gizlemeni ya da PNG seçmeni söyler.
+- **Mergen:** seçim tuvalin dışına taşınınca çizim kilitlenmez. Çok karolu haritada karo seti yeniden açılabilecek boyda kalır.
+- **Akana:** çerçeveyi kesmek içindeki kilitli öğeyi silmez. Arama açıkken geri alınca bulunanların sayısı yenilenir.
+
 ## [2.16] - 2026-12-26
 
 ### Eklendi

@@ -150,6 +150,20 @@ def test_karart():
     assert a[int(q.center().y()), int(q.center().x())].max() < 20 and a[5, 5].min() > 240
 
 
+def test_karart_eklenen():
+    """Karartmanın değdiği eklenmiş yazı aramada ve kopyalanan metinde çıkmaz."""
+    s = P.Sayfa(None, 0, 595, 842, ekler=(yazi("GIZLI 123", 100, 100), yazi("GIZLI değil", 100, 300)))
+    assert len(P.ara([s], "gızlı")) == 2
+    k = s._replace(ekler=(*s.ekler, P.ek("karart", 130, 90, 300, 60)))
+    assert len(P.ara([k], "gızlı")) == 1 and B.PdfPenceresi.sayfa_metni(k) == "GIZLI değil"
+    assert P.kutulardan("vurgu", [QRectF(10, 10, 50, 0)], "#ffe14d")["boy"] > 0
+    try:
+        P.resimden_sayfa(QImage())
+        raise AssertionError("boş resim")
+    except ValueError:
+        pass
+
+
 def test_karart_form():
     """Karartılan form alanının değeri dosyanın form listesinde de kalmaz."""
     n = [b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R]/DA(/Helv 12 Tf 0 g)>>>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",

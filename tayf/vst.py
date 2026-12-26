@@ -24,6 +24,7 @@ import numpy as np
 from ses import BLOK, HIZ
 
 ANAHTAR = "TAYF_EKLENTI_ANAHTAR"
+EK = []  # kullanıcının eklediği klasörler; ses işlemine pencere bildirir
 DENETIM = 8          # otomasyona açık, istenen ayara bağlanabilen denetim sayısı
 EN_GECIK = 4 * HIZ   # bundan uzun bildirilen gecikmeye inanılmaz
 _BAYRAK = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -36,6 +37,14 @@ def klasorler(ek=()):
     else:
         l = [Path.home() / ".vst3", Path("/usr/lib/vst3"), Path("/usr/local/lib/vst3")]
     return list(dict.fromkeys([*l, *map(Path, ek)]))
+
+
+def izinli(yol):
+    """Eklenti yalnız VST3 klasörlerinden ve kullanıcının eklediklerinden açılır: başkasından gelen proje istediği dosyayı çalıştıramasın."""
+    def duz(y):
+        return Path(os.path.normcase(os.path.abspath(y)))
+    y = duz(yol)
+    return y.suffix.lower() == ".vst3" and any(duz(k) in y.parents for k in klasorler(EK))
 
 
 def dosyalar(ek=()):
@@ -124,6 +133,9 @@ class Konak:
         threading.Thread(target=self._baslat, daemon=True).start()
 
     def _baslat(self):
+        if not izinli(self.kimlik[0]):
+            self._bozuldu("Bu eklenti VST3 klasörlerinde değil. Güveniyorsan eklenti menüsünden klasörünü ekle.")
+            return
         from multiprocessing.connection import Client
         ad = f"tayf-eklenti-{uuid.uuid4().hex}"
         adres = rf"\\.\pipe\{ad}" if sys.platform == "win32" else str(Path(tempfile.gettempdir()) / ad)
@@ -214,7 +226,11 @@ class Bagli:
 
     def esle(self, a):
         """Ayarlardaki eklentiyi açar, durumu değiştiyse yollar. Ses üretilen iş parçacığından çağrılmaz."""
-        kimlik, durum = (a.get("yol", ""), a.get("ad", "")), base64.b64decode(a.get("durum") or "")
+        kimlik = a.get("yol", ""), a.get("ad", "")
+        try:
+            durum = base64.b64decode(a.get("durum") or "")
+        except ValueError:  # bozuk dosya: eklenti kendi başlangıcıyla açılır
+            durum = b""
         if self.k is None or self.k.kimlik != kimlik:
             self.kapat()
             if kimlik[0]:

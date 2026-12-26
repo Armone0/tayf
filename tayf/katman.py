@@ -721,8 +721,8 @@ def svg(katmanlar, w, h):
         if not k.gorunur or kirpma_gizli(katmanlar, i):
             continue
         kirpma = yol_kirpmasi(katmanlar, i)
-        if k.ayar or k.stil or k.kirp and kirpma is None:
-            raise ValueError("Ayar katmanı, katman efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
+        if k.ayar or k.stil or k.yazi and k.yazi.get("efekt") or k.kirp and kirpma is None:
+            raise ValueError("Ayar katmanı, katman efekti, yazı efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
         if kirpma is not None:
             s.append(f'<clipPath id="k{i}"><path d="{_svg_yol(kirpma)}" clip-rule="evenodd"/></clipPath><g clip-path="url(#k{i})">')
         T = k.matris()
@@ -828,27 +828,31 @@ def aci_oturt(aci, tuslar):
     return aci % 360
 
 
+def _sayi_oku(x):
+    x = float(x)
+    if not abs(x) < 1e6:  # NaN ve sonsuz da buraya düşer
+        raise ValueError("sayı geçersiz")
+    return x
+
+
+def _renk_oku(r):
+    if r is not None and not QColor(str(r)).isValid():
+        raise ValueError("renk geçersiz")
+    return r and str(r)
+
+
 def _parca_oku(d, derin):
     """Tek şekil yapılırken saklanan özgün şekil; "Geri ayır" bunları geri koyar."""
     v = _vektor_oku(d["vektor"], derin)
     yer = [float(x) for x in d["yer"]]
     if len(yer) != 4 or not all(abs(x) < 1e6 for x in yer) or yer[2] <= 0:
         raise ValueError("şeklin yeri geçersiz")
-    return {"ad": str(d["ad"]), "yer": yer, "vektor": v, "opaklik": min(max(float(d["opaklik"]), 0), 1),
+    return {"ad": str(d["ad"]), "yer": yer, "vektor": v, "opaklik": min(max(_sayi_oku(d["opaklik"]), 0), 1),
             "karisim": d["karisim"] if d["karisim"] in KARISIM else "Normal", "stil": efekt.stil(d["stil"]) if d.get("stil") else None}
 
 
 def _vektor_oku(v, derin=0):
-    def sayi(x):
-        x = float(x)
-        if not abs(x) < 1e6:
-            raise ValueError("şekil noktası geçersiz")
-        return x
-
-    def renk(r):
-        if r is not None and not QColor(str(r)).isValid():
-            raise ValueError("şekil rengi geçersiz")
-        return r and str(r)
+    sayi, renk = _sayi_oku, _renk_oku
     yollar = [{"kapali": bool(y["kapali"]), "n": [[sayi(x) for x in n] for n in y["n"]]} for y in v["yollar"]]
     if not yollar or any(not y["n"] or any(len(n) != 6 for n in y["n"]) for y in yollar):
         raise ValueError("şeklin noktaları eksik")
@@ -878,11 +882,11 @@ def proje_oku(yol, sinif=Katman):
                     pass
                 elif b["yazi"]:
                     y = {"metin": str(b["yazi"]["metin"]), "font": str(b["yazi"]["font"]),
-                         "boy": min(max(int(b["yazi"]["boy"]), 1), 5000), "renk": str(b["yazi"]["renk"]),
+                         "boy": min(max(int(b["yazi"]["boy"]), 1), 5000), "renk": _renk_oku(str(b["yazi"]["renk"])),
                          "kalin": bool(b["yazi"]["kalin"]), "italik": bool(b["yazi"]["italik"]),
                          "kenar": min(max(int(b["yazi"].get("kenar", 0)), 0), 500), "golge": bool(b["yazi"].get("golge")),
                          "kavis": min(max(int(b["yazi"].get("kavis", 0)), -100), 100),
-                         "kenar_renk": str(b["yazi"].get("kenar_renk", "#000000")),
+                         "kenar_renk": _renk_oku(str(b["yazi"].get("kenar_renk", "#000000"))),
                          "harf": min(max(int(b["yazi"].get("harf", 0)), -20), 200)}
                     y.update(metin_kutusu(b["yazi"]))
                     if e := yaziefekt.oku(b["yazi"].get("efekt")):
@@ -891,7 +895,7 @@ def proje_oku(yol, sinif=Katman):
                     im = QImage.fromData(z.read(f"{i}.png")).convertToFormat(BICIM)
                     if im.isNull():
                         raise ValueError(f"{i + 1}. katmanın görüntüsü bozuk")
-                k = sinif(str(b["ad"]), float(b["x"]), float(b["y"]), im, y, v)
+                k = sinif(str(b["ad"]), _sayi_oku(b["x"]), _sayi_oku(b["y"]), im, y, v)
                 k.ayar, k.stil = ayar, efekt.stil(b["stil"]) if b.get("stil") else None
                 if im and isinstance(bagli, dict) and isinstance(bagli.get("yol"), str):
                     p = islem.temizle(bagli.get("ayar"))
@@ -904,12 +908,12 @@ def proje_oku(yol, sinif=Katman):
                     k.maske = maske_resmi(m)
                 k.kirp = i > 0 and b.get("kirp") is True
                 k.kilit, k.grup = b.get("kilit") is True, min(max(int(b.get("grup") or 0), 0), 10 ** 6)
-                k.gorunur, k.opaklik = bool(b["gorunur"]), min(max(float(b["opaklik"]), 0), 1)
+                k.gorunur, k.opaklik = bool(b["gorunur"]), min(max(_sayi_oku(b["opaklik"]), 0), 1)
                 k.karisim = b["karisim"] if b["karisim"] in KARISIM else "Normal"
-                k.olcek, k.aci = min(max(float(b["olcek"]), 0.01), 100), float(b["aci"]) % 360
+                k.olcek, k.aci = min(max(_sayi_oku(b["olcek"]), 0.01), 100), _sayi_oku(b["aci"]) % 360
                 k.hareket = hareket.oku(b.get("hareket"))
                 sonuc.append(k)
-    except (zipfile.BadZipFile, KeyError, TypeError, ValueError) as e:
+    except (zipfile.BadZipFile, KeyError, TypeError, ValueError, OverflowError) as e:
         raise ValueError(f"Proje dosyası okunamadı: {e}") from e
     if not sonuc:
         raise ValueError("Projede katman yok.")
@@ -1034,7 +1038,7 @@ class Sahne(QWidget):
     # --- görünüm ---
 
     def sigdir_orani(self):
-        return min((self.width() - 40) / self.w, (self.height() - 40) / self.h)
+        return min(max(self.width() - 40, 1) / self.w, max(self.height() - 40, 1) / self.h)
 
     def olcek(self):
         return self.oran or self.sigdir_orani()
@@ -1190,7 +1194,7 @@ class Sahne(QWidget):
         else:
             k = self.kalem = vektor_katmani("Yol", [{"kapali": False, "n": [[q.x(), q.y(), 0.0, 0.0, 0.0, 0.0]]}],
                                             None, self.renk.name(), self.kalinlik)
-            self.aktif += 1
+            self.aktif = self.aktif + 1 if self.katman() else len(self.katmanlar)  # seçim yoksa en üste
             self.katmanlar.insert(self.aktif, k)
         self.nokta = 0, len(k.vektor["yollar"][0]["n"]) - 1
         self.tut, self.tutulan, self.oynadi = "yeni", k, True
@@ -2631,7 +2635,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             e.acceptProposedAction()
 
     def dropEvent(self, e):
-        self._resim_ekle(e.mimeData().urls()[0].toLocalFile())
+        yol = e.mimeData().urls()[0].toLocalFile()
+        self.proje_yukle(yol) if yol.lower().endswith(self.UZANTI) else self._resim_ekle(yol)
 
     # --- geçmiş ---
 
@@ -2801,7 +2806,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def _oge_degisti(self, oge):
         k = self.s.katmanlar[len(self.s.katmanlar) - 1 - self.liste.row(oge)]
         k.gorunur, k.ad = oge.checkState() == Qt.Checked, oge.text().strip() or k.ad
-        self.secili_ad.setText(f"Seçili: {self.s.katman().ad}")
+        if self.s.katman():
+            self.secili_ad.setText(f"Seçili: {self.s.katman().ad}")
         self.s.update()
         self.bekle.start()
 

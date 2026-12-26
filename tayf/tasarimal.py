@@ -73,7 +73,7 @@ def ac(yol, ilerle=lambda i, n: True):
         return _pdf(yol, rapor, sayfa_basi), rapor
     try:
         return _Pptx(yol, rapor).belge(sayfa_basi), rapor
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, IndexError, NotImplementedError, RuntimeError) as e:
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, IndexError, NotImplementedError, RuntimeError, AttributeError, TypeError) as e:
         raise ValueError("PowerPoint dosyası okunamadı: bozuk, parolalı ya da eski biçimde (.ppt).") from e
 
 
