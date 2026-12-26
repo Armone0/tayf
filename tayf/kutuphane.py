@@ -7,7 +7,7 @@ from pathlib import Path
 from PyQt5.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QPixmap
 from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
-                             QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
+                             QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
 
 import arsiv
 import dosya
@@ -61,6 +61,7 @@ class Kutuphane(QDialog):
     ac = pyqtSignal(object)
     kunye_degisti = pyqtSignal(dict)  # {yol: {anahtar: değer}}
     adlandirildi = pyqtSignal(dict)  # {eski yol: yeni yol}
+    istendi = pyqtSignal(str, list)  # "kontakt" ya da "moodboard", yollar
     ilerledi = pyqtSignal(str)
 
     def __init__(self, ebeveyn, kayit):
@@ -114,10 +115,19 @@ class Kutuphane(QDialog):
         self.benzer_d, self.ad_d, self.ad_geri = QPushButton("Benzerleri bul"), QPushButton("Yeniden adlandır..."), QPushButton("Adlandırmayı geri al")
         self.benzer_d.setToolTip("Ekrandaki fotoğraflar arasında aynı ve benzer olanları yan yana getirir; hiçbirini silmez")
         self.ad_geri.hide()
+        self.arac_d, m = QPushButton("Araçlar"), QMenu(self)
+        self.secim_isi = [m.addAction(ad, lambda f=f: f(self._secili())) for ad, f in (
+            ("Seçililerden kontakt baskı (PDF)...", lambda s: self.istendi.emit("kontakt", s)),
+            ("Seçililerden moodboard (Akana'da)", lambda s: self.istendi.emit("moodboard", s)),
+            ("Seçilileri etiketlerine göre klasörle...", self._klasorle_sor))]
+        m.addSeparator()
+        m.addAction("Taşınmış fotoğrafları ve klasörleri bul...", self.kayip_bul)
+        m.aboutToShow.connect(lambda: [e.setEnabled(bool(self._secili())) for e in self.secim_isi])
+        tema.menu_tak(self.arac_d, m)
         ust, alt = QHBoxLayout(), QHBoxLayout()
         for o, pay in ((self.ara, 1), (self.yildiz, 0), (self.isaret, 0), (self.klasor, 0), (self.makine, 0), (self.lens, 0), (ekle, 0), (self.kaldir, 0)):
             ust.addWidget(o, pay)
-        for o in (self.koleksiyon, sakla, self.kol_sil, self.sira, self.grupla, None, self.benzer_d, self.etiket_d, self.ad_d, self.ad_geri):
+        for o in (self.koleksiyon, sakla, self.kol_sil, self.sira, self.grupla, None, self.benzer_d, self.etiket_d, self.ad_d, self.ad_geri, self.arac_d):
             alt.addWidget(o) if o is not None else alt.addStretch(1)  # boş QComboBox yanlış sayılır
         self.liste = QListWidget()
         self.liste.setViewMode(QListWidget.IconMode)
@@ -506,6 +516,61 @@ class Kutuphane(QDialog):
             if d.exec_() == QDialog.Accepted and self._ad_uygun(secili, False):
                 self.adlandir(d.plan)
 
+    def _klasorle_sor(self, secili):
+        if not self._ad_uygun(secili, False):
+            return
+        try:
+            plan = arsiv.klasor_plani([(y, self.kunyeler[y]["etiket"]) for y in secili])
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Klasörle", str(e))
+            return
+        if not plan:
+            QMessageBox.information(self, "Klasörle", "Taşınacak fotoğraf yok: seçililerin etiketi yok ya da zaten etiketinin klasöründe.")
+            return
+        adlar = list(dict.fromkeys(y.parent.name for _, y in plan))
+        if QMessageBox.question(self, "Klasörle", f"{len(plan)} fotoğraf, ayarlarıyla birlikte bulunduğu yerdeki şu klasörlere taşınsın mı?\n\n"
+                                f"{', '.join(adlar[:12])}{'...' if len(adlar) > 12 else ''}\n\nBirden çok etiketi olan, ilk etiketinin klasörüne gider. "
+                                "Sonra geri alabilirsin.") == QMessageBox.Yes:
+            self.adlandir(plan)
+
+    def kayip_bul(self):
+        """Yeri değişmiş kütüphane klasörlerini ve fotoğrafı dışarıda taşınmış ayar dosyalarını bulup bağlar."""
+        self.yazilani_kaydet()
+        if self.araniyor or any(k["bilgi"] is None for k in self.kunyeler.values()):
+            QMessageBox.information(self, "Taşınmış fotoğraflar", "Kütüphane hâlâ okunuyor. Birazdan yeniden dene.")
+            return
+        for k in [k for k in self.klasorler if not Path(k).is_dir()]:
+            if QMessageBox.question(self, "Taşınmış klasör", f"Bu klasör yerinde yok:\n{k}\n\nYeni yerini göstermek ister misin?") != QMessageBox.Yes:
+                continue
+            yeni = QFileDialog.getExistingDirectory(self, f"{Path(k).name} nerede?")
+            if yeni:
+                yeni = str(Path(yeni))
+                self.klasorler = list(dict.fromkeys(yeni if x == k else x for x in self.klasorler))
+                for x in self.koleksiyonlar:
+                    x["klasor"] = yeni if x["klasor"] == k else x["klasor"]
+                self._kaydet()
+                self.yenile()
+                return  # ayarlar yeni yer tarandıktan sonra aranır
+        liste = arsiv.sahipsizler(self.klasorler, self.kunyeler)
+        bulunan = [(e, y) for e, y in liste if y]
+        kalan = "\n".join(str(e) for e, y in liste if not y)
+        kalan = f"\n\nŞu fotoğraflar bulunamadı; bulundukları klasörü kütüphaneye ekleyip yeniden dene:\n{kalan[:600]}" if kalan else ""
+        if not bulunan:
+            QMessageBox.information(self, "Taşınmış fotoğraflar", "Fotoğrafından ayrı kalmış ayar yok." if not liste else "Ayarı olan ama kendisi yerinde olmayan fotoğraf var." + kalan)
+            return
+        if QMessageBox.question(self, "Taşınmış fotoğraflar", f"{len(bulunan)} fotoğraf başka klasöre taşınmış, ayarları eski yerinde kalmış. "
+                                f"Ayarları yanlarına taşınsın mı?{kalan}") != QMessageBox.Yes:
+            return
+        hata = self.engel([y for _, y in bulunan])  # açık fotoğrafın ayarı ekrandakiyle çakışmasın
+        for e, y in bulunan if not hata else []:
+            try:
+                arsiv.sahiplendir(e, y)
+            except OSError as h:
+                hata = f"{e.name}: {h}"
+        self.yenile()
+        if hata:
+            QMessageBox.warning(self, "Taşınmış fotoğraflar", hata)
+
     def ad_geri_al(self):
         if self._ad_uygun(list(self.son_ad), False):
             self.adlandir(list(self.son_ad.items()))
@@ -530,6 +595,7 @@ class Kutuphane(QDialog):
         if not hata:
             self.son_ad = {} if plan == list(self.son_ad.items()) else {y: e for e, y in yeni.items()}
             self.ad_geri.setVisible(bool(self.son_ad))
+            self.ad_geri.setText("Taşımayı geri al" if any(e.parent != y.parent for e, y in self.son_ad.items()) else "Adlandırmayı geri al")
         elif yeni:
             self.son_ad = {}
             self.ad_geri.hide()

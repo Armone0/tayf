@@ -41,7 +41,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 - **Bölgesel ayar:** fırça, doğrusal, dairesel, renge ve parlaklığa göre maske; gökyüzünü, konuyu ve tıkladığın nesneyi kendisi bulur; seçtiğin yeri mercek gibi bulanıklaştırır, minyatür (tilt-shift) yapar; maskeler birbirine eklenir, birbirinden çıkarılır
 - **Onarım:** leke silme, otomatik ışık ve beyaz ayarı, beyaz ayarı damlalığı, eğiklik ve perspektif (istersen kendisi düzeltir), kırpma önerisi, fıçı ve renk saçılması düzeltme
 - **Hazır ayarlar:** her biri kendi fotoğrafının üstünde küçük resim olarak görünür; gücünü ayarlar, kendininkini kaydeder, günceller, adını değiştirirsin; beğendiğin başka bir fotoğrafın renklerini alırsın; `.cube` LUT açar, ayarlarını tek dosya olarak paylaşırsın
-- **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma
+- **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma, etikete göre klasörleme, kontakt baskı, moodboard
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), uzun pozlama, yıldız izi, ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla netleştirme ve büyütme:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin

@@ -12,6 +12,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ayzıt, mercek bulanıklığı ve minyatür (tilt-shift):** maskelerin "Daha fazla ayar" bölümünde Bulanıklık var; konuyu seçip maskeyi ters çevirince arka plan bulanıklaşır, ışıklar yuvarlak büyür. Araçlar > Yeni maske > Minyatür, sokağı ve manzarayı maket gibi gösterir.
 - **Ayzıt, kırpma önerisi:** Kırpma bölümündeki "Kırpma öner" konuya ve yüzlere bakıp en çok üç kırpma gösterir; seçtiğin orana uyar.
 - **Ayzıt, dışa aktarırken yazar, telif ve konum:** adını ve telif yazını dosyanın bilgilerine ekler; çekim bilgisini konum olmadan da yazabilirsin. Seçimlerin hatırlanır.
+- **Kütüphane, Araçlar:** seçtiklerinden adları yazılı kontakt baskı (PDF) ya da Akana'da ortak renkleriyle moodboard yapar; etiketlerine göre klasörlere ayırır (geri alınır); dışarıda taşıdığın fotoğrafın eski yerinde kalan ayarını bulup yanına götürür.
 - **Ayzıt, tek renk ayarı:** Renk karışımındaki "Nokta rengi" ile fotoğrafta bir renge tıkla; yalnız o rengin tonu, doygunluğu, parlaklığı ve yayılımı değişir. En çok 8 renk seçilir, ayarlar hazır ayara ve kopyalamaya da girer.
 - **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
 - **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.

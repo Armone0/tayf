@@ -990,11 +990,35 @@ class Pencere(AnaPencere):
             k.ac.connect(self._kutuphaneden)
             k.kunye_degisti.connect(self._kunye_yaz)
             k.adlandirildi.connect(self._adlandirildi)
+            k.istendi.connect(self._kutuphane_isi)
             k.engel = self._ad_engeli
         self._durdu()  # açık fotoğrafın yıldızı da görünsün
         self.kutuphane.show()
         self.kutuphane.activateWindow()
         self.kutuphane.yenile()
+
+    def _kutuphane_isi(self, ne, yollar):
+        """Kütüphanede seçilenlerden kontakt baskı ya da moodboard; fotoğraflar düzenlenmiş hâliyle gelir."""
+        cok = {"kontakt": 500, "moodboard": 40}[ne]
+        if len(yollar) > cok:
+            QMessageBox.information(self.kutuphane, "Çok fazla fotoğraf", f"En çok {cok} fotoğraf seç.")
+            return
+        self._durdu()
+
+        def kucuk(y, uzun):
+            return islem.sekiz_bit(islem.isle(islem.kucult(self._ac_adli(y), uzun), dosya.ayar_oku(y)[0]))
+        if ne == "moodboard":
+            self.bildir(f"{len(yollar)} fotoğraf tahta için hazırlanıyor...")
+            self.coklu_isci.ekle(("moodboard", yollar), lambda: [kucuk(y, 1200) for y in yollar])
+            return
+        sutun, tamam = QInputDialog.getInt(self.kutuphane, "Kontakt baskı", "Bir satırda kaç fotoğraf olsun?", 4, 1, 8)
+        if not tamam:
+            return
+        ilk = Path(self.ayar.value("aktar_klasor", str(yollar[0].parent))) / "kontakt.pdf"
+        hedef, _ = QFileDialog.getSaveFileName(self.kutuphane, "Kontakt baskıyı kaydet", str(dosya.bos_ad(ilk)), "PDF (*.pdf)")
+        if hedef:
+            hedef = Path(hedef if hedef.lower().endswith(".pdf") else hedef + ".pdf")
+            self._aktar_ekle(hedef, lambda: dosya.pdf_yaz(hedef, coklu.kontakt((kucuk(y, 1600 // sutun + 200) for y in yollar), [y.name for y in yollar], sutun), 200))
 
     def _kutuphaneden(self, yol):
         if not yol.exists():
@@ -2618,6 +2642,11 @@ class Pencere(AnaPencere):
         kaynak = self.yol
         if tur == "buyut":
             kaynak, self.buyuyen = self.buyuyen, None
+        if tur == "moodboard":
+            self._tahta_goster()
+            if self.tahta._dene("Eklenemedi", lambda: self.tahta.pano_al(sonuc, coklu.ana_renkler(sonuc))):
+                self._geldi(self.tahta, "Moodboard hazır. Fotoğrafları istediğin yere taşı, üstüne not yaz.")
+            return
         if tur == "kolaj":
             self._kolaj_sor(KolajPenceresi(self, self.ayar, sonuc), veri)
             return
