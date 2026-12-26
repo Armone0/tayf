@@ -89,6 +89,69 @@ def bilgi_yaz(exif, ne="hepsi", yazar="", telif=""):
     return e.tobytes() if len(e) else b""
 
 
+TIFF_BILGI = {270, 271, 272, 305, 306, 315, 316, 18246, 33432, 34665, 34853, *range(40091, 40096)}  # ötekiler pikselin dizilişini anlatır
+_TUR_BOY = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
+
+
+def _ifd_oku(b, yon, yer):
+    """TIFF dizinindeki girdiler: {etiket: (tür, sayı, küçük uçlu bayt)}. Bozuk girdi atlanır."""
+    n, sonuc = struct.unpack_from(yon + "H", b, yer)[0], {}
+    for i in range(n):
+        y = yer + 2 + 12 * i
+        t, tur, sayi = struct.unpack_from(yon + "HHI", b, y)
+        boy = _TUR_BOY.get(tur, 0) * sayi
+        if boy > 4:
+            y = struct.unpack_from(yon + "I", b, y + 8)[0] - 8
+        veri = b[y + 8:y + 8 + boy]
+        if not boy or len(veri) < boy:
+            continue
+        birim = {5: 4, 10: 4}.get(tur, _TUR_BOY[tur])  # kesirli sayı iki ayrı tam sayıdır
+        if yon == ">" and birim > 1:
+            veri = np.frombuffer(veri, f">u{birim}").astype(f"<u{birim}").tobytes()
+        sonuc[t] = tur, sayi, veri
+    return sonuc
+
+
+def tiff_bilgi(veri, exif=b""):
+    """OpenCV'nin yazdığı TIFF'e sRGB profilini ve çekim bilgisini ekler: pikseller yerinde kalır, yeni dizin sona yazılır.
+    Pillow 16 bit renkli TIFF yazamadığı için elle."""
+    veri = bytearray(veri)
+    if veri[:4] != b"II*\0":
+        return veri
+    ana = _ifd_oku(veri, "<", struct.unpack_from("<I", veri, 4)[0])
+    ana[34675] = 7, len(SRGB.tobytes()), SRGB.tobytes()
+
+    def ekle(b):
+        if len(veri) % 2:
+            veri.append(0)
+        yer = len(veri)
+        veri.extend(b)
+        return yer
+
+    def dizin(girdi):
+        satir = [struct.pack("<HHI", t, tur, sayi) + (b.ljust(4, b"\0") if len(b) <= 4 else struct.pack("<I", ekle(b)))
+                 for t, (tur, sayi, b) in sorted(girdi.items())]
+        return ekle(struct.pack("<H", len(satir)) + b"".join(satir) + bytes(4))
+
+    e = exif.removeprefix(b"Exif\0\0")
+    if e[:2] in (b"II", b"MM"):
+        yon = "<" if e[:2] == b"II" else ">"
+        try:
+            gelen = {t: v for t, v in _ifd_oku(e, yon, struct.unpack_from(yon + "I", e, 4)[0]).items() if t in TIFF_BILGI}
+            alt = {t: _ifd_oku(e, yon, struct.unpack("<I", gelen.pop(t)[2])[0]) for t in (34665, 34853) if t in gelen}
+        except struct.error:  # bozuk çekim bilgisi resmin kaydedilmesini engellemesin
+            gelen, alt = {}, {}
+        ana.update(gelen)
+        for t, g in alt.items():
+            g.pop(40965, None)  # birlikte çalışma dizini: yeri değişti, işe yarar bilgi taşımaz
+            if g:
+                ana[t] = 4, 1, struct.pack("<I", dizin(g))
+    yer = dizin(ana)
+    if len(veri) < 2 ** 32:
+        struct.pack_into("<I", veri, 4, yer)
+    return veri
+
+
 def _on_alti_bit(yol, a):
     """OpenCV'nin atladıkları: saydam yer beyaz olur, renk profili sRGB'ye çevrilir, çekim bilgisi okunur."""
     try:
@@ -99,7 +162,7 @@ def _on_alti_bit(yol, a):
             exif = _exif(im)
     except OSError:
         return a, b""  # Pillow bu türü tanımıyor; pikseller yine de sağlam
-    if icc:
+    if icc and icc != SRGB.tobytes():
         a = _srgbye(a, icc)
     if alfa is not None and alfa.shape[:2] == a.shape[:2]:
         a = (a * alfa + 65535 * (1 - alfa) + 0.5).astype(np.uint16)
@@ -415,7 +478,7 @@ def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, 
         ok, veri = cv2.imencode(".tif", cv2.cvtColor(c, cv2.COLOR_RGB2BGR, dst=c))
         if not ok:
             raise OSError("TIFF oluşturulamadı.")
-        bayt_yaz(hedef, veri)
+        bayt_yaz(hedef, tiff_bilgi(veri, exif))
         return
     else:
         r = Image.fromarray(c)

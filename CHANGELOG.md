@@ -6,6 +6,21 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Komut arama:** her modülde ve ana menüde Ctrl+K; menülerdeki komutları, modülleri ve son açtığın dosyaları yazarak bulur, Enter ile çalıştırır. Kütüphane ile Mergen'in karo seti Ctrl+Shift+K oldu.
+- **Son açılanlar:** ana menünün altında ve modüllerin Dosya menüsünde. Dosya, en son açıldığı modülde açılır.
+- **Seçimin üstünde araç çubuğu:** Akana, Umay, Ulukayın ve Tulpar'da seçili öğenin üstünde çoğaltma, sıralama, kilit ve silme; Akana'da renkler de. Görünüm menüsünden kapanır.
+- **Ayzıt, film şeridi süzgeci:** şeridin solundaki huniden yıldıza, bayrağa ya da renge göre süzersin; altında kaç fotoğrafın göründüğü yazar.
+- **Ayzıt, 16 bit TIFF:** çekim bilgisi, yazar, telif ve renk profili artık TIFF'e de yazılır.
+- **Ülgen, katman klasörleri:** katmanları Ctrl ya da Shift ile seç, Ctrl+G ile klasöre koy. Klasör birlikte gizlenir, solar, karışır, taşınır, çoğalır, silinir; Ctrl+M ile tek resim olur.
+- **Ülgen, PSD açma:** Photoshop dosyaları (`.psd`, `.psb`) katmanları, klasörleri, maskeleri ve efektleriyle açılır; düz renkli şekiller ve tek biçimli yazılar düzenlenebilir gelir. Karşılığı olmayanları söyler. Açık işe klasör olarak da eklenir.
+- **Ülgen, kalem basıncı:** çizim tabletinde bastıkça iz kalınlaşır; Araçlar > Kalem basıncı'ndan koyuluğu da değiştirebilir.
+- **Umay, her sayfada duranlar:** alttaki "Her sayfada" ile logo ve sayfa numarası gibi öğeleri bir kez koyarsın, bütün sayfalarda üstte görünür; istemediğin sayfada gizlersin. Hareket de verebilirsin: sayfa değişince baştan başlamaz.
+- **Umay, PowerPoint:** aşağı doğru birleşik tablo hücreleri tek kutu gelir; kesikli çizgi ve ok ucu korunur.
+- **Mergen, katman kilidi:** kilitli katmana çizilmez, silinmez, birleştirilmez (Ctrl+Alt+L).
+- **Mergen, hareketli WebP ve PNG:** Dışa aktar'da GIF'in yanında iki tür daha; renk sayısı sınırsızdır, yarı saydam pikseller korunur.
+- **Akana, PDF:** Dışa aktar'da PDF; çizgiler ve yazılar büyütünce bozulmaz. Çerçevelerin varsa her biri ayrı sayfa olur.
+- **Akana, SVG açma:** kutular, elipsler, çizgiler ve yazılar düzenlenebilir gelir; açık tahtaya da eklenir. Tahtanın çizemediği parça resim olur.
+- **Akana, öğe listesi:** sağda bütün öğeler sırayla durur; tıkla ve bul, sürükle ve öne ya da arkaya al.
 - **Ulukayın, akan yazı:** kutuya sığmayan yazı yeni sayfalara ya da başka kutulara akar. Yazıyı ya da kutuyu değiştirince gerisi kendiliğinden yeniden akar; bir kutuyu silince yazısı kaybolmaz.
 - **Ulukayın, birden çok ana sayfa:** kapak, bölüm başı gibi ayrı ana sayfalar yaparsın, her sayfa için hangisinin görüneceğini soldan seçersin.
 - **Ulukayın, matbaa PDF'i:** Dışa aktar'da CMYK PDF, istersen kesim çizgileriyle. Matbaanın renk profilini Dosya > Matbaa renk profili ile verirsin; vermezsen Windows'taki kullanılır.

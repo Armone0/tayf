@@ -29,7 +29,7 @@ BOYUTLAR = {"A4 (210 x 297 mm)": ("mm", 210, 297, 300), "A5 (148 x 210 mm)": ("m
             "Kare (1080 x 1080)": ("px", 1080, 1080, 96), "Dikey gönderi (1080 x 1350)": ("px", 1080, 1350, 96),
             "Hikâye (1080 x 1920)": ("px", 1080, 1920, 96)}
 SINIR = {"w": (1, 30000), "h": (1, 30000), "dpi": (30, 1200), "kenar": (0, 500), "sutun": (1, 12), "aralik": (0, 200), "tasma": (0, 50)}
-EK_SINIR = {"sure": (0.5, 60), "gecis": (0, 2)}  # Umay'ın hareketli tasarımı: sayfanın saniyesi, sayfa geçişi (hareket.GECISLER); olmayabilir
+EK_SINIR = {"sure": (0.5, 60), "gecis": (0, 2), "ustte": (0, 1)}  # Umay'ın hareketli tasarımı: sayfanın saniyesi, sayfa geçişi (hareket.GECISLER); olmayabilir
 BILGI = {"w": 2480, "h": 3508, "dpi": 300, "kenar": 15.0, "sutun": 1, "aralik": 5.0, "tasma": 3.0}  # kenar, aralik, tasma: mm
 EN_COK = 500  # belgedeki sayfa
 EN_COK_ANA = 40
@@ -147,11 +147,14 @@ class Metin(Katman):
         c.restore()
 
 
+_BOS = []  # ana sayfası olmayan sayfa; hep aynı liste ki küçük resim boşuna yeniden çizilmesin
+
+
 def ana_sayfasi(belge, i):
     """i. sayfanın ana sayfasındaki katmanlar. hangi: sayfa sayfa 0 asıl ana sayfa, 1 ve üstü analar'daki, -1 hiçbiri; olmayabilir."""
     h = belge.get("hangi") or ()
     n, analar = h[i] if 0 <= i < len(h) else 0, belge.get("analar") or ()
-    return belge["ana"] if n == 0 else analar[n - 1][1] if 0 < n <= len(analar) else []
+    return belge["ana"] if n == 0 else analar[n - 1][1] if 0 < n <= len(analar) else _BOS
 
 
 def sayfa_katmanlari(ana, sayfa, no):
@@ -164,6 +167,13 @@ def sayfa_katmanlari(ana, sayfa, no):
             k.degisti()
         alt.append(k)
     return alt + sayfa
+
+
+def sayfada(belge, i, sayfa=None):
+    """i. sayfada görünen bütün katmanlar. sayfa: açık sayfanın canlı katmanları. bilgi["ustte"]: ana sayfa öğeleri üstte durur (Umay)."""
+    sayfa = belge["sayfalar"][i] if sayfa is None else sayfa
+    ana = sayfa_katmanlari(ana_sayfasi(belge, i), [], i + 1)
+    return sayfa + ana if belge["bilgi"].get("ustte") else ana + sayfa
 
 
 # ---------- belge dosyası (.tsf) ----------
@@ -245,7 +255,7 @@ def pdf_yaz(yol, belge, tasma=False, cmyk=False, profil=None, isaret=False):
         if isaret:
             _isaret_ciz(c, b, pay)
             c.setClipRect(QRectF(-pay, -pay, b["w"] + 2 * pay, b["h"] + 2 * pay))
-        katmanlar = sayfa_katmanlari(ana_sayfasi(belge, i), sayfa, i + 1)
+        katmanlar = sayfada(belge, i)
         # shortcut: Qt'nin PDF'i karışım modu ve yumuşak kırpma bilmez; öyle bir katman ve altındakiler belge çözünürlüğünde tek resim olur
         n = max((j + 1 for j, k in enumerate(katmanlar) if k.gorunur and (k.ayar or k.stil or k.kirp and yol_kirpmasi(katmanlar, j) is None or k.karisim != "Normal")), default=0)
         if n:
@@ -288,14 +298,14 @@ class SayfaTuvali(DuzenTuvali):
     def __init__(self):
         super().__init__()
         self.kareli = QBrush(Qt.white)  # kâğıt
-        self.altlik, self.bilgi, self.karsi, self.akis_no = [], BILGI, None, {}  # akis_no: id(katman) -> zincirdeki sırası
+        self.altlik, self.ustluk, self.bilgi, self.karsi, self.akis_no = [], [], BILGI, None, {}  # akis_no: id(katman) -> zincirdeki sırası
 
     def alan(self):
         t = px(self.bilgi, self.bilgi["tasma"])
         return QRectF(-t, -t, self.w + 2 * t, self.h + 2 * t)
 
     def cizilecek(self):
-        return self.altlik + self.katmanlar
+        return self.altlik + self.katmanlar + self.ustluk
 
     def mousePressEvent(self, e):
         q = self.tuvale(e.localPos()) if self.w else None
@@ -622,7 +632,7 @@ class Sayfa(DuzenStudyo):
 
     def _kapak_resmi(self):
         import sablon
-        return sablon.kucuk_resim(self.s.w, self.s.h, sayfa_katmanlari(ana_sayfasi(self._belge(), 0), self.sayfalar[0], 1))
+        return sablon.kucuk_resim(self.s.w, self.s.h, sayfada(self._belge(), 0))
 
     def belge_ayarlari(self):
         d = BelgePenceresi(self, "Belge ayarları", self.bilgi)
@@ -1057,7 +1067,8 @@ class Sayfa(DuzenStudyo):
             s.aktif = -1
         b = s.bilgi = self.bilgi
         s.birim = (1.0, "px", 20) if b["dpi"] == 96 else (b["dpi"] / 25.4, "mm", 5)  # 96 dpi: ekran için tasarım
-        s.altlik = [] if self.yer < 0 else sayfa_katmanlari(ana_sayfasi(self._belge(), self.yer), [], self.yer + 1)
+        ana = [] if self.yer < 0 else sayfa_katmanlari(ana_sayfasi(self._belge(), self.yer), [], self.yer + 1)
+        s.altlik, s.ustluk = (self.sayfalar[0] if self.yer < 0 and self.sayfalar else [], ana) if b.get("ustte") else (ana, [])
         s.akis_no = {id(k): n for L in akis.zincirler([s.katmanlar if i == self.yer else L for i, L in enumerate(self.sayfalar)])[0].values()
                      for n, (i, _, k) in enumerate(L, 1) if i == self.yer} if self.yer >= 0 else {}
         kenar, t = px(b, b["kenar"]), px(b, b["tasma"])
@@ -1093,7 +1104,7 @@ class Sayfa(DuzenStudyo):
             kutu = self.sayfa_liste.iconSize()
             o = min(kutu.width() / w, kutu.height() / h) * self.devicePixelRatioF()
             # açık sayfanın canlı katmanları: küçültülmüş kopyaları önbellekte durur
-            katmanlar = sayfa_katmanlari(ana, self.s.katmanlar if i == self.yer else self.sayfalar[i], i + 1)
+            katmanlar = sayfada(self._belge(), i, self.s.katmanlar if i == self.yer else None)
             ara = bos(max(1, round(w * o)), max(1, round(h * o)))
             katmanlari_ciz(ara, katmanlar, QTransform.fromScale(o, o), None, lambda k: o)
             r = QPixmap(ara.size())
@@ -1256,7 +1267,7 @@ class Sayfa(DuzenStudyo):
         im = bos(w, h)
         im.fill(Qt.white)
         c = QPainter(im)
-        c.drawImage(0, 0, birlestir(sayfa_katmanlari(ana_sayfasi(self._belge(), i), self.sayfalar[i], i + 1), w, h))
+        c.drawImage(0, 0, birlestir(sayfada(self._belge(), i), w, h))
         c.end()
         return im
 

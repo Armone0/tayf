@@ -829,11 +829,14 @@ def main(cikti):
         w.e_en_az[3].trigger()
         w.serit.selectAll()
         assert sorted(y.name for y in w._secili()) == ["foto 0.jpg", "foto 1.png"], "gizlenen fotoğraf toplu işleme girmemeli"
+        n = w.serit.count()
+        assert w.suz_sayi.text() == f"2 / {n}" and w.e_suz_yok.isEnabled(), "şeritteki huni kaç fotoğrafın göründüğünü söylemeli"
         cek("16_yildiz")
         w.serit.clearSelection()
         w._gez(1)
         bekle(lambda: w.yol.name == "foto 1.png")
-        w.e_en_az[0].trigger()
+        w.e_suz_yok.trigger()
+        assert w.suz_sayi.text() == str(n) and w.e_en_az[0].isChecked() and not w.e_suz_yok.isEnabled()
         # iki fotoğrafı karşılaştırma
         import karsilastir
         w.serit.clearSelection()

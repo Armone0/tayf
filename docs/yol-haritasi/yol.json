@@ -117,7 +117,12 @@
   {"id": "kutucek", "ad": "Sayı kutularını fareyle çekerek ayarlama", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Bütün modüllerde; Shift hızlandırır, Ctrl inceltir, bir çekiş tek geri alma."},
   {"id": "kapatma", "ad": "Çarpı yalnız modülü kapatır, saatin yanında bekleme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Arkadaki açık işe ya da ana menüye döner. Bekleme Ayarlar'dan açılır."},
   {"id": "kesikok", "ad": "Tulpar'da SVG açma, kesikli çizgi ve ok ucu", "m": "tulpar", "d": "bitti", "ilgili": ["5.1"], "not": "Şekil, yazı, geçiş ve gruplar düzenlenebilir gelir."},
-  {"id": "analar", "ad": "Birden çok ana sayfa, akan yazı ve CMYK PDF", "m": "ulukayin", "d": "bitti", "ilgili": ["4.5", "4.8"], "not": "Sığmayan yazı yeni sayfalara kendisi akar."}
+  {"id": "komutara", "ad": "Komut arama (Ctrl+K), son açılanlar, seçimin üstünde araç çubuğu", "m": "ortak", "d": "bitti"},
+  {"id": "suzserit", "ad": "Film şeridi süzgeci, TIFF'e çekim bilgisi", "m": "ayzit", "d": "bitti"},
+  {"id": "analar", "ad": "Birden çok ana sayfa, akan yazı ve CMYK PDF", "m": "ulukayin", "d": "bitti", "ilgili": ["4.5", "4.8"], "not": "Sığmayan yazı yeni sayfalara kendisi akar."},
+  {"id": "tahtapdf", "ad": "Akana'da PDF, SVG açma ve öğe listesi", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "not": "Her çerçeve PDF'te ayrı sayfa olabilir."},
+  {"id": "pikselkilit", "ad": "Mergen'de katman kilidi, hareketli WebP ve PNG", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"]},
+  {"id": "tasarimher", "ad": "Umay'da her sayfada duran ve hareket eden öğeler", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul", "5.8"]}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -185,14 +190,14 @@
   {"id": "6.12", "ad": "RAW'ı daha çok gerçek dosyayla deneme", "m": "ayzit", "d": "plan", "ilgili": ["cekimisigi"], "not": "İlk örnek dosya geldi.", "onay": "örnek dosyalar"}
 ]},
 {"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"Katmanlarla rahat çalışma ve Photoshop dosyaları.","isler":[
-  {"id": "7.1", "ad": "Katman grupları, kilit ve arama", "m": "ulgen", "d": "plan", "ilgili": ["pulgen"]},
+  {"id": "7.1", "ad": "Katman klasörleri", "m": "ulgen", "d": "bitti", "ilgili": ["pulgen"]},
   {"id": "7.2", "ad": "Kabartma, iç parıltı, saten", "m": "ulgen", "d": "plan", "ilgili": ["ayarkatman"]},
   {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "plan"},
   {"id": "7.4", "ad": "Saç kenarı inceltme", "m": "ulgen", "d": "plan", "ilgili": ["arkaplan"]},
   {"id": "7.5", "ad": "Kukla bükme, perspektifli klon", "m": "ulgen", "d": "plan", "bekler": ["2.1"]},
   {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "plan"},
-  {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "plan", "not": "Denemek için tablet gerekir."},
-  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "plan", "bekler": ["7.1"], "onay": "paket"}
+  {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "bitti", "not": "Gerçek tabletle denenmedi."},
+  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "bitti", "ilgili": ["7.1"], "not": "Paket gerekmedi, okuyucusu kendimizin."}
 ]},
 {"id":"faz8","no":"Faz 8","ad":"Yeni yapay zekâ modelleri","tarih":"","ozet":"Her model ayrı onay ister, yavaş ya da kötü olan eklenmez.","isler":[
   {"id": "8.1", "ad": "Ekran kartıyla hızlandırma", "m": "ortak", "d": "plan", "onay": "paket"},

@@ -18,6 +18,7 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import egitim
 import hareket as H
 import ogecikar
+import sayfa as S
 import tasarim as T
 import tasarimciz as Z
 import tasarimhareket as R
@@ -634,6 +635,54 @@ def test_hareket(d):
         kapat(p)
 
 
+def test_her_sayfada(d):
+    """Her sayfada duran öğe üstte görünür, hareketi sayfa değişince baştan başlamaz; istenen sayfada gösterilmez."""
+    p = pencere()
+    try:
+        p.sablon_koy(SABLON["Yeni ürün"](), "Yeni ürün")
+        p.bolum_ac("hareket")
+        for _ in range(2):
+            p._yeni_sayfa([k.kopya() for k in p.s.katmanlar])
+        p.ana_d.click()
+        assert p.yer == -1 and not p.s.katmanlar and p.s.altlik, "düzenlerken ilk sayfa altta görünür"
+        p.oge_koy("Şekiller", next(iter(T.OGELER["Şekiller"])), QPointF(120, 120))
+        k = p.s.katmanlar[-1]
+        k.vektor["dolgu"] = "#ff00ff"
+        p.adim()
+        p.renk_degis("#ff00ff", "#00ff00")
+        p.hareket_ver("giris", "Yükselme")
+        if p.onizleme:
+            p.onizleme.kapat()
+        assert p.ana[0].hareket and not any(k.hareket for s in p.sayfalar for k in s)
+        p.ana_d.click()
+        assert p.yer == 0 and p.s.ustluk and not p.s.altlik
+
+        def yesil(im):
+            a = dizi(im).astype(int)
+            return bool(((a[..., 1] > 200) & (a[..., 0] < 90) & (a[..., 2] < 90)).any())
+        b = p._belge()
+        assert all(yesil(birlestir(S.sayfada(b, i), p.s.w, p.s.h)) for i in range(3))
+        o = R.Oynatici(b, 0.2)
+        assert R.hareketli(b) and not yesil(o.resim(0)) and yesil(o.resim(o.sayfa - 0.05)) and yesil(o.resim(o.sayfa + 0.01)), "ikinci sayfada yeniden girmez"
+        p.sayfaya_git(1)
+        p.e_ana_yok.trigger()
+        b = p._belge()
+        assert p.e_ana_yok.isChecked() and [yesil(birlestir(S.sayfada(b, i), p.s.w, p.s.h)) for i in range(3)] == [True, False, True]
+        belge_yaz(d / "her.tds", b)
+        b = belge_oku(d / "her.tds")
+        assert b["bilgi"]["ustte"] and b["hangi"] == [0, -1, 0] and b["ana"][0].hareket
+        p.sayfaya_git(-1)
+        p.grab()
+        p.zemin_koy("#112233")
+        assert p.yer == 0 and len(p.ana) == 1, "zemin sayfaya gider"
+        p.sayfaya_git(-1)
+        p.palet_uygula(next(iter(T.PALETLER)))
+        p.hareket_kaldir()
+        assert not p.ana[0].hareket
+    finally:
+        kapat(p)
+
+
 def test_uygulama(klasor):
     """Ana menüden açılır, Gönder iki yöne çalışır, eğitim baştan sona yapılır."""
     p = uygulama.Pencere()
@@ -675,7 +724,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici)), lambda: test_hareket(Path(gecici))):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici)), lambda: test_hareket(Path(gecici)), lambda: test_her_sayfada(Path(gecici))):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

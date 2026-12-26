@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QToolButt
 
 import gecis
 import tema
-from kisayol import AYARLAR
+from kisayol import AYARLAR, KOMUT_ARA
 from parcalar import YerliMenu
 
 # Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta. (ad, simge, tür, ne işe yarar, adı nereden)
@@ -127,6 +127,7 @@ class AnaMenu(QWidget):
     birakildi = pyqtSignal(object)   # sürüklenen dosyanın yolu
     ayar_istendi = pyqtSignal()
     tema_istendi = pyqtSignal()
+    ara_istendi = pyqtSignal()
     egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu
 
     def __init__(self, kapat, beklet=None):
@@ -164,7 +165,10 @@ class AnaMenu(QWidget):
         m.addSeparator()
         m.addAction("Yenilikler turu", lambda: self.egitim_istendi.emit(-1))
         tema.menu_tak(self.egitim_d, m)
-        for b in (self.ac_d, self.egitim_d):
+        self.son_d = QPushButton(tema.simge("saat"), " Son açılanlar")
+        self.son_m = YerliMenu(self.son_d, "ust")  # açılırken uygulama doldurur
+        tema.menu_tak(self.son_d, self.son_m)
+        for b in (self.ac_d, self.son_d, self.egitim_d):
             b.setObjectName("hap")
             b.setIconSize(QSize(16, 16))
             d.addWidget(b)
@@ -173,6 +177,10 @@ class AnaMenu(QWidget):
         d = QHBoxLayout(self.sag)
         d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(4)
+        self.ara_d = QToolButton(objectName="menudugme", icon=tema.simge("ara", tema.YAZI2), toolTip=f"Komut, modül ya da dosya ara ({KOMUT_ARA})")
+        self.ara_d.setAccessibleName("Komut ara")
+        self.ara_d.setShortcut(KOMUT_ARA)
+        self.ara_d.clicked.connect(self.ara_istendi)
         self.tema_d, self.ayar_d = QToolButton(objectName="menudugme"), QToolButton(objectName="menudugme", text="Ayarlar")
         self.tema_d.clicked.connect(self.tema_istendi)
         self.tema_d.setAccessibleName("Tema")
@@ -181,7 +189,7 @@ class AnaMenu(QWidget):
         self.ayar_d.setShortcut(AYARLAR)
         self.ayar_d.setToolTip(f"Ayarlar ({AYARLAR})")
         self.ayar_d.clicked.connect(self.ayar_istendi)
-        for b in (self.tema_d, self.ayar_d):
+        for b in (self.ara_d, self.tema_d, self.ayar_d):
             b.setIconSize(QSize(16, 16))
             d.addWidget(b)
         self._tema_simgesi()

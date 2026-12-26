@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QP
 
 import tema
 
-AYARLAR = "Ctrl+,"  # her modülde Ayarlar'ı açar, değiştirilmez
+AYARLAR, KOMUT_ARA = "Ctrl+,", "Ctrl+K"  # her modülde aynıdır, değiştirilmez
 
 
 class Kisayollu:
@@ -45,7 +45,7 @@ class Kisayollu:
                 topla(a.menu(), a.text().replace("&", ""))
         self.ilk_kisayol = {k: e.shortcut().toString() for k, e in self.komutlar.items()}
         for k, t in (self._ini(self.KISAYOL) or {}).items():
-            if k in self.komutlar and isinstance(t, str):
+            if k in self.komutlar and isinstance(t, str) and t != KOMUT_ARA:
                 self._tus_ver(k, t)
 
     def _tus_ver(self, k, t):
@@ -62,6 +62,8 @@ class Kisayollu:
             return f"{t} tuşu nota çalıyor. Ctrl, Alt ya da Shift ile birlikte dene."
         if t == AYARLAR:
             return f"{t} Ayarlar'ı açar. Başka bir tuş seç."
+        if t == KOMUT_ARA:
+            return f"{t} komut aramayı açar. Başka bir tuş seç."
         haber = None
         if t:
             if any(b.shortcut().toString() == t for b in self.findChildren(QPushButton)):

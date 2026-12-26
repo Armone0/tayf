@@ -19,7 +19,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini seçersin. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini seçersin. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
 | Modül | Ne işe yarar | Adı nereden |
 |---|---|---|
@@ -46,7 +46,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 - **Yapay zekâyla netleştirme ve büyütme:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **360° fotoğraf:** önizlemede içinde sürükleyerek gezersin
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
-- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; yazar ve telif bilgisi, istersen konumsuz; sırayı gösteren kuyruk
+- **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; çekim, yazar ve telif bilgisi, istersen konumsuz; sırayı gösteren kuyruk
 
 Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosyada durur, istediğin an geri dönersin.
 
@@ -66,13 +66,14 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 <img src="docs/ekran/studyo.jpg" alt="Ülgen: arka planı silinmiş bir fincan, uzay fotoğrafının üstünde" width="100%">
 
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
-- Katmanlar, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
+- Katmanlar, katman klasörleri, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
 - **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
 - Sıvılaştırma, hizalama kılavuzları
 - Çökmeye karşı kendiliğinden yedek
 - Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
-- Fırça, silgi, klon damga, leke silme, yazı
+- Fırça, silgi, klon damga, leke silme, yazı; çizim tabletinde kalem basıncı
+- **Photoshop dosyaları:** `.psd` ve `.psb` katmanlarıyla açılır, düz renkli şekiller ve yazılar düzenlenebilir gelir
 - **Yazı tipleri:** 8 hazır yazı tipi gelir, indirdiğini Windows'a kurmadan eklersin
 - Şekiller: rengi ve kenarı sonradan değişir
 - **Şablonlar:** gönderi, hikâye, video kapağı; kendi tasarımını da şablon yaparsın
@@ -102,6 +103,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir; paleti fotoğraftan da çıkarır
 - **Marka:** renklerini, yazı tiplerini ve logonu bir kez kaydet, her tasarıma tek tıkla uygula
 - **Zemin:** düz renk, renk geçişi, desen, doku ya da fotoğraf
+- **Her sayfada:** logo ve sayfa numarası gibi öğeler bir kez konur, bütün sayfalarda görünür
 - **Boyut:** gönderiyi hikâyeye, sunuma ya da afişe uyarlar
 - **İçe aktarma:** PowerPoint (`.pptx`) ve PDF, düzenlenebilir katmanlar olarak açılır; eksik ya da farklı gelen her şeyi listeler. Canva tasarımı da oradan PPTX ya da PDF indirilerek alınır
 - **Hareket:** öğelere giriş, çıkış ve sürekli hareket, sayfa geçişi; GIF ya da sessiz MP4
@@ -120,10 +122,10 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, tuvalde serbestçe döndür ve büyüt, çevir, kopyala, başka uygulamadan resim yapıştır
 - **Renk:** ton, doygunluk ve parlaklık kaydırıcıları; seçili rengin gölge ve ışık tonları kendisi çıkar
 - **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç; çizimi titreterek az renge indir, yalnız paletle çiz, paletteki rengi değiştirince çizim de değişsin
-- **Katmanlar:** sırala, grupla, gizle, birleştir, saydamlaştır; çarpma ve ekran gibi karışım modları; dış çizgi ekle, bir rengi her yerde değiştir
+- **Katmanlar:** sırala, grupla, gizle, kilitle, birleştir, saydamlaştır; çarpma ve ekran gibi karışım modları; dış çizgi ekle, bir rengi her yerde değiştir
 - **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösterme, yürüme ve zıplama gibi bölümlere etiket, birine çizince hepsi değişen bağlı kareler
 - **Örnek resim:** bakarak çizmek için tuvalde soluk durur, çizime karışmaz
-- **GIF ve PNG:** hareketli GIF açar ve verir; gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
+- **GIF, WebP ve PNG:** hareketli GIF, WebP ve PNG açar ve verir; gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
 - **Fotoğraftan:** fotoğrafı istediğin boya ve renk sayısına indirir; Ayzıt, Ülgen ve Umay'dan da gönderilir
 - **Sprite tablosu:** kareleri tek resme dizer, oyun motoru için yanına JSON yazar; hazır tabloyu da karelere ayırıp açar
 
@@ -141,7 +143,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Yazı:** şekle ya da oka çift tıkla ve yaz; kutu yazıya göre uzar
 - **Kalem ve silgi:** hızlıca karala, üstünden geçerek sil; resim yapıştır ya da sürükle
 - **Gönder:** öbür modüllerden fotoğraf, tasarım ve sayfa alır; Tulpar'a ve Ulukayın'a şekilleri ve yazıları düzenlenebilir gider
-- **Dosyalar:** PNG ve SVG verir, `.excalidraw` çizimlerini açar ve yazar; projesi `.tht` dosyasıdır
+- **Öğe listesi:** sağda bütün öğeler sırasıyla durur; tıklayınca seçilir ve görünür, sürükleyince öne ya da arkaya gider
+- **Dosyalar:** PNG, SVG ve PDF verir (istersen her çerçeve ayrı sayfa), SVG'yi düzenlenebilir öğelerle açar, `.excalidraw` çizimlerini açar ve yazar; projesi `.tht` dosyasıdır
 
 ### Ulukayın: sayfalar
 
@@ -265,15 +268,15 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Gökyüzü değiştirme bu tanımaya dayanır. Kafes kule ve sık dal arasındaki gökyüzü eski hâliyle kalabilir, gökyüzünün önündeki açık renkli ince nesne silinebilir; sudaki yansıma değişmez.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Video düzenlemez ([değerlendirme](docs/video-ses.md)).
-- Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
+- Korkut'ta çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
-- Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
+- Bitig'de karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur.
 - Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
-- PSD dosyalarını açmaz.
+- PSD'de iç içe klasörler tek klasör olur; eğriler, seviyeler gibi bizde olmayan ayar katmanları, desen ve kabartma efektleri gelmez. PSD olarak kaydetmez.
 - WebP'nin bir kenarı en çok 16383 piksel olabilir; daha uzun fotoğrafı WebP olarak kaydetmez, nedenini söyler.
 
 ## Teşekkürler

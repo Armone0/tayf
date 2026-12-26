@@ -441,8 +441,9 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     def _sayfa_paneli(self):
         """Ulukayın'ın sayfa listesi, tuvalin altında yatay şerit olarak."""
-        self.ana_d = QPushButton(self)  # bu bölümde ana sayfa yok
-        self.ana_d.hide()
+        self.ana_d = QPushButton(tema.simge("katmanlar"), " Her sayfada", checkable=True)
+        self.ana_d.setToolTip("Logo, sayfa numarası gibi bütün sayfalarda üstte duracak öğeleri düzenle; yeniden basınca sayfaya döner")
+        self.ana_d.clicked.connect(lambda: self.sayfaya_git(-1 if self.yer >= 0 else 0))
         self.sayfa_kap = QWidget()
         self.sayfa_kap.setFixedHeight(104)
         d = QHBoxLayout(self.sayfa_kap)
@@ -464,6 +465,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         s.removeWidget(yeni)
         d.insertWidget(1, yeni)  # son sayfanın yanında
         d.addStretch(1)
+        d.addWidget(self.ana_d)
         d.addLayout(s)
         dok = QDockWidget("Sayfalar", self)
         dok.setTitleBarWidget(QWidget())
@@ -484,8 +486,11 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.e_cikar.triggered.connect(self.oge_cikar)
         e["Resmi katman olarak ekle..."].setText("Fotoğraf ekle...")
         e["Resmi katman olarak ekle..."].setIconText(" Fotoğraf ekle")
-        for ad in ("Ana sayfayı düzenle", "Sayfa numarası ekle"):
-            e[ad].setVisible(False)
+        e["Ana sayfayı düzenle"].setText("Her sayfada duran öğeleri düzenle")
+        self.e_ana_yok = QAction("Bu sayfada onları gösterme", self, checkable=True)
+        self.e_ana_yok.triggered.connect(lambda v: self.ana_ver(-1 if v else 0) if self.yer >= 0 else self._ana_yok_goster())
+        sayfa_menu = next(m for m in self.findChildren(QMenu) if e["Ana sayfayı düzenle"] in m.actions())
+        sayfa_menu.insertAction(sayfa_menu.actions()[sayfa_menu.actions().index(e["Ana sayfayı düzenle"]) + 1], self.e_ana_yok)
         dosya_menu = next(m for m in self.menuBar().findChildren(QMenu) if e["Proje aç..."] in m.actions())
         self.e_ice = QAction("İçe aktar (PowerPoint, PDF)...", self)
         self.e_ice.triggered.connect(lambda: self.ice_aktar())
@@ -796,7 +801,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             p.fill(QColor(r))
             p.setDevicePixelRatio(2)
             return p
-        var = T.renkler(self.sayfalar)[:24]
+        var = T.renkler([*self.sayfalar, self.ana])[:24]
         if [k.ad for k in self.renk_izgara.kutucuklar] != var:
             self.renk_izgara.doldur([Kutucuk(r, lambda r=r: resim(r), lambda _, r=r: self._renk_sor(r), 39, 39, pay=0, birak=False) for r in var])
 
@@ -862,6 +867,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             return
         belge, rapor = sonuc
         self._hazir_ac(belge, yol.stem)
+        self.son_ekle(yol)
         ozet, eksikler = rapor.metin(belge), rapor.eksikler()
         if eksikler:
             RaporPenceresi(self, yol.name, ozet, eksikler).exec_()
@@ -880,6 +886,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     def sablon_koy(self, b, ad):
         """Boş tasarımda şablon kendi boyutuyla açılır; doluysa açık sayfanın yerine geçer, o sayfanın boyutuna uyar."""
         self._bitir()
+        self._sayfaya_don()
         if not self.s.w or not self.proje and len(self.sayfalar) == 1 and not self.s.katmanlar:
             self._hazir_ac(b, ad)
             return
@@ -1130,8 +1137,19 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     # --- zemin ve renk ---
 
+    def _hepsini_yaz(self, L):
+        """L: bütün sayfalar, en sonda her sayfada duranlar."""
+        self.ana = L[-1]
+        self._sayfalari_yaz(L[:-1], self.yer)
+
+    def _sayfaya_don(self):
+        """Zemin ve şablon sayfanındır; her sayfada duranlar düzenlenirken ilk sayfaya uygulanır."""
+        if self.yer < 0 and self.sayfalar:
+            self.sayfaya_git(0)
+
     def _zemin_yaz(self, yeni, yalniz):
         self._bitir()
+        self._sayfaya_don()
         k = self.s.katman()
         self.s.katmanlar = T.zemin_koy(self.s.katmanlar, yeni, yalniz)
         self.s.aktif = next((i for i, x in enumerate(self.s.katmanlar) if x is k), -1)
@@ -1162,6 +1180,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     def zemini_yay(self):
         self._bitir()
+        self._sayfaya_don()
         alt = [k for k in self.sayfalar[self.yer] if k.kilit and k.ad in (T.ZEMIN, T.DESEN)]
         self._sayfalari_yaz([T.zemin_koy(s, [k.kopya() for k in alt]) for s in self.sayfalar], self.yer)
 
@@ -1199,15 +1218,16 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     def palet_uygula(self, p):
         """p: hazır paletin adı ya da renk listesi."""
         self._bitir()
-        var = T.renkler(self.sayfalar)
+        hepsi = [*self.sayfalar, self.ana]
+        var = T.renkler(hepsi)
         if var:
-            self._sayfalari_yaz(T.renk_degistir(self.sayfalar, T.palet_esle(var, T.PALETLER.get(p, p) if isinstance(p, str) else p)), self.yer)
+            self._hepsini_yaz(T.renk_degistir(hepsi, T.palet_esle(var, T.PALETLER.get(p, p) if isinstance(p, str) else p)))
         else:
             self.statusBar().showMessage("Tasarımda daha renk yok. Önce bir şablon seç ya da öğe ekle.", 6000)
 
     def renk_degis(self, eski, yeni):
         self._bitir()
-        self._sayfalari_yaz(T.renk_degistir(self.sayfalar, {eski: yeni}), self.yer)
+        self._hepsini_yaz(T.renk_degistir([*self.sayfalar, self.ana], {eski: yeni}))
 
     def _renk_sor(self, eski):
         r = QColorDialog.getColor(QColor(eski), self, "Yeni renk")
@@ -1216,7 +1236,12 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     # --- görünüm eşitleme ---
 
+    def _ana_yok_goster(self):
+        self.e_ana_yok.setChecked(0 <= self.yer < len(self.sayfalar) and self._hangiler()[self.yer] < 0)
+
     def _yukle(self, yer):
+        if yer < 0 and not self.bilgi.get("ustte"):  # Umay'da her sayfada duranlar zeminin altında kalmaz
+            self.bilgi = {**self.bilgi, "ustte": 1.0}
         super()._yukle(yer)
         self.s.aktif = -1  # sayfa açılınca hiçbir şey seçili durmaz
 
@@ -1233,6 +1258,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     def _yenile(self):
         super()._yenile()
+        self._ana_yok_goster()
         self.yigin.setEnabled(bool(self.s.w))
         if self.acik_bolum == "renk":
             self._renkleri_goster()

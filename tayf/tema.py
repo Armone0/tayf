@@ -172,6 +172,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "kopyala": "M7 7h10v10H7z M13 7V3H3v10h4",
     "yukari": "M10 16V4 M5 9l5-5 5 5",
     "asagi": "M10 4v12 M5 11l5 5 5-5",
+    "ok_asagi": "M4 7l6 6 6-6",
+    "ok_sag": "M7 4l6 6-6 6",
     "sil": "M3.5 5.5h13 M8 5.5v-2h4v2 M5 5.5l1 11.5h8l1-11.5 M8.5 8.5v5.5 M11.5 8.5v5.5",
     "dikdortgen": "M3 6V3h3 M9 3h2 M14 3h3v3 M17 9v2 M17 14v3h-3 M11 17H9 M6 17H3v-3 M3 11V9",
     "elips": "M17.0 10.0A7 7 0 0 1 16.2 13.3 M14.9 14.9A7 7 0 0 1 12.0 16.7 M10.0 17.0A7 7 0 0 1 6.7 16.2 M5.1 14.9A7 7 0 0 1 3.3 12.0 M3.0 10.0A7 7 0 0 1 3.8 6.7 M5.1 5.1A7 7 0 0 1 8.0 3.3 M10.0 3.0A7 7 0 0 1 13.3 3.8 M14.9 5.1A7 7 0 0 1 16.7 8.0",
@@ -213,6 +215,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "daire": "M10 4c4.200 0 7.500 2.700 7.500 6s-3.300 6-7.500 6-7.500-2.700-7.500-6 3.300-6 7.500-6z",
     "imlec": "M5 3l11 6.500-5 1.200-2.600 4.600z",
     "ara": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17",
+    "huni": "M3 4h14l-5.500 6.500V16l-3-1.800v-3.700z",
     "kova": "M8.500 3.500L15.500 10.500 9.500 16.500 3 10z M8.500 3.500L6.500 1.700 M3.500 10.300h11.800 M17 13c1 1.500 1.300 2.200 1.300 2.800a1.300 1.300 0 0 1-2.600 0c0-.6.3-1.300 1.300-2.800z",
     "pikseller": "M3 3h4.700v4.700H3z M7.700 7.700h4.700v4.700H7.700z M12.300 3H17v4.700h-4.700z M3 12.300h4.700V17H3z M12.300 12.300H17V17h-4.700z",
     "sprey": "M7 8h6v9.500H7z M8.500 8V5.500h3V8 M8.500 5.500V4h2 M13.500 3h.01 M15.500 5h.01 M16 2.500h.01 M17.500 4h.01",
@@ -558,7 +561,8 @@ QListWidget::item:selected {{ background: {SECILI}; color: {YAZI}; border-left: 
 QListWidget#maskeler::item {{ padding: 6px; }}
 QListWidget#maskeler::item:selected {{ background: {MASKE_SECILI}; border: 1px solid {VURGU}; color: {YAZI}; }}
 QFrame#ayrac {{ background: {KENAR}; border: none; }}
-QListWidget#serit {{ background: {PANEL}; border: none; border-top: 1px solid {CIZGI}; border-radius: 0; }}
+QWidget#seritkutu {{ background: {PANEL}; border-top: 1px solid {CIZGI}; }}
+QListWidget#serit {{ background: {PANEL}; border: none; border-radius: 0; }}
 QListWidget#serit::item {{ padding: 3px; border-radius: 6px; }}
 QListWidget#serit::item:selected {{ border: 1px solid {VURGU}; }}
 QTabBar::tab {{ background: {CUBUK}; color: {YAZI2}; padding: 5px 10px; border-bottom: 2px solid transparent; }}
@@ -587,6 +591,9 @@ QWidget#satir[bulundu="true"] {{ background: {MASKE_SECILI}; border-radius: 6px;
 QFrame#serithaber {{ background: {MASKE_SECILI}; border: none; border-radius: 8px; }}
 QWidget#bos {{ background: {TUVAL if KOYU else PANEL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
 QLabel#bosbaslik {{ font-size: 18px; font-weight: 600; }} QLabel#ipucu {{ font-size: 11px; color: {YAZI3}; }}
+QFrame#yuzen {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 9px; }}
+QFrame#komutara {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
+QListWidget#komutliste {{ background: transparent; border: none; }} QListWidget#komutliste::item {{ border: none; background: transparent; }}
 QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 8px; }}
 QLabel#sayac {{ color: {VURGU}; font-size: 13px; font-weight: 600; }} QLabel#ebaslik {{ font-size: 19px; font-weight: 600; }}
 QLabel#emetin {{ color: {YAZI}; font-size: 14px; }} QFrame#egitim QPushButton {{ font-size: 14px; padding: 7px 16px; }}

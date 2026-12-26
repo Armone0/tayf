@@ -36,6 +36,7 @@ import dosya
 import eklenti
 import gecis
 import islem
+import komutara
 import kutucek
 import tema
 import tepsi
@@ -49,7 +50,7 @@ from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, proje_modulu, qimage, resim_oku
 from onizle import Onizleme
-from kisayol import AYARLAR
+from kisayol import AYARLAR, KOMUT_ARA
 from kutuphane import Kutuphane
 from ayarpencere import AyarPenceresi
 from menu import DALLAR, MODULLER, AnaMenu
@@ -66,7 +67,7 @@ BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-PROJE = {".fdk": proje_modulu, ".svg": lambda _: 2, ".svgz": lambda _: 2, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
+PROJE = {".fdk": proje_modulu, ".psd": lambda _: 1, ".psb": lambda _: 1, ".svg": lambda _: 2, ".svgz": lambda _: 2, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
          ".pptx": lambda _: 7, ".tht": lambda _: 8, ".excalidraw": lambda _: 8}  # proje dosyası -> modülünü bulan işlev
 YENILIK = "2.10"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
@@ -187,7 +188,7 @@ class Pencere(AnaPencere):
         m = cubuk.addMenu("&Dosya")
         ac = E(m, "Fotoğraf aç...", self.fotograf_ac, "Ctrl+O", foto=False)
         klasor = E(m, "Klasör aç...", self.klasor_ac, "Ctrl+Shift+O", foto=False)
-        E(m, "Kütüphane...", self.kutuphane_ac, "Ctrl+K", foto=False)
+        E(m, "Kütüphane...", self.kutuphane_ac, "Ctrl+Shift+K", foto=False)
         self.son_menu = m.addMenu("Son klasörler")
         self._son_menu_doldur()
         m.addSeparator()
@@ -337,6 +338,10 @@ class Pencere(AnaPencere):
             e.setIcon(tema.renk_noktasi(renk))
         for e in (self.e_en_az, *self.e_suz.values()):
             e[0].setChecked(True)
+        y.addSeparator()
+        self.e_suz_yok = E(y, "Bütün fotoğrafları göster", self._suzgeci_kaldir, foto=False)
+        self.b_suz.setPopupMode(QToolButton.InstantPopup)
+        tema.menu_tak(self.b_suz, y)
         self.alan_menu = m.addMenu("Çalışma alanı")
         self.alan_menu.aboutToShow.connect(self._alan_menu_doldur)
         E(m, "Tema ve arayüz boyutu...", lambda: self.ayarlari_ac("gorunum"), foto=False)
@@ -437,7 +442,24 @@ class Pencere(AnaPencere):
         self.serit_dok = QDockWidget("Fotoğraflar", self, objectName="serit")
         self.serit_dok.setTitleBarWidget(QWidget())
         self.suzgec = {"yildiz": 0, "bayrak": None, "renk_etiketi": None}  # en az yıldız; gösterilen bayraklar ve renkler, None hepsi
-        self.serit_dok.setWidget(self.serit)
+        kutu = QWidget(objectName="seritkutu")
+        kutu.setAttribute(Qt.WA_StyledBackground)
+        d = QVBoxLayout()
+        self.b_suz = QToolButton(autoRaise=True)
+        self.b_suz.setIcon(tema.simge("huni"))
+        self.b_suz.setFixedSize(32, 32)
+        self.suz_sayi = QLabel(objectName="ipucu", alignment=Qt.AlignCenter)
+        d.addStretch()
+        d.addWidget(self.b_suz, 0, Qt.AlignHCenter)
+        d.addWidget(self.suz_sayi)
+        d.addStretch()
+        y = QHBoxLayout(kutu)
+        y.setContentsMargins(6, 0, 0, 0)
+        y.setSpacing(4)
+        y.addLayout(d)
+        y.addWidget(self.serit, 1)
+        self.suz_sayi.setFixedWidth(46)
+        self.serit_dok.setWidget(kutu)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.serit_dok)
 
     def _bolum(self, ad, islev, acik=True):
@@ -1092,12 +1114,12 @@ class Pencere(AnaPencere):
             QMessageBox.information(self, "Tayf", "Burada desteklenen bir fotoğraf yok.")
             return
         self.ayar.setValue("klasor", str(klasor))
+        self.son_ekle(yol)
         son = [k for k in self._son_klasorler() if k != str(klasor)]
         self.ayar.setValue("son", json.dumps([str(klasor)] + son[:7]))
         self._son_menu_doldur()
         self.kucuk_isci.bosalt()
-        for e in (self.e_en_az, *self.e_suz.values()):
-            e[0].trigger()
+        self._suzgeci_kaldir()
         self.serit.blockSignals(True)
         self.serit.clear()
         bos = QImage(96, 64, QImage.Format_RGB32)
@@ -1110,6 +1132,7 @@ class Pencere(AnaPencere):
             self._isaret_goster(i, islem.isaretler(dosya.kunye_oku(f)))
             self.serit.addItem(i)
             self.kucuk_isci.ekle(f, lambda f=f: qresim(dosya.kucuk_resim(f)))
+        self._suz_yaz()
         self.serit.setCurrentRow(liste.index(yol) if yol in liste else 0)
         self.serit.blockSignals(False)
         self.serit.scrollToItem(self.serit.currentItem())
@@ -1592,6 +1615,7 @@ class Pencere(AnaPencere):
                 yeni = {**i.data(Qt.UserRole + 1), **{k: p[k] for k in islem.ISARET if k in p}}
                 if yeni != i.data(Qt.UserRole + 1):
                     self._isaret_goster(i, yeni)
+                    self._suz_yaz()
 
     def _isaret_ver(self, k, n):
         """Açık fotoğrafa ve şeritte seçili diğerlerine verir. Aynı renge yeniden basmak rengi kaldırır."""
@@ -1637,11 +1661,29 @@ class Pencere(AnaPencere):
                              lambda y: self.p if y == self.yol else islem.isaretler(dosya.kunye_oku(y)),
                              lambda y, k, n: self._isaretle([y], k, n)).exec_()
 
+    def _suzgeci_kaldir(self):
+        for e in (self.e_en_az, *self.e_suz.values()):
+            e[0].trigger()
+
+    def tema_degisti(self):
+        self._suz_yaz()
+
+    def _suz_yaz(self):
+        """Şeridin solundaki huni: süzgeç açıksa dolu renkte durur, altında kaç fotoğrafın göründüğü yazar."""
+        s, n = self.suzgec, self.serit.count()
+        acik = bool(s["yildiz"]) or s["bayrak"] is not None or s["renk_etiketi"] is not None
+        gorunen = sum(not self.serit.item(i).isHidden() for i in range(n))
+        self.b_suz.setIcon(tema.simge("huni", tema.VURGU) if acik else tema.simge("huni"))
+        self.b_suz.setToolTip(f"Süzgeç açık: {n} fotoğraftan {gorunen} tanesi görünüyor" if acik else "Şeridi yıldıza, bayrağa ya da renge göre süz")
+        self.suz_sayi.setText(f"{gorunen} / {n}" if acik else str(n or ""))
+        self.e_suz_yok.setEnabled(acik)
+
     def _suz(self, k, deger):
         self.suzgec[k], gizli = deger, 0
         for i in map(self.serit.item, range(self.serit.count())):
             self._isaret_goster(i, i.data(Qt.UserRole + 1))
             gizli += i.isHidden()
+        self._suz_yaz()
         if gizli == self.serit.count() > 0:
             self.statusBar().showMessage("Bu işaretleri taşıyan fotoğraf yok.", 6000)
 
@@ -2832,7 +2874,56 @@ class Pencere(AnaPencere):
         p.ayarlari_ac = lambda bolum="gorunum": self.ayarlar_penceresi(bolum, i)
         m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Düzen")
         m.addSeparator()
+        p._eylem(m, "Komut ara...", self.komut_ara, KOMUT_ARA, foto=False).setIcon(tema.simge("ara"))
+        if i:  # Ayzıt'ta "Son klasörler" var
+            dosya_m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Dosya")
+            son = QMenu("Son açılanlar", dosya_m)
+            dosya_m.insertMenu(next(e for e in dosya_m.actions() if e.isSeparator()), son)
+            dosya_m.aboutToShow.connect(lambda: self._son_isler_doldur(son, i))
         p._eylem(m, "Ayarlar...", lambda: p.ayarlari_ac(), AYARLAR, foto=False).setIcon(tema.simge("ayarlar"))
+
+    def _son_isler_doldur(self, m, modul=None):
+        """modul verilirse yalnız onun dosyaları."""
+        m.clear()
+        m.setToolTipsVisible(True)
+        for k in self._son_komutlar(modul)[:10]:
+            e = m.addAction(k.simge, k.ad.replace("&", "&&"), k.islev)
+            e.setToolTip(k.yer)
+        m.setEnabled(not m.isEmpty())
+
+    def _son_komutlar(self, modul=None):
+        return [komutara.Komut(Path(y).name or y, f"{MODULLER[i][0]}  ·  {Path(y).parent}", tema.simge(MODULLER[i][1], tema.YAZI2), "", lambda y=y, i=i: self.son_ac(y, i))
+                for y, i in self.son_acilanlar() if modul in (None, i)]
+
+    def son_ac(self, yol, modul):
+        """Son açılanlardan seçilen dosyayı, en son açıldığı modülde açar."""
+        if not Path(yol).exists():
+            self._ini("son_isler", [[y, i] for y, i in self.son_acilanlar() if y != yol])
+            QMessageBox.information(self.ekrandaki(), "Dosya yok", f"{yol}\n\nTaşınmış, silinmiş ya da adı değişmiş. Listeden çıkarıldı.")
+        elif modul:
+            self._goster(self._modul(modul))
+            self._modul(modul).proje_yukle(yol)
+        else:
+            self._goster(self)
+            self.konum_ac(Path(yol))
+
+    def komut_ara(self):
+        """Ekrandaki pencerenin komutları, modüller ve son açılan dosyalar tek kutuda."""
+        p, K = self.ekrandaki(), komutara.Komut
+        moduller = [K(f"{ad} modülüne geç", tur, tema.simge(simge, tema.YAZI2), "", lambda i=i: self._menuden(i)) for i, (ad, simge, tur, *_) in enumerate(MODULLER)
+                    if p is self.menu or p is not self._moduller()[i]]
+        son = self._son_komutlar()
+        if p is self.menu:
+            L = [K("Dosya aç...", "Ana menü", tema.simge("klasor", tema.YAZI2), "Ctrl+O", self.dosya_sor),
+                 K("Ayarlar...", "Ana menü", tema.simge("ayarlar", tema.YAZI2), AYARLAR, self.ayarlar_penceresi),
+                 K("Açık ya da koyu temaya geç", "Ana menü", tema.simge("ay", tema.YAZI2), "", self.tema_gecis),
+                 K("Yenilikler turu", "Ana menü", tema.simge("kitap", tema.YAZI2), "", lambda: self.egitim_ac(-1))]
+            oneri = son[:6] + moduller
+        else:
+            L = [k for k in komutara.menudekiler(p.menuBar()) if k.tus != KOMUT_ARA]
+            moduller.append(K("Ana menüye dön", "Modüller", tema.simge("menu", tema.YAZI2), "", self.menu_goster))
+            oneri = son[:5] + moduller
+        komutara.KomutAra(p, L + moduller + son, oneri).ac()
 
     def ayarlar_penceresi(self, bolum="gorunum", modul=-1):
         """Ayarlar ekrandaki pencerenin üstünde açılır; açıksa öne gelir."""
@@ -2872,6 +2963,7 @@ class Pencere(AnaPencere):
 
     def son_klasorleri_temizle(self):
         self.ayar.remove("son")
+        self.ayar.remove("son_isler")
         self._son_menu_doldur()
 
     def _yapay_etiketi(self, p):
@@ -2896,9 +2988,12 @@ class Pencere(AnaPencere):
             m.egitim_istendi.connect(self.egitim_ac)
             m.ayar_istendi.connect(self.ayarlar_penceresi)
             m.tema_istendi.connect(self.tema_gecis)
+            m.ara_istendi.connect(self.komut_ara)
+            m.son_m.aboutToShow.connect(lambda: self._son_isler_doldur(m.son_m))
         self._durdu()
         foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
         self.menu.isler([foto, *(p and p.ozet() for p in self._moduller()[1:])])
+        self.menu.son_d.setEnabled(bool(self.son_acilanlar()))
         self._goster(self.menu)
 
     def _menuden(self, i):
@@ -3314,7 +3409,7 @@ class Pencere(AnaPencere):
             "K: öncesi ve sonrası yan yana   P: patlayan yerler   1-5: yıldız ver   0: yıldızı kaldır\n"
             "S: seçildi   X: reddedildi   U: bayrağı kaldır   6-9: renk etiketi ver, yeniden basınca kaldır\n"
             "Shift+K: iki fotoğrafı karşılaştır   F8 / F7: sol / sağ paneli gizle, göster\n"
-            "Page Up / Page Down: önceki / sonraki fotoğraf\n"
+            "Page Up / Page Down: önceki / sonraki fotoğraf   Ctrl+K: komut, modül ya da dosya ara\n"
             "Şeritte Ctrl ya da Shift ile tıkla: birkaç fotoğraf seç, sonra yapıştır ya da dışa aktar\n\n"
             "Ayarlar kendiliğinden kaydedilir. Orijinal fotoğraf değişmez."))
 

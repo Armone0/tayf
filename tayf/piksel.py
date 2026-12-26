@@ -40,6 +40,7 @@ class Kat(NamedTuple):
     grup: int = 0      # Grup.no; 0: grupta değil. Aynı gruptakiler hep art arda durur
     bag: tuple = ()    # her kare için bağ numarası, 0 bağsız. Aynı numaralı kareler birlikte değişir
     karo: bool = False  # karo katmanı: aynı karolar birlikte değişir (pikselkaro.yay)
+    kilit: bool = False  # pikselleri değişmez, silinmez; tuvalin boyu değişince o da değişir
 
 
 class Grup(NamedTuple):
@@ -728,14 +729,15 @@ def olcekle(b, en, boy):
 
 
 def renk_degistir(b, eski, yeni):
-    """Bütün katmanlarda ve karelerde bir rengin yerine öbürü; saydamlık korunur."""
+    """Kilitli olmayan bütün katmanlarda ve karelerde bir rengin yerine öbürü; saydamlık korunur."""
     e, y = np.array(renk(eski)[:3], np.uint8), renk(yeni)[:3]
 
     def f(a):
         a = a.copy()
         a[..., :3][(a[..., :3] == e).all(2) & (a[..., 3] > 0)] = y
         return a
-    return _hepsine(b, f, b.en, b.boy, b.secim)._replace(karolar=tuple(dondur(f(k)) for k in b.karolar))
+    s = _hepsine(b, f, b.en, b.boy, b.secim)
+    return s._replace(katmanlar=tuple(o if o.kilit else k for k, o in zip(s.katmanlar, b.katmanlar)), karolar=tuple(dondur(f(k)) for k in b.karolar))
 
 
 def dis_cizgi(im, r):
@@ -808,6 +810,21 @@ def gif(b, etiket=None, kat=1):
     return t.getvalue(), azaldi
 
 
+def hareketli(b, uzanti, etiket=None, kat=1):
+    """Hareketli PNG (.png) ya da WebP (.webp) baytları: renkler ve yarı saydamlık kayıpsız."""
+    sira, resimler = oynatma(b, etiket), {}
+    for j in set(sira):
+        a = birlestir(kareye(b, j))
+        resimler[j] = Image.fromarray(a if kat == 1 else a.repeat(kat, 0).repeat(kat, 1))
+    L, sureler, t = [resimler[j] for j in sira], [b.kareler[j] for j in sira], io.BytesIO()
+    ek = dict(save_all=True, append_images=L[1:], duration=sureler if len(L) > 1 else sureler[0], loop=0)
+    if uzanti == ".webp":
+        L[0].save(t, "WEBP", lossless=True, exact=True, quality=60, method=4, **ek)
+    else:
+        L[0].save(t, "PNG", disposal=1, blend=0, **ek)
+    return t.getvalue()
+
+
 def _sayi(a):
     a = a.astype(np.int32)
     return a[..., 0] << 16 | a[..., 1] << 8 | a[..., 2]
@@ -830,7 +847,7 @@ def yaz(b):
                     adlar[id(im)] = f"{i}-{j}.png"
                     z.writestr(f"{i}-{j}.png", png(im), zipfile.ZIP_STORED)
                 L.append(adlar[id(im)])
-            katmanlar.append({"ad": k.ad, "gorunur": k.gorunur, "opaklik": k.opaklik, "kareler": L, "karisim": k.karisim, "grup": k.grup, "bag": k.bag, "karo": k.karo})
+            katmanlar.append({"ad": k.ad, "gorunur": k.gorunur, "opaklik": k.opaklik, "kareler": L, "karisim": k.karisim, "grup": k.grup, "bag": k.bag, "karo": k.karo, "kilit": k.kilit})
         if b.karolar:
             z.writestr("karolar.png", png(np.concatenate(b.karolar)), zipfile.ZIP_STORED)
         if b.ornek:
@@ -867,7 +884,7 @@ def oku(yol):
                 bag = tuple(max(int(x), 0) for x in k.get("bag", ()))
                 L.append(Kat(str(k["ad"]), imler[kare], bool(k["gorunur"]), min(max(float(k["opaklik"]), 0.0), 1.0),
                              (*imler[:kare], None, *imler[kare + 1:]), k["karisim"] if k.get("karisim") in KARISIMLAR else "normal",
-                             int(k.get("grup", 0)), bag if len(bag) == n and any(bag) else (), bool(k.get("karo"))))
+                             int(k.get("grup", 0)), bag if len(bag) == n and any(bag) else (), bool(k.get("karo")), bool(k.get("kilit"))))
             palet = tuple(r.lower() for r in v["palet"][:256] if re.fullmatch(r"#[0-9a-fA-F]{6}", r))
             if not L:
                 raise KeyError("katmanlar")

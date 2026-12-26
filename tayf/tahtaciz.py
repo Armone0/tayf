@@ -8,10 +8,10 @@ from functools import lru_cache
 from pathlib import Path
 
 import cv2
-from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMimeData, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QTransform
+from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF, QTransform
 from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout,
-                             QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QVBoxLayout, QWidget)
+                             QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QVBoxLayout, QWidget)
 
 import coklu
 import dosya
@@ -19,6 +19,7 @@ import kisayol
 import tahta as T
 import tahtasekil
 import tema
+import yuzen
 from duzen import DAGIT, HIZALA
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
@@ -40,7 +41,10 @@ ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt 
 SIMGE = {"sec": "imlec", "elips": "daire"}
 ZEMINLER = ("#ffffff", "#faf6ec", "#eef3f1", "#22252b", "#182420")
 RESIMLER = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
-DOSYALAR = (".tht", ".excalidraw")
+DOSYALAR = (".tht", ".excalidraw", ".svg", ".svgz")
+SVG = (".svg", ".svgz")
+ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve"}
+LISTE_SINIRI = 2000  # öğe listesi bundan kalabalık tahtada yalnız üsttekileri gösterir
 KILAVUZ = "#e0447c"
 PANO = "application/x-tayf-tahta"
 EN_AZ, EN_COK = 0.05, 16.0
@@ -294,6 +298,50 @@ def svg(ogeler, zemin=None, alan=None):
             L.append(f'<path transform="translate({yazi[1].x():.2f} {yazi[1].y():.2f})" d="{_qt_svg(yazi[0])}" fill="{T.yazi_rengi(o)}"/>')
         L.append("</g>")
     return "\n".join([*L, "</svg>"])
+
+
+def sirali_cerceveler(b):
+    """Çerçeveler okuma sırasıyla: yukarıdan aşağı, aynı hizadakiler soldan sağa."""
+    kalan, L = sorted((o for o in b.ogeler if o.tur == "cerceve"), key=lambda o: o.y), []
+    while kalan:
+        satir = [o for o in kalan if o.y < kalan[0].y + kalan[0].h / 2]
+        L += sorted(satir, key=lambda o: o.x)
+        kalan = [o for o in kalan if o not in satir]
+    return L
+
+
+def cerceve_ici(b, c):
+    return [o for o in b.ogeler if o.id != c.id and QRectF(c.x, c.y, c.w, c.h).intersects(kutu_alani(o))]
+
+
+def pdf(sayfalar):
+    """[(öğeler, zemin, alan)] -> her biri kendi boyunda bir sayfa; çizgiler ve yazılar büyütünce bozulmaz."""
+    t = QBuffer()
+    t.open(QBuffer.WriteOnly)
+    y = QPdfWriter(t)
+    y.setCreator("Tayf")
+    y.setResolution(960)
+    c = QPainter()
+    for i, (ogeler, zemin, alan) in enumerate(sayfalar):
+        r = alan or _alan(ogeler)
+        k = min(1.0, 14400 / max(r.width(), r.height()) / 0.75)  # PDF sayfası en çok 5 metre
+        y.setPageSize(QPageSize(QSizeF(r.width(), r.height()) * 0.75 * k, QPageSize.Point, "", QPageSize.ExactMatch))
+        y.setPageMargins(QMarginsF(0, 0, 0, 0))
+        if i:
+            y.newPage()
+        elif not c.begin(y):
+            raise OSError("PDF oluşturulamadı.")
+        c.save()
+        c.scale(10 * k, 10 * k)
+        c.translate(-r.topLeft())
+        c.setClipRect(r)
+        if zemin:
+            c.fillRect(r.adjusted(-2, -2, 2, 2), QColor(zemin))
+        for o in ogeler:
+            oge_ciz(c, o)
+        c.restore()
+    c.end()
+    return bytes(t.data())
 
 
 def excalidraw(ogeler, zemin):
@@ -1363,7 +1411,7 @@ class AktarPenceresi(QDialog):
         self.setWindowTitle("Dışa aktar")
         f = QFormLayout(self)
         self.tur, self.kat = QComboBox(), QComboBox()
-        for ad, k in (("PNG, resim", "png"), ("SVG, büyütünce bozulmaz", "svg"), (".excalidraw, başka tahtalarda düzenlenir", "excalidraw")):
+        for ad, k in (("PNG, resim", "png"), ("SVG, büyütünce bozulmaz", "svg"), ("PDF, yazdırmak ve paylaşmak için", "pdf"), (".excalidraw, başka tahtalarda düzenlenir", "excalidraw")):
             self.tur.addItem(ad, k)
         for ad, k in (("Gerçek boy", 1), ("2 kat, paylaşmak için", 2), ("4 kat, baskı için", 4)):
             self.kat.addItem(ad, k)
@@ -1379,12 +1427,22 @@ class AktarPenceresi(QDialog):
         f.addRow("Boy", self.kat)
         f.addRow("", self.zemin)
         f.addRow("", self.secili)
+        self.sayfa = QCheckBox("Her çerçeve ayrı sayfa")
+        self.sayfa.setToolTip("Çerçeveler yukarıdan aşağı, soldan sağa sıralanır")
+        self.cerceveli = any(o.tur == "cerceve" for o in b.ogeler)
+        self.sayfa.setChecked(self.cerceveli)
+        self.sayfa.setEnabled(False)
+        self.sayfa.clicked.connect(self._degisti)
+        self.secim = bool(secim)
+        f.addRow("", self.sayfa)
         f.addRow(_dugmeler(self))
         self.tur.currentIndexChanged.connect(self._degisti)
 
     def _degisti(self):
         self.kat.setEnabled(self.tur.currentData() == "png")
         self.zemin.setEnabled(self.tur.currentData() != "excalidraw")  # orada zemin tahtanın rengidir
+        self.sayfa.setEnabled(self.tur.currentData() == "pdf" and self.cerceveli)
+        self.secili.setEnabled(self.secim and not (self.sayfa.isEnabled() and self.sayfa.isChecked()))
 
 
 class OlcuPenceresi(QDialog):
@@ -1656,6 +1714,19 @@ class TahtaPenceresi(AnaPencere):
             h.addWidget(b, 1)
         s.addLayout(h)
         d.addWidget(self.tahta_isler)
+        d = kart(dis, "Öğeler")
+        self.liste_kart, self._liste = d.parentWidget(), None
+        self.liste = QListWidget(objectName="maskeler")
+        self.liste.setAccessibleName("Öğeler, en üstteki başta")
+        self.liste.setToolTip("Tıkla: seç ve göster. Sürükle: öne ya da arkaya al.")
+        self.liste.setSelectionMode(QListWidget.ExtendedSelection)
+        self.liste.setIconSize(QSize(16, 16))
+        self.liste.setUniformItemSizes(True)
+        self.liste.setFixedHeight(230)
+        self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.liste.itemSelectionChanged.connect(self._listeden_sec)
+        self.liste.model().rowsMoved.connect(self._listede_tasindi)
+        d.addWidget(self.liste)
         dis.addStretch(1)
         alan = QScrollArea(widgetResizable=True)
         alan.setFrameShape(QScrollArea.NoFrame)
@@ -1757,6 +1828,9 @@ class TahtaPenceresi(AnaPencere):
         self.e_oturt = E(m, "Izgaraya oturt", self._oturt, "Ctrl+Shift+'", True)
         self.e_kilavuz = E(m, "Hizalama kılavuzları", self._kilavuz, "Alt+S", True)
         self.e_kilavuz.setChecked(True)
+        self.e_liste = E(m, "Öğe listesi", self._liste_ac, None, True)
+        self.e_liste.setChecked(True)
+        self._yuzen_kur(m)
         E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
         E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
         E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
@@ -1795,6 +1869,47 @@ class TahtaPenceresi(AnaPencere):
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
         self._panel_dugmeleri(gorunum, t)
+
+    def _yuzen_kur(self, m):
+        c = self.yuzen = yuzen.YuzenCubuk(self.s, self._yuzen_yeri, self._yuzen_duzenle)
+
+        def renkler(k, ad):
+            def parca(menu):
+                koyu, S = T.koyu_mu(self.b.zemin), [o for o in self.s.secililer() if ilgili(k, o)]
+                r = Renkler(ad, T.KOYULAR if k == "cizgi" else ("", *T.DOLGULAR))
+                r.setObjectName("bosluk")
+                r.setFixedWidth(230)
+                r.layout().setContentsMargins(8, 4, 8, 6)
+                r.yaz(getattr(S[0], k) if S else None, (T.ACIKLAR if koyu else T.KOYULAR) if k == "cizgi" else ("", *(T.KOYU_DOLGULAR if koyu else T.DOLGULAR)))
+                r.secildi.connect(lambda v: (menu.close(), self.ayarla(k, v)))
+                return r
+            return parca
+        c.renk_ekle("cizgi", "Çizgi ya da yazı rengi", renkler("cizgi", "Renk"))
+        c.renk_ekle("dolgu", "Dolgu", renkler("dolgu", "Dolgu"))
+        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("yukari", "yukari", "Öne getir (Ctrl+])", lambda: self.sirala(1)),
+                  ("asagi", "asagi", "Arkaya gönder (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
+                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
+            c.ekle(*x)
+        yuzen.menuye_ekle(self, m, c)
+
+    def _yuzen_yeri(self):
+        """Seçimin tutamaçlarıyla birlikte tahtadaki yeri; araç çubuğu yakışmıyorsa None."""
+        s = self.s
+        S = s.secililer() if self.b and s.arac == "sec" and not s.yazan and not s.kirpma else []
+        if not S:
+            return None
+        x0, y0, x1, y1 = T.kapsam(S)
+        return yuzen.noktalar_kutusu([s.ekranda((x0, y0)), s.ekranda((x1, y1)), *(q for _, q in s.tutamaclar())])
+
+    def _yuzen_duzenle(self, c):
+        S = self.s.secililer()
+        kilit = any(o.kilitli for o in S)
+        for ad, b in c.d.items():
+            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(T.birimler(self.b, self.s.secim)) > 1) and (ad not in ("cizgi", "dolgu") or any(ilgili(ad, o) for o in S)))
+        for k in ("cizgi", "dolgu"):
+            c.renk_yaz(k, next((getattr(o, k) for o in S if ilgili(k, o)), None))
+        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
+        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
 
     def _sag_tik(self, yer):
         if not self.b or self.s.is_:
@@ -1903,9 +2018,59 @@ class TahtaPenceresi(AnaPencere):
             self.ozet_boyut.setText(f"{len(self.b.ogeler)} öğe, {round(r[2] - r[0])} × {round(r[3] - r[1])} px" if r else "Tahta boş, sınırı yok")
         bos_karti_gizle(*self.kartlar)
         self.zemin.yaz(self.b.zemin if self.b else None)
-        ad = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve"}
-        self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else ad[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")
+        self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else ADLAR[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")
         self._durum_yaz()
+        self._liste_yenile()
+
+    # --- öğe listesi ---
+
+    def _liste_yenile(self):
+        """Listede en üstteki öğe en başta durur; yalnız değişince yeniden kurulur."""
+        L = self.liste
+        if not self.liste_kart.isVisibleTo(self.panel):
+            return
+        ogeler = self.b.ogeler[:-LISTE_SINIRI - 1:-1] if self.b else ()
+        yeni = [(o.id, (o.metin.strip().split("\n")[0][:40] or ADLAR[o.tur]) + (" (kilitli)" if o.kilitli else ""), o.tur) for o in ogeler]
+        L.blockSignals(True)
+        if yeni != self._liste:
+            self._liste = yeni
+            L.clear()
+            for no, ad, tur in yeni:
+                w = QListWidgetItem(tema.simge("ac" if tur == "resim" else SIMGE.get(tur, tur)), ad)
+                w.setData(Qt.UserRole, no)
+                w.setToolTip(ADLAR[tur])
+                L.addItem(w)
+            L.setDragDropMode(QListWidget.InternalMove if self.b and len(self.b.ogeler) <= LISTE_SINIRI else QListWidget.NoDragDrop)
+        secili = None
+        for i, (no, _, _) in enumerate(yeni):
+            w = L.item(i)
+            if w.isSelected() != (no in self.s.secim):
+                w.setSelected(no in self.s.secim)
+            secili = secili or (w if no in self.s.secim else None)
+        if secili and not L.hasFocus():
+            L.scrollToItem(secili)
+        L.blockSignals(False)
+
+    def _listeden_sec(self):
+        idler = {w.data(Qt.UserRole) for w in self.liste.selectedItems()}
+        self.s.yazmayi_bitir()
+        if self.s.arac != "sec":
+            self._arac("sec")
+        self.s.sec(idler)
+        w = self.liste.currentItem()
+        if w and w.data(Qt.UserRole) in self.s.secim:
+            self.s.goster(self.s.oge(w.data(Qt.UserRole)))
+
+    def _listede_tasindi(self, *_):
+        sira = {self.liste.item(i).data(Qt.UserRole): -i for i in range(self.liste.count())}
+        if self.b and set(sira) == {o.id for o in self.b.ogeler}:
+            self._liste = None
+            b = self.b._replace(ogeler=tuple(sorted(self.b.ogeler, key=lambda o: sira[o.id])))
+            QTimer.singleShot(0, lambda: self.adim(b))  # liste sürüklemeyi bitirmeden yeniden kurulmasın
+
+    def _liste_ac(self, v):
+        self.liste_kart.setVisible(v)
+        self._liste_yenile()
 
     def _durum_yaz(self):
         self.ipucu.setText(next(x[3] for x in ARACLAR if x and x[0] == self.s.arac) if self.b else "")
@@ -2172,9 +2337,24 @@ class TahtaPenceresi(AnaPencere):
         self.s.sigdir()
 
     def resim_sor(self):
-        yol = QFileDialog.getOpenFileName(self, "Resim ekle", self.klasor or "", f"Resimler ({' '.join('*' + u for u in RESIMLER)})")[0]
+        yol = QFileDialog.getOpenFileName(self, "Resim ya da SVG ekle", self.klasor or "", f"Resimler ({' '.join('*' + u for u in (*RESIMLER, *SVG))})")[0]
         if yol:
-            self._dene("Eklenemedi", lambda: self.resim_koy(Path(yol).read_bytes()))
+            self._dosya_koy(Path(yol))
+
+    def _dosya_koy(self, yol, p=None):
+        self._dene("Eklenemedi", lambda: (self.svg_koy if yol.suffix.lower() in SVG else self.resim_koy)(yol.read_bytes(), p))
+
+    def svg_koy(self, veri, p=None):
+        """SVG'yi açık tahtaya ekler; parçaları birlikte taşınsın diye gruplanır, Grubu çöz ayırır."""
+        import tahtasvg
+        L, resim = tahtasvg.oku(veri, sigdir)
+        self._ortala([o._replace(grup=1) if len(L) > 1 else o for o in L], p or self.s.tahtada(QPointF(self.s.rect().center())))
+        self._svg_uyari(resim)
+
+    def _svg_uyari(self, resim):
+        if resim:
+            self.bildir(f"SVG'nin {resim} parçası tahtada çizilemediği için resim olarak geldi.")
+            self.bildirim_sure.start()
 
     # --- dosya ---
 
@@ -2201,7 +2381,7 @@ class TahtaPenceresi(AnaPencere):
             self.yeni()
 
     def proje_yukle(self, yol):
-        """.tht tahtasını ya da .excalidraw çizimini açar."""
+        """.tht tahtasını, .excalidraw çizimini ya da SVG'yi açar."""
         yol = Path(yol)
         if not self.birakilabilir():
             return
@@ -2209,6 +2389,12 @@ class TahtaPenceresi(AnaPencere):
         def f():
             veri = yol.read_bytes()
             self.klasor = str(yol.parent)
+            if yol.suffix.lower() in SVG:
+                import tahtasvg
+                L, resim = tahtasvg.oku(veri, sigdir)
+                self._baslat(T.Belge(tuple(L)), yol.stem, degisti=True)
+                self.son_ekle(yol)
+                return self._svg_uyari(resim)
             if yol.suffix.lower() != ".excalidraw":
                 return self._baslat(T.oturt(T.oku(veri)), yol.name, str(yol))
             b, eksik = T.excalidraw_oku(veri)
@@ -2217,6 +2403,7 @@ class TahtaPenceresi(AnaPencere):
                 y = sigdir(o)
                 L.append(y._replace(y=o.y + (o.h - y.h) / 2) if o.tur == "yazi" else y)
             self._baslat(b._replace(ogeler=tuple(L)), yol.stem, degisti=True)
+            self.son_ekle(yol)
             if eksik:
                 self.bildir(f"{eksik} öğe alınamadı: bu türü ya da resmini tanımıyoruz.")
                 self.bildirim_sure.start()
@@ -2234,11 +2421,10 @@ class TahtaPenceresi(AnaPencere):
 
     def dropEvent(self, e):
         yol = Path(e.mimeData().urls()[0].toLocalFile())
-        if yol.suffix.lower() in DOSYALAR:
+        if yol.suffix.lower() in DOSYALAR and not (yol.suffix.lower() in SVG and self.b and self.b.ogeler):  # dolu tahtaya bırakılan SVG eklenir
             self.proje_yukle(yol)
         elif self.b:
-            p = self.s.tahtada(QPointF(self.s.mapFrom(self, e.pos())))
-            self._dene("Eklenemedi", lambda: self.resim_koy(yol.read_bytes(), p))
+            self._dosya_koy(yol, self.s.tahtada(QPointF(self.s.mapFrom(self, e.pos()))))
 
     def _hedef_sor(self, baslik, uzanti, tur):
         ilk = Path(self.klasor or Path.home())
@@ -2281,17 +2467,19 @@ class TahtaPenceresi(AnaPencere):
         ad = ".excalidraw" if tur == "excalidraw" else tur.upper()
         yol = self._hedef_sor(f"{ad} olarak dışa aktar", f".{tur}", f"{ad} (*.{tur})")
         if yol:
-            self.aktar(yol, d.kat.currentData(), d.zemin.isChecked(), d.secili.isChecked())
+            self.aktar(yol, d.kat.currentData(), d.zemin.isChecked(), d.secili.isChecked() and d.secili.isEnabled(), d.sayfa.isChecked() and d.sayfa.isEnabled())
 
-    def aktar(self, yol, kat=2, zemin=True, secili=False):
-        """Uzantısına göre PNG, SVG ya da .excalidraw yazar."""
+    def aktar(self, yol, kat=2, zemin=True, secili=False, cerceveler=False):
+        """Uzantısına göre PNG, SVG, PDF ya da .excalidraw yazar. cerceveler: PDF'te her çerçeve ayrı sayfa olur."""
         L, r, alan = self.s.kopyalanacak() if secili else self.b.ogeler, self.b.zemin if zemin else None, None
         if secili and len(self.s.secim) == 1 and (c := self.s.secililer()[0]).tur == "cerceve" and yol.suffix.lower() != ".excalidraw":
-            L, alan = [o for o in self.b.ogeler if o.id != c.id and QRectF(c.x, c.y, c.w, c.h).intersects(kutu_alani(o))], QRectF(c.x, c.y, c.w, c.h)
+            L, alan = cerceve_ici(self.b, c), QRectF(c.x, c.y, c.w, c.h)
 
         def f():
             if yol.suffix.lower() == ".svg":
                 return dosya.bayt_yaz(yol, svg(L, r, alan).encode())
+            if yol.suffix.lower() == ".pdf":
+                return dosya.bayt_yaz(yol, pdf([(cerceve_ici(self.b, c), r, QRectF(c.x, c.y, c.w, c.h)) for c in sirali_cerceveler(self.b)] if cerceveler else [(L, r, alan)]))
             if yol.suffix.lower() == ".excalidraw":
                 return dosya.bayt_yaz(yol, excalidraw(L, self.b.zemin))
             t = QBuffer()

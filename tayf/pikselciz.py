@@ -382,6 +382,9 @@ class Tuval(Donusturme, KaroAraci, QWidget):
         if not P.gorunur(self.b, self.b.katmanlar[self.i]):
             self.mesaj.emit("Bu katman ya da grubu gizli. Çizmek için sağdaki göz simgesinden aç.")
             return False
+        if self.b.katmanlar[self.i].kilit:
+            self.mesaj.emit("Bu katman kilitli. Sağda, katmanların altındaki kilit düğmesiyle aç.")
+            return False
         return True
 
     def mousePressEvent(self, e):
@@ -935,7 +938,7 @@ class BoyPenceresi(QDialog):
 
 
 class AktarPenceresi(QDialog):
-    TURLER = (("GIF, hareketli", "gif"), ("PNG, açık kare", "png"), ("PNG, her kare ayrı dosya", "kareler"))
+    TURLER = (("GIF, hareketli", "gif"), ("WebP, hareketli, renkler ve saydamlık tam", "webp"), ("Hareketli PNG (APNG), renkler ve saydamlık tam", "apng"), ("PNG, açık kare", "png"), ("PNG, her kare ayrı dosya", "kareler"))
 
     def __init__(self, ebeveyn, b, kat, etiket=None):
         super().__init__(ebeveyn)
@@ -1126,6 +1129,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.karisim.setToolTip("Katmanın rengi alttakilerle nasıl birleşsin")
         self.karisim.activated.connect(self._karisim)
         s.addWidget(self.karisim, 1)
+        self.kilit_d = self._dugme(s, "kilitacik", "Katmanı kilitle: çizilmez, silinmez", self.kat_kilitle)
         d.addLayout(s)
         self.opaklik = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         self.opaklik.ad.setFixedWidth(70)
@@ -1219,7 +1223,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         for ad, x in (("Kapalı", (False, False)), ("Yana döşe", (True, False)), ("Aşağı döşe", (False, True)), ("İki yöne döşe", (True, True))):
             self.e_karo[x] = E(k, ad, lambda _, x=x: self._karo(x), "Ctrl+Alt+K" if all(x) else None, True, grup=g)
         self.e_karo[False, False].setChecked(True)
-        D(m, "Karo seti...", self.karo_seti, "Ctrl+K")
+        D(m, "Karo seti...", self.karo_seti, "Ctrl+Shift+K")
         D(m, "Deseni yarım kaydır", lambda: self.adim(P.dose(self.b, self.b.en // 2, self.b.boy // 2)))
         m.addSeparator()
         for ad, k in (("Sağa sola çevir", "yatay"), ("Yukarı aşağı çevir", "dikey"), ("Sağa döndür", "saga"), ("Sola döndür", "sola")):
@@ -1228,6 +1232,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         D(m, "Yeni katman", self.kat_ekle, "Shift+N")
         D(m, "Katmanı çoğalt", self.kat_cogalt, "Ctrl+J")
         D(m, "Alttakiyle birleştir", self.kat_birlestir, "Ctrl+Shift+E")
+        self.e_kilit = D(m, "Katmanı kilitle", self.kat_kilitle, "Ctrl+Alt+L")
         D(m, "Katmanı sil", self.kat_sil)
         m.addSeparator()
         D(m, "Yeni gruba al", self.grupla, "Ctrl+Shift+G")
@@ -1522,11 +1527,11 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
             yazi = o.font()
             yazi.setBold(tur == "g")
             o.setFont(yazi)
-            x = (k.im, bool(k.grup)) if tur == "k" else (None, i in self.kapali)
+            x = (k.im, bool(k.grup), k.kilit) if tur == "k" else (None, i in self.kapali, False)
             eski = o.data(Qt.UserRole)
-            if not eski or eski[0] is not x[0] or eski[1] != x[1]:
+            if not eski or eski[0] is not x[0] or eski[1:] != x[1:]:
                 o.setData(Qt.UserRole, x)
-                o.setIcon(self._simge(k.im, x[1]) if tur == "k" else tema.simge("kapali" if x[1] else "acik"))
+                o.setIcon(self._simge(k.im, x[1], x[2]) if tur == "k" else tema.simge("kapali" if x[1] else "acik"))
         L.setCurrentRow(satirlar.index(("k", self.s.i)) if katlar else -1)
         L.blockSignals(False)
         for e in self.e_grup:
@@ -1536,11 +1541,18 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
             e.setEnabled(bool(o))
         for e, v in zip(self.e_ornek, (o.gorunur, o.opaklik == 0.25, o.opaklik == 0.5, o.opaklik == 0.75) if o else (False,) * 4):
             e.setChecked(v)
+        self._kilit_yenile()
         if katlar:
             self.karisim.setCurrentIndex(self.karisim.findData(katlar[self.s.i].karisim))
             self.opaklik.yaz(round(katlar[self.s.i].opaklik * 100))
 
-    def _simge(self, im, icerde=False):
+    def _kilit_yenile(self):
+        kilit = bool(self.b) and self.b.katmanlar[self.s.i].kilit
+        self.kilit_d.setIcon(tema.simge("kilit" if kilit else "kilitacik"))
+        self.kilit_d.setToolTip("Katmanın kilidini aç (Ctrl+Alt+L)" if kilit else "Katmanı kilitle: çizilmez, silinmez (Ctrl+Alt+L)")
+        self.e_kilit.setText("Katmanın kilidini aç" if kilit else "Katmanı kilitle")
+
+    def _simge(self, im, icerde=False, kilit=False):
         """icerde: gruptaki katmanın resmi biraz küçük ve sağdadır."""
         p = QPixmap(56, 56)
         p.fill(Qt.transparent)
@@ -1554,6 +1566,13 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         r = QRectF((56 - im.shape[1] * o) / 2, (56 - im.shape[0] * o) / 2, im.shape[1] * o, im.shape[0] * o)
         c.fillRect(r, self.s.zemin)
         c.drawImage(r, qresim(im), QRectF(0, 0, im.shape[1], im.shape[0]))
+        if kilit:
+            c.resetTransform()
+            c.setRenderHint(QPainter.Antialiasing)
+            c.setPen(Qt.NoPen)
+            c.setBrush(QColor("#1b1b1b"))
+            c.drawRoundedRect(QRectF(26, 26, 30, 30), 6, 6)
+            tema.simge("kilit", tema.VURGU).paint(c, 29, 29, 24, 24)
         c.end()
         s = QIcon(p)
         s.addPixmap(p, QIcon.Selected)  # yoksa Qt seçili satırdakini maviye boyar
@@ -1790,6 +1809,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
                 e.setEnabled(bool(self.b.katmanlar[self.s.i].grup))
             self._bag_yenile()
             self._karo_yenile()
+            self._kilit_yenile()
 
     def _grup_tikla(self, o):
         """Grubun satırına tıklamak katmanlarını katlar ya da açar; göz kutusu ayrı iştir."""
@@ -1838,7 +1858,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
 
     def kat_cogalt(self):
         k = self.b.katmanlar[self.s.i]
-        self._araya(k._replace(ad=f"{k.ad} kopya"))
+        self._araya(k._replace(ad=f"{k.ad} kopya", kilit=False))
 
     def kat_tasi(self, yon):
         b, i = P.kat_tasi(self.b, self.s.i, yon)
@@ -1884,14 +1904,22 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         L, i = self.b.katmanlar, self.s.i
         if not i:
             self.statusBar().showMessage("Altında katman yok.", 6000)
+        elif L[i].kilit or L[i - 1].kilit:
+            self.statusBar().showMessage("Birleştirmek için iki katmanın da kilidini aç.", 6000)
         elif not (P.gorunur(self.b, L[i]) and P.gorunur(self.b, L[i - 1])):
             self.statusBar().showMessage("Birleştirmek için iki katman da görünür olmalı.", 6000)
         else:
             self.adim(P.katman_birlestir(self.b, i), i=i - 1)
 
+    def kat_kilitle(self):
+        self.s.bitir()
+        self.adim(self.b.kat(self.s.i, kilit=not self.b.katmanlar[self.s.i].kilit))
+
     def kat_sil(self):
         L, i = self.b.katmanlar, self.s.i
-        if len(L) > 1:
+        if L[i].kilit:
+            self.statusBar().showMessage("Bu katman kilitli. Silmek için önce kilidini aç.", 6000)
+        elif len(L) > 1:
             self.adim(self.b._replace(katmanlar=L[:i] + L[i + 1:]), i=max(i - 1, 0))
         else:
             self.statusBar().showMessage("Son katman silinmez.", 6000)
@@ -2112,10 +2140,10 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         if d.exec_() != QDialog.Accepted:
             return
         self.kat_boyu, tur, etiket = d.kat.currentData(), d.secilen(), d.bolum.currentData()
-        yol = self._hedef_sor("GIF olarak dışa aktar", ".gif", "GIF (*.gif)") if tur == "gif" else self._hedef_sor("PNG olarak dışa aktar", ".png", "PNG (*.png)")
+        yol = self._hedef_sor("GIF olarak dışa aktar", ".gif", "GIF (*.gif)") if tur == "gif" else self._hedef_sor("WebP olarak dışa aktar", ".webp", "WebP (*.webp)") if tur == "webp" else self._hedef_sor("PNG olarak dışa aktar", ".png", "PNG (*.png)")
         if not yol:
             return
-        if tur == "gif":
+        if tur in ("gif", "webp", "apng"):
             self.gif_aktar(yol, self.kat_boyu, etiket)
         elif tur == "kareler":
             self.kareleri_aktar(yol, self.kat_boyu, etiket)
@@ -2123,15 +2151,16 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
             self.aktar(yol, self.kat_boyu, d.ayri.isChecked())
 
     def gif_aktar(self, yol, kat=1, etiket=None):
+        """Uzantısına göre hareketli GIF, WebP ya da PNG."""
         L = []
 
         def f():
             kareler = len(P.oynatma(self.b, etiket))
             if kareler * self.b.en * self.b.boy * kat * kat > 1_500_000_000:
-                raise ValueError("Bu boyda GIF belleğe sığmaz. Daha küçük bir kat seç.")
+                raise ValueError("Bu boyda hareketli resim belleğe sığmaz. Daha küçük bir kat seç.")
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                veri, azaldi = P.gif(self.b, etiket, kat)
+                veri, azaldi = P.gif(self.b, etiket, kat) if yol.suffix.lower() == ".gif" else (P.hareketli(self.b, yol.suffix.lower(), etiket, kat), False)
             finally:
                 QApplication.restoreOverrideCursor()
             dosya.bayt_yaz(yol, veri)

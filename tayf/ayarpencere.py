@@ -423,8 +423,8 @@ class AyarPenceresi(QDialog):
         k = self._kart(d, "Klasörler")
         self._satir(k, "Tayf'ın klasörü", str(self.P.veri()), self._dugme("Aç", lambda: klasorde_goster(self.P.veri() / "ayarlar.ini"), "klasor"), ara="veri dosya yeri")
         temizle = self._dugme("Temizle", lambda: (self.P.son_klasorleri_temizle(), temizle.setEnabled(False)))
-        temizle.setEnabled(bool(self.P._son_klasorler()))
-        self._satir(k, "Son açılan klasörler", "Yalnız listeyi siler, fotoğraflara dokunmaz.", temizle, ara="geçmiş")
+        temizle.setEnabled(bool(self.P._son_klasorler() or self.P.son_acilanlar()))
+        self._satir(k, "Son açılan klasörler ve dosyalar", "Yalnız listeyi siler, dosyalara dokunmaz.", temizle, ara="geçmiş")
 
     def _kisayol_kur(self, d):
         s = QHBoxLayout()

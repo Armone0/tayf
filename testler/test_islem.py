@@ -484,6 +484,26 @@ def test_bilgi_yaz():
                 x = r.getexif()
             assert 271 not in x and [x[t].encode("latin-1").decode() for t in (315, 33432)] == ["Işık Çağrı", "© 2026 Işık"], uz
             assert x[40093].decode("utf-16-le").rstrip("\0") == "Işık Çağrı"
+        # 16 bit TIFF: bilgi elle eklenir, pikseller değişmez, bozuk bilgi kaydı engellemez
+        y, yazar = Path(d) / "a.tif", dosya.bilgi_yaz(ham, "hepsi", "Işık Çağrı")
+        ters = b"MM\0*\0\0\0\x08\0\x02\x01\x0f\0\x02\0\0\0\x06\0\0\0\x26\x87\x69\0\x04\0\0\0\x01\0\0\0\x2c\0\0\0\0Canon\0" \
+               b"\0\x01\x88\x27\0\x03\0\0\0\x01\x01\x90\0\0\0\0\0\0"
+        sade = None
+        for bilgi in (b"", yazar, ters, yazar[:60], b"II*\0\xff\xff\xff\xff"):
+            dosya.disa_aktar(None, y, ornek(61, 40), ayarli(), exif=bilgi)
+            a = cv2.imread(str(y), cv2.IMREAD_UNCHANGED)
+            sade = a if sade is None else sade
+            assert a.dtype == np.uint16 and np.array_equal(a, sade)
+            geri, x = dosya.ac(y)
+            assert np.array_equal(geri, a[..., ::-1])
+            with Image.open(y) as r:
+                assert r.info["icc_profile"] == dosya.SRGB.tobytes() and r.size == (61, 40)
+            if bilgi == yazar:
+                x = oku(x)
+                assert x[271] == "Canon" and x.get_ifd(0x8769)[36867] == "2026:01:02 03:04:05"
+                assert x.get_ifd(0x8825)[1] == "N" and [float(v) for v in x.get_ifd(0x8825)[2]] == [41, 1, 2]
+            if bilgi == ters:
+                assert oku(x)[271] == "Canon" and oku(x).get_ifd(0x8769)[34855] == 400
     assert dosya.bilgi_yaz(ham, "yok") == b"" == dosya.bilgi_yaz(b"")
 
 

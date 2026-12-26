@@ -556,7 +556,7 @@ def yenilik_fotograf(p):
          "<b>Düzenle</b> düğmesinden günceller, adını değiştirirsin.", lambda: [p.hazir_bolum.baslik], None, None),
         ("Tarifini paylaş", "<b>Hazır ayarlar</b> menüsündeki <b>Paylaşmak için dosyaya kaydet</b>, bütün ayarlarını (LUT dahil) tek "
          "dosya yapar. Arkadaşın aynı menüden ekler.", lambda: _menu_yeri(p, "Hazır ayarlar"), None, None),
-        ("Kütüphane", "<b>Ctrl+K</b> ile açılır (Dosya menüsünde). Klasörlerini ekle; ara, sırala, aramanı <b>koleksiyon</b> olarak sakla. "
+        ("Kütüphane", "<b>Ctrl+Shift+K</b> ile açılır (Dosya menüsünde). Klasörlerini ekle; ara, sırala, aramanı <b>koleksiyon</b> olarak sakla. "
          "Benzer fotoğrafları yan yana getirebilir, seçtiklerinin adını topluca değiştirebilirsin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Portre ve panorama", "<b>Cilt yumuşatma</b> Detay ve efekt bölümünde. Yan yana çektiğin kareleri alttaki şeritte Ctrl ile seçip "
