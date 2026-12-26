@@ -7,18 +7,24 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtCore import QPoint, QPointF, QRectF, QSizeF, Qt
+from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import egitim
+import ogecikar
 import tasarim as T
 import tasarimciz as Z
 import uygulama
-from sayfa import Metin, belge_oku
+import yaziefekt as Y
+import zeka
+from katman import birlestir, bos, dizi, qimage
+from sayfa import Metin, belge_oku, belge_yaz
 from tasarimsablon import SABLONLAR
 from test_uygulama import bekle, suruk
+from test_zeka import nesneler
 
 SABLON = {ad: uret for ad, _, uret in SABLONLAR}
 COK = "İpuçları, 3 sayfa"
@@ -157,6 +163,144 @@ def test_uzayan_yazi():
     assert all(b.isHidden() for b in p.islem_d), "tek şekil varken birleştirme düğmesi çıkmaz"
     p._bekleyeni_yaz()
     kapat(p)
+
+
+def test_efekt(d):
+    """Her hazır efekt çizilir, yazı yerinden oynamaz, dosyaya yazılır, renk değiştirme kopyayı bozmaz; bozuk değer başlangıca döner."""
+    p = pencere()
+    p.zemin_koy("#ffffff")
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+
+    def resim():
+        return dizi(birlestir(p.s.katmanlar, p.s.w, p.s.h)).copy()
+    duz, yer = resim(), k.matris().map(QPointF(k._pay(), k._pay()))
+    gorulen = [duz]
+    for tur, (ad, _, alanlar) in Y.TURLER.items():
+        next(x for x in p.efekt_izgara.kutucuklar if x.tur == tur).click()
+        assert k.yazi["efekt"]["tur"] == tur and yakin(k.matris().map(QPointF(k._pay(), k._pay())), yer, 0.01), ad
+        r = resim()
+        assert all((r != x).any() for x in gorulen), f"{ad}: görünüşü öbürlerinden ayrı olmalı"
+        gorulen.append(r)
+        for a, _, az, cok, _ in alanlar:
+            p.efekt_kutu[a]._yeni(cok)
+            assert k.yazi["efekt"][a] == cok
+            p.efekt_kutu[a]._yeni(az)
+        im = k._yazi_resmi(1.0)[1]
+        assert all(im.pixelColor(x, y).alpha() < 40 for x in (0, im.width() - 1) for y in (0, im.height() - 1)), f"{ad}: kenarda kesilmemeli"
+    p.efekt_sec("cift")
+    p._bekleyeni_yaz()
+    belge_yaz(d / "e.tds", p._belge())
+    k2 = belge_oku(d / "e.tds")["sayfalar"][0][-1]
+    assert k2.yazi["efekt"] == k.yazi["efekt"]
+    yeni = T.renk_degistir(p.sayfalar, {k.yazi["efekt"]["renk"]: "#010203"})
+    assert yeni[0][-1].yazi["efekt"]["renk"] == "#010203" != k.yazi["efekt"]["renk"]
+    assert Y.oku({"tur": "yok"}) is None and Y.oku({"tur": "golge", "renk": 5, "guc": float("nan"), "uzaklik": 999}) == {**Y.yeni("golge", "#000000"), "uzaklik": 40}
+    # kavis yazıyı ortasında tutar; kapanınca kutu metne yeniden uyar
+    orta = k.x, k.y
+    p.y_kavis._yeni(60)
+    assert not k.kutulu() and (k.x, k.y) == orta
+    p.y_boy.setValue(200)
+    p.y_kavis._yeni(0)
+    assert k.kutulu() and not k.tasti()
+    p.efekt_sec(None)
+    assert not k.yazi["efekt"] and p.efekt_panel.isHidden()
+    p._bekleyeni_yaz()
+    kapat(p)
+
+
+def test_tuvalde_yazma():
+    """Yazarken tuvale tıklamak imleci koyar, sürüklemek harf seçer, dışarı tıklamak bitirir; boş yazı kalmaz."""
+    p = pencere()
+    p.hazir_yazi("Başlık ekle")
+    k = p.s.katman()
+    p.y_metin.setPlainText("Bir 🙂 iki\nüç")
+    p.s.yazma(True)
+    for yer in (0, 4, 6, 9, 10, 13):
+        r = Z.imlec_yeri(k, yer)[0]
+        assert Z.imlec_bul(k, r.center()) == yer, yer
+        k.aci = 20
+        QTest.mouseClick(p.s, Qt.LeftButton, Qt.NoModifier, ekran(p, k.matris().map(r.center())))
+        k.aci = 0
+        assert p.y_metin.textCursor().position() == yer and p.s.aktif >= 0, yer
+    QTest.keyClicks(p.y_metin, "!")
+    assert k.yazi["metin"].endswith("üç!")
+    a, b = (k.matris().map(Z.imlec_yeri(k, y)[0].center()) for y in (0, 3))
+    cek(p.s, ekran(p, a), ekran(p, b))
+    assert p.y_metin.textCursor().selectedText() == "Bir" and len(Z.imlec_yeri(k, 0, 12)) == 2
+    p.y_metin.setPlainText("")
+    p.s.grab()
+    n = len(p.s.katmanlar)
+    QTest.mouseClick(p.s, Qt.LeftButton, Qt.NoModifier, ekran(p, QPointF(10, 10)))
+    assert not p.s.yaziliyor and len(p.s.katmanlar) == n - 1
+    kapat(p)
+
+
+def test_oge_cikar(d):
+    """Tıklanan nesne saydam zeminli, kırpılmış öğe olur; Öğelerim'de saklanır, tasarıma konur, silinir. Model yerine rengi seçen sahte bulucu var."""
+    im = bos(3000, 2000)
+    im.fill(QColor("#2050c0"))
+    c = QPainter(im)
+    c.fillRect(600, 400, 900, 700, QColor("#d02020"))
+    c.fillRect(2000, 1000, 500, 500, QColor("#20c030"))
+    c.end()
+
+    def bulucu(rgb, noktalar):
+        (x, y, ekle), = noktalar
+        r = rgb[int(y * 1024), int(x * 1024)]
+        m = (np.abs(rgb.astype(int) - r).sum(2) < 60).astype(np.uint8) * 255
+        return None if m.mean() > 128 or not ekle else m
+    eski, zeka.tiklanan = zeka.tiklanan, bulucu
+    p = pencere()
+    try:
+        p.VERI = d / "veri"
+        p.bolum_ac("oge")
+        assert p.oge_izgara[0].isHidden()
+        w = ogecikar.CikarPenceresi(p, im)
+        w.show()
+        assert not w.tamam.isEnabled()
+
+        def tikla(x, y, tus=Qt.NoModifier):
+            r = w.foto.alan()
+            QTest.mouseClick(w.foto, Qt.LeftButton, tus, QPoint(round(r.x() + r.width() * x / 3000), round(r.y() + r.height() * y / 2000)))
+        tikla(100, 100)
+        assert not w.adimlar and "bulunamadı" in w.bilgi.text()
+        tikla(1000, 700)
+        tikla(2200, 1200)
+        assert len(w.adimlar) == 2
+        tikla(2200, 1200, Qt.AltModifier)
+        tikla(1000, 700, Qt.AltModifier)
+        assert len(w.adimlar) == 3, "seçimi boşaltan tıklama sayılmaz"
+        w.geri()
+        assert w.adimlar[-1][int(1200 * 1024 / 3000), int(2200 * 1024 / 3000)] == 255
+        tikla(2200, 1200, Qt.AltModifier)
+        w.tamam.click()
+        o = w.sonuc
+        assert w.result() == w.Accepted and abs(o.width() - 900) < 12 and abs(o.height() - 700) < 12
+        for x, y in ((o.width() // 2, o.height() // 2), (3, 300), (o.width() - 4, 300), (300, 3)):
+            r = o.pixelColor(x, y)
+            assert r.alpha() < 20 or r.red() > 180 and r.blue() < 70, f"kenarda eski zeminin rengi kalmamalı: {r.getRgb()}"
+        n = len(p.s.katmanlar)
+        p.oge_al(o, 'kır: "mızı"')
+        p.oge_al(o, 'kır: "mızı"')
+        assert len(p.s.katmanlar) == n + 2 and p.s.katman().im.hasAlphaChannel()
+        assert {k.ad for k in p.oge_izgara[0].kutucuklar} == {"kır mızı", "kır mızı (1)"} and not p.oge_izgara[0].isHidden()
+        p.oge_izgara[0].kutucuklar[0].click()
+        assert len(p.s.katmanlar) == n + 3 and p.s.katman().im.size() == o.size()
+        for yol in sorted((d / "veri" / "ogelerim").glob("*.png")):
+            p.oge_sil(yol)
+        assert p.oge_izgara[0].isHidden() and len(p.s.katmanlar) == n + 3
+    finally:
+        zeka.tiklanan = eski
+        p.VERI = None
+    kapat(p)
+    if all(f.exists() for f in zeka.TIKLA):  # asıl model: çizilmiş bir fotoğraftaki kırmızı nesne
+        w = ogecikar.CikarPenceresi(None, qimage(nesneler()))
+        w.tikla(430 / 900, 200 / 900)
+        w.tamam.click()
+        r = w.sonuc.pixelColor(w.sonuc.width() // 2, w.sonuc.height() // 2)
+        assert r.alpha() == 255 and r.red() > 150 and r.blue() < 90 and abs(w.sonuc.width() - 180) < 15, (r.getRgb(), w.sonuc.size())
+        print("  asıl modelle", w.sonuc.width(), w.sonuc.height())
 
 
 def test_fare():
@@ -313,7 +457,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, test_fare, test_renk_zemin, test_foto):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

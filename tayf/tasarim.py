@@ -61,7 +61,10 @@ def _yerleri(k):
         v = k.vektor
         yer = [(v, a) for a in ("dolgu", "cizgi") if v[a]]
         return yer + ([(v["gecis"], "renk")] if v["dolgu"] and v.get("gecis") else [])
-    return [(k.yazi, "renk"), *([(k.yazi, "kenar_renk")] if k.yazi.get("kenar") else [])] if k.yazi else []
+    if not k.yazi:
+        return []
+    e = k.yazi.get("efekt") or {}
+    return [(k.yazi, "renk"), *([(k.yazi, "kenar_renk")] if k.yazi.get("kenar") else []), *((e, a) for a in ("renk", "renk2") if a in e)]
 
 
 def renkler(sayfalar):

@@ -94,7 +94,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Şablonlar:** gönderi, hikâye, video kapağı, sunum, davetiye, afiş, kartvizit, albüm ve kitap kapağı; kendi tasarımını da şablon yaparsın
 - **Öğeler:** 80'den çok şekil, fotoğraf çerçevesi, çizgi, süs ve ikon; tıkla ya da sürükle, fotoğrafı çerçevenin üstüne bırak
-- **Yazı:** hazır yazı takımları; çift tıkla ve yaz, tipi, boyu ve rengi yanında
+- **Görselden öğe çıkarma:** fotoğrafta bir nesneye tıkla, zemini saydam ayrı bir öğe olsun ve Öğelerim'de kalsın
+- **Yazı:** hazır yazı takımları; tuvalin üstünde çift tıkla ve yaz; gölge, neon, içi boş, yankı gibi tıklanan 9 efekt, kavis ve harf aralığı
 - **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir
 - **Zemin:** düz renk, renk geçişi, desen ya da fotoğraf
 - **Boyut:** gönderiyi hikâyeye, sunuma ya da afişe uyarlar
@@ -242,7 +243,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Korkut daha ilk aşamasında: mikrofondan kayıt, ses dosyasını kesip biçme, zamanla değişen ayarlar ve VST eklentileri yok. Çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig parolalı PDF'i parolasıyla açar, ama kaydettiği kopyada parola olmaz. Karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur. Formları doldurmaz, çökmeye karşı ara kayıt tutmaz.
-- Umay daha ilk aşamasında: hareketli gönderi ve marka seti yok. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
+- Umay'da hareketli gönderi ve marka seti yok. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen henüz oyunlar için sprite tablosu vermez. Tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana daha ilk aşamasında: hizalama kılavuzu ve dik açılı ok yok, çizim öbür modüllere resim olarak gider. `.excalidraw` dosyasını açar ama o biçimde kaydetmez; çerçeveler gelmez, yazı tipi değişir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.

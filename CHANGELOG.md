@@ -6,6 +6,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
+- **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
+- **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.
 - **Umay, Ulukayın, Tulpar, döndürme:** Sola ve sağa 90° çevirme ile Düzelt düğmeleri. Döndürürken 0, 90, 180 ve 270 dereceye kendiliğinden oturur (Ctrl: serbest); açı imlecin yanında görünür.
 - **Umay, Ulukayın, Tulpar, gruplama:** birkaç öğe seçilince Grupla, grup seçilince Grubu çöz düğmesi çıkar. Tek şekil yapılanlar "Şekilleri geri ayır" ile kendi renklerine döner.
 - **Umay, Ulukayın, Tulpar, Sayfaya sığdır:** sayfadan taşan öğe seçiliyken çıkar.

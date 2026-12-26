@@ -3,17 +3,20 @@
 """Umay: hazır tasarımla başlanan bölüm. Belge, sayfa, katman ve geçmiş altyapısı Ulukayın ile ortaktır; burada solda hazır
 malzeme, altta sayfa şeridi ve yazının hızlı ayarları vardır. Malzemenin kendisi tasarim.py ve tasarimsablon.py içindedir."""
 import json
+import re
 from pathlib import Path
 
-from PyQt5.QtCore import QMimeData, QPointF, QRectF, QSize, Qt
-from PyQt5.QtGui import QColor, QCursor, QDrag, QFont, QFontMetricsF, QIcon, QImageReader, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QTransform
+from PyQt5.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QDrag, QFont, QFontMetricsF, QIcon, QImageReader, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QTextCursor, QTransform
 from PyQt5.QtWidgets import (QAbstractButton, QAction, QActionGroup, QApplication, QButtonGroup, QColorDialog, QComboBox, QDialog, QDialogButtonBox,
                              QDockWidget, QFileDialog, QFontComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                              QPlainTextEdit, QProgressDialog, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QToolBar, QVBoxLayout, QWidget)
 
+import dosya
 import tasarim as T
 import tasarimal
 import tema
+import yaziefekt
 from arsiv import duz
 from duzen import DuzenTuvali, kutusu
 from katman import Katman, bos, katmanlari_ciz, resim_oku, taban
@@ -41,6 +44,7 @@ def ciz(katmanlar, w, h, en, boy, oran=2, zemin=None):
 class Kutucuk(QAbstractButton):
     """Tıklanan ya da tuvale sürüklenen malzeme. resim() ilk çizilişte istenir."""
     tasinan = None
+    secili = False
 
     def __init__(self, ad, resim, islev, en, boy, adi_gorunsun=False, pay=6, birak=True):
         super().__init__()
@@ -75,11 +79,11 @@ class Kutucuk(QAbstractButton):
         if not self.pay:  # koyu renk panele karışmasın
             c.setPen(QPen(QColor(255, 255, 255, 50), 1))
             c.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
-        if ustunde:
+        if ustunde or self.secili:
             c.setPen(QPen(VURGU, 1.5))
             c.drawRoundedRect(alan.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         if self.adi:
-            c.setPen(QColor(tema.YAZI if ustunde else tema.YAZI2))
+            c.setPen(QColor(tema.YAZI if ustunde or self.secili else tema.YAZI2))
             c.drawText(QRectF(0, self.height() - 18, self.width(), 18), Qt.AlignCenter, self.fontMetrics().elidedText(self.ad, Qt.ElideRight, self.width()))
 
     def enterEvent(self, e):
@@ -242,10 +246,86 @@ class RaporPenceresi(QDialog):
         d.addWidget(k)
 
 
+# ---------- tuvalin üstünde yazma ----------
+
+def _uz(metin):
+    """Qt'nin saydığı uzunluk: emoji iki birimdir."""
+    return len(metin.encode("utf-16-le")) // 2
+
+
+def _satirlar(k):
+    """Yazının satırları: (metindeki başlangıcı, satır). Düzen değişene kadar geçerli."""
+    k.duzen()
+    bas = 0
+    for parca, d in zip(k.yazi["metin"].split("\n"), k._kucuk["duzen"][3]):
+        for i in range(d.lineCount()):
+            yield bas, d.lineAt(i)
+        bas += _uz(parca) + 1
+
+
+def imlec_yeri(k, yer, son=None):
+    """yer'deki imlecin ya da yer ile son arasındaki seçimin dikdörtgenleri, katmanın kendi koordinatında."""
+    r, pay = [], k._pay()
+    for bas, s in _satirlar(k):
+        ilk, bitis = bas + s.textStart(), bas + s.textStart() + s.textLength()
+        a, b = max(yer, ilk), min(yer if son is None else son, bitis)
+        if a > b or son is not None and a == b:
+            continue
+        x, x2 = (s.cursorToX(v - bas)[0] for v in (a, b))
+        yeni = QRectF(min(x, x2) + pay, s.y() + pay, abs(x2 - x), s.height())
+        r = [yeni] if son is None else [*r, yeni]  # satır sonundaki imleç alt satırın başında görünür
+    return r
+
+
+def imlec_bul(k, p):
+    """Katman koordinatındaki noktaya en yakın harf arasının metindeki yeri."""
+    pay = k._pay()
+    bas, s = min(_satirlar(k), key=lambda t: max(t[1].y() - (p.y() - pay), p.y() - pay - t[1].y() - t[1].height(), 0))
+    return bas + s.xToCursor(p.x() - pay)
+
+
+class MetinKutusu(QPlainTextEdit):
+    """Sağdaki metin kutusu. Odak buradayken imleç ve seçim tuvaldeki yazının üstünde de görünür."""
+    odak = pyqtSignal(bool)
+    birak = pyqtSignal()
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        self.odak.emit(True)
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        if e.reason() not in (Qt.PopupFocusReason, Qt.ActiveWindowFocusReason):
+            self.odak.emit(False)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.birak.emit()
+        else:
+            super().keyPressEvent(e)
+
+
 # ---------- tuval ----------
 
 class TasarimTuvali(SayfaTuvali):
-    """Köşeden çekince yazı büyür, yandaki tutamaçtan çekince yazının genişliği değişir. Boş yere tıklamak seçimi bırakır."""
+    """Köşeden çekince yazı büyür, yandaki tutamaçtan çekince yazının genişliği değişir. Boş yere tıklamak seçimi bırakır.
+    kutu: sağdaki metin kutusu; yaziliyor iken tuvale tıklamak imleci koyar, sürüklemek harf seçer."""
+    kutu, yaziliyor, harf_sec = None, False, False
+    yazma_bitti = pyqtSignal()
+
+    def yazma(self, ac):
+        self.yaziliyor = ac
+        self.setFocusPolicy(Qt.NoFocus if ac else Qt.StrongFocus)  # tıklamak odağı metin kutusundan almasın
+        self.update()
+
+    def _yazilan(self):
+        return self._yazi_kutusu() if self.yaziliyor and self.kutu else None
+
+    def _imlec_koy(self, k, pos, sec=False):
+        c = self.kutu.textCursor()
+        c.setPosition(imlec_bul(k, k.matris().inverted()[0].map(self.tuvale(pos))), QTextCursor.KeepAnchor if sec else QTextCursor.MoveAnchor)
+        self.kutu.setTextCursor(c)
+        self.update()
 
     def _yazi_kutusu(self):
         s = self.oynayan() if self.arac == "tasi" else []
@@ -275,6 +355,21 @@ class TasarimTuvali(SayfaTuvali):
             c.setPen(QPen(VURGU, 1.3))
             c.setBrush(Qt.white)
             aci = self._yazi_kutusu().aci if self._yazi_kutusu() else 0
+            k = self._yazilan()
+            if k:
+                i, M = self.kutu.textCursor(), k.matris() * self.gorunus()
+                if i.hasSelection():
+                    renk = QColor(VURGU)
+                    renk.setAlpha(90)
+                    for r in imlec_yeri(k, i.selectionStart(), i.selectionEnd()):
+                        yol = QPainterPath()
+                        yol.addPolygon(M.map(QPolygonF(r)))
+                        c.fillPath(yol, renk)
+                else:
+                    c.setPen(QPen(VURGU, 2))
+                    for r in imlec_yeri(k, i.position()):
+                        c.drawLine(M.map(r.topLeft()), M.map(r.bottomLeft()))
+                    c.setPen(QPen(VURGU, 1.3))
             for q in self.tutamaclar()[1].get("en", ()):
                 c.save()
                 c.translate(q)
@@ -283,6 +378,13 @@ class TasarimTuvali(SayfaTuvali):
                 c.restore()
 
     def mousePressEvent(self, e):
+        k = self._yazilan()
+        if k and e.button() == Qt.LeftButton and self._tutulan_yer(e.localPos()) == "tasi":
+            if k.isabet(self.tuvale(e.localPos()), 0):
+                self.harf_sec = True
+                self._imlec_koy(k, e.localPos(), bool(e.modifiers() & Qt.ShiftModifier))
+                return
+            self.yazma_bitti.emit()
         super().mousePressEvent(e)
         if self.tut == "en":
             k = self.tutulan
@@ -295,7 +397,22 @@ class TasarimTuvali(SayfaTuvali):
             self.aktif = -1
             self.tiklandi.emit(-1)
 
+    def mouseDoubleClickEvent(self, e):
+        k = self._yazilan()
+        if k and e.button() == Qt.LeftButton and k.isabet(self.tuvale(e.localPos()), 0):
+            self._imlec_koy(k, e.localPos())
+            c = self.kutu.textCursor()
+            c.select(QTextCursor.WordUnderCursor)
+            self.kutu.setTextCursor(c)
+        else:
+            super().mouseDoubleClickEvent(e)
+
     def mouseMoveEvent(self, e):
+        if self.harf_sec:
+            k = self._yazilan()
+            if k:
+                self._imlec_koy(k, e.localPos(), True)
+            return
         if self.tut != "en":
             DuzenTuvali.mouseMoveEvent(self, e)  # Ulukayın'da köşe kutuyu büyütür, burada yazıyı
             return
@@ -311,7 +428,9 @@ class TasarimTuvali(SayfaTuvali):
         self.update()
 
     def mouseReleaseEvent(self, e):
-        if self.tut == "en":
+        if self.harf_sec:
+            self.harf_sec = False
+        elif self.tut == "en":
             self.tut = self.tutulan = self.toplu = None
             self.bitti.emit("tasi")
         else:
@@ -353,7 +472,13 @@ class Tasarim(Sayfa):
         f = QVBoxLayout(self.yazi_panel)
         f.setContentsMargins(0, 4, 0, 6)
         f.setSpacing(6)
-        self.y_metin = QPlainTextEdit()
+        self.y_metin = self.s.kutu = MetinKutusu()
+        self.y_metin.setPlaceholderText("Yazını buraya ya da tuvalin üstüne yaz")
+        self.y_metin.odak.connect(self.s.yazma)
+        self.y_metin.cursorPositionChanged.connect(self.s.update)
+        self.y_metin.selectionChanged.connect(self.s.update)
+        self.y_metin.birak.connect(self._yazma_bitir)
+        self.s.yazma_bitti.connect(self._yazma_bitir)
         self.y_metin.setFixedHeight(34)
         self.y_metin.document().documentLayout().documentSizeChanged.connect(  # içeriği kadar uzar
             lambda b: self.y_metin.setFixedHeight(min(max(34, round(b.height() * self.y_metin.fontMetrics().lineSpacing()) + 18), 130)))
@@ -400,8 +525,8 @@ class Tasarim(Sayfa):
         s.setSpacing(4)
         self.y_renk = QPushButton(" Yazı rengi")
         self.y_renk.clicked.connect(self._yazi_rengi)
-        self.y_efekt = QPushButton(tema.simge("degnek"), " Efekt...")
-        self.y_efekt.setToolTip("Kenar çizgisi, gölge, kavis, harf aralığı ve yazı tipi ekleme")
+        self.y_efekt = QPushButton("Ayrıntılar...")
+        self.y_efekt.setToolTip("Kenar çizgisi ve yazı tipi ekleme")
         self.y_efekt.clicked.connect(lambda: super(Tasarim, self)._yazi_duzenle(self.s.katman()))
         s.addWidget(self.y_renk, 1)
         s.addWidget(self.y_efekt, 1)
@@ -409,6 +534,27 @@ class Tasarim(Sayfa):
         self.y_aralik = Kaydirici("Satır aralığı %", 60, 250, 5, 120, arac=True)
         self.y_aralik.degisti.connect(lambda v: self._yazi_yaz(aralik=v))
         f.addWidget(self.y_aralik)
+        self.y_harf = Kaydirici("Harf aralığı %", -20, 100, 1, 0, arac=True)
+        self.y_harf.degisti.connect(lambda v: self._yazi_yaz(harf=round(v)))
+        self.y_kavis = Kaydirici("Kavis", -100, 100, 1, 0, arac=True)
+        self.y_kavis.setToolTip("Artı: yukarı kavis · eksi: aşağı kavis · 100: çembere yakın")
+        self.y_kavis.degisti.connect(lambda v: self._yazi_yaz(kavis=round(v)))
+        f.addWidget(self.y_harf)
+        f.addWidget(self.y_kavis)
+
+        def ornek(tur):
+            koyu = tur == "neon"
+            k = T.yazi("Aa", 0, 0, 200, 92, "#ff2bd6" if koyu else "#2747c9", kalin=True)
+            k.y = 66
+            k.yazi["efekt"] = yaziefekt.yeni(tur, k.yazi["renk"]) if tur else None
+            k.degisti()
+            return ciz([k], 200, 132, 62, 41, zemin="#15171c" if koyu else "#f2efe9")
+        self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 64, 43, True, pay=0, birak=False), tur)
+                                                for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 4)
+        f.addWidget(self.efekt_izgara)
+        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(), None, {}
+        QVBoxLayout(self.efekt_panel).setContentsMargins(0, 0, 0, 0)
+        f.addWidget(self.efekt_panel)
         self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yazi_panel)
 
     def _sayfa_paneli(self):
@@ -452,6 +598,8 @@ class Tasarim(Sayfa):
             e[eski].setText(yeni)
             e[eski].setToolTip(yeni.rstrip(".") + (f" ({e[eski].shortcut().toString()})" if e[eski].shortcut() else ""))
         e["Birleştir"].setText("Tek şekil yap")
+        self.e_cikar = QAction("Görselden öğe çıkar...", self)
+        self.e_cikar.triggered.connect(self.oge_cikar)
         e["Resmi katman olarak ekle..."].setText("Fotoğraf ekle...")
         e["Resmi katman olarak ekle..."].setIconText(" Fotoğraf ekle")
         for ad in ("Ana sayfayı düzenle", "Sayfa numarası ekle"):
@@ -460,6 +608,7 @@ class Tasarim(Sayfa):
         self.e_ice = QAction("İçe aktar (PowerPoint, PDF)...", self)
         self.e_ice.triggered.connect(lambda: self.ice_aktar())
         dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(e["Proje aç..."]) + 1], self.e_ice)
+        dosya_menu.insertAction(dosya_menu.actions()[dosya_menu.actions().index(self.e_ice) + 1], self.e_cikar)
         self.removeToolBar(self.arac_cubugu)  # çizim araçları Araçlar menüsünde ve tuşlarında durur
         self.arac_cubugu.hide()
         ray, g, self.e_bolum = QToolBar("Hazır malzeme"), QActionGroup(self), {}
@@ -582,7 +731,10 @@ class Tasarim(Sayfa):
         self.oge_ara.setAccessibleName("Öğe ara")
         self.oge_ara.addAction(tema.simge("ara", tema.YAZI2), QLineEdit.LeadingPosition)
         d.addWidget(self.oge_ara)
-        self.oge_izgara = []
+        d.addWidget(self._cikar_dugmesi())
+        self.oge_izgara = [Izgara("Öğelerim", 4)]
+        d.addWidget(self.oge_izgara[0])
+        self._ogelerim()
         for tur, ogeler in T.OGELER.items():
             z = Izgara(tur, 4, [Kutucuk(ad, lambda t=tur, a=ad: ciz(T.oge(t, a, 50, 50, 96, tema.YAZI), 100, 100, 46, 46), lambda q, t=tur, a=ad: self.oge_koy(t, a, q), 61, 61)
                                 for ad in ogeler])
@@ -600,6 +752,73 @@ class Tasarim(Sayfa):
             self.oge_yok.setVisible(not sum([z.suz(lambda k: m in duz(k.ad)) for z in self.oge_izgara]))
         self.oge_ara.textChanged.connect(ara)
 
+    # --- görselden çıkarılan öğeler ---
+
+    def _cikar_dugmesi(self):
+        b = QPushButton(tema.simge("tikla"), " Görselden öğe çıkar...")
+        b.setToolTip("Fotoğrafta bir nesneye tıkla, zemini saydam ayrı bir öğe olsun")
+        b.clicked.connect(self.oge_cikar)
+        return b
+
+    def _oge_klasoru(self):
+        d = self.VERI / "ogelerim"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _ogelerim(self):
+        """Çıkarılıp saklananlar, en yenisi başta; sağ tıkla silinir."""
+        yollar = sorted(self._oge_klasoru().glob("*.png"), key=lambda y: y.stat().st_mtime_ns, reverse=True) if self.VERI else []
+
+        def kutucuk(yol):
+            k = Kutucuk(yol.stem, lambda: self._kucuk_foto(str(yol), 92), lambda q: self.kendi_oge(yol, q), 61, 61)
+            k.setToolTip(f"{yol.stem}\nSağ tık: sil")
+            k.setContextMenuPolicy(Qt.CustomContextMenu)
+            k.customContextMenuRequested.connect(lambda _: self._oge_menusu(yol))
+            return k
+        self.oge_izgara[0].doldur([kutucuk(y) for y in yollar])
+
+    def _oge_menusu(self, yol):
+        m = QMenu(self)
+        m.addAction(tema.simge("sil"), "Öğelerimden sil", lambda: self.oge_sil(yol))
+        m.exec_(QCursor.pos())
+
+    def oge_sil(self, yol):
+        if QMessageBox.question(self, "Öğeyi sil", f'"{yol.stem}" Öğelerim\'den silinsin mi? Tasarımlarındaki kopyaları kalır.') == QMessageBox.Yes:
+            self._dene("Silinemedi", lambda: yol.unlink(missing_ok=True))
+            self._ogelerim()
+
+    def kendi_oge(self, yol, q=None):
+        self._dene("Eklenemedi", lambda: self._resim_koy(resim_oku(yol), yol.stem, q))
+
+    def oge_cikar(self):
+        """Seçili resimden, resim seçili değilse sorulan dosyadan. Kaynak değişmez; çıkan öğe tasarıma konur ve Öğelerim'de saklanır."""
+        from ogecikar import CikarPenceresi
+        k = self.s.katman()
+        if k and k.im:
+            im, ad = k.im, k.ad
+        else:
+            yol = self._resim_sor("Öğe çıkarılacak fotoğrafı seç")
+            okunan = []
+            if not yol or not self._dene("Açılamadı", lambda: okunan.append(resim_oku(yol))):
+                return
+            im, ad = okunan[0], Path(yol).stem
+        p = CikarPenceresi(self, im)
+        if p.exec_() == QDialog.Accepted:
+            self.oge_al(p.sonuc, ad)
+
+    def oge_al(self, im, ad):
+        ad = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", ad).strip(" .")[:60] or "Öğe"
+        if self.VERI:
+            def sakla():
+                yol = dosya.bos_ad(self._oge_klasoru() / f"{ad}.png")
+                if not im.save(str(yol)):
+                    raise OSError(f"Yazılamadı: {yol}")
+            self._dene("Öğe saklanamadı", sakla)
+            if "oge" in self.sayfa_i:
+                self._ogelerim()
+        self._resim_koy(im, ad, None)
+        self.bildir("✓ Öğe tasarıma eklendi, Öğe bölümündeki Öğelerim'de de duruyor." if self.VERI else "✓ Öğe tasarıma eklendi.")
+
     def _yazi_bolumu(self, d):
         self._baslik(d, "Yazı ekle", "Yazdıktan sonra sağdan tipini ve rengini değiştir.")
         for ad, boy, kalin in (("Başlık ekle", 20, True), ("Alt başlık ekle", 15, True), ("Metin ekle", 12, False)):
@@ -616,6 +835,7 @@ class Tasarim(Sayfa):
         b = QPushButton(tema.simge("yeni"), " Fotoğraf ekle")
         b.clicked.connect(self.foto_sec)
         d.addWidget(b)
+        d.addWidget(self._cikar_dugmesi())
         d.addSpacing(6)
         self.foto_izgara = Izgara(None, 2)
         d.addWidget(self.foto_izgara)
@@ -627,20 +847,22 @@ class Tasarim(Sayfa):
                 pass
         self._fotolari_goster()
 
+    @staticmethod
+    def _kucuk_foto(yol, kenar=236):
+        o = QImageReader(yol)
+        o.setAutoTransform(True)
+        b = o.size()
+        if b.isValid():
+            b.scale(kenar, kenar, Qt.KeepAspectRatio)
+            o.setScaledSize(b)
+        r = QPixmap.fromImage(o.read())
+        if r.isNull():  # RAW gibi Qt'nin açamadıkları
+            r = tema._ciz("ac", tema.YAZI2, 80)
+        r.setDevicePixelRatio(2)
+        return r
+
     def _fotolari_goster(self):
-        def resim(yol):
-            o = QImageReader(yol)
-            o.setAutoTransform(True)
-            b = o.size()
-            if b.isValid():
-                b.scale(236, 236, Qt.KeepAspectRatio)
-                o.setScaledSize(b)
-            r = QPixmap.fromImage(o.read())
-            if r.isNull():  # RAW gibi Qt'nin açamadıkları
-                r = tema._ciz("ac", tema.YAZI2, 80)
-            r.setDevicePixelRatio(2)
-            return r
-        self.foto_izgara.doldur([Kutucuk(Path(y).name, lambda y=y: resim(y), lambda q, y=y: self.foto_ekle(y, q), 128, 122, pay=5) for y in self.fotolar])
+        self.foto_izgara.doldur([Kutucuk(Path(y).name, lambda y=y: self._kucuk_foto(y), lambda q, y=y: self.foto_ekle(y, q), 128, 122, pay=5) for y in self.fotolar])
 
     def _zemin_bolumu(self, d):
         self._baslik(d, "Zemin")
@@ -827,6 +1049,14 @@ class Tasarim(Sayfa):
     def yazi_ekle(self, y, q):
         self._metin_koy(y, q)
 
+    def _yazma_bitir(self):
+        """Tuvalde başka yere tıklandı ya da Esc: yazma biter, boş bırakılan yazı silinir."""
+        k = self.s.katman()
+        self.s.yazma(False)
+        self.s.setFocus()
+        if k and k.yazi and not k.yazi["metin"].strip():
+            self.sil()
+
     def _metne_gec(self):
         self.panel_goster("sag", True)
         self.y_metin.setFocus()
@@ -859,9 +1089,14 @@ class Tasarim(Sayfa):
         yazilar = [k] if "metin" in d else [x for x in self._hedefler() if x.yazi]
         for x in yazilar:
             y = {**d, **({"boy": max(4, round(gorunen_boy / x.olcek))} if gorunen_boy else {})}
+            if "kavis" in y:
+                orta = x.x, x.y
+                self._kutu_uygula(x, {**y, **({} if y["kavis"] else {"yuk": 0})})  # düzelen yazının yüksekliği yeniden bulunur
+                x.x, x.y = orta
+                continue
             if x.kutulu():
                 y["yuk"] = 0  # yükseklik metne uyar
-                if y.keys() & {"boy", "font", "kalin", "italik"}:
+                if y.keys() & {"boy", "font", "kalin", "italik", "harf"}:
                     self._genislet(x, y)
             if len(yazilar) == 1 and x.kutulu() and not x.aci % 360:
                 if not (self.itme and self.itme.gecerli(x, self.s.katmanlar)):
@@ -873,6 +1108,53 @@ class Tasarim(Sayfa):
         self.s.update()
         self.bekle.start()
         self._katman_goster()
+
+    def _efekt_yaz(self, f):
+        """Seçili yazıların efektini f(yazı) ile değiştirir; yazı yerinden oynamaz."""
+        for x in self._hedefler():
+            if x.yazi:
+                self._kutu_uygula(x, {"efekt": f(x.yazi)})
+        self.s.update()
+        self.bekle.start()
+        self._katman_goster()
+
+    def efekt_sec(self, tur):
+        self._efekt_yaz(lambda y: tur and yaziefekt.yeni(tur, y["renk"]))
+
+    def _efekt_ayarla(self, alan, v):
+        """Kaydırıcı yalnız aynı efekti taşıyan yazılara işler."""
+        tur = self.efekt_kurulu
+        self._efekt_yaz(lambda y: {**y["efekt"], alan: v} if (y.get("efekt") or {}).get("tur") == tur else y.get("efekt"))
+
+    def _efekt_rengi(self, alan, ad):
+        r = QColorDialog.getColor(QColor(self.s.katman().yazi["efekt"][alan]), self, ad)
+        if r.isValid():
+            self._efekt_ayarla(alan, r.name())
+
+    def _efekt_goster(self, e):
+        tur = e and e["tur"]
+        for k in self.efekt_izgara.kutucuklar:
+            if k.secili != (k.tur == tur):
+                k.secili = k.tur == tur
+                k.update()
+        if self.efekt_kurulu != tur:
+            d = self.efekt_panel.layout()
+            while d.count():
+                o = d.takeAt(0).widget()
+                o.hide()
+                o.deleteLater()
+            self.efekt_kurulu, self.efekt_kutu = tur, {}
+            for a, ad, _ in yaziefekt.TURLER[tur][1] if tur else ():
+                b = self.efekt_kutu[a] = QPushButton(f" {ad}")
+                b.clicked.connect(lambda _, a=a, ad=ad: self._efekt_rengi(a, ad))
+                d.addWidget(b)
+            for a, ad, az, cok, ilk in yaziefekt.TURLER[tur][2] if tur else ():
+                b = self.efekt_kutu[a] = Kaydirici(ad, az, cok, 1, ilk, arac=True)
+                b.degisti.connect(lambda v, a=a: self._efekt_ayarla(a, v))
+                d.addWidget(b)
+        self.efekt_panel.setVisible(bool(tur))
+        for a, b in self.efekt_kutu.items():
+            b.yaz(e[a]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(e[a]))
 
     @staticmethod
     def _genislet(k, d):
@@ -921,7 +1203,10 @@ class Tasarim(Sayfa):
         c = self._foto_cercevesi(q)
         if c:
             self.foto_koy(im, ad, c)
-            return
+        else:
+            self._resim_koy(im, ad, q)
+
+    def _resim_koy(self, im, ad, q):
         k = Katman(ad, *self._yer(q), im)
         k.olcek = min(self.s.w * 0.7 / im.width(), self.s.h * 0.7 / im.height(), 100)
         self._koy([k])
@@ -1053,6 +1338,9 @@ class Tasarim(Sayfa):
             b.setEnabled(k.kutulu())
         self.y_aralik.yaz(y["aralik"])
         self.y_aralik.setEnabled(k.kutulu())
+        self.y_harf.yaz(y.get("harf", 0))
+        self.y_kavis.yaz(y.get("kavis", 0))
+        self._efekt_goster(y.get("efekt"))
 
     # --- sürükle bırak ---
 
