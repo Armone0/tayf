@@ -2,6 +2,16 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Akana, yapışan uçlar:** ok ya da çizginin ucu şekle yaklaşınca şeklin kenarı ve kenar ortaları görünür, ucun nereye bağlanacağı bırakmadan belli olur; uç kenara ya da kenar ortasına kendisi oturur ve şekil taşınınca orada kalır.
+
+### Düzeltildi
+
+- Akana'da çizgi şekle hiç bağlanmıyordu, okun ucuyla şekil arasında da boşluk kalıyordu. İkisi de artık şeklin kenarına birleşir; eski tahtalardaki bağlı oklar açılınca kendiliğinden oturur.
+
 ## [2.14] - 2026-12-26
 
 ### Eklendi

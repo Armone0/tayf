@@ -64,11 +64,10 @@ def test_bagli_ok():
     b = T.Belge((O(1), O(2, "elips", 300, 0), ok(3, (50, 30), (350, 30), bas=T.Bag(1), son=T.Bag(2))))
     b = T.oturt(b)
     a, u = T.mutlak(b.ogeler[2])
-    bos = T.BOSLUK + 1
-    assert yakin(a, (100 + bos, 30)) and yakin(u, (300 - bos, 30)), (a, u)
+    assert yakin(a, (100, 30)) and yakin(u, (298, 30)), ("uçsuz taraf çizgiye birleşir, okun ucu dışına değer", a, u)
     b = T.tasi(b, {2}, 0, 400)  # ok peşinden gelir
     a, u = T.mutlak(b.ogeler[2])
-    assert 60 < a[1] < 80 and 380 < u[1] < 400 and 50 < a[0] < 100, (a, u)
+    assert 60 <= a[1] < 80 and 380 < u[1] < 402 and 50 < a[0] < 100, (a, u)
     # ikisi birlikte taşınınca ok da taşınır, tek başına taşınınca kopar
     c = T.tasi(b, {1, 2, 3}, 10, 10)
     assert c.ogeler[2].bas and yakin(T.mutlak(c.ogeler[2])[0], (a[0] + 10, a[1] + 10))
@@ -78,7 +77,7 @@ def test_bagli_ok():
     assert [o.id for o in c.ogeler] == [2, 3] and c.ogeler[1].bas is None and c.ogeler[1].son.id == 2
     # dönmüş şeklin kenarı da doğru bulunur
     c = T.degistir(b, [b.ogeler[1]._replace(tur="kutu", x=300.0, y=0.0, aci=90.0)])
-    assert yakin(T.mutlak(c.ogeler[2])[1], (320 - bos, 30))
+    assert yakin(T.mutlak(c.ogeler[2])[1], (318, 30))
     # kopyanın bağları kopyalara gider
     c, idler = T.ekle(b, b.ogeler, 5, 5)
     assert idler == {4, 5, 6} and c.ogeler[5].bas.id == 4 and c.ogeler[5].son.id == 5
@@ -86,7 +85,7 @@ def test_bagli_ok():
     assert c.ogeler[3].bas is None
     assert T.bag_bul(b, (52, 33), 5) == T.Bag(1) and T.bag_bul(b, (52, 33), 5, {1}) is None
     kenar = T.bag_bul(b, (-3, 30), 5)
-    assert kenar.id == 1 and yakin(kenar[1:], (0.2, 0.5))
+    assert kenar == T.Bag(1, 0, 0.5, True)
 
 
 def test_boyutlar():
@@ -133,7 +132,7 @@ def test_duzen():
     c = T.dagit(b, {1, 2, 3}, 0)
     assert h(c, 0)[:3] == [0, 225, 400] and T.dagit(b, {1, 2}, 0) is b and T.hizala(b, {1, 4}, 0, 0) is b
     c = T.cevir(b, {1, 2, 3, 4}, 0)
-    assert h(c, 0)[:3] == [400, 300, 0] and yakin(c.ogeler[3].bas[1:], (0.2, 0.5)) and T.mutlak(c.ogeler[3])[0][0] < 400
+    assert h(c, 0)[:3] == [400, 300, 0] and yakin(c.ogeler[3].bas[1:], (0.2, 0.5)) and T.mutlak(c.ogeler[3])[0][0] <= 400
     assert all(yakin(x[2:6], y[2:6]) for x, y in zip(T.cevir(c, {1, 2, 3, 4}, 0).ogeler, b.ogeler))
     d = T.cevir(T.Belge((O(1, aci=30.0), ok(2, (0, 0), (50, 20)))), {1, 2}, 1).ogeler
     assert d[0].aci == 330 and d[1].noktalar == ((0, 20), (50, 0))
@@ -178,7 +177,7 @@ def test_kirpma():
 def test_komsu():
     b, n = T.yanina(T.Belge((O(1, metin="a"),)), O(1), "sag", ok(9, (0, 0), (1, 1)))
     o, a = b.ogeler[1:]
-    assert n == 2 and (o.x, o.y, o.metin) == (200, 0, "") and a.bas.id == 1 and a.son.id == 2 and T.mutlak(a)[0][0] > 100
+    assert n == 2 and (o.x, o.y, o.metin) == (200, 0, "") and a.bas.id == 1 and a.son.id == 2 and T.mutlak(a)[0][0] == 100
     b, m = T.yanina(b, b.ogeler[0], "sag", ok(9, (0, 0), (1, 1)))
     assert b.ogeler[3].x == 200 and b.ogeler[3].y != 0, "dolu yere koymaz"
     assert T.komsu(b, b.ogeler[0], "sag") == 2 and T.komsu(b, b.ogeler[1], "sol") == 1 and T.komsu(b, b.ogeler[0], "sol") is None
@@ -198,12 +197,12 @@ def test_dik_ok():
         for o in S:
             k = T.kutusu(o)
             for a, c in list(zip(L, L[1:]))[:-1 if o.aci else None]:  # dönmüş şeklin kutusu kendinden büyüktür, uç içine girer
-                assert max(a[0], c[0]) <= k[0] or min(a[0], c[0]) >= k[2] or max(a[1], c[1]) <= k[1] or min(a[1], c[1]) >= k[3], ("şeklin içinden geçiyor", L, k)
+                assert max(a[0], c[0]) <= k[0] + 2 or min(a[0], c[0]) >= k[2] - 2 or max(a[1], c[1]) <= k[1] + 2 or min(a[1], c[1]) >= k[3] - 2, ("şeklin içinden geçiyor", L, k)
         return L
 
     A = O(1, x=0, y=0, w=100, h=60)
-    assert yol(A, O(2, x=300, y=0, w=100, h=60)) == [(108, 30), (292, 30)], "aynı hizada düz"
-    assert yol(A, O(2, x=300, y=30, w=100, h=60)) == [(108, 30), (200, 30), (200, 60), (292, 60)]
+    assert yol(A, O(2, x=300, y=0, w=100, h=60)) == [(100, 30), (298, 30)], "aynı hizada düz"
+    assert yol(A, O(2, x=300, y=30, w=100, h=60)) == [(100, 30), (200, 30), (200, 60), (298, 60)]
     assert yol(A, O(2, x=300, y=30, w=100, h=60), dirsek=40)[1:3] == [(240, 30), (240, 60)]
     assert len(yol(A, O(2, x=300, y=300, w=100, h=60))) == 3, "çaprazda tek dönüş"
     assert yol(A, O(2, x=130, y=40, w=100, h=60))[1][0] == 115, "dar aralıkta tam ortadan"
@@ -243,7 +242,7 @@ def test_dik_ok_engel():
     assert len(temiz(b)) == 4, yol(b)
     # engel çekilince düzelir, üstüne gelince yeniden dolaşır; yazı oku itmez
     c = T.tasi(b, {3}, 0, 400)
-    assert yol(c) == [(108, 30), (492, 30)]
+    assert yol(c) == [(100, 30), (498, 30)]
     assert temiz(T.tasi(c, {3}, 0, -390)) and yol(T.sil(b, {3})) == yol(c)
     assert yol(T.ekle(c, [O(1, "yazi", 250, 0, metin="a")])[0]) == yol(c) and len(temiz(T.ekle(c, [O(1, "elips", 250, 0)])[0])) == 4
     # iki yanı da kapalı, dip dibe engeller
@@ -462,7 +461,7 @@ def test_cizmek():
     p._arac("ok")
     surukle(s, (200, 150), (550, 150))
     k = p.b.ogeler[2]
-    assert k.bas.id == 1 and k.son.id == 2 and k.uc_son == "ok" and T.mutlak(k)[0][0] > 300 and s.hedef is None
+    assert k.bas.id == 1 and k.son.id == 2 and k.uc_son == "ok" and T.mutlak(k)[0][0] == 300 and s.hedef is None
     # şekli taşı: ok gelir, tek geri alma ikisini de döndürür
     n = len(p.gecmis)
     surukle(s, (560, 160), (560, 460))
@@ -613,6 +612,64 @@ def test_dik_ok_cizmek():
     assert len(p.b.ogeler[-1].noktalar) == 2
     p.git(-1)
     assert p.b.ogeler[-1].dik
+    kapat(w, p)
+
+
+def test_cizgi_birlesir():
+    """Şeklin kenarına bırakılan çizgi oraya birleşir ve şekille birlikte gider."""
+    w, p, s = ac()
+    p.adim(T.Belge((O(1, x=100, y=100, dolgu="#bfe3c8"), O(2, "elips", 500, 300))))
+    p._arac("cizgi")
+    surukle(s, (208, 140), (495, 332))
+    o = p.b.ogeler[-1]
+    assert o.bas.id == 1 and o.son.id == 2 and yakin(T.mutlak(o)[0], (200, 130)) and yakin(T.mutlak(o)[1], (500, 330)), T.mutlak(o)
+    surukle(s, (150, 130), (150, 230), tuslar=Qt.ControlModifier)
+    o = p.b.ogeler[-1]
+    assert p.b.ogeler[0].y == 200 and yakin(T.mutlak(o)[0], (200, 230))
+    assert T.oku(T.yaz(p.b)) == p.b and not any(json.loads(C.excalidraw(p.b.ogeler, None))["elements"][-1][k] for k in ("startBinding", "endBinding"))
+    # ucu çekince kopar, kutunun içine çizilen çizgi olduğu yerde kalır, iki kenar arası bölme çizgisi de oturur
+    s.sec({o.id})
+    surukle(s, T.mutlak(o)[0], (300, 500))
+    assert p.b.ogeler[-1].bas is None and p.b.ogeler[-1].son
+    p._arac("cizgi")
+    surukle(s, (130, 230), (170, 230))
+    assert not p.b.ogeler[-1].bas and not p.b.ogeler[-1].son and p.b.ogeler[-1].w == 40
+    p._arac("cizgi")
+    surukle(s, (97, 245), (203, 245))
+    assert yakin(p.b.ogeler[-1][2:6], (100, 245, 100, 0)) and p.b.ogeler[-1].son.id == 1
+    p._arac("cizgi")
+    for q in ((400, 100), (300, 100), (205, 220)):
+        tikla(s, q)
+    QTest.keyClick(s, Qt.Key_Return)
+    o = p.b.ogeler[-1]
+    assert not o.bas and o.son.id == 1 and yakin(T.mutlak(o)[-1], (200, 230))
+    kapat(w, p)
+
+
+def test_yapisma():
+    b = T.Belge((O(1, x=100, y=100, w=200, h=100), O(2, "elips", 500, 100, 100, 100, aci=90)))
+    bag = lambda x, y, **d: T.bag_bul(b, (x, y), 14, **d)
+    for cizgi in (False, True):
+        assert bag(310, 141, cizgi=cizgi) == T.Bag(1, 1, 0.5, True), "kenar ortasına kendisi oturur"
+        assert yakin(bag(310, 170, cizgi=cizgi), (1, 1, 0.7, True)) and bag(320, 150, cizgi=cizgi) is None
+        assert yakin(T.bag_yeri(b.ogeler[1], bag(551, 90, cizgi=cizgi)), (550, 100)), "dönmüş şekilde de"
+    assert bag(200, 150) == T.Bag(1) and bag(200, 150, cizgi=True) is None
+    # kenara yapışan ok, şekil nereye giderse gitsin o noktada kalır; dik ok o kenardan çıkar
+    for dik in (False, True):
+        c = T.oturt(T.Belge((*b.ogeler, ok(3, (0, 0), (1, 1), bas=T.Bag(1, 0.5, 0, True), son=T.Bag(2, 0, 0.5, True), dik=dik))))
+        for d in (c, T.tasi(c, {1}, 900, 60)):
+            L = T.mutlak(d.ogeler[2])
+            assert yakin(L[0], (d.ogeler[0].x + 100, d.ogeler[0].y)) and math.dist(L[-1], (550, 100)) < 2.01, L
+            assert not dik or L[1][0] == L[0][0] and L[1][1] < L[0][1]
+        assert T.oku(T.yaz(c)) == c
+    w, p, s = ac()
+    p.adim(b)
+    p._arac("cizgi")
+    fare(s, QEvent.MouseMove, QPointF(305, 155), tus=Qt.NoButton)
+    assert s.hedef == T.Bag(1, 1, 0.5, True), "basmadan önce nereye yapışacağı görünür"
+    s.repaint()
+    fare(s, QEvent.MouseMove, QPointF(400, 400), tus=Qt.NoButton)
+    assert s.hedef is None
     kapat(w, p)
 
 
