@@ -25,15 +25,15 @@ KOYU_DOLGULAR = "#7a3b30", "#6b5120", "#2f5c40", "#28575c", "#3a4a7d", "#5c3f70"
 KOYU, ACIK = KOYULAR[0], ACIKLAR[0]
 CERCEVE = "#8a9099"  # açık ve koyu zeminde okunur
 SINIR = 1_000_000  # tahta bundan uzağa gitmez
-BOSLUK = 7  # okun ucu ile şekil arası
 EN_COK_OGE, EN_COK_NOKTA = 20_000, 20_000
 
 
 class Bag(NamedTuple):
-    """Okun ucunun bağlı olduğu öğe; u, v okun o öğenin içinde baktığı yer (0..1)."""
+    """Okun ya da çizginin ucunun bağlı olduğu öğe; u, v öğenin kutusundaki yer (0..1). sabit: uç tam o noktada durur; değilse ok oraya bakar, kenarda biter."""
     id: int
     u: float = 0.5
     v: float = 0.5
+    sabit: bool = False
 
 
 class Oge(NamedTuple):
@@ -350,23 +350,54 @@ def yasla(k, kutular, pay, x=(0, 0.5, 1), y=(0, 0.5, 1)):
 
 # ---------- bağlı oklar ----------
 
-def bag_bul(b, p, pay, haric=()):
-    """Okun ucunun bağlanacağı öğe. Ortasına yakın bırakılan ok tam ortaya bakar."""
+def _kenarda(o, q):
+    """Şeklin çevresinde q'ya (kutunun köşesine göre) en yakın nokta: (uzaklık, x, y)."""
+    L, sonuc = cevre(o), []
+    for a, c in zip(L, L[1:] + L[:1]):
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        t = max(0, min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy or 1)))
+        x, y = a[0] + t * dx, a[1] + t * dy
+        sonuc.append((math.dist(q, (x, y)), x, y))
+    return min(sonuc)
+
+
+def tutunmalar(o):
+    """Şeklin kenar ortaları: uçlar en kolay oraya yapışır."""
+    if o.noktalar:
+        return []
+    L = [_kenarda(o, (o.w * u, o.h * v)) for u, v in ((0.5, 0), (1, 0.5), (0.5, 1), (0, 0.5))]
+    return [Bag(o.id, x / (o.w or 1), y / (o.h or 1), True) for _, x, y in L]
+
+
+def bag_bul(b, p, pay, haric=(), cizgi=False):
+    """Ucun bağlanacağı öğe. Kenara yaklaşan uç kenarın o noktasına, kenar ortasına yakınsa tam ortaya yapışır.
+    İçeri bırakılan ok şeklin içine bakar, ortasına yakınsa tam ortasına; içeri bırakılan çizgi bağlanmaz."""
     for o in reversed(b.ogeler):
-        if o.id in haric or cizgi_mi(o) or o.tur == "cerceve" or not degdi(o, p, pay):
+        if o.id in haric or cizgi_mi(o) or o.tur == "cerceve" or cizgi and o.tur == "yazi":
             continue
         x, y = yerel(o, p)
-        u, v = (x - o.x) / (o.w or 1) - 0.5, (y - o.y) / (o.h or 1) - 0.5
-        return Bag(o.id) if math.hypot(u, v) < 0.2 else Bag(o.id, 0.5 + max(-0.5, min(0.5, u)) * 0.6, 0.5 + max(-0.5, min(0.5, v)) * 0.6)
+        q = x - o.x, y - o.y
+        if not (-pay <= q[0] <= o.w + pay and -pay <= q[1] <= o.h + pay):
+            continue
+        ic, (uzak, kx, ky) = _icinde(q, cevre(o)), _kenarda(o, q)
+        if uzak <= (min(pay, 0.2 * min(o.w, o.h)) if ic else pay):  # küçük şeklin içi de tutulabilsin
+            t = min(((math.dist(q, (t.u * o.w, t.v * o.h)), t) for t in tutunmalar(o)), default=(pay + 1, None))
+            return t[1] if t[0] <= pay else Bag(o.id, min(max(kx / (o.w or 1), 0.0), 1.0), min(max(ky / (o.h or 1), 0.0), 1.0), True)
+        if ic and not cizgi:
+            u, v = q[0] / (o.w or 1) - 0.5, q[1] / (o.h or 1) - 0.5
+            return Bag(o.id) if math.hypot(u, v) < 0.2 else Bag(o.id, 0.5 + u * 0.6, 0.5 + v * 0.6)
     return None
 
 
 def bag_yeri(o, bag):
+    if bag.sabit:  # köşesi yumuşayan ya da türü değişen şekilde de kenarda kalsın
+        _, x, y = _kenarda(o, (o.w * bag.u, o.h * bag.v))
+        return dondur((o.x + x, o.y + y), orta(o), o.aci)
     return dondur((o.x + o.w * bag.u, o.y + o.h * bag.v), orta(o), o.aci)
 
 
-def _kenar(o, dis, hedef):
-    """dis noktasından hedefe giden çizginin şekle değdiği yerin biraz dışı."""
+def _kenar(o, dis, hedef, pay=0.0):
+    """dis noktasından hedefe giden çizginin şekle değdiği yer; pay kadar dışarıda."""
     a, b, L = yerel(o, dis), yerel(o, hedef), [(o.x + x, o.y + y) for x, y in cevre(o)]
     if _icinde(a, L):
         return hedef
@@ -378,8 +409,20 @@ def _kenar(o, dis, hedef):
             t, u = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / payda, ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / payda
             if 0 <= t < ilk and 0 <= u <= 1:
                 ilk = t
-    t = max(0.0, ilk - (BOSLUK + o.kalinlik / 2) / (math.hypot(rx, ry) or 1))
+    t = max(0.0, ilk - pay / (math.hypot(rx, ry) or 1))
     return dondur((a[0] + rx * t, a[1] + ry * t), orta(o), o.aci)
+
+
+def _uc_payi(ok, bas, oge):
+    """Uçsuz ok şeklin çizgisine birleşir; ucu olanın ucu çizginin dış yanına değer."""
+    return (ok.kalinlik + oge.kalinlik) / 2 if (ok.uc_bas if bas else ok.uc_son) else 0.0
+
+
+def _uc_yeri(oge, bag, dis, hedef, pay):
+    if not bag.sabit:
+        return _kenar(oge, dis, hedef, pay)
+    uz = math.dist(dis, hedef) or 1
+    return tuple(h + (x - h) / uz * min(pay, uz) for h, x in zip(hedef, dis))
 
 
 YONLER = ((1, 0), (0, 1), (-1, 0), (0, -1))
@@ -519,8 +562,8 @@ def _sadele(L):
 
 
 def _dik_oturt(o, bas, son, kutular=()):
-    def deg(oge, p, y):
-        q = _kenar(oge, (p[0] + y[0] * 1e5, p[1] + y[1] * 1e5), p)
+    def deg(oge, p, y, pay):
+        q = _kenar(oge, (p[0] + y[0] * 1e5, p[1] + y[1] * 1e5), p, pay)
         return (q[0], p[1]) if y[0] else (p[0], q[1])  # döndürmenin yuvarlaması yolu eğmesin
 
     L, uclar = mutlak(o), []
@@ -529,9 +572,15 @@ def _dik_oturt(o, bas, son, kutular=()):
             uclar.append((p, None, None))
             continue
         p, u, v = bag_yeri(oge, bag), bag.u - 0.5, bag.v - 0.5
+        if bag.sabit:  # tuttuğu kenardan dışarı çıkar
+            k, m, pay = kutusu(oge), orta(oge), _uc_payi(o, not uclar, oge)
+            x, y = (p[0] - m[0]) / (k[2] - k[0] or 1), (p[1] - m[1]) / (k[3] - k[1] or 1)
+            yon = (1 if x > 0 else -1, 0) if abs(x) >= abs(y) else (0, 1 if y > 0 else -1)
+            uclar.append((p, k, {yon: ((p[0] + yon[0] * pay, p[1] + yon[1] * pay), 0)}))
+            continue
         # kenara yakın bırakılan ok o kenardan çıkmayı yeğler
         istenen = None if not (u or v) else (math.copysign(1, u), 0) if abs(u) >= abs(v) else (0, math.copysign(1, v))
-        uclar.append((p, kutusu(oge), {y: (deg(oge, p, y), 0 if istenen in (None, y) else 120) for y in YONLER}))
+        uclar.append((p, kutusu(oge), {y: (deg(oge, p, y, _uc_payi(o, not uclar, oge)), 0 if istenen in (None, y) else 120) for y in YONLER}))
     (a, ak, au), (b, bk, bu) = uclar
     L = dolasan_yol(a, b, ak, bk, au, bu, [k for no, k in kutular if no not in (bas and bas.id, son and son.id)])
     if o.dirsek and len(L) == 4:
@@ -549,13 +598,15 @@ def ok_oturt(o, ogeler, kutular=()):
     if not (bas or son):
         return o._replace(bas=None, son=None) if o.bas or o.son else o
     L = mutlak(o)
+    if kapali(o):
+        return o._replace(bas=None, son=None)
     A, B = bas and bag_yeri(bas, o.bas), son and bag_yeri(son, o.son)
     iki = len(L) == 2
     ilk, sonki = L[0], L[-1]
     if bas:
-        ilk = _kenar(bas, (B or sonki) if iki else L[1], A)
+        ilk = _uc_yeri(bas, o.bas, (B or sonki) if iki else L[1], A, _uc_payi(o, True, bas))
     if son:
-        sonki = _kenar(son, (A or L[0]) if iki else L[-2], B)
+        sonki = _uc_yeri(son, o.son, (A or L[0]) if iki else L[-2], B, _uc_payi(o, False, son))
     return noktali(o, [ilk, *L[1:-1], sonki])._replace(bas=o.bas if bas else None, son=o.son if son else None)
 
 
@@ -1089,7 +1140,7 @@ def _duzelt(o):
     sec = lambda x, L, k: x if x in L else V[k]
     if o.tur not in TURLER:
         raise ValueError("bilinmeyen öğe")
-    bag = lambda x: Bag(int(x[0]), _sayi(x[1], 0, 1), _sayi(x[2], 0, 1)) if x and o.tur == "ok" else None
+    bag = lambda x: Bag(int(x[0]), _sayi(x[1], 0, 1), _sayi(x[2], 0, 1), len(x) > 3 and bool(x[3])) if x and o.tur in ("ok", "cizgi") else None
     o = o._replace(id=int(o.id), x=_sayi(o.x), y=_sayi(o.y), w=_sayi(o.w, 0), h=_sayi(o.h, 0), aci=_sayi(o.aci) % 360, cizgi=_renk(o.cizgi), dolgu=_renk(o.dolgu, ""),
                    doku=sec(o.doku, DOKULAR, "doku"), kalinlik=_sayi(o.kalinlik, 0.5, 100), stil=sec(o.stil, STILLER, "stil"), puruz=int(_sayi(o.puruz, 0, 3)),
                    yuvarlak=bool(o.yuvarlak), opaklik=_sayi(o.opaklik, 0, 1), tohum=int(_sayi(o.tohum, 0, 2 ** 31)), bas=bag(o.bas), son=bag(o.son),
@@ -1129,7 +1180,11 @@ def oku(veri):
 
 
 def _sabit_nokta(p):
-    """Dosyadaki bağlanma oranı kenara kadar gider, bizimki kenardan içeride kalır."""
+    """Dosyadaki bağlanma oranı kenara kadar gider, okun baktığı yer ise kenardan içeride kalır. Kenar ortası olduğu gibi alınır."""
+    if isinstance(p, list) and len(p) >= 2:
+        u, v = (_sayi(x, 0, 1) for x in p[:2])
+        if any(abs(a - 0.5) < 0.02 and abs(c - 0.5) > 0.48 for a, c in ((u, v), (v, u))):
+            return u, v, True
     return [0.5 + (_sayi(x, 0, 1) - 0.5) * 0.6 for x in p[:2]] if isinstance(p, list) and len(p) >= 2 else (0.5, 0.5)
 
 
@@ -1164,7 +1219,7 @@ def excalidraw_oku(veri):
         try:
             tur = turler[e["type"]]
             uc = lambda k: EX_UCLAR.get(e.get(k), "ok") if tur == "ok" else ""
-            bag = lambda k: (no[e[k]["elementId"]], *_sabit_nokta(e[k].get("fixedPoint"))) if e.get(k) and e[k].get("elementId") in no else None
+            bag = lambda k: (no[e[k]["elementId"]], *_sabit_nokta(e[k].get("fixedPoint"))) if tur == "ok" and e.get(k) and e[k].get("elementId") in no else None
             g = e.get("groupIds") or []
             o = Oge(no[e["id"]], tur, e["x"], e["y"], abs(e.get("width") or 0), abs(e.get("height") or 0), math.degrees(_sayi(e.get("angle") or 0)),
                     e.get("strokeColor"), e.get("backgroundColor"), {"cross-hatch": "capraz", "solid": "duz"}.get(e.get("fillStyle"), "tarama"),
@@ -1213,14 +1268,14 @@ def excalidraw_yaz(b, yazi, resim_boyu):
     d, L, dosyalar = {o.id: o for o in b.ogeler}, [], {}
     baglilar = {}
     for o in b.ogeler:
-        for x in (o.bas, o.son):
+        for x in (o.bas, o.son) if o.tur == "ok" else ():  # orada çizgi şekle bağlanmaz
             if x and x.id in d and d[x.id].tur not in CIZGILER:
                 baglilar.setdefault(x.id, []).append({"id": f"o{o.id}", "type": "arrow"})
 
     def bag(x):
-        if not x or x.id not in d or d[x.id].tur in CIZGILER:
+        if o.tur != "ok" or not x or x.id not in d or d[x.id].tur in CIZGILER:
             return None  # orada kapalı çizgiye ok bağlanmaz
-        return {"elementId": f"o{x.id}", "mode": "orbit", "focus": 0, "gap": BOSLUK, "fixedPoint": [round((k - 0.5) / 0.6 + 0.5, 4) for k in (x.u, x.v)]}
+        return {"elementId": f"o{x.id}", "mode": "orbit", "focus": 0, "gap": 1, "fixedPoint": [round(k if x.sabit else (k - 0.5) / 0.6 + 0.5, 4) for k in (x.u, x.v)]}
 
     def oge(o, tur, **ek):
         return {"id": f"o{o.id}", "type": tur, "x": o.x, "y": o.y, "width": o.w, "height": o.h, "angle": math.radians(o.aci), "strokeColor": o.cizgi,
