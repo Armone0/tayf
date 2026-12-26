@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox,
 
 import islem
 import tema
+from kisayol import Kisayollu
 
 VURGU = tema.VURGU_QT
 
@@ -41,8 +42,10 @@ def klasorde_goster(yol):
     subprocess.Popen(f'explorer /select,"{yol}"')
 
 
-class AnaPencere(QMainWindow):
+class AnaPencere(Kisayollu, QMainWindow):
     """Fotoğraf, Katman Stüdyosu ve Çizim pencerelerinin ortak menü yardımcısı."""
+    kurtarma_dk = 1  # ara kaydın aralığı; 0 kapalı
+    ayarlari_ac = None  # Ayarlar penceresini açar; uygulama verir
 
     def __init__(self):
         super().__init__()
@@ -58,6 +61,13 @@ class AnaPencere(QMainWindow):
         d.addWidget(self.bildirim.goster)
         self.bildirim.hide()
         self.bildirim_sure = QTimer(self, singleShot=True, interval=8000, timeout=self.bildirim.hide)
+
+    def _kurtarma_saati(self):
+        self.kurtarma_saat = QTimer(self, timeout=self.kurtarma_yaz)
+        self.kurtarma_araligi(self.kurtarma_dk)
+
+    def kurtarma_araligi(self, dk):
+        self.kurtarma_saat.start(dk * 60000) if dk else self.kurtarma_saat.stop()
 
     def _bildirim_dugmesi(self):
         if self.bildirim.islev:
@@ -244,6 +254,24 @@ def ayrac(d, bosluk=10):
     c.setFixedHeight(1)
     d.addWidget(c)
     d.addSpacing(bosluk)
+
+
+class SimgeEtiketi(QLabel):
+    """Rengini çizerken temadan alan simge."""
+
+    def __init__(self, ad="", renk=None, boy=16):
+        super().__init__()
+        self.renk, self.boy = renk or tema.VURGU, boy
+        self.setFixedSize(boy, boy)
+        self.yaz(ad)
+
+    def yaz(self, ad):
+        self.simge = ad and tema.simge(ad, self.renk)
+        self.update()
+
+    def paintEvent(self, _):
+        if self.simge:
+            self.simge.paint(QPainter(self), self.rect())
 
 
 def kart(d, baslik="", *sagda):
@@ -665,7 +693,7 @@ class Histogram(QWidget):
     def paintEvent(self, _):
         c = QPainter(self)
         c.setRenderHint(QPainter.Antialiasing)
-        c.fillRect(self.rect(), QColor(tema.GIRDI))
+        c.fillRect(self.rect(), QColor(tema.GIRDI if tema.KOYU else tema.NOTR[0]))  # renkler ışık gibi toplanır, açık zeminde görünmez
         if self.vektor:
             return self._vektor_ciz(c)
         if self.h is None:
@@ -1052,7 +1080,7 @@ class Tuval(QWidget):
 
     def paintEvent(self, _):
         c = QPainter(self)
-        c.fillRect(self.rect(), QColor(tema.TUVAL))
+        c.fillRect(self.rect(), QColor(tema.FOTO_ZEMIN))
         if not self.resim or not self.kaynak:
             return
         k = self.cerceve()

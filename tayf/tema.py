@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Figma'daki tasarımın renkleri, simgeleri ve Qt stil sayfası."""
 import hashlib
+from functools import lru_cache
 from pathlib import Path
 
 from PyQt5.QtCore import QByteArray, QPointF, QRectF, QSize, Qt
@@ -35,24 +36,84 @@ def karis(a, b, o):
 # KART: panellerdeki yuvarlak bölümler. CUKUR: tuş takımı, dalga resmi gibi gömük yüzeyler. LOGO: dört dal, soldan sağa.
 TEMALAR = {
     "obsidyen": {
-        "koyu": True, "TUVAL": "#1c1c1c", "PANEL": "#232323", "CUBUK": "#2a2a2a", "GIRDI": "#161616", "CIZGI": "#383838", "KENAR": "#4d4d4d",
+        "ad": "Obsidyen", "koyu": True, "TUVAL": "#1c1c1c", "PANEL": "#232323", "CUBUK": "#2a2a2a", "GIRDI": "#161616", "CIZGI": "#383838", "KENAR": "#4d4d4d",
         "RAY": "#525252", "SIFIR": "#737373", "UZERI": "#333333", "SECILI": "#3d3d3d", "DUGME": "#343434", "DUGME_UZERI": "#404040",
         "KART": "#2b2b2b", "KART_KENAR": "#383838", "CUKUR": "#181818", "YAZI": "#ebebeb", "YAZI2": "#b8b8b8", "YAZI3": "#9c9c9c", "KAPALI": "#787878",
-        "TUTAMAC": "#dcdcdc", "HATA": "#ff7b7b", "LOGO": ("#e8a33d", "#35a66f", "#9ba3a1", "#3a9fa8")}}
-VURGULAR = {"amber": {"koyu": ("#e8a33d", "#f2b65c", "#cc8c2c", "#181818")}}  # vurgu, üzerinde, basılı, üstündeki yazı
+        "TUTAMAC": "#dcdcdc", "HATA": "#ff7b7b", "LOGO": ("#e8a33d", "#35a66f", "#9ba3a1", "#3a9fa8")},
+    "gece": {
+        "ad": "Gece Kayası", "koyu": True, "TUVAL": "#181b20", "PANEL": "#1f232a", "CUBUK": "#262b34", "GIRDI": "#14171c", "CIZGI": "#343b47", "KENAR": "#495262", "RAY": "#4f596b",
+        "SIFIR": "#727e93", "UZERI": "#2e3440", "SECILI": "#38404f", "DUGME": "#2f3542", "DUGME_UZERI": "#3b4353", "KART": "#262b33", "KART_KENAR": "#343b47", "CUKUR": "#15181d",
+        "YAZI": "#e8ecf2", "YAZI2": "#b3bcc9", "YAZI3": "#97a2b3", "KAPALI": "#768194", "TUTAMAC": "#d8dee9", "HATA": "#ff7b7b",
+        "LOGO": ("#e8a33d", "#3ab077", "#9ba7b8", "#3da6b0")},
+    "kagit": {
+        "ad": "Sıcak Kâğıt", "koyu": False, "TUVAL": "#e8e3d9", "PANEL": "#f4f0e8", "CUBUK": "#ebe6dc", "GIRDI": "#fbf9f4", "CIZGI": "#d5cec0", "KENAR": "#b8afa0", "RAY": "#b0a797",
+        "SIFIR": "#7d7567", "UZERI": "#e2dcd0", "SECILI": "#d8d0c1", "DUGME": "#e5dfd3", "DUGME_UZERI": "#dad2c3", "KART": "#faf7f0", "KART_KENAR": "#ddd6c8", "CUKUR": "#e4ded2",
+        "YAZI": "#24211c", "YAZI2": "#4f4940", "YAZI3": "#615a4f", "KAPALI": "#827a6d", "TUTAMAC": "#3b362e", "HATA": "#b3261e",
+        "LOGO": ("#8f5406", "#167046", "#545d5c", "#146870")},
+    "studyo": {
+        "ad": "Saf Stüdyo", "amber": ("#945600", "#7d4800", "#663a00", "#ffffff"), "koyu": False, "TUVAL": "#e6e7ea", "PANEL": "#f5f6f8", "CUBUK": "#eceef1", "GIRDI": "#ffffff", "CIZGI": "#d4d7dd", "KENAR": "#b5bac4", "RAY": "#aeb4bf",
+        "SIFIR": "#767c87", "UZERI": "#e2e5ea", "SECILI": "#d7dbe3", "DUGME": "#e7e9ee", "DUGME_UZERI": "#dce0e7", "KART": "#fcfcfd", "KART_KENAR": "#dcdfe5", "CUKUR": "#e1e4e9",
+        "YAZI": "#1b1d21", "YAZI2": "#4a4e57", "YAZI3": "#5c616c", "KAPALI": "#7c828e", "TUTAMAC": "#343840", "HATA": "#b3261e",
+        "LOGO": ("#945600", "#167046", "#4c5666", "#146870")},
+    "kontrast": {
+        "ad": "Yüksek Kontrast", "amber": ("#ffbe42", "#ffd070", "#e5a224", "#000000"), "koyu": True, "TUVAL": "#080808", "PANEL": "#101010", "CUBUK": "#181818", "GIRDI": "#050505", "CIZGI": "#6e6e6e", "KENAR": "#969696", "RAY": "#8a8a8a",
+        "SIFIR": "#b5b5b5", "UZERI": "#242424", "SECILI": "#303030", "DUGME": "#1f1f1f", "DUGME_UZERI": "#2e2e2e", "KART": "#161616", "KART_KENAR": "#6e6e6e", "CUKUR": "#000000",
+        "YAZI": "#ffffff", "YAZI2": "#dcdcdc", "YAZI3": "#c4c4c4", "KAPALI": "#969696", "TUTAMAC": "#ffffff", "HATA": "#ff8f8f",
+        "LOGO": ("#ffbe42", "#4ce095", "#cbd4d2", "#52d4e0")}}
+VURGULAR = {  # vurgu, üzerinde, basılı, üstündeki yazı
+    "amber": {"ad": "Amber", "koyu": ("#e8a33d", "#f2b65c", "#cc8c2c", "#181818"), "acik": ("#8f5406", "#784604", "#613803", "#fdfbf7")},
+    "zumrut": {"ad": "Zümrüt", "koyu": ("#35a66f", "#48bc84", "#2c9260", "#08120d"), "acik": ("#167046", "#115c39", "#0c472b", "#ffffff")},
+    "turkuaz": {"ad": "Turkuaz", "koyu": ("#3a9fa8", "#51b4bd", "#308d96", "#081112"), "acik": ("#146870", "#0f555c", "#0b4349", "#ffffff")},
+    "bakir": {"ad": "Bakır", "koyu": ("#e87a5d", "#f29177", "#cc6247", "#1a1210"), "acik": ("#ab3d22", "#91321b", "#782815", "#ffffff")},
+    "kobalt": {"ad": "Kobalt", "koyu": ("#639bff", "#7dadff", "#4982e8", "#0f1521"), "acik": ("#2458b8", "#1c4899", "#15387a", "#ffffff")},
+    "tas": {"ad": "Taş", "koyu": ("#8aa4b8", "#9eb7ca", "#738da1", "#11161a"), "acik": ("#475c6e", "#3a4c5c", "#2d3c4a", "#ffffff")}}
+SABIT_VURGULAR = [v for v in VURGULAR if v != "tas"]  # taş yalnız "Modül rengine uy" açıkken, Yazı dalında
 
+AKTIF, AKTIF_VURGU = "obsidyen", "amber"  # uygula() yazar
 VURGU_QT = QColor()  # çizen parçalar bunu tutar; tema değişince aynı nesnenin rengi değişir
 
 
-def uygula(tema="obsidyen", vurgu="amber"):
-    """Temanın renklerini bu modülün adlarına yazar. Pencereler stil sayfası yenilenince yeniden çizilir."""
-    renkler = dict(TEMALAR[tema])
-    koyu = renkler.pop("koyu")
-    renkler.update(zip(("VURGU", "VURGU_UZERI", "VURGU_BASILI", "VURGU_YAZI"), VURGULAR[vurgu]["koyu" if koyu else "acik"]))
+# Müzik çizimleri gri tonları doğrudan yazar; gri() bunları öbür temalarda karşılığına çevirir.
+_GRI = "GIRDI TUVAL PANEL CUBUK UZERI CIZGI SECILI KENAR SIFIR YAZI3 YAZI2 YAZI".split()
+NOTR = ("#1e1e1e", "#595959")  # fotoğrafın arkası: koyu nötr, orta gri (%18)
+
+
+def renkleri(tema, vurgu):
+    """Temanın seçilen vurguyla renk takımı; ana değişkenlere dokunmaz."""
+    renkler = {ad: d for ad, d in TEMALAR[tema].items() if ad.isupper()}
+    koyu = TEMALAR[tema]["koyu"]
+    renkler.update(zip(("VURGU", "VURGU_UZERI", "VURGU_BASILI", "VURGU_YAZI"), TEMALAR[tema].get(vurgu) or VURGULAR[vurgu]["koyu" if koyu else "acik"]))
     renkler["MASKE_SECILI"] = karis(renkler["PANEL"], renkler["VURGU"], 0.18 if koyu else 0.15)
-    globals().update({ad: _renk(ad, d) if isinstance(d, str) else d for ad, d in renkler.items()}, KOYU=koyu)
+    return renkler
+
+
+def uygula(tema="obsidyen", vurgu="amber", notr=None):
+    """Temanın renklerini bu modülün adlarına yazar. notr: Ayzıt ve Ülgen'de fotoğrafın arkası, None ise temanınki.
+    Pencereler stil sayfası yenilenince yeniden çizilir."""
+    renkler, koyu = renkleri(tema, vurgu), TEMALAR[tema]["koyu"]
+    zemin = QColor(renkler["TUVAL"])  # koyu ve zaten nötr olan zemine dokunulmaz
+    renkler["FOTO_ZEMIN"] = notr if notr and (not koyu or zemin.hslSaturation() or notr != NOTR[0]) else renkler["TUVAL"]
+    globals().update({ad: _renk(ad, d) if isinstance(d, str) else d for ad, d in renkler.items()}, KOYU=koyu, AKTIF=tema, AKTIF_VURGU=vurgu)
+    gri.cache_clear()
     VURGU_QT.setNamedColor(VURGU)
     QPixmapCache.clear()  # stil sayfasının resimleri aynı adla yazılır, eskisi kalmasın
+
+
+@lru_cache(None)
+def gri(renk):
+    """Obsidyen için seçilmiş gri tonun geçerli temadaki karşılığı."""
+    v, L = QColor(renk).red(), [(QColor(TEMALAR["obsidyen"][ad]).red(), globals()[ad]) for ad in _GRI]
+    if v <= L[0][0]:
+        return str(L[0][1])
+    a, b = next(((a, b) for a, b in zip(L, L[1:]) if v <= b[0]), L[-2:])
+    return karis(a[1], b[1], min(1, (v - a[0]) / (b[0] - a[0])))
+
+
+def isik(saydamlik):
+    """Koyu temada açık, açık temada koyu ince çizgi rengi."""
+    r = QColor(YAZI)
+    r.setAlpha(saydamlik)
+    return r
 
 
 uygula()
@@ -73,6 +134,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "manzara": "M2.500 16L8 6.500l3.600 6 M10.300 10.300l2.200-3.300 5 9z M2.500 16h15",
     "derinlik": "M3 8.500h8.500V17H3z M6 8.500V5.700h8.500v8.500h-3 M9 5.700V3h8v8.500h-2.500",
     "tikla": "M8 8l8.500 3.200-3.700 1.600-1.600 3.700z M8 2.500v2 M2.500 8h2 M4.100 4.100l1.400 1.400 M11.900 4.100l-1.400 1.400 M4.100 11.900l1.400-1.400",
+    "ay": "M16.500 11.800A6.800 6.800 0 1 1 8.200 3.500a5.300 5.300 0 0 0 8.300 8.300z",
     "dogrusal": "M3 3h14v14H3z M3 7h14 M3 10h14 M3 12h14",
     "parlaklik": "M10 6.800a3.200 3.200 0 1 0 0 6.400a3.200 3.200 0 1 0 0-6.400z M10 2v1.800 M10 16.200V18 M2 10h1.800 M16.200 10H18 M4.300 4.300l1.300 1.300 "
                  "M14.400 14.400l1.300 1.300 M4.300 15.700l1.300-1.300 M14.400 5.600l1.300-1.300",
@@ -439,7 +501,7 @@ QToolButton#baslik {{ font-weight: 600; text-align: left; background: {CUBUK}; b
     border-top-color: {CIZGI}; border-radius: 0; padding: 4px 8px; }}
 QToolButton#baslik:hover {{ background: {UZERI}; }} QToolButton#baslik:focus {{ border-color: {VURGU}; }}
 QLabel#altbaslik {{ font-size: 12px; font-weight: 600; }} QLabel#grup {{ font-size: 11px; font-weight: 600; color: {YAZI2}; }}
-QLabel#ad {{ color: {YAZI2}; }} QLabel#ad[degisti="true"] {{ color: {YAZI}; }}
+QLabel#ad {{ color: {YAZI2}; }} QLabel#ad[degisti="true"] {{ color: {YAZI}; }} QLabel#aciklama {{ color: {YAZI3}; }}
 QDoubleSpinBox#deger {{ background: transparent; border: 1px solid transparent; color: {YAZI3}; padding: 0 2px; border-radius: 3px; }}
 QDoubleSpinBox#deger[degisti="true"] {{ color: {VURGU}; }}
 QDoubleSpinBox#deger:hover {{ background: {GIRDI}; border-color: {KENAR}; }}
@@ -502,7 +564,14 @@ QScrollBar::handle {{ background: {RAY}; border-radius: 3px; min-height: 24px; m
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QStatusBar {{ background: {CUBUK}; font-size: 11px; }} QStatusBar QLabel {{ color: {YAZI2}; font-size: 11px; }} QStatusBar::item {{ border: none; }}
-QWidget#bos {{ background: {TUVAL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
+QToolButton#menudugme {{ color: {YAZI2}; padding: 5px 9px; }} QToolButton#menudugme:hover {{ color: {YAZI}; }}
+QWidget#ayarsol {{ background: {CUBUK}; border: none; border-right: 1px solid {CIZGI}; }}
+QWidget#ayarsol QListWidget {{ background: transparent; border: none; }} QWidget#ayarsol QListWidget::item {{ padding: 8px 6px; }}
+QWidget#ayarsol QListWidget::item:hover {{ background: {UZERI}; }}
+QLabel#sayfabaslik {{ font-size: 18px; font-weight: 600; }}
+QWidget#satir[bulundu="true"] {{ background: {MASKE_SECILI}; border-radius: 6px; }} QWidget#satir {{ background: transparent; }}
+QFrame#serithaber {{ background: {MASKE_SECILI}; border: none; border-radius: 8px; }}
+QWidget#bos {{ background: {TUVAL if KOYU else PANEL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
 QLabel#bosbaslik {{ font-size: 18px; font-weight: 600; }} QLabel#ipucu {{ font-size: 11px; color: {YAZI3}; }}
 QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 8px; }}
 QLabel#sayac {{ color: {VURGU}; font-size: 13px; font-weight: 600; }} QLabel#ebaslik {{ font-size: 19px; font-weight: 600; }}

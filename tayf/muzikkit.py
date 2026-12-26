@@ -54,11 +54,11 @@ class PedAlani(QWidget):
         for i in range(calgi.PEDLER):
             p, r = self.pedler[i] if i < len(self.pedler) else calgi.PED, self.yer(i).adjusted(1, 1, -1, -1)
             c.setPen(QPen(QColor(tema.VURGU if i == self.sec else tema.CIZGI), 1.6 if i == self.sec else 1))
-            c.setBrush(QColor(tema.VURGU if i == self.basili else "#3a3a3a" if p["tur"] else tema.GIRDI))
+            c.setBrush(QColor(tema.VURGU if i == self.basili else tema.gri("#3a3a3a") if p["tur"] else tema.GIRDI))
             c.drawRoundedRect(r, 5, 5)
             koyu = i == self.basili
-            _yaz(c, r.adjusted(5, 3, -4, -r.height() / 2), PED_TUS[i], 10, "#1a1a1a" if koyu else tema.YAZI3)
-            _yaz(c, r.adjusted(5, r.height() / 2 - 4, -4, -2), p["ad"], 11, "#1a1a1a" if koyu else tema.YAZI)
+            _yaz(c, r.adjusted(5, 3, -4, -r.height() / 2), PED_TUS[i], 10, tema.VURGU_YAZI if koyu else tema.YAZI3)
+            _yaz(c, r.adjusted(5, r.height() / 2 - 4, -4, -2), p["ad"], 11, tema.VURGU_YAZI if koyu else tema.YAZI)
 
     def mousePressEvent(self, e):
         i = self.hangi(e.localPos())

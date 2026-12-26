@@ -1167,7 +1167,7 @@ class Arama(QWidget):
         super().__init__(tuval)
         self.s, self.L, self.i = tuval, [], 0
         self.setAttribute(Qt.WA_StyledBackground)
-        self.setStyleSheet(f"Arama {{ background: {tema.PANEL}; border-radius: 6px; }}")
+        self.setObjectName("kart")
         d = QHBoxLayout(self)
         d.setContentsMargins(8, 6, 8, 6)
         d.setSpacing(4)
@@ -1337,7 +1337,10 @@ class Renkler(QWidget):
             b.setText("" if r else "…" if son else "∅")
             b.setToolTip(ad)
             b.setAccessibleName(f"{self.ad}: {ad}")
-            b.setStyleSheet(f"QPushButton {{ padding: 0; font-size: 16px; background: {r or 'transparent'}; border: {2 if secili else 1}px solid {tema.VURGU if secili else '#6a6a6a'}; }}")
+            b.setStyleSheet(f"QPushButton {{ padding: 0; font-size: 16px; background: {r or 'transparent'}; border: {2 if secili else 1}px solid {tema.VURGU if secili else tema.SIFIR}; }}")
+
+    def tema_degisti(self):
+        self.yaz(self.deger)
 
     def _tik(self, i):
         if i < len(self.L):
@@ -1520,7 +1523,7 @@ class TahtaPenceresi(AnaPencere):
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            QTimer(self, interval=60000, timeout=self.kurtarma_yaz).start()
+            self._kurtarma_saati()
         self.s = Tahta()
         self.arama = Arama(self.s)
         self.setCentralWidget(self.s)

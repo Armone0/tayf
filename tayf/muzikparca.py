@@ -136,7 +136,9 @@ class Resimli(QWidget):
     def paintEvent(self, e):
         o = self.devicePixelRatioF()
         boy = self.size() * o
-        if self.resim is None or self.resim.size() != boy:
+        renkler = tema.AKTIF, tema.AKTIF_VURGU
+        if self.resim is None or self.resim.size() != boy or self.renkler != renkler:
+            self.renkler = renkler
             self.resim = QPixmap(boy)
             self.resim.setDevicePixelRatio(o)
             self.resim.fill(QColor(tema.TUVAL))
@@ -256,7 +258,7 @@ class KanalRafi(Resimli):
                     c.setBrush(QColor(255, 255, 255, 70 if any(x[0] // ADIM == tik for x in notalar) else 36))
                     c.drawRoundedRect(QRectF(self.ax(tik) + 1, y + 5, w - 2, self.SATIR - 10), 3, 3)
                 else:
-                    c.fillRect(QRectF(self.ax(tik), y + 4, w, self.SATIR - 8), QColor(255, 255, 255, 26))
+                    c.fillRect(QRectF(self.ax(tik), y + 4, w, self.SATIR - 8), tema.isik(26))
 
     def ciz(self, c):
         c.fillRect(self.rect(), QColor(tema.PANEL))
@@ -286,7 +288,7 @@ class KanalRafi(Resimli):
             c.drawRoundedRect(QRectF(81.5, y + 7.5, 23, 19), 3, 3)
             _yaz(c, QRectF(82, y + 7, 23, 20), str(k["iz"]) if k["iz"] else "A", 11, tema.YAZI2, Qt.AlignCenter)
             c.setPen(QPen(QColor(tema.VURGU if secili else tema.KENAR), 1))
-            c.setBrush(QColor("#353535"))
+            c.setBrush(QColor(tema.gri("#353535")))
             c.drawRoundedRect(QRectF(110.5, y + 4.5, 119, 25), 4, 4)
             c.setPen(Qt.NoPen)
             c.setBrush(QColor(k["renk"]))
@@ -309,7 +311,7 @@ class KanalRafi(Resimli):
                 r = QRectF(self.ax(a) + 1, y + 5, w - 2, self.SATIR - 10)
                 x = dolu.get(a)
                 c.setPen(Qt.NoPen)
-                c.setBrush(QColor("#3a3a3a" if a % olcu // vurus % 2 == 0 else "#2f2f2f"))
+                c.setBrush(QColor(tema.gri("#3a3a3a") if a % olcu // vurus % 2 == 0 else tema.gri("#2f2f2f")))
                 c.drawRoundedRect(r, 3, 3)
                 if x:
                     _, az, cok = self.DEGER[self.deger]
@@ -590,7 +592,7 @@ class ZamanIzgarasi(Resimli):
         i = int(t0 // adim)
         while i * adim <= t1:
             t = i * adim
-            renk = "#4b4b4b" if t % olcu == 0 else "#3a3a3a" if t % olcu % vurus == 0 else "#2e2e2e"
+            renk = tema.gri("#4b4b4b") if t % olcu == 0 else tema.gri("#3a3a3a") if t % olcu % vurus == 0 else tema.gri("#2e2e2e")
             c.fillRect(QRectF(int(self.x(t)), a.top(), 1, a.height()), QColor(renk))
             i += 1
         if uzun is not None and self.x(uzun) < self.width():
@@ -1010,21 +1012,21 @@ class PiyanoRulosu(ZamanIzgarasi):
             p = 127 - s
             icinde = (p - kok) % 12 in gam if gam else p % 12 not in SIYAH
             r = QRectF(self.SOL, self.y(s), self.width(), self.satir)
-            c.fillRect(r, QColor("#262626" if icinde else "#1d1d1d"))
+            c.fillRect(r, QColor(tema.gri("#262626") if icinde else tema.gri("#1d1d1d")))
             if gam and (p - kok) % 12 == 0:
                 c.fillRect(r, _saydam(tema.VURGU, 26))
             elif mkm and makam.gorev(mkm, kok, p) == "Güçlü":
                 c.fillRect(r, _saydam("#35a66f", 34))
             if s == self.uzeri:
-                c.fillRect(r, QColor(255, 255, 255, 12))
+                c.fillRect(r, tema.isik(12))
             if p % 12 in (0, 5):
-                c.fillRect(QRectF(self.SOL, self.y(s + 1) - 1, self.width(), 1), QColor("#333333"))
+                c.fillRect(QRectF(self.SOL, self.y(s + 1) - 1, self.width(), 1), QColor(tema.gri("#333333")))
         self.zemin(c, d["uzun"])
         kanal = P.kanal()
         for no, l in d["nota"].items():  # öbür kanalların notaları soluk görünür
             if no != str(P.kanal_no) and not P.raf.adimli(l):
                 for n in l:
-                    c.fillRect(self.kutu(n), QColor(255, 255, 255, 22))
+                    c.fillRect(self.kutu(n), tema.isik(22))
         renk = QColor(kanal["renk"])
         c.setRenderHint(QPainter.Antialiasing)
         for n in self.notalar():
@@ -1033,8 +1035,8 @@ class PiyanoRulosu(ZamanIzgarasi):
                 continue
             sec, sus = self.secili(n), nota_al(n, 6)
             disarda = mkm and not sus and (n[2] - kok) % 12 not in gam  # makamın dışındaki nota kırmızı çerçeveli
-            c.setPen(QPen(QColor("#ffffff" if sec else tema.SIFIR if sus else "#ff6b5e" if disarda else renk.darker(170)), 1.4 if sec else 2 if disarda else 1))
-            c.setBrush(QColor("#3a3a3a") if sus else renk.lighter(125) if sec else renk.darker(round(165 - 65 * n[3] / 127)))
+            c.setPen(QPen(QColor(tema.YAZI if sec else tema.SIFIR if sus else "#ff6b5e" if disarda else renk.darker(170)), 1.4 if sec else 2 if disarda else 1))
+            c.setBrush(QColor(tema.gri("#3a3a3a")) if sus else renk.lighter(125) if sec else renk.darker(round(165 - 65 * n[3] / 127)))
             if nota_al(n, 8):  # önceki notadan süzülen çizgi
                 e = max((x for x in self.notalar() if x[0] < n[0]), key=lambda x: x[0], default=None)
                 if e:
@@ -1059,7 +1061,7 @@ class PiyanoRulosu(ZamanIzgarasi):
             c.fillRect(QRectF(self.SOL, orta, self.width(), 1), QColor(tema.KENAR))
         for n in sorted(self.notalar(), key=self.secili):
             h = (alt - ust - 6) * (nota_al(n, yer) - en_az) / (cok - en_az)
-            r = QColor("#ffffff") if self.secili(n) else QColor(tema.SIFIR) if nota_al(n, 6) else renk
+            r = QColor(tema.YAZI) if self.secili(n) else QColor(tema.SIFIR) if nota_al(n, 6) else renk
             x = round(self.x(n[0])) + 1
             c.fillRect(QRectF(x, min(orta, alt - h), 3, abs(orta - alt + h)), r)
             c.setRenderHint(QPainter.Antialiasing)
@@ -1233,7 +1235,7 @@ class SarkiDuzeni(ZamanIzgarasi):
         s0, s1 = self.satiri(self.UST), self.satiri(self.height())
         c.setClipRect(a)
         for s in range(s0, s1 + 1):
-            c.fillRect(QRectF(self.SOL, self.y(s), self.width(), self.satir - 1), QColor("#222222" if s % 2 else "#262626"))
+            c.fillRect(QRectF(self.SOL, self.y(s), self.width(), self.satir - 1), QColor(tema.gri("#222222") if s % 2 else tema.gri("#262626")))
         self.zemin(c, None)
         for p in P.v["parcalar"]:
             r, d = self.kutu(p), desenler.get(p.get("desen"))
@@ -1242,7 +1244,7 @@ class SarkiDuzeni(ZamanIzgarasi):
             sec, sus = self.secili(p) or p["id"] == P.klip_no, izler[p["iz"]]["sessiz"] or p.get("sessiz")
             renk = QColor(d["renk"] if d else KLIP_RENGI) if not sus else QColor(tema.SIFIR)
             c.setRenderHint(QPainter.Antialiasing)
-            c.setPen(QPen(QColor("#ffffff") if sec else renk, 1.4 if sec else 1))
+            c.setPen(QPen(QColor(tema.YAZI) if sec else renk, 1.4 if sec else 1))
             c.setBrush(_saydam(renk.darker(190), 235))
             c.drawRoundedRect(r, 3, 3)
             c.setPen(Qt.NoPen)
@@ -1270,7 +1272,7 @@ class SarkiDuzeni(ZamanIzgarasi):
                 x = self.x(p["bas"] + tur * d["uzun"] - p["ofset"])
                 mini_notalar(c, QRectF(x, r.y() + 14, d["uzun"] * self.px, r.height() - 17), hepsi, d["uzun"], renk.lighter(130))
                 if tur:
-                    c.fillRect(QRectF(x, r.y() + 12, 1, r.height()), QColor(255, 255, 255, 60))
+                    c.fillRect(QRectF(x, r.y() + 12, 1, r.height()), tema.isik(60))
             c.restore()
         self.cerceve_ciz(c)
         c.setClipRect(QRect(0, self.UST, self.SOL, a.height()))
@@ -1383,7 +1385,7 @@ class MikserGorunumu(Resimli):
             for y in (0, 1):
                 h = o.height() * float(self.gosterge[i, y])
                 c.fillRect(QRectF(o.x() + y * 8 + 0.5, o.bottom() + 1 - h, 7, h), g)
-            c.fillRect(QRectF(o.x(), o.bottom() - o.height() * 60 / 66, o.width(), 1), QColor(255, 255, 255, 90))  # 0 dB
+            c.fillRect(QRectF(o.x(), o.bottom() - o.height() * 60 / 66, o.width(), 1), tema.isik(90))  # 0 dB
 
     def ciz(self, c):
         c.fillRect(self.rect(), QColor(tema.TUVAL))
@@ -1500,13 +1502,13 @@ class DalgaGoster(QWidget):
     def paintEvent(self, _):
         c = QPainter(self)
         c.setRenderHint(QPainter.Antialiasing)
-        c.setPen(QPen(QColor("#333333"), 1))
-        c.setBrush(QColor("#151515"))
+        c.setPen(QPen(QColor(tema.gri("#333333")), 1))
+        c.setBrush(QColor(tema.gri("#151515")))
         c.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         c.setPen(Qt.NoPen)
         o, w = self.height() / 2, self.width() - 8
         for i in range(1, 8):  # osiloskop ızgarası
-            c.fillRect(QRectF(4 + w * i / 8, 4, 1, self.height() - 8), QColor(255, 255, 255, 9))
+            c.fillRect(QRectF(4 + w * i / 8, 4, 1, self.height() - 8), tema.isik(9))
         if self.x is not None:
             ust = [QPointF(4 + i / (len(self.x) - 1) * w, o - max(v, 0.01) * (o - 4)) for i, v in enumerate(self.x.tolist())]
             g = QLinearGradient(0, 4, 0, self.height() - 4)
@@ -1515,4 +1517,4 @@ class DalgaGoster(QWidget):
             c.setBrush(g)
             c.setPen(QPen(_saydam(self.renk, 200), 1))
             c.drawPolygon(QPolygonF(ust + [QPointF(p.x(), 2 * o - p.y()) for p in reversed(ust)]))
-        c.fillRect(QRectF(4, o, w, 1), QColor(255, 255, 255, 38))
+        c.fillRect(QRectF(4, o, w, 1), tema.isik(38))

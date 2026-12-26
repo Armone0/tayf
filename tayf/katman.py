@@ -36,7 +36,7 @@ import tema
 import yaziefekt
 import zeka
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, kart
+from parcalar import VURGU, AnaPencere, Isci, Kaydirici, SimgeEtiketi, YerliMenu, kart
 
 BICIM = QImage.Format_ARGB32_Premultiplied
 KARISIM = {
@@ -925,6 +925,7 @@ class Sahne(QWidget):
     renk_alindi = pyqtSignal(QColor)
     sekil_cizildi = pyqtSignal(QPointF, QPointF)
     gorunum = pyqtSignal()
+    foto = True                     # Ülgen: zemini Ayarlar'daki nötr griye uyar
     en_az = 1                       # belgede kalması gereken katman; Sayfa'da kâğıt katman olmadığı için 0
     ek_kilavuz = {"x": [], "y": []}  # taşırken ayrıca yapışılan çizgiler (sayfa kenarı, sütun)
 
@@ -1604,7 +1605,7 @@ class Sahne(QWidget):
 
     def paintEvent(self, _):
         c = QPainter(self)
-        c.fillRect(self.rect(), QColor(tema.TUVAL))
+        c.fillRect(self.rect(), QColor(tema.FOTO_ZEMIN if self.foto else tema.TUVAL))
         if not self.w:
             return
         T, o = self.gorunus(), self.devicePixelRatioF()
@@ -1859,7 +1860,7 @@ class Studyo(AnaPencere):
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            QTimer(self, interval=60000, timeout=self.kurtarma_yaz).start()
+            self._kurtarma_saati()
         self.setWindowTitle(self.AD)
         self.resize(1280, 820)
         self.setAcceptDrops(True)
@@ -1900,7 +1901,7 @@ class Studyo(AnaPencere):
         d.setSpacing(8)
         self.ozellikler = kap
         # Seçili katmanın simgeli başlığı, altında kart kart ayarları.
-        self.secili_panel, self.secili_simge, self.secili_ad = QWidget(), QLabel(), QLabel(objectName="altbaslik")
+        self.secili_panel, self.secili_simge, self.secili_ad = QWidget(), SimgeEtiketi(), QLabel(objectName="altbaslik")
         self.secili_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
         b, s, self.secili_ic = QVBoxLayout(self.secili_panel), QHBoxLayout(), QVBoxLayout()
         b.setContentsMargins(0, 0, 0, 0)
@@ -2233,7 +2234,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         t.setMovable(False)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         t.setFixedHeight(38)  # içi boşalsa da alçalmasın
-        self.arac_simge, self.arac_baslik = QLabel(), QLabel(objectName="altbaslik")
+        self.arac_simge, self.arac_baslik = SimgeEtiketi(), QLabel(objectName="altbaslik")
         self.arac_baslik.setMinimumWidth(104)  # araç değişince sağındakiler yerinden oynamasın
         kap = QWidget(objectName="bosluk")
         kap.setMinimumWidth(1)  # ayarlar pencerenin en az genişliğini büyütmesin, » menüsüne düşmesin
@@ -2743,7 +2744,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         k = self.s.katman()
         self.secili_panel.setVisible(bool(k))
         if k:
-            self.secili_simge.setPixmap(tema.simge(self._katman_simgesi(k), tema.VURGU).pixmap(16, 16))
+            self.secili_simge.yaz(self._katman_simgesi(k))
             self.secili_ad.setText(f"Seçili: {k.ad}")
             self.karisim.setCurrentText(k.karisim)
             self.opaklik.yaz(k.opaklik * 100)
@@ -2827,7 +2828,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.s.setCursor({"tasi": Qt.SizeAllCursor, "yazi": Qt.IBeamCursor}.get(ad, Qt.CrossCursor))
         if ad in self.arac_grubu:
             self.arac_grubu[ad].setDefaultAction(self.e_arac[ad])
-        self.arac_simge.setPixmap(tema.simge(ad, tema.VURGU).pixmap(16, 16))
+        self.arac_simge.yaz(ad)
         self.arac_baslik.setText("Yeni şekil" if ad == "sekil" else ARAC_AD[ad])
         self._renk_yaz(self.s.renk)
         self.renk.setVisible(ad not in ("tasi", "silgi", "leke", "klon", "sivi"))

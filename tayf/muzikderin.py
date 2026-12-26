@@ -86,8 +86,8 @@ class DerinGoster(QWidget):
     def paintEvent(self, _):
         c = QPainter(self)
         c.setRenderHint(QPainter.Antialiasing)
-        c.setPen(QPen(QColor("#333333"), 1))
-        c.setBrush(QColor("#151515"))
+        c.setPen(QPen(QColor(tema.gri("#333333")), 1))
+        c.setBrush(QColor(tema.gri("#151515")))
         c.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         if self.tur:
             getattr(self, "_ciz_" + self.tur)(c, self._alan())
@@ -143,8 +143,8 @@ class DerinGoster(QWidget):
             c.fillRect(QRectF(r.x() + i * en, o - y, max(en - 0.4, 0.6), 2 * y), _saydam(self.renk.name(), 130))
         x, d = r.x() + a["yer"] / 100 * r.width(), a["dagil"] / 200 * r.width()
         c.setClipRect(r)
-        c.fillRect(QRectF(x - d, r.y(), 2 * d, r.height()), QColor(255, 255, 255, 26))
-        c.fillRect(QRectF(x - 1, r.y(), 2, r.height()), QColor("#ffffff"))
+        c.fillRect(QRectF(x - d, r.y(), 2 * d, r.height()), tema.isik(26))
+        c.fillRect(QRectF(x - 1, r.y(), 2, r.height()), QColor(tema.YAZI))
 
 
 class Derinli:

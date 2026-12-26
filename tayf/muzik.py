@@ -201,9 +201,9 @@ class Olcer(QWidget):
         for yer, renk in ((0, "#2f8f5b"), (0.7, "#4fae60"), (0.88, "#e8c33d"), (1, "#e8743d")):
             g.setColorAt(yer, QColor(renk))
         for i, y in enumerate((2, 9)):
-            c.fillRect(QRect(0, y, w, 5), QColor(tema.GIRDI))
+            c.fillRect(QRect(0, y, w, 5), QColor(tema.CUKUR))
             c.fillRect(QRect(0, y, int(w * self.d[i]), 5), g)
-        c.fillRect(QRect(w + 2, 2, 4, 12), QColor("#e04a3a" if self.tasti else tema.GIRDI))
+        c.fillRect(QRect(w + 2, 2, 4, 12), QColor("#e04a3a" if self.tasti else tema.CUKUR))
 
 
 class DisaAktar(QDialog):
@@ -341,7 +341,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            QTimer(self, interval=60000, timeout=self.kurtarma_yaz).start()
+            self._kurtarma_saati()
         self._eklenti_kur()
         self.aktar_isci = Isci(self, False)
         self.aktar_isci.bitti.connect(self._aktarildi)
@@ -873,7 +873,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         E(m, "Bütün sesleri sustur", self.sustur, "Ctrl+H")
         E(m, "Ses aygıtını yeniden bul", self.motor.aygiti_yenile)
         E(m, "MIDI klavyeyi bul", self.midi_yenile)
-        E(m, "Ses ayarları...", self.ses_ayarlari_ac)
+        E(m, "Ses ayarları...", lambda: self.ayarlari_ac("ses"))
 
         m = cubuk.addMenu("&Görünüm")
         for i, (ad, tus) in enumerate((("Kanallar", "F6"), ("Piyano", "F7"), ("Mikser", "F9"), ("Otomasyon", "F10"), ("Denetçiler", "F11"), ("Sesler", "F12"), ("Ölçerler", "Shift+F12"), ("Sahne", "Shift+F11"))):
@@ -888,7 +888,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         m = cubuk.addMenu("&Yardım")
         E(m, "Müzik eğitimi", self.egitim, "F1")
         E(m, "Kısayollar", self.kisayollar)
-        E(m, "Kısayolları değiştir...", self.kisayollari_degistir)
+        E(m, "Kısayolları değiştir...", lambda: self.ayarlari_ac("kisayol"))
         self._kisayol_kur()
 
         t = self.cubuk = QToolBar(movable=False, floatable=False, objectName="genis")
@@ -1636,7 +1636,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         if not hepsi:
             return
         self.k_ad.setText(k["ad"])
-        self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border: 1px solid #8a8a8a; border-radius: 4px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
+        self.k_renk.setStyleSheet(f"QToolButton {{ background: {k['renk']}; border: 1px solid {tema.SIFIR}; border-radius: 4px; }} QToolButton::menu-indicator {{ image: none; width: 0; }}")
         tema.menu_tak(self.k_renk, self._renk_menusu(QMenu(self.k_renk), lambda r: (k.update(renk=r), self.degisti(notalar=False), self.kanal_goster(True))))
         ses_ad = k["ayar"].get("ses") if k["tur"] in ("ornek", "kayit") else k["ayar"].get("ad") if k["tur"] == "eklenti" else k["ayar"]["tur"] if k["tur"] == "davul" else k["ayar"]["calgi"] if k["tur"] in calgi.GERCEK else calgi.hazir_adi(k["tur"], k["ayar"])
         ses_ad = "" if ses_ad == calgi.ADLAR[k["tur"]] else ses_ad

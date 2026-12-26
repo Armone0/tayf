@@ -123,7 +123,7 @@ class EgriGorunumu(ZamanIzgarasi):
         c.setClipRect(a)
         self.zemin(c, self.son())
         for v in (0, 0.25, 0.5, 0.75, 1):
-            c.fillRect(QRectF(self.SOL, int(r.bottom() - v * r.height()), self.width(), 1), QColor("#3a3a3a"))
+            c.fillRect(QRectF(self.SOL, int(r.bottom() - v * r.height()), self.width(), 1), QColor(tema.gri("#3a3a3a")))
         if e:
             egri_ciz(c, r, e["nokta"], self.t(self.SOL), self.px, tema.VURGU)
             c.setRenderHint(QPainter.Antialiasing)
@@ -131,7 +131,7 @@ class EgriGorunumu(ZamanIzgarasi):
                 c.setPen(QPen(QColor(tema.VURGU), 1.2))
                 c.setBrush(QColor(tema.TUVAL))
                 c.drawEllipse(q, 4, 4)
-            c.setPen(QPen(QColor("#ffffff"), 1.2))
+            c.setPen(QPen(QColor(tema.YAZI), 1.2))
             c.setBrush(QColor(tema.VURGU))
             for t, v, _ in e["nokta"]:
                 c.drawEllipse(self._yer(t, v), 5, 5)
