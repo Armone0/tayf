@@ -18,7 +18,7 @@ import pdf
 import tema
 from katman import Studyo, resim_oku
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, YerliMenu, ayrac
+from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, YerliMenu, ayrac
 
 ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle, köşesinden büyüt, üstteki yuvarlaktan döndür."),
            ("duzenle", "Yazıyı ve görseli değiştir", "D", "PDF'in kendi yazısına ya da görseline tıkla; düzenlenebilir hâle gelir."),
@@ -664,6 +664,7 @@ class SayfaListesi(QListWidget):
     def __init__(self):
         super().__init__(objectName="maskeler")
         self.setIconSize(QSize(72, 96))
+        self.setItemDelegate(KartCizer(self))
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.InternalMove)
         self.setDefaultDropAction(Qt.MoveAction)

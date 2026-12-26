@@ -21,6 +21,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, efekt birimleri:** oda süresi saniye, dalgalanma hızı Hz, karışım yüzde olarak yazıyor. Eski projelerin sesi değişmez.
 - **Ayzıt, boş hâli:** fotoğraf yokken sağda soluk ayarlar yerine kısa bir açıklama var.
 - **Ayzıt, küçük düzenlemeler:** Hazır ayarlar menüsünde "Ayarsız", renk etiketlerinin yanında rengi, Renklendirme'de seçili tekerleğin çevresinde çizgi. Tekerleğe basınca altındaki sekme de ona geçiyor. Geçmiş listesi içindeki kadar yer kaplıyor.
+- **Ülgen, Tulpar, Ulukayın, panel:** araç değişince katman listesi daha az oynuyor; "Yeni şekil", "Seçili" ve "Görünüm" başlıkları ayrı. Panelin genişliği kenarından ayarlanır.
+- **Ülgen, Tulpar, Ulukayın, seçim çerçevesi:** ince beyaz kenarıyla turuncu şeklin üstünde de görünüyor.
+- **Tulpar ve Ulukayın:** kilitli ve gruplu katmanlar listede simgeyle, Hizala menüsü simgeli; arka plan seçiliyken yer ayarları gizli.
+- **Şekil birleştirme:** Birleştir, Çıkar ve Kesiştir simgeleri tek biçimde, "Alttaki şekille" başlığı altında.
+- **Boş ekran:** Ülgen, Tulpar ve Ulukayın'da açık iş yokken ortada "Yeni" ve açma düğmeleri var.
+- **Ulukayın ve Bitig, sayfa kartları:** resim ortada, numara altında.
 - **Ana menü:** eğitim listesi yukarı açılıyor, kartlarla aynı sırada; logonun ışık çubuğu inceldi, "Yakında" kartları soluk.
 - **Mergen, palet:** renkler 8 sütunda; 32 renk eşit bölünüyor.
 

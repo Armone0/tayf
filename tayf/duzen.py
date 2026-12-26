@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from PyQt5.QtCore import QMimeData, QPointF, QRectF, QSettings, QSize, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QTransform
+from PyQt5.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF, QTransform
 from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout,
                              QWidget)
 
@@ -361,6 +361,7 @@ class DuzenStudyo(Studyo):
 
     def _panel_kur(self):
         super()._panel_kur()
+        self.liste.setIconSize(QSize(124, 24))  # kilit ve grup işareti de sığar
         self.liste.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.liste.itemSelectionChanged.connect(self._liste_secildi)
         self.yer_panel = QWidget()
@@ -369,7 +370,7 @@ class DuzenStudyo(Studyo):
         d.setSpacing(4)
         s = QHBoxLayout()
         s.setSpacing(4)
-        self.grupla_d, self.grup_coz_d = QPushButton(tema.simge("katmanlar"), "Grupla"), QPushButton("Grubu çöz")
+        self.grupla_d, self.grup_coz_d = QPushButton(tema.simge("grup"), " Grupla"), QPushButton("Grubu çöz")
         self.grupla_d.setToolTip("Seçilenler kendi renkleriyle kalır, birlikte seçilir ve taşınır (Ctrl+G)")
         self.grup_coz_d.setToolTip("Gruptakileri yeniden ayrı ayrı seçilebilir yapar (Ctrl+Shift+G)")
         self.grupla_d.clicked.connect(lambda: self.grupla())
@@ -379,10 +380,12 @@ class DuzenStudyo(Studyo):
         d.addLayout(s)
         d.addWidget(QLabel("Yer ve hizalama", objectName="grup"))
         g, self.yer_kutu = QGridLayout(), {}
-        for i, (a, ad, az, cok) in enumerate((("x", "X", -1e5, 1e5), ("y", "Y", -1e5, 1e5), ("olcek", "Boyut %", 1, 10000), ("aci", "Açı °", -360, 360))):
+        g.setHorizontalSpacing(8)
+        for i, (a, ad, az, cok) in enumerate((("x", "X", -1e5, 1e5), ("y", "Y", -1e5, 1e5), ("olcek", "Boyut", 1, 10000), ("aci", "Açı", -360, 360))):
             o = self.yer_kutu[a] = QDoubleSpinBox()
             o.setRange(az, cok)
             o.setDecimals(1)
+            o.setSuffix({"olcek": " %", "aci": "°"}.get(a, ""))
             o.setKeyboardTracking(False)
             o.setAccessibleName(ad)
             o.valueChanged.connect(lambda v, a=a: self._yer_yaz(a, v))
@@ -450,11 +453,11 @@ class DuzenStudyo(Studyo):
         E(ek, "Grubu çöz", self.grubu_ayir, "Ctrl+Shift+G")
         self.e_kilit = E(ek, "Kilitle", lambda _: self.kilitle(), "Ctrl+Alt+L", True)
         h = ek.addMenu("Hizala")
-        for _, ad, e, o in HIZALA:
-            E(h, ad, lambda e=e, o=o: self.hizala(e, o))
+        for r, ad, e, o in HIZALA:
+            E(h, ad, lambda e=e, o=o: self.hizala(e, o)).setIcon(tema.simge(r))
         h.addSeparator()
-        for _, ad, e in DAGIT:
-            E(h, ad, lambda e=e: self.dagit(e))
+        for r, ad, e in DAGIT:
+            E(h, ad, lambda e=e: self.dagit(e)).setIcon(tema.simge(r))
         h = ek.addMenu("Döndür")
         for ad, f in (("Sola 90° çevir", lambda: self.cevir(-90)), ("Sağa 90° çevir", lambda: self.cevir(90)), ("180° çevir", lambda: self.cevir(180)),
                       ("Eğimi kaldır", self.aci_sifirla)):
@@ -494,12 +497,27 @@ class DuzenStudyo(Studyo):
                 aciklama = " · ".join(a for a, var in (("Kilitli", k.kilit), (f"Grup {k.grup}", k.grup)) if var)
                 o.setToolTip(aciklama)
                 o.setData(Qt.AccessibleDescriptionRole, aciklama)
-                f = o.font()
-                f.setItalic(bool(k.kilit))
-                f.setUnderline(bool(k.grup))
-                o.setFont(f)
+                o.setIcon(self._isaretli(o.icon(), [a for a, var in (("kilit", k.kilit), ("grup", k.grup)) if var]))
         self.liste.blockSignals(False)
         self._secim_goster()
+
+    def _isaretli(self, simge, ekler):
+        """Katmanın küçük resminin yanına kilit ve grup işareti koyar."""
+        yeni = QIcon()
+        for kip in (QIcon.Normal, QIcon.Selected):
+            r = simge.pixmap(self.liste.iconSize(), kip)
+            o = r.devicePixelRatio()
+            p = QPixmap(round(r.width() + 18 * len(ekler) * o), r.height())
+            p.setDevicePixelRatio(o)
+            p.fill(Qt.transparent)
+            c = QPainter(p)
+            c.drawPixmap(0, 0, r)
+            for i, ad in enumerate(ekler):
+                boy = 13
+                c.drawPixmap(QRectF(r.width() / o + 5 + 18 * i, (r.height() / o - boy) / 2, boy, boy), tema._ciz(ad, tema.YAZI2, 2 * boy), QRectF(0, 0, 2 * boy, 2 * boy))
+            c.end()
+            yeni.addPixmap(p, kip)
+        return yeni
 
     def _secim_goster(self):
         """Tuvaldeki seçimi listeye, panele ve menüye yansıtır."""
@@ -532,7 +550,7 @@ class DuzenStudyo(Studyo):
     def _yer_goster(self):
         s = self.s.secililer()
         oynar = bool(self.s.oynayan())
-        self.yer_panel.setVisible(bool(s))
+        self.yer_panel.setVisible(any(not self.s._zemin(i) for i, k in enumerate(self.s.katmanlar) if any(k is x for x in s)))  # arka plan yerinde durur
         self.foto_d.setVisible(self._cerceve() is not None)
         self.e_kilit.setChecked(bool(s) and all(k.kilit for k in s))
         if s:
