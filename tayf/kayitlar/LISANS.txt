@@ -25,7 +25,13 @@ Hangi notanın dosyanın neresinde olduğu kayitlar.json içindedir.
    Kaynak: FreePats, Button Accordion HN (2024-03-21), kaydeden Jeff Stauffer, https://github.com/freepats/button-accordion-HN
    Lisans: CC0 1.0
 
-6) celik-gitar
+6) temiz-elektro-gitar, distorsiyonlu-gitar, sert-distorsiyonlu-gitar
+   Kaynak: FreePats, Electric Guitar FSBS (clean 2026-08-07, dist1 ve dist2 2022-09-11),
+   https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+   https://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html
+   Lisans: CC0 1.0
+
+7) celik-gitar
    Kaynak: FreePats, FSS Steel-String Acoustic Guitar (2020-05-21), https://freepats.zenvoid.org/Guitar/steel-acoustic-guitar.html
    Lisans: GNU GPL 3 ya da sonrası (metni deponun kökündeki LICENSE dosyasında) ve aşağıdaki özel istisna: bu seslerle yapılan
    beste yalnız bu yüzden GPL altına girmez. Bu dosyadaki değiştirilmiş kayıtlar için de aynı istisna geçerlidir.
