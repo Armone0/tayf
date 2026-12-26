@@ -33,6 +33,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Mergen, beyaz zemin:** yeni çizim beyaz açılıyor. Zemin ayrı katman: silgi ona dokunmaz, gizlenince arka saydam olur. Yeni çizim penceresinde "Saydam" da seçilir.
 - **Mergen, düzen:** kare düğmeleri son karenin yanında, şeritteki aç-kapa düğmeleri çerçeveli, kaydırıcıların hangi rengi ayarladığı yazılı; boş ekranda "Yeni" ve "Aç" var.
 - **Umay:** yeni sayfa düğmesi son sayfanın yanında, yazı kutusu içeriği kadar, öğe aramasında büyüteç, boş katman listesinde açıklama. "Resim ekle" artık "Fotoğraf ekle".
+- **Akana:** noktalı zeminle açılıyor (dışa aktarılan resme girmez); sağdan kapatılır. Kalınlık, çizgi biçimi ve ok uçları resimli, Seç aracının simgesi ok, el aracında seçim çerçevesi gizli.
+- **Bitig:** Belge düğmeleri her araçta aynı yerde ve sola yaslı; aramayı kapatma en sağda, arama açıkken "Ara" basılı duruyor. Metin kutusunun sağ tutamacı son harfi örtmüyor.
 - **Ana menü:** eğitim listesi yukarı açılıyor, kartlarla aynı sırada; logonun ışık çubuğu inceldi, "Yakında" kartları soluk.
 - **Mergen, palet:** renkler 8 sütunda; 32 renk eşit bölünüyor.
 

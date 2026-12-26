@@ -21,10 +21,10 @@ from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, YerliMenu, ayrac
 
 ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle, köşesinden büyüt, üstteki yuvarlaktan döndür."),
-           ("duzenle", "Yazıyı ve görseli değiştir", "D", "PDF'in kendi yazısına ya da görseline tıkla; düzenlenebilir hâle gelir."),
+           ("duzenle", "Yazıyı ve resmi değiştir", "D", "PDF'in kendi yazısına ya da resmine tıkla; düzenlenebilir hâle gelir."),
            ("yazi", "Yazı ekle", "T", "Yazının geleceği yere tıkla."),
            ("metin", "Metin seç", "M", "Yazının üstünde sürükle: kopyala, vurgula ya da altını çiz."),
-           ("vurgu", "Vurgula", "H", "Yazının üstünde sürükle. Taranmış sayfada dikdörtgen çizer."),
+           ("vurgu", "Vurgu", "H", "Yazının üstünde sürükle. Taranmış sayfada dikdörtgen çizer."),
            ("alti", "Altını çiz", "U", "Yazının üstünde sürükle."),
            ("ustu", "Üstünü çiz", "S", "Yazının üstünde sürükle."),
            ("kalem", "Kalem", "P", "Sayfaya serbest çiz."),
@@ -32,15 +32,15 @@ ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle
            ("ok", "Ok", "A", "Sürükle; ok bıraktığın yere bakar."),
            ("dikdortgen", "Dikdörtgen", "R", "Sürükle; Shift kare yapar."),
            ("elips", "Elips", "E", "Sürükle; Shift daire yapar."),
-           ("karart", "Karart", "K", "Gizlenecek yeri sürükleyerek kapat. Kaydedince altındaki yazı dosyadan da silinir; o sayfa resme dönüşür.")]
+           ("karart", "Karartma", "K", "Gizlenecek yeri sürükleyerek kapat. Kaydedince altındaki yazı dosyadan da silinir; o sayfa resme dönüşür.")]
 SIMGE = {"tasi": "tasi", "duzenle": "metin_duzenle", "metin": "metin_sec", "dikdortgen": "kutu", "elips": "daire"}
 GRUPLAR = (("vurgu", "alti", "ustu"), ("kalem", "cizgi", "ok", "dikdortgen", "elips"))
-AD = {k: ad for k, ad, *_ in ARACLAR} | {"yazi": "Yazı", "resim": "Görsel", "kalem": "El çizgisi", "vurgu": "Vurgu", "alti": "Altı çizili", "ustu": "Üstü çizili",
-                                         "karart": "Karartma"}
+AD = {k: ad for k, ad, *_ in ARACLAR} | {"yazi": "Yazı", "resim": "Resim", "alti": "Altı çizili", "ustu": "Üstü çizili"}
 STIL = {"yazi": {"font": "Arial", "punto": 14.0, "kalin": False, "italik": False, "renk": "#1a1a1a", "hiza": "sol", "genis": 0.0},
         "vurgu": {"renk": "#ffe14d"}, "alti": {"renk": "#e5484d"}, "ustu": {"renk": "#e5484d"}, "kalem": {"renk": "#1d4ed8", "kalinlik": 2.0},
         "cizgi": {"renk": "#e5484d", "kalinlik": 2.0}, "ok": {"renk": "#e5484d", "kalinlik": 2.0},
         "dikdortgen": {"renk": "#e5484d", "kalinlik": 2.0, "dolgu": None}, "elips": {"renk": "#e5484d", "kalinlik": 2.0, "dolgu": None}, "karart": {}}
+GENIS_PAY = 10  # yazının sağ tutamacının kutudan uzaklığı, ekran pikseli
 ARA, KENAR = 18, 24  # sayfalar arası ve çevresi, ekran pikseli
 RESIM_TURU = " ".join("*" + u for u in sorted(dosya.UZANTILAR))
 GONDER_DPI = 200
@@ -322,7 +322,8 @@ class Gorunum(QAbstractScrollArea):
             if e["tur"] != "karart":
                 d["dondur"] = [ust + v / boy * 24]
             if e["tur"] == "yazi":
-                d["genis"] = [(kose[1] + kose[2]) / 2]
+                x = kose[1] - kose[0]
+                d["genis"] = [(kose[1] + kose[2]) / 2 + x / max(math.hypot(x.x(), x.y()), 0.01) * GENIS_PAY]  # son harfi örtmesin
             d["boyut"] = kose
         return kose, d
 
@@ -551,7 +552,7 @@ class Gorunum(QAbstractScrollArea):
             return {**e, "aci": (round(aci / 15) * 15 if shift else round(aci, 1)) % 360}
         if ne == "genis":
             sol = T.map(QPointF(0, 0))
-            y = pdf.yazi_olc({**e, "genis": max(_dondur(q - sol, -e["aci"]).x(), e["punto"])})
+            y = pdf.yazi_olc({**e, "genis": max(_dondur(q - sol, -e["aci"]).x() - GENIS_PAY / self.olcek, e["punto"])})
             f = sol - pdf.ek_donusumu(y).map(QPointF(0, 0))
             return {**y, "x": y["x"] + f.x(), "y": y["y"] + f.y()}
         # köşe: karşı köşe yerinde kalır
@@ -1026,7 +1027,14 @@ class PdfPenceresi(AnaPencere):
         self.ara_panel = QWidget()
         a = QVBoxLayout(self.ara_panel)
         a.setContentsMargins(0, 0, 0, 0)
-        a.addWidget(QLabel("Belgede ara", objectName="altbaslik"))
+        s = QHBoxLayout()
+        s.addWidget(QLabel("Belgede ara", objectName="altbaslik"), 1)
+        b = QPushButton("×")
+        b.setToolTip("Aramayı kapat")
+        b.setAccessibleName("Aramayı kapat")
+        b.clicked.connect(lambda _: self.ara_kapat())
+        s.addWidget(b)
+        a.addLayout(s)
         self.ara_kutu, self.ara_bilgi = QLineEdit(placeholderText="Aranacak yazı"), QLabel(objectName="ipucu")
         self.ara_kutu.setAccessibleName("Aranacak yazı")
         self.ara_kutu.returnPressed.connect(lambda: self._bulunana(1))
@@ -1035,14 +1043,15 @@ class PdfPenceresi(AnaPencere):
         s = QHBoxLayout()
         s.setSpacing(4)
         s.addWidget(self.ara_kutu, 1)
-        for r, ad, f in (("yukari", "Önceki", lambda: self._bulunana(-1)), ("asagi", "Sonraki", lambda: self._bulunana(1)), ("cikar", "Aramayı kapat", self.ara_kapat)):
-            b = QPushButton(tema.simge(r) if r != "cikar" else QIcon(), "" if r != "cikar" else "×")
+        for r, ad, f in (("yukari", "Önceki", lambda: self._bulunana(-1)), ("asagi", "Sonraki", lambda: self._bulunana(1))):
+            b = QPushButton(tema.simge(r), "")
             b.setToolTip(ad)
             b.setAccessibleName(ad)
             b.clicked.connect(lambda _, f=f: f())
             s.addWidget(b)
         a.addLayout(s)
         a.addWidget(self.ara_bilgi)
+        self.ara_bilgi.hide()
         s = QHBoxLayout()
         s.setSpacing(4)
         self.ara_isle = []
@@ -1063,8 +1072,6 @@ class PdfPenceresi(AnaPencere):
         s.addWidget(self.p_simge)
         s.addWidget(self.p_ad, 1)
         d.addLayout(s)
-        self.p_ipucu = QLabel(objectName="ipucu", wordWrap=True)
-        d.addWidget(self.p_ipucu)
         # yazı
         self.y_panel = QWidget()
         y = QVBoxLayout(self.y_panel)
@@ -1150,9 +1157,10 @@ class PdfPenceresi(AnaPencere):
         b.addWidget(QLabel("Belge", objectName="altbaslik"))
         self.b_bilgi = QLabel(objectName="ipucu", wordWrap=True)
         b.addWidget(self.b_bilgi)
-        for r, ad, f in (("yeni", "PDF ya da resim ekle...", self.dosya_ekle), ("imza", "İmza ekle...", self.imza_ekle), ("ac", "Görsel ekle...", self.gorsel_ekle),
+        for r, ad, f in (("yeni", "PDF ya da resim ekle...", self.dosya_ekle), ("imza", "İmza ekle...", self.imza_ekle), ("ac", "Resim ekle...", self.gorsel_ekle),
                          ("sayfa", "Sayfa numarası...", self.numara), ("yazi", "Filigran...", self.filigran)):
             x = QPushButton(tema.simge(r), f" {ad}")
+            x.setStyleSheet("text-align: left")
             x.clicked.connect(lambda _, f=f: f())
             b.addWidget(x)
         d.addWidget(self.b_panel)
@@ -1172,7 +1180,7 @@ class PdfPenceresi(AnaPencere):
         m = cubuk.addMenu("&Dosya")
         ac = E(m, "PDF aç...", self.ac_sor, "Ctrl+O", foto=False)
         E(m, "Boş belge", self.bos_belge, "Ctrl+N", foto=False)
-        ekle = E(m, "PDF ya da resim ekle...", self.dosya_ekle, "Ctrl+Shift+O", foto=False)
+        ekle = E(m, "PDF ya da resim ekle...", self.dosya_ekle, "Ctrl+Shift+O")
         m.addSeparator()
         kaydet = E(m, "PDF olarak kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
@@ -1193,7 +1201,7 @@ class PdfPenceresi(AnaPencere):
         E(m, "Öğeyi çoğalt", self.ek_cogalt, "Ctrl+J")
         E(m, "Öğeyi sil", self.s.ek_sil)
         m.addSeparator()
-        bul = E(m, "Belgede ara", self.ara_ac, "Ctrl+F")
+        bul = self.e_bul = E(m, "Belgede ara", lambda _: self.ara_ac(), "Ctrl+F", True)
         m = cubuk.addMenu("&Sayfa")
         E(m, "Boş sayfa ekle", self.bos_sayfa, "Ctrl+Shift+N")
         E(m, "Seçili sayfaları çoğalt", self.sayfa_cogalt, "Ctrl+Shift+J")
@@ -1234,7 +1242,7 @@ class PdfPenceresi(AnaPencere):
             self.arac_grubu[k].menu().addAction(e)
         ray.addSeparator()
         m.addSeparator()
-        for ad, r, f, tus in (("İmza ekle...", "imza", self.imza_ekle, "I"), ("Görsel ekle...", "ac", self.gorsel_ekle, "G")):
+        for ad, r, f, tus in (("İmza ekle...", "imza", self.imza_ekle, "I"), ("Resim ekle...", "ac", self.gorsel_ekle, "G")):
             e = E(m, ad, f, tus)
             e.setIcon(tema.simge(r))
             e.setToolTip(f"{ad.rstrip('.')} ({tus})")
@@ -1402,8 +1410,6 @@ class PdfPenceresi(AnaPencere):
         metin = not k and arac == "metin" and self.s.metin and self.s.metin[1].strip()
         self.p_simge.setPixmap(tema.simge(SIMGE.get(tur, {"resim": "ac"}.get(tur, tur)), tema.VURGU).pixmap(20, 20))
         self.p_ad.setText(f"Seçili: {AD[tur]}" if k else AD[tur] if tur != "yazi" else "Yazı ekle")
-        self.p_ipucu.setText("" if k else next(i for a, _, _, i in ARACLAR if a == arac))
-        self.p_ipucu.setVisible(not k)
         self.y_panel.setVisible(tur == "yazi")
         self.y_metin.setVisible(bool(k))
         self.renk_satir.setVisible("renk" in d)
@@ -1412,7 +1418,7 @@ class PdfPenceresi(AnaPencere):
         self.opaklik.setVisible(bool(k) and tur != "karart")
         self.ek_dugmeler.setVisible(bool(k))
         self.m_panel.setVisible(bool(metin))
-        self.b_panel.setVisible(not k and not metin and arac in ("tasi", "duzenle"))
+        self.b_panel.setVisible(not k and not metin)
         if metin:
             m = " ".join(metin.split())
             self.m_metin.setText(f"“{m[:160]}{'…' if len(m) > 160 else ''}”")
@@ -1486,12 +1492,14 @@ class PdfPenceresi(AnaPencere):
     def ara_ac(self):
         self.panel_goster("sag", True)
         self.ara_panel.show()
+        self.e_bul.setChecked(True)
         self.ara_kutu.setFocus()
         self.ara_kutu.selectAll()
         self._ara()
 
     def ara_kapat(self):
         self.ara_panel.hide()
+        self.e_bul.setChecked(False)
         self.s.bulunan = []
         self.s.viewport().update()
         self.s.setFocus()
@@ -1516,6 +1524,7 @@ class PdfPenceresi(AnaPencere):
             if git:
                 self.s.git(L[n][0], L[n][1][0])
         self.ara_bilgi.setText(f"{self.s.bulunan_no + 1} / {len(L)}" if L else "Bulunamadı. Taranmış sayfalarda yazı aranamaz." if self.ara_kutu.text().strip() else "")
+        self.ara_bilgi.setVisible(bool(self.ara_bilgi.text()))
         self.s.viewport().update()
 
     def _hepsine(self, tur):
@@ -1575,7 +1584,7 @@ class PdfPenceresi(AnaPencere):
         self.ortaya_koy(pdf.ek("resim", 0, 0, im.width() * o, im.height() * o, im=im))
 
     def gorsel_ekle(self):
-        yol = QFileDialog.getOpenFileName(self, "Görsel ekle", "", f"Resimler ({RESIM_TURU})")[0]
+        yol = QFileDialog.getOpenFileName(self, "Resim ekle", "", f"Resimler ({RESIM_TURU})")[0]
         if yol:
             self._dene("Eklenemedi", lambda: self._gorsel_koy(resim_oku(yol)))
 
