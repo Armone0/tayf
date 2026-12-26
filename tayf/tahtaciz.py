@@ -19,7 +19,7 @@ from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
 from parcalar import AnaPencere, Isci, Kaydirici
 
-ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt ile sürükleyince kopyası taşınır. Çift tıkla: içine yaz."),
+ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt ile sürükleyince kopyası taşınır. Çift tıkla: içine yaz. Ctrl hizalamayı bırakır."),
            ("el", "Tahtayı kaydır", "H", "Orta tuş ya da boşluk tuşu da kaydırır. Tekerlek yakınlaştırır."),
            None,
            ("kutu", "Kutu", "R", "Sürükle; Shift kare yapar."),
@@ -35,6 +35,7 @@ SIMGE = {"sec": "imlec", "elips": "daire"}
 ZEMINLER = ("#ffffff", "#faf6ec", "#eef3f1", "#22252b", "#182420")
 RESIMLER = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 DOSYALAR = (".tht", ".excalidraw")
+KILAVUZ = "#e0447c"
 PANO = "application/x-tayf-tahta"
 EN_AZ, EN_COK = 0.05, 16.0
 # ayar -> hangi türlerde işe yarar
@@ -316,6 +317,7 @@ class Tahta(QWidget):
         self.stil = {"cizgi": T.KOYU, "dolgu": "", "doku": "tarama", "kalinlik": 2.0, "stil": "duz", "puruz": 1, "yuvarlak": True, "opaklik": 1.0,
                      "uc_bas": "", "uc_son": "ok", "tip": "el", "boy": 28.0, "hiza": "orta"}
         self.is_, self.yazan, self.hedef, self.bosluk, self.izgara = None, None, None, False, False  # süren iş; yazılan öğe; okun bağlanacağı öğe
+        self.kilavuzlu, self.oturt, self.serbest, self.kilavuz = True, False, False, []  # hizalama açık mı; ızgaraya oturtma; Ctrl basılı; görünen kılavuzlar
         self._arka = None, None  # duran öğelerin hazır resmi ve anahtarı
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -435,7 +437,7 @@ class Tahta(QWidget):
         return self._arka[0]
 
     def _izgara_ciz(self, c):
-        ara = 20.0
+        ara = float(T.IZGARA)
         while ara * self.n < 14:
             ara *= 5
         c.setPen(QPen(QColor("#5a606b" if T.koyu_mu(self.b.zemin) else "#c3c8cf"), 2, Qt.SolidLine, Qt.RoundCap))
@@ -463,6 +465,13 @@ class Tahta(QWidget):
         if self.hedef and (o := self.oge(self.hedef)):
             c.setPen(QPen(mavi, 3))
             self._cerceve(c, o, 5)
+        c.setPen(QPen(QColor(KILAVUZ), 1))
+        for a, u in self.kilavuz:
+            a, u = self.ekranda(a), self.ekranda(u)
+            c.drawLine(a, u)
+            for x in (a, u):
+                c.drawLine(x - QPointF(3, 3), x + QPointF(3, 3))
+                c.drawLine(x - QPointF(3, -3), x + QPointF(3, -3))
         if self.yazan:
             return
         S = self.secililer() if self.arac != "el" else []
@@ -545,6 +554,9 @@ class Tahta(QWidget):
             return
         if e.button() != Qt.LeftButton:
             return
+        self.serbest = bool(e.modifiers() & Qt.ControlModifier)
+        if self.arac not in ("sec", "yazi", "silgi", "kalem") and self._oturuyor() and not (self.arac == "ok" and T.bag_bul(self.b, p, self._pay() * 1.5)):
+            p = T.izgarada(p)
         shift, alt, b0 = e.modifiers() & Qt.ShiftModifier, e.modifiers() & Qt.AltModifier, self.b
         if self.arac == "sec":
             t = self._tutulan(q)
@@ -600,9 +612,32 @@ class Tahta(QWidget):
                 h = T.bag_bul(self.b, p, self._pay() * 1.5)
                 self._hedef(h and h.id)
             return
-        shift = bool(e.modifiers() & Qt.ShiftModifier)
+        shift, self.serbest, self.kilavuz = bool(e.modifiers() & Qt.ShiftModifier), bool(e.modifiers() & Qt.ControlModifier), []
         getattr(self, "_" + s["tur"])(s, q, p, shift)
         self.update()
+
+    def _oturuyor(self):
+        return self.oturt and not self.serbest
+
+    def _yasla(self, s, k, haric, **kenar):
+        """Kutuyu ekranda görünen öteki öğelere yaslar; kılavuzları gösterir. (dx, dy) döner."""
+        if not self.kilavuzlu or self.serbest:
+            return 0, 0
+        if "kutular" not in s:
+            x0, y0 = self.tahtada(QPointF(0, 0))
+            x1, y1 = self.tahtada(QPointF(self.width(), self.height()))
+            L = [T.kutusu(o) for o in s["b0"].ogeler if o.id not in haric and o.tur not in T.CIZGILER]
+            s["kutular"] = [q for q in L if q[0] < x1 and q[2] > x0 and q[1] < y1 and q[3] > y0]
+        dx, dy, self.kilavuz = T.yasla(k, s["kutular"], self._pay(), **kenar)
+        return dx, dy
+
+    def _uca_yasla(self, s, p, haric, sx, sy):
+        """Çekilen kenarı ya da köşeyi ızgaraya ya da öteki öğelere oturtur."""
+        if self._oturuyor():
+            g = T.izgarada(p)
+            return g[0] if sx else p[0], g[1] if sy else p[1]
+        dx, dy = self._yasla(s, (*p, *p), haric, x=(0,) if sx else (), y=(0,) if sy else ())
+        return p[0] + dx, p[1] + dy
 
     def _hedef(self, no):
         if no != self.hedef:
@@ -628,7 +663,19 @@ class Tahta(QWidget):
         dx, dy = p[0] - s["ilk"][0], p[1] - s["ilk"][1]
         if shift:
             dx, dy = (dx, 0) if abs(dx) > abs(dy) else (0, dy)
-        self.b = T.tasi(s.get("b1", s["b0"]), self.secim, dx, dy)
+        b = s.get("b1", s["b0"])
+        if "kutu" not in s:  # bağlı ok şekline uyar, hizayı o belirlemez
+            S = [o for o in b.ogeler if o.id in self.secim]
+            s["kutu"] = T.kapsam([o for o in S if not (o.bas or o.son)] or S)
+        x0, y0, x1, y1 = s["kutu"]
+        if self._oturuyor():
+            g = T.izgarada((x0 + dx, y0 + dy))
+            dx, dy = dx if shift and not dx else g[0] - x0, dy if shift and not dy else g[1] - y0
+        else:
+            kenar = {"x": ()} if shift and not dx else {"y": ()} if shift else {}
+            ex, ey = self._yasla(s, (x0 + dx, y0 + dy, x1 + dx, y1 + dy), self.secim, **kenar)
+            dx, dy = dx + ex, dy + ey
+        self.b = T.tasi(b, self.secim, dx, dy)
 
     def _boy(self, s, q, p, shift):
         _, sx, sy = s["t"]
@@ -637,7 +684,10 @@ class Tahta(QWidget):
             o = S[0]
             x, y = T.yerel(o, p)
             p = T.dondur((x - 5 * sx / self.n, y - 5 * sy / self.n), T.orta(o), o.aci)  # tutamaç kutunun biraz dışındadır
-            L = [sigdir(T.boyla(o, sx, sy, p, shift or o.tur in ("yazi", "resim")))]
+            oranli = shift or o.tur in ("yazi", "resim")
+            if not o.aci and not oranli:
+                p = self._uca_yasla(s, p, {o.id}, sx, sy)
+            L = [sigdir(T.boyla(o, sx, sy, p, oranli))]
         else:
             x0, y0, x1, y1 = T.kapsam(S)
             sabit, uc = (x1 if sx < 0 else x0, y1 if sy < 0 else y0), (x0 if sx < 0 else x1, y0 if sy < 0 else y1)
@@ -663,6 +713,8 @@ class Tahta(QWidget):
             L.insert(i, p)
         if shift:
             p = self._duz_aci(L[i - 1] if i else L[1], p)
+        elif self._oturuyor():
+            p = T.izgarada(p)
         L[i] = p
         if o.tur == "ok" and s["t"][0] == "nokta" and i in (0, len(L) - 1):
             uc, oteki = ("bas", o.son) if i == 0 else ("son", o.bas)
@@ -687,12 +739,16 @@ class Tahta(QWidget):
         if o.noktalar:
             if shift:
                 p = self._duz_aci(a, p)
+            elif self._oturuyor() and not (o.tur == "ok" and T.bag_bul(s["b0"], p, self._pay() * 1.5)):
+                p = T.izgarada(p)
             if o.tur == "ok":
                 bag = T.bag_bul(s["b0"], p, self._pay() * 1.5, {o.bas.id} if o.bas else ())
                 o = o._replace(son=bag)
                 self.hedef = bag and bag.id
             o = T.noktali(o, [a, p])
         else:
+            if not shift:
+                p = self._uca_yasla(s, p, (), True, True)
             dx, dy = p[0] - a[0], p[1] - a[1]
             if shift:
                 k = max(abs(dx), abs(dy))
@@ -724,7 +780,7 @@ class Tahta(QWidget):
             if len(L) > 2 and 0 < i < len(L) - 1 and min(math.dist(L[i], L[i - 1]), math.dist(L[i], L[i + 1])) * self.n < 10:
                 del L[i]
                 self.b = T.degistir(self.b, [T.noktali(o, L)])
-        self.is_ = self.hedef = None
+        self.is_, self.hedef, self.kilavuz = None, None, []
         if s["tur"] == "tasi" and "oynadi" not in s and s["tek"]:
             self.sec(s["tek"])
         self._imlec()
@@ -758,7 +814,7 @@ class Tahta(QWidget):
 
     def vazgec(self):
         """Süren işi bırakır; bırakacak iş varsa True."""
-        s, self.is_, self.hedef = self.is_, None, None
+        s, self.is_, self.hedef, self.kilavuz = self.is_, None, None, []
         if s and "b0" in s:
             self.b, self.secim = s["b0"], s.get("s0", self.secim)
         if s:
@@ -1097,6 +1153,10 @@ class TahtaPenceresi(AnaPencere):
         self.nokta_ac.setChecked(True)
         self.nokta_ac.clicked.connect(lambda: self.e_izgara.trigger())
         s.addWidget(self.nokta_ac)
+        self.oturt_ac = QCheckBox("Izgaraya oturt")
+        self.oturt_ac.setToolTip("Taşıdığın ve çizdiğin öğeler noktalara oturur\nCtrl basılıyken serbest kalır")
+        self.oturt_ac.clicked.connect(lambda: self.e_oturt.trigger())
+        s.addWidget(self.oturt_ac)
         b = QPushButton(tema.simge("sigdir"), " Hepsini sığdır")
         b.setToolTip("Hepsini sığdır (Ctrl+0)")
         b.clicked.connect(lambda: self.s.sigdir())
@@ -1179,6 +1239,9 @@ class TahtaPenceresi(AnaPencere):
         self.e_izgara = E(m, "Noktalı zemin", self._izgara, "Ctrl+'", True)
         self.e_izgara.setChecked(True)
         self.s.izgara = True  # dışa aktarılan resme girmez
+        self.e_oturt = E(m, "Izgaraya oturt", self._oturt, "Ctrl+Shift+'", True)
+        self.e_kilavuz = E(m, "Hizalama kılavuzları", self._kilavuz, "Alt+S", True)
+        self.e_kilavuz.setChecked(True)
         E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
         E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
         E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
@@ -1338,6 +1401,16 @@ class TahtaPenceresi(AnaPencere):
         self.s.izgara = v
         self.nokta_ac.setChecked(v)
         self.s.update()
+
+    def _oturt(self, v):
+        """Noktalar görünmüyorsa oturtma anlaşılmaz: onları da açar."""
+        self.s.oturt = v
+        self.oturt_ac.setChecked(v)
+        if v and not self.e_izgara.isChecked():
+            self.e_izgara.trigger()
+
+    def _kilavuz(self, v):
+        self.s.kilavuzlu = v
 
     def sirala(self, yon):
         self.adim(T.sirala(self.b, self.s.secim, yon))
