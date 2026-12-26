@@ -14,6 +14,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Korkut, ekolayzer:** 7 bant. Noktalar eğrinin üstünde sürüklenir, tekerlek darlığı değiştirir, arkada çalan sesin tayfı görünür.
 - **Korkut, mikser:** izde 25 efekt yuvası, her yuvada karışım, izde genişlik, faz çevirme ve sağ sol değiştirme.
 - **Korkut, efekt zincirleri:** 7 hazır zincir ("Vokal", "Elektro gitar"...). "Zinciri sakla" izin efektlerini her projede kullanılmak üzere saklar.
+- **Korkut, Ölçerler sekmesi:** ana çıkışın ya da bir izin spektrumu, spektrogramı ve dalgası; sağ sol uyumu, ses yüksekliği (LUFS) ve gerçek tepe. "Bütün şarkıyı ölç" çalmadan hesaplar.
+- **Korkut, akort aleti:** çalan notayı ve sapmasını gösterir. Kaynak Mikrofon seçilince kendi çalgını akort edersin; La sesi 400-480 Hz arasında ayarlanır.
 - **Umay, görselden öğe çıkarma:** fotoğrafta bir nesneye tıklanır, zemini saydam ayrı bir öğe olur. Çıkanlar Öğe bölümündeki "Öğelerim"de saklanır.
 - **Umay, yazı efektleri:** yazı seçilince tıklanan hazır efektler: gölge, kaldırılmış, içi boş, kayık, yankı, çift renk, neon, zemin ve renk geçişi; her birinin kaydırıcıları var. Kavis ve harf aralığı da panelde.
 - **Umay, tuvalde yazma:** çift tıklanan yazının üstünde imleç görünür; tıklayarak yeri, sürükleyerek harfler seçilir. Esc ya da dışarı tıklamak bitirir.

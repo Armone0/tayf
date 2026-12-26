@@ -139,6 +139,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "bayrak": "M5 17.500V3 M5 3.500h10.500l-2.500 3.500 2.500 3.500H5",
     "miknatis": "M4 3h4v7a2 2 0 0 0 4 0V3h4v7a6 6 0 0 1-12 0z M4 6.500h4 M12 6.500h4",
     "adimlar": "M2.500 4h4v4h-4z M8 4h4v4H8z M13.500 4h4v4h-4z M2.500 12h4v4h-4z M8 12h4v4H8z M13.500 12h4v4h-4z",
+    "olcer": "M3 16.500v-5 M6.500 16.500v-9 M10 16.500v-13 M13.500 16.500v-7 M17 16.500v-3",
     "faderler": "M4.500 3v14 M10 3v14 M15.500 3v14 M2.500 12h4 M8 6.500h4 M13.500 10h4",
     "egri": "M3 15c4 0 4-9 7.500-9S13.500 12 17 12 M3 15h.01 M10.500 6h.01 M17 12h.01",
     "topuz": "M10 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 1 0 0-13z M10 10.500L13.500 6.500",
@@ -405,7 +406,7 @@ QListWidget#serit::item:selected {{ border: 1px solid {VURGU}; }}
 QTabBar::tab {{ background: {CUBUK}; color: {YAZI2}; padding: 5px 10px; border-bottom: 2px solid transparent; }}
 QTabBar::tab:hover {{ background: {UZERI}; color: {YAZI}; }}
 QTabBar::tab:selected {{ background: #343434; color: {VURGU}; border-bottom-color: {VURGU}; }}
-QTabWidget#konsol QTabBar::tab {{ padding: 5px 12px; }}
+QTabWidget#konsol QTabBar::tab {{ padding: 5px 8px; }}
 QWidget#kapsul {{ background: #181818; border: 1px solid #333333; border-radius: 6px; }}
 QWidget#kapsul QToolButton {{ padding: 4px 6px; }} QWidget#kapsul QPushButton {{ border: none; background: transparent; padding: 4px 6px; }}
 QWidget#kapsul QPushButton:hover {{ background: {UZERI}; }} QWidget#kapsul QAbstractSpinBox {{ border-color: #333333; background: #101010; }}

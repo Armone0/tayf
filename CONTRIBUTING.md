@@ -65,6 +65,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |
 | `klip.py`, `muzikses.py` | Ses kliplerinin hesabı (hız, perde, vuruş ve tempo bulma); klip paneli, dalga düzenleyici, mikrofon, Sesler sekmesi |
+| `olcum.py`, `muzikolcum.py` | Ses ölçümleri (LUFS, gerçek tepe, perde); Ölçerler sekmesi |
 | `muzikefekt.py` | Mikserin efekt yanı: sürüklenen eğriler, efekt zincirleri |
 | `kayitli.py`, `muzikkit.py` | Çok kayıtlı çalgılar (perde ve güç bölgeleri, SF2 ve SFZ okuma); ped ekranı, seslerde arama, saklanan sesler |
 | `ses.py`, `calgi.py`, `sesefekt.py` | Ses hesabının temelleri ve ses dosyaları; çalgılar; efektler |
@@ -94,7 +95,7 @@ python exe_yap.py
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
 - `islem.py`, `coklu.py`, `dosya.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
-- `ses.py`, `calgi.py`, `sesefekt.py`, `beste.py`, `piksel.py`, `tahta.py`, `tasarim.py` ve `tasarimsablon.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
+- `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tasarim.py` ve `tasarimsablon.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.
 - Uzun işler `Isci` ile arka planda yürür, arayüz donmaz.
