@@ -282,9 +282,10 @@ class Pencere(AnaPencere):
         for tur, tus in (("firca", "B"), ("dogrusal", "G"), ("dairesel", "D"), ("renk", "C"), ("parlaklik", "Shift+C")):
             E(y, MASKE_AD[tur], lambda tur=tur: self.maske_ekle(tur), tus).setIcon(tema.simge(MASKE_SIMGE[tur]))
         y.addSeparator()
-        self._kisi_ekle(y.addMenu(tema.simge("kisi"), "Kişiyi seç"))
+        self._yer_ekle(y.addMenu(tema.simge("kisi"), "Kişiyi seç"), arkaplan.KISI_YERI)
+        self._yer_ekle(y.addMenu(tema.simge("manzara"), "Manzaradan seç"), arkaplan.MANZARA_YERI)
         for ad, sim, islev in (("Gökyüzünü seç", "gokyuzu", lambda: self.maske_bul("Gökyüzü")), ("Konuyu seç", "konu", lambda: self.maske_bul("Konu")),
-                               ("Nesneye tıklayarak seç", "tikla", self.nesne_sec)):
+                               ("Nesneye tıklayarak seç", "tikla", self.nesne_sec), ("Uzaklığa göre seç", "derinlik", lambda: self.maske_bul("Derinlik"))):
             E(y, ad, islev).setIcon(tema.simge(sim))
         y.addSeparator()
         E(y, "Minyatür: ortası net, üstü ve altı bulanık", self.minyatur).setIcon(tema.simge(MASKE_SIMGE["dogrusal"]))
@@ -687,9 +688,11 @@ class Pencere(AnaPencere):
         for baslik, dugmeler in (
                 ("Yapay zekâ seçsin", (
                     ("Konu", "konu", "Konu", "öne çıkan kişiyi ya da nesneyi kendisi bulur", lambda: self.maske_bul("Konu")),
-                    ("Kişi", "kisi", "Kişi", "fotoğraftaki kişiyi ya da yalnız yüzünü, saçını, tenini, kıyafetini bulur", self._kisi_menusu),
+                    ("Kişi", "kisi", "Kişi", "fotoğraftaki kişiyi ya da yalnız yüzünü, saçını, tenini, kıyafetini bulur", lambda: self._yer_menusu("Kişi", arkaplan.KISI_YERI)),
                     ("Gökyüzü", "gokyuzu", "Gökyüzü", "gökyüzünü kendisi bulur", lambda: self.maske_bul("Gökyüzü")),
-                    ("Nesneye tıkla", "tikla", "Nesne", "fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec))),
+                    ("Nesneye tıkla", "tikla", "Nesne", "fotoğrafta tıkladığın nesneyi seçer", self.nesne_sec),
+                    ("Manzara", "manzara", "Manzara", "ağaç ve çimeni, suyu, dağı, binayı ya da yolu bulur", lambda: self._yer_menusu("Manzara", arkaplan.MANZARA_YERI)),
+                    ("Derinlik", "derinlik", "Derinlik", "yakındaki ya da uzaktaki yerleri seçer", lambda: self.maske_bul("Derinlik")))),
                 ("Kendin çiz", tuple(
                     (tur, sim, ad, ne, lambda tur=tur: self.maske_ekle(tur)) for tur, sim, ad, ne in (
                         ("firca", "firca", "Fırça", "fareyle boyadığın yeri seçer"),
@@ -702,17 +705,21 @@ class Pencere(AnaPencere):
             s = QGridLayout()
             s.setHorizontalSpacing(0)
             s.setVerticalSpacing(5)
+            sutun = 3 if len(dugmeler) == 6 else len(dugmeler)
             for i, (k, sim, ad, ipucu, islev) in enumerate(dugmeler):
+                satir, i = 2 * (i // sutun), i % sutun
                 b = self.maske_dugme[k] = QToolButton(objectName="yuvarlak", icon=tema.simge(sim), toolTip=f"{ad}: {ipucu}")
                 b.setAccessibleName(ad)
                 b.setIconSize(QSize(18, 18))
                 b.setFixedSize(38, 38)
                 b.clicked.connect(lambda _, f=islev: f())
-                s.addWidget(b, 0, 2 * i, Qt.AlignCenter)
-                s.addWidget(QLabel(f"{ad} ▾" if sim == "kisi" else ad, objectName="ipucu"), 1, 2 * i, Qt.AlignCenter)
-            for i in range(len(dugmeler)):
+                s.addWidget(b, satir, 2 * i, Qt.AlignCenter)
+                s.addWidget(QLabel(f"{ad} ▾" if sim in ("kisi", "manzara") else ad, objectName="ipucu"), satir + 1, 2 * i, Qt.AlignHCenter | Qt.AlignTop)
+                if satir:
+                    s.setRowMinimumHeight(1, 26)  # iki sıra birbirine yapışmasın
+            for i in range(sutun):
                 s.setColumnMinimumWidth(2 * i, 50)
-            for i in range(len(dugmeler) - 1):
+            for i in range(sutun - 1):
                 s.setColumnStretch(2 * i + 1, 1)
             d.addLayout(s)
             d.addSpacing(14)
@@ -758,8 +765,9 @@ class Pencere(AnaPencere):
             for tur in ("firca", "dogrusal", "dairesel", "renk", "parlaklik"):
                 y.addAction(tema.simge(MASKE_SIMGE[tur]), MASKE_AD[tur], lambda tur=tur, birles=birles: self.maske_ekle(tur, birles))
             y.addSeparator()
-            self._kisi_ekle(y.addMenu(tema.simge("kisi"), "Kişi"), birles)
-            for bul, sim in (("Konu", "konu"), ("Gökyüzü", "gokyuzu")):
+            self._yer_ekle(y.addMenu(tema.simge("kisi"), "Kişi"), arkaplan.KISI_YERI, birles)
+            self._yer_ekle(y.addMenu(tema.simge("manzara"), "Manzara"), arkaplan.MANZARA_YERI, birles)
+            for bul, sim in (("Konu", "konu"), ("Gökyüzü", "gokyuzu"), ("Derinlik", "derinlik")):
                 y.addAction(tema.simge(sim), bul, lambda bul=bul, birles=birles: self.maske_bul(bul, birles))
             y.addAction(tema.simge("tikla"), "Nesneye tıkla", lambda birles=birles: self.nesne_sec(birles))
         tema.menu_tak(birlestir, bm)
@@ -790,7 +798,10 @@ class Pencere(AnaPencere):
         self.isik_alt, self.isik_ust = Kaydirici("En koyu", 0, 100, 1, 60, arac=True), Kaydirici("En açık", 0, 100, 1, 100, arac=True)
         self.isik_alt.degisti.connect(lambda v: self._isik_yaz("alt", v))
         self.isik_ust.degisti.connect(lambda v: self._isik_yaz("ust", v))
-        for o in (self.firca_boy, self.isik_alt, self.isik_ust, self.yumusak, self.tolerans, self.sil_kutu):
+        self.uzak_alt, self.uzak_ust = Kaydirici("En uzak", 0, 100, 1, 50, arac=True), Kaydirici("En yakın", 0, 100, 1, 100, arac=True)
+        self.uzak_alt.degisti.connect(lambda v: self._isik_yaz("alt", v))
+        self.uzak_ust.degisti.connect(lambda v: self._isik_yaz("ust", v))
+        for o in (self.firca_boy, self.isik_alt, self.isik_ust, self.uzak_alt, self.uzak_ust, self.yumusak, self.tolerans, self.sil_kutu):
             d.addWidget(o)
         d.addSpacing(10)
         ayrac(d)
@@ -2162,7 +2173,7 @@ class Pencere(AnaPencere):
     def _maske_simgesi(m):
         if m["tur"] != "resim":
             return MASKE_SIMGE[m["tur"]]
-        return "tikla" if "noktalar" in m else {"Konu": "konu", "Gökyüzü": "gokyuzu", **{ad.split(" ")[0]: "kisi" for ad in arkaplan.KISI_YERI}}.get(m.get("ad", "").split(" ")[0], "otomatik")
+        return "tikla" if "noktalar" in m else {"Konu": "konu", "Gökyüzü": "gokyuzu", "Derinlik": "derinlik", **{ad.split(" ")[0]: "kisi" for ad in arkaplan.KISI_YERI}, **{ad.split(" ")[0]: "manzara" for ad in arkaplan.MANZARA_YERI}}.get(m.get("ad", "").split(" ")[0], "otomatik")
 
     def _maske_goster(self):
         m = self._maske()
@@ -2174,9 +2185,9 @@ class Pencere(AnaPencere):
             firca = m["tur"] == "firca"
             self.firca_boy.setVisible(firca)
             self.sil_kutu.setVisible(firca)
-            self.yumusak.setVisible(m["tur"] in ("firca", "dairesel", "parlaklik"))
-            for o, k in ((self.isik_alt, "alt"), (self.isik_ust, "ust")):
-                o.setVisible(m["tur"] == "parlaklik")
+            self.yumusak.setVisible(m["tur"] in ("firca", "dairesel", "parlaklik") or "alt" in m)
+            for o, k, tur in ((self.isik_alt, "alt", "parlaklik"), (self.isik_ust, "ust", "parlaklik"), (self.uzak_alt, "alt", "resim"), (self.uzak_ust, "ust", "resim")):
+                o.setVisible(m["tur"] == tur and "alt" in m)
                 o.yaz(m.get(k, 0) * 100)
             self.maske_simge.setPixmap(tema.simge(self._maske_simgesi(m), tema.VURGU).pixmap(QSize(16, 16)))
             self.maske_ad.setText("Seçili: " + (m.get("ad") or MASKE_AD[m["tur"]]))
@@ -2227,24 +2238,29 @@ class Pencere(AnaPencere):
         self.degisti()
         self.statusBar().showMessage("Net kuşağı değiştirmek için maskenin noktalarını sürükle. Bulanıklık sağda, Daha fazla ayar altında.", 12000)
 
-    def _kisi_ekle(self, menu, birles=""):
-        for yer in arkaplan.KISI_YERI:
+    def _yer_ekle(self, menu, yerler, birles=""):
+        for yer in yerler:
             menu.addAction(yer, lambda yer=yer: self.maske_bul(yer, birles))
 
-    def _kisi_menusu(self):
+    def _yer_menusu(self, dugme, yerler):
         m = QMenu(self)
         m.setAttribute(Qt.WA_DeleteOnClose)
-        self._kisi_ekle(m)
-        b = self.maske_dugme["Kişi"]
+        self._yer_ekle(m, yerler)
+        b = self.maske_dugme[dugme]
         m.popup(b.mapToGlobal(b.rect().bottomLeft()))
 
     def maske_bul(self, ad, birles=""):
-        """Gökyüzünü, konuyu ya da kişinin bir yerini bulup maske yapar."""
+        """Gökyüzünü, konuyu, kişinin ya da manzaranın bir yerini, uzaklığı bulup maske yapar."""
         self.statusBar().showMessage(f"{ad} aranıyor...")
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             im = self._maske_girdi()
-            m = arkaplan.kisi_maskesi(im, ad) if ad in arkaplan.KISI_YERI else (islem.gokyuzu_bul if ad == "Gökyüzü" else arkaplan.konu_maskesi)(im)
+            if ad in arkaplan.KISI_YERI:
+                m = arkaplan.kisi_maskesi(im, ad)
+            elif ad in arkaplan.MANZARA_YERI:
+                m = arkaplan.manzara_maskesi(im, ad)
+            else:
+                m = {"Gökyüzü": islem.gokyuzu_bul, "Derinlik": arkaplan.derinlik}.get(ad, arkaplan.konu_maskesi)(im)
         except Exception as e:  # model dosyası eksik ya da bellek yetmedi
             QMessageBox.warning(self, "Maske yapılamadı", str(e))
             return
@@ -2254,11 +2270,12 @@ class Pencere(AnaPencere):
         if m is None:
             QMessageBox.information(self, ad, f"Bu fotoğrafta {ad.lower()} bulunamadı. Renk ya da Fırça maskesini deneyebilirsin.")
             return
-        self._maske_koy([islem.resim_maskesi(ad, m)], birles)
+        self._maske_koy([islem.derinlik_maskesi(m) if ad == "Derinlik" else islem.resim_maskesi(ad, m)], birles)
         self.e_kirmizi.setChecked(True)
         self._arac("maske")
         self.degisti()
-        self.statusBar().showMessage("Kırmızı yerler seçildi. Sağdan ayar ver; tersini istersen Tersini seç'e bas.", 10000)
+        self.statusBar().showMessage("Yakındakiler seçildi. Fotoğrafta istediğin uzaklığa tıkla ya da En uzak ve En yakın ile aralığı değiştir." if ad == "Derinlik"
+                                     else "Kırmızı yerler seçildi. Sağdan ayar ver; tersini istersen Tersini seç'e bas.", 12000)
 
     def _maske_girdi(self):
         """Yapay zekânın bakacağı görüntü: ışık ve renk ayarları uygulanmamış uint8 RGB."""
@@ -2306,11 +2323,12 @@ class Pencere(AnaPencere):
         self.statusBar().showMessage("Eksik kaldıysa oraya da tıkla, fazla yeri Alt basılıyken tıklayıp çıkar.", 10000)
 
     def _maske_renk_sec(self, nokta):
+        m = self._maske()
+        derin = m["tur"] == "resim"
         renk = islem.renk_al(islem.objektif(self.foto["orta"], self.p), self.p["lekeler"], nokta)
         if renk:
-            m = self._maske()
-            if m["tur"] == "parlaklik":
-                Y = float(islem._parlaklik(np.array(renk)))
+            if derin or m["tur"] == "parlaklik":
+                Y = islem.maske_degeri(m, nokta, self.foto["orta"].shape) if derin else float(islem._parlaklik(np.array(renk)))
                 m.update(alt=max(Y - 0.1, 0.0), ust=min(Y + 0.1, 1.0))
                 self._maske_goster()
             else:
@@ -3327,7 +3345,8 @@ def kontrol():
     import canli
     import yapay
     assert len(yapay.ARACLAR) == 20 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
-    assert arkaplan.kisi_maskesi(im, "Yüz") is None
+    assert arkaplan.kisi_maskesi(im, "Yüz") is None and arkaplan.derinlik(im).shape == im.shape[:2]
+    arkaplan.manzara_maskesi(im, "Su")
     import beste
     import motor
     import ses
