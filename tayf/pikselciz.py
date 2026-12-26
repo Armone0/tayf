@@ -95,6 +95,7 @@ class Tuval(QWidget):
         self.zemin, self._secim, self._cevre = dama(), None, []
         self.eksen = [None, None]  # ayna ekseninin yeri (piksel.aynala); None ortadadır
         self.a = self.im = None
+        self.karo = False, False  # yana, aşağı döşenen desen
         self.oynayan = None  # animasyon oynarken gösterilen kare
         self.sogan, self.zar_sayisi, self.zarlar, self.opak = False, (1, 1), Ambar(100_000_000, _zar), False
 
@@ -130,7 +131,8 @@ class Tuval(QWidget):
         self.sigdi = True
         if self.b:
             W, H, _ = self._fiziksel()
-            self.n = max(1, min(96, int(min((W - 40) / self.b.en, (H - 40) / self.b.boy))))
+            x, y = (1.7 if k else 1 for k in self.karo)  # döşerken komşuların da bir kısmı görünsün
+            self.n = max(1, min(96, int(min((W - 40) / self.b.en / x, (H - 40) / self.b.boy / y))))
             self.kay = round((W - self.b.en * self.n) / 2), round((H - self.b.boy * self.n) / 2)
         self.durum.emit()
         self.update()
@@ -168,6 +170,19 @@ class Tuval(QWidget):
 
     def icinde(self, p):
         return 0 <= p[0] < self.b.en and 0 <= p[1] < self.b.boy
+
+    # --- karo modu ---
+
+    def karo_yaz(self, x, y):
+        self.vazgec()
+        self.karo = bool(x), bool(y)
+        if self.sigdi:
+            self.sigdir()
+        self.update()
+
+    def _sar(self, p):
+        """Komşu karodaki pikselin tuvaldeki aslı."""
+        return p[0] % self.b.en if self.karo[0] else p[0], p[1] % self.b.boy if self.karo[1] else p[1]
 
     # --- ayna ekseni ---
 
@@ -232,6 +247,18 @@ class Tuval(QWidget):
         c.scale(1 / d, 1 / d)  # buradan sonrası fiziksel piksel
         r = QRectF(self.kay[0], self.kay[1], b.en * n, b.boy * n)
         c.setBrushOrigin(r.topLeft())
+        if any(self.karo):
+            W, H, _ = self._fiziksel()
+            c.setOpacity(0.8)  # asıl tuval seçilsin
+            sutun, satir = (range(int(-k // boy), int((son - k) // boy) + 1) if v else (0,)
+                            for v, k, boy, son in zip(self.karo, self.kay, (b.en * n, b.boy * n), (W, H)))
+            for y in satir:
+                for x in sutun:
+                    if x or y:
+                        q = r.translated(x * r.width(), y * r.height())
+                        c.fillRect(q, self.zemin)
+                        c.drawImage(q, self.oynayan or self.im, QRectF(0, 0, b.en, b.boy))
+            c.setOpacity(1)
         c.fillRect(r, self.zemin)
         zar = self.sogan and self.oynayan is None
         if zar and not self.opak:
@@ -319,6 +346,8 @@ class Tuval(QWidget):
         if i is not None and a != "el":
             self.is_ = {"tur": "eksen", "i": i}
             return
+        if a in ("damlalik", "doldur", "degnek"):
+            p = self._sar(p)
         if a == "el":
             self.is_ = {"tur": "el", "pos": e.localPos(), "kay": self.kay}
         elif a == "damlalik":
@@ -330,7 +359,7 @@ class Tuval(QWidget):
                 self._tasi_basla(p, t)
             elif a == "degnek":
                 if self.icinde(p):
-                    self._sec(self._kat(P.benzer(self._kaynak(), *p, self.ayar["tolerans"], self.ayar["bitisik"]), kip))
+                    self._sec(self._kat(P.benzer(self._kaynak(), *p, self.ayar["tolerans"], self.ayar["bitisik"], self.karo), kip))
             else:
                 self.is_ = {"tur": a, "kip": kip, "a": p, "iz": [p], "secim": self.b.secim, "oynadi": False}
         elif not self._boyanir():
@@ -341,7 +370,7 @@ class Tuval(QWidget):
             if self.icinde(p):
                 self._doldur(p, sag)
         else:
-            self.is_ = {"tur": a, "a": p, "yol": P.Yol(self.b.en, self.b.boy), "renk": None if a == "silgi" else self.renkler[sag], "kutu": None,
+            self.is_ = {"tur": a, "a": p, "yol": P.Yol(self.b.en, self.b.boy, self.karo), "renk": None if a == "silgi" else self.renkler[sag], "kutu": None,
                         "im": self.b.katmanlar[self.i].im, "son": p}
             if a in ("kalem", "silgi"):
                 duz = t & Qt.ShiftModifier and self.son
@@ -377,7 +406,7 @@ class Tuval(QWidget):
             self._imlec_bicimi()
             self.update()
         elif s["tur"] == "damlalik":
-            self._renk_al(p, s["sag"])
+            self._renk_al(self._sar(p), s["sag"])
         elif s["tur"] in ("kalem", "silgi"):
             self._vur(P.cizgi(s["son"], p))
         elif s["tur"] in CIZEN:
@@ -470,11 +499,11 @@ class Tuval(QWidget):
 
     def _doldur(self, p, sag):
         a, k = self.ayar, self._kaynak()
-        m = P.benzer(k, *p, a["tolerans"], a["bitisik"])
+        m = P.benzer(k, *p, a["tolerans"], a["bitisik"], self.karo)
         x, y = self.ayna(0), self.ayna(1)
         for q in ((None if x is None else x - p[0], p[1]), (p[0], None if y is None else y - p[1]), (None if x is None else x - p[0], None if y is None else y - p[1])):
             if None not in q and self.icinde(q):
-                m = m | P.benzer(k, *q, a["tolerans"], a["bitisik"])
+                m = m | P.benzer(k, *q, a["tolerans"], a["bitisik"], self.karo)
         im = self.b.katmanlar[self.i].im
         m = P.sinirla(m, self.b.secim)
         if a["yalniz_dolu"]:
@@ -986,6 +1015,14 @@ class PikselPenceresi(Kareler, AnaPencere):
         E(m, "Çizimi ölçekle...", self.olcekle)
         E(m, "Seçime göre kırp", self.kirp)
         m.addSeparator()
+        k = m.addMenu("Karo modu")
+        g = QActionGroup(self)
+        self.e_karo = {}
+        for ad, x in (("Kapalı", (False, False)), ("Yana döşe", (True, False)), ("Aşağı döşe", (False, True)), ("İki yöne döşe", (True, True))):
+            self.e_karo[x] = E(k, ad, lambda _, x=x: self._karo(x), "Ctrl+Alt+K" if all(x) else None, True, grup=g)
+        self.e_karo[False, False].setChecked(True)
+        E(m, "Deseni yarım kaydır", lambda: self.adim(P.dose(self.b, self.b.en // 2, self.b.boy // 2)))
+        m.addSeparator()
         for ad, k in (("Sağa sola çevir", "yatay"), ("Yukarı aşağı çevir", "dikey"), ("Sağa döndür", "saga"), ("Sola döndür", "sola")):
             E(m, ad, lambda k=k: self.adim(P.cevir(self.b, k)))
         m = cubuk.addMenu("&Katman")
@@ -1069,7 +1106,7 @@ class PikselPenceresi(Kareler, AnaPencere):
         t.setIconSize(QSize(18, 18))
         self.a_simge, self.a_ad = QLabel(), QLabel(objectName="altbaslik")
         self.a_ad.setContentsMargins(4, 0, 6, 0)
-        self.a_ad.setMinimumWidth(104)  # araç değişince sağındakiler yerinden oynamasın
+        self.a_ad.setMinimumWidth(84)  # araç değişince sağındakiler yerinden oynamasın
         t.addWidget(self.a_simge)
         t.addWidget(self.a_ad)
         self.sec_e = {}  # ayar -> şeritteki öğeleri
@@ -1098,7 +1135,7 @@ class PikselPenceresi(Kareler, AnaPencere):
             b.setCheckable(True)
         self.boy_cubuk = koy("boy", _Cubuk(1, None))
         self.boy_cubuk.setRange(1, P.EN_BUYUK_FIRCA)
-        self.boy_cubuk.setFixedWidth(96)
+        self.boy_cubuk.setFixedWidth(64)
         self.boy_cubuk.setAccessibleName("Fırça boyu")
         self.boy_cubuk.valueChanged.connect(self._boy)
         self.boy_cubuk.sifirla.connect(lambda: self._boy(1))
@@ -1140,6 +1177,9 @@ class PikselPenceresi(Kareler, AnaPencere):
             b.setChecked(self.s.ayar[k])
             b.toggled.connect(lambda v, k=k: self._ayar(**{k: v}))
         t.setFixedHeight(38)  # içi boşalsa da alçalmasın
+        ara("ayna")
+        self.karo_d = dugme("ayna", "", "Karo modu\nÇizim yan yana döşenir, kenardan çıkan çizgi karşıdan girer: dikişsiz desen", None, "karo")
+        self.karo_d.toggled.connect(lambda v: any(self.s.karo) != v and self._karo((v, v)))
         self._boy(1)
         self._uc(False)
 
@@ -1250,8 +1290,8 @@ class PikselPenceresi(Kareler, AnaPencere):
             self.durum.setText("")
             self.ipucu.setText("")
             return
-        if s.imlec and s.icinde(s.imlec):
-            L.append("X: %d, Y: %d" % s.imlec)
+        if s.imlec and s.icinde(s._sar(s.imlec)):
+            L.append("X: %d, Y: %d" % s._sar(s.imlec))
         secim = s.is_["secim"] if s.is_ and "secim" in s.is_ else b.secim
         k = P.kutusu(secim) if secim is not None else None
         if k:
@@ -1298,6 +1338,11 @@ class PikselPenceresi(Kareler, AnaPencere):
         for b, v in zip(self.uclar, (False, True)):
             b.setChecked(v == yuvarlak)
         self._ayar(yuvarlak=yuvarlak)
+
+    def _karo(self, k):
+        self.s.karo_yaz(*k)
+        self.e_karo[k].setChecked(True)
+        self.karo_d.setChecked(any(k))
 
     def _izgara(self, v):
         self.s.izgara = v

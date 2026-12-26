@@ -210,10 +210,11 @@ def _elips(w, h):
 
 
 class Yol:
-    """Araçların izlediği bir piksel kalınlığındaki yol. maske() fırçayı, aynayı, seçimi uygular."""
+    """Araçların izlediği bir piksel kalınlığındaki yol. maske() fırçayı, aynayı, seçimi uygular.
+    karo: (yana, aşağı) döşenen desende kenardan çıkan çizgi karşı kenardan girer."""
 
-    def __init__(self, en, boy):
-        self.en, self.boy = en, boy
+    def __init__(self, en, boy, karo=(False, False)):
+        self.en, self.boy, self.karo = en, boy, karo
         self.temizle()
 
     def temizle(self):
@@ -221,7 +222,7 @@ class Yol:
         self.son = []
 
     def _ekle(self, p, n):
-        x, y = p[0] + PAY, p[1] + PAY
+        x, y = (p[0] % self.en if self.karo[0] else p[0]) + PAY, (p[1] % self.boy if self.karo[1] else p[1]) + PAY
         if 0 <= x < self.a.shape[1] and 0 <= y < self.a.shape[0]:
             self.a[y, x] += n
 
@@ -249,6 +250,12 @@ class Yol:
         m = np.ones((h, w), bool) if tur == "dikdortgen" else _elips(w, h)
         if not dolu:
             m &= ~(cv2.erode(np.pad(m.astype(np.uint8), 1), ARTI)[1:-1, 1:-1] > 0)
+        if any(self.karo):
+            for eksen, bas, n in ((1, x0, self.en), (0, y0, self.boy)):
+                if self.karo[eksen == 0]:
+                    m = katla(m, eksen, bas, n)
+            x0, y0 = 0 if self.karo[0] else x0, 0 if self.karo[1] else y0
+            h, w = m.shape
         X0, Y0 = x0 + PAY, y0 + PAY
         kx, ky, sx, sy = max(0, -X0), max(0, -Y0), min(w, self.a.shape[1] - X0), min(h, self.a.shape[0] - Y0)
         if kx < sx and ky < sy:
@@ -259,8 +266,21 @@ class Yol:
         if boy > 1:
             u = boy - 1 - boy // 2
             m = cv2.dilate(m, firca_kalibi(boy, yuvarlak), anchor=(u, u))
-        m = m[PAY:-PAY, PAY:-PAY] > 0
+        m = katla(m > 0, 1, -PAY, self.en) if self.karo[0] else m[:, PAY:-PAY] > 0
+        m = katla(m, 0, -PAY, self.boy) if self.karo[1] else m[PAY:-PAY]
         return sinirla(aynala(m, ayna_x, ayna_y), secim)
+
+
+def katla(m, eksen, bas, n):
+    """bas'tan başlayan maskeyi n piksellik döşemeye sarar: dışarıda kalan karşı kenardan girer."""
+    m = m if eksen else m.T
+    s, i = np.zeros((len(m), n), bool), 0
+    while i < m.shape[1]:
+        x = (bas + i) % n
+        k = min(n - x, m.shape[1] - i)
+        s[:, x:x + k] |= m[:, i:i + k]
+        i += k
+    return s if eksen else s.T
 
 
 def aynala(m, ayna_x, ayna_y):
@@ -289,15 +309,21 @@ def boya(im, m, r):
     return dondur(a)
 
 
-def benzer(im, x, y, tolerans=0, bitisik=True):
-    """(x, y) pikselinin rengindeki alan; bitisik: yalnız kenardan değenler."""
+def benzer(im, x, y, tolerans=0, bitisik=True, karo=(False, False)):
+    """(x, y) pikselinin rengindeki alan; bitisik: yalnız kenardan değenler. karo: karşı kenarlar da değer."""
     a = im[y, x].astype(np.int16)
     fark = np.abs(im.astype(np.int16) - a).max(2)
     saydam = im[..., 3] == 0  # saydamın rengi önemsiz
     m = saydam if a[3] == 0 else (fark <= tolerans) & ~saydam
     if bitisik:
         n = cv2.connectedComponents(m.astype(np.uint8), connectivity=4)[1]
-        m = n == n[y, x]
+        esler = [(n[:, 0], n[:, -1])] * karo[0] + [(n[0], n[-1])] * karo[1]
+        secili, once = {int(n[y, x])}, 0
+        while esler and len(secili) != once:
+            once = len(secili)
+            for a, b in (e for u, v in esler for e in ((u, v), (v, u))):
+                secili.update(np.unique(b[np.isin(a, list(secili)) & (b > 0)]).tolist())
+        m = np.isin(n, list(secili)) if len(secili) > 1 else n == n[y, x]
     return m
 
 
@@ -528,6 +554,11 @@ def cevir(b, is_):
     f = {"yatay": lambda a: a[:, ::-1], "dikey": lambda a: a[::-1], "saga": lambda a: np.rot90(a, -1), "sola": lambda a: np.rot90(a)}[is_]
     en, boy = (b.boy, b.en) if is_ in ("saga", "sola") else (b.en, b.boy)
     return _hepsine(b, f, en, boy, None if b.secim is None else dondur(np.ascontiguousarray(f(b.secim))))
+
+
+def dose(b, dx, dy):
+    """Deseni kaydırır; dışarı çıkan karşı kenardan girer. Yarım kaydırınca ek yeri ortaya gelir."""
+    return _hepsine(b, lambda a: np.roll(a, (dy, dx), (0, 1)), b.en, b.boy, None if b.secim is None else dondur(np.roll(b.secim, (dy, dx), (0, 1))))
 
 
 def tuval_boyu(b, en, boy, x, y):
