@@ -114,7 +114,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Renk:** ton, doygunluk ve parlaklık kaydırıcıları; seçili rengin gölge ve ışık tonları kendisi çıkar
 - **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç
 - **Katmanlar:** sırala, gizle, birleştir, saydamlaştır; dış çizgi ekle, bir rengi her yerde değiştir
-- **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösteren soğan zarı, yürüme ve zıplama gibi bölümlere etiket
+- **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösterme, yürüme ve zıplama gibi bölümlere etiket
 - **GIF ve PNG:** hareketli GIF açar ve verir; gerçek boyda ya da 32 kata kadar büyüterek, bulanmadan; projesi `.tpx` dosyasıdır
 - **Fotoğraftan:** fotoğrafı istediğin boya ve renk sayısına indirir; Ayzıt, Ülgen ve Umay'dan da gönderilir
 - **Sprite tablosu:** kareleri tek resme dizer, oyun motoru için yanına JSON yazar; hazır tabloyu da karelere ayırıp açar

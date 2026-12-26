@@ -264,9 +264,9 @@ class Kareler:
         sol.addLayout(s)
         s = QHBoxLayout()
         s.setSpacing(6)
-        self.sogan_d = QToolButton(text="Soğan zarı", checkable=True, objectName="anahtar")
+        self.sogan_d = QToolButton(text="Önceki ve sonraki kare", checkable=True, objectName="anahtar")
         self.sogan_d.setFocusPolicy(Qt.TabFocus)
-        self.sogan_d.setToolTip("Önceki kareleri kırmızı, sonrakileri mavi ve soluk gösterir (F3)\nKaç kare görüneceği Kareler menüsünde")
+        self.sogan_d.setToolTip("Çizerken önceki kareleri kırmızı, sonrakileri mavi ve soluk gösterir (F3)\nKaç kare görüneceği Kareler menüsünde")
         self.sogan_d.toggled.connect(self._sogan)
         s.addWidget(self.sogan_d)
         self.aralik = QComboBox()
@@ -294,9 +294,13 @@ class Kareler:
         a.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.serit.boylandi.connect(a.setMaximumWidth)
         d.addWidget(a, 1000)  # kare az iken düğmeler son karenin yanında durur
-        for k in (("yeni", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap", self.kare_ekle, "Yeni kare"),
-                  (None, "Boş kare (Alt+B)", lambda: self.kare_ekle(False), "Boş"), ("sil", "Seçili kareleri sil (Alt+Delete)", self.kare_sil)):
-            d.addWidget(dugme(*k))
+        self.yeni_d = b = dugme("yeni", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap.\nBomboş kare yandaki okta (Alt+B)", self.kare_ekle, "Yeni kare")
+        b.setPopupMode(QToolButton.MenuButtonPopup)
+        m = QMenu(b)
+        m.addAction("Boş kare\tAlt+B", lambda: self.kare_ekle(False))
+        b.setMenu(m)
+        d.addWidget(b)
+        d.addWidget(dugme("sil", "Seçili kareleri sil (Alt+Delete)", self.kare_sil))
         d.addStretch(1)
         dok = self.kare_dok = QDockWidget("Kareler", self)
         dok.setTitleBarWidget(QWidget())
@@ -321,8 +325,8 @@ class Kareler:
         E(m, "Seçili karelere etiket ver...", self.etiket_ekle, "F2")
         self.etiket_menu = m.addMenu("Etiketler")
         m.addSeparator()
-        self.e_sogan = E(m, "Soğan zarı", lambda v: self.sogan_d.setChecked(v), "F3", True)
-        g = m.addMenu("Soğan zarında kaç kare")
+        self.e_sogan = E(m, "Önceki ve sonraki kare", lambda v: self.sogan_d.setChecked(v), "F3", True)
+        g = m.addMenu("Kaç kare görünsün")
         self.e_zar = {}
         for ad, k in (("1 önceki", (1, 0)), ("1 önceki, 1 sonraki", (1, 1)), ("2 önceki, 1 sonraki", (2, 1)), ("3 önceki, 3 sonraki", (3, 3))):
             e = self.e_zar[k] = E(g, ad, lambda _, k=k: self._zar_sayisi(k), None, True)
