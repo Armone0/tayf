@@ -190,9 +190,10 @@ class Pencere(AnaPencere):
         e_tasarim = E(g, "Umay'daki tasarıma", self.tasarima_gonder)
         e_sayfa = E(g, "Ulukayın'daki sayfaya", self.sayfaya_gonder, "Ctrl+Shift+L")
         e_cizim = E(g, "Tulpar'daki çizime", self.cizime_gonder)
+        e_tahta = E(g, "Akana'daki tahtaya", self.tahtaya_gonder)
         e_piksel = E(g, "Mergen'e, piksel çizim olarak", self.pikselle)
         e_pdf = E(g, "Bitig'deki PDF'e, yeni sayfa olarak", self.pdfe_gonder)
-        for e, ad in ((self.e_katmana, "yeni"), (e_tasarim, "tasarim"), (e_sayfa, "sayfa"), (e_cizim, "kalem"), (e_piksel, "pikseller"), (e_pdf, "metin_duzenle")):
+        for e, ad in ((self.e_katmana, "yeni"), (e_tasarim, "tasarim"), (e_sayfa, "sayfa"), (e_cizim, "kalem"), (e_tahta, "tahta"), (e_piksel, "pikseller"), (e_pdf, "metin_duzenle")):
             e.setIcon(tema.simge(ad))
         g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
@@ -2722,6 +2723,8 @@ class Pencere(AnaPencere):
             self._pdfe_koy(im, ad)
         elif hedef == "tasarim":
             self._tasarima_koy(im, ad)
+        elif hedef == "tahta":
+            self._tahtaya_koy(im)
         elif hedef == "piksel":
             self._piksele_koy(im, ad)
         elif hedef in ("sayfa", "cizim"):
@@ -2778,6 +2781,12 @@ class Pencere(AnaPencere):
         self._tasarim_goster()
         self.tasarim._dene("Eklenemedi", lambda: self.tasarim.resim_al(im, ad))
 
+    def _tahtaya_koy(self, im):
+        """Resim tahtanın baktığın yerinin ortasına gelir."""
+        self._tahta_goster()
+        if self.tahta._dene("Eklenemedi", lambda: self.tahta.resim_al(im)):
+            self._geldi(self.tahta, "Tahtaya eklendi. Üstüne ok ve not koyabilirsin.")
+
     def _ayarlar(self):
         return copy.deepcopy({k: v for k, v in self.p.items() if k not in islem.KUNYE})
 
@@ -2813,6 +2822,9 @@ class Pencere(AnaPencere):
 
     def tasarima_gonder(self):
         self._gonder(False, "Umay", lambda yol, im: self._tasarima_koy(im, yol.stem))
+
+    def tahtaya_gonder(self):
+        self._gonder(False, "Akana", lambda yol, im: self._tahtaya_koy(im))
 
     def studyoya_ekle(self):
         """Fotoğraf Ülgen'de açık olan işe katman olarak eklenir; Ayzıt'taki ayarlarına bağlı kalır."""

@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Akana'ya gönderme:** Ayzıt, Ülgen, Tulpar, Ulukayın, Bitig, Mergen ve Umay'ın Gönder menüsünde "Akana'daki tahtaya" var; resim tahtanın görünen yerinin ortasına gelir.
 - **Akana'dan Tulpar'a ve Ulukayın'a düzenlenebilir şekil:** Gönder artık çizimi tek resim yapmaz; şekiller, çizgiler ve yazılar orada ayrı katmandır, grupları korunur.
 - **Akana, `.excalidraw` olarak kaydetme:** Dışa aktar penceresinde tür olarak seçilir; şekiller, oklar, yazılar ve resimler öbür programda düzenlenebilir kalır.
 - **Akana, hazır şekiller:** `S` tuşu akış şeması, ekran taslağı ve simge şekillerini açar; seçtiğin öğeleri kendi şekillerine ekleyebilirsin. Ucu başına getirilen çizgi kapalı şekil olur: boyanır, içine yazılır, ok bağlanır.

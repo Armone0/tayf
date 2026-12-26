@@ -130,7 +130,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Hizalama:** taşırken kılavuz çizgileri çıkar, istersen her şey noktalara oturur
 - **Yazı:** şekle ya da oka çift tıkla ve yaz; kutu yazıya göre uzar
 - **Kalem ve silgi:** hızlıca karala, üstünden geçerek sil; resim yapıştır ya da sürükle
-- **Gönder:** Tulpar'a ve Ulukayın'a şekilleri ve yazıları düzenlenebilir gider
+- **Gönder:** öbür modüllerden fotoğraf, tasarım ve sayfa alır; Tulpar'a ve Ulukayın'a şekilleri ve yazıları düzenlenebilir gider
 - **Dosyalar:** PNG ve SVG verir, `.excalidraw` çizimlerini açar ve yazar; projesi `.tht` dosyasıdır
 
 ### Ulukayın: sayfalar

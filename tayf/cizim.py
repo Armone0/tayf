@@ -3,20 +3,20 @@
 """Çizim bölümü. Belge, katman, geçmiş ve dışa aktarma Katman Stüdyosu ile ortaktır."""
 from pathlib import Path
 
-from PyQt5.QtCore import QPointF, Qt, pyqtSignal
+from PyQt5.QtCore import QPointF, QRect, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import QFileDialog
 
 import dosya
 import tema
-from duzen import DuzenStudyo
-from katman import Katman, bos, sekil_katmani, svg, taban
+from duzen import DuzenStudyo, kutusu
+from katman import Katman, birlestir, bos, sekil_katmani, svg, taban
 
 
 class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
-    GONDER = ()  # şekiller resme dönmeden, katman olarak gider
+    GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"),)  # öbürlerine şekiller resme dönmeden, katman olarak gider
     gonderildi = pyqtSignal(int, int, list)
     sayfaya_gonderildi = pyqtSignal(int, int, list)
 
@@ -56,6 +56,17 @@ class Cizim(DuzenStudyo):
             (self.sayfaya_gonderildi if sayfaya else self.gonderildi).emit(self.s.w, self.s.h, k)
         else:
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
+
+    def _tek_resim(self):
+        """Tahtaya giden resim: arka plan kâğıdı gelmez, yalnız çizimin kapladığı yer."""
+        L = [k for k in self.s.katmanlar if k.gorunur]
+        if L and L[0].im and L[0].ad == "Arka plan":
+            del L[0]
+        r = kutusu(L).toAlignedRect().intersected(QRect(0, 0, self.s.w, self.s.h)) if L else QRect()
+        if r.isEmpty():
+            self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
+            return None
+        return birlestir(L, self.s.w, self.s.h).copy(r)
 
     def ornek_sekil(self):
         w, h = self.s.w, self.s.h

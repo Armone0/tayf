@@ -906,7 +906,8 @@ class PdfPenceresi(AnaPencere):
     bolume_git = pyqtSignal(int)
     resim_gonderildi = pyqtSignal(str, QImage, str)
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"),
-              ("Ülgen'deki işe katman olarak", "katman", "yeni"), ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Tulpar'daki çizime", "cizim", "kalem"))
+              ("Ülgen'deki işe katman olarak", "katman", "yeni"), ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Tulpar'daki çizime", "cizim", "kalem"),
+              ("Akana'daki tahtaya", "tahta", "tahta"))
     kurtarma = kurtar_isci = None  # ara kayıt yok
     uygulamayi_kapat = None
 

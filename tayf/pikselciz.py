@@ -829,7 +829,8 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, AnaPencere):
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Umay'daki tasarıma", "tasarim", "tasarim"),
               ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"),
               ("Ülgen'deki işe katman olarak", "katman", "yeni"), ("Tulpar'daki çizime", "cizim", "kalem"),
-              ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
+              ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Akana'daki tahtaya", "tahta", "tahta"),
+              ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
     uygulamayi_kapat = kaynak = None
 

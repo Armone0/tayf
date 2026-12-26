@@ -637,6 +637,32 @@ def test_duzenlenebilir_gonderme():
     kapat(w, p)
 
 
+def test_obur_modullerden():
+    w, p, s = ac()
+    im = QImage(3000, 1500, QImage.Format_ARGB32_Premultiplied)
+    im.fill(QColor("#336699"))
+    w._resim_geldi("tahta", im, "foto")
+    o = p.b.ogeler[0]
+    assert (o.tur, o.w, o.h) == ("resim", 600, 300) and o.resim[:2] == b"\xff\xd8" and C._resim(o.resim).width() == 2400 and s.secim == {o.id}
+    w._resim_geldi("tahta", im, "foto")
+    assert T.orta(p.b.ogeler[1]) != T.orta(p.b.ogeler[0])
+    # Tulpar'dan yalnız çizimin kendisi, saydam gelir
+    w.bolume_git(2)
+    c = w.cizim
+    c.katman_ekle(c.ornek_sekil())
+    c.e_gonderler["tahta"].trigger()
+    o = p.b.ogeler[2]
+    r = C._resim(o.resim)
+    assert p.isVisible() and r.width() == r.height() < 700 and r.pixelColor(0, 0).alpha() == 0 and r.pixelColor(r.width() // 2, r.height() // 2).alpha() == 255
+    c.s.katmanlar[-1].gorunur = False
+    c._resim_gonder("tahta")
+    assert len(p.b.ogeler) == 3, "boş çizim gönderilmez"
+    for i in (1, 3, 5, 6, 7):
+        assert "tahta" in w._modul(i).e_gonderler, i
+    c.kayitli = c.sira
+    kapat(w, p)
+
+
 def test_disa_aktarma(d):
     w, p, s = ac()
     p.disa_aktar()  # boş tahtada pencere açılmaz

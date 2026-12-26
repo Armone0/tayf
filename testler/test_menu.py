@@ -287,6 +287,15 @@ def gonder(d, yol, im):
     w.bolume_git(3)
     eylem(s, "Ülgen'e").trigger()
     assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 1 and st.s.w == s.s.w and st.kaynak is None
+    # hepsinden Akana'daki tahtaya
+    w.bolume_git(0)
+    eylem(w, "Akana").trigger()
+    bekle(lambda: w.tahta and w.tahta.b and len(w.tahta.b.ogeler) == 1)
+    for i, p in enumerate((st, c, s), 2):
+        w.bolume_git(p.BOLUM)
+        eylem(p, "Akana").trigger()
+        assert w.tahta.isVisible() and gorunen(w) == [] and len(w.tahta.b.ogeler) == i and all(o.tur == "resim" for o in w.tahta.b.ogeler), p.AD
+    w.tahta.kayitli = w.tahta.b
     for p in (st, c, s):
         p.kayitli = p.sira
     w.close()

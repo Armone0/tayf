@@ -1592,11 +1592,15 @@ class TahtaPenceresi(AnaPencere):
     def _sekil_koy(self, secilen):
         L, hazir = secilen
         self.sekiller.close()
+        self._ortala(tahtasekil.hazirla(L, self.s.stil, self.b.zemin) if hazir else L, self._bos_yer())
+
+    def _bos_yer(self):
+        """Görünen yerin ortası; art arda eklenenler üst üste binmesin diye doluysa biraz yanı."""
         x, y = self.s.tahtada(QPointF(self.s.rect().center()))
         dolu = [T.orta(o) for o in self.b.ogeler]
-        while any(math.dist((x, y), m) < 15 for m in dolu):  # art arda eklenenler üst üste binmesin
+        while any(math.dist((x, y), m) < 15 for m in dolu):
             x, y = x + 30, y + 30
-        self._ortala(tahtasekil.hazirla(L, self.s.stil, self.b.zemin) if hazir else L, (x, y))
+        return x, y
 
     def sekil_ekle(self):
         S = self.s.secililer()
@@ -1653,6 +1657,22 @@ class TahtaPenceresi(AnaPencere):
         veri, w, h = resim_hazirla(veri)
         k = min(1.0, 600 / max(w, h))
         self._ortala([T.Oge(1, "resim", w=w * k, h=h * k, resim=veri)], p or self.s.tahtada(QPointF(self.s.rect().center())))
+
+    def resim_al(self, im):
+        """Öbür modülden gelen resim."""
+        if max(im.width(), im.height()) > 2400:
+            im = im.scaled(2400, 2400, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        if im.hasAlphaChannel():
+            a = im.convertToFormat(QImage.Format_Alpha8)
+            if all(min(a.constScanLine(y).asstring(a.width())) == 255 for y in range(a.height())):
+                im = im.convertToFormat(QImage.Format_RGB32)  # saydam yeri yoksa JPEG olur, tahta dosyası şişmez
+        t = QBuffer()
+        t.open(QBuffer.WriteOnly)
+        saydam = im.hasAlphaChannel()
+        if not im.save(t, "PNG" if saydam else "JPEG", -1 if saydam else 92):
+            raise ValueError("Resim alınamadı.")
+        self.s.yazmayi_bitir()
+        self.resim_koy(bytes(t.data()), self._bos_yer())
 
     def resim_sor(self):
         yol = QFileDialog.getOpenFileName(self, "Resim ekle", self.klasor or "", f"Resimler ({' '.join('*' + u for u in RESIMLER)})")[0]
