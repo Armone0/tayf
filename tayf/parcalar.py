@@ -6,7 +6,7 @@ import subprocess
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QEvent, QMutex, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
+from PyQt5.QtCore import QEvent, QMutex, QObject, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
                              QSlider, QStyledItemDelegate, QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -84,7 +84,7 @@ class AnaPencere(QMainWindow):
         """Açık iş yokken tuvalin ortasında duran karşılama. dugmeler: (yazı, simge, işlev); ilki asıl düğmedir."""
         b = QWidget(tuval, objectName="bos")
         b.setCursor(Qt.ArrowCursor)
-        b.setFixedSize(460, 210)
+        b.resize(460, 210)
         d = QVBoxLayout(b)
         d.setContentsMargins(24, 30, 24, 26)
         d.setSpacing(10)
@@ -101,7 +101,7 @@ class AnaPencere(QMainWindow):
             s.addWidget(x)
         s.addStretch(1)
         d.addLayout(s)
-        QVBoxLayout(tuval).addWidget(b, 0, Qt.AlignCenter)
+        tuval.installEventFilter(_Ortala(b))  # düzen kullanılmaz: kart pencerenin en az genişliğini büyütmesin
         return b
 
     def _eylem(self, menu, ad, islev, kisayol=None, secmeli=False, foto=True, grup=None):
@@ -436,6 +436,20 @@ class _Cubuk(QSlider):
 class _Kutu(QDoubleSpinBox):
     def wheelEvent(self, e):
         e.ignore()
+
+
+class _Ortala(QObject):
+    """Kartı, üstünde durduğu tuvalin ortasında tutar; dar tuvalde kart da daralır."""
+
+    def __init__(self, kart):
+        super().__init__(kart)
+        self.kart = kart
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Resize:
+            en = min(460, o.width() - 16)
+            self.kart.setGeometry((o.width() - en) // 2, (o.height() - 210) // 2, en, 210)
+        return False
 
 
 class KartCizer(QStyledItemDelegate):

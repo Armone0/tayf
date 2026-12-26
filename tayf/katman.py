@@ -2029,7 +2029,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         alan = QScrollArea(widgetResizable=True)  # alçak ekranda pencere taşmasın, panel kaysın
         alan.setFrameShape(QScrollArea.NoFrame)
         alan.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        alan.setMinimumWidth(290)
+        alan.setMinimumWidth(300)
         alan.setMaximumWidth(440)
         alan.setWidget(kap)
         alan.installEventFilter(self)
