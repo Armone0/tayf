@@ -7,14 +7,14 @@ import subprocess
 import cv2
 import numpy as np
 from PyQt5.QtCore import QEvent, QMutex, QObject, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
-from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
                              QSlider, QStyledItemDelegate, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import islem
 import tema
 
-VURGU = QColor(tema.VURGU)
+VURGU = tema.VURGU_QT
 
 
 def qresim(a):
@@ -200,10 +200,7 @@ class AnaPencere(QMainWindow):
         menu.addSeparator()
         for yan, ad, tus in (("sol", self.SOL_PANEL[0], "F8"), ("sag", "Sağ panel", "F7")):
             e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self.panel_goster(y, any(o.isHidden() for o in self._yan(y))), tus, True, foto=False)
-            s = tema.simge(f"panel_{yan}", tema.YAZI2)
-            for boy in (16, 32):
-                s.addPixmap(tema.simge(f"panel_{yan}_acik", tema.YAZI2).pixmap(boy), QIcon.Normal, QIcon.On)
-            e.setIcon(s)
+            e.setIcon(tema.simge((f"panel_{yan}", f"panel_{yan}_acik"), tema.YAZI2, tema.YAZI2))
             e.setPriority(QAction.LowPriority)  # yalnız simge
             if yan == "sol":
                 cubuk.insertAction(cubuk.actions()[1], e)  # Ana menü düğmesinin yanına
@@ -247,6 +244,38 @@ def ayrac(d, bosluk=10):
     c.setFixedHeight(1)
     d.addWidget(c)
     d.addSpacing(bosluk)
+
+
+def kart(d, baslik="", *sagda):
+    """Panelde başlıklı, yuvarlak köşeli bölüm; içinin düzenini döndürür (kendisi parentWidget()). sagda: başlığın sağında duranlar."""
+    w = QWidget(objectName="kart")
+    w.setAttribute(Qt.WA_StyledBackground)
+    k = QVBoxLayout(w)
+    k.setContentsMargins(10, 8, 9, 10)
+    k.setSpacing(5)
+    if baslik:
+        w.baslik = b = QLabel(baslik.replace("i", "İ").upper(), objectName="kartbaslik")
+        b.setAccessibleName(baslik)
+        f = b.font()
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 1)
+        b.setFont(f)
+        if sagda:
+            s = QHBoxLayout()
+            s.setSpacing(4)
+            s.addWidget(b, 1)
+            for o in sagda:
+                s.addWidget(o)
+            k.addLayout(s)
+        else:
+            k.addWidget(b)
+    d.addWidget(w)
+    return k
+
+
+def bos_karti_gizle(*kartlar):
+    """İçinde görünen bir şey kalmayan kart yer kaplamaz."""
+    for w in kartlar:
+        w.setVisible(any(not o.isHidden() for o in w.findChildren(QWidget, options=Qt.FindDirectChildrenOnly) if o is not w.baslik))
 
 
 class RenkTekeri(QWidget):
@@ -428,9 +457,14 @@ class _Cubuk(QSlider):
             if self.isEnabled():
                 c.fillRect(QRectF(min(x, x0), 11.5, abs(x - x0), 3), VURGU)
         canli = self.isEnabled() and (self.underMouse() or self.hasFocus())
+        if canli:
+            c.setOpacity(0.25)
+            c.setBrush(VURGU)
+            c.drawRoundedRect(QRectF(x - 6, 3, 12, 20), 6, 6)
+            c.setOpacity(1)
         c.setBrush(VURGU if canli else QColor(tema.TUTAMAC if self.isEnabled() else tema.KAPALI))
         c.setPen(QPen(QColor(tema.PANEL), 1))
-        c.drawRoundedRect(QRectF(x - 3.5, 5.5, 7, 15), 2, 2)
+        c.drawRoundedRect(QRectF(x - 3.5, 5.5, 7, 15), 3.5, 3.5)
 
 
 class _Kutu(QDoubleSpinBox):

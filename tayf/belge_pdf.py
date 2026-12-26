@@ -18,7 +18,7 @@ import pdf
 import tema
 from katman import Studyo, resim_oku
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, YerliMenu, ayrac
+from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, YerliMenu, bos_karti_gizle, kart
 
 ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle, köşesinden büyüt, üstteki yuvarlaktan döndür."),
            ("duzenle", "Yazıyı ve resmi değiştir", "D", "PDF'in kendi yazısına ya da resmine tıkla; düzenlenebilir hâle gelir."),
@@ -1011,11 +1011,11 @@ class PdfPenceresi(AnaPencere):
     def _sag_kur(self):
         kap = self.panel = QWidget()
         d = QVBoxLayout(kap)
-        d.setContentsMargins(12, 10, 12, 10)
-        d.setSpacing(6)
+        d.setContentsMargins(8, 8, 8, 8)
+        d.setSpacing(8)
 
         def satir(ad, o):
-            w = QWidget()
+            w = QWidget(objectName="bosluk")
             s, e = QHBoxLayout(w), QLabel(ad, objectName="ad")
             s.setContentsMargins(0, 0, 0, 0)
             s.setSpacing(4)
@@ -1025,17 +1025,12 @@ class PdfPenceresi(AnaPencere):
             o.setAccessibleName(ad)
             return w
         # arama
-        self.ara_panel = QWidget()
-        a = QVBoxLayout(self.ara_panel)
-        a.setContentsMargins(0, 0, 0, 0)
-        s = QHBoxLayout()
-        s.addWidget(QLabel("Belgede ara", objectName="altbaslik"), 1)
         b = QPushButton("×")
         b.setToolTip("Aramayı kapat")
         b.setAccessibleName("Aramayı kapat")
         b.clicked.connect(lambda _: self.ara_kapat())
-        s.addWidget(b)
-        a.addLayout(s)
+        a = kart(d, "Belgede ara", b)
+        self.ara_panel = a.parentWidget()
         self.ara_kutu, self.ara_bilgi = QLineEdit(placeholderText="Aranacak yazı"), QLabel(objectName="ipucu")
         self.ara_kutu.setAccessibleName("Aranacak yazı")
         self.ara_kutu.returnPressed.connect(lambda: self._bulunana(1))
@@ -1062,21 +1057,22 @@ class PdfPenceresi(AnaPencere):
             self.ara_isle.append(b)
             s.addWidget(b)
         a.addLayout(s)
-        ayrac(a, 4)
         self.ara_panel.hide()
-        d.addWidget(self.ara_panel)
         # başlık
         s = QHBoxLayout()
         self.p_simge, self.p_ad = QLabel(), QLabel(objectName="altbaslik")
         self.p_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        s.setContentsMargins(4, 0, 4, 0)
         s.setSpacing(8)
         s.addWidget(self.p_simge)
         s.addWidget(self.p_ad, 1)
         d.addLayout(s)
+        dis, d = d, kart(d, "Ayarlar")
+        self.a_kart = d.parentWidget()
         # yazı
-        self.y_panel = QWidget()
+        self.y_panel = QWidget(objectName="bosluk")
         y = QVBoxLayout(self.y_panel)
-        y.setContentsMargins(0, 4, 0, 0)
+        y.setContentsMargins(0, 0, 0, 0)
         self.y_metin = QPlainTextEdit()
         self.y_metin.setAccessibleName("Metin")
         self.y_metin.setTabChangesFocus(True)
@@ -1111,7 +1107,7 @@ class PdfPenceresi(AnaPencere):
         self.dolgu_d.clicked.connect(lambda: self._renk_sor("dolgu"))
         self.dolgu_ac.clicked.connect(lambda v: self._oz(dolgu="#ffffff" if v else None))
         self.dolgu_d.setAccessibleName("Dolgu rengi")
-        self.renk_satir, self.dolgu_satir = satir("Renk", self.renk_d), QWidget()
+        self.renk_satir, self.dolgu_satir = satir("Renk", self.renk_d), QWidget(objectName="bosluk")
         s = QHBoxLayout(self.dolgu_satir)
         s.setContentsMargins(0, 0, 0, 0)
         s.setSpacing(4)
@@ -1125,7 +1121,7 @@ class PdfPenceresi(AnaPencere):
         for o in (self.renk_satir, self.dolgu_satir, self.kalinlik, self.opaklik):
             d.addWidget(o)
         # seçili öğenin işleri
-        self.ek_dugmeler = QWidget()
+        self.ek_dugmeler = QWidget(objectName="bosluk")
         s = QHBoxLayout(self.ek_dugmeler)
         s.setContentsMargins(0, 6, 0, 0)
         s.setSpacing(4)
@@ -1138,9 +1134,8 @@ class PdfPenceresi(AnaPencere):
             s.addWidget(b)
         d.addWidget(self.ek_dugmeler)
         # seçili metnin işleri
-        self.m_panel = QWidget()
-        m = QVBoxLayout(self.m_panel)
-        m.setContentsMargins(0, 4, 0, 0)
+        m = kart(dis, "Seçili metin")
+        self.m_panel = m.parentWidget()
         self.m_metin = QLabel(objectName="ipucu", wordWrap=True)
         m.addWidget(self.m_metin)
         for r, ad, f in (("kopyala", "Metni kopyala", self.kopyala), ("vurgu", "Vurgula", lambda: self._metne("vurgu")),
@@ -1149,13 +1144,9 @@ class PdfPenceresi(AnaPencere):
             b = QPushButton(tema.simge(r), f" {ad}")
             b.clicked.connect(lambda _, f=f: f())
             m.addWidget(b)
-        d.addWidget(self.m_panel)
         # belge
-        self.b_panel = QWidget()
-        b = QVBoxLayout(self.b_panel)
-        b.setContentsMargins(0, 8, 0, 0)
-        ayrac(b, 4)
-        b.addWidget(QLabel("Belge", objectName="altbaslik"))
+        b = kart(dis, "Belge")
+        self.b_panel = b.parentWidget()
         self.b_bilgi = QLabel(objectName="ipucu", wordWrap=True)
         b.addWidget(self.b_bilgi)
         for r, ad, f in (("yeni", "PDF ya da resim ekle...", self.dosya_ekle), ("imza", "İmza ekle...", self.imza_ekle), ("ac", "Resim ekle...", self.gorsel_ekle),
@@ -1164,8 +1155,7 @@ class PdfPenceresi(AnaPencere):
             x.setStyleSheet("text-align: left")
             x.clicked.connect(lambda _, f=f: f())
             b.addWidget(x)
-        d.addWidget(self.b_panel)
-        d.addStretch(1)
+        dis.addStretch(1)
         alan = QScrollArea(widgetResizable=True)
         alan.setFrameShape(QScrollArea.NoFrame)
         alan.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -1420,6 +1410,7 @@ class PdfPenceresi(AnaPencere):
         self.ek_dugmeler.setVisible(bool(k))
         self.m_panel.setVisible(bool(metin))
         self.b_panel.setVisible(not k and not metin)
+        bos_karti_gizle(self.a_kart)
         if metin:
             m = " ".join(metin.split())
             self.m_metin.setText(f"“{m[:160]}{'…' if len(m) > 160 else ''}”")

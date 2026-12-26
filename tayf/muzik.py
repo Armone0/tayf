@@ -40,7 +40,7 @@ from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, Mik
 from muzikses import Klipli
 from muziksahne import Sahneli
 from muzikyardim import Yardimcili
-from parcalar import AnaPencere, Isci, Kaydirici
+from parcalar import AnaPencere, Isci, Kaydirici, kart
 
 IZGARALAR = {"Yakınlığa göre": 0, "Ölçü": OLCU, "Vuruş": PPQ, "1/2 vuruş": PPQ // 2, "1/3 vuruş": PPQ // 3, "Adım": ADIM, "1/6 vuruş": PPQ // 6, "1/2 adım": ADIM // 2, "Serbest": 1}
 # Bilgisayar klavyesinin iki sırası iki oktavdır. Sayılar tuşun yeridir (Windows tarama kodu), harfler yer bilinmeyince kullanılır.
@@ -300,22 +300,6 @@ def karo_paneli(m, gruplar, islev):
     return m
 
 
-def kart(d, baslik):
-    """Panelde başlıklı, yuvarlak köşeli bölüm; içinin düzenini döndürür."""
-    w = QWidget(objectName="kart")
-    w.setAttribute(Qt.WA_StyledBackground)
-    k = QVBoxLayout(w)
-    k.setContentsMargins(10, 7, 8, 9)
-    k.setSpacing(4)
-    b = QLabel(baslik, objectName="kartbaslik")
-    f = b.font()
-    f.setLetterSpacing(QFont.AbsoluteSpacing, 1)
-    b.setFont(f)
-    k.addWidget(b)
-    d.addWidget(w)
-    return k
-
-
 def satir(ad, *o):
     """Kaydırıcılarla aynı hizada, adı solda bir satır."""
     s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
@@ -352,7 +336,6 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self.tanit_saat.timeout.connect(lambda: self._tanit_cal(self.tanitilan))
         self.motor.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
         self.motor.hata.connect(self._ses_hatasi)
-        self.simgeler = {"piyano": tema._ciz("piyano", tema.YAZI3, 32)}
         self._klip_kur()
         self.kurtar_isci = None
         if self.kurtarma:
@@ -727,9 +710,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         s, b = QHBoxLayout(), MenuDugmesi(tema.simge("yeni"), "Efekt ekle")
         m = QMenu(b)
         for grup, turler in sesefekt.GRUPLAR:
-            m.addAction(grup).setEnabled(False)  # bölüm başlığı
+            z = m.addMenu(grup)  # hepsi tek listede ekrana sığmıyor
             for tur in turler:
-                m.addAction(f"   {sesefekt.EFEKTLER[tur].AD}", lambda tur=tur: self.efekt_ekle(tur))
+                z.addAction(sesefekt.EFEKTLER[tur].AD, lambda tur=tur: self.efekt_ekle(tur))
         m.addSeparator()
         z = m.addMenu("VST3 efektleri")
         z.aboutToShow.connect(lambda z=z: self._eklenti_menusu(z, False, self.eklenti_efekti))

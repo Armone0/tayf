@@ -6,15 +6,15 @@ import ctypes
 import sys
 from contextlib import contextmanager
 
-from PyQt5.QtCore import QEasingCurve, QEvent, QObject, QRectF, Qt, QTimer, QVariantAnimation
-from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import QApplication, QMenu, QWidget
+from PyQt5.QtCore import QEasingCurve, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
+from PyQt5.QtWidgets import QAbstractButton, QApplication, QComboBox, QListView, QMenu, QMenuBar, QStyle, QStyledItemDelegate, QWidget
 
 import tema
 
 SURE = 260  # ms
 # DwmSetWindowAttribute numaraları
-ANIMASYONSUZ, GIZLI, KOYU, BASLIK_RENGI = 3, 13, 20, 35
+ANIMASYONSUZ, GIZLI, KOYU, BASLIK_RENGI, BASLIK_YAZISI = 3, 13, 20, 35, 36
 
 
 def _windows():
@@ -34,29 +34,140 @@ def yumusat(m):
         m.setAttribute(Qt.WA_TranslucentBackground)
 
 
-class KoyuBaslik(QObject):
-    """Uygulama süzgeci: açılan her pencerenin başlık çubuğunu daha görünmeden koyu yapar."""
+def menuyu_sigdir(m):
+    """Pencerenin altından taşan menüyü düğmesinin üstüne, sağ tık menüsünü pencerenin içine alır."""
+    d = getattr(m, "dugme", None) or (m.parentWidget() if isinstance(m.parentWidget(), QAbstractButton) else None)
+    p = (d or m.parentWidget()) and (d or m.parentWidget()).window()
+    if hasattr(m, "yon") or not p or p is m or any(isinstance(w, (QMenu, QMenuBar)) for w in m.menuAction().associatedWidgets()):
+        return
+    k, tasan = p.geometry(), m.geometry().bottom() - p.geometry().bottom()
+    if tasan <= 0:
+        return
+    if d:
+        ust = d.mapToGlobal(QPoint(0, 0)).y() - m.height() - 4
+        if ust >= k.top():
+            m.move(m.x(), ust)
+    elif m.height() <= k.height():
+        m.move(m.x(), m.y() - tasan)
+
+
+class ListeCizer(QStyledItemDelegate):
+    """Açılır listenin satırları menününki gibi: yuvarlak vurgu, seçili olanda tik."""
+
+    def sizeHint(self, o, i):
+        if i.data(Qt.AccessibleDescriptionRole) == "separator":
+            return QSize(20, 9)
+        b = super().sizeHint(o, i)
+        return QSize(b.width() + 40, max(27, b.height() + 6))
+
+    def paint(self, c, o, i):
+        r = QRectF(o.rect)
+        c.save()
+        c.setRenderHint(QPainter.Antialiasing)
+        if i.data(Qt.AccessibleDescriptionRole) == "separator":
+            c.fillRect(QRectF(r.x() + 8, r.center().y(), r.width() - 16, 1), QColor(tema.CIZGI))
+            c.restore()
+            return
+        acik = bool(i.flags() & Qt.ItemIsEnabled)
+        if acik and o.state & (QStyle.State_Selected | QStyle.State_MouseOver):
+            c.setPen(Qt.NoPen)
+            c.setBrush(QColor(tema.SECILI))
+            c.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6, 6)
+        secili, x = i.row() == self.parent().currentIndex(), r.x() + 26
+        if secili:
+            tema.simge("tik", tema.VURGU).paint(c, QRect(round(r.x()) + 7, round(r.center().y()) - 6, 13, 13))
+        s = i.data(Qt.DecorationRole)
+        if isinstance(s, QIcon) and not s.isNull():
+            b = o.decorationSize
+            s.paint(c, QRect(round(x), round(r.center().y() - b.height() / 2), b.width(), b.height()))
+            x += b.width() + 6
+        f = i.data(Qt.FontRole)
+        c.setFont(QFont(f) if f else o.font)
+        c.setPen(QColor(tema.VURGU if secili else tema.YAZI if acik else tema.KAPALI))
+        c.drawText(QRectF(x, r.y(), r.right() - x - 8, r.height()), int(Qt.AlignLeft | Qt.AlignVCenter),
+                   c.fontMetrics().elidedText(str(i.data(Qt.DisplayRole) or ""), Qt.ElideRight, int(r.right() - x - 8)))
+        c.restore()
+
+
+class ListeZemini(QObject):
+    """Açılır listenin kutusunu menününki gibi boyar; Qt kendi kutusunu saydam pencerede boyamıyor."""
+
+    def __init__(self, kap, kutu):
+        super().__init__(kap)
+        self.kutu = kutu
 
     def eventFilter(self, o, e):
-        if e.type() == QEvent.Polish and isinstance(o, QMenu):
-            yumusat(o)
-        elif e.type() == QEvent.Show and isinstance(o, QWidget) and o.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
-            _dwm(o, KOYU, 1)
-            r = QColor(tema.CUBUK)
-            _dwm(o, BASLIK_RENGI, r.red() | r.green() << 8 | r.blue() << 16)
+        if e.type() == QEvent.Show:
+            _listeyi_yerlestir(o, self.kutu)
+        if e.type() != QEvent.Paint:
+            return False
+        c = QPainter(o)
+        c.setRenderHint(QPainter.Antialiasing)
+        c.setPen(QColor(tema.KENAR))
+        c.setBrush(QColor(tema.CUBUK))
+        c.drawRoundedRect(QRectF(o.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        return True
+
+
+def _listeyi_bicimle(k):
+    """Açılır kutunun listesini menüyle aynı görünüşe getirir. Kutu ilk açılmadan çağrılır."""
+    kap = k.view().parentWidget()
+    if kap.metaObject().className() != "QComboBoxPrivateContainer" or isinstance(k.itemDelegate(), ListeCizer):
+        return
+    k.setItemDelegate(ListeCizer(k))
+    k.setMaxVisibleItems(max(16, k.maxVisibleItems()))
+    k.view().setVerticalScrollMode(QListView.ScrollPerPixel)
+    kap.setContentsMargins(5, 5, 5, 5)
+    kap.setWindowFlags(kap.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+    kap.setAttribute(Qt.WA_TranslucentBackground)
+    k.zemin = ListeZemini(kap, k)  # tutulmazsa Python siler
+    kap.installEventFilter(k.zemin)
+
+
+def _listeyi_yerlestir(kap, k):
+    """Uzun adlar kesilmesin diye liste kutudan geniş olabilir; pencerenin sağına taşarsa sola alınır."""
+    en, p = max(kap.width(), min(420, k.view().sizeHintForColumn(0) + 12 + 8 * (k.count() > k.maxVisibleItems()))), k.window().geometry()
+    if en > kap.width():
+        kap.resize(en, kap.height())
+    if kap.x() + en > p.right() - 6:
+        kap.move(max(p.left(), k.mapToGlobal(QPoint(k.width(), 0)).x() - en), kap.y())
+
+
+class Bicimci(QObject):
+    """Uygulama süzgeci: menüleri ve açılır listeleri aynı görünüşe getirir, taşanı pencereye sığdırır. Windows'ta açılan her
+    pencerenin başlık çubuğunu daha görünmeden temanın rengine boyar."""
+
+    def eventFilter(self, o, e):
+        t = e.type()
+        if t == QEvent.Polish:
+            if isinstance(o, QMenu):
+                yumusat(o)
+            elif isinstance(o, QComboBox):
+                _listeyi_bicimle(o)
+        elif t == QEvent.Show and isinstance(o, QWidget):
+            if isinstance(o, QMenu):
+                menuyu_sigdir(o)
+            elif _windows() and o.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
+                basligi_boya(o)
         return False
+
+
+def basligi_boya(p):
+    _dwm(p, KOYU, int(tema.KOYU))
+    for nitelik, renk in ((BASLIK_RENGI, tema.CUBUK), (BASLIK_YAZISI, tema.YAZI)):
+        r = QColor(renk)
+        _dwm(p, nitelik, r.red() | r.green() << 8 | r.blue() << 16)
 
 
 def _basligi_birak():
     """Python kapandıktan sonra Qt süzgeci çağırırsa süreç çöker; önce çıkarılır."""
-    KoyuBaslik.uyg.removeEventFilter(KoyuBaslik.tek)
+    Bicimci.uyg.removeEventFilter(Bicimci.tek)
 
 
-def koyu_baslik(uyg):
-    if _windows():
-        KoyuBaslik.uyg, KoyuBaslik.tek = uyg, KoyuBaslik()  # uygulama süzgeçten önce silinirse kapanışta çöker
-        uyg.installEventFilter(KoyuBaslik.tek)
-        atexit.register(_basligi_birak)
+def bicimle(uyg):
+    Bicimci.uyg, Bicimci.tek = uyg, Bicimci()  # uygulama süzgeçten önce silinirse kapanışta çöker
+    uyg.installEventFilter(Bicimci.tek)
+    atexit.register(_basligi_birak)
 
 
 def simdi_ciz(p):

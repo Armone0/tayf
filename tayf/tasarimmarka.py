@@ -305,7 +305,7 @@ class MarkaBolumu:
 
     def _stilleri_goster(self):
         def resim(s):
-            zemin = "#2b2d33" if T.parlaklik(s["renk"]) > 0.35 else "#f2efe9"
+            zemin = "#2c2c31" if T.parlaklik(s["renk"]) > 0.35 else "#d3cfc7" if tema.KOYU else "#f2efe9"
             k = T.yazi("Abc", 0, 0, 400, 80, s["renk"])
             k.yazi = {**k.yazi, **T.stil_yazisi({**s, "oran": 0.4, "hiza": "orta"}, 200, 200)}
             k.yazi["yuk"] = 200

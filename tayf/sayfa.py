@@ -19,7 +19,7 @@ import tema
 from duzen import DuzenStudyo, DuzenTuvali
 from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
 from onizle import Onizleme
-from parcalar import Kaydirici, KartCizer, ayrac
+from parcalar import Kaydirici, KartCizer, ayrac, kart
 
 # ad: (birim, en, boy, dpi). Baskı boyları mm'dir, piksel karşılığı dpi'ye göre bulunur.
 BOYUTLAR = {"A4 (210 x 297 mm)": ("mm", 210, 297, 300), "A5 (148 x 210 mm)": ("mm", 148, 210, 300),
@@ -373,6 +373,7 @@ class Sayfa(DuzenStudyo):
     UZANTI, TUR, SAHNE = ".tsf", "Sayfa belgesi (*.tsf)", SayfaTuvali
     METIN = Metin
     ACMA = ("Belge aç", "klasor")
+    OZET = "Sayfa özeti"
     VARSAYILAN = BILGI  # yeni belgenin ayarları
     CIKTI = ("pdf", "png", "jpg")  # dışa aktarma türleri, ilki önerilen
     GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"),
@@ -387,11 +388,8 @@ class Sayfa(DuzenStudyo):
         self.sayfalar, self.ana, self.yer, self.bilgi = [], [], 0, BILGI  # yer: açık sayfa, -1 ana sayfa
         self.belgeler, self._resimler = {}, {}  # geçmiş adımı -> belgenin o anki hâli; sayfa sırası -> küçük resim
         super()._panel_kur()
-        self.kutu_panel = QWidget()
-        f = QVBoxLayout(self.kutu_panel)
-        f.setContentsMargins(0, 4, 0, 6)
-        f.setSpacing(4)
-        f.addWidget(QLabel("Metin kutusu", objectName="grup"))
+        f = kart(self.secili_ic, "Metin kutusu")
+        self.kutu_panel = f.parentWidget()
 
         def satir(ad, o):
             s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
@@ -419,12 +417,28 @@ class Sayfa(DuzenStudyo):
         self.kutu_uydur = QPushButton(tema.simge("sigdir"), " Kutuyu metne uydur")
         self.kutu_uydur.clicked.connect(lambda: self._kutu_yaz(yuk=0))
         self.kutu_tasti = QLabel("Metin kutuya sığmıyor, sonu görünmüyor.", wordWrap=True)
-        self.kutu_tasti.setStyleSheet("color: #ff7b7b")
+        self.kutu_tasti.setObjectName("hata")
         f.addWidget(self.kutu_uydur)
         f.addWidget(self.kutu_tasti)
         d = self.secili_ic
         d.insertWidget(d.indexOf(self.vektor_panel), self.kutu_panel)
         self._sayfa_paneli()
+
+    def _ozet_boyutu(self):
+        mm = 25.4 / self.bilgi["dpi"]
+        return f"{self.s.w} × {self.s.h} px\n{self.s.w * mm:.0f} × {self.s.h * mm:.0f} mm, {self.bilgi['dpi']} dpi"
+
+    def _ozet_rengi(self):
+        import tasarim
+        return tasarim.zemin_rengi(self.s.katmanlar)
+
+    def zemin_boya(self, renk):
+        """Sayfanın en altına kilitli, düz renkli bir zemin koyar; varsa onun yerine."""
+        import tasarim
+        self._bekleyeni_yaz()
+        self.s.katmanlar = tasarim.zemin_koy(self.s.katmanlar, [tasarim.zemin(self.s.w, self.s.h, renk)], (tasarim.ZEMIN,))
+        self.s.aktif, self.s.ek = -1, []
+        self.adim()
 
     def _sayfa_paneli(self):
         self.sayfa_kap = QWidget()
@@ -456,8 +470,8 @@ class Sayfa(DuzenStudyo):
     def _sayfa_dugmeleri(self, s):
         for ad, ipucu, islev in (
                 ("yeni", "Yeni sayfa", self.sayfa_ekle), ("kopyala", "Sayfayı çoğalt", self.sayfa_cogalt),
-                ("sil", "Sayfayı sil", self.sayfa_sil), ("yukari", "Sayfayı öne al", lambda: self.sayfa_tasi(-1)),
-                ("asagi", "Sayfayı arkaya al", lambda: self.sayfa_tasi(1))):
+                ("yukari", "Sayfayı öne al", lambda: self.sayfa_tasi(-1)), ("asagi", "Sayfayı arkaya al", lambda: self.sayfa_tasi(1)),
+                ("sil", "Sayfayı sil", self.sayfa_sil)):
             b = QPushButton(tema.simge(ad), "")
             b.setToolTip(ipucu)
             b.setAccessibleName(ipucu)

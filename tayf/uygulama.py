@@ -1487,8 +1487,9 @@ class Pencere(AnaPencere):
     def _egri_kur(self, d, goster, degisti, sifirla):
         """Kanal düğmeleri, eğri ve sıfırlama; (düğme grubu, eğri) döndürür."""
         s, kanal, egri = QHBoxLayout(), QButtonGroup(self), Egri()
+        s.setSpacing(0)
         for i, (ad, _) in enumerate(KANALLAR):
-            b = QPushButton(ad, checkable=True, checked=i == 0)
+            b = QPushButton(ad, checkable=True, checked=i == 0, objectName="sekme")
             kanal.addButton(b, i)
             s.addWidget(b)
         kanal.idClicked.connect(lambda _: goster())
@@ -2785,7 +2786,7 @@ class Pencere(AnaPencere):
 
     def _yapay_etiketi(self, p):
         y = QLabel("● Yapay zekâ izinli")
-        y.setStyleSheet(f"color: {tema.VURGU}")
+        y.setObjectName("vurgulu")
         y.setVisible(self.e_yapay.isChecked())
         p.statusBar().addPermanentWidget(y)
         self.yapay_bilgiler.append(y)
@@ -3320,7 +3321,7 @@ def uygulama():
     tema.yazi_tiplerini_yukle(VERI)
     a.setStyleSheet(tema.stil(VERI))
     a.setWindowIcon(QIcon(tema.uygulama_simgesi()))
-    gecis.koyu_baslik(a)
+    gecis.bicimle(a)
     return a
 
 

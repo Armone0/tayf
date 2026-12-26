@@ -23,7 +23,7 @@ class Cizim(DuzenStudyo):
     def __init__(self):
         super().__init__()
         self._renk_yaz(QColor(tema.VURGU))
-        self._arac("kalem")
+        self._arac("tasi")
 
     def bos_sayfa(self, w=1920, h=1080):
         im = bos(w, h)

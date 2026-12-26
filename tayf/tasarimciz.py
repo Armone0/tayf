@@ -20,7 +20,7 @@ import yaziefekt
 from arsiv import duz
 from duzen import DuzenTuvali, kutusu
 from katman import Katman, resim_oku, taban
-from parcalar import VURGU, Kaydirici
+from parcalar import VURGU, Kaydirici, kart
 from sayfa import EN_COK, KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
@@ -352,9 +352,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.secenek.setVisible(ad != "tasi")  # araçlar menüde durur; şerit yalnız biri seçilince çıkar
 
     def _yazi_paneli(self):
-        self.yazi_panel = QWidget()
-        f = QVBoxLayout(self.yazi_panel)
-        f.setContentsMargins(0, 4, 0, 6)
+        f = kart(self.secili_ic, "Yazı")
+        self.yazi_panel = f.parentWidget()
         f.setSpacing(6)
         self.y_metin = self.s.kutu = MetinKutusu()
         self.y_metin.setPlaceholderText("Yazını buraya ya da tuvalin üstüne yaz")
@@ -427,16 +426,15 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         f.addWidget(self.y_kavis)
 
         def ornek(tur):
-            koyu = tur == "neon"
-            k = T.yazi("Aa", 0, 0, 200, 92, "#ff2bd6" if koyu else "#2747c9", kalin=True)
+            k = T.yazi("Aa", 0, 0, 200, 92, "#ff2bd6" if tur == "neon" else "#eceaf4" if tema.KOYU else "#2747c9", kalin=True)
             k.y = 66
             k.yazi["efekt"] = yaziefekt.yeni(tur, k.yazi["renk"]) if tur else None
             k.degisti()
-            return ciz([k], 200, 132, 62, 41, zemin="#15171c" if koyu else "#f2efe9")
+            return ciz([k], 200, 132, 62, 41, zemin="#15171c" if tur == "neon" else tema.DUGME if not tema.KOYU else "#4c4c56" if tur in ("golge", "kalkik") else "#2c2c31")
         self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 64, 43, True, pay=0, birak=False), tur)
                                                 for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 4)
         f.addWidget(self.efekt_izgara)
-        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(), None, {}
+        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(objectName="bosluk"), None, {}
         QVBoxLayout(self.efekt_panel).setContentsMargins(0, 0, 0, 0)
         f.addWidget(self.efekt_panel)
         self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yazi_panel)
@@ -461,7 +459,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         s.setSpacing(4)
         self._sayfa_dugmeleri(s)
         yeni = s.itemAt(0).widget()
-        for i, r in ((3, "sola_ok"), (4, "saga_ok")):  # şerit yatay
+        for i, r in ((2, "sola_ok"), (3, "saga_ok")):  # şerit yatay
             s.itemAt(i).widget().setIcon(tema.simge(r))
         s.removeWidget(yeni)
         d.insertWidget(1, yeni)  # son sayfanın yanında
@@ -512,7 +510,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             ray.widgetForAction(a).setObjectName("bolum")
             self.e_bolum[kod] = a
         self.addToolBar(Qt.LeftToolBarArea, ray)
-        b = QAction(tema.simge("sigdir"), "Boyut", self)
+        b = QAction(tema.simge("sigdir"), " Boyut", self)
         b.setToolTip("Tasarımı başka bir boyuta uyarla: gönderiden hikâyeye, sunuma, afişe")
         b.triggered.connect(self.belge_ayarlari)
         self.foto_araclari.append(b)
@@ -1076,6 +1074,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         cok = sum(bool(k.vektor) for k in self._hedefler()) > 1 if self.s.katman() else False
         for b in self.islem_d:  # tek şekilde anlamsız; gruplamayla karışmasın
             b.setVisible(cok)
+        k = self.s.katman()
+        self.islem_kart.setVisible(cok or bool(k and k.vektor and k.vektor.get("parcalar")))
 
     # --- fotoğraf ---
 
