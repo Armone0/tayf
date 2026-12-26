@@ -677,17 +677,20 @@ def test_kutu_cek():
     k, o = c.s.katman(), c.yer_kutu["x"]
     L, ilk, sira = o.lineEdit(), o.value(), c.sira
     c.move(c.pos() + QPoint(400, 300) - L.mapToGlobal(QPoint()))  # kutu ekranın ortasında: kenara varan imleç öbür kenara atlar
+    QTest.qWait(300)  # Windows pencereyi sonradan taşır; çekiş yer değişirken başlamasın
+    yerler = []
 
     def cek(*xler, tus=Qt.NoModifier):
         QTest.mousePress(L, Qt.LeftButton, Qt.NoModifier, QPoint(20, 8))
         for x in xler:
             q = QPoint(20 + x, 8)
             QApplication.sendEvent(L, QMouseEvent(QEvent.MouseMove, QPointF(q), QPointF(L.mapToGlobal(q)), Qt.NoButton, Qt.LeftButton, tus))
+            yerler.append((L.mapToGlobal(q).x(), o.value(), QApplication.primaryScreen().geometry().width()))
             QTest.qWait(450)  # beklenirse de adım bölünmez
         assert c.sira == sira
         QTest.mouseRelease(L, Qt.LeftButton, Qt.NoModifier, QPoint(20 + xler[-1], 8))
     cek(5, 25, 45)
-    assert o.value() == ilk + 40 and abs(k.x - 190) < 1, (o.value(), ilk, k.x)
+    assert o.value() == ilk + 40 and abs(k.x - 190) < 1, (o.value(), ilk, k.x, yerler)
     assert c.sira == sira + 1 and not o.hasFocus() and not L.hasSelectedText(), (c.sira, sira, o.hasFocus(), L.selectedText())
     c.git(-1)
     assert o.value() == ilk and c.sira == sira
