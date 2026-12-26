@@ -1041,7 +1041,7 @@ class TahtaPenceresi(AnaPencere):
         s.setContentsMargins(0, 8, 0, 0)
         s.setSpacing(4)
         for x in (("yukari", "Öne getir (Ctrl+])", lambda: self.sirala(1)), ("asagi", "Arkaya gönder (Ctrl+[)", lambda: self.sirala(-1)),
-                  ("kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("birlestir", "Grupla (Ctrl+G)", self.grupla), None, ("sil", "Sil (Delete)", self.sil)):
+                  ("kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("grup", "Grupla (Ctrl+G)", self.grupla), None, ("sil", "Sil (Delete)", self.sil)):
             if not x:
                 s.addStretch(1)
                 continue

@@ -1507,8 +1507,6 @@ class Sahne(QWidget):
         c = QPainter(self)
         c.fillRect(self.rect(), QColor(tema.TUVAL))
         if not self.w:
-            c.setPen(QColor(tema.YAZI3))
-            c.drawText(self.rect(), Qt.AlignCenter, "Dosya menüsünden bir fotoğraf aç ya da yeni tuval oluştur.")
             return
         T, o = self.gorunus(), self.devicePixelRatioF()
         alan = T.mapRect(self.alan())
@@ -1545,8 +1543,12 @@ class Sahne(QWidget):
                 QPointF(alan.left(), q.y()), QPointF(alan.right(), q.y()))
         kose, t = self._tutamaclar()
         if kose:
+            for renk, kalin in (("#ffffff", 3), (VURGU, 1.3)):  # beyaz kenar: çerçeve turuncu şekilde de görünsün
+                c.setPen(QPen(QColor(renk), kalin))
+                c.drawPolygon(QPolygonF(kose))
+            c.setPen(QPen(QColor("#ffffff"), 3))
+            c.drawEllipse(t["dondur"][0], 5, 5)
             c.setPen(QPen(VURGU, 1.3))
-            c.drawPolygon(QPolygonF(kose))
             c.setBrush(Qt.white)
             for q in kose:
                 c.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
@@ -1731,6 +1733,7 @@ class SecimPenceresi(QDialog):
 
 class Studyo(AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
+    ACMA = ("Fotoğraf aç", "ac")  # boş ekrandaki ikinci düğme
     bolume_git = pyqtSignal(int)
     resim_gonderildi = pyqtSignal(str, QImage, str)  # GONDER'deki hedef, işin tek resmi, adı
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Umay'daki tasarıma", "tasarim", "tasarim"),
@@ -1770,6 +1773,7 @@ class Studyo(AnaPencere):
         for o in self.panel.findChildren((QComboBox, QAbstractSpinBox)):
             o.installEventFilter(self)
         self._menu_kur()
+        self.bos = self._bos_ekran(self.s, "Ne üstünde çalışacaksın?", "Dosyayı buraya da sürükleyebilirsin.", (("Yeni", "yeni", self.yeni_tuval), (*self.ACMA, self.fotograf_ac)))
         self._arac("tasi")
         self._yenile()
 
@@ -1777,6 +1781,8 @@ class Studyo(AnaPencere):
         if e.type() == QEvent.Wheel and isinstance(o, (QComboBox, QAbstractSpinBox)):
             e.ignore()  # panel kaydırılırken değer yanlışlıkla değişmesin
             return True
+        if o is self.panel_alan and e.type() == QEvent.Resize:
+            self.liste.setMaximumHeight(max(110, round(o.height() * 0.38)))
         return super().eventFilter(o, e)
 
     def _panel_kur(self):
@@ -1830,7 +1836,7 @@ class Studyo(AnaPencere):
         self.vektor_panel = QWidget()
         v = QVBoxLayout(self.vektor_panel)
         v.setContentsMargins(0, 4, 0, 6)
-        v.addWidget(QLabel("Şekil", objectName="grup"))
+        v.addWidget(QLabel("Görünüm", objectName="grup"))
         self.vektor_renk = {}
         for alan, ad in (("dolgu", "Dolgu"), ("cizgi", "Kenar")):
             kutu_, b = QCheckBox(ad), QPushButton(" Renk")
@@ -1870,6 +1876,7 @@ class Studyo(AnaPencere):
             b.clicked.connect(lambda _, f=f: self.sekil_islem(f))
             s.addWidget(b)
         if self.CIZIM:
+            v.addWidget(QLabel("Alttaki şekille", objectName="grup"))
             v.addLayout(s)
         d.addWidget(self.vektor_panel)
         self.ayar_panel, self.ayar_kurulu, self.kanal = QWidget(), None, 0
@@ -1931,8 +1938,9 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.ayar_ekle_d.setMinimumWidth(136)
         s.addWidget(self.ayar_ekle_d)
         self.ayar_ekle_d.setHidden(self.CIZIM)
+        d.addStretch(1)
         d.addLayout(s)
-        d.addWidget(self.liste, 1)
+        d.addWidget(self.liste, 1000)  # payı _liste_boyu ile sınırlı: üstteki ayarlar değişince yeri zıplamaz
         s = QHBoxLayout()
         s.setSpacing(4)
         for ad, ipucu, islev in (
@@ -1953,10 +1961,14 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         alan = QScrollArea(widgetResizable=True)  # alçak ekranda pencere taşmasın, panel kaysın
         alan.setFrameShape(QScrollArea.NoFrame)
         alan.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        alan.setFixedWidth(310)
+        alan.setMinimumWidth(290)
+        alan.setMaximumWidth(440)
         alan.setWidget(kap)
+        alan.installEventFilter(self)
+        self.panel_alan = alan
         dok.setWidget(alan)
         self.addDockWidget(Qt.RightDockWidgetArea, dok)
+        self.resizeDocks([dok], [310], Qt.Horizontal)
 
     def _menu_kur(self):
         E, cubuk = self._eylem, self.menuBar()
@@ -2539,6 +2551,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         for e in self.secim_eylem:
             e.setEnabled(s.secim is not None)
         self.panel.setEnabled(var)
+        self.bos.setVisible(not var)
         self.e_geri.setEnabled(self.sira > 0)
         self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
         if var:
@@ -2633,7 +2646,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             self.arac_grubu[ad].setDefaultAction(self.e_arac[ad])
         self.arac_panel.setVisible(ad != "tasi")
         self.arac_simge.setPixmap(tema.simge(ad, tema.VURGU).pixmap(16, 16))
-        self.arac_baslik.setText(ARAC_AD[ad])
+        self.arac_baslik.setText("Yeni şekil" if ad == "sekil" else ARAC_AD[ad])
         self._renk_yaz(self.s.renk)
         self.renk.setVisible(ad not in ("tasi", "silgi", "leke", "klon", "sivi"))
         self.boy.setVisible(ad in ("firca", "silgi", "leke", "klon", "sivi", "hizli"))

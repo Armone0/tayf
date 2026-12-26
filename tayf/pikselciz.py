@@ -923,7 +923,7 @@ class PikselPenceresi(Kareler, AnaPencere):
         s.setSpacing(4)
         for r, ad, f in (("yeni", "Yeni katman (Shift+N)", self.kat_ekle), ("kopyala", "Katmanı çoğalt (Ctrl+J)", self.kat_cogalt),
                          ("yukari", "Bir üste al", lambda: self.kat_tasi(1)), ("asagi", "Bir alta al", lambda: self.kat_tasi(-1)),
-                         ("birlestir", "Alttakiyle birleştir (Ctrl+Shift+E)", self.kat_birlestir)):
+                         ("alta_kat", "Alttakiyle birleştir (Ctrl+Shift+E)", self.kat_birlestir)):
             self._dugme(s, r, ad, f)
         s.addStretch(1)
         self._dugme(s, "sil", "Katmanı sil", self.kat_sil)

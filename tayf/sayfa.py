@@ -19,7 +19,7 @@ import tema
 from duzen import DuzenStudyo, DuzenTuvali
 from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
 from onizle import Onizleme
-from parcalar import Kaydirici, ayrac
+from parcalar import Kaydirici, KartCizer, ayrac
 
 # ad: (birim, en, boy, dpi). Baskı boyları mm'dir, piksel karşılığı dpi'ye göre bulunur.
 BOYUTLAR = {"A4 (210 x 297 mm)": ("mm", 210, 297, 300), "A5 (148 x 210 mm)": ("mm", 148, 210, 300),
@@ -265,10 +265,7 @@ class SayfaTuvali(DuzenTuvali):
 
     def paintEvent(self, e):
         if not self.w:
-            c = QPainter(self)
-            c.fillRect(self.rect(), QColor(tema.TUVAL))
-            c.setPen(QColor(tema.YAZI3))
-            c.drawText(self.rect(), Qt.AlignCenter | Qt.TextWordWrap, "Dosya menüsünden yeni belge oluştur ya da bir belge aç.")
+            QPainter(self).fillRect(self.rect(), QColor(tema.TUVAL))
             return
         super().paintEvent(e)
 
@@ -355,6 +352,7 @@ class Sayfa(DuzenStudyo):
     AD, BOLUM, RENK_ADI, CIZIM = "Ulukayın", 3, "Çizim rengi", True
     UZANTI, TUR, SAHNE = ".tsf", "Sayfa belgesi (*.tsf)", SayfaTuvali
     METIN = Metin
+    ACMA = ("Belge aç", "klasor")
     VARSAYILAN = BILGI  # yeni belgenin ayarları
     CIKTI = ("pdf", "png", "jpg")  # dışa aktarma türleri, ilki önerilen
     GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"))
@@ -421,7 +419,7 @@ class Sayfa(DuzenStudyo):
         ayrac(d, 4)
         self.sayfa_liste = QListWidget(objectName="maskeler")
         self.sayfa_liste.setIconSize(QSize(64, 90))
-        self.sayfa_liste.setWordWrap(True)
+        self.sayfa_liste.setItemDelegate(KartCizer(self.sayfa_liste))
         self.sayfa_liste.setAccessibleName("Sayfalar")
         self.sayfa_liste.currentRowChanged.connect(lambda i: i >= 0 and self.sayfaya_git(i))
         d.addWidget(self.sayfa_liste, 1)

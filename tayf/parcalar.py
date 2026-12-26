@@ -9,7 +9,7 @@ import numpy as np
 from PyQt5.QtCore import QEvent, QMutex, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, QWaitCondition, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
-                             QSlider, QToolBar, QToolButton, QWidget)
+                             QSlider, QStyledItemDelegate, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import islem
 import tema
@@ -79,6 +79,30 @@ class AnaPencere(QMainWindow):
         b.show()
         b.raise_()
         self.bildirim_sure.start() if yol or dugme else self.bildirim_sure.stop()
+
+    def _bos_ekran(self, tuval, baslik, aciklama, dugmeler):
+        """Açık iş yokken tuvalin ortasında duran karşılama. dugmeler: (yazı, simge, işlev); ilki asıl düğmedir."""
+        b = QWidget(tuval, objectName="bos")
+        b.setCursor(Qt.ArrowCursor)
+        b.setFixedSize(460, 210)
+        d = QVBoxLayout(b)
+        d.setContentsMargins(24, 30, 24, 26)
+        d.setSpacing(10)
+        for metin, ad in ((baslik, "bosbaslik"), (aciklama, "ipucu")):
+            o = QLabel(metin, objectName=ad)
+            o.setAlignment(Qt.AlignCenter)
+            d.addWidget(o)
+        d.addSpacing(8)
+        s = QHBoxLayout()
+        s.addStretch(1)
+        for i, (ad, simge, islev) in enumerate(dugmeler):
+            x = QPushButton(tema.simge(simge, tema.YAZI if i else tema.VURGU_YAZI), f" {ad}", objectName="" if i else "ana")
+            x.clicked.connect(lambda _, f=islev: f())
+            s.addWidget(x)
+        s.addStretch(1)
+        d.addLayout(s)
+        QVBoxLayout(tuval).addWidget(b, 0, Qt.AlignCenter)
+        return b
 
     def _eylem(self, menu, ad, islev, kisayol=None, secmeli=False, foto=True, grup=None):
         e = QAction(ad, self, checkable=secmeli)
@@ -412,6 +436,15 @@ class _Cubuk(QSlider):
 class _Kutu(QDoubleSpinBox):
     def wheelEvent(self, e):
         e.ignore()
+
+
+class KartCizer(QStyledItemDelegate):
+    """Sayfa listelerinde küçük resmi ortaya, numarayı altına koyar."""
+
+    def initStyleOption(self, o, i):
+        super().initStyleOption(o, i)
+        o.decorationPosition = o.Top
+        o.decorationAlignment = o.displayAlignment = Qt.AlignCenter
 
 
 class Kaydirici(QWidget):
