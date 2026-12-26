@@ -13,7 +13,7 @@ from muzikparca import Resimli, Sor, nota_adi
 
 class SahneGorunumu(Resimli):
     """Kutular. Tıklanan kutu sırası gelince başlar, çalana tıklanınca durur; sütun başlığı hepsini birden başlatır."""
-    SOL, UST, ARA, EN_AZ = 44, 34, 4, 38
+    SOL, UST, ARA, EN_AZ = 44, 34, 4, 20
 
     def __init__(self, P):
         super().__init__()
