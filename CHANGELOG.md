@@ -2,16 +2,11 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
-
-### Eklendi
-
-- **Korkut, gerçek çalgılar:** 26 gerçek çalgı kaydı eklendi: keman, viyola, viyolonsel, kontrbas; flüt, obua, klarnet, fagot, saksafon, trompet, trombon, korno, tuba; boru orgu, akordeon, marimba, vibrafon ve başkaları. Tuşa bastıkça ses sürer. Alkış, marakas, bongo, konga, kahon, üçgen zil ve timpani gibi 11 gerçek vurmalı da var. Pop, Rock ve Film müziği şablonları gerçek çalgılarla açılır.
-
 ## [2.17] - 2026-12-26
 
 ### Eklendi
 
+- **Korkut, gerçek çalgılar:** 26 gerçek çalgı kaydı eklendi: keman, viyola, viyolonsel, kontrbas; flüt, obua, klarnet, fagot, saksafon, trompet, trombon, korno, tuba; boru orgu, akordeon, marimba, vibrafon ve başkaları. Tuşa bastıkça ses sürer. Alkış, marakas, bongo, konga, kahon, üçgen zil ve timpani gibi 11 gerçek vurmalı da var. Pop, Rock ve Film müziği şablonları gerçek çalgılarla açılır.
 - **Umay:** yazı iki yana yaslanabilir.
 - **Korkut, Sesler:** projedeki kayıt yeniden adlandırılır ve silinir. Kullanılan kayıt silinmez; geri alınca eski kayıt döner.
 - **Korkut, Ölçerler:** yükseklik hedefi seçilir: -14 (Spotify, YouTube), -16 (Apple Music), -23 LUFS (televizyon).
