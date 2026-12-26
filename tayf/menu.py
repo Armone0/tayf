@@ -34,8 +34,7 @@ SOLUK = 0.6  # seçili olmayan dalların ışık kolundaki parlaklık (1 tam)
 
 def _karis(a, b, o):
     """a ile b renklerinin arası; o 0'da a, 1'de b."""
-    a, b = QColor(a), QColor(b)
-    return QColor(*(round(x + (y - x) * o) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3])))
+    return QColor(tema.karis(QColor(a).name(), QColor(b).name(), o))
 
 
 def _yazi(c, r, metin, boy, renk, kalin=False, hiza=Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap):
@@ -66,7 +65,7 @@ class Kart(QAbstractButton):
         self.renk, self.is_ = next(r for r, (_, k) in zip(tema.LOGO, DALLAR) if sira in k), None
         self.vurgu = 0.0  # 0 sönük, 1 seçili; arası AnaMenu._yumusat ile geçilir
         self.ust = any(k[0] == sira for _, k in DALLAR)  # ışık kolu bu karta iner
-        self.simge = tema._ciz(simge, self.renk, 108, 1.4)
+        self.simge = simge
         self.ipucu = f"{self.acik}\n{koken}"
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -108,13 +107,13 @@ class Kart(QAbstractButton):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         w, h = self.width(), self.height()
         kalem = 1 + self.vurgu
-        c.setBrush(_karis(tema.PANEL, tema.CUBUK, self.vurgu))
-        c.setPen(QPen(_karis(tema.CIZGI, self.renk, self.vurgu), kalem))
+        c.setBrush(_karis(tema.KART, tema.UZERI, self.vurgu))
+        c.setPen(QPen(_karis(tema.KART_KENAR, self.renk, self.vurgu), kalem))
         c.drawRoundedRect(QRectF(0, 0, w, h).adjusted(kalem / 2, kalem / 2, -kalem / 2, -kalem / 2), 14, 14)
         if self.ust:
             en = self.parent().kol_en
             c.fillRect(QRectF((w - en) / 2, 0, en, 4), QColor(self.renk))
-        _kart_ici(c, QRectF(0, 0, w, h), self.simge, self.ad, self.tur, 21, tema.YAZI, QColor(self.renk).lighter(118), True)
+        _kart_ici(c, QRectF(0, 0, w, h), tema._ciz(self.simge, self.renk, 108, 1.4), self.ad, self.tur, 21, tema.YAZI, QColor(self.renk).lighter(118) if tema.KOYU else QColor(self.renk).darker(135), True)
         if self.is_:  # açık iş var; adı ve durumu ipucunda
             c.setPen(Qt.NoPen)
             c.setBrush(QColor(self.renk))
@@ -140,7 +139,6 @@ class AnaMenu(QWidget):
         self.adimla = QTimer(self, interval=15, timeout=self._yumusat)
         self.birak = QTimer(self, singleShot=True, interval=180, timeout=self._vurguyu_birak)  # kartlar arasındaki boşlukta sönmesin
         self.setFocusPolicy(Qt.StrongFocus)  # açılınca hiçbir kart seçili görünmesin; Sekme tuşu ilk karta geçer
-        self.arti = [tema._ciz("yeni", _karis(tema.PANEL, r, 0.45).name(), 108, 1.4) for r in tema.LOGO]  # soluk: daha yapılmadı
         self.kartlar = [Kart(self, i) for i in range(len(MODULLER))]
         for i, k in enumerate(self.kartlar):
             k.clicked.connect(lambda _, i=i: self.secildi.emit(i))
@@ -276,13 +274,17 @@ class AnaMenu(QWidget):
             son = _karis(tema.TUVAL, renk, SOLUK + (1 - SOLUK) * self.parlak[i])  # saydam değil: kollar üst üste gelince leke olmasın
             g.setColorAt(1, son)
             c.fillPath(yol, g)
-            sol = i < n / 2  # dalın adı, kolun geldiği yönün tersinde durur
-            r = QRectF(yerler[0].x() + 2 if sol else orta + KOL / 2 + 10, yerler[0].y() - 28, yerler[0].width() / 2 - KOL / 2 - 12, 22)
+            sol = i < n / 2  # dalın adı, kolun geldiği yönün tersinde, kartın kenarına yaslı durur
+            r = QRectF(yerler[0].x() + 4 if sol else orta + KOL / 2 + 6, yerler[0].y() - 28, yerler[0].width() / 2 - KOL / 2 - 10, 22)
             if r.width() >= 80:  # dar pencerede kolların altında kalır
-                _yazi(c, r, ad, 13, tema.YAZI2, True, (Qt.AlignRight if sol else Qt.AlignLeft) | Qt.AlignVCenter)
+                _yazi(c, r.adjusted(14 if sol else 0, 0, 0 if sol else -14, 0), ad, 13, tema.YAZI2, True, (Qt.AlignLeft if sol else Qt.AlignRight) | Qt.AlignVCenter)
+                c.setPen(Qt.NoPen)
+                c.setBrush(QColor(renk))
+                c.drawEllipse(QPointF(r.x() + 5 if sol else r.right() - 5, r.center().y() + 1), 3, 3)
             for j, (k, r) in enumerate(zip(dal, map(QRectF, yerler))):
                 if j:
-                    c.fillRect(QRectF(orta - 3, r.y() - SATIR_ARA, 6, SATIR_ARA), son)
+                    ara = QRectF(orta - 3, r.y() - SATIR_ARA, 6, SATIR_ARA)
+                    c.fillRect(ara, son) if isinstance(k, int) else c.fillRect(ara.adjusted(0, 4, 0, -4), _karis(tema.TUVAL, son, 0.5))  # yapılmamışa kesik iner
                 if isinstance(k, int):
                     continue
                 c.setBrush(QColor(tema.PANEL))
@@ -290,9 +292,9 @@ class AnaMenu(QWidget):
                 c.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
                 if not j:
                     c.fillRect(QRectF(orta - self.kol_en / 2, r.y(), self.kol_en, 4), QColor(renk))
-                _kart_ici(c, r, self.arti[i], k, "Yakında", 18, tema.YAZI2, tema.YAZI3, False)
+                _kart_ici(c, r, tema._ciz("saat", _karis(tema.PANEL, renk, 0.45).name(), 108, 1.4), k, "Yakında", 18, tema.YAZI2, tema.YAZI3, False)
         c.setPen(Qt.NoPen)
-        c.setBrush(QColor("#f4f1ea"))
+        c.setBrush(QColor("#f4f1ea" if tema.KOYU else tema.YAZI))
         c.drawRoundedRect(QRectF((W - CUBUK_EN) / 2, self.ust, CUBUK_EN, CUBUK_BOY), CUBUK_BOY / 2, CUBUK_BOY / 2)
         _yazi(c, QRectF(0, self.ust - 60, W, 40), "Ne yapmak istiyorsun?", 24, tema.YAZI, True, Qt.AlignCenter)
         _yazi(c, QRectF(20, self.height() - 42, W - 40, 20), self.ipucu, 12, tema.YAZI3, hiza=Qt.AlignCenter)

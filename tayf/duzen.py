@@ -435,9 +435,9 @@ class DuzenStudyo(Studyo):
     # --- belge özeti: seçim yokken panelin tepesinde durur ---
 
     def _ozet_kur(self):
-        d = kart(self.panel.layout(), self.OZET)
+        d = kart(self.ozellikler.layout(), self.OZET)
         self.ozet_kart = d.parentWidget()
-        self.panel.layout().insertWidget(0, self.ozet_kart)
+        self.ozellikler.layout().insertWidget(0, self.ozet_kart)
 
         def satir(ad, o):
             s, e = QHBoxLayout(), QLabel(ad, objectName="ad")

@@ -8,7 +8,7 @@ from contextlib import contextmanager
 
 from PyQt5.QtCore import QEasingCurve, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
 from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import QApplication, QComboBox, QListView, QMenu, QMenuBar, QStyle, QStyledItemDelegate, QWidget
+from PyQt5.QtWidgets import QAbstractButton, QApplication, QComboBox, QListView, QMenu, QMenuBar, QStyle, QStyledItemDelegate, QWidget
 
 import tema
 
@@ -36,7 +36,7 @@ def yumusat(m):
 
 def menuyu_sigdir(m):
     """Pencerenin altından taşan menüyü düğmesinin üstüne, sağ tık menüsünü pencerenin içine alır."""
-    d = getattr(m, "dugme", None)
+    d = getattr(m, "dugme", None) or (m.parentWidget() if isinstance(m.parentWidget(), QAbstractButton) else None)
     p = (d or m.parentWidget()) and (d or m.parentWidget()).window()
     if hasattr(m, "yon") or not p or p is m or any(isinstance(w, (QMenu, QMenuBar)) for w in m.menuAction().associatedWidgets()):
         return

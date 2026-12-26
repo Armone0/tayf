@@ -710,9 +710,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         s, b = QHBoxLayout(), MenuDugmesi(tema.simge("yeni"), "Efekt ekle")
         m = QMenu(b)
         for grup, turler in sesefekt.GRUPLAR:
-            m.addAction(grup).setEnabled(False)  # bölüm başlığı
+            z = m.addMenu(grup)  # hepsi tek listede ekrana sığmıyor
             for tur in turler:
-                m.addAction(f"   {sesefekt.EFEKTLER[tur].AD}", lambda tur=tur: self.efekt_ekle(tur))
+                z.addAction(sesefekt.EFEKTLER[tur].AD, lambda tur=tur: self.efekt_ekle(tur))
         m.addSeparator()
         z = m.addMenu("VST3 efektleri")
         z.aboutToShow.connect(lambda z=z: self._eklenti_menusu(z, False, self.eklenti_efekti))

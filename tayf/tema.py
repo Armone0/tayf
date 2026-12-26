@@ -105,6 +105,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "goz": "M2 10c2-3.5 4.8-5.5 8-5.5s6 2 8 5.5c-2 3.5-4.8 5.5-8 5.5S4 13.5 2 10z M10 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z",
     "gozkapali": "M2 10c2-3.5 4.8-5.5 8-5.5s6 2 8 5.5c-2 3.5-4.8 5.5-8 5.5S4 13.5 2 10z M3 17L17 3",
     "yeni": "M10 4v12 M4 10h12",
+    "saat": "M10 3a7 7 0 1 0 0.010 0 M10 6v4.200l3 1.800",
     "gonder": "M3 10h13 M11 5l5 5-5 5",
     "kopyala": "M7 7h10v10H7z M13 7V3H3v10h4",
     "yukari": "M10 16V4 M5 9l5-5 5 5",
@@ -274,7 +275,7 @@ def renk_simgesi(renk):
         c.setRenderHint(QPainter.Antialiasing)
         c.scale(oran, oran)
         yol, r = QPainterPath(), QColor(renk or "#00000000")
-        yol.addRoundedRect(QRectF(1.5, 1.5, 13, 13), 2, 2)
+        yol.addEllipse(QRectF(1.5, 1.5, 13, 13))  # yuvarlak: kare olanı onay kutusuna benziyordu
         c.setClipPath(yol)
         if r.alpha() < 255:
             for i in range(16):
@@ -427,7 +428,10 @@ QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURG
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
 QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}
 QPushButton#ana:focus, QToolButton#ana:focus {{ border: 2px solid {VURGU_YAZI}; }}
-QToolButton#ana:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QPushButton#ana:disabled, QToolButton#ana:disabled {{ background: {PANEL}; border-color: {CIZGI}; color: {KAPALI}; }}
+QPushButton#sekme {{ background: transparent; color: {YAZI2}; border: none; border-bottom: 2px solid {CIZGI}; border-radius: 0; padding: 6px 4px; }}
+QPushButton#sekme:hover {{ color: {YAZI}; background: {UZERI}; }}
+QPushButton#sekme:checked {{ color: {VURGU}; border-bottom-color: {VURGU}; }}
 QToolButton#panel:checked {{ background: transparent; border-color: transparent; }}
 QToolButton#panel:checked:hover {{ background: {UZERI}; }} QToolButton#panel:focus {{ border-color: {VURGU}; }}
 QToolButton#sifirla {{ padding: 0; }}

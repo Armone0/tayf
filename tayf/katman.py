@@ -1889,8 +1889,8 @@ class Studyo(AnaPencere):
         if e.type() == QEvent.Wheel and isinstance(o, (QComboBox, QAbstractSpinBox)):
             e.ignore()  # panel kaydırılırken değer yanlışlıkla değişmesin
             return True
-        if o is self.panel_alan and e.type() == QEvent.Resize:
-            self.katman_kart.setMaximumHeight(max(190, round(o.height() * 0.38) + 80))  # üstteki ayarlar değişince yeri zıplamaz
+        if o is self.panel and e.type() == QEvent.Resize:
+            self.katman_kart.setMaximumHeight(max(190, round(o.height() * 0.3) + 80))  # üstteki ayarlar değişince yeri zıplamaz
         return super().eventFilter(o, e)
 
     def _panel_kur(self):
@@ -1898,7 +1898,7 @@ class Studyo(AnaPencere):
         d = QVBoxLayout(kap)
         d.setContentsMargins(8, 8, 8, 8)
         d.setSpacing(8)
-        self.panel = kap
+        self.ozellikler = kap
         # Seçili katmanın simgeli başlığı, altında kart kart ayarları.
         self.secili_panel, self.secili_simge, self.secili_ad = QWidget(), QLabel(), QLabel(objectName="altbaslik")
         self.secili_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # uzun ad paneli genişletmesin
@@ -2052,9 +2052,14 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         d = dis
         self.ayar_ekle_d.setMinimumWidth(136)
         d.addStretch(1)
-        d = kart(d, "Katmanlar", self.ayar_ekle_d)
+        self.panel = QWidget()  # ayarlar üstte kayar, katmanlar altta hep görünür
+        dis = QVBoxLayout(self.panel)
+        dis.setContentsMargins(0, 0, 0, 0)
+        dis.setSpacing(0)
+        alt = QVBoxLayout()
+        alt.setContentsMargins(8, 0, 8, 8)
+        d = kart(alt, "Katmanlar", self.ayar_ekle_d)
         self.katman_kart = d.parentWidget()
-        dis.setStretchFactor(self.katman_kart, 1000)
         self.ayar_ekle_d.setHidden(self.CIZIM)  # düzene girdikten sonra: önce gösterilse ayrı pencere olarak açılırdı
         d.addWidget(self.liste, 1)
         s = QHBoxLayout()
@@ -2080,9 +2085,12 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         alan.setMinimumWidth(300)
         alan.setMaximumWidth(440)
         alan.setWidget(kap)
-        alan.installEventFilter(self)
+        alan.setMinimumHeight(120)
+        dis.addWidget(alan, 1000)
+        dis.addLayout(alt, 700)
+        self.panel.installEventFilter(self)
         self.panel_alan = alan
-        dok.setWidget(alan)
+        dok.setWidget(self.panel)
         self.addDockWidget(Qt.RightDockWidgetArea, dok)
         self.resizeDocks([dok], [310], Qt.Horizontal)
 

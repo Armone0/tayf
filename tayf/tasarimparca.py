@@ -60,7 +60,7 @@ class Kutucuk(QAbstractButton):
         c.restore()
         c.setBrush(Qt.NoBrush)
         if not self.pay:  # koyu renk panele karışmasın
-            c.setPen(QPen(QColor(255, 255, 255, 50), 1))
+            c.setPen(QPen(QColor(255, 255, 255, 40) if tema.KOYU else QColor(0, 0, 0, 40), 1))
             c.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
         if ustunde or self.secili:
             c.setPen(QPen(VURGU, 1.5))

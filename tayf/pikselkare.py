@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QComboBox, QDialog, QDockWidget, QFormLayout, QHBox
 import piksel as P
 import tema
 from katman import _dugmeler
-from parcalar import VURGU
+from parcalar import VURGU, YerliMenu
 
 ONCE, SONRA = (214, 70, 60), (60, 120, 220)  # soğan zarında önceki ve sonraki karelerin rengi
 ETIKET_RENK = ("#c4483f", "#3f7fbf", "#35a66f", "#b83b7e", "#a0703f", "#6b5fb0")
@@ -299,7 +299,7 @@ class Kareler:
         d.addWidget(a, 1000)  # kare az iken düğmeler son karenin yanında durur
         self.yeni_d = b = dugme("yeni", "Yeni kare (Alt+N)\nSeçili karenin kopyası olur; üstünde küçük bir değişiklik yap.\nBomboş kare yandaki okta (Alt+B)", self.kare_ekle, "Yeni kare")
         b.setPopupMode(QToolButton.MenuButtonPopup)
-        m = QMenu(b)
+        m = YerliMenu(b, "ust")
         m.addAction("Boş kare\tAlt+B", lambda: self.kare_ekle(False))
         b.setMenu(m)
         d.addWidget(b)

@@ -426,12 +426,11 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         f.addWidget(self.y_kavis)
 
         def ornek(tur):
-            koyu = tur == "neon"
-            k = T.yazi("Aa", 0, 0, 200, 92, "#ff2bd6" if koyu else "#2747c9", kalin=True)
+            k = T.yazi("Aa", 0, 0, 200, 92, "#ff2bd6" if tur == "neon" else "#eceaf4" if tema.KOYU else "#2747c9", kalin=True)
             k.y = 66
             k.yazi["efekt"] = yaziefekt.yeni(tur, k.yazi["renk"]) if tur else None
             k.degisti()
-            return ciz([k], 200, 132, 62, 41, zemin="#15171c" if koyu else "#f2efe9")
+            return ciz([k], 200, 132, 62, 41, zemin="#15171c" if tur == "neon" else tema.DUGME if not tema.KOYU else "#4c4c56" if tur in ("golge", "kalkik") else "#2c2c31")
         self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 64, 43, True, pay=0, birak=False), tur)
                                                 for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 4)
         f.addWidget(self.efekt_izgara)
@@ -511,7 +510,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             ray.widgetForAction(a).setObjectName("bolum")
             self.e_bolum[kod] = a
         self.addToolBar(Qt.LeftToolBarArea, ray)
-        b = QAction(tema.simge("sigdir"), "Boyut", self)
+        b = QAction(tema.simge("sigdir"), " Boyut", self)
         b.setToolTip("Tasarımı başka bir boyuta uyarla: gönderiden hikâyeye, sunuma, afişe")
         b.triggered.connect(self.belge_ayarlari)
         self.foto_araclari.append(b)
