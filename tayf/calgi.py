@@ -462,3 +462,28 @@ def hazir(ad):
 def hazir_adi(tur, ayar):
     """Ayarları hiç değişmemiş hazır sesin adı, yoksa boş."""
     return next((ad for h in HAZIR.values() for ad, (t, a) in h.items() if t == tur and {**varsayilan(t), **a} == ayar), "")
+
+
+# çalgı menüsünde gezerken duyulan kısa örnek: (perde, başlangıç, süre), saniye
+_EZGI = ((60, 0, 0.3), (64, 0.24, 0.3), (67, 0.48, 0.9))
+_TANIT = {"Davul": ((60, 0, 0.1),), "Bas": ((36, 0, 0.28), (36, 0.32, 0.14), (43, 0.48, 0.6)), "Akor ve zemin": ((48, 0, 1.0), (60, 0, 1.0), (64, 0, 1.0)),
+          "Tuşlu": ((60, 0, 0.9), (64, 0.12, 0.8), (67, 0.24, 0.7), (72, 0.36, 0.6)),
+          "Telli": tuple((p, i * 0.09, 1.3 - i * 0.09) for i, p in enumerate((48, 55, 60, 64, 67, 72)))}
+_TANIT_TUR = {"davul": _TANIT["Davul"], "baglama": ((62, 0, 0.3), (65, 0.26, 0.2), (64, 0.42, 0.2), (62, 0.58, 0.8)), "ney": ((69, 0, 0.55), (72, 0.5, 0.35), (71, 0.8, 0.8))}
+
+
+@lru_cache(80)
+def tanit(ad):
+    """Hazır sesin bir iki saniyelik örneği. Dönen dizi saklanır, değiştirilmez."""
+    tur, ayar = hazir(ad)
+    grup = next(g for g, h in HAZIR.items() if ad in h)
+    notalar = _TANIT_TUR.get(tur) or _TANIT.get(grup, _EZGI)
+    sesler = [(int(b * HIZ), uret(tur, ayar, p, int(s * HIZ))) for p, b, s in notalar]
+    n = min(max(b + x.shape[1] for b, x in sesler), int(2.4 * HIZ))
+    c = np.zeros((2, n), np.float32)
+    for b, x in sesler:
+        x = x[:, :n - b]
+        c[:, b:b + x.shape[1]] += x
+    m = min(n, 6000)
+    c[:, n - m:] *= np.linspace(1, 0, m, dtype=np.float32)
+    return c * (0.5 / max(float(np.abs(c).max()), 1e-6))

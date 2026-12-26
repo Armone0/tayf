@@ -21,6 +21,7 @@ import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
 from PyQt5.QtCore import QCoreApplication, QObject, pyqtSignal
 
+import calgi
 import motor
 
 # Burada PyQt5 yalnız ses aygıtı içindir; pencereyle ilgili bir şey yüklenirse ses işlemi boşuna büyür.
@@ -69,6 +70,8 @@ class Hizmet:
             m.istek.append(("no", a[0]))
         elif ad == "dinle":
             m.istek.append(("dinle", a[0]))
+        elif ad == "tanit":  # burada hesaplanır, pencere beklemez
+            m.istek.append(("dinle", calgi.tanit(a[0])))
         else:
             getattr(m, ad)(*a)
 
@@ -245,6 +248,10 @@ class SesMotoru(QObject):
     def dinle(self, x):
         """Kaydı projeden bağımsız çalar; None: durdurur."""
         self._yolla("dinle", x)
+
+    def tanit(self, ad):
+        """Hazır çalgının kısa örneğini çalar."""
+        self._yolla("tanit", ad)
 
     def sifirla(self):
         self._yolla("sifirla")
