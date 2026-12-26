@@ -122,6 +122,23 @@ def test_pptx_sekil(d):
     assert {"Formül", "Kare"} <= {k.ad for k in b["sayfalar"][0]} and len(r.eksikler()) == 2, r.eksikler()
 
 
+def test_pptx_tablo(d):
+    """Birleşik hücreler: yana ve aşağı birleşen kutu bütün satır ve sütunlarını kaplar. Kesikli ve oklu çizgi öyle kalır."""
+    def tc(ek="", ic=""):
+        return f"<a:tc {ek}>{yazi(('l', [(ic, 12, '000000', 'Arial', '')])) .replace('p:txBody', 'a:txBody') if ic else ''}<a:tcPr>{renk('FF0000') if ic else ''}</a:tcPr></a:tc>"
+    satirlar = [tc('rowSpan="2" gridSpan="2"', "Birleşik") + tc('rowSpan="2" hMerge="1"') + tc(ic="A"), tc('gridSpan="2" vMerge="1"') + tc('hMerge="1" vMerge="1"') + tc(ic="B"), tc(ic="C") * 3]
+    tablo = (f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="3" name="Tablo"/></p:nvGraphicFramePr><p:xfrm><a:off x="{emu(100)}" y="{emu(100)}"/><a:ext cx="{emu(300)}" cy="{emu(150)}"/></p:xfrm>'
+             f'<a:graphic><a:graphicData><a:tbl><a:tblGrid>{f"""<a:gridCol w="{emu(100)}"/>""" * 3}</a:tblGrid>' + "".join(f'<a:tr h="{emu(50)}">{s}</a:tr>' for s in satirlar) + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>")
+    cizgi = sp("Ok", xfrm(500, 500, 200, 0) + '<a:prstGeom prst="line"><a:avLst/></a:prstGeom>' + f'<a:ln w="{emu(4)}">{renk("0000FF")}<a:prstDash val="dash"/><a:tailEnd type="triangle"/></a:ln>')
+    L = I.ac(pptx(d / "t.pptx", tablo + cizgi))[0]["sayfalar"][0]
+    hucreler = [k for k in L if k.ad == "Hücre"]
+    assert len(hucreler) == 6
+    k = hucreler[0]
+    assert abs(k.x - 200) < 2 and abs(k.y - 150) < 2 and abs(k.boyut()[0] - 200) < 5 and abs(k.boyut()[1] - 100) < 5, (k.x, k.y, k.boyut())
+    ok = next(k for k in L if k.ad == "Ok")
+    assert ok.vektor["kesik"] == "kesik" and ok.vektor["uc"] == ["", "ok"]
+
+
 def test_pptx_yazi(d):
     """Yazı düzenlenebilir gelir: metin, tip, kalınlık, renk, hiza; olmayan yazı tipi ve çevrilemeyen biçim raporda yazar."""
     m = [("Yaz ", 30, "13517A", "Montserrat Bold", 'b="1"'), ("indirimi", 30, "13517A", "Montserrat Bold", 'b="1"')]
@@ -217,6 +234,6 @@ if __name__ == "__main__":
         uygulama.VERI = gecici / "veri"  # kullanıcının gerçek ayarlarına dokunma
         a = uygulama.uygulama()
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_pptx_sekil, test_pptx_yazi, test_pdf, test_bozuk, test_pencere):
+        for f in (test_pptx_sekil, test_pptx_tablo, test_pptx_yazi, test_pdf, test_bozuk, test_pencere):
             f(gecici)
             print("tamam", f.__name__)

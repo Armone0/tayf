@@ -404,7 +404,7 @@ def sayfa_resmi(b, no, uzun, saydam=False):
     im = bos(max(1, round(w * o)), max(1, round(h * o)))
     if not saydam:
         im.fill(Qt.white)
-    katmanlari_ciz(im, belgeler.sayfa_katmanlari(belgeler.ana_sayfasi(b, no - 1), b["sayfalar"][no - 1], no), QTransform.fromScale(o, o), None, lambda k: o)
+    katmanlari_ciz(im, belgeler.sayfada(b, no - 1), QTransform.fromScale(o, o), None, lambda k: o)
     return im
 
 

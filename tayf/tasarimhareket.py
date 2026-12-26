@@ -21,7 +21,7 @@ import tema
 from duzen import kutusu
 from katman import bos, dizi, katmanlari_ciz, taban
 from parcalar import Kaydirici
-from sayfa import ana_sayfasi, sayfa_katmanlari
+from sayfa import ana_sayfasi, sayfada
 
 GIF_FPS, GIF_UZUN = 12.5, 720
 VIDEO_FPS, VIDEO_UZUN = 30, 1920
@@ -50,9 +50,13 @@ def sirayla(katmanlar, ad, sayfa):
 class Sayfa_:
     """Tek sayfanın istenen andaki resmi. Verilen katmanlara dokunmaz."""
 
-    def __init__(self, katmanlar, w, h, sure, oran):
-        self.w, self.h, self.sure, self.oran = w, h, sure, oran
+    def __init__(self, katmanlar, w, h, sure, oran, sayfanin=None, kay=0.0, toplam=None):
+        """sayfanin: yalnız bu sayfaya ait katmanlar; geri kalanlar her sayfada durur ve hareketleri sayfa değişince baştan başlamaz.
+        kay: onların bu sayfadan önce görünmüş olduğu süre, toplam: görünecekleri bütün süre."""
+        self.w, self.h, self.sure, self.oran, self.kay, self.toplam = w, h, sure, oran, kay, toplam or sure
+        ayni = None if sayfanin is None else {id(k) for k in sayfanin}
         self.L = [k.kopya() for k in katmanlar if k.gorunur]
+        ortak = {id(y) for y, k in zip(self.L, (k for k in katmanlar if k.gorunur)) if ayni is not None and id(k) not in ayni}
         self.ilk = [(k.x, k.y, k.olcek, k.aci, k.opaklik) for k in self.L]
         sira = {id(k): i for i, k in enumerate(self.L)}
         self.birim = []
@@ -60,8 +64,8 @@ class Sayfa_:
             d = next((k.hareket for k in b if k.hareket), None)
             if d:
                 r = kutusu(b)
-                self.birim.append((d, [sira[id(k)] for k in b], (r.left(), r.top(), r.right(), r.bottom()), r.center()))
-        n = min((min(i) for _, i, _, _ in self.birim), default=len(self.L))
+                self.birim.append((d, [sira[id(k)] for k in b], (r.left(), r.top(), r.right(), r.bottom()), r.center(), id(b[0]) in ortak))
+        n = min((min(i) for _, i, *_ in self.birim), default=len(self.L))
         while 0 < n < len(self.L) and self.L[n].kirp:
             n -= 1
         self.n, self.son = n, (None, None)
@@ -70,10 +74,10 @@ class Sayfa_:
         katmanlari_ciz(self.alt, self.L[:n], QTransform.fromScale(oran, oran), None, lambda k: oran)  # hareketlilerin altı bir kez çizilir
 
     def resim(self, t):
-        haller = [H.hal(d, t, self.sure, r, self.w, self.h) for d, _, r, _ in self.birim]
+        haller = [H.hal(d, t + self.kay, self.toplam, r, self.w, self.h) if ortak else H.hal(d, t, self.sure, r, self.w, self.h) for d, _, r, _, ortak in self.birim]
         if self.son[0] == haller:
             return self.son[1]
-        for s, (_, sira, _, orta) in zip(haller, self.birim):
+        for s, (_, sira, _, orta, _) in zip(haller, self.birim):
             a = math.radians(s["aci"])
             for i in sira:
                 k, (x, y, olcek, aci, opak) = self.L[i], self.ilk[i]
@@ -107,8 +111,19 @@ class Oynatici:
     def _sayfa(self, i):
         if i not in self._hazir:
             self._hazir = {j: s for j, s in self._hazir.items() if j == i - 1}  # geçiş için bir öncekinden başkası bellekte durmaz
-            self._hazir[i] = Sayfa_(sayfa_katmanlari(ana_sayfasi(self.belge, i), self.belge["sayfalar"][i], i + 1), self.w, self.h, self.sayfa, self.oran)
+            ilk, son = self._ana_araligi(i)
+            self._hazir[i] = Sayfa_(sayfada(self.belge, i), self.w, self.h, self.sayfa, self.oran, self.belge["sayfalar"][i], (i - ilk) * self.sayfa, (son - ilk + 1) * self.sayfa)
         return self._hazir[i]
+
+    def _ana_araligi(self, i):
+        """i. sayfadaki ortak öğelerin kesintisiz göründüğü ilk ve son sayfa."""
+        n, ana = len(self.belge["sayfalar"]), ana_sayfasi(self.belge, i)
+        ilk = son = i
+        while ilk and ana_sayfasi(self.belge, ilk - 1) is ana:
+            ilk -= 1
+        while son < n - 1 and ana_sayfasi(self.belge, son + 1) is ana:
+            son += 1
+        return ilk, son
 
     def resim(self, t):
         i = min(int(t / self.sayfa + 1e-6), len(self.belge["sayfalar"]) - 1)
@@ -131,7 +146,7 @@ class Oynatici:
 
 
 def hareketli(belge):
-    return any(k.hareket for s in belge["sayfalar"] for k in s) or len(belge["sayfalar"]) > 1
+    return any(k.hareket for s in (*belge["sayfalar"], belge["ana"]) for k in s) or len(belge["sayfalar"]) > 1
 
 
 def _bgr(im):
@@ -365,12 +380,12 @@ class HareketBolumu:
 
     def hareket_kaldir(self):
         self._bitir()
-        if any(k.hareket for s in self.sayfalar for k in s):
-            yeni = [[k.kopya() for k in s] for s in self.sayfalar]
+        if any(k.hareket for s in (*self.sayfalar, self.ana) for k in s):
+            yeni = [[k.kopya() for k in s] for s in (*self.sayfalar, self.ana)]
             for s in yeni:
                 for k in s:
                     k.hareket = None
-            self._sayfalari_yaz(yeni, self.yer)
+            self._hepsini_yaz(yeni)
 
     def hareket_onizle(self, _=False, yalniz=False):
         """yalniz: yalnız açık sayfa oynar."""
@@ -380,7 +395,7 @@ class HareketBolumu:
         self._bitir()
         b = self._belge()
         if yalniz:
-            b = {**b, "sayfalar": [self.sayfalar[max(self.yer, 0)]]}
+            b = {**b, "sayfalar": [self.sayfalar[max(self.yer, 0)]], "hangi": self.hangi[self.yer:self.yer + 1] if self.yer >= 0 else []}
         elif not hareketli(b):
             self.statusBar().showMessage("Daha hareket yok. Giriş listesinden birini seç.", 6000)
             return
@@ -395,7 +410,7 @@ class HareketBolumu:
 
     def hareketli_aktar(self):
         self._bitir()
-        b = {"bilgi": self.bilgi, "ana": self.ana, "sayfalar": [[k.kopya() for k in s] for s in self.sayfalar]}
+        b = {**self._belge(), "sayfalar": [[k.kopya() for k in s] for s in self.sayfalar]}
         if not hareketli(b):
             self.statusBar().showMessage("Tasarımda hareket yok. Hareket bölümünde Giriş listesinden birini seç.", 8000)
             self.bolum_ac("hareket")

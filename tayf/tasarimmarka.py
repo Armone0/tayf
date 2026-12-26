@@ -262,13 +262,14 @@ class MarkaBolumu:
     def marka_uygula(self):
         m = self.marka()
         self._bitir()
-        var, sayfalar = T.renkler(self.sayfalar), self.sayfalar
+        sayfalar = [*self.sayfalar, self.ana]
+        var = T.renkler(sayfalar)
         if not var:
             self.statusBar().showMessage("Tasarım daha boş. Önce bir şablon seç ya da öğe ekle.", 6000)
             return
         if m["renkler"]:
             sayfalar = T.renk_degistir(sayfalar, T.palet_esle(var, m["renkler"]))
-        self._sayfalari_yaz(T.yazi_tipi_ver(sayfalar, m["baslik"], m["govde"]), self.yer)
+        self._hepsini_yaz(T.yazi_tipi_ver(sayfalar, m["baslik"], m["govde"]))
         self.bildir(f"✓ {m['ad']} bütün sayfalara uygulandı. Geri almak için Ctrl+Z.")
 
     def renk_ver(self, r):
@@ -353,5 +354,5 @@ class MarkaBolumu:
         if not any(k.yazi for s in self.sayfalar for k in s):
             self.statusBar().showMessage("Tasarımda daha yazı yok.", 5000)
             return
-        self._sayfalari_yaz(T.yazi_tipi_ver(self.sayfalar, baslik, govde), self.yer)
+        self._hepsini_yaz(T.yazi_tipi_ver([*self.sayfalar, self.ana], baslik, govde))
         self.bildir(f"✓ Başlıklar {baslik}, metinler {govde} oldu.")

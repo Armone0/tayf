@@ -6,6 +6,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Umay, her sayfada duranlar:** alttaki "Her sayfada" ile logo ve sayfa numarası gibi öğeleri bir kez koyarsın, bütün sayfalarda üstte görünür; istemediğin sayfada gizlersin. Hareket de verebilirsin: sayfa değişince baştan başlamaz.
+- **Umay, PowerPoint:** aşağı doğru birleşik tablo hücreleri tek kutu gelir; kesikli çizgi ve ok ucu korunur.
 - **Mergen, katman kilidi:** kilitli katmana çizilmez, silinmez, birleştirilmez (Ctrl+Alt+L).
 - **Mergen, hareketli WebP ve PNG:** Dışa aktar'da GIF'in yanında iki tür daha; renk sayısı sınırsızdır, yarı saydam pikseller korunur.
 - **Akana, PDF:** Dışa aktar'da PDF; çizgiler ve yazılar büyütünce bozulmaz. Çerçevelerin varsa her biri ayrı sayfa olur.

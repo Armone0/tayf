@@ -102,6 +102,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Renk:** hazır palete tıkla, bütün tasarım o renklere geçsin; tek rengi de her yerde birden değiştir; paleti fotoğraftan da çıkarır
 - **Marka:** renklerini, yazı tiplerini ve logonu bir kez kaydet, her tasarıma tek tıkla uygula
 - **Zemin:** düz renk, renk geçişi, desen, doku ya da fotoğraf
+- **Her sayfada:** logo ve sayfa numarası gibi öğeler bir kez konur, bütün sayfalarda görünür
 - **Boyut:** gönderiyi hikâyeye, sunuma ya da afişe uyarlar
 - **İçe aktarma:** PowerPoint (`.pptx`) ve PDF, düzenlenebilir katmanlar olarak açılır; eksik ya da farklı gelen her şeyi listeler. Canva tasarımı da oradan PPTX ya da PDF indirilerek alınır
 - **Hareket:** öğelere giriş, çıkış ve sürekli hareket, sayfa geçişi; GIF ya da sessiz MP4
