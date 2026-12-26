@@ -147,6 +147,45 @@ def test_duzen():
     assert g[0].kilitli and g[1].sarma and not g[2].sarma and g[2].dikey == "alt"
 
 
+def test_cerceve():
+    c = T._cerceve(O(1, "cerceve", 0, 0, 400, 300), "Giriş")
+    b = T.oturt(T.Belge((c, O(2, x=50, y=50), O(3, x=380, y=50), O(4, x=600), ok(5, (0, 0), (1, 1), bas=T.Bag(2), son=T.Bag(4)), O(6, x=200, y=200)._replace(kilitli=True))))
+    assert T.icindekiler(b, {1}) == {2, 6} and not T.icindekiler(b, {2}), "ortası dışarıda olan ve dışarıya bağlı ok gelmez"
+    bul = lambda x, y: (o := T.bul(b, (x, y), 4)) and o.id
+    assert bul(200, 120) is None and bul(200, 1) == 1 and bul(10, -10) == 1 and bul(300, -10) is None and bul(100, 80) == 2
+    assert T.bag_bul(b, (200, 1), 4) is None
+    d = T.hizala(b, {1, 2, 4}, 1, 1)
+    assert [o.y for o in d.ogeler[:4]] == [0, 50, 50, 240], "çerçevenin içindeki ayrıca hizalanmaz"
+    assert T.oku(T.yaz(b)) == b and b'"surum": 2' in T.yaz(b) and b'"surum": 1' in T.yaz(T.Belge((O(1),)))
+    e = json.loads(C.excalidraw(b.ogeler, "#ffffff"))["elements"]
+    assert e[0]["type"] == "frame" and e[0]["name"] == "Giriş" and [x["frameId"] for x in e] == [None, "o1", None, None, None, "o1"]
+    g = T.excalidraw_oku(json.dumps({"type": "excalidraw", "elements": e}))[0].ogeler
+    assert g[0] == c._replace(tohum=g[0].tohum, puruz=g[0].puruz, yuvarlak=g[0].yuvarlak), g[0]
+
+
+def test_kirpma():
+    r = O(1, "resim", 100, 100, 200, 100)
+    k = T.kirp(r, -1, 0, (150, 0))
+    assert k[2:6] == (150, 100, 150, 100) and yakin(k.kirp, (0.25, 0, 1, 1)) and yakin(T.butun(k), (100, 100, 200, 100))
+    assert T.kirp(k, -1, 0, (-999, 0)) == r and T.kirp(r, 1, 1, (0, 0)).w == 8
+    assert yakin(T.kirpik_kaydir(k, 30, 0).kirp, (0.1, 0, 0.85, 1)) and yakin(T.kirpik_kaydir(k, 999, 9).kirp, (0, 0, 0.75, 1))
+    d = T.kirp(r._replace(aci=90.0), 0, 1, T.dondur((200, 150), (200, 150), 90))
+    assert yakin(T.kirpmasiz(d)[2:6], r[2:6], 0.001) and yakin((d.w, d.h), (200, 50))
+    assert yakin(T.cevir(T.Belge((k,)), {1}, 0).ogeler[0].kirp, (0, 0, 0.75, 1))
+    assert T.oku(T.yaz(T.Belge((k,)))).ogeler[0] == k
+
+
+def test_komsu():
+    b, n = T.yanina(T.Belge((O(1, metin="a"),)), O(1), "sag", ok(9, (0, 0), (1, 1)))
+    o, a = b.ogeler[1:]
+    assert n == 2 and (o.x, o.y, o.metin) == (200, 0, "") and a.bas.id == 1 and a.son.id == 2 and T.mutlak(a)[0][0] > 100
+    b, m = T.yanina(b, b.ogeler[0], "sag", ok(9, (0, 0), (1, 1)))
+    assert b.ogeler[3].x == 200 and b.ogeler[3].y != 0, "dolu yere koymaz"
+    assert T.komsu(b, b.ogeler[0], "sag") == 2 and T.komsu(b, b.ogeler[1], "sol") == 1 and T.komsu(b, b.ogeler[0], "sol") is None
+    b = T.Belge((O(1, metin="ISPARTA", y=300), O(2, metin="ızgara"), O(3, metin="İzmir", x=300)))
+    assert T.ara(b, "iz") == [2, 3] and T.ara(b, "ısp") == [1] and T.ara(b, " ") == []
+
+
 def test_dik_ok():
     def duz(L):
         assert all(a[0] == b[0] or a[1] == b[1] for a, b in zip(L, L[1:])), L
@@ -289,7 +328,7 @@ def test_dosya():
                   b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"ok","noktalar":[[0,0]]}]}', b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"kutu","w":NaN}]}',
                   b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"kutu"},{"id":1,"tur":"kutu"}]}', b"\xff\xfe"):
         assert "bozuk" in hata_mi(lambda: T.oku(bozuk)), bozuk
-    assert "yeni" in hata_mi(lambda: T.oku(b'{"tur":"tayf-tahta","surum":2,"ogeler":[]}'))
+    assert "yeni" in hata_mi(lambda: T.oku(b'{"tur":"tayf-tahta","surum":3,"ogeler":[]}'))
     o = T.oku(b'{"tur":"tayf-tahta","surum":1,"ogeler":[{"id":1,"tur":"kutu","cizgi":"red\\"/>","stil":"x","kalinlik":1e9,"yabanci":3}]}').ogeler[0]
     assert o.cizgi == T.KOYU and o.stil == "duz" and o.kalinlik == 100, "bilinmeyen ayar SVG'ye sızmaz"
 
@@ -304,7 +343,7 @@ EXCALIDRAW = {"type": "excalidraw", "version": 2, "source": "", "appState": {"vi
      "endBinding": {"elementId": "b", "fixedPoint": [0, 0.5]}, "endArrowhead": "arrow", "startArrowhead": None, "strokeColor": "#e03131"},
     {"id": "l", "type": "line", "x": 100, "y": 300, "angle": math.pi / 2, "points": [[0, 0], [100, 0]]},
     {"id": "f", "type": "freedraw", "x": 0, "y": 0, "points": [[0, 0], [-5, 3], [4, 9]]},
-    {"id": "s", "type": "rectangle", "isDeleted": True}, {"id": "r", "type": "frame", "x": 0, "y": 0}, {"id": "i", "type": "image", "x": 0, "y": 0, "fileId": "yok"}]}
+    {"id": "s", "type": "rectangle", "isDeleted": True}, {"id": "r", "type": "embeddable", "x": 0, "y": 0}, {"id": "i", "type": "image", "x": 0, "y": 0, "fileId": "yok"}]}
 
 
 def test_excalidraw():
@@ -610,7 +649,7 @@ def test_tiklayarak_cizmek():
     tikla(s, (300, 600))
     tikla(s, (400, 600))
     p._arac("kutu")
-    assert len(p.b.ogeler) == n + 1 and s.arac == "kutu"
+    assert len(p.b.ogeler) == n + 1 and s.arac == "kutu" and p.e_arac["kutu"].isChecked()
     p._arac("ok")
     tikla(s, (300, 650))
     p.adim(T.sil(p.b, {1}))
@@ -706,6 +745,92 @@ def test_duzen_ekrani():
     p.cevir(0)
     im = C._resim(p.b.ogeler[0].resim)
     assert im.pixelColor(im.width() - 4, 0).blue() > 120 > im.pixelColor(3, 0).blue()
+    kapat(w, p)
+
+
+def test_cerceve_ekrani(d):
+    w, p, s = ac()
+    im = QImage(40, 20, QImage.Format_RGB32)
+    im.fill(QColor("#ff0000"))
+    c = QPainter(im)
+    c.fillRect(0, 0, 20, 20, QColor("#0000ff"))
+    c.end()
+    p.adim(T.Belge((O(1, x=150, y=150, metin="Selam"), O(2, x=600, y=500, metin="Selamlar"))))
+    p._arac("cerceve")
+    assert not p.p["cizgi"].isVisible() and not p.p["opaklik"].isVisible()
+    surukle(s, (100, 100), (400, 300))
+    o = p.b.ogeler[2]
+    assert o.tur == "cerceve" and o.metin == "Çerçeve 1" and p.baslik.text() == "Çerçeve" and len(s.tutamaclar()) == 8
+    s.repaint()
+    surukle(s, (330, 100), (370, 140), tuslar=Qt.ControlModifier)
+    assert (p.b.ogeler[2].x, p.b.ogeler[0].x, p.b.ogeler[1].x) == (140, 190, 600)
+    QTest.keyClick(s, Qt.Key_Left)
+    assert (p.b.ogeler[2].x, p.b.ogeler[0].x) == (139, 189)
+    p.aktar(d / "c.png", 1, True, True)
+    im2 = QImage(str(d / "c.png"))
+    assert (im2.width(), im2.height()) == (300, 200) and im2.pixelColor(1, 100) == QColor("#ffffff"), "yalnız çerçevenin içi, kenarsız"
+    p.aktar(d / "c.svg", 1, True, True)
+    assert QSvgRenderer(str(d / "c.svg")).defaultSize().width() == 300
+    p.cogalt()
+    assert len(p.b.ogeler) == 5
+    p.git(-1)
+    s.sec({3})
+    QTest.keyClick(s, Qt.Key_Return)
+    assert s.yazan["kutu"].toPlainText() == "Çerçeve 1"
+    s.yazan["kutu"].setPlainText("Akış")
+    s.yazmayi_bitir()
+    assert p.b.ogeler[2].metin == "Akış"
+    p._arac("yazi")
+    tikla(s, (700, 100))
+    s.yazan["kutu"].setPlainText("not")
+    p.e_arac["ok"].trigger()
+    assert s.arac == "ok" and p.e_arac["ok"].isChecked() and p.b.ogeler[-1].metin == "not", "yazarken araç değişince çubuk da değişir"
+    p.git(-1)
+    p._arac("sec")
+    s.sec({3})
+    p.kopyala(True)
+    assert [o.id for o in p.b.ogeler] == [2], "kesilen çerçeve içindekileri de götürür"
+    p.git(-1)
+    # arama
+    p.ara()
+    p.arama.kutu.setText("sela")
+    assert s.secim == {1} and p.arama.sayi.text() == "1/2"
+    QTest.keyClick(p.arama.kutu, Qt.Key_Return)
+    assert s.secim == {2} and p.arama.sayi.text() == "2/2"
+    QTest.keyClick(p.arama.kutu, Qt.Key_Escape)
+    assert not p.arama.isVisible()
+    # ok tuşuyla bağlı kutu ve aralarında gezinme
+    QTest.keyClick(s, Qt.Key_Right, Qt.ControlModifier)
+    assert len(p.b.ogeler) == 5 and s.secim == {p.b.ogeler[3].id} and p.b.ogeler[3].x == 800
+    QTest.keyClick(s, Qt.Key_Left, Qt.AltModifier)
+    assert s.secim == {2}
+    # kırpma: çift tıkla, kenarı çek, içini kaydır, dışına tıkla
+    p.adim(T.Belge())
+    s.n, s.kay = 4.0, QPointF(-160, -100)
+    p.resim_al(im)
+    o = p.b.ogeler[0]
+    cift(s, T.orta(o))
+    assert s.kirpma == o.id and len(s.tutamaclar()) == 8
+    q = s.tahtada(dict(s.tutamaclar())["boy", 1, 0])
+    surukle(s, q, (q[0] - 20, q[1]))
+    k = p.b.ogeler[0]
+    assert abs(k.w - 20) < 0.5 and k.x == o.x and s.kirpma and abs(k.kirp[2] - 0.5) < 0.02
+    s.repaint()
+    son = C.resme([k])
+    assert son.pixelColor(son.width() // 2, son.height() // 2).blue() > 200
+    surukle(s, (k.x + 15, k.y + 10), (k.x + 3, k.y + 10))
+    assert p.b.ogeler[0].kirp[0] > 0.25 and p.b.ogeler[0].x == k.x
+    kat = tahtakatman.katmanlar(p.b.ogeler)[2]
+    assert len(kat) == 1 and abs(kat[0].olcek - 1) < 0.1
+    e = json.loads(C.excalidraw(p.b.ogeler, None))["elements"][0]
+    assert e["crop"]["naturalWidth"] == 40 and abs(e["crop"]["width"] - 20) < 1
+    assert yakin(T.excalidraw_oku(C.excalidraw(p.b.ogeler, None))[0].ogeler[0].kirp, p.b.ogeler[0].kirp)
+    assert "clip-path" in C.svg(p.b.ogeler)
+    tikla(s, (k.x, k.y + 60))
+    assert s.kirpma is None and not s.secim
+    s.sec({o.id})
+    p.e_kirpma.trigger()
+    assert not p.b.ogeler[0].kirp and abs(p.b.ogeler[0].w - 40) < 0.01
     kapat(w, p)
 
 
