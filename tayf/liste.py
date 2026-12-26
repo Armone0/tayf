@@ -6,6 +6,7 @@ import io
 import re
 from pathlib import Path
 
+import akis
 import qr
 from arsiv import duz
 from sayfa import EN_COK, NUMARA
@@ -44,7 +45,8 @@ def tablo(sutunlar, satirlar):
 
 
 def _metni(k):
-    return k.yazi["metin"] if k.yazi else (k.vektor or {}).get("qr", "")
+    """Akan yazıda bütün metin: alan iki kutuya bölünmüş olabilir."""
+    return k.yazi.get("akis", {}).get("tam", k.yazi["metin"]) if k.yazi else (k.vektor or {}).get("qr", "")
 
 
 def alanlar(katmanlar):
@@ -55,13 +57,18 @@ def alanlar(katmanlar):
 def eslesme(belge, sutunlar):
     """(listede olan alanlar, olmayan alanlar)"""
     var = {duz(s) for s in sutunlar}
-    if any(duz(a.strip()) in var for a in alanlar(belge["ana"])):
+    if any(duz(a.strip()) in var for L in (belge["ana"], *(L for _, L in belge.get("analar") or [])) for a in alanlar(L)):
         raise ValueError("Ana sayfadaki yazı herkeste aynıdır. {} içindeki yazıyı ana sayfadan kesip sayfaya yapıştır.")
     L = alanlar(k for s in belge["sayfalar"] for k in s)
     return [a for a in L if duz(a.strip()) in var], [a for a in L if duz(a.strip()) not in var]
 
 
-def _doldur(k, satir):
+def _doldur(k, satir, no=0):
+    if k.yazi and k.yazi.get("akis"):  # her satırın akışı ayrıdır; kutulara akis.akit böler
+        a, k = k.yazi["akis"], k.kopya()
+        k.yazi = {**k.yazi, "metin": "", "akis": {**a, "id": f"{a['id'][:30]}-{no}", "tam": ALAN.sub(lambda m: satir.get(duz(m[1].strip()), m[0]), a["tam"]), "bas": 0, "uz": 0}}
+        k.degisti()
+        return k
     eski = _metni(k)
     yeni = ALAN.sub(lambda m: satir.get(duz(m[1].strip()), m[0]), eski)
     if yeni == eski:
@@ -82,4 +89,6 @@ def uret(belge, satirlar):
     n = len(satirlar) * len(belge["sayfalar"])
     if n > EN_COK:
         raise ValueError(f"{n} sayfa çıkıyor, bir belgede en çok {EN_COK} sayfa olur. Listeyi böl.")
-    return {"bilgi": dict(belge["bilgi"]), "ana": belge["ana"], "sayfalar": [[_doldur(k, r) for k in s] for r in satirlar for s in belge["sayfalar"]]}
+    h = [*(belge.get("hangi") or []), *[0] * len(belge["sayfalar"])][:len(belge["sayfalar"])]
+    return {"bilgi": dict(belge["bilgi"]), "ana": belge["ana"], "analar": list(belge.get("analar") or []), "hangi": h * len(satirlar),
+            "sayfalar": akis.akit([[_doldur(k, r, i) for k in s] for i, r in enumerate(satirlar) for s in belge["sayfalar"]])}

@@ -23,6 +23,7 @@ from PyQt5.QtCore import QBuffer, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QFontDatabase, QGuiApplication, QPainterPath, QTransform
 from PyQt5.QtNetwork import QLocalSocket
 
+import akis
 import arkaplan
 import bilgi
 import dosya
@@ -403,7 +404,7 @@ def sayfa_resmi(b, no, uzun, saydam=False):
     im = bos(max(1, round(w * o)), max(1, round(h * o)))
     if not saydam:
         im.fill(Qt.white)
-    katmanlari_ciz(im, belgeler.sayfa_katmanlari(b["ana"], b["sayfalar"][no - 1], no), QTransform.fromScale(o, o), None, lambda k: o)
+    katmanlari_ciz(im, belgeler.sayfa_katmanlari(belgeler.ana_sayfasi(b, no - 1), b["sayfalar"][no - 1], no), QTransform.fromScale(o, o), None, lambda k: o)
     return im
 
 
@@ -446,8 +447,8 @@ def belge_listesi(yol, b, no):
         if k.kirp:
             d["icinde"] = next(j for j in range(i, -1, -1) if not L[j].kirp)
         satir.append(json.dumps(d, ensure_ascii=False))
-    if b["ana"]:
-        satir.append(f"Ayrıca ana sayfadan gelen {len(b['ana'])} öğe var; onlar Tayf'ta düzenlenir.")
+    if ana := belgeler.ana_sayfasi(b, no - 1):
+        satir.append(f"Ayrıca ana sayfadan gelen {len(ana)} öğe var; onlar Tayf'ta düzenlenir.")
     return "\n".join(satir)
 
 
@@ -463,6 +464,7 @@ def belge_kaydet(yol, b):
     """Bu oturumda yazılmış ve o günden beri değişmemiş belgenin üstüne, yoksa yeni ada yazar."""
     if not yol.exists() or BENIM.get(yol) != yol.stat().st_mtime_ns:
         yol = dosya.bos_ad(yol)
+    b["sayfalar"] = akis.akit(b["sayfalar"])  # akan yazı değiştiyse kutulara yeniden bölünür
     belgeler.belge_yaz(yol, b)
     BENIM[yol] = yol.stat().st_mtime_ns
     return yol
@@ -744,14 +746,16 @@ def belge_sayfa(yol, islem, sayfa=1):
     y = okunacak(yol, {".tsf"})
     b = belgeler.belge_oku(y)
     L, S = sayfa_al(b, sayfa), b["sayfalar"]
+    h = b.get("hangi") or [0] * len(S)
     if islem == "sil":
         if len(S) == 1:
             raise Hata("Belgenin tek sayfası silinemez.")
-        del S[sayfa - 1]
+        del S[sayfa - 1], h[sayfa - 1]
         sayfa = min(sayfa, len(S))
     else:
         if len(S) >= belgeler.EN_COK:
             raise Hata("Belge en çok sayfa sayısına ulaştı.")
+        h.insert(sayfa, h[sayfa - 1])
         S.insert(sayfa, [k.kopya() for k in L] if islem == "cogalt" else [])
         sayfa += 1
     return belge_yaniti(belge_kaydet(y, b), b, sayfa)

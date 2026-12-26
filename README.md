@@ -145,14 +145,16 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 ### Ulukayın: sayfalar
 
-- Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası
+- Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası. Kapak ya da bölüm başı için ayrı ana sayfalar da olur
 - Kendisi satır atlayan metin kutuları, kenar boşluğu, sütun ve taşma payı çizgileri
+- **Akan yazı:** kutuya sığmayan yazı başka kutuda ya da kendiliğinden açılan yeni sayfalarda sürer; bir yer değişince gerisi yeniden akar
 - Tulpar'daki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
 - Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
 - **Listeden üret:** yazının yerine `{Ad}` koy, CSV listeni seç; yüzlerce kişinin sertifikası ya da kartviziti tek belgede hazır
 - **QR kod:** bağlantı, Wi-Fi ya da kişi kartı; vektördür, listeden üretirken herkesin kodu ayrı olabilir
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
+- **Matbaa için CMYK PDF:** renkler matbaanın profiliyle çevrilir, siyah yazı tek mürekkeple basılır; istenirse taşma payı ve kesim çizgileri eklenir
 
 ### Bitig: PDF
 
