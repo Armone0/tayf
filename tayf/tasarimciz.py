@@ -467,6 +467,10 @@ class Tasarim(Sayfa):
         self.yigin = QStackedWidget()
         self.yigin.setFixedWidth(PANEL_EN)
 
+    def _arac(self, ad):
+        super()._arac(ad)
+        self.secenek.setVisible(ad != "tasi")  # araçlar menüde durur; şerit yalnız biri seçilince çıkar
+
     def _yazi_paneli(self):
         self.yazi_panel = QWidget()
         f = QVBoxLayout(self.yazi_panel)

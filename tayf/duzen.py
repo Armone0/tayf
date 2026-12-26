@@ -430,12 +430,11 @@ class DuzenStudyo(Studyo):
         d.addWidget(self.foto_d)
         self.ikon_d = QPushButton(tema.simge("yeni"), " İkonlar...")
         self.ikon_d.clicked.connect(self.ikon_sec)
-        s = QHBoxLayout()
-        s.setSpacing(4)
-        self.arac_ic.insertLayout(self.arac_ic.indexOf(self.renk), s)
-        s.addWidget(self.renk, 1)
-        s.addWidget(self.ikon_d)
         self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yer_panel)
+
+    def _secenek_kur(self):
+        super()._secenek_kur()
+        self.arac_ic.insertWidget(self.arac_ic.indexOf(self.renk) + 1, self.ikon_d)
 
     def _menu_kur(self):
         super()._menu_kur()

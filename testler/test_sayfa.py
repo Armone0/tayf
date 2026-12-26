@@ -362,7 +362,7 @@ def test_kilavuz(cek):
         r = k.matris().mapRect(QRectF(0, 0, *k.boyut()))
         QTest.mouseRelease(s, Qt.LeftButton, mod, ekran(p, x + 50, y + 50))
         if bx is None:
-            assert abs(r.left() - sol) > 1
+            assert abs(r.left() - sol) > 0.1  # yapışsa fark sıfır olurdu; ekran pikseline yuvarlama 3'ü azaltabilir
         else:
             assert abs(r.left() - bx) < 1e-6 and (by is None or abs(r.top() - by) < 1e-6), (r, bx, by)
     kapat(p)
