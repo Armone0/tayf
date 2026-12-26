@@ -31,7 +31,7 @@ ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt 
            ("yazi", "Yazı", "T", "Tıkla ve yaz. Şeklin üstüne tıklarsan içine yazar."),
            None,
            ("silgi", "Silgi", "E", "Üstünden geçtiğin öğeleri siler.")]
-SIMGE = {"sec": "tikla", "elips": "daire"}
+SIMGE = {"sec": "imlec", "elips": "daire"}
 ZEMINLER = ("#ffffff", "#faf6ec", "#eef3f1", "#22252b", "#182420")
 RESIMLER = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 DOSYALAR = (".tht", ".excalidraw")
@@ -465,7 +465,7 @@ class Tahta(QWidget):
             self._cerceve(c, o, 5)
         if self.yazan:
             return
-        S = self.secililer()
+        S = self.secililer() if self.arac != "el" else []
         c.setPen(QPen(mavi, 1.2))
         for o in S:
             if len(S) > 1 or o.tur not in ("cizgi", "ok"):
@@ -859,6 +859,35 @@ class Tahta(QWidget):
 
 # ---------- panel parçaları ----------
 
+def cizgi_simgesi(kalinlik=2.0, stil="duz", uc="", bas=False):
+    """Ayar düğmesindeki örnek çizgi; uc: ok ucunun biçimi, bas: ucu solda."""
+    s = QIcon()
+    for renk, durum in ((tema.YAZI, QIcon.Off), (tema.VURGU, QIcon.On)):
+        p = QPixmap(90, 48)
+        p.setDevicePixelRatio(3)
+        p.fill(Qt.transparent)
+        c = QPainter(p)
+        c.setRenderHint(QPainter.Antialiasing)
+        if bas:
+            c.translate(30, 0)
+            c.scale(-1, 1)
+        k = QPen(QColor(renk), kalinlik, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        if stil != "duz":
+            k.setDashPattern([2.5, 2.5] if stil == "kesik" else [0.1, 2.6])
+        c.setPen(k)
+        c.drawLine(QPointF(4, 8), QPointF(20 if uc == "ucgen" else 26, 8))
+        c.setPen(QPen(QColor(renk), kalinlik, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        if uc:
+            if uc == "ucgen":
+                c.setBrush(QColor(renk))
+                c.drawPolygon(QPointF(26, 8), QPointF(20, 4.5), QPointF(20, 11.5))
+            else:
+                c.drawPolyline(QPointF(21, 3.5), QPointF(26, 8), QPointF(21, 12.5))
+        c.end()
+        s.addPixmap(p, QIcon.Normal, durum)
+    return s
+
+
 class Secenekler(QWidget):
     """Yan yana, yalnız biri basılı düğmeler."""
     secildi = pyqtSignal(object)
@@ -868,7 +897,8 @@ class Secenekler(QWidget):
         d = QVBoxLayout(self)
         d.setContentsMargins(0, 0, 0, 6)
         d.setSpacing(3)
-        d.addWidget(QLabel(ad, objectName="ad"))
+        self.baslik = QLabel(ad, objectName="ad")
+        d.addWidget(self.baslik)
         s = QHBoxLayout()
         s.setSpacing(4)
         d.addLayout(s)
@@ -876,7 +906,8 @@ class Secenekler(QWidget):
         for deger, yazi, simge in L:
             b = QPushButton(yazi if not simge else "", checkable=True)
             if simge:
-                b.setIcon(tema.simge(simge))
+                b.setIcon(tema.simge(simge) if isinstance(simge, str) else simge)
+                b.setIconSize(QSize(30, 16))
                 b.setToolTip(yazi)
             b.setAccessibleName(f"{ad}: {yazi}")
             b.setStyleSheet("QPushButton { padding: 5px 2px; }")
@@ -928,7 +959,7 @@ class Renkler(QWidget):
             b.setText("" if r else "…" if son else "∅")
             b.setToolTip(ad)
             b.setAccessibleName(f"{self.ad}: {ad}")
-            b.setStyleSheet(f"QPushButton {{ padding: 0; background: {r or 'transparent'}; border: {2 if secili else 1}px solid {tema.VURGU if secili else tema.CIZGI}; }}")
+            b.setStyleSheet(f"QPushButton {{ padding: 0; font-size: 16px; background: {r or 'transparent'}; border: {2 if secili else 1}px solid {tema.VURGU if secili else '#6a6a6a'}; }}")
 
     def _tik(self, i):
         if i < len(self.L):
@@ -1019,14 +1050,15 @@ class TahtaPenceresi(AnaPencere):
         self.baslik = QLabel(objectName="altbaslik")
         d.addWidget(self.baslik)
         d.addSpacing(6)
-        uclar = [("", "Yok", None), ("ok", "Ok", None), ("ucgen", "Üçgen", None)]
+        def uclar(bas):
+            return [(u, ad, cizgi_simgesi(1.6, uc=u, bas=bas)) for u, ad in (("", "Yok"), ("ok", "Ok"), ("ucgen", "Üçgen"))]
         self.p = {"cizgi": Renkler("Çizgi rengi", T.KOYULAR), "dolgu": Renkler("Dolgu", ("", *T.DOLGULAR)),
                   "doku": Secenekler("Dolgunun dokusu", [("tarama", "Tarama", None), ("capraz", "Çapraz", None), ("duz", "Düz", None)]),
-                  "kalinlik": Secenekler("Kalınlık", [(1.0, "İnce", None), (2.0, "Orta", None), (4.0, "Kalın", None), (8.0, "Çok kalın", None)]),
-                  "stil": Secenekler("Çizgi", [("duz", "Düz", None), ("kesik", "Kesik", None), ("nokta", "Noktalı", None)]),
+                  "kalinlik": Secenekler("Kalınlık", [(v, ad, cizgi_simgesi(k)) for v, ad, k in ((1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Çok kalın", 7))]),
+                  "stil": Secenekler("Çizgi", [(v, ad, cizgi_simgesi(2, v)) for v, ad in (("duz", "Düz"), ("kesik", "Kesik"), ("nokta", "Noktalı"))]),
                   "puruz": Secenekler("El titremesi", [(0, "Yok", None), (1, "Az", None), (2, "Çok", None)]),
                   "yuvarlak": Secenekler("Köşeler", [(False, "Keskin", None), (True, "Yumuşak", None)]),
-                  "uc_bas": Secenekler("Okun başı", uclar), "uc_son": Secenekler("Okun sonu", uclar),
+                  "uc_bas": Secenekler("Okun başı", uclar(True)), "uc_son": Secenekler("Okun sonu", uclar(False)),
                   "tip": Secenekler("Yazı tipi", [("el", "El yazısı", None), ("duz", "Düz", None), ("kitap", "Kitap", None)]),
                   "boy": Secenekler("Yazı boyu", [(20.0, "Küçük", None), (28.0, "Orta", None), (40.0, "Büyük", None), (64.0, "Dev", None)]),
                   "hiza": Secenekler("Hiza", [("sol", "Sola", "metin_sol"), ("orta", "Ortaya", "metin_orta"), ("sag", "Sağa", "metin_sag")])}
@@ -1051,10 +1083,25 @@ class TahtaPenceresi(AnaPencere):
             b.setFixedWidth(38)
             b.clicked.connect(lambda _, f=x[2]: f())
             s.addWidget(b)
+            if x[0] == "grup":
+                self.grup_d = b
         d.addWidget(self.isler)
         self.zemin = Renkler("Tahtanın rengi", ZEMINLER)
         self.zemin.secildi.connect(self._zemin_sec)
         d.addWidget(self.zemin)
+        self.tahta_isler = QWidget()
+        s = QVBoxLayout(self.tahta_isler)
+        s.setContentsMargins(0, 6, 0, 0)
+        s.setSpacing(8)
+        self.nokta_ac = QCheckBox("Noktalı zemin")
+        self.nokta_ac.setChecked(True)
+        self.nokta_ac.clicked.connect(lambda: self.e_izgara.trigger())
+        s.addWidget(self.nokta_ac)
+        b = QPushButton(tema.simge("sigdir"), " Hepsini sığdır")
+        b.setToolTip("Hepsini sığdır (Ctrl+0)")
+        b.clicked.connect(lambda: self.s.sigdir())
+        s.addWidget(b)
+        d.addWidget(self.tahta_isler)
         d.addStretch(1)
         alan = QScrollArea(widgetResizable=True)
         alan.setFrameShape(QScrollArea.NoFrame)
@@ -1130,6 +1177,8 @@ class TahtaPenceresi(AnaPencere):
         m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
         self.e_izgara = E(m, "Noktalı zemin", self._izgara, "Ctrl+'", True)
+        self.e_izgara.setChecked(True)
+        self.s.izgara = True  # dışa aktarılan resme girmez
         E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
         E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
         E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
@@ -1163,6 +1212,8 @@ class TahtaPenceresi(AnaPencere):
                 t.addAction(e)
         for e in (kaydet, self.e_geri, self.e_ileri):  # yalnız simge
             e.setPriority(QAction.LowPriority)
+        for e in (self.e_geri, self.e_ileri):  # Düzen menüsünde simgeli satır kalmasın
+            e.setIconVisibleInMenu(False)
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
         self._panel_dugmeleri(gorunum, t)
@@ -1221,7 +1272,7 @@ class TahtaPenceresi(AnaPencere):
 
     def _panel_yenile(self):
         """Sağda yalnız seçili öğelerin ya da eldeki aracın ayarları görünür; ikisi de yoksa tahtanın rengi."""
-        S = self.s.secililer()
+        S = [] if self.s.arac == "el" else self.s.secililer()  # el aracında seçim durur ama görünmez
         koyu = bool(self.b) and T.koyu_mu(self.b.zemin)
         turler = {o.tur for o in S} or ({self.s.arac} & set(T.TURLER))
         for k, w in self.p.items():
@@ -1231,6 +1282,8 @@ class TahtaPenceresi(AnaPencere):
             if k == "doku":
                 goster = goster and (any(o.dolgu for o in uyan) if S else bool(self.s.stil["dolgu"]))
             w.setVisible(goster)
+            if k == "yuvarlak":
+                w.baslik.setText("Dönüşler" if turler and turler <= {"ok", "cizgi"} else "Köşeler")
             if k == "opaklik":
                 w.yaz(round((1.0 if deger is None else deger) * 100))
             elif k == "cizgi":
@@ -1241,7 +1294,9 @@ class TahtaPenceresi(AnaPencere):
             else:
                 w.yaz(deger)
         self.isler.setVisible(bool(S))
+        self.grup_d.setEnabled(len(S) > 1)
         self.zemin.setVisible(not turler)
+        self.tahta_isler.setVisible(not turler)
         self.zemin.yaz(self.b.zemin if self.b else None)
         ad = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim"}
         self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else ad[turler.pop()] if turler else "Tahta")
@@ -1281,6 +1336,7 @@ class TahtaPenceresi(AnaPencere):
 
     def _izgara(self, v):
         self.s.izgara = v
+        self.nokta_ac.setChecked(v)
         self.s.update()
 
     def sirala(self, yon):

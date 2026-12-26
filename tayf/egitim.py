@@ -356,7 +356,7 @@ def pdf_egitimi(p):
          lambda: [], None, None),
         ("Yazıyı değiştir", "<b>Yazıyı değiştir</b> aracı seçili. Sayfadaki bir satıra tıkla, yeni metni sağdaki kutuya yaz.",
          lambda: [p.s, dugme("duzenle"), p.panel], lambda: p._arac("duzenle"), lambda: sum(len(s.silinen) for s in p.sayfalar) > silinen),
-        ("Vurgula", "Yazının üstünde sürükle, fosforlu kalem gibi boyanır. Düğmenin okunda altını ve üstünü çizme de var.",
+        ("Vurgu", "Yazının üstünde sürükle, fosforlu kalem gibi boyanır. Düğmenin okunda altını ve üstünü çizme de var.",
          lambda: [p.s, dugme("vurgu")], lambda: p._arac("vurgu"), lambda: say(lambda e: e["tur"] == "vurgu") > vurgu),
         ("İmzala", "<b>I</b> tuşuna ya da soldaki imza düğmesine bas: fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını seç.",
          lambda: [p.s, p.arac_cubugu], lambda: p._arac("tasi"), lambda: say(lambda e: e["tur"] in ("resim", "kalem")) > resim),
