@@ -867,6 +867,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             return
         belge, rapor = sonuc
         self._hazir_ac(belge, yol.stem)
+        self.son_ekle(yol)
         ozet, eksikler = rapor.metin(belge), rapor.eksikler()
         if eksikler:
             RaporPenceresi(self, yol.name, ozet, eksikler).exec_()

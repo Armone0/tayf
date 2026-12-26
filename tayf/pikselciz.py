@@ -1223,7 +1223,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         for ad, x in (("Kapalı", (False, False)), ("Yana döşe", (True, False)), ("Aşağı döşe", (False, True)), ("İki yöne döşe", (True, True))):
             self.e_karo[x] = E(k, ad, lambda _, x=x: self._karo(x), "Ctrl+Alt+K" if all(x) else None, True, grup=g)
         self.e_karo[False, False].setChecked(True)
-        D(m, "Karo seti...", self.karo_seti, "Ctrl+K")
+        D(m, "Karo seti...", self.karo_seti, "Ctrl+Shift+K")
         D(m, "Deseni yarım kaydır", lambda: self.adim(P.dose(self.b, self.b.en // 2, self.b.boy // 2)))
         m.addSeparator()
         for ad, k in (("Sağa sola çevir", "yatay"), ("Yukarı aşağı çevir", "dikey"), ("Sağa döndür", "saga"), ("Sola döndür", "sola")):

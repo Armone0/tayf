@@ -36,6 +36,7 @@ import dosya
 import eklenti
 import gecis
 import islem
+import komutara
 import kutucek
 import tema
 import tepsi
@@ -49,7 +50,7 @@ from sayfa import Sayfa
 from egitim import ana_egitim, ornek_foto, yenilik_fotograf
 from katman import Studyo, proje_modulu, qimage, resim_oku
 from onizle import Onizleme
-from kisayol import AYARLAR
+from kisayol import AYARLAR, KOMUT_ARA
 from kutuphane import Kutuphane
 from ayarpencere import AyarPenceresi
 from menu import DALLAR, MODULLER, AnaMenu
@@ -187,7 +188,7 @@ class Pencere(AnaPencere):
         m = cubuk.addMenu("&Dosya")
         ac = E(m, "Fotoğraf aç...", self.fotograf_ac, "Ctrl+O", foto=False)
         klasor = E(m, "Klasör aç...", self.klasor_ac, "Ctrl+Shift+O", foto=False)
-        E(m, "Kütüphane...", self.kutuphane_ac, "Ctrl+K", foto=False)
+        E(m, "Kütüphane...", self.kutuphane_ac, "Ctrl+Shift+K", foto=False)
         self.son_menu = m.addMenu("Son klasörler")
         self._son_menu_doldur()
         m.addSeparator()
@@ -1113,6 +1114,7 @@ class Pencere(AnaPencere):
             QMessageBox.information(self, "Tayf", "Burada desteklenen bir fotoğraf yok.")
             return
         self.ayar.setValue("klasor", str(klasor))
+        self.son_ekle(yol)
         son = [k for k in self._son_klasorler() if k != str(klasor)]
         self.ayar.setValue("son", json.dumps([str(klasor)] + son[:7]))
         self._son_menu_doldur()
@@ -2872,7 +2874,56 @@ class Pencere(AnaPencere):
         p.ayarlari_ac = lambda bolum="gorunum": self.ayarlar_penceresi(bolum, i)
         m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Düzen")
         m.addSeparator()
+        p._eylem(m, "Komut ara...", self.komut_ara, KOMUT_ARA, foto=False).setIcon(tema.simge("ara"))
+        if i:  # Ayzıt'ta "Son klasörler" var
+            dosya_m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Dosya")
+            son = QMenu("Son açılanlar", dosya_m)
+            dosya_m.insertMenu(next(e for e in dosya_m.actions() if e.isSeparator()), son)
+            dosya_m.aboutToShow.connect(lambda: self._son_isler_doldur(son, i))
         p._eylem(m, "Ayarlar...", lambda: p.ayarlari_ac(), AYARLAR, foto=False).setIcon(tema.simge("ayarlar"))
+
+    def _son_isler_doldur(self, m, modul=None):
+        """modul verilirse yalnız onun dosyaları."""
+        m.clear()
+        m.setToolTipsVisible(True)
+        for k in self._son_komutlar(modul)[:10]:
+            e = m.addAction(k.simge, k.ad.replace("&", "&&"), k.islev)
+            e.setToolTip(k.yer)
+        m.setEnabled(not m.isEmpty())
+
+    def _son_komutlar(self, modul=None):
+        return [komutara.Komut(Path(y).name or y, f"{MODULLER[i][0]}  ·  {Path(y).parent}", tema.simge(MODULLER[i][1], tema.YAZI2), "", lambda y=y, i=i: self.son_ac(y, i))
+                for y, i in self.son_acilanlar() if modul in (None, i)]
+
+    def son_ac(self, yol, modul):
+        """Son açılanlardan seçilen dosyayı, en son açıldığı modülde açar."""
+        if not Path(yol).exists():
+            self._ini("son_isler", [[y, i] for y, i in self.son_acilanlar() if y != yol])
+            QMessageBox.information(self.ekrandaki(), "Dosya yok", f"{yol}\n\nTaşınmış, silinmiş ya da adı değişmiş. Listeden çıkarıldı.")
+        elif modul:
+            self._goster(self._modul(modul))
+            self._modul(modul).proje_yukle(yol)
+        else:
+            self._goster(self)
+            self.konum_ac(Path(yol))
+
+    def komut_ara(self):
+        """Ekrandaki pencerenin komutları, modüller ve son açılan dosyalar tek kutuda."""
+        p, K = self.ekrandaki(), komutara.Komut
+        moduller = [K(f"{ad} modülüne geç", tur, tema.simge(simge, tema.YAZI2), "", lambda i=i: self._menuden(i)) for i, (ad, simge, tur, *_) in enumerate(MODULLER)
+                    if p is self.menu or p is not self._moduller()[i]]
+        son = self._son_komutlar()
+        if p is self.menu:
+            L = [K("Dosya aç...", "Ana menü", tema.simge("klasor", tema.YAZI2), "Ctrl+O", self.dosya_sor),
+                 K("Ayarlar...", "Ana menü", tema.simge("ayarlar", tema.YAZI2), AYARLAR, self.ayarlar_penceresi),
+                 K("Açık ya da koyu temaya geç", "Ana menü", tema.simge("ay", tema.YAZI2), "", self.tema_gecis),
+                 K("Yenilikler turu", "Ana menü", tema.simge("kitap", tema.YAZI2), "", lambda: self.egitim_ac(-1))]
+            oneri = son[:6] + moduller
+        else:
+            L = [k for k in komutara.menudekiler(p.menuBar()) if k.tus != KOMUT_ARA]
+            moduller.append(K("Ana menüye dön", "Modüller", tema.simge("menu", tema.YAZI2), "", self.menu_goster))
+            oneri = son[:5] + moduller
+        komutara.KomutAra(p, L + moduller + son, oneri).ac()
 
     def ayarlar_penceresi(self, bolum="gorunum", modul=-1):
         """Ayarlar ekrandaki pencerenin üstünde açılır; açıksa öne gelir."""
@@ -2912,6 +2963,7 @@ class Pencere(AnaPencere):
 
     def son_klasorleri_temizle(self):
         self.ayar.remove("son")
+        self.ayar.remove("son_isler")
         self._son_menu_doldur()
 
     def _yapay_etiketi(self, p):
@@ -2936,9 +2988,12 @@ class Pencere(AnaPencere):
             m.egitim_istendi.connect(self.egitim_ac)
             m.ayar_istendi.connect(self.ayarlar_penceresi)
             m.tema_istendi.connect(self.tema_gecis)
+            m.ara_istendi.connect(self.komut_ara)
+            m.son_m.aboutToShow.connect(lambda: self._son_isler_doldur(m.son_m))
         self._durdu()
         foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
         self.menu.isler([foto, *(p and p.ozet() for p in self._moduller()[1:])])
+        self.menu.son_d.setEnabled(bool(self.son_acilanlar()))
         self._goster(self.menu)
 
     def _menuden(self, i):
@@ -3354,7 +3409,7 @@ class Pencere(AnaPencere):
             "K: öncesi ve sonrası yan yana   P: patlayan yerler   1-5: yıldız ver   0: yıldızı kaldır\n"
             "S: seçildi   X: reddedildi   U: bayrağı kaldır   6-9: renk etiketi ver, yeniden basınca kaldır\n"
             "Shift+K: iki fotoğrafı karşılaştır   F8 / F7: sol / sağ paneli gizle, göster\n"
-            "Page Up / Page Down: önceki / sonraki fotoğraf\n"
+            "Page Up / Page Down: önceki / sonraki fotoğraf   Ctrl+K: komut, modül ya da dosya ara\n"
             "Şeritte Ctrl ya da Shift ile tıkla: birkaç fotoğraf seç, sonra yapıştır ya da dışa aktar\n\n"
             "Ayarlar kendiliğinden kaydedilir. Orijinal fotoğraf değişmez."))
 

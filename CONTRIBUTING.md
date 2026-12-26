@@ -89,6 +89,8 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
 | `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
 | `bilgi.py` | Yapay zekânın okuduğu, konu konu ve kaynaklı fotoğraf düzenleme bilgisi |
+| `komutara.py` | Ctrl+K ile komut arama |
+| `yuzen.py` | Seçimin üstünde duran araç çubuğu |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
 

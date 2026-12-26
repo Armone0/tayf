@@ -117,6 +117,7 @@
   {"id": "kutucek", "ad": "Sayı kutularını fareyle çekerek ayarlama", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Bütün modüllerde; Shift hızlandırır, Ctrl inceltir, bir çekiş tek geri alma."},
   {"id": "kapatma", "ad": "Çarpı yalnız modülü kapatır, saatin yanında bekleme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Arkadaki açık işe ya da ana menüye döner. Bekleme Ayarlar'dan açılır."},
   {"id": "kesikok", "ad": "Tulpar'da SVG açma, kesikli çizgi ve ok ucu", "m": "tulpar", "d": "bitti", "ilgili": ["5.1"], "not": "Şekil, yazı, geçiş ve gruplar düzenlenebilir gelir."},
+  {"id": "komutara", "ad": "Komut arama (Ctrl+K), son açılanlar, seçimin üstünde araç çubuğu", "m": "ortak", "d": "bitti"},
   {"id": "suzserit", "ad": "Film şeridi süzgeci, TIFF'e çekim bilgisi", "m": "ayzit", "d": "bitti"},
   {"id": "analar", "ad": "Birden çok ana sayfa, akan yazı ve CMYK PDF", "m": "ulukayin", "d": "bitti", "ilgili": ["4.5", "4.8"], "not": "Sığmayan yazı yeni sayfalara kendisi akar."},
   {"id": "tahtapdf", "ad": "Akana'da PDF, SVG açma ve öğe listesi", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "not": "Her çerçeve PDF'te ayrı sayfa olabilir."},

@@ -591,6 +591,9 @@ QWidget#satir[bulundu="true"] {{ background: {MASKE_SECILI}; border-radius: 6px;
 QFrame#serithaber {{ background: {MASKE_SECILI}; border: none; border-radius: 8px; }}
 QWidget#bos {{ background: {TUVAL if KOYU else PANEL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
 QLabel#bosbaslik {{ font-size: 18px; font-weight: 600; }} QLabel#ipucu {{ font-size: 11px; color: {YAZI3}; }}
+QFrame#yuzen {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 9px; }}
+QFrame#komutara {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
+QListWidget#komutliste {{ background: transparent; border: none; }} QListWidget#komutliste::item {{ border: none; background: transparent; }}
 QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 8px; }}
 QLabel#sayac {{ color: {VURGU}; font-size: 13px; font-weight: 600; }} QLabel#ebaslik {{ font-size: 19px; font-weight: 600; }}
 QLabel#emetin {{ color: {YAZI}; font-size: 14px; }} QFrame#egitim QPushButton {{ font-size: 14px; padding: 7px 16px; }}

@@ -2264,6 +2264,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
                 del v["desenler"][1:]
                 v["parcalar"].append({"id": beste.yeni_no(v), "iz": 0, "bas": 0, "uzun": d["uzun"], "ofset": 0, "desen": d["id"]})
                 self.belge(v, {}, yol.stem)
+                self.son_ekle(yol)
             self._dene("Açılamadı", al)
         else:
             self._dene("Açılamadı", lambda: self.belge(*beste.ac(yol), yol.name, str(yol)))

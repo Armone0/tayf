@@ -2801,6 +2801,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         """PSD yeni belge olur. Kaydedilince proje dosyası yazılır, PSD'nin üstüne yazılmaz."""
         w, h, L = self._psd_oku(yol)
         self.belge_ac(w, h, L, Path(yol).name, yol)
+        self.son_ekle(yol)
 
     def _psd_ekle(self, yol):
         """PSD açık tuvale kendi adında bir klasör olarak girer."""

@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColorD
 import ikon
 import qr
 import tema
+import yuzen
 from katman import BICIM, Katman, Sahne, Studyo, aci_oturt, grup_sonu, proje_bayt, proje_oku, resim_oku, taban, vektor_katmani, yoldan
 from parcalar import VURGU, kart
 
@@ -354,6 +355,7 @@ class DuzenStudyo(Studyo):
         self.s.kaydirildi.connect(self.bekle.start)
         self.s.kaydirildi.connect(self._yer_goster)
         if self.VERI:
+            yuzen.YuzenCubuk.acik = self._ini("yuzen") is not False
             for ad, e in (("izgara", self.e_izgara), ("cetvel", self.e_cetvel)):
                 e.setChecked(self._ayar_dosyasi().value(ad, False, type=bool))
                 setattr(self.s, ad, e.isChecked())
@@ -555,8 +557,35 @@ class DuzenStudyo(Studyo):
         m.insertActions(ilk, ek.actions())
         m = menu["Görünüm"]
         m.addSeparator()
+        self._yuzen_kur(m)
         self.e_izgara = E(m, "Izgara (taşırken yapışır)", lambda v: self._goster("izgara", v), "Ctrl+I", True, foto=False)
         self.e_cetvel = E(m, "Cetvel", lambda v: self._goster("cetvel", v), "Ctrl+R", True, foto=False)
+
+    def _yuzen_kur(self, m):
+        c = self.yuzen = yuzen.YuzenCubuk(self.s, self._yuzen_yeri, self._yuzen_duzenle)
+        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+J)", self.cogalt), ("yukari", "yukari", "Bir üste taşı (Ctrl+])", lambda: self.sirala(1)),
+                  ("asagi", "asagi", "Bir alta taşı (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
+                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
+            c.ekle(*x)
+        yuzen.menuye_ekle(self, m, c)
+
+    def _yuzen_yeri(self):
+        """Seçimin tutamaçlarıyla birlikte tuvaldeki yeri; araç çubuğu yakışmıyorsa None."""
+        s = self.s
+        if not s.w or s.arac != "tasi" or s.tut or s.tek or self._secimsiz() or getattr(s, "yaziliyor", False):
+            return None
+        kose, t = s.tutamaclar()
+        if kose:
+            return yuzen.noktalar_kutusu([*kose, *(q for L in t.values() for q in L)])
+        return s.gorunus().mapRect(kutusu(s.secililer())) if s.secililer() else None
+
+    def _yuzen_duzenle(self, c):
+        s = self.s.secililer()
+        kilit = all(k.kilit for k in s)
+        for ad, b in c.d.items():
+            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(self.s.birimler()) > 1))
+        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
+        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
 
     def _ayar_dosyasi(self):
         return QSettings(str(self.VERI / "ayarlar.ini"), QSettings.IniFormat)

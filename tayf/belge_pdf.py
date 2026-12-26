@@ -2019,6 +2019,7 @@ class PdfPenceresi(AnaPencere):
             if k:
                 self.kaynak_yollar = [Path(yol)]
                 self._baslat(k.sayfalar(), Path(yol).name)
+                self.son_ekle(yol)
                 if k.parola:  # koruma sessizce kalkmasın
                     self.parola = k.parola
                     self._panel_yenile()

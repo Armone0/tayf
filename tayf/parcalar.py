@@ -42,12 +42,17 @@ def klasorde_goster(yol):
     subprocess.Popen(f'explorer /select,"{yol}"')
 
 
+SON_COK = 24  # "Son açılanlar"da saklanan dosya
+
+
 class AnaPencere(Kisayollu, QMainWindow):
     """Fotoğraf, Katman Stüdyosu ve Çizim pencerelerinin ortak menü yardımcısı."""
     VERI = None  # kullanıcının veri klasörü; Fotoğraf penceresi verir
     kurtarma_dk = 1  # ara kaydın aralığı; 0 kapalı
     modulu_kapat = None  # pencerenin çarpısı: yalnız bu modülü kapatır; uygulama verir
     ayarlari_ac = None  # Ayarlar penceresini açar; uygulama verir
+    BOLUM = 0  # modülün sırası (menu.MODULLER)
+    _proje = None
 
     def __init__(self):
         super().__init__()
@@ -63,6 +68,25 @@ class AnaPencere(Kisayollu, QMainWindow):
         d.addWidget(self.bildirim.goster)
         self.bildirim.hide()
         self.bildirim_sure = QTimer(self, singleShot=True, interval=8000, timeout=self.bildirim.hide)
+
+    @property
+    def proje(self):
+        """Açık işin proje dosyası. Açılınca ya da kaydedilince dosya "Son açılanlar"a girer."""
+        return self._proje
+
+    @proje.setter
+    def proje(self, yol):
+        self._proje = yol
+        if yol:
+            self.son_ekle(yol)
+
+    def son_acilanlar(self):
+        """[(yol, modül)], en yenisi önce."""
+        return [(y, i) for y, i in (o for o in self._ini("son_isler") or [] if isinstance(o, list) and len(o) == 2) if isinstance(y, str) and type(i) is int and 0 <= i < 9]
+
+    def son_ekle(self, yol):
+        yeni = [str(yol), self.BOLUM]
+        self._ini("son_isler", [yeni, *([y, i] for y, i in self.son_acilanlar() if y != yeni[0])][:SON_COK])
 
     def _kurtarma_saati(self):
         self.kurtarma_saat = QTimer(self, timeout=self.kurtarma_yaz)

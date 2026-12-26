@@ -19,6 +19,7 @@ import kisayol
 import tahta as T
 import tahtasekil
 import tema
+import yuzen
 from duzen import DAGIT, HIZALA
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
@@ -1829,6 +1830,7 @@ class TahtaPenceresi(AnaPencere):
         self.e_kilavuz.setChecked(True)
         self.e_liste = E(m, "Öğe listesi", self._liste_ac, None, True)
         self.e_liste.setChecked(True)
+        self._yuzen_kur(m)
         E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
         E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
         E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
@@ -1867,6 +1869,47 @@ class TahtaPenceresi(AnaPencere):
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
         self._panel_dugmeleri(gorunum, t)
+
+    def _yuzen_kur(self, m):
+        c = self.yuzen = yuzen.YuzenCubuk(self.s, self._yuzen_yeri, self._yuzen_duzenle)
+
+        def renkler(k, ad):
+            def parca(menu):
+                koyu, S = T.koyu_mu(self.b.zemin), [o for o in self.s.secililer() if ilgili(k, o)]
+                r = Renkler(ad, T.KOYULAR if k == "cizgi" else ("", *T.DOLGULAR))
+                r.setObjectName("bosluk")
+                r.setFixedWidth(230)
+                r.layout().setContentsMargins(8, 4, 8, 6)
+                r.yaz(getattr(S[0], k) if S else None, (T.ACIKLAR if koyu else T.KOYULAR) if k == "cizgi" else ("", *(T.KOYU_DOLGULAR if koyu else T.DOLGULAR)))
+                r.secildi.connect(lambda v: (menu.close(), self.ayarla(k, v)))
+                return r
+            return parca
+        c.renk_ekle("cizgi", "Çizgi ya da yazı rengi", renkler("cizgi", "Renk"))
+        c.renk_ekle("dolgu", "Dolgu", renkler("dolgu", "Dolgu"))
+        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("yukari", "yukari", "Öne getir (Ctrl+])", lambda: self.sirala(1)),
+                  ("asagi", "asagi", "Arkaya gönder (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
+                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
+            c.ekle(*x)
+        yuzen.menuye_ekle(self, m, c)
+
+    def _yuzen_yeri(self):
+        """Seçimin tutamaçlarıyla birlikte tahtadaki yeri; araç çubuğu yakışmıyorsa None."""
+        s = self.s
+        S = s.secililer() if self.b and s.arac == "sec" and not s.yazan and not s.kirpma else []
+        if not S:
+            return None
+        x0, y0, x1, y1 = T.kapsam(S)
+        return yuzen.noktalar_kutusu([s.ekranda((x0, y0)), s.ekranda((x1, y1)), *(q for _, q in s.tutamaclar())])
+
+    def _yuzen_duzenle(self, c):
+        S = self.s.secililer()
+        kilit = any(o.kilitli for o in S)
+        for ad, b in c.d.items():
+            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(T.birimler(self.b, self.s.secim)) > 1) and (ad not in ("cizgi", "dolgu") or any(ilgili(ad, o) for o in S)))
+        for k in ("cizgi", "dolgu"):
+            c.renk_yaz(k, next((getattr(o, k) for o in S if ilgili(k, o)), None))
+        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
+        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
 
     def _sag_tik(self, yer):
         if not self.b or self.s.is_:
@@ -2350,6 +2393,7 @@ class TahtaPenceresi(AnaPencere):
                 import tahtasvg
                 L, resim = tahtasvg.oku(veri, sigdir)
                 self._baslat(T.Belge(tuple(L)), yol.stem, degisti=True)
+                self.son_ekle(yol)
                 return self._svg_uyari(resim)
             if yol.suffix.lower() != ".excalidraw":
                 return self._baslat(T.oturt(T.oku(veri)), yol.name, str(yol))
@@ -2359,6 +2403,7 @@ class TahtaPenceresi(AnaPencere):
                 y = sigdir(o)
                 L.append(y._replace(y=o.y + (o.h - y.h) / 2) if o.tur == "yazi" else y)
             self._baslat(b._replace(ogeler=tuple(L)), yol.stem, degisti=True)
+            self.son_ekle(yol)
             if eksik:
                 self.bildir(f"{eksik} öğe alınamadı: bu türü ya da resmini tanımıyoruz.")
                 self.bildirim_sure.start()

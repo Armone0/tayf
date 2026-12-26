@@ -6,6 +6,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Komut arama:** her modülde ve ana menüde Ctrl+K; menülerdeki komutları, modülleri ve son açtığın dosyaları yazarak bulur, Enter ile çalıştırır. Kütüphane ile Mergen'in karo seti Ctrl+Shift+K oldu.
+- **Son açılanlar:** ana menünün altında ve modüllerin Dosya menüsünde. Dosya, en son açıldığı modülde açılır.
+- **Seçimin üstünde araç çubuğu:** Akana, Umay, Ulukayın ve Tulpar'da seçili öğenin üstünde çoğaltma, sıralama, kilit ve silme; Akana'da renkler de. Görünüm menüsünden kapanır.
 - **Ayzıt, film şeridi süzgeci:** şeridin solundaki huniden yıldıza, bayrağa ya da renge göre süzersin; altında kaç fotoğrafın göründüğü yazar.
 - **Ayzıt, 16 bit TIFF:** çekim bilgisi, yazar, telif ve renk profili artık TIFF'e de yazılır.
 - **Ülgen, katman klasörleri:** katmanları Ctrl ya da Shift ile seç, Ctrl+G ile klasöre koy. Klasör birlikte gizlenir, solar, karışır, taşınır, çoğalır, silinir; Ctrl+M ile tek resim olur.
