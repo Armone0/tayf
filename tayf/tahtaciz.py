@@ -2096,12 +2096,15 @@ class TahtaPenceresi(AnaPencere):
                 r.secildi.connect(lambda v: (menu.close(), self.ayarla(k, v)))
                 return r
             return parca
-        c.renk_ekle("cizgi", "Çizgi ya da yazı rengi", renkler("cizgi", "Renk"))
+        c.renk_ekle("cizgi", "Çizgi ya da yazı rengi", renkler("cizgi", "Renk"), True)
         c.renk_ekle("dolgu", "Dolgu", renkler("dolgu", "Dolgu"))
-        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("yukari", "yukari", "Öne getir (Ctrl+])", lambda: self.sirala(1)),
-                  ("asagi", "asagi", "Arkaya gönder (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
-                  ("baglanti", "baglanti", "Bağlantı (Ctrl+Shift+K)", self.baglanti_sor), ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
-            c.ekle(*x)
+        c.ayrac()
+        c.ekle("kopyala", "kopyala", "Çoğalt (Ctrl+D)", self.cogalt)
+        c.ekle("sil", "sil", "Sil (Delete)", self.sil)
+        c.ekle("kilit", "kilit", "Kilidi aç (Ctrl+Alt+L)", self.kilitle)
+        c.ayrac()
+        c.diger_ekle((("yukari", "one", "Öne getir", "Ctrl+]", lambda: self.sirala(1)), ("asagi", "arkaya", "Arkaya gönder", "Ctrl+[", lambda: self.sirala(-1)), None,
+                      ("grup", "grup", "Grupla", "Ctrl+G", self.grupla), ("baglanti", "baglanti", "Bağlantı...", "Ctrl+Shift+K", self.baglanti_sor), ("kilit", "kilitacik", "Kilitle", "Ctrl+Alt+L", self.kilitle)))
         yuzen.menuye_ekle(self, m, c)
 
     def _yuzen_yeri(self):
@@ -2115,13 +2118,11 @@ class TahtaPenceresi(AnaPencere):
 
     def _yuzen_duzenle(self, c):
         S = self.s.secililer()
-        kilit = any(o.kilitli for o in S)
-        for ad, b in c.d.items():
-            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(T.birimler(self.b, self.s.secim)) > 1) and (ad != "baglanti" or len(S) == 1) and (ad not in ("cizgi", "dolgu") or any(ilgili(ad, o) for o in S)))
+        c.kilit_goster(any(o.kilitli for o in S), [k for k in ("cizgi", "dolgu") if not any(ilgili(k, o) for o in S)])
+        c.e["grup"].setVisible(len(T.birimler(self.b, self.s.secim)) > 1)
+        c.e["baglanti"].setVisible(len(S) == 1)
         for k in ("cizgi", "dolgu"):
             c.renk_yaz(k, next((getattr(o, k) for o in S if ilgili(k, o)), None))
-        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
-        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
 
     def _sag_tik(self, yer):
         if not self.b or self.s.is_:

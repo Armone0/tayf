@@ -563,10 +563,12 @@ class DuzenStudyo(Studyo):
 
     def _yuzen_kur(self, m):
         c = self.yuzen = yuzen.YuzenCubuk(self.s, self._yuzen_yeri, self._yuzen_duzenle)
-        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+J)", self.cogalt), ("yukari", "yukari", "Bir üste taşı (Ctrl+])", lambda: self.sirala(1)),
-                  ("asagi", "asagi", "Bir alta taşı (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
-                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
-            c.ekle(*x)
+        c.ekle("kopyala", "kopyala", "Çoğalt (Ctrl+J)", self.cogalt)
+        c.ekle("sil", "sil", "Sil (Delete)", self.sil)
+        c.ekle("kilit", "kilit", "Kilidi aç (Ctrl+Alt+L)", self.kilitle)
+        c.ayrac()
+        c.diger_ekle((("yukari", "one", "Bir üste taşı", "Ctrl+]", lambda: self.sirala(1)), ("asagi", "arkaya", "Bir alta taşı", "Ctrl+[", lambda: self.sirala(-1)), None,
+                      ("grup", "grup", "Grupla", "Ctrl+G", self.grupla), ("kilit", "kilitacik", "Kilitle", "Ctrl+Alt+L", self.kilitle)))
         yuzen.menuye_ekle(self, m, c)
 
     def _yuzen_yeri(self):
@@ -580,12 +582,8 @@ class DuzenStudyo(Studyo):
         return s.gorunus().mapRect(kutusu(s.secililer())) if s.secililer() else None
 
     def _yuzen_duzenle(self, c):
-        s = self.s.secililer()
-        kilit = all(k.kilit for k in s)
-        for ad, b in c.d.items():
-            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(self.s.birimler()) > 1))
-        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
-        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
+        c.kilit_goster(all(k.kilit for k in self.s.secililer()))
+        c.e["grup"].setVisible(len(self.s.birimler()) > 1)
 
     def _ayar_dosyasi(self):
         return QSettings(str(self.VERI / "ayarlar.ini"), QSettings.IniFormat)
