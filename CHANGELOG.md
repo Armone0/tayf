@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Mergen, çizim videosu:** Dosya menüsünde. Çizimin adım adım nasıl yapıldığını 5 ile 30 saniyelik hızlandırılmış GIF olarak kaydeder. Adımlar `.tpx` dosyasında saklanır, çizimi başka gün sürdürsen de video bütündür; istersen kapatırsın.
+
 ### Değişti
 
 - Ayarlar'daki masaüstü halkası seçeneğinin adında artık "deneysel" yazıyor.
