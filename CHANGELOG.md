@@ -8,6 +8,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Akana, yapışkan not:** N, sonra tıkla ve yaz. Yazı uzadıkça büyür; seçiliyken Ctrl + ok tuşu yanına yenisini koyar. Yapılacaklar panosunun kartları da artık yapışkan not.
 - **Akana, bağlantı:** bir öğeye internet adresi, dosya ya da tahtanın başka bir yeri bağlanır (Ctrl+Shift+K). Sağ üstündeki simgeye tıklayınca gider. Dosya açılmadan önce sorulur, program dosyaları buradan açılmaz.
+- **Akana, küçük harita:** tahta ekrana sığmayınca sağ alt köşede tamamı görünür; tıkladığın yere gider. M tuşuyla kapanır.
 
 ## [2.25] - 2026-12-27
 

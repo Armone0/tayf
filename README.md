@@ -145,6 +145,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Şekli düzeltme:** elle çizdiğin yamuk kutu, daire ya da ok istersen düzgün şekle döner
 - **Yapışkan not:** renkli kâğıtlar, yazı uzadıkça büyür; `Ctrl` + ok tuşu yanına yenisini koyar
 - **Bağlantı:** öğeye internet adresi, dosya ya da tahtanın başka bir yerini bağla, simgesine tıklayınca git
+- **Küçük harita:** tahta büyüyünce köşede tamamı görünür, tıkladığın yere gider
 - **Hazır tahtalar:** zihin haritası, yapılacaklar panosu, haftalık plan
 - **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
 - **Çerçeve:** öğeleri bir arada taşır, tek başına dışa aktarılır

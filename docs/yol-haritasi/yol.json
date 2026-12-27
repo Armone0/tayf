@@ -195,6 +195,7 @@
   {"id": "tahtahazir", "ad": "Hazır tahtalar", "m": "tahta", "d": "bitti", "ilgili": ["tahtakitap"], "not": "Zihin haritası, yapılacaklar panosu, haftalık plan.", "pr": 176},
   {"id": "tahtanot", "ad": "Tahtada yapışkan not", "m": "tahta", "d": "bitti", "ilgili": ["tahtahazir"], "not": "Yazı uzadıkça büyür.", "pr": 179},
   {"id": "tahtabag", "ad": "Tahtada bağlantı", "m": "tahta", "d": "bitti", "ilgili": ["tahtacerceve"], "not": "İnternet adresi, dosya ya da tahtada başka bir yer.", "pr": 180},
+  {"id": "tahtaharita", "ad": "Tahtada küçük harita", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 181},
   {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
