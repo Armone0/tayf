@@ -812,10 +812,12 @@ def klipler(w, d):
     w.git(float(OLCU), True)
     w.m_kaydet.click()
     assert w.m_kaydet.isChecked() and w.caliyor
-    QTest.qWait(1200)
+    bekle(lambda: w.k_n > 0.7 * Sahte.hiz, 20)  # süreye değil gelen sese bakılır: yavaş bilgisayarda sahte mikrofon da yavaşlar
     w.m_kaydet.click()
     y = w.v["parcalar"][-1]
-    assert not w.caliyor and not w.m_kaydet.isChecked() and y["bas"] == OLCU and y["klip"]["ses"] == "Kayıt" and w.ornekler["Kayıt"].shape[1] > ses.HIZ // 2
+    assert not w.caliyor and not w.m_kaydet.isChecked()
+    assert y["klip"]["ses"] == "Kayıt" and y["bas"] == OLCU, y
+    assert w.ornekler["Kayıt"].shape[1] > ses.HIZ // 2, w.ornekler["Kayıt"].shape
     w.s_liste.setCurrentRow(0)
     n = len(w.v["kanallar"])
     w._kayit_isi("kanal")
