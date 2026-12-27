@@ -143,6 +143,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Kalem halkası:** boş yere sağ tık (öğenin üstünde Ctrl + sağ tık) renkleri, kalınlıkları ve araçları imlecin çevresinde açar; fosforlu kalem de orada (`Shift+P`)
 - **Bağlanan oklar:** bir şekilden ötekine sürükle; şekli taşıyınca ok peşinden gelir, ortasından çekince bükülür; istersen yalnız dik açılarla, aradaki şekillerin çevresinden dolaşarak gider. Ok ve çizgi tıklaya tıklaya da çizilir
 - **Şekli düzeltme:** elle çizdiğin yamuk kutu, daire ya da ok istersen düzgün şekle döner
+- **Yapışkan not:** renkli kâğıtlar, yazı uzadıkça büyür; `Ctrl` + ok tuşu yanına yenisini koyar
 - **Hazır tahtalar:** zihin haritası, yapılacaklar panosu, haftalık plan
 - **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
 - **Çerçeve:** öğeleri bir arada taşır, tek başına dışa aktarılır

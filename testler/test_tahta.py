@@ -1250,6 +1250,42 @@ def test_sunum():
     kapat(w, p)
 
 
+def test_yapiskan_not():
+    w, p, s = ac()
+    p.yeni()
+    p._arac("not")
+    assert p.p["dolgu"].isVisibleTo(p) and not p.p["kalinlik"].isVisibleTo(p)
+    tikla(s, (300, 300))
+    assert s.yazan and s.arac == "sec"
+    k = s.yazan["kutu"]
+    k.setPlainText("Uzun bir not yazıyorum, " * 12)
+    assert s.oge(s.yazan["id"]).h > C.NOT_BOYU, "yazarken büyür"
+    s.yazmayi_bitir()
+    a, = p.b.ogeler
+    assert a.kagit and (a.x, a.y, a.w) == (200, 200, C.NOT_BOYU) and a.h > C.NOT_BOYU and a.metin and a.dolgu == T.DOLGULAR[1]
+    assert T.oku(T.yaz(p.b)) == p.b and len(T.cizim(a)) == 2
+    p.git(-1)
+    assert p.b.ogeler[0].metin == "" and p.b.ogeler[0].h == C.NOT_BOYU
+    s.sec((a.id,))
+    p.ayarla("dolgu", T.DOLGULAR[3])
+    p.ayarla("dolgu", "")
+    assert p.b.ogeler[0].dolgu == s.not_rengi == T.DOLGULAR[3] and s.stil["dolgu"] == "", "notun rengi öbür şekillere geçmez"
+    QTest.keyClick(s, Qt.Key_Right, Qt.ControlModifier)
+    assert s.yazan and len(p.b.ogeler) == 2
+    s.yazan["kutu"].setPlainText("x")
+    s.yazan["kutu"].setPlainText("")
+    s.yazmayi_bitir()
+    a, b = p.b.ogeler
+    assert b.kagit and b.x == a.x + a.w + 20 and b.dolgu == a.dolgu and s.b == p.b
+    p._arac("not")
+    surukle(s, (700, 300), (800, 360))
+    s.yazmayi_bitir()
+    assert yakin((p.b.ogeler[2].w, p.b.ogeler[2].h), (100, 60), 7)
+    p.sekil_degistir("elips")
+    assert not p.b.ogeler[2].kagit
+    kapat(w, p)
+
+
 def test_hazir_tahtalar():
     w, p, s = ac()
     p.yeni()
