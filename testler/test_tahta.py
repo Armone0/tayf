@@ -1211,16 +1211,33 @@ def test_kalem_halkasi():
     p.yeni()
     h = lambda: next((x for x in s.findChildren(halka.Halka) if not x.kapaniyor), None)
     q = s.rect().center()
-    p._arac("sec")
-    fare(s, QEvent.MouseButtonPress, q, tus=Qt.RightButton)
-    assert not h(), "Seç aracında sağ tık menüsü kalır"
+    p._arac("ok")
+    surukle(s, (300, 300), (420, 300))
+    assert s.arac == "sec" and len(p.b.ogeler) == 1
+    fare(s, QEvent.MouseButtonPress, s.ekranda((360, 300)), tus=Qt.RightButton)
+    assert not h(), "Seç aracında öğenin üstünde sağ tık menüsü kalır"
+    fare(s, QEvent.MouseButtonPress, s.ekranda((360, 300)), tus=Qt.RightButton, tuslar=Qt.ControlModifier)
+    assert h(), "Ctrl ile her yerde açılır"
+    h().kapat(True)
+    for arac in ("ok", "cizgi"):  # tıklaya tıklaya çizme sürerken de açılır
+        p._arac(arac)
+        tikla(s, (100, 500))
+        assert s.is_["tur"] == "coklu"
+        fare(s, QEvent.MouseButtonPress, s.ekranda((100, 400)), tus=Qt.RightButton)
+        assert h() and not s.is_ and len(p.b.ogeler) == 1, arac
+        h().kapat(True)
+    for arac in (x[0] for x in C.ARACLAR if x):  # hangi araç olursa olsun boş yerde açılır
+        p._arac(arac)
+        fare(s, QEvent.MouseButtonPress, QPointF(200, 100), tus=Qt.RightButton)
+        assert h(), arac
+        h().kapat(True)
     p._arac("kalem")
     fare(s, QEvent.MouseButtonPress, q, tus=Qt.RightButton)
     x = h()
     fare(x, QEvent.MouseButtonRelease, q, tus=Qt.RightButton)
     assert h() is x and s.is_ is None, "yerinde bırakınca açık kalır"
     no = {d.ad: n for n, d, *_ in x._dilimler()}
-    assert len(no) == 20 and all(x.bul(x.yeri(n)) == n for n in no.values()) and x.bul(x.o) == "orta"
+    assert len(no) == 21 and all(x.bul(x.yeri(n)) == n for n in no.values()) and x.bul(x.o) == "orta"
     fare(x, QEvent.MouseButtonPress, x.yeri(no["Mavi"]))
     fare(x, QEvent.MouseButtonPress, x.yeri(no["Kalın"]))
     assert h() is x and s.stil["cizgi"] == T.KOYULAR[5] and s.stil["kalinlik"] == 4.0
@@ -1237,12 +1254,33 @@ def test_kalem_halkasi():
     fare(x, QEvent.MouseButtonRelease, x.yeri(no["Silgi"]), tus=Qt.RightButton)
     QTest.qWait(30)
     assert not h() and s.arac == "silgi" and p.e_arac["silgi"].isChecked()
+    # fosforlu kalem: geniş, yarı saydam, ayarları kalemden ayrı
+    p.kalem_halkasi(q)
+    h().sec(no["Fosforlu"])
+    QTest.qWait(30)
+    assert s.arac == "kalem" and s.fosfor and p.e_arac["kalem"].isChecked() and p.baslik.text() == "Fosforlu kalem"
+    p.kalem_halkasi(q)
+    L = {d.ad: d for _, d, *_ in h()._dilimler()}
+    assert L["Fosforlu"].secili and not L["Kalem"].secili and L["Sarı"].secili
+    L["Pembe"].islev()
+    h().kapat(True)
+    surukle(s, (0, 100), (60, 140), (120, 110))
+    o = p.b.ogeler[-1]
+    assert (o.tur, o.cizgi, o.kalinlik, o.opaklik) == ("kalem", C.FOSFORLAR[2], 12.0, 0.4)
+    p._zemin_sec("#22252b")  # kalemin rengi, elde fosforlu varken de zemine uyar
+    p._arac("kalem")
+    assert not s.fosfor and s.stil["cizgi"] == T.ACIKLAR[5] and s.stil["kalinlik"] == 4.0 and s.stil["opaklik"] == 1.0
+    p._arac("kalem", True)
+    assert s.stil["cizgi"] == C.FOSFORLAR[2]
+    p._arac("ok")
+    assert not s.fosfor and s.stil["opaklik"] == 1.0
     # klavye: tek harfli araç kısayolları halka açıkken çalışmaz
     p.kalem_halkasi(q)
     x = h()
     QTest.keyClick(x, Qt.Key_Right)
     QTest.keyClick(x, Qt.Key_Right)
-    assert x.uzerinde == (0, 1)
+    QTest.keyClick(x, Qt.Key_Right)
+    assert x.uzerinde == (0, 2)
     QTest.keyClick(x, Qt.Key_Return)
     QTest.qWait(30)
     assert s.arac == "cizgi" and not h()

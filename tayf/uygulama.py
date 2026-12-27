@@ -23,8 +23,8 @@ if "--eklenti" in sys.argv or "--eklenti-tara" in sys.argv:  # müzik modülün�
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QLockFile, QPointF, QProcess, QRectF, QSettings, QSize, QSizeF, QStandardPaths, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter
+from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
     QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
@@ -35,7 +35,6 @@ import coklu
 import dosya
 import eklenti
 import gecis
-import halka
 import islem
 import komutara
 import kutucek
@@ -148,7 +147,6 @@ class Pencere(AnaPencere):
             i.hata.connect(lambda _, h: self.statusBar().showMessage("Görüntü işlenemedi: " + h, 10000))
 
         self.canli = Canli(self, VERI)
-        self.halkadan = None  # modül halkasında seçilen dilimin yeri ve rengi
         self.tepsi, self.acilanlar = tepsi.Tepsi(self, VERI), []  # acilanlar: modüllerin numaraları, en son kullanılan sonda
         self.bekle = QTimer(self, singleShot=True, interval=300, timeout=self._durdu)
         self.parca_bekle = QTimer(self, singleShot=True, interval=150, timeout=self._parca_iste)
@@ -354,7 +352,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.21</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 2.22</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
@@ -2800,7 +2798,7 @@ class Pencere(AnaPencere):
         if onceki is not p:
             p.restoreGeometry(onceki.saveGeometry())
         p.setWindowState(p.windowState() & ~Qt.WindowMinimized)
-        modul, (yer, renk) = -1 if p is self.menu else self._moduller().index(p), self.halkadan or (None, None)
+        modul = -1 if p is self.menu else self._moduller().index(p)
         tema_yukle(modul)
         if modul >= 0:
             self.ayar.setValue("son_modul", modul)
@@ -2811,9 +2809,7 @@ class Pencere(AnaPencere):
             gecis.simdi_ciz(p)
             if eski:
                 kart = self.menu.kartlar[self._moduller().index(onceki if p is self.menu else p)] if self.menu in (onceki, p) else None
-                if kart and not self.halkadan:
-                    yer, renk = kart.geometry(), kart.renk
-                gecis.Gecis(p, eski, yer, renk, p is not self.menu)
+                gecis.Gecis(p, eski, kart and kart.geometry(), kart and kart.renk, onceki is self.menu)
         p.activateWindow()
         for o in (self.menu, *self._moduller()):
             if o and o is not p:
@@ -2845,7 +2841,6 @@ class Pencere(AnaPencere):
             setattr(self, ad, p)
             p.uygulamayi_kapat = self.close
             p.modulu_kapat = lambda: self.modulu_kapat(p)
-            p.modul_halkasi = self.modul_halkasi
             p.bolume_git.connect(self.bolume_git)
             if i != 4:  # Korkut kendi kurar
                 p.KISAYOL = "kisayollar/" + ad
@@ -2880,7 +2875,6 @@ class Pencere(AnaPencere):
         m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Düzen")
         m.addSeparator()
         p._eylem(m, "Komut ara...", self.komut_ara, KOMUT_ARA, foto=False).setIcon(tema.simge("ara"))
-        p._eylem(m, "Modül halkası (Ctrl + sağ tık)", self.modul_halkasi, foto=False)
         if i:  # Ayzıt'ta "Son klasörler" var
             dosya_m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Dosya")
             son = QMenu("Son açılanlar", dosya_m)
@@ -2930,34 +2924,6 @@ class Pencere(AnaPencere):
             moduller.append(K("Ana menüye dön", "Modüller", tema.simge("menu", tema.YAZI2), "", self.menu_goster))
             oneri = son[:5] + moduller
         komutara.KomutAra(p, L + moduller + son, oneri).ac()
-
-    def modul_halkasi(self, q=None, basili=False):
-        """İmlecin çevresinde bütün modüller; ana menüye dönmeden geçilir. q: ekrandaki yer, basili: fare tuşu daha bırakılmadı."""
-        p = self.ekrandaki()
-        if not p.isVisible() or QApplication.activePopupWidget():
-            return
-        for h in p.findChildren(halka.Halka):  # açık kalem halkası ya da önceki tık
-            h.kapat(True)
-        isler = [bool(self.foto), *(bool(m and m.ozet()) for m in self._moduller()[1:])]
-        sira = [(i, renk) for renk, (_, dal) in zip(tema.LOGO, DALLAR) for i in dal if isinstance(i, int)]  # aynı dalın modülleri yan yana
-
-        def gec(i, renk, yer):
-            if p is not self.menu and p is self._moduller()[i]:
-                return
-            self.halkadan = yer, renk  # modül, seçilen dilimden büyüyerek açılır
-            try:
-                self._menuden(i)
-            finally:
-                self.halkadan = None
-
-        def kur():
-            burada = -1 if p is self.menu else self._moduller().index(p)
-            return [halka.Kusak(62, 152, -180 / len(sira), 360, [
-                halka.Dilim(MODULLER[i][0], "Buradasın" if i == burada else MODULLER[i][2], lambda i=i, renk=renk: gec(i, renk, yerler[i]), MODULLER[i][1], MODULLER[i][0], renk,
-                            secili=i == burada, nokta=isler[i]) for i, renk in sira])]
-        orta = halka.Dilim("Tayf", "Modül seç", lambda: None) if p is self.menu else halka.Dilim("Ana menü", "Geri dön", self.menu_goster, "menu")
-        h = halka.Halka(p, QPointF(p.mapFromGlobal(q or QCursor.pos())), kur, lambda: orta, True, basili=basili)
-        yerler = {i: QRectF(h.yeri((0, j)) - QPointF(36, 36), QSizeF(72, 72)).toRect() for j, (i, _) in enumerate(sira)}
 
     def ayarlar_penceresi(self, bolum="gorunum", modul=-1):
         """Ayarlar ekrandaki pencerenin üstünde açılır; açıksa öne gelir."""
@@ -3023,7 +2989,6 @@ class Pencere(AnaPencere):
             m.ayar_istendi.connect(self.ayarlar_penceresi)
             m.tema_istendi.connect(self.tema_gecis)
             m.ara_istendi.connect(self.komut_ara)
-            m.modul_halkasi = self.modul_halkasi
             m.son_m.aboutToShow.connect(lambda: self._son_isler_doldur(m.son_m))
         self._durdu()
         foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
