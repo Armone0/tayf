@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplicati
                              QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import dosya
+import halka
 import piksel as P
 import pikselarac as A
 import tema
@@ -25,7 +26,7 @@ from pikselkaro import KaroAraci, Karolar, yay
 from pikseltablo import Tablolar
 from pikselyazi import YaziPenceresi
 
-ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle çizer. Shift ile tıkla: son noktadan düz çizgi."),
+ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle çizer. Shift ile tıkla: son noktadan düz çizgi. Ctrl + sağ tık: araçlar ve renkler."),
            ("golge", "Gölge", "K", "Sol tuş pikseli paletteki bir ton koyusuna, sağ tuş açığına çeker. Üstünden yeniden geçince bir basamak daha."),
            ("sprey", "Sprey", "J", "Basılı tut, renk çevreye serpilir. Sağ tuş ikinci renk."),
            ("silgi", "Silgi", "E", "Pikselleri saydam yapar."),
@@ -47,6 +48,8 @@ ARACLAR = [("kalem", "Kalem", "B", "Sol tuş birinci, sağ tuş ikinci renkle ç
            ("el", "Tuvali kaydır", "H", "Orta tuş ya da boşluk tuşu da kaydırır.")]
 SIMGE = {"doldur": "kova", "dikdortgen": "kutu", "elips": "daire", "secim": "dikdortgen"}
 AILE = ("kalem", "golge", "sprey"), ("doldur", "gecis"), ("cizgi", "egri"), ("dikdortgen", "cokgen")  # raydaki tek düğmeyi paylaşanlar
+HALKA_ARACLARI = "kalem", "silgi", "doldur", "cizgi", "dikdortgen", "elips", "golge", "secim", "damlalik"
+HALKA_RENK = 20, 40  # bir ve iki sıraya sığan renk
 CIZEN = ("kalem", "silgi", "golge", "sprey", "cizgi", "egri", "dikdortgen", "cokgen", "elips")
 ELLE = ("kalem", "silgi", "golge")  # fareyi izleyenler
 SECEN = ("secim", "kement", "degnek")
@@ -96,6 +99,7 @@ class Tuval(Donusturme, KaroAraci, QWidget):
     kare_adimi = pyqtSignal(int)
     yazi_iste = pyqtSignal(int, int)
     karo_alindi = pyqtSignal()
+    halka_istendi = pyqtSignal(object)  # Ctrl + sağ tıkın yeri
     oynat, dur = pyqtSignal(), pyqtSignal()
 
     def __init__(self):
@@ -397,6 +401,9 @@ class Tuval(Donusturme, KaroAraci, QWidget):
             self.dur.emit()  # oynarken tıklamak yalnız durdurur: yanlış kareye çizilmesin
             return
         p, sag, t = self.piksel(e.localPos()), e.button() == Qt.RightButton, e.modifiers()
+        if sag and t & Qt.ControlModifier:
+            self.halka_istendi.emit(e.localPos())
+            return
         self.imlec = p
         a = "el" if e.button() == Qt.MiddleButton else self._gecerli(t)
         i = self._tutulan(e.localPos())
@@ -1010,6 +1017,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.setCentralWidget(self.s)
         self.s.degisti.connect(self.adim)
         self.s.renk_alindi.connect(self.renk_yaz)
+        self.s.halka_istendi.connect(lambda q: self.kalem_halkasi(q, True))
         self.s.yazi_iste.connect(lambda x, y: QTimer.singleShot(0, lambda: self.yazi_ekle(x, y)))  # fare olayı bitsin
         self.s.karo_alindi.connect(self._karo_yenile)
         self.s.mesaj.connect(lambda m: self.statusBar().showMessage(m, 6000))
@@ -1680,6 +1688,33 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
     def renk_yaz(self, r, sag=False):
         self.s.renkler[bool(sag)] = A.yakin_renk(r, self.b.palet) if self.b and self.b.sinirli else r
         self._renk_yenile()
+
+    def kalem_halkasi(self, q, basili=False):
+        """Ctrl + sağ tık (düz sağ tık ikinci renkle çizer): içte araçlar, dışta palet ve fırça boyları. Ortası iki rengi değiştirir."""
+        s, araclar, D = self.s, {x[0]: x for x in ARACLAR if x}, halka.Dilim
+
+        def kur():
+            A = [D(araclar[a][1], araclar[a][2], lambda a=a: self._arac(a), SIMGE.get(a, a), secili=a == s.arac) for a in HALKA_ARACLARI]
+            tek, cok = HALKA_RENK
+            palet = tuple(dict.fromkeys(self.b.palet))
+            if len(palet) > cok:  # sığmayan paletten eşit aralıklarla
+                palet = tuple(palet[i * len(palet) // cok] for i in range(cok))
+            L = halka.renk_dilimleri(palet, palet, s.renkler[0], self.renk_yaz, lambda: self._renk_sor(0))
+            K = [D(f"{n} piksel", "", lambda n=n: self._boy(n), kalem=2 * n, secili=n == s.ayar["boy"], kal=True) for n in (8, 4, 2, 1)]
+            if len(palet) <= tek:
+                return [halka.Kusak(46, 88, -180 / len(A), 360, A), halka.Kusak(96, 134, -120, 240, L), halka.Kusak(96, 134, 124, 112, K)]
+            n = len(L) // 2
+            return [halka.Kusak(46, 88, -180 / len(A), 360, A), halka.Kusak(96, 126, -120, 240, L[:n]), halka.Kusak(132, 162, -120, 240, L[n:]), halka.Kusak(96, 162, 124, 112, K)]
+
+        def renkler(c, r, d):
+            """Ortada ikinci rengin üstünde birinci renk."""
+            for renk, k in zip(reversed((d.dolu if d and d.dolu else s.renkler[0], s.renkler[1])), (2, -14)):
+                c.setPen(QPen(QColor(tema.KENAR), 1))
+                c.setBrush(QColor(renk))
+                c.drawRoundedRect(QRectF(k, k - 9, 18, 18), 3, 3)
+            halka.yazi(c, QRectF(-r, 13, 2 * r, 14), "Renk değiş" if d is takas else d.ad if d else "", 10, tema.YAZI, True)
+        takas = D("Renkleri değiştir", "", self.renk_takas, kal=True)
+        halka.Halka(s, q, kur, lambda: takas, renkler, basili)
 
     def renk_takas(self):
         self.s.renkler.reverse()

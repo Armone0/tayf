@@ -1079,6 +1079,7 @@ class Sahne(QWidget):
     mesaj = pyqtSignal(str)
     yazi_istendi = pyqtSignal(QPointF)
     renk_alindi = pyqtSignal(QColor)
+    halka_istendi = pyqtSignal(QPointF)  # sağ tık; yalnız Tulpar dinler
     sekil_cizildi = pyqtSignal(QPointF, QPointF)
     gorunum = pyqtSignal()
     foto = True                     # Ülgen: zemini Ayarlar'daki nötr griye uyar
@@ -1417,18 +1418,20 @@ class Sahne(QWidget):
         k.oturt()
 
     def _nokta_sil(self, pos):
+        """False: orada nokta yok."""
         b = self._kalem_bul(pos)
         if not b or b[0] != "nokta":
-            return
+            return False
         k, (_, i, j) = self._yol_katmani(), b
         n = k.vektor["yollar"][i]["n"]
         if len(n) < 3:
             self.mesaj.emit("Şekilde en az iki nokta kalmalı. Hepsini kaldırmak için katmanı sil.")
-            return
+            return True
         del n[j]
         self.nokta = None
         k.oturt()
         self.bitti.emit("kalem")
+        return True
 
     def kalem_birak(self):
         """Çizimi bitirir. Tek noktada kalan yol görünmez bir katman bırakmasın diye silinir."""
@@ -1600,8 +1603,9 @@ class Sahne(QWidget):
                 self.oran, self.merkez = self.sigdir_orani(), QPointF(self.w / 2, self.h / 2)
             self.tut = "el"
             return
-        if e.button() == Qt.RightButton and self.arac == "kalem" and not self.tut:
-            self._nokta_sil(pos)
+        if e.button() == Qt.RightButton and not self.tut:
+            if e.modifiers() & Qt.ControlModifier or self.arac != "kalem" or not self._nokta_sil(pos):
+                self.halka_istendi.emit(pos)
         if e.button() != Qt.LeftButton:
             return
         if self.arac == "damlalik" or (self.arac == "firca" and e.modifiers() & Qt.AltModifier):
