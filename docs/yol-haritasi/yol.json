@@ -129,8 +129,10 @@
   {"id": "muzikkayit2", "ad": "Daha çok gerçek çalgı", "m": "sesvideo", "d": "bitti", "ilgili": ["muzikkayit"], "not": "Yaylılar, üflemeliler, org ve vurmalılar; ardından elektro gitarlar geldi.", "pr": 153},
   {"id": "yayin219", "ad": "2.19'u yayınlama", "m": "ortak", "d": "bitti", "pr": 162}
 ]},
-{"id":"menu","no":"Şimdi","ad":"2.20 hazır","tarih":"","ozet":"Bitti, GitHub'da henüz yayınlanmadı.","isler":[
-  {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163}
+{"id":"menu","no":"Şimdi","ad":"2.20 ve halka menüler hazır","tarih":"","ozet":"Bitti, GitHub'da henüz yayınlanmadı.","isler":[
+  {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163},
+  {"id": "modulhalka", "ad": "Modül halkası", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "not": "Ctrl + sağ tık modülleri imlecin çevresinde açar."},
+  {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Çizerken sağ tık: renk, kalınlık ve araçlar imlecin çevresinde."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -164,7 +166,8 @@
   {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "plan", "ilgili": ["qr"]},
   {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "plan"},
   {"id": "4.8", "ad": "Matbaa için CMYK PDF", "m": "ulukayin", "d": "bitti", "pr": 160},
-  {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]}
+  {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]},
+  {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "pdf", "d": "plan", "ilgili": ["pdfmodul"], "not": "Görsel, PDF ve belgeleri topluca çevirir; ana menüde PDF modülünün altında olacak. Word belgesi için bilgisayarda Word ya da LibreOffice gerekir. Ses ve video sonra.", "onay": "başlama"}
 ]},
 {"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Beyaz tahta, SVG açma ve GIF bitti; sırada çizimin eksikleri ve video var.","isler":[
   {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "pr": 158},
