@@ -129,7 +129,6 @@ class AnaMenu(QWidget):
     tema_istendi = pyqtSignal()
     ara_istendi = pyqtSignal()
     egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu
-    modul_halkasi = None  # Ctrl + sağ tık; uygulama verir
 
     def __init__(self, kapat, beklet=None):
         super().__init__()

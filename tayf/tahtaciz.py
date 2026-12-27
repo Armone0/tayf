@@ -736,6 +736,8 @@ class Tahta(QWidget):
         if self.is_ and self.is_["tur"] == "coklu" and e.button() == Qt.LeftButton:
             self._nokta_koy(e)
             return
+        if e.button() == Qt.RightButton:
+            self.cokluyu_bitir()  # tıklaya tıklaya çizilen çizgi yarım kalmasın
         if not self.b or self.is_:
             return
         q, p = e.localPos(), self.tahtada(e.localPos())
@@ -743,7 +745,7 @@ class Tahta(QWidget):
             self.is_ = {"tur": "kay", "q": q, "kay": QPointF(self.kay), "tus": e.button()}
             self._imlec()
             return
-        if e.button() == Qt.RightButton and self.arac not in ("sec", "el"):
+        if e.button() == Qt.RightButton and (self.arac not in ("sec", "el") or e.modifiers() & Qt.ControlModifier or not T.bul(self.b, p, self._pay(), True)):
             self.halka_istendi.emit(q, True)
         if e.button() != Qt.LeftButton:
             return
@@ -1922,9 +1924,7 @@ class TahtaPenceresi(AnaPencere):
     def _sag_tik(self, yer):
         if not self.b or self.s.is_:
             return
-        if self.s.arac not in ("sec", "el"):  # çizerken halka; fareyle basınca zaten açıldı, buraya menü tuşu gelir
-            if not self.s.findChild(halka.Halka):
-                self.kalem_halkasi(self.s.mapFromGlobal(QCursor.pos()) if self.s.underMouse() else self.s.rect().center())
+        if self.s.findChild(halka.Halka):  # sağ tuşa basılınca açıldı
             return
         o = T.bul(self.b, self.s.tahtada(QPointF(yer)), self.s._pay(), True)
         if o and o.id not in self.s.secim:
@@ -1939,7 +1939,7 @@ class TahtaPenceresi(AnaPencere):
         m.popup(self.s.mapToGlobal(yer))
 
     def kalem_halkasi(self, q, basili=False):
-        """Çizim araçlarında sağ tık: içte araçlar, dışta renkler ve kalınlıklar. Renk ve kalınlık seçince halka açık kalır."""
+        """Sağ tık (Seç ve el aracında öğenin üstündeyken Ctrl + sağ tık): içte araçlar, dışta renkler ve kalınlıklar. Renk ve kalınlık seçince halka açık kalır."""
         if not self.b:
             return
         for h in self.s.findChildren(halka.Halka):

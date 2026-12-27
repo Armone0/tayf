@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.21.1] - 2026-12-27
+
+### Değişti
+
+- Uygulamanın içindeki modül halkası (Ctrl + sağ tık) kaldırıldı.
+- **Akana, kalem halkası:** artık Seç ve el aracında da boş yere sağ tıklayınca açılır; şekil çizdikten sonra geri gelmiyordu. Ctrl + sağ tık her yerde açar. Öğenin üstünde düz sağ tık o öğenin menüsüdür.
+
 ## [2.21] - 2026-12-27
 
 ### Eklendi

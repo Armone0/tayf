@@ -1211,9 +1211,26 @@ def test_kalem_halkasi():
     p.yeni()
     h = lambda: next((x for x in s.findChildren(halka.Halka) if not x.kapaniyor), None)
     q = s.rect().center()
-    p._arac("sec")
-    fare(s, QEvent.MouseButtonPress, q, tus=Qt.RightButton)
-    assert not h(), "Seç aracında sağ tık menüsü kalır"
+    p._arac("ok")
+    surukle(s, (300, 300), (420, 300))
+    assert s.arac == "sec" and len(p.b.ogeler) == 1
+    fare(s, QEvent.MouseButtonPress, s.ekranda((360, 300)), tus=Qt.RightButton)
+    assert not h(), "Seç aracında öğenin üstünde sağ tık menüsü kalır"
+    fare(s, QEvent.MouseButtonPress, s.ekranda((360, 300)), tus=Qt.RightButton, tuslar=Qt.ControlModifier)
+    assert h(), "Ctrl ile her yerde açılır"
+    h().kapat(True)
+    for arac in ("ok", "cizgi"):  # tıklaya tıklaya çizme sürerken de açılır
+        p._arac(arac)
+        tikla(s, (100, 500))
+        assert s.is_["tur"] == "coklu"
+        fare(s, QEvent.MouseButtonPress, s.ekranda((100, 400)), tus=Qt.RightButton)
+        assert h() and not s.is_ and len(p.b.ogeler) == 1, arac
+        h().kapat(True)
+    for arac in (x[0] for x in C.ARACLAR if x):  # hangi araç olursa olsun boş yerde açılır
+        p._arac(arac)
+        fare(s, QEvent.MouseButtonPress, QPointF(200, 100), tus=Qt.RightButton)
+        assert h(), arac
+        h().kapat(True)
     p._arac("kalem")
     fare(s, QEvent.MouseButtonPress, q, tus=Qt.RightButton)
     x = h()

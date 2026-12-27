@@ -90,7 +90,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
 | `bilgi.py` | Yapay zekânın okuduğu, konu konu ve kaynaklı fotoğraf düzenleme bilgisi |
 | `komutara.py` | Ctrl+K ile komut arama |
-| `halka.py` | İmlecin çevresinde açılan halka menü: modül seçme (Ctrl + sağ tık), Akana'nın kalem halkası |
+| `halka.py` | İmlecin çevresinde açılan halka menü: Akana'nın kalem halkası |
 | `yuzen.py` | Seçimin üstünde duran araç çubuğu |
 | `dosya.py` | Açma, kaydetme, dışa aktarma |
 | `egitim.py` | Uygulama içi eğitim |
