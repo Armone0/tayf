@@ -20,6 +20,7 @@ from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, kart
 from pikseldonus import Donusturme
+from pikselcesit import Cesitler
 from pikselfilm import Filmler, film_oku
 from pikselfoto import Fotolar, PaletPenceresi, kaynak_oku, palete_uydur, renklere_indir
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
@@ -985,7 +986,7 @@ class AktarPenceresi(QDialog):
 
 # ---------- ana pencere ----------
 
-class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, AnaPencere):
+class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, AnaPencere):
     """Her iş yeni bir piksel.Belge'dir; geçmiş bunları tutar, değişmeyen katmanlar ortaktır."""
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
@@ -1218,6 +1219,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, AnaPencere):
         D(m, "Seçileni yukarı aşağı çevir", lambda: self.secileni_cevir(False), "Shift+V")
         D(m, "Dış çizgi ekle", self.dis_cizgi)
         D(m, "Birinci rengi ikinciyle değiştir", self.renk_degistir)
+        D(m, "Renk çeşitleri...", self.cesit_sor)
         m = cubuk.addMenu("&Seçim")
         D(m, "Hepsini seç", self.hepsini_sec, "Ctrl+A")
         D(m, "Seçimi kaldır", lambda: self.s._sec(None), "Ctrl+D")

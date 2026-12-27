@@ -21,6 +21,7 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import halka
 import piksel as P
 import pikselarac as A
+import pikselcesit as Z
 import pikselciz as C
 import pikselfilm as V
 import pikselfoto as F
@@ -622,6 +623,48 @@ def test_palete_uydurma():
         assert s.katmanlar[0].im is s.katmanlar[0].imler[0], "aynı kareler ortak kalır"
         tam = dolu(8, 8, p[3])
         assert np.array_equal(F.renklere_indir(tam, p, t), tam), "palette olan renk değişmez"
+
+
+def test_renk_cesitleri(d):
+    r = P.PALETLER["Tayf 32"]
+    a = np.zeros((4, 8, 4), np.uint8)
+    for x, k in enumerate(("#86303a", "#c4483f", "#e57a4e", "#35a66f", "#16141c", "#cfcad3", "#c4483f")):
+        a[:, x] = P.renk(k)
+    b = P.kare_ekle(P.Belge(8, 4, (P.Kat("kilitli", P.dondur(a.copy()), kilit=True), P.Kat("k", P.dondur(a))), r), 0, 0)
+    renkler, n = Z.renkleri_say(b)
+    i = Z.aile(renkler, n)
+    assert {P.onalti(x) for x in renkler[i]} == {"#86303a", "#c4483f", "#e57a4e"}, "yeşil, siyah ve gri ayrı"
+    L0 = A.lab(A.rgbler(["#86303a", "#c4483f"]))[:, 0]
+    for k, (_, ton) in Z.CESITLER.items():
+        s = Z.cesitle(b, renkler[i], n[i], k)
+        im = s.katmanlar[1].im
+        assert np.array_equal(im[:, 3:6], a[:, 3:6]) and np.array_equal(im[..., 3], a[..., 3]) and s.katmanlar[0].im is b.katmanlar[0].im
+        assert s.katmanlar[1].imler[0] is im, "kareler ortak kalır"
+        assert np.abs(A.lab(im[0, :2, :3])[:, 0] - L0).max() < 3, "koyuluk aynı"
+        assert P.onalti(im[0, 1]) in s.palet and "#c4483f" not in s.palet
+        h, c = Z._ton(im[0, 1:2, :3])[2][0], Z._ton(im[0, 1:2, :3])[1][0]
+        assert c < 2 if ton is None else abs((h - ton + 180) % 360 - 180) < 25, k
+    # aile 0 derecenin iki yanındaysa da tektir
+    r2 = A.rgbler(["#c04070", "#c04050", "#3050c0"])
+    assert len(Z.aile(r2, np.array([5, 5, 1]))) == 2 and not len(Z.aile(A.rgbler(["#808080"]), np.array([1])))
+    p = pencere(8, 4)
+    p.adim(b._replace(kareler=b.kareler))
+    pen = Z.CesitPenceresi(p, p.b, p.s.zemin)
+    assert pen.secilen() == ["kirmizi", "yesil", "mavi"] and pen.tamam.isEnabled() and not pen.dugmeler["mor"].icon().isNull()
+    pen.nereye.setCurrentIndex(pen.nereye.findData("cizim"))
+    assert not pen.tamam.isEnabled()
+    yesil = next(q for q, x in enumerate(pen.renkler.r) if P.onalti(x) == "#35a66f")
+    QTest.mouseClick(pen.renkler, Qt.LeftButton, pos=QPoint(yesil * 26 + 13, 13))
+    assert P.onalti(pen.cesit("mor").katmanlar[1].im[0, 3]) != "#35a66f"
+    belgeler = {k: pen.cesit(k) for k in pen.secilen()}
+    for tur in (".png", ".gif", ".tpx"):
+        p.cesit_aktar(d / f"kahraman{tur}", belgeler, tur)
+        assert all((d / f"kahraman-{k}{tur}").exists() for k in belgeler)
+    assert np.array_equal(P.oku(d / "kahraman-mavi.tpx").katmanlar[1].im, belgeler["mavi"].katmanlar[1].im)
+    p.cesit_aktar(d / "yan.png", belgeler, "yan")
+    assert Image.open(d / "yan.png").size == (26, 4)
+    p.kayitli = p.b
+    p.close()
 
 
 def test_film(d):
