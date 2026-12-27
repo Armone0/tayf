@@ -1750,6 +1750,17 @@ class TahtaPenceresi(AnaPencere):
             b.clicked.connect(lambda _, f=f: f())
             h.addWidget(b, 1)
         s.addLayout(h)
+        self.hazirlar = QWidget(objectName="bosluk")  # yalnız boş tahtada görünür
+        h = QVBoxLayout(self.hazirlar)
+        h.setContentsMargins(0, 4, 0, 0)
+        h.setSpacing(4)
+        h.addWidget(QLabel("Hazır tahtayla başla", objectName="ad"))
+        for ad, ipucu, kur in tahtasekil.TAHTALAR:
+            b = QPushButton(ad)
+            b.setToolTip(ipucu)
+            b.clicked.connect(lambda _, k=kur: self.hazir_tahta(k))
+            h.addWidget(b)
+        s.addWidget(self.hazirlar)
         d.addWidget(self.tahta_isler)
         d = kart(dis, "Öğeler")
         self.liste_kart, self._liste = d.parentWidget(), None
@@ -1779,6 +1790,9 @@ class TahtaPenceresi(AnaPencere):
         E, cubuk = self._eylem, self.menuBar()
         m = cubuk.addMenu("&Dosya")
         yeni = E(m, "Yeni tahta", self.yeni_sor, "Ctrl+N", foto=False)
+        g = self.hazir_menu = m.addMenu("Hazır tahta ekle")
+        for ad, ipucu, kur in tahtasekil.TAHTALAR:
+            E(g, ad, lambda k=kur: self.hazir_tahta(k)).setToolTip(ipucu)
         ac = E(m, "Aç...", self.ac_sor, "Ctrl+O", foto=False)
         E(m, "Resim ekle...", self.resim_sor, "Ctrl+Shift+O")
         m.addSeparator()
@@ -2086,6 +2100,7 @@ class TahtaPenceresi(AnaPencere):
         self.e_bicim.setEnabled(bool(S and self.bicim) and not kilit)
         self.zemin.setVisible(not turler)
         self.tahta_isler.setVisible(not turler)
+        self.hazirlar.setVisible(bool(self.b) and not self.b.ogeler)
         self.sunum_d.setVisible(bool(self.b) and any(o.tur == "cerceve" for o in self.b.ogeler))
         self.ozet_boyut.setVisible(not turler)
         if self.b and not turler:
@@ -2329,6 +2344,16 @@ class TahtaPenceresi(AnaPencere):
         alt = self.mapToGlobal(self.rect().bottomLeft()).y()
         p.move(yer.x() + 8, max(self.mapToGlobal(self.rect().topLeft()).y(), min(yer.y() - 200, alt - p.height() - 40)))
         p.show()
+
+    def hazir_tahta(self, kur):
+        """Hazır tahtayı koyar; tahta doluysa öbür öğelerin sağına. Tek geri alma adımıdır."""
+        self.s.yazmayi_bitir()
+        L = [sigdir(o) for o in tahtasekil.tahta_kur(kur, self.b.zemin)]
+        dolu, yeni = T.kapsam(self.b.ogeler) if self.b.ogeler else None, T.kapsam(L)
+        self._ekle(L, *((dolu[2] + 120 - yeni[0], dolu[1] - yeni[1]) if dolu else (0, 0)))
+        S = self.s.secililer()
+        self.s.sec(())
+        self.s.sigdir(S)
 
     def _sekil_koy(self, secilen):
         L, hazir = secilen
