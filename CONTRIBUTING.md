@@ -50,6 +50,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `simgehalka.py` | Masaüstü simgesinde Ctrl + sağ tıkla açılan modül halkası: ayrı, az bellekli işlem |
 | `gecis.py` | Pencere geçişi ve animasyonu, koyu başlık çubuğu |
 | `kutucek.py` | Sayı kutularını fareyle çekerek ayarlama; geçmişe yazan işlev `kutucek.ertele` ile çekişin bitmesini bekler |
+| `ders.py`, `ayzitders.py` | Dersler penceresi; Ayzıt derslerinin metinleri, örnek ayarları ve uygulama adımları |
 | `tepsi.py` | Ana menü kapatılınca saatin yanında bekleme; ikinci kez başlatılan Tayf bekleyeni uyandırır |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
 | `klasor.py`, `psdoku.py` | Ülgen'in katman klasörleri; PSD ve PSB açma |

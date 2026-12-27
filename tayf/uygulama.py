@@ -135,7 +135,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
-        self.menu, self.kapandi, self.ayar_pencere = None, False, None
+        self.menu, self.kapandi, self.ayar_pencere, self.ders_pencere = None, False, None, None
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
         self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
@@ -355,6 +355,7 @@ class Pencere(AnaPencere):
 
         m = cubuk.addMenu("&Yardım")
         E(m, "Adım adım eğitim", self.egitim, "F1", foto=False)
+        E(m, "Dersler...", self.dersler_ac, "Shift+F1", foto=False)
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
@@ -2923,7 +2924,8 @@ class Pencere(AnaPencere):
             L = [K("Dosya aç...", "Ana menü", tema.simge("klasor", tema.YAZI2), "Ctrl+O", self.dosya_sor),
                  K("Ayarlar...", "Ana menü", tema.simge("ayarlar", tema.YAZI2), AYARLAR, self.ayarlar_penceresi),
                  K("Açık ya da koyu temaya geç", "Ana menü", tema.simge("ay", tema.YAZI2), "", self.tema_gecis),
-                 K("Yenilikler turu", "Ana menü", tema.simge("kitap", tema.YAZI2), "", lambda: self.egitim_ac(-1))]
+                 K("Yenilikler turu", "Ana menü", tema.simge("kitap", tema.YAZI2), "", lambda: self.egitim_ac(-1)),
+                 K("Ayzıt dersleri", "Ana menü", tema.simge("kitap", tema.YAZI2), "", self.dersler_ac)]
             oneri = son[:6] + moduller
         else:
             L = [k for k in komutara.menudekiler(p.menuBar()) if k.tus != KOMUT_ARA]
@@ -3295,7 +3297,9 @@ class Pencere(AnaPencere):
         return yol
 
     def egitim_ac(self, i):
-        """Modülün eğitimini açar; -1 yenilikler turudur."""
+        """Modülün eğitimini açar; -1 yenilikler turu, -2 Ayzıt dersleri."""
+        if i == -2:
+            return self.dersler_ac()
         if i < 1:
             return self.egitim() if i == 0 else self.yenilikler()
         self.bolume_git(i)
@@ -3319,6 +3323,19 @@ class Pencere(AnaPencere):
         self._alan_uygula(self.ilk_alan)  # turun gösterdiği yerler görünsün; seçili çalışma alanı sonraki açılışta geri gelir
         self.egitim_bekliyor = tur
         self.konum_ac(yol)
+
+    def dersler_ac(self):
+        """Dersler penceresi; bir dersin uygulaması sürerken gizlidir, yeniden istenince geri gelir."""
+        from ders import DersPenceresi
+        self._goster(self)
+        if self.ders_pencere is None:
+            self.ders_pencere = DersPenceresi(self)
+            self.ders_pencere.destroyed.connect(lambda: setattr(self, "ders_pencere", None))
+        elif self.acik_egitim:
+            self.acik_egitim.kapat()
+        self.ders_pencere.show()
+        self.ders_pencere.raise_()
+        self.ders_pencere.activateWindow()
 
     def yenilikler(self):
         self.ayar.setValue("yenilik_goruldu", YENILIK)

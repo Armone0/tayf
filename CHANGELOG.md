@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Ayzıt dersleri:** Yardım menüsünde (Shift+F1) ve ana menüdeki Eğitim düğmesinde. İlk iki kurs hazır: Başlangıç ve Işık, yedi ders. Her derste yazı, çizgisi sürüklenen karşılaştırmalar ve örnek fotoğrafla Ayzıt'ın üstünde yapılan bir uygulama var. Biten dersler işaretlenir.
+
 ### Değişti
 
 - Ayarlar'daki masaüstü halkası seçeneğinin adında artık "deneysel" yazıyor.

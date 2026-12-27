@@ -597,6 +597,9 @@ QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 
 QLabel#sayac {{ color: {VURGU}; font-size: 13px; font-weight: 600; }} QLabel#ebaslik {{ font-size: 19px; font-weight: 600; }}
 QLabel#emetin {{ color: {YAZI}; font-size: 14px; }} QFrame#egitim QPushButton {{ font-size: 14px; padding: 7px 16px; }}
 QLabel#oldu {{ color: {VURGU}; font-size: 14px; font-weight: 600; }}
+QLabel#dersbaslik {{ font-size: 24px; font-weight: 600; }} QLabel#dersozet {{ color: {YAZI2}; font-size: 15px; }}
+QLabel#dersara {{ font-size: 16px; font-weight: 600; margin-top: 8px; }} QLabel#dersyazi {{ font-size: 14px; }}
+QLabel#dersipucu {{ background: {KART}; border-left: 3px solid {VURGU}; border-radius: 4px; font-size: 14px; padding: 10px 12px; }}
 """
 
 
