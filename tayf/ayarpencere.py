@@ -415,7 +415,7 @@ class AyarPenceresi(QDialog):
         self._satir(k, "Tayf açılınca", "", self._secim("baslangic", (("Ana menüyü göster", "menu"), ("Son modülle başla", "son")), "menu"), ara="başlangıç")
         self._satir(k, self._onay("yenilik_haber", "Yeni sürümde yenilikler turunu haber ver", True))
         k = self._kart(d, "Masaüstü")
-        self._satir(k, self._onay("simge_halkasi", "Masaüstündeki Tayf simgesinde modül halkası", False),
+        self._satir(k, self._onay("simge_halkasi", "Masaüstündeki Tayf simgesinde modül halkası (deneysel)", False),
                     "Simgeye Ctrl + sağ tıkla: modüller imlecin çevresinde açılır, Tayf seçtiğinle başlar. Bunun için küçük bir parça Windows'la birlikte başlar ve arkada bekler.", ara="radial menü kısayol açılış başlangıç ctrl")
         k = self._kart(d, "Kapanış")
         self._satir(k, self._onay("tepside", "Kapatınca saatin yanında bekle", False),
