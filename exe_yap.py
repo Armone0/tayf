@@ -40,6 +40,7 @@ boyut = sum(f.stat().st_size for f in CIKTI.rglob("*") if f.is_file()) / 1e6
 if kod:
     sys.exit(f"BOZUK, kod {kod}: {CIKTI}")
 eski = KOK / "build" / "eski"
+halka = subprocess.run([CIKTI / "Tayf.exe", "--simge-halkasi", "kapat"], timeout=60).returncode == 0  # masaüstü halkası eski klasörü tutmasın
 shutil.rmtree(eski, ignore_errors=True)
 try:
     if b"Tayf" in subprocess.run(["tasklist", "/nh", "/fi", "imagename eq Tayf.exe"], capture_output=True).stdout:
@@ -50,4 +51,6 @@ except PermissionError:
     sys.exit(f"Yeni sürüm hazır ama uygulama açık olduğu için yerine konamadı: {CIKTI}\nUygulamayı kapatıp yeniden çalıştır.")
 HEDEF.parent.mkdir(exist_ok=True)
 CIKTI.rename(HEDEF)
+if halka:
+    subprocess.Popen([HEDEF / "Tayf.exe", "--simge-halkasi"])
 print(f"tamam: {HEDEF / 'Tayf.exe'} ({boyut:.0f} MB)")

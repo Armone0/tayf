@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Halka menü: imlecin çevresinde açılan dilimler. Akana'nın kalem halkası ve modül seçme halkası bunu kullanır.
+"""Halka menü: imlecin çevresinde açılan dilimler. Akana'nın kalem halkası ve masaüstündeki modül halkası bunu kullanır.
 
 Tıklayıp açılır, dilim tıklanınca seçilir. Tuşu bırakmadan bir dilime sürükleyip orada bırakmak da seçer."""
 import math
@@ -54,32 +54,39 @@ def yazi(c, r, metin, boy, renk, kalin=False):
 
 class Halka(QWidget):
     """kur(): kuşakları döndürür, her seçimden sonra yeniden çağrılır. orta(): ortadaki düğmenin dilimi ya da None.
-    dondur: arkadaki pencerenin görüntüsü bir kez alınıp karartılır; ağır tuval her karede yeniden çizilmez.
+    p: içinde açıldığı parça; None ise halka kendi saydam penceresinde açılır, q ekrandaki yerdir ve ekran (QRect) dışına taşmaz.
     orta_ciz(c, r, dilim): ortayı kendi çizen; dilim üstüne gelinen ya da None. basili: halkayı açan tuş hâlâ basılı."""
 
-    def __init__(self, p, q, kur, orta=lambda: None, dondur=False, orta_ciz=None, basili=False):
-        super().__init__(p)
+    def __init__(self, p, q, kur, orta=lambda: None, orta_ciz=None, basili=False, ekran=None):
+        super().__init__(p, Qt.Widget if p else Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint)
         self.kur, self.orta, self.orta_ciz, self.kusaklar, self.dugme = kur, orta, orta_ciz, kur(), orta()
-        self.zemin = p.grab() if dondur else None
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setAttribute(Qt.WA_NoMousePropagation)
-        self.setAttribute(Qt.WA_OpaquePaintEvent, dondur)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(Qt.ArrowCursor)
-        self.setGeometry(p.rect())
+        ekran = p.rect() if p else ekran
+        q = QPointF(q) - QPointF(ekran.topLeft())
         self.R = max(k.r1 for k in self.kusaklar)
         pay = self.R + BUYU + 9
-        self.olcek = min(1.0, min(p.width(), p.height()) / (2 * pay))
+        self.olcek = min(1.0, min(ekran.width(), ekran.height()) / (2 * pay))
         pay *= self.olcek
-        self.o = QPointF(min(max(q.x(), pay), p.width() - pay), min(max(q.y(), pay), p.height() - pay))
+        self.o = QPointF(min(max(q.x(), pay), ekran.width() - pay), min(max(q.y(), pay), ekran.height() - pay))
         self.alan = QRectF(self.o.x() - pay, self.o.y() - pay, 2 * pay, 2 * pay).toAlignedRect()
+        if p:
+            self.setGeometry(ekran)
+        else:
+            self.setAttribute(Qt.WA_TranslucentBackground)
+            self.setAttribute(Qt.WA_ShowWithoutActivating)
+            self.setGeometry(self.alan.translated(ekran.topLeft()))
+            self.o -= self.alan.topLeft()
+            self.alan = self.rect()
         self.t, self.uzerinde, self.vurgu, self.kapaniyor, self.secti = 0.0, None, {}, False, False  # uzerinde: (kuşak, dilim), "orta" ya da None
         self.basili, self.ilk = basili, QPointF(q)
         self.odak = QApplication.focusWidget()
         self.saat = QElapsedTimer()
         self.adimla = QTimer(self, interval=15, timeout=self._ilerle)
-        self.izlenen = {p, p.window()}
+        self.izlenen = {p, p.window()} if p else set()
         for o in self.izlenen:
             o.installEventFilter(self)
         self.show()
@@ -134,7 +141,7 @@ class Halka(QWidget):
             self.kusaklar, self.dugme, self.secti = self.kur(), self.orta(), True
             self.update(self.alan)
             return
-        self.kapat(self.zemin is not None)  # işlev pencereyi değiştirebilir, halka görüntüsüne girmesin
+        self.kapat()
         QTimer.singleShot(0, d.islev)
 
     def kapat(self, hemen=False):
@@ -170,7 +177,6 @@ class Halka(QWidget):
                 self.adimla.stop()
                 self.close()
                 return
-        tam = self.t < 1 and self.zemin is not None  # karartma bütün pencerede değişir
         if not self.kapaniyor:
             self.t = min(1.0, self.t + gecen / ACILIS) if acik else 1.0
         o, surer = 1 - math.exp(-gecen / 45) if acik else 1.0, self.kapaniyor or self.t < 1
@@ -182,7 +188,7 @@ class Halka(QWidget):
             else:
                 surer = True
             self.vurgu[no] = v
-        self.update() if tam or self.kapaniyor and self.zemin is not None else self.update(self.alan)
+        self.update(self.alan)
         if not surer:
             self.adimla.stop()
 
@@ -192,9 +198,6 @@ class Halka(QWidget):
         c = QPainter(self)
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         t = max(0.0, self.t)
-        if self.zemin is not None:
-            c.drawPixmap(0, 0, self.zemin)
-            c.fillRect(self.rect(), QColor(0, 0, 0, int((90 if tema.KOYU else 60) * t)))
         c.translate(self.o)
         c.scale(self.olcek, self.olcek)
         if self.kapaniyor:

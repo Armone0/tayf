@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.23] - 2026-12-27
+
+### Eklendi
+
+- **Masaüstü simgesinde modül halkası:** masaüstündeki Tayf simgesine Ctrl + sağ tıklayınca modüller imlecin çevresinde açılır; Tayf seçilen modülle başlar, açıksa o modüle geçer. Ayarlar > Genel'den açılır, kapalı gelir. Açıkken Windows'la birlikte küçük bir parça başlar.
+
 ## [2.22] - 2026-12-27
 
 ### Eklendi
