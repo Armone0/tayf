@@ -8,7 +8,6 @@ Araçlar sonucu resim olarak da döndürür: yapay zekâ yaptığını görüp d
 """
 import base64
 import copy
-import hashlib
 import io
 import json
 import math
@@ -45,6 +44,7 @@ import tema
 import zeka
 from duzen import cerceve_olur, cerceveye_koy
 from efekt import stil as stil_oku
+from moduller import kanal
 from katman import (HIZALAR, KARISIM, Katman, bos, dizi, grup_sonu, katmanlari_ciz, maske_resmi, proje_bayt, proje_oku, qimage, resim_oku,
                     vektor_katmani, yoldan)
 
@@ -804,11 +804,6 @@ def belge_aktar(yol, hedef, sayfa=1, saydam=False):
 
 
 # ---------- açık pencere ----------
-
-def kanal(veri):
-    """Açık Tayf'ın dinlediği yerel kanalın adı; veri klasörüne bağlı."""
-    return "tayf-" + hashlib.sha256(str(veri).lower().encode()).hexdigest()[:16]
-
 
 ACIK = "-acik"  # izin olmasa da açık duran, hiçbir istek okumayan kanalın eki
 

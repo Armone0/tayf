@@ -9,7 +9,6 @@ from PyQt5.QtCore import QByteArray, QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QIconEngine, QPainter, QPainterPath, QPen, QPixmap, QPixmapCache, QPolygonF
 from PyQt5.QtSvg import QSvgRenderer
 
-import dosya
 
 YAZI_TIPI = Path(__file__).parent / "yazi_tipi"
 HAZIR_YAZI = ("Bebas Neue", "Caveat", "Lora", "Montserrat", "Oswald", "Pacifico", "Playfair Display", "Poppins")  # YAZI_TIPI'nde duranlar
@@ -614,6 +613,7 @@ def yazi_tiplerini_yukle(veri):
 
 def yazi_tipi_ekle(yol, veri):
     """Yazı tipini tanıtır, sonraki açılışlar için kopyalar; ailesinin adını döndürür."""
+    import dosya  # görüntü kitaplıklarını da yükler, masaüstü halkası onlarsız açılır
     b = Path(yol).read_bytes()
     no = QFontDatabase.addApplicationFontFromData(b)
     if no < 0:

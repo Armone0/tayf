@@ -11,6 +11,10 @@ import traceback
 from contextlib import nullcontext
 from pathlib import Path
 
+if "--simge-halkasi" in sys.argv:  # masaüstündeki simgenin halkası: ayrı, az bellekli işlem
+    import simgehalka
+    simgehalka.ana(sys.argv)
+
 import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 
 if "--ses-motoru" in sys.argv:  # paketteki müzik modülünün ses işlemi: pencerenin kütüphaneleri yüklenmeden başlar
@@ -37,7 +41,9 @@ import eklenti
 import gecis
 import islem
 import komutara
+import moduller
 import kutucek
+import simgehalka
 import tema
 import tepsi
 import yapay
@@ -61,7 +67,7 @@ from pikselciz import PikselPenceresi
 from tahtaciz import TahtaPenceresi
 from tasarimciz import Tasarim
 
-VERI = Path.home() / ".foto_duzenleyici"
+VERI = moduller.VERI
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
 BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
@@ -352,7 +358,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.22</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 2.23</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
@@ -2942,9 +2948,14 @@ class Pencere(AnaPencere):
         p = self.ekrandaki()
         tema_yukle(-1 if p is self.menu else self._moduller().index(p))
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
+        self.simge_halkasi()
         for x in self._moduller()[1:]:
             if x and hasattr(x, "kurtarma_saat"):
                 x.kurtarma_araligi(AnaPencere.kurtarma_dk)
+
+    def simge_halkasi(self):
+        if VERI == moduller.VERI:  # testler bilgisayarın açılış ayarına dokunmasın
+            simgehalka.ayarla(self.ayar.value("simge_halkasi", False, bool))
 
     def tema_gecis(self):
         """Ana menüdeki küçük düğme: son kullanılan koyu ve açık tema arasında gider gelir."""
@@ -3596,6 +3607,15 @@ def kontrol():
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 
+def _modul_secimi():
+    """Masaüstü halkasında seçilen modül: Tayf.exe --modul 8"""
+    if "--modul" in sys.argv[:-1]:
+        i = sys.argv[sys.argv.index("--modul") + 1]
+        if i.isdigit() and int(i) < len(MODULLER):
+            return int(i)
+    return None
+
+
 if __name__ == "__main__":
     if "--kontrol" in sys.argv:
         kontrol()
@@ -3604,11 +3624,17 @@ if __name__ == "__main__":
         import yapay
         sys.exit(yapay.calistir(sys.argv[sys.argv.index("--mcp") + 1:]))
     a = uygulama()
-    if tepsi.uyandir(VERI, Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ""):
+    modul = _modul_secimi()
+    if modul is not None and simgehalka.gonder(modul):
+        sys.exit(0)  # Tayf açıkmış, modül orada geldi
+    if modul is None and tepsi.uyandir(VERI, Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ""):
         sys.exit(0)  # saatin yanında bekleyen Tayf açıldı
     sys.excepthook = hata_goster
     p = Pencere()
-    if len(sys.argv) > 1 and Path(sys.argv[1]).exists():
+    if modul is not None:
+        p.menu_goster()
+        p.bolume_git(modul)
+    elif len(sys.argv) > 1 and Path(sys.argv[1]).exists():
         p.dosya_ac(Path(sys.argv[1]).resolve())  # neyle çalışacağı belli: menü sorulmaz
     else:
         p.menu_goster()
@@ -3620,5 +3646,7 @@ if __name__ == "__main__":
             if p.ayar.value("egitim_goruldu") and p.ayar.value("yenilik_haber", True, bool):  # ilk kez açan için her şey yeni
                 p.menu.ipucu = "Yeni özellikler geldi: Eğitim düğmesinden Yenilikler turu'nu aç."
             p.ayar.setValue("yenilik_goruldu", YENILIK)
+    p.tepsi.dinle(VERI)
+    p.simge_halkasi()
     p.kurtarma_baslat()
     sys.exit(a.exec_())
