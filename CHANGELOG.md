@@ -7,6 +7,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Değişti
 
 - **Seçimin üstündeki araç çubuğu sadeleşti** (Akana, Umay, Ulukayın, Tulpar): çoğalt ve sil görünür; öne getir, arkaya gönder, grupla, bağlantı ve kilitle üç noktanın içinde adıyla yazar. Akana'da çizgi rengi halka, dolgu rengi dolu yuvarlaktır.
+- **Akana'nın sağ paneli sadeleşti:** az kullanılan ayarlar "Diğer ayarlar"ın içinde, açık bırakırsan öyle kalır. Hazır tahtalar küçük resimli. Noktalı zemin, ızgaraya oturt ve hepsini sığdır, tahta renginin üç noktasında. Öğeler listesi içindekiler kadar yer kaplar.
 
 ## [2.26] - 2026-12-27
 
