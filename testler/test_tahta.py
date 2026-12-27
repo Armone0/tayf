@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pypdfium2 as pdfium
-from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt
+from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
@@ -25,6 +25,8 @@ import tahta as T
 import tahtaciz as C
 import tahtakatman
 import tahtasekil
+import tahtasunum
+import tahtatani
 import uygulama
 from katman import birlestir
 
@@ -1203,6 +1205,101 @@ def test_kalabalik():
     orta = sorted(sureler)[5]
     print(f"   bin öğede sürükleme karesi {orta * 1000:.0f} ms")
     assert orta < 0.1, sureler
+    kapat(w, p)
+
+
+def test_sunum():
+    w, p, s = ac()
+    p.yeni()
+    assert not p.sunum_d.isVisibleTo(p)
+    kirmizi = O(1, "kutu", 300, 100, 100, 100, cizgi="#ff0000", dolgu="#ff0000", doku="duz", puruz=0)
+    p.adim(T.Belge((kirmizi,)))
+    L, no = p._slaytlar()
+    assert len(L) == 1 and no == 0, "çerçeve yoksa tahtanın tamamı gösterilir"
+    p.adim(T.Belge((O(2, "cerceve", 600, 0, 200, 100), O(3, "cerceve", 0, 10, 400, 300), kirmizi)))
+    assert p.sunum_d.isVisibleTo(p)
+    s.sec((2,))
+    L, no = p._slaytlar()
+    assert [r.x() for *_, r in L] == [0, 600] and no == 1 and [o.id for o in L[0][0]] == [1]
+    d = tahtasunum.Sunum(p, L, C.oge_ciz, 0)
+    d.resize(800, 800)
+    im = d.grab().toImage()
+    k = im.width() / 800
+    assert im.pixelColor(int(700 * k), int(400 * k)).name() == "#ff0000" and im.pixelColor(int(400 * k), int(50 * k)).name() == tahtasunum.ARKA
+    M, B, R = QEvent.MouseMove, QEvent.MouseButtonPress, QEvent.MouseButtonRelease
+    fare(d, B, QPointF(200, 400))
+    fare(d, M, QPointF(260, 400))
+    fare(d, M, QPointF(320, 420))
+    fare(d, R, QPointF(320, 420))
+    assert d.no == 0 and len(d.iz) == 3 and d.saat.isActive(), "çizince lazer izi kalır, slayt değişmez"
+    assert d.grab().toImage().pixelColor(int(230 * k), int(400 * k)).red() > 200
+    d.iz = [(q, t - 5, x) for q, t, x in d.iz]
+    d._sil()
+    assert not d.iz and not d.saat.isActive(), "iz kaybolur"
+    fare(d, B, QPointF(200, 400))
+    fare(d, R, QPointF(200, 400))
+    assert d.no == 1
+    for tus, sira in ((Qt.Key_Right, 1), (Qt.Key_Left, 0), (Qt.Key_Left, 0), (Qt.Key_End, 1), (Qt.Key_Home, 0), (Qt.Key_Space, 1)):
+        QTest.keyClick(d, tus)
+        assert d.no == sira
+    b = p.b
+    QTimer.singleShot(200, lambda: QTest.keyClick(QApplication.activeModalWidget(), Qt.Key_Escape))
+    p.e_sunum.trigger()
+    assert p.b is b
+    d.deleteLater()
+    kapat(w, p)
+
+
+def _el(K, sapma=4):
+    """Köşelerden elle çizilmiş gibi dalgalanan iz."""
+    L = [(a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20) for a, b in zip(K, K[1:]) for i in range(20)] + [K[-1]]
+    return [(x + sapma * math.sin(i / 7), y + sapma * math.cos(i / 9)) for i, (x, y) in enumerate(L)]
+
+
+def test_sekil_tanima():
+    daire = [(200 + 80 * math.cos(i / 6), 200 + 74 * math.sin(i / 6)) for i in range(39)]
+    for beklenen, L in (("elips", _el(daire, 1)), ("kutu", _el([(0, 0), (200, 6), (196, 110), (4, 104), (3, 8)])), ("baklava", _el([(100, 0), (200, 60), (100, 120), (0, 60), (96, 4)])),
+                        ("ucgen", _el([(100, 0), (200, 150), (0, 150), (96, 6)])), ("cizgi", _el([(0, 0), (200, 90)])), ("ok", _el([(0, 0), (200, 0), (165, -28), (200, 0), (165, 28)], 2)),
+                        (None, _el([(0, 0), (30, 90), (60, 0), (90, 90), (120, 0)])), (None, _el([(0, 0), (0, 120), (160, 120)])), (None, [(0, 0), (4, 4), (0, 6)]), (None, [(5, 5)] * 3)):
+        x = tahtatani.tani(L)
+        assert (x and x[0]) == beklenen, (beklenen, x)
+    assert tahtatani.tani(_el(daire, 1))[1][2] == tahtatani.tani(_el(daire, 1))[1][3], "daireye benzeyen elips tam dairedir"
+
+
+def test_sekli_duzelt():
+    w, p, s = ac()
+    p.yeni()
+    p._arac("kalem")
+    assert p.duzelt_ac.isVisibleTo(p) and not p.duzelt_ac.isChecked()
+    kutu = _el([(100, 100), (260, 104), (256, 200), (102, 198), (102, 106)], 3)
+    surukle(s, *kutu)
+    assert p.b.ogeler[-1].tur == "kalem", "kapalıyken iz olduğu gibi kalır"
+    p.s.sec((p.b.ogeler[-1].id,))
+    p.e_sekle.trigger()
+    a, = p.b.ogeler
+    assert a.tur == "kutu" and abs(a.x - 100) < 12 and abs(a.w - 160) < 15 and a.puruz == 0
+    p.s.sec(())
+    p.e_duzelt.trigger()
+    assert p.duzelt_ac.isChecked() and s.arac == "kalem"
+    surukle(s, *_el([(500, 100), (660, 104), (656, 200), (502, 198), (502, 106)], 3))
+    b = p.b.ogeler[-1]
+    assert b.tur == "kutu" and s.arac == "kalem"
+    surukle(s, *_el([(262, 150), (498, 150), (470, 130), (498, 150), (470, 170)], 1))
+    o = p.b.ogeler[-1]
+    assert o.tur == "ok" and o.bas.id == a.id and o.son.id == b.id and T.oku(T.yaz(p.b)) == p.b
+    p.git(-1)
+    assert p.b.ogeler[-1].tur == "kalem" and len(p.b.ogeler) == 3, "geri alınca elle çizilen iz döner"
+    p.git(-1)
+    assert len(p.b.ogeler) == 2
+    surukle(s, *_el([(100, 400), (300, 400)], 1))  # başı ayrı çizilen ok
+    assert p.b.ogeler[-1].tur == "cizgi"
+    surukle(s, (275, 380), (300, 400), (275, 420))
+    o = p.b.ogeler[-1]
+    assert o.tur == "ok" and len(p.b.ogeler) == 3 and yakin(T.mutlak(o)[-1], (300, 400), 4)
+    p._arac("kalem", True)
+    assert not p.duzelt_ac.isVisibleTo(p)
+    surukle(s, *kutu)
+    assert p.b.ogeler[-1].tur == "kalem", "fosforlu kalem işaretler, şekle dönmez"
     kapat(w, p)
 
 
