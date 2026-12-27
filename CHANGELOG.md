@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **Mergen, çizim videosu:** Dosya menüsünde. Çizimin adım adım nasıl yapıldığını 5 ile 30 saniyelik hızlandırılmış GIF olarak kaydeder. Adımlar `.tpx` dosyasında saklanır, çizimi başka gün sürdürsen de video bütündür; istersen kapatırsın.
 - **Akana, şekli düzeltme:** kalemdeyken Şekli düzelt açıksa (Shift+D) elle çizilen kutu, daire, eşkenar dörtgen, üçgen, çizgi ve ok düzgün şekle döner; ok, ucundaki şekle bağlanır. Geri alınca kendi çizgin gelir. Eski kalem izleri de seçilip çevrilir (Shift+S).
 - **Akana, sunum:** çerçeveler slayt gibi sırayla tam ekran gösterilir (Shift+F5). Tıklayınca ya da ok tuşuyla ilerler; basılı tutup çizince iz bırakıp kaybolan lazer kalem olur.
 - **Akana, hazır tahtalar:** zihin haritası, yapılacaklar panosu ve haftalık plan. Boş tahtada sağdan, her zaman Dosya > Hazır tahta ekle'den.

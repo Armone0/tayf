@@ -20,6 +20,7 @@ from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, kart
 from pikseldonus import Donusturme
+from pikselfilm import Filmler, film_oku
 from pikselfoto import Fotolar, PaletPenceresi, kaynak_oku, palete_uydur, renklere_indir
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
 from pikselkaro import KaroAraci, Karolar, yay
@@ -984,7 +985,7 @@ class AktarPenceresi(QDialog):
 
 # ---------- ana pencere ----------
 
-class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
+class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, AnaPencere):
     """Her iş yeni bir piksel.Belge'dir; geçmiş bunları tutar, değişmeyen katmanlar ortaktır."""
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
@@ -1007,6 +1008,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.setAcceptDrops(True)
         self.ad, self.proje, self.klasor, self.kat_boyu = "Yeni çizim", None, None, 8
         self.gecmis, self.sira, self.kayitli, self.anahtar = [], -1, None, ""
+        self._film_kur()
         self.agir = []  # geçmişteki her adımın getirdiği yeni piksellerin baytı
         self.pano, self.e_gonderler, self.kurtarilan, self.kurtar_isci = None, {}, None, None
         if self.kurtarma:
@@ -1191,6 +1193,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         D(m, "Sprite tablosu olarak dışa aktar...", self.tablo_sor, "Ctrl+Shift+T")
         E(m, "Karo haritası olarak dışa aktar...", self.harita_sor)
+        D(m, "Çizim videosu...", self.video_sor)
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
@@ -1465,6 +1468,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
             self.gecmis.append((b, i))
             self.agir.append(sum({id(im): im.nbytes for k in b.katmanlar for im in P.tum(b, k) if id(im) not in eski}.values()))
             while len(self.gecmis) > 500 or len(self.gecmis) > 3 and sum(self.agir) > GECMIS_BELLEK:
+                self.film.ekle(self.gecmis[0][0])  # çizim videosunda kalsın
                 del self.gecmis[0], self.agir[0]
             self.sira = len(self.gecmis) - 1
         self.anahtar = anahtar
@@ -2083,6 +2087,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.dur()
         self.ad, self.proje, self.anahtar, self.agir, self.kare_secim = ad, proje, "", [0] if b else [], (0, 0)
         self.aralik.setCurrentIndex(0)
+        self._film_kur()
         self.kapali = set()  # grup numaraları her çizimde baştan başlar
         self.gecmis, self.sira = [(b, len(b.katmanlar) - 1)] if b else [], 0 if b else -1
         self.kayitli = None if degisti else b
@@ -2120,7 +2125,9 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
 
         def f():
             if yol.suffix.lower() == ".tpx":
-                self._baslat(P.oku(yol), yol.name, str(yol))
+                b, film = P.oku(yol), film_oku(yol)
+                self._baslat(b, yol.name, str(yol))
+                self._film_kur(*film)
             else:
                 L, sureler = P.kareleri_oku(yol)
                 palet = P.resimden_palet(np.concatenate(L[::max(1, len(L) // 16)])) or P.PALETLER["Tayf 32"]
@@ -2158,7 +2165,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
     def kaydet(self, farkli=False):
         self.s.bitir()
         yol = Path(self.proje) if self.proje and not farkli else self._hedef_sor("Kaydet", ".tpx", "Piksel çizimi (*.tpx)")
-        if not yol or not self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, P.yaz(self.b))):
+        if not yol or not self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, self._dosya_isi()())):
             return False
         self.ad, self.proje, self.kayitli, self.anahtar = yol.name, str(yol), self.b, ""
         self.kurtarma_sil()
@@ -2270,11 +2277,14 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         b = self.b
         if self.kurtar_isci and self.kaydedilmemis() and b is not self.kurtarilan:
             self.kurtarilan = b
-            self.kurtar_isci.ekle("", lambda: dosya.bayt_yaz(self.kurtarma, P.yaz(b)))
+            is_ = self._dosya_isi()
+            self.kurtar_isci.ekle("", lambda: dosya.bayt_yaz(self.kurtarma, is_()))
 
     def kurtar(self):
         """Ara kaydı kaydedilmemiş iş olarak açar."""
-        self._baslat(P.oku(self.kurtarma), "Kurtarılan çizim", degisti=True)
+        b, film = P.oku(self.kurtarma), film_oku(self.kurtarma)
+        self._baslat(b, "Kurtarılan çizim", degisti=True)
+        self._film_kur(*film)
         self.kurtarma_yaz()
 
     def egitim(self):

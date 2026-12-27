@@ -22,6 +22,7 @@ import halka
 import piksel as P
 import pikselarac as A
 import pikselciz as C
+import pikselfilm as V
 import pikselfoto as F
 import pikselkare as K
 import pikselkaro as R
@@ -621,6 +622,57 @@ def test_palete_uydurma():
         assert s.katmanlar[0].im is s.katmanlar[0].imler[0], "aynı kareler ortak kalır"
         tam = dolu(8, 8, p[3])
         assert np.array_equal(F.renklere_indir(tam, p, t), tam), "palette olan renk değişmez"
+
+
+def test_film(d):
+    b = belge(dolu(8, 6, KIRMIZI), P.bos(8, 6))
+    beklenen, f = [], V.Film()
+    for i in range(7):
+        b = b.kat(1, im=P.boya(b.katmanlar[1].im, np.eye(6, 8, i, bool), P.renk(YESIL)), opaklik=1 if i < 5 else 0.5)
+        f.ekle(b)
+        f.ekle(b._replace(palet=("#000000",)))  # görünmeyen değişiklik adım değildir
+        beklenen.append(P.birlestir(b))
+    assert len(f.L) == 7 and all(np.array_equal(x, y) for x, y in zip(f.resimler(), beklenen))
+    assert len(V.Film(f.veri()[:-3]).L) == 6 and len(list(V.Film(f.veri()).resimler())) == 7
+    bozuk = V.Film(f.veri())
+    bozuk.L[3] = bozuk.L[3][:V.BAS.size] + b"x" * 9
+    assert len(list(bozuk.resimler())) == 3
+    buyuk = P.tuval_boyu(b, 12, 6, 2, 0)
+    f.ekle(buyuk)
+    v = V.video(f, 5)
+    assert (v.en, v.boy) == (12, 6) and len(v.kareler) == 8 and sum(v.kareler) == 5000 - v.kareler[0] + V.SON_BEKLE and not P.tum(v, v.katmanlar[0])[0][:, :2].any()
+    eski, V.ADIM_COK = V.ADIM_COK, 8
+    f.ekle(b)
+    V.ADIM_COK = eski
+    assert len(f.L) == 4 and np.array_equal(list(f.resimler())[-1], beklenen[-1])  # 9 adımdan 5; aradaki çıkınca son ikisi aynı kaldı
+    # pencerede: kaydedip açınca adımlar sürer, geri alınan girmez
+    p = pencere()
+    s = p.s
+    for i in range(4):
+        surukle(s, (3 * i, 3))
+    p.git(-1)
+    assert len(p._film_isi()().L) == 4
+    p.proje = str(d / "film.tpx")
+    assert p.kaydet()
+    p.proje_yukle(d / "film.tpx")
+    surukle(s, (10, 10))
+    f = p._film_isi()()
+    assert len(f.L) == 5 and np.array_equal(f.son, P.birlestir(p.b))
+    pen = V.VideoPenceresi(p, f, s.zemin, True)
+    assert pen.kat.currentText() == "512 x 512" and len(pen.v.kareler) == 5
+    pen.saat.stop()
+    p.video_aktar(d / "video.gif", pen.v, 2)
+    with Image.open(d / "video.gif") as im:
+        assert im.n_frames == 5 and im.size == (32, 32)
+    # geçmişten düşen adım filmde kalır
+    eski, C.GECMIS_BELLEK = C.GECMIS_BELLEK, 5000
+    for i in range(8):
+        surukle(s, (2 * i, 12))
+    C.GECMIS_BELLEK = eski
+    assert len(p.gecmis) < 6 and len(p._film_isi()().L) == 13
+    p.film_sakla = False
+    assert p.kaydet() and V.film_oku(p.proje)[1] is False and "film.bin" not in zipfile.ZipFile(p.proje).namelist()
+    p.close()
 
 
 def test_sikisik_satir_ve_birlestirme():
