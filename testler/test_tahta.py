@@ -20,6 +20,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import halka
 import tahta as T
 import tahtaciz as C
 import tahtakatman
@@ -1202,6 +1203,52 @@ def test_kalabalik():
     orta = sorted(sureler)[5]
     print(f"   bin öğede sürükleme karesi {orta * 1000:.0f} ms")
     assert orta < 0.1, sureler
+    kapat(w, p)
+
+
+def test_kalem_halkasi():
+    w, p, s = ac()
+    p.yeni()
+    h = lambda: next((x for x in s.findChildren(halka.Halka) if not x.kapaniyor), None)
+    q = s.rect().center()
+    p._arac("sec")
+    fare(s, QEvent.MouseButtonPress, q, tus=Qt.RightButton)
+    assert not h(), "Seç aracında sağ tık menüsü kalır"
+    p._arac("kalem")
+    fare(s, QEvent.MouseButtonPress, q, tus=Qt.RightButton)
+    x = h()
+    fare(x, QEvent.MouseButtonRelease, q, tus=Qt.RightButton)
+    assert h() is x and s.is_ is None, "yerinde bırakınca açık kalır"
+    no = {d.ad: n for n, d, *_ in x._dilimler()}
+    assert len(no) == 20 and all(x.bul(x.yeri(n)) == n for n in no.values()) and x.bul(x.o) == "orta"
+    fare(x, QEvent.MouseButtonPress, x.yeri(no["Mavi"]))
+    fare(x, QEvent.MouseButtonPress, x.yeri(no["Kalın"]))
+    assert h() is x and s.stil["cizgi"] == T.KOYULAR[5] and s.stil["kalinlik"] == 4.0
+    assert {d.ad for _, d, *_ in x._dilimler() if d.secili} == {"Kalem", "Mavi", "Kalın"}
+    x.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, x.o + QPointF(x.R + 60, 0), Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+    assert not h(), "seçtikten sonra uzaklaşınca kapanır"
+    surukle(s, (0, 0), (60, 40), (120, 10))
+    o = p.b.ogeler[-1]
+    assert o.tur == "kalem" and o.cizgi == T.KOYULAR[5] and o.kalinlik == 4.0
+    # sağ tuşu bırakmadan sürüklemek; kenarda açılan halka tahtadan taşmaz
+    fare(s, QEvent.MouseButtonPress, QPointF(3, 3), tus=Qt.RightButton)
+    x = h()
+    assert x.rect().contains(x.alan)
+    fare(x, QEvent.MouseButtonRelease, x.yeri(no["Silgi"]), tus=Qt.RightButton)
+    QTest.qWait(30)
+    assert not h() and s.arac == "silgi" and p.e_arac["silgi"].isChecked()
+    # klavye: tek harfli araç kısayolları halka açıkken çalışmaz
+    p.kalem_halkasi(q)
+    x = h()
+    QTest.keyClick(x, Qt.Key_Right)
+    QTest.keyClick(x, Qt.Key_Right)
+    assert x.uzerinde == (0, 1)
+    QTest.keyClick(x, Qt.Key_Return)
+    QTest.qWait(30)
+    assert s.arac == "cizgi" and not h()
+    p.kalem_halkasi(q)
+    QTest.keyClick(h(), Qt.Key_Escape)
+    assert not h() and s.arac == "cizgi"
     kapat(w, p)
 
 

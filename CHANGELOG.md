@@ -2,6 +2,14 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Modül halkası:** her modülde ve ana menüde Ctrl + sağ tık, modülleri imlecin çevresinde halka olarak açar; ana menüye dönmeden geçersin. Açık işi olanlarda nokta vardır, ortası ana menüye döner. Düzen menüsünde de durur.
+- **Akana, kalem halkası:** çizim araçlarından biri elindeyken sağ tık renkleri, kalınlıkları ve araçları imlecin çevresinde açar. Renk ve kalınlık seçince halka açık kalır, uzaklaşınca kapanır.
+- İki halkada da sağ tuşu bırakmadan bir dilime sürükleyip orada bırakmak seçer.
+
 ## [2.20] - 2026-12-26
 
 ### Eklendi

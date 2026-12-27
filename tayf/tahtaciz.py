@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QCo
 
 import coklu
 import dosya
+import halka
 import kisayol
 import tahta as T
 import tahtasekil
@@ -33,7 +34,7 @@ ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt 
            ("elips", "Elips", "O", "Sürükle; Shift daire yapar."),
            ("ok", "Ok", "A", "Bir şekilden ötekine sürükle: ok ikisine bağlanır, şekli taşıyınca peşinden gelir. Tıklaya tıklaya da çizilir, Enter bitirir. Shift düzgün açılarda tutar."),
            ("cizgi", "Çizgi", "L", "Sürükle ya da tıklaya tıklaya çiz; şeklin kenarına yaklaşan uç oraya birleşir ve onunla taşınır. Enter bitirir, başladığın yere tıklarsan kapalı şekil olur. Shift düzgün açılarda tutar. Sonra ortasından bükebilirsin."),
-           ("kalem", "Kalem", "P", "Serbest çiz."),
+           ("kalem", "Kalem", "P", "Serbest çiz. Sağ tık: renk, kalınlık ve araçlar halka olarak açılır."),
            ("yazi", "Yazı", "T", "Tıkla ve yaz. Şeklin üstüne tıklarsan içine yazar."),
            ("cerceve", "Çerçeve", "F", "Öğelerin çevresine sürükle: içindekiler çerçeveyle birlikte taşınır, çerçeve seçiliyken yalnız o parça dışa aktarılır. Adına çift tıkla: değiştir."),
            None,
@@ -53,6 +54,9 @@ YAPISMA = 14  # ok ve çizgi ucu şeklin kenarına bu kadar piksel kala yapış�
 ILGILI = {"cizgi": (*T.SEKILLER, *T.CIZGILER, "yazi"), "dolgu": T.SEKILLER, "doku": T.SEKILLER, "kalinlik": (*T.SEKILLER, *T.CIZGILER),
           "stil": (*T.SEKILLER, "cizgi", "ok"), "puruz": (*T.SEKILLER, "cizgi", "ok"), "yuvarlak": ("kutu", "baklava", "cizgi", "ok"), "dik": ("ok",), "uc_bas": ("ok",), "uc_son": ("ok",),
           "tip": ("yazi",), "boy": ("yazi",), "hiza": ("yazi",), "dikey": (), "opaklik": tuple(t for t in T.TURLER if t != "cerceve")}
+HALKA_ARACLARI = "kalem", "cizgi", "ok", "kutu", "elips", "yazi", "silgi", "sec"
+RENK_ADLARI = "Siyah", "Kırmızı", "Turuncu", "Yeşil", "Turkuaz", "Mavi", "Mor"
+KALINLIKLAR = (1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Çok kalın", 7)  # değer, ad, düğmedeki örneğin kalınlığı
 YAZILI = "tip", "boy", "hiza", "dikey"  # yazısı olan her öğede işe yarayanlar
 
 
@@ -419,6 +423,7 @@ class Tahta(QWidget):
     degisti = pyqtSignal(object, str)  # yeni belge, geçmişte birleştirme anahtarı
     secildi = pyqtSignal()
     durum = pyqtSignal()
+    halka_istendi = pyqtSignal(QPointF, bool)  # yeri; fare tuşu basılı mı
     arac_bitti = pyqtSignal()  # şekil çizildi, seçme aracına dönülebilir
 
     def __init__(self):
@@ -738,6 +743,8 @@ class Tahta(QWidget):
             self.is_ = {"tur": "kay", "q": q, "kay": QPointF(self.kay), "tus": e.button()}
             self._imlec()
             return
+        if e.button() == Qt.RightButton and self.arac not in ("sec", "el"):
+            self.halka_istendi.emit(q, True)
         if e.button() != Qt.LeftButton:
             return
         self.serbest = bool(e.modifiers() & Qt.ControlModifier)
@@ -1596,6 +1603,7 @@ class TahtaPenceresi(AnaPencere):
         self.s.secildi.connect(self._panel_yenile)
         self.s.durum.connect(self._durum_yaz)
         self.s.arac_bitti.connect(self._arac_bitti)
+        self.s.halka_istendi.connect(self.kalem_halkasi)
         self.s.setContextMenuPolicy(Qt.CustomContextMenu)
         self.s.customContextMenuRequested.connect(self._sag_tik)
         self.durum, self.ipucu = QLabel(), QLabel()
@@ -1624,7 +1632,7 @@ class TahtaPenceresi(AnaPencere):
             return [(u, ad, cizgi_simgesi(1.6, uc=u, bas=bas)) for u, ad in (("", "Yok"), ("ok", "Ok"), ("ucgen", "Üçgen"), ("daire", "Daire"), ("cubuk", "Çubuk"), ("baklava", "Eşkenar dörtgen"))]
         self.p = {"cizgi": Renkler("Çizgi rengi", T.KOYULAR), "dolgu": Renkler("Dolgu", ("", *T.DOLGULAR)),
                   "doku": Secenekler("Dolgunun dokusu", [("tarama", "Tarama", None), ("capraz", "Çapraz", None), ("duz", "Düz", None)]),
-                  "kalinlik": Secenekler("Kalınlık", [(v, ad, cizgi_simgesi(k)) for v, ad, k in ((1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Çok kalın", 7))]),
+                  "kalinlik": Secenekler("Kalınlık", [(v, ad, cizgi_simgesi(k)) for v, ad, k in KALINLIKLAR]),
                   "stil": Secenekler("Çizgi", [(v, ad, cizgi_simgesi(2, v)) for v, ad in (("duz", "Düz"), ("kesik", "Kesik"), ("nokta", "Noktalı"))]),
                   "puruz": Secenekler("El titremesi", [(0, "Yok", None), (1, "Az", None), (2, "Çok", None)]),
                   "yuvarlak": Secenekler("Köşeler", [(False, "Keskin", None), (True, "Yumuşak", None)]),
@@ -1914,6 +1922,10 @@ class TahtaPenceresi(AnaPencere):
     def _sag_tik(self, yer):
         if not self.b or self.s.is_:
             return
+        if self.s.arac not in ("sec", "el"):  # çizerken halka; fareyle basınca zaten açıldı, buraya menü tuşu gelir
+            if not self.s.findChild(halka.Halka):
+                self.kalem_halkasi(self.s.mapFromGlobal(QCursor.pos()) if self.s.underMouse() else self.s.rect().center())
+            return
         o = T.bul(self.b, self.s.tahtada(QPointF(yer)), self.s._pay(), True)
         if o and o.id not in self.s.secim:
             self.s.sec((o.id,))
@@ -1925,6 +1937,45 @@ class TahtaPenceresi(AnaPencere):
         if m.actions()[-1].isSeparator():
             m.removeAction(m.actions()[-1])
         m.popup(self.s.mapToGlobal(yer))
+
+    def kalem_halkasi(self, q, basili=False):
+        """Çizim araçlarında sağ tık: içte araçlar, dışta renkler ve kalınlıklar. Renk ve kalınlık seçince halka açık kalır."""
+        if not self.b:
+            return
+        for h in self.s.findChildren(halka.Halka):
+            h.kapat(True)
+        s, araclar = self.s, {x[0]: x for x in ARACLAR if x}
+        D = halka.Dilim
+
+        def kur():
+            koyu = T.koyu_mu(self.b.zemin)
+            renkler, simdi = T.ACIKLAR if koyu else T.KOYULAR, s.stil["cizgi"]
+            L = [D("Beyaz" if koyu and not i else ad, "", lambda r=r: self.ayarla("cizgi", r), dolu=r, secili=r == simdi, kal=True) for i, (r, ad) in enumerate(zip(renkler, RENK_ADLARI))]
+            L.append(D("Başka renk", "", self._halka_rengi, "palet", dolu="" if simdi in renkler else simdi, secili=simdi not in renkler))
+            K = [D(ad, "", lambda v=v: self.ayarla("kalinlik", v), kalem=k, secili=v == s.stil["kalinlik"], kal=True) for v, ad, k in reversed(KALINLIKLAR)]
+            A = [D(araclar[a][1], araclar[a][2], lambda a=a: self._arac(a), SIMGE.get(a, a), secili=a == s.arac) for a in HALKA_ARACLARI]
+            return [halka.Kusak(46, 88, -180 / len(A), 360, A), halka.Kusak(96, 134, -120, 240, L), halka.Kusak(96, 134, 124, 112, K)]
+
+        def ornek(c, r, d):
+            """Ortada kalemin izi; üstüne gelinen renk ya da kalınlık denenmiş görünür."""
+            renk = d.dolu if d and d.dolu else s.stil["cizgi"]
+            kalin = next((v for v, ad, _ in KALINLIKLAR if d and d.kalem and ad == d.ad), s.stil["kalinlik"])
+            c.setPen(Qt.NoPen)
+            c.setBrush(QColor(self.b.zemin))
+            c.drawEllipse(QPointF(0, 0), r - 2, r - 2)
+            yol = QPainterPath(QPointF(-18, 0))
+            yol.cubicTo(-8, -22, 6, 14, 18, -8)
+            c.setBrush(Qt.NoBrush)
+            c.setPen(QPen(QColor(renk), kalin, Qt.SolidLine, Qt.RoundCap))
+            c.drawPath(yol)
+            if d:
+                halka.yazi(c, QRectF(-r, 10, 2 * r, 14), d.ad, 10, T.ACIK if T.koyu_mu(self.b.zemin) else T.KOYU, True)
+        halka.Halka(s, QPointF(q), kur, orta_ciz=ornek, basili=basili)
+
+    def _halka_rengi(self):
+        r = QColorDialog.getColor(QColor(self.s.stil["cizgi"]), self, "Çizgi rengi")
+        if r.isValid():
+            self.ayarla("cizgi", r.name())
 
     # --- geçmiş ---
 

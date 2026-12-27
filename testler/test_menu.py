@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import ayarpencere
 import gecis
+import halka
 import katman as K
 import piksel
 import tema
@@ -144,6 +145,8 @@ def main(d):
     print("tamam projeler")
     kapatma(d)
     print("tamam kapatma")
+    halka_menu()
+    print("tamam halka")
     paneller(d)
     ekran(d)
     print("tamam ekran")
@@ -202,6 +205,45 @@ def kapatma(d):
     finally:
         tepsi.QSystemTrayIcon.isSystemTrayAvailable = var
         w.ayar.setValue("tepside", False)
+
+
+def halka_menu():
+    """Ctrl + sağ tık: modül halkası. Altındaki parçaya tık gitmez, seçilen modül halkadaki yerinden açılır."""
+    w = uygulama.Pencere()
+    w.menu_goster()
+    acik = lambda p: next((h for h in p.findChildren(halka.Halka) if not h.kapaniyor), None)
+
+    def tik(o):
+        QTest.mousePress(o, Qt.RightButton, Qt.ControlModifier, o.rect().center())
+        h = acik(o.window())
+        if h:
+            QTest.mouseRelease(h, Qt.RightButton, Qt.ControlModifier, h.mapFromGlobal(o.mapToGlobal(o.rect().center())))
+        return h
+    h = tik(w.menu.kartlar[0])
+    L = h.kusaklar[0].dilimler
+    assert gorunen(w) == ["menu"] and sorted(d.ad for d in L) == sorted(x[0] for x in MODULLER) and not any(d.secili or d.nokta for d in L)
+    cek(w.menu, "halka")
+    yer = h.yeri((0, [d.ad for d in L].index("Tulpar")))
+    QTest.mouseClick(h, Qt.LeftButton, pos=yer.toPoint())
+    bekle(lambda: gorunen(w) == ["tulpar"], 5)
+    c = w.cizim
+    g, = c.findChildren(gecis.Gecis)
+    assert g.kart.contains(yer.toPoint()) and g.renk == w.menu.kartlar[2].renk and w.halkadan is None
+    bekle(lambda: not c.findChildren(gecis.Gecis), 3)
+    c.katman_ekle(kare())
+    n = len(c.s.katmanlar)
+    h = tik(c.s)
+    L = {d.ad: d for d in h.kusaklar[0].dilimler}
+    assert L["Tulpar"].secili and L["Tulpar"].nokta and not L["Mergen"].nokta and len(c.s.katmanlar) == n
+    assert tik(c.s) is not h and acik(c), "yeni tık halkayı oraya taşır"
+    acik(c).sec("orta")
+    bekle(lambda: gorunen(w) == ["menu"], 5)
+    w.bolume_git(2)
+    QTest.mousePress(c.s, Qt.RightButton, Qt.NoModifier, c.s.rect().center())
+    assert not acik(c), "düz sağ tık modülündür"
+    QTest.mouseRelease(c.s, Qt.RightButton, Qt.NoModifier, c.s.rect().center())
+    c.kayitli = c.sira
+    w.close()
 
 
 def projeler(d):

@@ -137,7 +137,9 @@ def _listeyi_yerlestir(kap, k):
 
 class Bicimci(QObject):
     """Uygulama süzgeci: menüleri ve açılır listeleri aynı görünüşe getirir, taşanı pencereye sığdırır. Windows'ta açılan her
-    pencerenin başlık çubuğunu daha görünmeden temanın rengine boyar. Sayı kutularının fareyle çekilmesi de buradan geçer (kutucek)."""
+    pencerenin başlık çubuğunu daha görünmeden temanın rengine boyar. Sayı kutularının fareyle çekilmesi de buradan geçer (kutucek).
+    Ctrl + sağ tık, altındaki parça ne olursa olsun modül halkasını açar."""
+    halka_acti = False  # bu sağ tıkın menüsü açılmayacak
 
     def eventFilter(self, o, e):
         t = e.type()
@@ -151,6 +153,14 @@ class Bicimci(QObject):
                 menuyu_sigdir(o)
             elif _windows() and o.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
                 basligi_boya(o)
+        elif t == QEvent.MouseButtonPress and isinstance(o, QWidget):
+            self.halka_acti = False
+            if e.button() == e.buttons() == Qt.RightButton and e.modifiers() == Qt.ControlModifier and (ac := getattr(o.window(), "modul_halkasi", None)):
+                self.halka_acti = True
+                ac(e.globalPos(), True)
+                return True
+        elif t == QEvent.ContextMenu and self.halka_acti:
+            return True
         return kutucek.olay(o, e)
 
 

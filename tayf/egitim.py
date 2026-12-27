@@ -436,6 +436,8 @@ def tahta_egitimi(p):
         adim("İçine yaz", "Şeklin üstüne çift tıkla, yaz, sonra boş bir yere tıkla. Oka da böyle yazılır.", "sec", lambda o: bool(o.metin)),
         ("Görünümünü değiştir", "Bir öğe seçiliyken sağda rengi, dolgusu ve el titremesi çıkar. Hiçbir şey seçili değilken tahtanın rengini değiştirirsin.",
          lambda: [p.panel], None, None),
+        ("Kalem halkası", "Kalem ya da başka bir çizim aracı elindeyken tahtaya <b>sağ tıkla</b>: renkler, kalınlıklar ve araçlar imlecin çevresinde açılır.",
+         lambda: [p.s], None, None),
         ("Gezin", "Tekerlek yakınlaştırır. Boşluk tuşuna basılı tutup sürüklersen tahta kayar. <b>Ctrl+0</b> her şeyi ekrana sığdırır.", lambda: [p.s], None, None),
         ("Paylaş", "<b>Dışa aktar</b> PNG ve SVG yapar, <b>Gönder</b> çizimi öbür modüllere taşır. Hepsi bu!", lambda: [p.ust_ana], None, None),
     ])
@@ -571,7 +573,7 @@ def yenilik_fotograf(p):
          "uygulaması Ayzıt, Ülgen, Tulpar ve Ulukayın'da sen izlerken çalışır. Beğenmezsen Ctrl+Z. İzin her açılışta kapalı gelir.", lambda: _menu_yeri(p, "Araçlar"), None, None),
         ("Dışa aktarma kuyruğu", "Çok fotoğraf aktarırken <b>Ctrl+Shift+E</b> ile sırayı görür, bekleyenleri tek tek iptal edersin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
-        ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
+        ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Ctrl + sağ tık</b> modülleri imlecin çevresinde halka olarak açar. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
         ("Yeni modüller", "<b>Ana menü</b>'de beyaz tahta için <b>Akana</b>, hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
          lambda: [p.menu_d], None, None),
