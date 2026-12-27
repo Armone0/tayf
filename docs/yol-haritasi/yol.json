@@ -133,7 +133,8 @@
   {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163},
   {"id": "modulhalka", "ad": "Masaüstü simgesinde modül halkası", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "not": "Simgeye Ctrl + sağ tıklayınca modüller masaüstünde açılır, Tayf seçilenle başlar. Deneysel: açılışı ileride hızlandırılacak.", "pr": 169},
   {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Sağ tık: renk, kalınlık, araçlar ve fosforlu kalem imlecin çevresinde.", "pr": 166},
-  {"id": "kalemhalka2", "ad": "Mergen ve Tulpar'da kalem halkası", "m": "ortak", "d": "bitti", "ilgili": ["kalemhalka"], "not": "Araçlar, palet, fırça boyu ve kalınlık sağ tıkla imlecin çevresinde.", "pr": 171}
+  {"id": "kalemhalka2", "ad": "Mergen ve Tulpar'da kalem halkası", "m": "ortak", "d": "bitti", "ilgili": ["kalemhalka"], "not": "Araçlar, palet, fırça boyu ve kalınlık sağ tıkla imlecin çevresinde.", "pr": 171},
+  {"id": "pikselvideo", "ad": "Çizim videosu", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Çizimin adım adım nasıl yapıldığı, hızlandırılmış GIF olarak.", "pr": 173}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
