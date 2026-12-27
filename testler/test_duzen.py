@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import QAction, QApplication
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import duzen as D
+import halka
 import ikon
 import katman as K
 import sayfa as S
@@ -766,6 +767,50 @@ def test_svg_ac(d, cek):
     kapat(c)
 
 
+def test_kalem_halkasi():
+    """Tulpar'da sağ tık halkayı açar; kalemde noktanın üstünde nokta siler. Ulukayın'da açılmaz."""
+    c = kur(kare("a", 100, 100), sinif=Cizim)
+    s = c.s
+
+    def acik():
+        return [h for h in s.findChildren(halka.Halka) if not h.kapaniyor]
+
+    def ac(x, y, tus=Qt.NoModifier):
+        QTest.mousePress(s, Qt.RightButton, tus, ekran(c, x, y))
+        h, = acik()
+        QTest.qWait(350)
+        return h, {d.ad: no for no, d, *_ in h._dilimler()}
+    h, no = ac(600, 600)
+    assert len(no) == 8 + 12 + 4
+    h.sec(no["Kırmızı"])  # Taşı'da seçili şekle de uygulanır
+    assert s.katman().vektor["dolgu"] == "#d64541" == s.renk.name() and h.dilim(no["Kırmızı"]).secili and not h.kapaniyor
+    h.sec(no["Ok"])
+    QTest.qWait(200)
+    assert s.arac == "sekil" and s.sekil_tur == "ok" and not acik()
+    h, no = ac(600, 600)
+    h.sec(no["Mavi"])
+    h.sec(no["Kalın"])
+    assert s.katman().vektor["dolgu"] == "#d64541" and s.renk.name() == "#3f6fd8" and s.kalinlik == 8, "başka araçta yalnız yeni çizilecek"
+    h.sec(no["Kalem"])
+    QTest.qWait(200)
+    for x, y in ((300, 500), (500, 500), (500, 700)):
+        bas(c, x, y)
+        QTest.qWait(450)  # çift tıklama sayılmasın
+    n = s.katman().vektor["yollar"][0]["n"]
+    assert len(n) == 3 and s.katman().vektor["cizgi"] == "#3f6fd8"
+    QTest.mouseClick(s, Qt.RightButton, Qt.NoModifier, ekran(c, 500, 500))
+    assert len(n) == 2 and not acik(), "nokta silme bozulmadı"
+    h, _ = ac(300, 500, Qt.ControlModifier)
+    assert len(n) == 2
+    h.kapat(True)
+    h, _ = ac(800, 200)
+    h.kapat(True)
+    kapat(c)
+    p = kur(kare("a", 100, 100))
+    QTest.mouseClick(p.s, Qt.RightButton, Qt.NoModifier, ekran(p, 600, 600))
+    assert not p.s.findChildren(halka.Halka)
+
+
 def test_kutu_cek():
     """Sayı kutusu basılı tutulup çekilince değer akar; bütün çekiş tek geri alma adımıdır."""
     c = kur(kare("a", 100, 100), sinif=Cizim)
@@ -884,7 +929,7 @@ if __name__ == "__main__":
         for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("dondurme", test_dondurme), ("tasan", test_tasan), ("toplu_ayar", test_toplu_ayar), ("geri_ayir", lambda: test_geri_ayir(Path(d))), ("grup", lambda: test_grup_kilit(Path(d), cek)),
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
-                      ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kutu_cek", test_kutu_cek),
+                      ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
                        ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
