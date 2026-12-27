@@ -12,7 +12,7 @@ import cv2
 from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, QUrl, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QDesktopServices, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF, QTransform
 from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout,
-                             QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QVBoxLayout, QWidget)
+                             QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import coklu
 import dosya
@@ -72,6 +72,7 @@ KALINLIKLAR = (1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Ç
 YAZILI = "tip", "boy", "hiza", "dikey"  # yazısı olan her öğede işe yarayanlar
 
 
+DIGER_AYARLAR = {"doku", "opaklik", "puruz", "yuvarlak", "uc_bas", "uc_son", "hiza", "dikey"}  # panelde "Diğer ayarlar"ın içinde
 NOT_AYARLARI = "dolgu", *YAZILI
 
 
@@ -1385,6 +1386,18 @@ class Arama(QWidget):
 
 # ---------- panel parçaları ----------
 
+def tahta_simgesi(kur):
+    """Hazır tahtanın küçük resmi."""
+    im = resme(tahtasekil.tahta_kur(kur, "#ffffff"), "#ffffff", 0.5)
+    p = QPixmap(160, 104)
+    p.fill(Qt.white)
+    c = QPainter(p)
+    im = im.scaled(148, 92, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    c.drawImage((160 - im.width()) // 2, (104 - im.height()) // 2, im)
+    c.end()
+    return QIcon(p)
+
+
 def cizgi_simgesi(kalinlik=2.0, stil="duz", uc="", bas=False):
     """Ayar düğmesindeki örnek çizgi; uc: ok ucunun biçimi, bas: ucu solda."""
     s = QIcon()
@@ -1832,6 +1845,9 @@ class TahtaPenceresi(AnaPencere):
         self.duzelt_ac.setToolTip("Elle çizdiğin kutu, daire, üçgen, çizgi ve ok düzgün şekle döner (Shift+D)\nGeri alınca (Ctrl+Z) kendi çizgin geri gelir")
         self.duzelt_ac.clicked.connect(lambda: self.e_duzelt.trigger())
         bolum["kalinlik"].addWidget(self.duzelt_ac)
+        self.diger_d, self.diger_acik = QPushButton(), self._ini("tahta_diger") is True
+        self.diger_d.clicked.connect(self._diger_ac)
+        d.addWidget(self.diger_d)
         dis, d = d, kart(d, "Düzen")
         self.kartlar.append(d.parentWidget())
         self.isler, self.is_d = QWidget(objectName="bosluk"), {}
@@ -1868,61 +1884,41 @@ class TahtaPenceresi(AnaPencere):
         d.addWidget(self.hiza_isler)
         self.zemin = Renkler("Tahtanın rengi", ZEMINLER)
         self.zemin.secildi.connect(self._zemin_sec)
-        d = kart(dis, "Tahta özeti")
+        d = kart(dis, "Hazır tahtayla başla")
+        self.hazirlar = d.parentWidget()  # yalnız boş tahtada görünür
+        h = QHBoxLayout()
+        h.setSpacing(6)
+        d.addLayout(h)
+        self.hazir_d = []
+        for ad, ipucu, kur in tahtasekil.TAHTALAR:
+            b = QToolButton(text=ad.removesuffix(" panosu"), toolTip=ipucu, toolButtonStyle=Qt.ToolButtonTextUnderIcon, objectName="hazirtahta")
+            b.setAccessibleName(ad)
+            b.setIconSize(QSize(80, 52))
+            b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            b.clicked.connect(lambda _, k=kur: self.hazir_tahta(k))
+            h.addWidget(b, 1)
+            self.hazir_d.append((b, kur))
+        b = self.tahta_diger = QToolButton(autoRaise=True, toolTip="Zemin ve görünüm", popupMode=QToolButton.InstantPopup, objectName="ucnokta")
+        b.setAccessibleName("Zemin ve görünüm")
+        b.setIcon(tema.simge("diger"))
+        d = kart(dis, "Tahtanın rengi", b)
         self.kartlar.append(d.parentWidget())
+        self.zemin.baslik.hide()  # adını kartın başlığı söyler
         self.ozet_boyut = QLabel(objectName="ipucu")
-        d.addWidget(self.ozet_boyut)
         d.addWidget(self.zemin)
-        self.tahta_isler = QWidget(objectName="bosluk")
-        s = QVBoxLayout(self.tahta_isler)
-        s.setContentsMargins(0, 0, 0, 0)
-        s.setSpacing(8)
-        self.nokta_ac = QCheckBox("Noktalı zemin")
-        self.nokta_ac.setChecked(True)
-        self.nokta_ac.clicked.connect(lambda: self.e_izgara.trigger())
-        s.addWidget(self.nokta_ac)
-        self.oturt_ac = QCheckBox("Izgaraya oturt")
-        self.oturt_ac.setToolTip("Taşıdığın ve çizdiğin öğeler noktalara oturur\nCtrl basılıyken serbest kalır")
-        self.oturt_ac.clicked.connect(lambda: self.e_oturt.trigger())
-        s.addWidget(self.oturt_ac)
-        b = QPushButton(tema.simge("sigdir"), " Hepsini sığdır")
-        b.setToolTip("Hepsini sığdır (Ctrl+0)")
-        b.clicked.connect(lambda: self.s.sigdir())
-        s.addWidget(b)
+        d.addWidget(self.ozet_boyut)
         self.sunum_d = QPushButton(tema.simge("goz"), " Sunumu başlat")
         self.sunum_d.setToolTip("Çerçeveler slayt gibi sırayla gösterilir (Shift+F5)")
         self.sunum_d.clicked.connect(lambda: self.sunum())
-        s.addWidget(self.sunum_d)
-        h = QHBoxLayout()
-        h.setSpacing(4)
-        for ad, r, f, ipucu in (("Kutu", "kutu", lambda: self._arac("kutu"), "Kutu aracını seçer"), ("Yazı", "yazi", lambda: self._arac("yazi"), "Yazı aracını seçer"),
-                                ("Resim", "ac", self.resim_sor, "Diskten resim ekler")):
-            b = QPushButton(tema.simge(r), f" {ad}")
-            b.setToolTip(ipucu)
-            b.clicked.connect(lambda _, f=f: f())
-            h.addWidget(b, 1)
-        s.addLayout(h)
-        self.hazirlar = QWidget(objectName="bosluk")  # yalnız boş tahtada görünür
-        h = QVBoxLayout(self.hazirlar)
-        h.setContentsMargins(0, 4, 0, 0)
-        h.setSpacing(4)
-        h.addWidget(QLabel("Hazır tahtayla başla", objectName="ad"))
-        for ad, ipucu, kur in tahtasekil.TAHTALAR:
-            b = QPushButton(ad)
-            b.setToolTip(ipucu)
-            b.clicked.connect(lambda _, k=kur: self.hazir_tahta(k))
-            h.addWidget(b)
-        s.addWidget(self.hazirlar)
-        d.addWidget(self.tahta_isler)
+        d.addWidget(self.sunum_d)
         d = kart(dis, "Öğeler")
-        self.liste_kart, self._liste = d.parentWidget(), None
+        self.liste_kart, self._liste, self.liste_acik = d.parentWidget(), None, True
         self.liste = QListWidget(objectName="maskeler")
         self.liste.setAccessibleName("Öğeler, en üstteki başta")
         self.liste.setToolTip("Tıkla: seç ve göster. Sürükle: öne ya da arkaya al.")
         self.liste.setSelectionMode(QListWidget.ExtendedSelection)
         self.liste.setIconSize(QSize(16, 16))
         self.liste.setUniformItemSizes(True)
-        self.liste.setFixedHeight(230)
         self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.liste.itemSelectionChanged.connect(self._listeden_sec)
         self.liste.model().rowsMoved.connect(self._listede_tasindi)
@@ -2043,7 +2039,10 @@ class TahtaPenceresi(AnaPencere):
         self.e_harita = E(m, "Küçük harita", self.harita.ac, "M", True)
         self.e_harita.setChecked(True)
         self._yuzen_kur(m)
-        E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
+        e = E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
+        d = QMenu(self.tahta_diger)
+        d.addActions((self.e_izgara, self.e_oturt, d.addSeparator(), e))
+        self.tahta_diger.setMenu(d)
         E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
         E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
         E(m, "Yakınlaştır", lambda: self.s.yakinlas(1.25), "Ctrl++")
@@ -2221,6 +2220,7 @@ class TahtaPenceresi(AnaPencere):
         koyu, kilit = bool(self.b) and T.koyu_mu(self.b.zemin), any(o.kilitli for o in S)
         notlar = all(o.kagit for o in S) if S else self.s.arac == "not"
         turler = {"not"} if notlar else {o.tur for o in S} or ({self.s.arac} & set(T.TURLER))
+        gorunen = []
         for k, w in self.p.items():
             uyan = [o for o in S if ilgili(k, o)]
             deger = (getattr(uyan[0], k) if uyan and len({getattr(o, k) for o in uyan}) == 1 else None) if S else self.s.stil[k]
@@ -2229,7 +2229,7 @@ class TahtaPenceresi(AnaPencere):
                 deger = T.uyan(self.s.not_rengi, self.b.zemin if self.b else "#ffffff")
             if k == "doku":
                 goster = goster and (any(o.dolgu for o in uyan) if S else bool(self.s.stil["dolgu"]))
-            w.setVisible(goster and not kilit)
+            gorunen += [k] * (goster and not kilit)
             if k == "yuvarlak":
                 w.baslik.setText("Dönüşler" if turler and turler <= {"ok", "cizgi"} else "Köşeler")
             if k == "opaklik":
@@ -2241,9 +2241,18 @@ class TahtaPenceresi(AnaPencere):
                 w.yaz(deger, ("", *(T.KOYU_DOLGULAR if koyu else T.DOLGULAR)))
             else:
                 w.yaz(deger)
+        gizli = [k for k in gorunen if k in DIGER_AYARLAR]
+        if len(gizli) < 2 or len(gizli) == len(gorunen):
+            gizli = []  # düğmenin kapladığı yere değmez
+        acik = self.diger_acik
+        self.diger_d.setVisible(bool(gizli))
+        self.diger_d.setText(" Daha az ayar" if acik else " Diğer ayarlar")
+        self.diger_d.setIcon(tema.simge("ok_yukari" if acik else "ok_asagi"))
+        for k, w in self.p.items():
+            w.setVisible(k in gorunen and (acik or k not in gizli))
         self.duzelt_ac.setVisible(not S and self.s.arac == "kalem" and not self.s.fosfor)
         self.e_sekle.setEnabled(any(o.tur == "kalem" for o in S) and not kilit)
-        self.isler.setVisible(bool(S))
+        self.isler.setVisible(bool(S) and not yuzen.YuzenCubuk.acik)  # aynı işler seçimin üstündeki çubukta
         for k, b in self.is_d.items():
             b.setEnabled((not kilit or k in ("kilit", "yukari", "asagi", "kopyala")) and (k != "grup" or len(S) > 1))
         self.is_d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
@@ -2261,13 +2270,17 @@ class TahtaPenceresi(AnaPencere):
         self.e_kirpma.setEnabled(any(o.kirp for o in S) and not kilit)
         self.e_bicim.setEnabled(bool(S and self.bicim) and not kilit)
         self.zemin.setVisible(not turler)
-        self.tahta_isler.setVisible(not turler)
-        self.hazirlar.setVisible(bool(self.b) and not self.b.ogeler)
-        self.sunum_d.setVisible(bool(self.b) and any(o.tur == "cerceve" for o in self.b.ogeler))
-        self.ozet_boyut.setVisible(not turler)
-        if self.b and not turler:
-            r = T.kapsam(self.b.ogeler) if self.b.ogeler else None
-            self.ozet_boyut.setText(f"{len(self.b.ogeler)} öğe, {round(r[2] - r[0])} × {round(r[3] - r[1])} px" if r else "Tahta boş, sınırı yok")
+        self.tahta_diger.setVisible(not turler)
+        bos = bool(self.b) and not self.b.ogeler and not turler
+        self.hazirlar.setVisible(bos)
+        if bos and self.hazir_d[0][0].icon().isNull():
+            for b, kur in self.hazir_d:
+                b.setIcon(tahta_simgesi(kur))
+        self.sunum_d.setVisible(not turler and bool(self.b) and any(o.tur == "cerceve" for o in self.b.ogeler))
+        self.ozet_boyut.setVisible(not turler and bool(self.b and self.b.ogeler))
+        if self.b and self.b.ogeler and not turler:
+            r = T.kapsam(self.b.ogeler)
+            self.ozet_boyut.setText(f"{len(self.b.ogeler)} öğe, {round(r[2] - r[0])} × {round(r[3] - r[1])} px")
         bos_karti_gizle(*self.kartlar)
         self.zemin.yaz(self.b.zemin if self.b else None)
         self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else "Fosforlu kalem" if self.s.fosfor and not S else ADLAR[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")
@@ -2279,7 +2292,8 @@ class TahtaPenceresi(AnaPencere):
     def _liste_yenile(self):
         """Listede en üstteki öğe en başta durur; yalnız değişince yeniden kurulur."""
         L = self.liste
-        if not self.liste_kart.isVisibleTo(self.panel):
+        self.liste_kart.setVisible(self.liste_acik and bool(self.b and self.b.ogeler))
+        if self.liste_kart.isHidden():
             return
         ogeler = self.b.ogeler[:-LISTE_SINIRI - 1:-1] if self.b else ()
         yeni = [(o.id, (o.metin.strip().split("\n")[0][:40] or adi(o)) + (" (kilitli)" if o.kilitli else ""), "not" if o.kagit else o.tur) for o in ogeler]
@@ -2292,6 +2306,7 @@ class TahtaPenceresi(AnaPencere):
                 w.setData(Qt.UserRole, no)
                 w.setToolTip(ADLAR[tur])
                 L.addItem(w)
+            L.setFixedHeight(min(230, L.sizeHintForRow(0) * len(yeni) + 4))
             L.setDragDropMode(QListWidget.InternalMove if self.b and len(self.b.ogeler) <= LISTE_SINIRI else QListWidget.NoDragDrop)
         secili = None
         for i, (no, _, _) in enumerate(yeni):
@@ -2321,8 +2336,13 @@ class TahtaPenceresi(AnaPencere):
             QTimer.singleShot(0, lambda: self.adim(b))  # liste sürüklemeyi bitirmeden yeniden kurulmasın
 
     def _liste_ac(self, v):
-        self.liste_kart.setVisible(v)
+        self.liste_acik = v
         self._liste_yenile()
+
+    def _diger_ac(self):
+        self.diger_acik = not self.diger_acik
+        self._ini("tahta_diger", self.diger_acik)
+        self._panel_yenile()
 
     def _durum_yaz(self):
         self.ipucu.setText(next(x[3] for x in ARACLAR if x and x[0] == self.s.arac) if self.b else "")
@@ -2491,13 +2511,11 @@ class TahtaPenceresi(AnaPencere):
 
     def _izgara(self, v):
         self.s.izgara = v
-        self.nokta_ac.setChecked(v)
         self.s.update()
 
     def _oturt(self, v):
         """Noktalar görünmüyorsa oturtma anlaşılmaz: onları da açar."""
         self.s.oturt = v
-        self.oturt_ac.setChecked(v)
         if v and not self.e_izgara.isChecked():
             self.e_izgara.trigger()
 

@@ -540,6 +540,8 @@ def test_secmek():
     assert p.b.ogeler[1].w > 150
     # ayar seçililere işler ve sonrakilere kalır
     p.ayarla("dolgu", "#ff0000")
+    assert p.p["cizgi"].isVisible() and not p.p["doku"].isVisible(), "az kullanılan ayarlar kapalı gelir"
+    p.diger_d.click()
     assert [bool(o.dolgu) for o in p.b.ogeler] == [True, True, False, False] and p.p["doku"].isVisible() and s.stil["dolgu"] == "#ff0000"
     for v in (90, 70, 40):
         p.p["opaklik"].degisti.emit(v)
@@ -582,7 +584,7 @@ def test_yaslama():
     surukle(s, s.tahtada(dict(s.tutamaclar())["boy", 1, 0]), (208, 240))
     assert p.b.ogeler[1].w == 100, "kenar üsttekinin kenarına oturur"
     p.e_izgara.trigger()
-    p.oturt_ac.click()
+    p.e_oturt.trigger()
     assert s.oturt and p.e_oturt.isChecked() and p.e_izgara.isChecked()
     surukle(s, (150, 130), (187, 171))
     assert (p.b.ogeler[0].x, p.b.ogeler[0].y) == (140, 140)
@@ -592,7 +594,7 @@ def test_yaslama():
     p.e_kilavuz.trigger()
     p.e_oturt.trigger()
     surukle(s, (560, 540), (151 + 60, 540))
-    assert p.b.ogeler[2].x == 151 and not p.oturt_ac.isChecked()
+    assert p.b.ogeler[2].x == 151 and not p.e_oturt.isChecked()
     kapat(w, p)
 
 
@@ -1184,6 +1186,10 @@ def test_oge_listesi():
     assert [o.id for o in p.b.ogeler] == [1, 2, 3] and L.item(0).text() == "Kutu (kilitli)"
     p.e_liste.trigger()
     assert not p.liste_kart.isVisibleTo(p.panel)
+    p.e_liste.trigger()
+    assert p.liste_kart.isVisibleTo(p.panel)
+    p.adim(T.Belge())
+    assert not p.liste_kart.isVisibleTo(p.panel), "boş liste yer kaplamaz"
     kapat(w, p)
 
 
@@ -1385,7 +1391,7 @@ def test_serbest_secim():
 def test_hazir_tahtalar():
     w, p, s = ac()
     p.yeni()
-    assert p.hazirlar.isVisibleTo(p) and len(p.hazir_menu.actions()) == len(tahtasekil.TAHTALAR) == 3
+    assert p.hazirlar.isVisibleTo(p) and not any(b.icon().isNull() for b, _ in p.hazir_d) and len(p.hazir_menu.actions()) == len(tahtasekil.TAHTALAR) == 3
     for e, (ad, _, kur) in zip(p.hazir_menu.actions(), tahtasekil.TAHTALAR):
         eski = p.b
         e.trigger()

@@ -174,6 +174,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "one": "M3 3h9v9H3z M4.500 4.500h6v6h-6z M6 6h3v3H6z M7.500 7v1 M15 8h2v9H8v-2",
     "arkaya": "M12 5.500V3H3v9h2.500 M3.500 4.500h7 M3.500 6h2.500 M4.500 4v7 M8 8h9v9H8z",
     "ok_asagi": "M4 7l6 6 6-6",
+    "ok_yukari": "M4 13l6-6 6 6",
     "ok_sag": "M7 4l6 6-6 6",
     "sil": "M3.5 5.5h13 M8 5.5v-2h4v2 M5 5.5l1 11.5h8l1-11.5 M8.5 8.5v5.5 M11.5 8.5v5.5",
     "dikdortgen": "M3 6V3h3 M9 3h2 M14 3h3v3 M17 9v2 M17 14v3h-3 M11 17H9 M6 17H3v-3 M3 11V9",
@@ -597,7 +598,9 @@ QFrame#serithaber {{ background: {MASKE_SECILI}; border: none; border-radius: 8p
 QWidget#bos {{ background: {TUVAL if KOYU else PANEL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
 QLabel#bosbaslik {{ font-size: 18px; font-weight: 600; }} QLabel#ipucu {{ font-size: 11px; color: {YAZI3}; }}
 QFrame#yuzen {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
-QFrame#yuzen QToolButton::menu-indicator {{ image: none; width: 0; }} QFrame#yuzenayrac {{ background: {KENAR}; border: none; }}
+QToolButton#hazirtahta {{ background: {DUGME}; border: 1px solid {KENAR}; border-radius: 8px; padding: 5px 2px; font-size: 11px; }}
+QToolButton#hazirtahta:hover {{ background: {DUGME_UZERI}; }} QToolButton#ucnokta {{ padding: 1px 4px; }}
+QFrame#yuzen QToolButton::menu-indicator, QToolButton#ucnokta::menu-indicator {{ image: none; width: 0; }} QFrame#yuzenayrac {{ background: {KENAR}; border: none; }}
 QFrame#komutara {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
 QListWidget#komutliste {{ background: transparent; border: none; }} QListWidget#komutliste::item {{ border: none; background: transparent; }}
 QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 8px; }}
