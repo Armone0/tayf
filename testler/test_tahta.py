@@ -1332,6 +1332,36 @@ def test_baglanti():
     kapat(w, p)
 
 
+def test_kucuk_harita():
+    w, p, s = ac()
+    p.resize(1500, 950)
+    p.show()
+    p.yeni()
+    QTest.qWait(80)
+    h = p.harita
+    s.n, s.kay = 1.0, QPointF(0, 0)
+    p.adim(T.Belge((O(1, "kutu", 100, 100, 200, 100),)))
+    h._yenile()
+    assert not h.isVisibleTo(s), "her şey ekrandaysa harita çıkmaz"
+    p.adim(T.Belge((*p.b.ogeler, O(2, "kutu", 5000, 3000, 400, 300, dolgu="#ff0000", doku="duz", puruz=0))))
+    h._yenile()
+    assert h.isVisibleTo(s) and s.rect().contains(h.geometry())
+    k, a = h._olcu()
+    q = (QPointF(5200, 3150) - a) * k
+    im, d = h.grab().toImage(), h.grab().width() / h.width()
+    assert im.pixelColor(int(q.x() * d), int(q.y() * d)).name() == "#ff0000"
+    b = p.b
+    fare(h, QEvent.MouseButtonPress, q)
+    assert yakin(s.tahtada(QPointF(s.width() / 2, s.height() / 2)), (5200, 3150), 1), "tıklanan yer ortaya gelir"
+    fare(h, QEvent.MouseButtonRelease, q)
+    assert p.b is b and not h.basili
+    p.e_harita.trigger()
+    assert not h.isVisibleTo(s)
+    p.belge_birak()
+    h._yenile()
+    kapat(w, p)
+
+
 def test_hazir_tahtalar():
     w, p, s = ac()
     p.yeni()

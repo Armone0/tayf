@@ -19,6 +19,7 @@ import dosya
 import halka
 import kisayol
 import tahta as T
+import tahtaharita
 import tahtasekil
 import tahtasunum
 import tahtatani
@@ -1747,6 +1748,7 @@ class TahtaPenceresi(AnaPencere):
             self._kurtarma_saati()
         self.s = Tahta()
         self.arama = Arama(self.s)
+        self.harita = tahtaharita.Harita(self.s, oge_ciz)
         self.setCentralWidget(self.s)
         self.s.degisti.connect(self.adim)
         self.s.secildi.connect(self._panel_yenile)
@@ -2017,6 +2019,8 @@ class TahtaPenceresi(AnaPencere):
         self.e_kilavuz.setChecked(True)
         self.e_liste = E(m, "Öğe listesi", self._liste_ac, None, True)
         self.e_liste.setChecked(True)
+        self.e_harita = E(m, "Küçük harita", self.harita.ac, "M", True)
+        self.e_harita.setChecked(True)
         self._yuzen_kur(m)
         E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
         E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
