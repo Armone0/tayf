@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pypdfium2 as pdfium
-from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt
+from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
@@ -25,6 +25,7 @@ import tahta as T
 import tahtaciz as C
 import tahtakatman
 import tahtasekil
+import tahtasunum
 import tahtatani
 import uygulama
 from katman import birlestir
@@ -1204,6 +1205,48 @@ def test_kalabalik():
     orta = sorted(sureler)[5]
     print(f"   bin öğede sürükleme karesi {orta * 1000:.0f} ms")
     assert orta < 0.1, sureler
+    kapat(w, p)
+
+
+def test_sunum():
+    w, p, s = ac()
+    p.yeni()
+    assert not p.sunum_d.isVisibleTo(p)
+    kirmizi = O(1, "kutu", 300, 100, 100, 100, cizgi="#ff0000", dolgu="#ff0000", doku="duz", puruz=0)
+    p.adim(T.Belge((kirmizi,)))
+    L, no = p._slaytlar()
+    assert len(L) == 1 and no == 0, "çerçeve yoksa tahtanın tamamı gösterilir"
+    p.adim(T.Belge((O(2, "cerceve", 600, 0, 200, 100), O(3, "cerceve", 0, 10, 400, 300), kirmizi)))
+    assert p.sunum_d.isVisibleTo(p)
+    s.sec((2,))
+    L, no = p._slaytlar()
+    assert [r.x() for *_, r in L] == [0, 600] and no == 1 and [o.id for o in L[0][0]] == [1]
+    d = tahtasunum.Sunum(p, L, C.oge_ciz, 0)
+    d.resize(800, 800)
+    im = d.grab().toImage()
+    k = im.width() / 800
+    assert im.pixelColor(int(700 * k), int(400 * k)).name() == "#ff0000" and im.pixelColor(int(400 * k), int(50 * k)).name() == tahtasunum.ARKA
+    M, B, R = QEvent.MouseMove, QEvent.MouseButtonPress, QEvent.MouseButtonRelease
+    fare(d, B, QPointF(200, 400))
+    fare(d, M, QPointF(260, 400))
+    fare(d, M, QPointF(320, 420))
+    fare(d, R, QPointF(320, 420))
+    assert d.no == 0 and len(d.iz) == 3 and d.saat.isActive(), "çizince lazer izi kalır, slayt değişmez"
+    assert d.grab().toImage().pixelColor(int(230 * k), int(400 * k)).red() > 200
+    d.iz = [(q, t - 5, x) for q, t, x in d.iz]
+    d._sil()
+    assert not d.iz and not d.saat.isActive(), "iz kaybolur"
+    fare(d, B, QPointF(200, 400))
+    fare(d, R, QPointF(200, 400))
+    assert d.no == 1
+    for tus, sira in ((Qt.Key_Right, 1), (Qt.Key_Left, 0), (Qt.Key_Left, 0), (Qt.Key_End, 1), (Qt.Key_Home, 0), (Qt.Key_Space, 1)):
+        QTest.keyClick(d, tus)
+        assert d.no == sira
+    b = p.b
+    QTimer.singleShot(200, lambda: QTest.keyClick(QApplication.activeModalWidget(), Qt.Key_Escape))
+    p.e_sunum.trigger()
+    assert p.b is b
+    d.deleteLater()
     kapat(w, p)
 
 

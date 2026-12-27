@@ -143,6 +143,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Şekli düzeltme:** elle çizdiğin yamuk kutu, daire ya da ok istersen düzgün şekle döner
 - **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
 - **Çerçeve:** öğeleri bir arada taşır, tek başına dışa aktarılır
+- **Sunum:** çerçeveler slayt gibi tam ekran gösterilir (`Shift+F5`); basılı tutup çizince iz bırakıp kaybolan lazer kalem olur
 - **Düzenleme:** hizala, dağıt, çevir, kilitle, biçimi kopyala, resmi kırp, yazılarda ara; `Ctrl` + ok tuşu bağlı yeni şekil koyar
 - **Hizalama:** taşırken kılavuz çizgileri çıkar, istersen her şey noktalara oturur
 - **Yazı:** şekle ya da oka çift tıkla ve yaz; kutu yazıya göre uzar
