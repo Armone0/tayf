@@ -8,6 +8,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Akana, şekli düzeltme:** kalemdeyken Şekli düzelt açıksa (Shift+D) elle çizilen kutu, daire, eşkenar dörtgen, üçgen, çizgi ve ok düzgün şekle döner; ok, ucundaki şekle bağlanır. Geri alınca kendi çizgin gelir. Eski kalem izleri de seçilip çevrilir (Shift+S).
 - **Akana, sunum:** çerçeveler slayt gibi sırayla tam ekran gösterilir (Shift+F5). Tıklayınca ya da ok tuşuyla ilerler; basılı tutup çizince iz bırakıp kaybolan lazer kalem olur.
+- **Akana, hazır tahtalar:** zihin haritası, yapılacaklar panosu ve haftalık plan. Boş tahtada sağdan, her zaman Dosya > Hazır tahta ekle'den.
 
 ## [2.24] - 2026-12-27
 

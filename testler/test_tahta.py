@@ -1250,6 +1250,34 @@ def test_sunum():
     kapat(w, p)
 
 
+def test_hazir_tahtalar():
+    w, p, s = ac()
+    p.yeni()
+    assert p.hazirlar.isVisibleTo(p) and len(p.hazir_menu.actions()) == len(tahtasekil.TAHTALAR) == 3
+    for e, (ad, _, kur) in zip(p.hazir_menu.actions(), tahtasekil.TAHTALAR):
+        eski = p.b
+        e.trigger()
+        yeni = p.b.ogeler[len(eski.ogeler):]
+        assert p.b.ogeler[:len(eski.ogeler)] == eski.ogeler and len(yeni) == len(kur()) and not s.secim, ad
+        assert len({o.id for o in p.b.ogeler}) == len(p.b.ogeler) and T.oku(T.yaz(p.b)) == p.b
+        if eski.ogeler:
+            assert T.kapsam(yeni)[0] > T.kapsam(eski.ogeler)[2], "dolu tahtada öbürlerinin sağına gelir"
+        for o in yeni:
+            assert o.tur != "kutu" or C.sigdir(o).h == o.h, f"{ad}: {o.metin} kutusuna sığmıyor"
+        for c in (o for o in yeni if o.tur == "cerceve"):
+            assert len(C.cerceve_ici(p.b, c)) == len(yeni) - 1, "her şey çerçevenin içinde"
+        p.git(-1)
+        assert p.b == eski, "tek adımda geri alınır"
+        p.git(1)
+    assert not p.hazirlar.isVisibleTo(p)
+    dal = next(o for o in p.b.ogeler if o.metin == "Dal 1")
+    bagli = [o for o in p.b.ogeler if T.cizgi_mi(o) and dal.id in (o.bas.id, o.son.id)]
+    assert len(bagli) == 3 and [o for o in T.tasi(p.b, {dal.id}, 50, 80).ogeler if o in bagli] == [], "dal taşınınca çizgileri peşinden gelir"
+    koyu = tahtasekil.tahta_kur(tahtasekil.TAHTALAR[0][2], "#1e2127")
+    assert {o.cizgi for o in koyu} <= set(T.ACIKLAR) and {o.dolgu for o in koyu} <= {"", *T.KOYU_DOLGULAR}
+    kapat(w, p)
+
+
 def _el(K, sapma=4):
     """Köşelerden elle çizilmiş gibi dalgalanan iz."""
     L = [(a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20) for a, b in zip(K, K[1:]) for i in range(20)] + [K[-1]]
