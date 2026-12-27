@@ -9,6 +9,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Mergen, kalem halkası:** Ctrl + sağ tıklayınca araçlar, palet ve fırça boyları imlecin çevresinde açılır; ortasına tıklamak iki rengi değiştirir. Düz sağ tık eskisi gibi ikinci renkle çizer.
 - **Tulpar, kalem halkası:** sağ tıklayınca araçlar, şekiller, renkler ve kalınlıklar. Taşı aracında seçili şekle de uygulanır. Kalemde noktanın üstünde sağ tık eskisi gibi noktayı siler, Ctrl ile orada da halka açılır.
 
+### Eklendi
+
+- **Akana, şekli düzeltme:** kalemdeyken Şekli düzelt açıksa (Shift+D) elle çizilen kutu, daire, eşkenar dörtgen, üçgen, çizgi ve ok düzgün şekle döner; ok, ucundaki şekle bağlanır. Geri alınca kendi çizgin gelir. Eski kalem izleri de seçilip çevrilir (Shift+S).
+
 ### Değişti
 
 - Ayarlar'daki masaüstü halkası seçeneğinin adında artık "deneysel" yazıyor.

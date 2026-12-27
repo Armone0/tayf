@@ -139,6 +139,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Elle çizilmiş görünüm:** kutu, eşkenar dörtgen, elips, ok, çizgi; titremeyi kapatınca cetvelle çizilmiş gibi durur
 - **Kalem halkası:** boş yere sağ tık (öğenin üstünde Ctrl + sağ tık) renkleri, kalınlıkları ve araçları imlecin çevresinde açar; fosforlu kalem de orada (`Shift+P`)
 - **Bağlanan oklar:** bir şekilden ötekine sürükle; şekli taşıyınca ok peşinden gelir, ortasından çekince bükülür; istersen yalnız dik açılarla, aradaki şekillerin çevresinden dolaşarak gider. Ok ve çizgi tıklaya tıklaya da çizilir
+- **Şekli düzeltme:** elle çizdiğin yamuk kutu, daire ya da ok istersen düzgün şekle döner
 - **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
 - **Çerçeve:** öğeleri bir arada taşır, tek başına dışa aktarılır
 - **Düzenleme:** hizala, dağıt, çevir, kilitle, biçimi kopyala, resmi kırp, yazılarda ara; `Ctrl` + ok tuşu bağlı yeni şekil koyar
