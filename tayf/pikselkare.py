@@ -324,6 +324,7 @@ class Kareler:
         self.e_kare_sil = E(m, "Seçili kareleri sil", self.kare_sil, "Alt+Delete")
         self.e_kare_ters = E(m, "Seçili karelerin sırasını ters çevir", self.kare_ters)
         E(m, "Kare süresi...", self.kare_sure_sor)
+        E(m, "Hazır hareketler...", self.hareket_sor)
         m.addSeparator()
         self.e_bagla = E(m, "Seçili kareleri bu katmanda bağla", self.kare_bagla)
         self.e_bagla.setToolTip("Hepsi açık karedeki resmi alır; sonra birine çizmek hepsini değiştirir")

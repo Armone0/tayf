@@ -25,6 +25,7 @@ import pikselcesit as Z
 import pikselciz as C
 import pikselfilm as V
 import pikselfoto as F
+import pikselhazir as H
 import pikselkare as K
 import pikselkaro as R
 import pikseltablo as T
@@ -623,6 +624,51 @@ def test_palete_uydurma():
         assert s.katmanlar[0].im is s.katmanlar[0].imler[0], "aynı kareler ortak kalır"
         tam = dolu(8, 8, p[3])
         assert np.array_equal(F.renklere_indir(tam, p, t), tam), "palette olan renk değişmez"
+
+
+def test_hazir_hareketler():
+    a = np.zeros((24, 16, 4), np.uint8)
+    a[14:22, 5:10] = P.renk(KIRMIZI)
+    a[14, 5:10] = P.renk(YESIL)
+    kilitli = dolu(16, 24, "#0000ff").copy()
+    kilitli[:, 3:] = 0
+    b = P.Belge(16, 24, (P.Kat(P.ZEMIN, dolu(16, 24, "#ffffff")), P.Kat("kilitli", P.dondur(kilitli), kilit=True), P.Kat("k", P.dondur(a))), ())
+    b = P.kareye(P.kare_ekle(b, 0, 0), 0)
+    s = H.hareket(b, "zipla", 8, 8, 80)
+    L = P.tum(s, s.katmanlar[2])
+    assert len(s.kareler) == 9 and s.kareler == (80,) * 8 + (100,) and s.kare == 0 and s.etiketler == (P.Etiket("Zıplama", 0, 7),)
+    k = [P.kutusu(x[..., 3] > 0) for x in L]
+    assert L[0] is b.katmanlar[2].im and L[8] is b.katmanlar[2].imler[1] and k[4] == (5, 6, 10, 14), "tepede biçim aynı, 8 piksel yukarıda"
+    assert k[1][3] == k[7][3] == 22 and k[1][1] > 14 and k[1][2] - k[1][0] > 5 and all(x[0] + x[2] == 15 for x in k), "çömelirken ayak ve orta yerinde"
+    renkler = {P.onalti(x) for im in L for x in im[im[..., 3] > 0]}
+    assert renkler == {KIRMIZI, YESIL}
+    assert all(x is b.katmanlar[i].im for i in (0, 1) for x in P.tum(s, s.katmanlar[i])), "zemin ve kilitli katman oynamaz"
+    s = H.hareket(b, "salla", 3, 8, 120)
+    L = P.tum(s, s.katmanlar[2])
+    assert P.kutusu(L[2][14:15, :, 3] > 0)[::2] == (8, 13) and P.kutusu(L[6][14:15, :, 3] > 0)[::2] == (2, 7) and all(np.array_equal(x[21], a[21]) for x in L)
+    s = H.hareket(b, "yanip", 1, 4, 250)
+    assert [bool(x.any()) for x in P.tum(s, s.katmanlar[2])] == [True, False, True, False, True]
+    # seçim varsa yalnız o parça oynar
+    secim = np.zeros((24, 16), bool)
+    secim[14:16] = True
+    s = H.hareket(b._replace(secim=P.dondur(secim)), "yanip", 1, 2, 250)
+    assert P.kutusu(P.tum(s, s.katmanlar[2])[1][..., 3] > 0) == (5, 16, 10, 22)
+    hata_mi(lambda: H.hareket(b, "zipla", 8, 8, 80, 1))
+    hata_mi(lambda: H.hareket(b._replace(katmanlar=b.katmanlar[:2]), "salla", 8, 8, 80))
+    p = pencere(16, 24)
+    p.adim(b)
+    pen = H.HareketPenceresi(p, p.b, 2, p.s.zemin)
+    assert len(pen.v) == 8 and pen.tamam.isEnabled() and pen.deger()["guc"] == 3
+    pen.guc.setValue(20)
+    assert "kesilir" in pen.bilgi.text()
+    pen.tur.setCurrentIndex(2)
+    assert len(pen.v) == 2 and not pen.guc.isEnabled() and pen.ms.value() == 250
+    pen.saat.stop()
+    n = p.sira
+    p.hareket_ekle(**pen.deger())
+    assert p.sira == n + 1 and len(p.b.kareler) == 3 and p.kare_secim == (0, 1) and p.aralik.count() == 2
+    p.kayitli = p.b
+    p.close()
 
 
 def test_renk_cesitleri(d):

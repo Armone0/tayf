@@ -116,6 +116,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - **Çizim:** kalem, silgi, doldurma, çizgi, eğri, dikdörtgen, çokgen, elips ve sprey; ince çizginin köşelerindeki fazla pikselleri kendisi temizler
 - **Ayna:** yarısını çiz, öbür yarısı kendisi çıkar; ekseni istediğin yere sürükle
+- **Hazır hareketler:** tek kareden zıplama, sallanma ya da yanıp sönme animasyonu
 - **Renk çeşitleri:** aynı karakterin kırmızı, mavi, yeşil hâllerini tek seferde çıkar
 - **Çizim videosu:** çizimin adım adım nasıl yapıldığını hızlandırılmış GIF olarak kaydet
 - **Karo seti ve harita:** çizimi karolara böl, karoları tuvale dizerek sahne kur; bir karoyu değiştirince bütün eşleri değişsin; Tiled haritası (`.tmj`) olarak aktar
