@@ -2,16 +2,18 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Mergen, çizim videosu:** Dosya menüsünde. Çizimin adım adım nasıl yapıldığını 5 ile 30 saniyelik hızlandırılmış GIF olarak kaydeder. Adımlar `.tpx` dosyasında saklanır, çizimi başka gün sürdürsen de video bütündür; istersen kapatırsın.
+
 ## [2.24] - 2026-12-27
 
 ### Eklendi
 
 - **Mergen, kalem halkası:** Ctrl + sağ tıklayınca araçlar, palet ve fırça boyları imlecin çevresinde açılır; ortasına tıklamak iki rengi değiştirir. Düz sağ tık eskisi gibi ikinci renkle çizer.
 - **Tulpar, kalem halkası:** sağ tıklayınca araçlar, şekiller, renkler ve kalınlıklar. Taşı aracında seçili şekle de uygulanır. Kalemde noktanın üstünde sağ tık eskisi gibi noktayı siler, Ctrl ile orada da halka açılır.
-
-### Eklendi
-
-- **Mergen, çizim videosu:** Dosya menüsünde. Çizimin adım adım nasıl yapıldığını 5 ile 30 saniyelik hızlandırılmış GIF olarak kaydeder. Adımlar `.tpx` dosyasında saklanır, çizimi başka gün sürdürsen de video bütündür; istersen kapatırsın.
 
 ### Değişti
 
