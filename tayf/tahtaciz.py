@@ -19,6 +19,7 @@ import halka
 import kisayol
 import tahta as T
 import tahtasekil
+import tahtasunum
 import tahtatani
 import tema
 import yuzen
@@ -1736,6 +1737,10 @@ class TahtaPenceresi(AnaPencere):
         b.setToolTip("Hepsini sığdır (Ctrl+0)")
         b.clicked.connect(lambda: self.s.sigdir())
         s.addWidget(b)
+        self.sunum_d = QPushButton(tema.simge("goz"), " Sunumu başlat")
+        self.sunum_d.setToolTip("Çerçeveler slayt gibi sırayla gösterilir (Shift+F5)")
+        self.sunum_d.clicked.connect(lambda: self.sunum())
+        s.addWidget(self.sunum_d)
         h = QHBoxLayout()
         h.setSpacing(4)
         for ad, r, f, ipucu in (("Kutu", "kutu", lambda: self._arac("kutu"), "Kutu aracını seçer"), ("Yazı", "yazi", lambda: self._arac("yazi"), "Yazı aracını seçer"),
@@ -1857,6 +1862,8 @@ class TahtaPenceresi(AnaPencere):
         ray.addAction(self.e_kilit)
         m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
+        self.e_sunum = E(m, "Sunumu başlat", self.sunum, "Shift+F5")
+        self.e_sunum.setToolTip("Sunumu başlat (Shift+F5)\nÇerçeveler sırayla tam ekran gösterilir; çerçeve yoksa tahtanın tamamı")
         self.e_izgara = E(m, "Noktalı zemin", self._izgara, "Ctrl+'", True)
         self.e_izgara.setChecked(True)
         self.s.izgara = True  # dışa aktarılan resme girmez
@@ -2079,6 +2086,7 @@ class TahtaPenceresi(AnaPencere):
         self.e_bicim.setEnabled(bool(S and self.bicim) and not kilit)
         self.zemin.setVisible(not turler)
         self.tahta_isler.setVisible(not turler)
+        self.sunum_d.setVisible(bool(self.b) and any(o.tur == "cerceve" for o in self.b.ogeler))
         self.ozet_boyut.setVisible(not turler)
         if self.b and not turler:
             r = T.kapsam(self.b.ogeler) if self.b.ogeler else None
@@ -2583,6 +2591,19 @@ class TahtaPenceresi(AnaPencere):
     def onizle(self):
         if self._dolu():
             Onizleme(self, self.ad, lambda _: self.buyuk()).exec_()
+
+    def _slaytlar(self):
+        """([(öğeler, zemin, alan)], başlanacak sıra): her çerçeve bir slayt, çerçeve yoksa tahtanın tamamı. Seçili çerçeveden başlar."""
+        C = sirali_cerceveler(self.b)
+        if not C:
+            return [(self.b.ogeler, self.b.zemin, _alan(self.b.ogeler))], 0
+        return ([(cerceve_ici(self.b, c), self.b.zemin, QRectF(c.x, c.y, c.w, c.h)) for c in C],
+                next((i for i, c in enumerate(C) if c.id in self.s.secim), 0))
+
+    def sunum(self):
+        if self._dolu():
+            L, no = self._slaytlar()
+            tahtasunum.Sunum(self, L, oge_ciz, no).exec_()
 
     def gonder(self, hedef):
         """Tulpar'a ve Ulukayın'a düzenlenebilir şekil, ötekilere resim olarak. Başka işin üstüne konacaksa arkası saydam gider; koyu tahta açık renkli çizgileri görünsün diye zeminiyle."""
