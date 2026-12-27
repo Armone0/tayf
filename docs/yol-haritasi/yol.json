@@ -131,8 +131,8 @@
 ]},
 {"id":"menu","no":"Şimdi","ad":"2.20 ve halka menüler hazır","tarih":"","ozet":"Bitti, GitHub'da henüz yayınlanmadı.","isler":[
   {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163},
-  {"id": "modulhalka", "ad": "Modül halkası", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "not": "Ctrl + sağ tık modülleri imlecin çevresinde açar."},
-  {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Çizerken sağ tık: renk, kalınlık ve araçlar imlecin çevresinde."}
+  {"id": "modulhalka", "ad": "Modül halkası", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "not": "Ctrl + sağ tık modülleri imlecin çevresinde açar.", "pr": 166},
+  {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Çizerken sağ tık: renk, kalınlık ve araçlar imlecin çevresinde.", "pr": 166}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
