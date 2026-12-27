@@ -2,7 +2,11 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [2.21.1] - 2026-12-27
+## [2.22] - 2026-12-27
+
+### Eklendi
+
+- **Akana, fosforlu kalem:** kalem halkasında ya da Shift+P. Geniş ve yarı saydam iz bırakır; kendi renkleri, kalınlığı ve opaklığı kalemden ayrı hatırlanır.
 
 ### Değişti
 

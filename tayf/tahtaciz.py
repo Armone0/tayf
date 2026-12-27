@@ -56,6 +56,9 @@ ILGILI = {"cizgi": (*T.SEKILLER, *T.CIZGILER, "yazi"), "dolgu": T.SEKILLER, "dok
           "tip": ("yazi",), "boy": ("yazi",), "hiza": ("yazi",), "dikey": (), "opaklik": tuple(t for t in T.TURLER if t != "cerceve")}
 HALKA_ARACLARI = "kalem", "cizgi", "ok", "kutu", "elips", "yazi", "silgi", "sec"
 RENK_ADLARI = "Siyah", "Kırmızı", "Turuncu", "Yeşil", "Turkuaz", "Mavi", "Mor"
+FOSFORLAR = "#ffe100", "#5cf04a", "#ff5fa8", "#ff9a2e", "#3fd0ff", "#b98cff", "#ff5a4f"
+FOSFOR_ADLARI = "Sarı", "Yeşil", "Pembe", "Turuncu", "Mavi", "Mor", "Kırmızı"
+FOSFOR_KAT = 6  # fosforlu kalemin izi, aynı kalınlıktaki kalemin bu kadar katı
 KALINLIKLAR = (1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Çok kalın", 7)  # değer, ad, düğmedeki örneğin kalınlığı
 YAZILI = "tip", "boy", "hiza", "dikey"  # yazısı olan her öğede işe yarayanlar
 
@@ -431,6 +434,7 @@ class Tahta(QWidget):
         self.b, self.secim, self.arac, self.n, self.kay = None, frozenset(), "sec", 1.0, QPointF(-200, -150)
         self.stil = {"cizgi": T.KOYU, "dolgu": "", "doku": "tarama", "kalinlik": 2.0, "stil": "duz", "puruz": 1, "yuvarlak": True, "dik": False, "opaklik": 1.0,
                      "uc_bas": "", "uc_son": "ok", "tip": "el", "boy": 28.0, "hiza": "orta", "dikey": "orta"}
+        self.fosfor, self.obur = False, {"cizgi": FOSFORLAR[0], "kalinlik": 2.0, "opaklik": 0.4}  # kalem fosforlu mu; elde olmayan kalemin ayarları
         self.is_, self.yazan, self.hedef, self.bosluk, self.izgara = None, None, None, False, False  # süren iş; yazılan öğe; okun bağlanacağı öğe
         self.kilavuzlu, self.oturt, self.serbest, self.kilavuz = True, False, False, []  # hizalama açık mı; ızgaraya oturtma; Ctrl basılı; görünen kılavuzlar
         self.kirpma = None  # kırpılan resmin numarası
@@ -534,10 +538,18 @@ class Tahta(QWidget):
         self.cokluyu_bitir()
         self.vazgec()
         self.arac, self.hedef, self.kirpma = k, None, None
+        self.fosfor_sec(False)
         if k not in ("sec", "el") and self.secim:
             self.sec(())
         self._imlec()
         self.update()
+
+    def fosfor_sec(self, v):
+        """Kalemle fosforlu kalem arasında geçer; ikisi de kendi rengini, kalınlığını ve opaklığını hatırlar."""
+        if v != self.fosfor:
+            self.fosfor, eski = v, {k: self.stil[k] for k in self.obur}
+            self.stil.update(self.obur)
+            self.obur = eski
 
     def _imlec(self, tut=None):
         if self.bosluk or self.arac == "el" or self.is_ and self.is_["tur"] == "kay":
@@ -787,6 +799,8 @@ class Tahta(QWidget):
             self._sil_gec(p)
         elif self.arac == "kalem":
             o = self._yeni_oge("kalem", x=p[0], y=p[1], noktalar=((0.0, 0.0),))
+            if self.fosfor:
+                o = o._replace(kalinlik=o.kalinlik * FOSFOR_KAT)
             self.is_ = {"tur": "kalem", "b0": b0, "o": o, "L": [p]}
             self.b = b0._replace(ogeler=b0.ogeler + (o,))
         else:
@@ -1820,6 +1834,7 @@ class TahtaPenceresi(AnaPencere):
             e.setIcon(tema.simge(SIMGE.get(k, k)))
             ray.addAction(e)
         m.addSeparator()
+        E(m, "Fosforlu kalem", lambda: self._arac("kalem", True), "Shift+P").setIcon(tema.simge("vurgu"))
         e = self.e_sekiller = E(m, "Hazır şekiller...", self.sekilleri_ac, "S")
         e.setIcon(tema.simge("sekil"))
         e.setToolTip("Hazır şekiller (S)\nAkış şeması, ekran taslağı, simgeler ve kendi şekillerin")
@@ -1949,11 +1964,13 @@ class TahtaPenceresi(AnaPencere):
 
         def kur():
             koyu = T.koyu_mu(self.b.zemin)
-            renkler, simdi = T.ACIKLAR if koyu else T.KOYULAR, s.stil["cizgi"]
-            L = [D("Beyaz" if koyu and not i else ad, "", lambda r=r: self.ayarla("cizgi", r), dolu=r, secili=r == simdi, kal=True) for i, (r, ad) in enumerate(zip(renkler, RENK_ADLARI))]
+            renkler, adlar = (FOSFORLAR, FOSFOR_ADLARI) if s.fosfor else (T.ACIKLAR, ("Beyaz", *RENK_ADLARI[1:])) if koyu else (T.KOYULAR, RENK_ADLARI)
+            simdi = s.stil["cizgi"]
+            L = [D(ad, "", lambda r=r: self.ayarla("cizgi", r), dolu=r, secili=r == simdi, kal=True) for r, ad in zip(renkler, adlar)]
             L.append(D("Başka renk", "", self._halka_rengi, "palet", dolu="" if simdi in renkler else simdi, secili=simdi not in renkler))
             K = [D(ad, "", lambda v=v: self.ayarla("kalinlik", v), kalem=k, secili=v == s.stil["kalinlik"], kal=True) for v, ad, k in reversed(KALINLIKLAR)]
-            A = [D(araclar[a][1], araclar[a][2], lambda a=a: self._arac(a), SIMGE.get(a, a), secili=a == s.arac) for a in HALKA_ARACLARI]
+            A = [D(araclar[a][1], araclar[a][2], lambda a=a: self._arac(a), SIMGE.get(a, a), secili=a == s.arac and not s.fosfor) for a in HALKA_ARACLARI]
+            A.insert(1, D("Fosforlu", "yarı saydam", lambda: self._arac("kalem", True), "vurgu", secili=s.fosfor))
             return [halka.Kusak(46, 88, -180 / len(A), 360, A), halka.Kusak(96, 134, -120, 240, L), halka.Kusak(96, 134, 124, 112, K)]
 
         def ornek(c, r, d):
@@ -1966,8 +1983,11 @@ class TahtaPenceresi(AnaPencere):
             yol = QPainterPath(QPointF(-18, 0))
             yol.cubicTo(-8, -22, 6, 14, 18, -8)
             c.setBrush(Qt.NoBrush)
-            c.setPen(QPen(QColor(renk), kalin, Qt.SolidLine, Qt.RoundCap))
+            c.save()
+            c.setOpacity(c.opacity() * s.stil["opaklik"])
+            c.setPen(QPen(QColor(renk), min(18, kalin * FOSFOR_KAT) if s.fosfor else kalin, Qt.SolidLine, Qt.RoundCap))
             c.drawPath(yol)
+            c.restore()
             if d:
                 halka.yazi(c, QRectF(-r, 10, 2 * r, 14), d.ad, 10, T.ACIK if T.koyu_mu(self.b.zemin) else T.KOYU, True)
         halka.Halka(s, QPointF(q), kur, orta_ciz=ornek, basili=basili)
@@ -2041,7 +2061,7 @@ class TahtaPenceresi(AnaPencere):
                 w.yaz(round((1.0 if deger is None else deger) * 100))
             elif k == "cizgi":
                 w.adlandir("Yazı rengi" if turler == {"yazi"} else "Çizgi rengi")
-                w.yaz(deger, T.ACIKLAR if koyu else T.KOYULAR)
+                w.yaz(deger, FOSFORLAR if self.s.fosfor and not S else T.ACIKLAR if koyu else T.KOYULAR)
             elif k == "dolgu":
                 w.yaz(deger, ("", *(T.KOYU_DOLGULAR if koyu else T.DOLGULAR)))
             else:
@@ -2069,7 +2089,7 @@ class TahtaPenceresi(AnaPencere):
             self.ozet_boyut.setText(f"{len(self.b.ogeler)} öğe, {round(r[2] - r[0])} × {round(r[3] - r[1])} px" if r else "Tahta boş, sınırı yok")
         bos_karti_gizle(*self.kartlar)
         self.zemin.yaz(self.b.zemin if self.b else None)
-        self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else ADLAR[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")
+        self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else "Fosforlu kalem" if self.s.fosfor and not S else ADLAR[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")
         self._durum_yaz()
         self._liste_yenile()
 
@@ -2129,8 +2149,9 @@ class TahtaPenceresi(AnaPencere):
 
     # --- araç ve ayar ---
 
-    def _arac(self, k):
-        self.s.arac_sec(k)  # süren yazı ya da çizgi biterken kısa süre Seç aracına dönebilir
+    def _arac(self, k, fosfor=False):
+        self.s.arac_sec(k)
+        self.s.fosfor_sec(fosfor)  # süren yazı ya da çizgi biterken kısa süre Seç aracına dönebilir
         self.e_arac[k].setChecked(True)
         self._panel_yenile()
 
@@ -2220,6 +2241,7 @@ class TahtaPenceresi(AnaPencere):
 
     def _renkleri_uydur(self, zemin):
         self.s.stil.update({k: T.uyan(self.s.stil[k], zemin) for k in ("cizgi", "dolgu")})
+        self.s.obur["cizgi"] = T.uyan(self.s.obur["cizgi"], zemin)
 
     def _zemin_sec(self, r):
         self._renkleri_uydur(r)

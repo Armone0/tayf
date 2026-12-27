@@ -129,10 +129,10 @@
   {"id": "muzikkayit2", "ad": "Daha çok gerçek çalgı", "m": "sesvideo", "d": "bitti", "ilgili": ["muzikkayit"], "not": "Yaylılar, üflemeliler, org ve vurmalılar; ardından elektro gitarlar geldi.", "pr": 153},
   {"id": "yayin219", "ad": "2.19'u yayınlama", "m": "ortak", "d": "bitti", "pr": 162}
 ]},
-{"id":"menu","no":"Şimdi","ad":"2.20 ve 2.21.1 hazır","tarih":"","ozet":"Bitti, GitHub'da henüz yayınlanmadı.","isler":[
+{"id":"menu","no":"Şimdi","ad":"2.20, 2.21 ve 2.22 hazır","tarih":"","ozet":"Bitti, GitHub'da henüz yayınlanmadı.","isler":[
   {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163},
   {"id": "modulhalka", "ad": "Masaüstü simgesinde modül halkası", "m": "ortak", "d": "simdi", "ilgili": ["anamenu"], "not": "Simgeye Ctrl + tıklayınca modüller masaüstünde açılacak."},
-  {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Çizerken sağ tık: renk, kalınlık ve araçlar imlecin çevresinde.", "pr": 166}
+  {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Sağ tık: renk, kalınlık, araçlar ve fosforlu kalem imlecin çevresinde.", "pr": 166}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
