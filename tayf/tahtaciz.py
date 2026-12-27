@@ -31,6 +31,7 @@ from onizle import Onizleme
 from parcalar import AnaPencere, Isci, Kaydirici, bos_karti_gizle, kart
 
 ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt ile sürükleyince kopyası taşınır. Çift tıkla: içine yaz. Ctrl hizalamayı bırakır."),
+           ("kement", "Serbest seçim", "K", "Seçeceklerinin çevresini elle çiz; yarısından çoğu içeride kalan öğeler seçilir. Shift öncekilere ekler."),
            ("el", "Tahtayı kaydır", "H", "Orta tuş ya da boşluk tuşu da kaydırır. Tekerlek yakınlaştırır."),
            None,
            ("kutu", "Kutu", "R", "Sürükle; Shift kare yapar."),
@@ -444,6 +445,7 @@ class Tahta(QWidget):
     secildi = pyqtSignal()
     durum = pyqtSignal()
     halka_istendi = pyqtSignal(QPointF, bool)  # yeri; fare tuşu basılı mı
+    secim_bitti = pyqtSignal()  # serbest seçim yapıldı, Seç aracına dönülür
     baglanti = pyqtSignal(int)  # bağlantı simgesine tıklanan öğenin numarası
     arac_bitti = pyqtSignal()  # şekil çizildi, seçme aracına dönülebilir
 
@@ -559,7 +561,7 @@ class Tahta(QWidget):
         self.vazgec()
         self.arac, self.hedef, self.kirpma = k, None, None
         self.fosfor_sec(False)
-        if k not in ("sec", "el") and self.secim:
+        if k not in ("sec", "el", "kement") and self.secim:
             self.sec(())
         self._imlec()
         self.update()
@@ -685,6 +687,8 @@ class Tahta(QWidget):
                 else:
                     c.drawEllipse(q, 5, 5)
             c.setOpacity(1)
+        if self.is_ and self.is_["tur"] == "kement":
+            self._kement_ciz(c)
         if self.is_ and self.is_["tur"] == "alan":
             k = QColor(mavi)
             k.setAlpha(28)
@@ -698,6 +702,13 @@ class Tahta(QWidget):
     def _rozet(self, q):
         """İmlecin altındaki bağlantı simgesinin öğesi."""
         return next((o for o, m in reversed(self.rozetler()) if math.hypot(q.x() - m.x(), q.y() - m.y()) <= 11), None) if self.arac in ("sec", "el") else None
+
+    def _kement_ciz(self, c):
+        r = QColor(tema.VURGU)
+        c.setPen(QPen(r, 1.6, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin))
+        r.setAlpha(28)
+        c.setBrush(r)
+        c.drawPolygon(QPolygonF([self.ekranda(p) for p in self.is_["L"]]))
 
     def _hedef_ciz(self, c, o):
         """Ucun yapışacağı şeklin kenarı, kenar ortaları ve ucun geleceği nokta."""
@@ -800,7 +811,7 @@ class Tahta(QWidget):
             self.baglanti.emit(o.id)
             return
         self.serbest = bool(e.modifiers() & Qt.ControlModifier)
-        if self.arac not in ("sec", "yazi", "silgi", "kalem") and self._oturuyor() and not self._bag(self.arac, self.b, p):
+        if self.arac not in ("sec", "yazi", "silgi", "kalem", "kement") and self._oturuyor() and not self._bag(self.arac, self.b, p):
             p = T.izgarada(p)
         shift, alt, b0 = e.modifiers() & Qt.ShiftModifier, e.modifiers() & Qt.AltModifier, self.b
         if self.arac == "sec":
@@ -841,6 +852,8 @@ class Tahta(QWidget):
                 o = o._replace(kalinlik=o.kalinlik * FOSFOR_KAT)
             self.is_ = {"tur": "kalem", "b0": b0, "o": o, "L": [p]}
             self.b = b0._replace(ogeler=b0.ogeler + (o,))
+        elif self.arac == "kement":
+            self.is_ = {"tur": "kement", "L": [p], "once": self.secim if shift else frozenset()}
         elif self.arac == "not":
             if (o := T.bul(self.b, p, self._pay())) and o.kagit:
                 return self.yazmaya_basla(o)
@@ -910,6 +923,10 @@ class Tahta(QWidget):
     def _kay(self, s, q, p, shift):
         self.kay = s["kay"] - (q - s["q"]) / self.n
         self._gorunum()
+
+    def _kement(self, s, q, p, shift):
+        if math.dist(p, s["L"][-1]) * self.n >= 3:
+            s["L"].append(p)
 
     def _alan(self, s, q, p, shift):
         s["son"] = p
@@ -1128,6 +1145,9 @@ class Tahta(QWidget):
         if s["tur"] == "tasi" and "oynadi" not in s and s["tek"]:
             self.sec(s["tek"])
         self._imlec()
+        if s["tur"] == "kement":
+            self.sec(s["once"] | {o.id for o in T.cevrilenler(self.b, s["L"])})
+            self.secim_bitti.emit()
         if "b0" in s and self.b != s["b0"]:
             self.secim = frozenset(self.secim) & {o.id for o in self.b.ogeler}
             if "yeni" in s:
@@ -1755,6 +1775,7 @@ class TahtaPenceresi(AnaPencere):
         self.s.durum.connect(self._durum_yaz)
         self.s.arac_bitti.connect(self._arac_bitti)
         self.s.halka_istendi.connect(self.kalem_halkasi)
+        self.s.secim_bitti.connect(self._secim_bitti)
         self.s.baglanti.connect(self.baglantiya_git)
         self.s.setContextMenuPolicy(Qt.CustomContextMenu)
         self.s.customContextMenuRequested.connect(self._sag_tik)
@@ -2319,6 +2340,11 @@ class TahtaPenceresi(AnaPencere):
             secim = self.s.secim
             self._arac("sec")
             self.s.sec(secim)
+
+    def _secim_bitti(self):
+        """Çevrilenler seçili kalır; hemen taşınabilsinler diye Seç aracına dönülür."""
+        if self.s.secim:
+            self._arac("sec")
 
     def _uygula(self, o, ayarlar):
         """İşine yarayan ayarları öğeye verir."""

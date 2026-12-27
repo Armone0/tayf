@@ -146,6 +146,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Yapışkan not:** renkli kâğıtlar, yazı uzadıkça büyür; `Ctrl` + ok tuşu yanına yenisini koyar
 - **Bağlantı:** öğeye internet adresi, dosya ya da tahtanın başka bir yerini bağla, simgesine tıklayınca git
 - **Küçük harita:** tahta büyüyünce köşede tamamı görünür, tıkladığın yere gider
+- **Serbest seçim:** öğelerin çevresini elle çizerek seç
 - **Hazır tahtalar:** zihin haritası, yapılacaklar panosu, haftalık plan
 - **Hazır şekiller:** akış şeması, ekran taslağı, simgeler; kendi şekillerini de saklarsın
 - **Çerçeve:** öğeleri bir arada taşır, tek başına dışa aktarılır
