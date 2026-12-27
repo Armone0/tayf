@@ -70,6 +70,7 @@ class Oge(NamedTuple):
     dikey: str = "orta"  # yazının şeklin içinde yukarıdan aşağı yeri
     sarma: float = 0.0  # yazı öğesinde satırın bölündüğü en; 0 ise satır bölünmez
     kilitli: bool = False  # tıklanmaz, taşınmaz, silinmez
+    adres: str = ""  # bağlantı: internet adresi, "dosya:yolu" ya da "oge:numara" (tahtadaki bir öğe)
     kagit: bool = False  # kutu, köşesi kıvrık yapışkan not olarak çizilir; bunu bilmeyen yerde düz kutudur
     kirp: tuple = ()  # resmin görünen parçası: x0, y0, x1, y1 (0..1); boşsa tamamı
 
@@ -659,7 +660,8 @@ def ekle(b, ogeler, dx=0, dy=0):
     yeni = {o.id: n + i for i, o in enumerate(ogeler)}
     gruplar = {k: g + i for i, k in enumerate(sorted({o.grup for o in ogeler if o.grup}))}
     bag = lambda x: x._replace(id=yeni[x.id]) if x and x.id in yeni else None
-    L = [o._replace(id=yeni[o.id], x=o.x + dx, y=o.y + dy, grup=gruplar.get(o.grup, 0), bas=bag(o.bas), son=bag(o.son), tohum=o.tohum + 1) for o in ogeler]
+    adres = lambda a: f"oge:{yeni[int(a[4:])]}" if a.startswith("oge:") and int(a[4:]) in yeni else a
+    L = [o._replace(id=yeni[o.id], adres=adres(o.adres), x=o.x + dx, y=o.y + dy, grup=gruplar.get(o.grup, 0), bas=bag(o.bas), son=bag(o.son), tohum=o.tohum + 1) for o in ogeler]
     return oturt(b._replace(ogeler=b.ogeler + tuple(L)), set(yeni.values())), frozenset(yeni.values())
 
 
@@ -1104,7 +1106,7 @@ def _cizim(o):
 
 def cizim(o):
     """Öğenin çizilecek parçaları, kutusunun köşesine göre. Aynı öğe her seferinde aynı çizilir; yeri değişince yeniden hesaplanmaz."""
-    return _cizim(o._replace(id=0, x=0.0, y=0.0, aci=0.0, dirsek=0.0, opaklik=1.0, bas=None, son=None, metin="", tip="", boy=0.0, hiza="", grup=0, resim=b"", dikey="", sarma=0.0, kilitli=False, kirp=()))
+    return _cizim(o._replace(id=0, x=0.0, y=0.0, aci=0.0, dirsek=0.0, opaklik=1.0, bas=None, son=None, metin="", tip="", boy=0.0, hiza="", grup=0, resim=b"", dikey="", sarma=0.0, kilitli=False, kirp=(), adres=""))
 
 
 def svg_yolu(yol):
@@ -1148,6 +1150,24 @@ def _kirp_oku(k):
     return k if len(k) == 4 and k[2] - k[0] > 1e-4 and k[3] - k[1] > 1e-4 else ()
 
 
+def adres_oku(x):
+    """Bağlantının dosyaya yazılan hâli; tanınmayan ya da güvenli olmayan adres boş döner."""
+    x = x.strip()[:2000] if isinstance(x, str) else ""
+    if not x.isprintable():
+        return ""
+    return x if re.fullmatch(r"(https?://|mailto:)[^\s]+|dosya:.+|oge:\d{1,9}", x, re.I) else ""
+
+
+def adres_yazilan(x):
+    """Elle yazılan adres: başında https:// yoksa eklenir. Anlaşılmıyorsa boş."""
+    x = x.strip()
+    if re.fullmatch(r"[^\s@:/]+@[^\s@/]+\.[^\s@/]+", x):
+        x = "mailto:" + x
+    elif re.fullmatch(r"[^\s:/]+\.[^\s:/]{2,}([:/?#]\S*)?", x):
+        x = "https://" + x
+    return adres_oku(x)
+
+
 def _duzelt(o):
     """Dosyadan gelen öğeyi denetler; anlaşılmayan ayarın yerine varsayılanı koyar."""
     V = Oge._field_defaults
@@ -1160,7 +1180,7 @@ def _duzelt(o):
                    yuvarlak=bool(o.yuvarlak), opaklik=_sayi(o.opaklik, 0, 1), tohum=int(_sayi(o.tohum, 0, 2 ** 31)), bas=bag(o.bas), son=bag(o.son),
                    uc_bas=sec(o.uc_bas, UCLAR, "uc_bas"), uc_son=sec(o.uc_son, UCLAR, "uc_son"), metin=str(o.metin)[:20_000], tip=sec(o.tip, YAZI_TIPLERI, "tip"),
                    boy=_sayi(o.boy, 1, 5000), hiza=sec(o.hiza, HIZALAR, "hiza"), grup=int(o.grup), dik=bool(o.dik) and o.tur == "ok", dirsek=_sayi(o.dirsek),
-                   dikey=sec(o.dikey, DIKEYLER, "dikey"), sarma=_sayi(o.sarma, 0), kilitli=bool(o.kilitli), kirp=_kirp_oku(o.kirp) if o.tur == "resim" else (), kagit=bool(o.kagit) and o.tur == "kutu")
+                   dikey=sec(o.dikey, DIKEYLER, "dikey"), sarma=_sayi(o.sarma, 0), kilitli=bool(o.kilitli), kirp=_kirp_oku(o.kirp) if o.tur == "resim" else (), kagit=bool(o.kagit) and o.tur == "kutu", adres=adres_oku(o.adres))
     if o.tur == "cerceve":
         o = o._replace(aci=0.0)
     if o.tur in CIZGILER:
@@ -1214,6 +1234,11 @@ EX_UCLAR = {None: "", "triangle": "ucgen", "triangle_outline": "ucgen", "dot": "
             "bar": "cubuk", "diamond": "baklava", "diamond_outline": "baklava"}
 
 
+def _web(x):
+    """Başka programlarla yalnız internet adresi paylaşılır."""
+    return "" if (x := adres_oku(x)).startswith(("dosya:", "oge:")) else x
+
+
 def excalidraw_oku(veri):
     """.excalidraw dosyası -> (belge, alınamayan öğe sayısı). Biçim herkese açık JSON'dur."""
     try:
@@ -1240,7 +1265,7 @@ def excalidraw_oku(veri):
                     e.get("strokeWidth") or 2, {"dashed": "kesik", "dotted": "nokta"}.get(e.get("strokeStyle"), "duz"), e.get("roughness") or 0, bool(e.get("roundness") or e.get("elbowed")),
                     (100 if e.get("opacity") is None else e["opacity"]) / 100, abs(int(e.get("seed") or 1)) % 2 ** 31, e.get("points") or (),
                     bag("startBinding"), bag("endBinding"), uc("startArrowhead"), uc("endArrowhead"),
-                    grup=gruplar.setdefault(g[-1], len(gruplar) + 1) if g else 0, dik=bool(e.get("elbowed")), kilitli=bool(e.get("locked")))
+                    grup=gruplar.setdefault(g[-1], len(gruplar) + 1) if g else 0, dik=bool(e.get("elbowed")), kilitli=bool(e.get("locked")), adres=_web(e.get("link")))
             if tur == "resim":
                 o = o._replace(resim=base64.b64decode(dosyalar[e["fileId"]]["dataURL"].split(",", 1)[1]))
                 if k := e.get("crop"):
@@ -1296,7 +1321,7 @@ def excalidraw_yaz(b, yazi, resim_boyu):
                 "backgroundColor": o.dolgu or "transparent", "fillStyle": {"capraz": "cross-hatch", "duz": "solid"}.get(o.doku, "hachure"), "strokeWidth": o.kalinlik,
                 "strokeStyle": {"kesik": "dashed", "nokta": "dotted"}.get(o.stil, "solid"), "roughness": min(o.puruz, 2), "opacity": round(o.opaklik * 100),
                 "groupIds": [f"g{o.grup}"] if o.grup else [], "frameId": cerceveler.get(o.id) if o.tur != "cerceve" else None, "roundness": None, "seed": o.tohum, "version": 1, "versionNonce": o.tohum, "isDeleted": False,
-                "boundElements": baglilar.get(o.id, []), "updated": 1, "link": None, "locked": o.kilitli, **ek}
+                "boundElements": baglilar.get(o.id, []), "updated": 1, "link": _web(o.adres) or None, "locked": o.kilitli, **ek}
 
     for o in b.ogeler:
         tur, ek = turler[o.tur], {}

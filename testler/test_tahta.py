@@ -1286,6 +1286,52 @@ def test_yapiskan_not():
     kapat(w, p)
 
 
+def test_baglanti():
+    for x, y in (("ornek.com", "https://ornek.com"), (" http://a.b/c?d=1 ", "http://a.b/c?d=1"), ("a@b.com", "mailto:a@b.com"), ("localhost dosyası", ""), ("javascript:alert(1)", ""),
+                 ("file:///c:/a.exe", ""), ("https://a.b\nc", ""), ("", "")):
+        assert T.adres_yazilan(x) == y, x
+    w, p, s = ac()
+    p.yeni()
+    p.adim(T.Belge((O(1, "kutu", 100, 100, 200, 100, metin="Plan"), O(2, "cerceve", 3000, 0, 400, 300, metin="Ayrıntı"), O(3, "kutu", 400, 100, 100, 100))))
+    s.sec((1,))
+    d = C.BaglantiPenceresi(p, p.b, s.oge(1))
+    assert [d.yer.itemData(i) for i in range(d.yer.count())] == ["", "oge:2"] and d.sonuc() == ""
+    d.adres.setText("yarım yamalak")
+    d.accept()
+    assert d.sonuc() is None and d.result() != d.Accepted
+    d.adres.clear()
+    d.yer.setCurrentIndex(1)
+    adres = d.sonuc()
+    d.deleteLater()
+    p.adim(T.degistir(p.b, [s.oge(1)._replace(adres=adres)]))
+    assert T.oku(T.yaz(p.b)) == p.b and C.adres_adi(p.b, adres) == "Tahtada: Ayrıntı"
+    b, _ = T.ekle(p.b, p.b.ogeler)
+    assert b.ogeler[3].adres == f"oge:{b.ogeler[4].id}", "birlikte kopyalanınca yeni öğeye bağlı olur"
+    (o, m), = s.rozetler()
+    fare(s, QEvent.MouseButtonPress, m)
+    fare(s, QEvent.MouseButtonRelease, m)
+    assert s.secim == {2} and s.rect().contains(s.ekranda((3200, 150)).toPoint()), "tıklayınca oraya gider"
+    acilan, eski, soru = [], C.QDesktopServices.openUrl, C.QMessageBox.question
+    try:
+        C.QDesktopServices.openUrl = lambda u: acilan.append(u.toString())
+        C.QMessageBox.question = lambda *a: C.QMessageBox.Yes
+        with tempfile.TemporaryDirectory() as g:
+            for ad in ("a.pdf", "a.exe"):
+                Path(g, ad).write_bytes(b"x")
+                p.adim(T.degistir(p.b, [s.oge(3)._replace(adres=f"dosya:{Path(g, ad)}")]))
+                p.baglantiya_git(3)
+            p.adim(T.degistir(p.b, [s.oge(3)._replace(adres="https://ornek.com")]))
+            p.baglantiya_git(3)
+            assert acilan[0].endswith("/a.pdf") and acilan[1].endswith(Path(g).name) and acilan[2] == "https://ornek.com", acilan
+            C.QMessageBox.question = lambda *a: C.QMessageBox.No
+            p.adim(T.degistir(p.b, [s.oge(3)._replace(adres=f"dosya:{Path(g, 'a.pdf')}")]))
+            p.baglantiya_git(3)
+            assert len(acilan) == 3, "sormadan dosya açılmaz"
+    finally:
+        C.QDesktopServices.openUrl, C.QMessageBox.question = eski, soru
+    kapat(w, p)
+
+
 def test_hazir_tahtalar():
     w, p, s = ac()
     p.yeni()

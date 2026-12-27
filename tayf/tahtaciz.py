@@ -3,13 +3,14 @@
 """Akana: beyaz tahta penceresi. Hesabı tahta.py'dedir."""
 import base64
 import math
+import os
 import random
 from functools import lru_cache
 from pathlib import Path
 
 import cv2
-from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF, QTransform
+from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QDesktopServices, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF, QTransform
 from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QVBoxLayout, QWidget)
 
@@ -53,6 +54,8 @@ LISTE_SINIRI = 2000  # öğe listesi bundan kalabalık tahtada yalnız üsttekil
 KILAVUZ = "#e0447c"
 PANO = "application/x-tayf-tahta"
 EN_AZ, EN_COK = 0.05, 16.0
+# bağlanan dosyalardan yalnız belgeler açılır; tahta başkasından gelebilir, program çalıştırılmaz
+BELGELER = {f".{x}" for x in "pdf txt md csv rtf docx xlsx pptx odt ods odp jpg jpeg png gif webp bmp tif tiff heic mp4 mov mkv avi webm mp3 wav flac ogg m4a zip tht excalidraw".split()}
 YAPISMA = 14  # ok ve çizgi ucu şeklin kenarına bu kadar piksel kala yapışır
 # ayar -> hangi türlerde işe yarar
 ILGILI = {"cizgi": (*T.SEKILLER, *T.CIZGILER, "yazi"), "dolgu": T.SEKILLER, "doku": T.SEKILLER, "kalinlik": (*T.SEKILLER, *T.CIZGILER),
@@ -440,6 +443,7 @@ class Tahta(QWidget):
     secildi = pyqtSignal()
     durum = pyqtSignal()
     halka_istendi = pyqtSignal(QPointF, bool)  # yeri; fare tuşu basılı mı
+    baglanti = pyqtSignal(int)  # bağlantı simgesine tıklanan öğenin numarası
     arac_bitti = pyqtSignal()  # şekil çizildi, seçme aracına dönülebilir
 
     def __init__(self):
@@ -638,6 +642,13 @@ class Tahta(QWidget):
             c.setFont(f)
             c.drawText(self.rect(), int(Qt.AlignCenter), "Soldan bir araç seç ve çizmeye başla.\nBir şekle çift tıklarsan içine yazarsın.")
         mavi = QColor(tema.VURGU)
+        for _, m in self.rozetler():
+            c.setPen(QPen(mavi, 1.4))
+            c.setBrush(QColor("#ffffff"))
+            c.drawEllipse(m, 9, 9)
+            c.setPen(QPen(QColor(T.KOYU), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            c.drawLine(m + QPointF(-3, 3), m + QPointF(3, -3))
+            c.drawPolyline(QPolygonF([m + QPointF(-1.5, -3), m + QPointF(3, -3), m + QPointF(3, 1.5)]))
         c.setBrush(Qt.NoBrush)
         if self.hedef and (o := self.oge(self.hedef.id)):
             self._hedef_ciz(c, o)
@@ -678,6 +689,14 @@ class Tahta(QWidget):
             k.setAlpha(28)
             c.setBrush(k)
             c.drawRect(QRectF(self.ekranda(self.is_["ilk"]), self.ekranda(self.is_["son"])).normalized())
+
+    def rozetler(self):
+        """Bağlantısı olan öğelerin sağ üstündeki simge: [(öğe, ekrandaki ortası)]. Dışa aktarılan resme girmez."""
+        return [(o, self.ekranda(T.kutusu(o)[2:0:-1]) + QPointF(-9, -14)) for o in self.b.ogeler if o.adres] if self.b else []
+
+    def _rozet(self, q):
+        """İmlecin altındaki bağlantı simgesinin öğesi."""
+        return next((o for o, m in reversed(self.rozetler()) if math.hypot(q.x() - m.x(), q.y() - m.y()) <= 11), None) if self.arac in ("sec", "el") else None
 
     def _hedef_ciz(self, c, o):
         """Ucun yapışacağı şeklin kenarı, kenar ortaları ve ucun geleceği nokta."""
@@ -768,13 +787,16 @@ class Tahta(QWidget):
         if not self.b or self.is_:
             return
         q, p = e.localPos(), self.tahtada(e.localPos())
-        if e.button() == Qt.MiddleButton or e.button() == Qt.LeftButton and (self.bosluk or self.arac == "el"):
+        if e.button() == Qt.MiddleButton or e.button() == Qt.LeftButton and (self.bosluk or self.arac == "el" and not self._rozet(q)):
             self.is_ = {"tur": "kay", "q": q, "kay": QPointF(self.kay), "tus": e.button()}
             self._imlec()
             return
         if e.button() == Qt.RightButton and (self.arac not in ("sec", "el") or e.modifiers() & Qt.ControlModifier or not T.bul(self.b, p, self._pay(), True)):
             self.halka_istendi.emit(q, True)
         if e.button() != Qt.LeftButton:
+            return
+        if o := self._rozet(q):
+            self.baglanti.emit(o.id)
             return
         self.serbest = bool(e.modifiers() & Qt.ControlModifier)
         if self.arac not in ("sec", "yazi", "silgi", "kalem") and self._oturuyor() and not self._bag(self.arac, self.b, p):
@@ -843,8 +865,12 @@ class Tahta(QWidget):
         if not self.b:
             return
         if not s:
-            if self.arac == "sec":
-                self._imlec(self._tutulan(q))
+            r = self._rozet(q)
+            self.setToolTip(adres_adi(self.b, r.adres) if r else "")
+            if r:
+                self.setCursor(Qt.PointingHandCursor)
+            elif self.arac in ("sec", "el"):
+                self._imlec(self._tutulan(q) if self.arac == "sec" else None)
             elif self.arac in ("ok", "cizgi"):
                 self._hedef(self._bag(self.arac, self.b, p))
             return
@@ -1540,6 +1566,78 @@ class OlcuPenceresi(QDialog):
         return [o._replace(x=o.x + fark("x"), y=o.y + fark("y")) for o in L]
 
 
+def adres_adi(b, adres):
+    """Bağlantının ekranda okunan hâli."""
+    if adres.startswith("dosya:"):
+        return adres[6:]
+    if adres.startswith("oge:"):
+        o = next((o for o in b.ogeler if o.id == int(adres[4:])), None)
+        return f"Tahtada: {yer_adi(o)}" if o else "Bağlandığı öğe silinmiş"
+    return adres
+
+
+def yer_adi(o):
+    return o.metin.strip().split("\n")[0][:40] or adi(o)
+
+
+class BaglantiPenceresi(QDialog):
+    """Öğeye internet adresi, dosya ya da tahtanın başka bir yerini bağlar."""
+
+    def __init__(self, ebeveyn, b, o, klasor=None):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Bağlantı")
+        self.setMinimumWidth(440)
+        self.klasor = klasor
+        self.yer = QComboBox()
+        self.yer.setMaxVisibleItems(16)
+        self.yer.addItem("Seç...", "")
+        for c in [*sirali_cerceveler(b), *(x for x in b.ogeler if x.tur != "cerceve" and x.metin.strip() and x.id != o.id)]:
+            if c.id != o.id:
+                self.yer.addItem(yer_adi(c) + (" (çerçeve)" if c.tur == "cerceve" else ""), f"oge:{c.id}")
+        self.adres = QLineEdit("" if o.adres.startswith("oge:") else o.adres[6:] if o.adres.startswith("dosya:") else o.adres)
+        self.adres.setPlaceholderText("ornek.com")
+        self.adres.setClearButtonEnabled(True)
+        self.dosya = o.adres[6:] if o.adres.startswith("dosya:") else None
+        self.yer.setCurrentIndex(max(self.yer.findData(o.adres), 0))
+        sec = QPushButton(tema.simge("klasor"), " Dosya seç...", autoDefault=False)
+        sec.clicked.connect(self._dosya_sec)
+        s = QHBoxLayout()
+        s.addWidget(self.adres, 1)
+        s.addWidget(sec)
+        self.uyari = QLabel("Simgeye tıklayınca açılır. Boş bırakırsan bağlantı kalkar.", objectName="ipucu")
+        self.uyari.setWordWrap(True)
+        f = QFormLayout(self)
+        f.addRow("Adres ya da dosya", s)
+        f.addRow("Tahtada bir yer", self.yer)
+        f.addRow(self.uyari)
+        f.addRow(_dugmeler(self))
+        self.adres.textEdited.connect(lambda: self.yer.setCurrentIndex(0))
+        self.yer.activated.connect(lambda i: i and self.adres.clear())
+
+    def _dosya_sec(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Bağlanacak dosya", self.klasor or "")
+        if yol:
+            self.dosya = os.path.normpath(yol)
+            self.adres.setText(self.dosya)
+            self.yer.setCurrentIndex(0)
+
+    def sonuc(self):
+        """Bağlantı; boşsa kaldırılır, anlaşılmadıysa None."""
+        x = self.adres.text().strip()
+        if not x:
+            return self.yer.currentData()
+        if x == self.dosya or os.path.isabs(x):
+            return T.adres_oku("dosya:" + x) or None
+        return T.adres_yazilan(x) or None
+
+    def accept(self):
+        if self.sonuc() is None:
+            self.uyari.setText("Bu adres anlaşılmadı. Örnek: ornek.com ya da C:\\Belgeler\\plan.pdf")
+            self.adres.setFocus()
+            return
+        super().accept()
+
+
 class SekilDugmesi(QPushButton):
     """Kitaplıktaki şeklin küçük resmi."""
 
@@ -1655,6 +1753,7 @@ class TahtaPenceresi(AnaPencere):
         self.s.durum.connect(self._durum_yaz)
         self.s.arac_bitti.connect(self._arac_bitti)
         self.s.halka_istendi.connect(self.kalem_halkasi)
+        self.s.baglanti.connect(self.baglantiya_git)
         self.s.setContextMenuPolicy(Qt.CustomContextMenu)
         self.s.customContextMenuRequested.connect(self._sag_tik)
         self.durum, self.ipucu = QLabel(), QLabel()
@@ -1860,6 +1959,8 @@ class TahtaPenceresi(AnaPencere):
         E(k, "Yatay çevir", lambda: self.cevir(0), "Shift+H").setIcon(tema.simge("ayna_x"))
         E(k, "Dikey çevir", lambda: self.cevir(1), "Shift+V").setIcon(tema.simge("ayna_y"))
         E(m, "Yer ve ölçü...", self.olcu_sor, "Ctrl+Alt+O")
+        self.e_baglanti = E(m, "Bağlantı...", self.baglanti_sor, "Ctrl+Shift+K")
+        self.e_baglanti_git = E(m, "Bağlantıyı aç", lambda: self.baglantiya_git(next(iter(self.s.secim))))
         self.e_kirp = E(m, "Resmi kırp", lambda: self.s.kirpmaya_basla(next(iter(self.s.secim))))
         self.e_kirpma = E(m, "Kırpmayı geri al", lambda: self.adim(T.degistir(self.b, [T.kirpmasiz(o) for o in self.s.secililer() if o.kirp])))
         m.addSeparator()
@@ -1974,7 +2075,7 @@ class TahtaPenceresi(AnaPencere):
         c.renk_ekle("dolgu", "Dolgu", renkler("dolgu", "Dolgu"))
         for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("yukari", "yukari", "Öne getir (Ctrl+])", lambda: self.sirala(1)),
                   ("asagi", "asagi", "Arkaya gönder (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
-                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
+                  ("baglanti", "baglanti", "Bağlantı (Ctrl+Shift+K)", self.baglanti_sor), ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
             c.ekle(*x)
         yuzen.menuye_ekle(self, m, c)
 
@@ -1991,7 +2092,7 @@ class TahtaPenceresi(AnaPencere):
         S = self.s.secililer()
         kilit = any(o.kilitli for o in S)
         for ad, b in c.d.items():
-            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(T.birimler(self.b, self.s.secim)) > 1) and (ad not in ("cizgi", "dolgu") or any(ilgili(ad, o) for o in S)))
+            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(T.birimler(self.b, self.s.secim)) > 1) and (ad != "baglanti" or len(S) == 1) and (ad not in ("cizgi", "dolgu") or any(ilgili(ad, o) for o in S)))
         for k in ("cizgi", "dolgu"):
             c.renk_yaz(k, next((getattr(o, k) for o in S if ilgili(k, o)), None))
         c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
@@ -2128,6 +2229,8 @@ class TahtaPenceresi(AnaPencere):
         for b in self.dagit_d:
             b.setEnabled(n > 2)
         self.sekil_menu.setEnabled(not kilit and any(o.tur in T.SEKILLER for o in S))
+        self.e_baglanti.setEnabled(len(S) == 1 and not kilit)
+        self.e_baglanti_git.setEnabled(len(S) == 1 and bool(S[0].adres))
         self.e_kirp.setEnabled(len(S) == 1 and S[0].tur == "resim" and not kilit)
         self.e_kirpma.setEnabled(any(o.kirp for o in S) and not kilit)
         self.e_bicim.setEnabled(bool(S and self.bicim) and not kilit)
@@ -2312,6 +2415,40 @@ class TahtaPenceresi(AnaPencere):
                 self.adim(T.degistir(b, L))
         elif not self.s.secim:
             self.statusBar().showMessage("Önce bir öğe seç.", 6000)
+
+    def baglanti_sor(self):
+        if len(self.s.secim) != 1 or not self._oynar():
+            return
+        o = self.s.secililer()[0]
+        d = BaglantiPenceresi(self, self.b, o, self.klasor)
+        if d.exec_() == QDialog.Accepted and d.sonuc() != o.adres:
+            self.adim(T.degistir(self.b, [o._replace(adres=d.sonuc())]))
+
+    def baglantiya_git(self, no):
+        """Tahtadaki yere gider, internet adresini tarayıcıda açar. Dosyayı sorarak açar; belge olmayanın yalnız klasörünü gösterir."""
+        o = self.s.oge(no)
+        if not o or not o.adres:
+            return
+        if o.adres.startswith("oge:"):
+            if not (h := self.s.oge(int(o.adres[4:]))):
+                self.statusBar().showMessage("Bağlandığı öğe silinmiş.", 6000)
+                return
+            self.s.sec((h.id,))
+            self.s.sigdir([h]) if h.tur == "cerceve" else self.s.goster(h)
+            return
+        if not o.adres.startswith("dosya:"):
+            QDesktopServices.openUrl(QUrl(o.adres))
+            return
+        yol = o.adres[6:]
+        belge = Path(yol).suffix.lower() in BELGELER
+        soru = "Bu dosya açılsın mı?" if belge else "Bu dosya buradan açılmaz. Bulunduğu klasör gösterilsin mi?"
+        if QMessageBox.question(self, "Bağlantı", f"{soru}\n\n{yol}") != QMessageBox.Yes:
+            return
+        hedef = yol if belge else os.path.dirname(yol)
+        if not os.path.exists(hedef) or not belge and not os.path.isdir(hedef):
+            QMessageBox.warning(self, "Bağlantı", f"Bulunamadı: {hedef}")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(hedef))
 
     def _renkleri_uydur(self, zemin):
         self.s.stil.update({k: T.uyan(self.s.stil[k], zemin) for k in ("cizgi", "dolgu")})
