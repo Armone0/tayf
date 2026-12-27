@@ -287,6 +287,27 @@ def bul(b, p, pay, kilitli=False):
     return min(bos, key=lambda o: o.w * o.h, default=None)
 
 
+def cevrilenler(b, L):
+    """Elle çizilen kapalı eğrinin (tahtadaki noktalar) içinde en az yarısı kalan öğeler; çerçevenin tamamı içeride olmalıdır."""
+    if len(L) < 3:
+        return []
+    x0, y0, x1, y1 = min(p[0] for p in L), min(p[1] for p in L), max(p[0] for p in L), max(p[1] for p in L)
+    sonuc = []
+    for o in b.ogeler:
+        k = kutusu(o)
+        if o.kilitli or k[0] > x1 or k[2] < x0 or k[1] > y1 or k[3] < y0:
+            continue
+        if cizgi_mi(o):
+            N = [(o.x + x, o.y + y) for x, y in ornekle(o)]
+        else:  # kenarların üstünden eşit aralıklı noktalar
+            C, m = cevre(o), orta(o)
+            N = [dondur((o.x + a[0] + (c[0] - a[0]) * i / 4, o.y + a[1] + (c[1] - a[1]) * i / 4), m, o.aci) for a, c in zip(C, C[1:] + C[:1]) for i in range(4)]
+        ic = sum(_icinde(p, L) for p in N[::max(1, len(N) // 40)])
+        if ic >= len(N[::max(1, len(N) // 40)]) * (1 if o.tur == "cerceve" else 0.5):
+            sonuc.append(o)
+    return sonuc
+
+
 def alandakiler(b, x0, y0, x1, y1):
     """Bütünüyle alanın içinde kalan öğeler."""
     return [o for o in b.ogeler if not o.kilitli and (k := kutusu(o))[0] >= x0 and k[1] >= y0 and k[2] <= x1 and k[3] <= y1]

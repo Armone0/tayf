@@ -1362,6 +1362,26 @@ def test_kucuk_harita():
     kapat(w, p)
 
 
+def test_serbest_secim():
+    w, p, s = ac()
+    p.yeni()
+    p.adim(T.Belge((O(1, "kutu", 100, 100, 80, 80), O(2, "elips", 200, 100, 80, 80), ok(3, (110, 300), (260, 300)), O(4, "kutu", 100, 200, 80, 60, kilitli=True),
+                    O(5, "cerceve", 90, 90, 600, 400), O(6, "kutu", 500, 100, 80, 80))))
+    p._arac("kement")
+    assert s.arac == "kement" and not s.secim
+    b = p.b
+    surukle(s, (90, 90), (290, 90), (240, 330), (90, 330), (90, 95))
+    assert s.secim == {1, 2, 3} and s.arac == "sec" and p.b is b, "kilitli, dışarıdaki ve çevresi tam dönülmeyen çerçeve seçilmez"
+    p._arac("kement")
+    assert s.secim == {1, 2, 3}
+    surukle(s, (490, 90), (590, 90), (590, 190), (490, 190), tuslar=Qt.ShiftModifier)
+    assert s.secim == {1, 2, 3, 6}
+    p._arac("kement")
+    tikla(s, (800, 500))
+    assert not s.secim and s.arac == "kement", "boşa tıklamak seçimi bırakır, araç elde kalır"
+    kapat(w, p)
+
+
 def test_hazir_tahtalar():
     w, p, s = ac()
     p.yeni()
