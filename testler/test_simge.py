@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from PyQt5.QtCore import QPoint, QPointF, QRect, QStandardPaths, Qt
@@ -64,6 +65,16 @@ def kanal_testi(veri):
     assert not simgehalka.gonder(3, veri)
     b, baslayan = simgehalka.Bekci(veri), []
     eski, simgehalka._baslat = simgehalka._baslat, lambda p, d: baslayan.append(d)
+    gonder = simgehalka.gonder
+
+    def ayri(*a):  # gerçekte iki ayrı işlem: gönderen beklerken Tayf okuyabilsin
+        sonuc = []
+        t = threading.Thread(target=lambda: sonuc.append(gonder(*a)))
+        t.start()
+        while t.is_alive():
+            QTest.qWait(10)
+        return sonuc[0]
+    simgehalka.gonder = ayri
     try:
         b.modul_ac(5)
         b.modul_ac(5)
@@ -81,7 +92,7 @@ def kanal_testi(veri):
             assert p.gelen == sonuc, metin
         assert len(baslayan) == 1
     finally:
-        simgehalka._baslat = eski
+        simgehalka._baslat, simgehalka.gonder = eski, gonder
     halka_testi(b)
     b.sunucu.close()
     b.saat.stop()

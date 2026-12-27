@@ -27,7 +27,8 @@ def uyandir(veri, yol=""):
     if sys.platform == "win32":
         ctypes.windll.user32.AllowSetForegroundWindow(-1)  # yoksa Windows bekleyeni öne getirmez, görev çubuğunda yanıp söner
     s.write(str(yol).encode() + b"\n")
-    return s.waitForBytesWritten(1000)
+    s.waitForDisconnected(2000)  # bekleyen okuyunca kapatır; Windows'ta erken kapanan kanalın yazısı kaybolabiliyor
+    return True
 
 
 class Tepsi(QObject):
@@ -113,6 +114,8 @@ class Tepsi(QObject):
 
         def oku():
             if s.canReadLine():
-                islev(bytes(s.readLine(4096)).decode("utf-8", "replace").strip())
+                metin = bytes(s.readLine(4096)).decode("utf-8", "replace").strip()
+                s.disconnectFromServer()
+                islev(metin)
         s.readyRead.connect(oku)
         oku()

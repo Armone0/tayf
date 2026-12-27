@@ -52,7 +52,8 @@ def gonder(i, veri=VERI):
     if WINDOWS:
         ctypes.windll.user32.AllowSetForegroundWindow(-1)  # yoksa Windows Tayf'ı öne getirmez, görev çubuğunda yanıp söner
     s.write(b"%d\n" % i)
-    return s.waitForBytesWritten(1000)
+    s.waitForDisconnected(2000)  # Tayf okuyunca kapatır; Windows'ta erken kapanan kanalın yazısı kaybolabiliyor
+    return True
 
 
 def durdur(veri=VERI):
