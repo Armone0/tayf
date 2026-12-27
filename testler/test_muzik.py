@@ -794,10 +794,13 @@ def klipler(w, d):
 
     # mikrofon: şarkının başladığı ana göre yerine oturur
     class Sahte:
-        hiz = 22050
+        hiz, gelen = 22050, 0
 
         def __init__(self, ad, veri):
-            self.t = QTimer(w, interval=20, timeout=lambda: veri(np.full((2, 441), 0.2, np.float32)))
+            def ver():
+                veri(np.full((2, 441), 0.2, np.float32))
+                Sahte.gelen += 441
+            self.t = QTimer(w, interval=20, timeout=ver)
             self.t.start()
 
         def kapat(self):
@@ -812,10 +815,12 @@ def klipler(w, d):
     w.git(float(OLCU), True)
     w.m_kaydet.click()
     assert w.m_kaydet.isChecked() and w.caliyor
-    QTest.qWait(1200)
+    bekle(lambda: Sahte.gelen >= Sahte.hiz, 20)  # yoğun makinede zamanlayıcı geç çalışır: süre değil, bir saniyelik ses beklenir
     w.m_kaydet.click()
     y = w.v["parcalar"][-1]
-    assert not w.caliyor and not w.m_kaydet.isChecked() and y["bas"] == OLCU and y["klip"]["ses"] == "Kayıt" and w.ornekler["Kayıt"].shape[1] > ses.HIZ // 2
+    assert not w.caliyor and not w.m_kaydet.isChecked()
+    assert y["klip"]["ses"] == "Kayıt" and y["bas"] == OLCU, y
+    assert w.ornekler["Kayıt"].shape[1] > ses.HIZ // 2, w.ornekler["Kayıt"].shape
     w.s_liste.setCurrentRow(0)
     n = len(w.v["kanallar"])
     w._kayit_isi("kanal")
