@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- Ayarlar'daki masaüstü halkası seçeneğinin adında artık "deneysel" yazıyor.
+
 ## [2.23] - 2026-12-27
 
 ### Eklendi
