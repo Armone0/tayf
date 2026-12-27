@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Seçimin üstündeki araç çubuğu sadeleşti** (Akana, Umay, Ulukayın, Tulpar): çoğalt ve sil görünür; öne getir, arkaya gönder, grupla, bağlantı ve kilitle üç noktanın içinde adıyla yazar. Akana'da çizgi rengi halka, dolgu rengi dolu yuvarlaktır.
+
 ## [2.26] - 2026-12-27
 
 ### Eklendi

@@ -57,10 +57,12 @@ def yuzen_dene(w):
     bekle(c.isVisible)
     n = len(t.b.ogeler)
     c.d["kopyala"].click()
-    assert len(t.b.ogeler) == n + 1
-    c.d["kilit"].click()
+    assert len(t.b.ogeler) == n + 1 and c.d["kilit"].isHidden() and not c.e["grup"].isVisible() and c.e["baglanti"].isVisible()
+    c.e["asagi"].trigger()
+    assert t.b.ogeler[0].id in t.s.secim, "üç noktadaki satır işini yapar"
+    c.e["kilit"].trigger()
     bekle(lambda: c.d["sil"].isHidden())
-    assert not c.d["kilit"].isHidden() and all(o.kilitli for o in t.s.secililer())
+    assert not c.d["kilit"].isHidden() and c.d["diger"].isHidden() and all(o.kilitli for o in t.s.secililer())
     c.d["kilit"].click()
     bekle(lambda: not c.d["sil"].isHidden())
     c.d["sil"].click()
