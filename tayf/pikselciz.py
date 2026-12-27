@@ -23,6 +23,7 @@ from pikseldonus import Donusturme
 from pikselcesit import Cesitler
 from pikselfilm import Filmler, film_oku
 from pikselfoto import Fotolar, PaletPenceresi, kaynak_oku, palete_uydur, renklere_indir
+from pikselhazir import Hazirlar
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
 from pikselkaro import KaroAraci, Karolar, yay
 from pikseltablo import Tablolar
@@ -986,7 +987,7 @@ class AktarPenceresi(QDialog):
 
 # ---------- ana pencere ----------
 
-class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, AnaPencere):
+class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Hazirlar, AnaPencere):
     """Her iş yeni bir piksel.Belge'dir; geçmiş bunları tutar, değişmeyen katmanlar ortaktır."""
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
