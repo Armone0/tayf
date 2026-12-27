@@ -134,7 +134,7 @@ def _panolar(baslik, sutunlar, en, boy, ic):
 
 
 def _yapilacak():
-    kart = lambda x, y, metin, dolgu: _k(x + 16, y, 248, 74, dolgu=dolgu, doku="duz", metin=metin, boy=20.0, hiza="sol", kalinlik=1.0)
+    kart = lambda x, y, metin, dolgu: _k(x + 16, y, 248, 74, dolgu=dolgu, doku="duz", metin=metin, boy=20.0, hiza="sol", kalinlik=1.0, puruz=0, yuvarlak=False, kagit=True)
     isler = (("İlk iş", "İkinci iş", "Üçüncü iş"), ("Üstünde çalıştığım iş",), ("Biten iş",))
     renk = SARI, MAVI, YESIL
     return _panolar("Yapılacaklar", [("Yapılacak", SARI), ("Yapılıyor", MAVI), ("Bitti", YESIL)], 280, 480,

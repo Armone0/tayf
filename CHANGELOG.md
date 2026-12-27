@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Akana, yapışkan not:** N, sonra tıkla ve yaz. Yazı uzadıkça büyür; seçiliyken Ctrl + ok tuşu yanına yenisini koyar. Yapılacaklar panosunun kartları da artık yapışkan not.
+
 ## [2.25] - 2026-12-27
 
 ### Eklendi

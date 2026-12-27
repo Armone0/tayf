@@ -38,6 +38,7 @@ ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt 
            ("cizgi", "Çizgi", "L", "Sürükle ya da tıklaya tıklaya çiz; şeklin kenarına yaklaşan uç oraya birleşir ve onunla taşınır. Enter bitirir, başladığın yere tıklarsan kapalı şekil olur. Shift düzgün açılarda tutar. Sonra ortasından bükebilirsin."),
            ("kalem", "Kalem", "P", "Serbest çiz. Sağ tık: renk, kalınlık ve araçlar halka olarak açılır."),
            ("yazi", "Yazı", "T", "Tıkla ve yaz. Şeklin üstüne tıklarsan içine yazar."),
+           ("not", "Yapışkan not", "N", "Tıkla ve yaz; sürüklersen boyunu sen verirsin. Yazı uzadıkça büyür, seçiliyken Ctrl + ok tuşu yanına yenisini koyar."),
            ("cerceve", "Çerçeve", "F", "Öğelerin çevresine sürükle: içindekiler çerçeveyle birlikte taşınır, çerçeve seçiliyken yalnız o parça dışa aktarılır. Adına çift tıkla: değiştir."),
            None,
            ("silgi", "Silgi", "E", "Üstünden geçtiğin öğeleri siler.")]
@@ -46,7 +47,8 @@ ZEMINLER = ("#ffffff", "#faf6ec", "#eef3f1", "#22252b", "#182420")
 RESIMLER = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 DOSYALAR = (".tht", ".excalidraw", ".svg", ".svgz")
 SVG = (".svg", ".svgz")
-ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve"}
+ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve", "not": "Yapışkan not"}
+NOT_BOYU = 200.0
 LISTE_SINIRI = 2000  # öğe listesi bundan kalabalık tahtada yalnız üsttekileri gösterir
 KILAVUZ = "#e0447c"
 PANO = "application/x-tayf-tahta"
@@ -65,8 +67,17 @@ KALINLIKLAR = (1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Ç
 YAZILI = "tip", "boy", "hiza", "dikey"  # yazısı olan her öğede işe yarayanlar
 
 
+NOT_AYARLARI = "dolgu", *YAZILI
+
+
+def adi(o):
+    return ADLAR["not" if o.kagit else o.tur]
+
+
 def ilgili(k, o):
     """Ayar bu öğede işe yarıyor mu."""
+    if o.kagit:
+        return k in NOT_AYARLARI or k in ("cizgi", "opaklik")
     return o.tur != "cerceve" and (o.tur in ILGILI[k] or k in ("dolgu", "doku") and T.kapali(o) or k in ("tip", "boy", "hiza") and bool(o.metin) or k == "dikey" and bool(o.metin) and not T.cizgi_mi(o) and o.tur not in ("yazi", "resim"))
 
 
@@ -437,6 +448,7 @@ class Tahta(QWidget):
         self.stil = {"cizgi": T.KOYU, "dolgu": "", "doku": "tarama", "kalinlik": 2.0, "stil": "duz", "puruz": 1, "yuvarlak": True, "dik": False, "opaklik": 1.0,
                      "uc_bas": "", "uc_son": "ok", "tip": "el", "boy": 28.0, "hiza": "orta", "dikey": "orta"}
         self.fosfor, self.obur = False, {"cizgi": FOSFORLAR[0], "kalinlik": 2.0, "opaklik": 0.4}  # kalem fosforlu mu; elde olmayan kalemin ayarları
+        self.not_rengi = T.DOLGULAR[1]
         self.duzelt = False  # kalemle çizilen iz düzgün şekle dönsün mü
         self.is_, self.yazan, self.hedef, self.bosluk, self.izgara = None, None, None, False, False  # süren iş; yazılan öğe; okun bağlanacağı öğe
         self.kilavuzlu, self.oturt, self.serbest, self.kilavuz = True, False, False, []  # hizalama açık mı; ızgaraya oturtma; Ctrl basılı; görünen kılavuzlar
@@ -806,6 +818,11 @@ class Tahta(QWidget):
                 o = o._replace(kalinlik=o.kalinlik * FOSFOR_KAT)
             self.is_ = {"tur": "kalem", "b0": b0, "o": o, "L": [p]}
             self.b = b0._replace(ogeler=b0.ogeler + (o,))
+        elif self.arac == "not":
+            if (o := T.bul(self.b, p, self._pay())) and o.kagit:
+                return self.yazmaya_basla(o)
+            o = self._yeni_oge("kutu", x=p[0], y=p[1], dolgu=T.uyan(self.not_rengi, b0.zemin), doku="duz", stil="duz", kalinlik=1.0, puruz=0, yuvarlak=False, opaklik=1.0, kagit=True)
+            self.is_ = {"tur": "ciz", "b0": b0, "o": o, "ilk": p, "q": q}
         else:
             o = self._yeni_oge(self.arac, x=p[0], y=p[1])
             if self.arac == "cerceve":
@@ -1068,6 +1085,10 @@ class Tahta(QWidget):
         if s["tur"] == "ciz" and s["o"].noktalar and "oynadi" not in s:
             self.is_ = {"tur": "coklu", "b0": s["b0"], "o": s["o"], "L": [s["ilk"]], "p": s["ilk"], "bitir": False}
             return
+        if s["tur"] == "ciz" and s["o"].kagit and "oynadi" not in s:  # tıklanan yere hazır boyda not
+            o = s["o"]
+            s["yeni"] = o.id
+            self.b = s["b0"]._replace(ogeler=s["b0"].ogeler + (o._replace(x=o.x - NOT_BOYU / 2, y=o.y - NOT_BOYU / 2, w=NOT_BOYU, h=NOT_BOYU),))
         if s["tur"] == "kalem" and len(s["L"]) > 1:
             self.b = s["b0"]._replace(ogeler=s["b0"].ogeler + (T.noktali(s["o"], s["L"]),))
         if s["tur"] in ("nokta", "ara") and "i" in s:  # komşusunun üstüne bırakılan nokta silinir
@@ -1089,6 +1110,8 @@ class Tahta(QWidget):
                 self.degisti.emit(b, "")  # ayrı adım: geri alınca elle çizilen iz döner
             if "yeni" in s:
                 self.arac_bitti.emit()
+                if s["o"].kagit:
+                    self.yazmaya_basla(self.oge(s["yeni"]))
         self.durum.emit()
         self.update()
 
@@ -1136,7 +1159,7 @@ class Tahta(QWidget):
             o = self._yeni_oge("yazi", x=p[0], y=p[1] - h / 2, w=1.0, h=h, hiza="sol")
         self.sec(() if yeni else (o.id,))
         k = YaziKutusu(self, o)
-        self.yazan = {"id": o.id, "o": o, "yeni": yeni, "kutu": k}
+        self.yazan = {"id": o.id, "o": o, "yeni": yeni, "kutu": k, "b0": self.b, "b1": self.b}
         k.document().contentsChanged.connect(self._kutuyu_yerlestir)
         k.bitti.connect(self.yazmayi_bitir)
         hiza = {"sol": Qt.AlignLeft, "orta": Qt.AlignHCenter, "sag": Qt.AlignRight}[o.hiza if o.tur in ORAN else "sol"]
@@ -1150,6 +1173,10 @@ class Tahta(QWidget):
 
     def _kutuyu_yerlestir(self):
         o, k = self.yazan["o"], self.yazan["kutu"]
+        if o.kagit and self.b is self.yazan["b1"]:  # not, yazarken büyür
+            o = sigdir(o._replace(metin=k.toPlainText()))
+            self.b = self.yazan["b1"] = T.degistir(self.yazan["b0"], [o])
+            self.update()
         k.setFont(_font(o.tip, max(6, o.boy * self.n)))
         en = _satir_eni(o)
         _, w, h = yazi_yolu(k.toPlainText() or "A", o.tip, o.boy, o.hiza, en)
@@ -1173,7 +1200,8 @@ class Tahta(QWidget):
         y["kutu"].bitti.disconnect()
         y["kutu"].deleteLater()
         self.setFocus()
-        b, o = self.b, y["o"]
+        b = self.b = y["b0"] if self.b is y["b1"] else self.b
+        o = y["o"]
         if y["yeni"]:
             if metin:
                 o = sigdir(o._replace(metin=metin))
@@ -1219,6 +1247,8 @@ class Tahta(QWidget):
                         self.secim = frozenset({n})
                         self.degisti.emit(b, "")
                         self.goster(self.oge(n))
+                        if o.kagit:
+                            self.yazmaya_basla(self.oge(n))
                 return
             k = 10 if e.modifiers() & Qt.ShiftModifier else 1
             dx, dy = {Qt.Key_Left: (-k, 0), Qt.Key_Right: (k, 0), Qt.Key_Up: (0, -k), Qt.Key_Down: (0, k)}[t]
@@ -2062,11 +2092,14 @@ class TahtaPenceresi(AnaPencere):
         """Sağda yalnız seçili öğelerin ya da eldeki aracın ayarları görünür; ikisi de yoksa tahtanın rengi."""
         S = [] if self.s.arac == "el" else self.s.secililer()  # el aracında seçim durur ama görünmez
         koyu, kilit = bool(self.b) and T.koyu_mu(self.b.zemin), any(o.kilitli for o in S)
-        turler = {o.tur for o in S} or ({self.s.arac} & set(T.TURLER))
+        notlar = all(o.kagit for o in S) if S else self.s.arac == "not"
+        turler = {"not"} if notlar else {o.tur for o in S} or ({self.s.arac} & set(T.TURLER))
         for k, w in self.p.items():
             uyan = [o for o in S if ilgili(k, o)]
             deger = (getattr(uyan[0], k) if uyan and len({getattr(o, k) for o in uyan}) == 1 else None) if S else self.s.stil[k]
-            goster = bool(uyan) if S else bool(turler & set(ILGILI[k]))
+            goster = bool(uyan) if S else k in NOT_AYARLARI if notlar else bool(turler & set(ILGILI[k]))
+            if k == "dolgu" and notlar and not S:
+                deger = T.uyan(self.s.not_rengi, self.b.zemin if self.b else "#ffffff")
             if k == "doku":
                 goster = goster and (any(o.dolgu for o in uyan) if S else bool(self.s.stil["dolgu"]))
             w.setVisible(goster and not kilit)
@@ -2075,7 +2108,7 @@ class TahtaPenceresi(AnaPencere):
             if k == "opaklik":
                 w.yaz(round((1.0 if deger is None else deger) * 100))
             elif k == "cizgi":
-                w.adlandir("Yazı rengi" if turler == {"yazi"} else "Çizgi rengi")
+                w.adlandir("Yazı rengi" if turler <= {"yazi", "not"} else "Çizgi rengi")
                 w.yaz(deger, FOSFORLAR if self.s.fosfor and not S else T.ACIKLAR if koyu else T.KOYULAR)
             elif k == "dolgu":
                 w.yaz(deger, ("", *(T.KOYU_DOLGULAR if koyu else T.DOLGULAR)))
@@ -2120,7 +2153,7 @@ class TahtaPenceresi(AnaPencere):
         if not self.liste_kart.isVisibleTo(self.panel):
             return
         ogeler = self.b.ogeler[:-LISTE_SINIRI - 1:-1] if self.b else ()
-        yeni = [(o.id, (o.metin.strip().split("\n")[0][:40] or ADLAR[o.tur]) + (" (kilitli)" if o.kilitli else ""), o.tur) for o in ogeler]
+        yeni = [(o.id, (o.metin.strip().split("\n")[0][:40] or adi(o)) + (" (kilitli)" if o.kilitli else ""), "not" if o.kagit else o.tur) for o in ogeler]
         L.blockSignals(True)
         if yeni != self._liste:
             self._liste = yeni
@@ -2185,6 +2218,8 @@ class TahtaPenceresi(AnaPencere):
         yeni = {k: v for k, v in ayarlar.items() if ilgili(k, o)}
         if yeni.get("dik", o.dik) != o.dik:  # düz oka dönünce dirsekler kalmasın
             o = T.noktali(o, [T.mutlak(o)[0], T.mutlak(o)[-1]])._replace(dirsek=0.0)
+        if o.kagit and not yeni.get("dolgu", True):  # renksiz not olmaz
+            del yeni["dolgu"]
         o = o._replace(**yeni)
         return sigdir(o) if any(k in yeni for k in ("tip", "boy", "hiza")) else o
 
@@ -2197,7 +2232,11 @@ class TahtaPenceresi(AnaPencere):
 
     def ayarla(self, k, v):
         """Seçili öğelere uygular; sonra çizilecekler de öyle olur."""
-        self.s.stil[k] = v
+        S = self.s.secililer()
+        if k == "dolgu" and (all(o.kagit for o in S) if S else self.s.arac == "not"):
+            self.s.not_rengi = v or self.s.not_rengi
+        else:
+            self.s.stil[k] = v
         L = [self._uygula(o, {k: v}) for o in self.s.secililer() if ilgili(k, o) and not o.kilitli]
         if L:
             self.adim(T.degistir(self.b, L), k if k == "opaklik" else "")
@@ -2225,7 +2264,7 @@ class TahtaPenceresi(AnaPencere):
 
     def sekil_degistir(self, tur):
         if self._oynar():
-            self.adim(T.degistir(self.b, [sigdir(o._replace(tur=tur)) for o in self.s.secililer() if o.tur in T.SEKILLER]))
+            self.adim(T.degistir(self.b, [sigdir(o._replace(tur=tur, kagit=False)) for o in self.s.secililer() if o.tur in T.SEKILLER]))
 
     def _duzelt_ac(self, v):
         self.s.duzelt = v

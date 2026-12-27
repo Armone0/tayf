@@ -8,7 +8,7 @@ from PyQt5.QtGui import QPainterPath, QTransform
 
 import tahta as T
 from katman import Katman, vektor_katmani, yoldan
-from tahtaciz import ADLAR, _alan, _satir_eni, _satirlar, _yol, kirpik, yazi_yeri
+from tahtaciz import _alan, _satir_eni, _satirlar, _yol, adi, kirpik, yazi_yeri
 
 EN_COK_KATMAN = 600  # bundan kalabalık tahta oralarda ağır kalır
 
@@ -53,7 +53,7 @@ def _sade(yol):
 def _oge(o):
     """Öğenin katmanları, alttan üste; yerleri tahtadadır."""
     L, yer = [], yazi_yeri(o)
-    ad = ADLAR[o.tur]
+    ad = adi(o)
     if o.tur == "resim":
         im = kirpik(o)
         if not im.isNull():

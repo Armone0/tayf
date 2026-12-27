@@ -70,6 +70,7 @@ class Oge(NamedTuple):
     dikey: str = "orta"  # yazının şeklin içinde yukarıdan aşağı yeri
     sarma: float = 0.0  # yazı öğesinde satırın bölündüğü en; 0 ise satır bölünmez
     kilitli: bool = False  # tıklanmaz, taşınmaz, silinmez
+    kagit: bool = False  # kutu, köşesi kıvrık yapışkan not olarak çizilir; bunu bilmeyen yerde düz kutudur
     kirp: tuple = ()  # resmin görünen parçası: x0, y0, x1, y1 (0..1); boşsa tamamı
 
 
@@ -816,16 +817,20 @@ YANLAR = {"sag": (1, 0), "sol": (-1, 0), "ust": (0, -1), "alt": (0, 1)}
 
 
 def yanina(b, o, yan, ok):
-    """Şeklin yanına aynısından bağlı bir şekil koyar; yer doluysa yana kayar. ok: okun ayarlarını taşıyan öğe. (belge, yeni numara) döner."""
-    (yx, yy), k, ara, n = YANLAR[yan], kutusu(o), 100, yeni_id(b)
+    """Şeklin yanına aynısından bağlı bir şekil koyar; yer doluysa yana kayar. Yapışkan notun yenisi oksuz ve bitişik gelir.
+    ok: okun ayarlarını taşıyan öğe. (belge, yeni numara) döner."""
+    (yx, yy), k, ara, n = YANLAR[yan], kutusu(o), 20 if o.kagit else 100, yeni_id(b)
     en, boy = k[2] - k[0], k[3] - k[1]
-    dolu = [kutusu(x) for x in b.ogeler if not cizgi_mi(x) and x.tur != "cerceve"]
+    dolu = [d for x in b.ogeler if not cizgi_mi(x) and x.tur != "cerceve" for d in [kutusu(x)]
+            if x.id == o.id or not (d[0] <= k[0] and d[1] <= k[1] and d[2] >= k[2] and d[3] >= k[3])]  # içinde durduğu şekil yer kaplamaz
     for i in range(200):
         s = (i + 1) // 2 * (1 if i % 2 else -1)  # 0, 1, -1, 2, -2...
         dx, dy = yx * (en + ara) + bool(yy) * s * (en + 40), yy * (boy + ara) + bool(yx) * s * (boy + 40)
         if not any(k[0] + dx < d[2] and k[2] + dx > d[0] and k[1] + dy < d[3] and k[3] + dy > d[1] for d in dolu):
             break
     yeni = o._replace(id=n, x=o.x + dx, y=o.y + dy, metin="", tohum=o.tohum + n, grup=0)
+    if o.kagit:
+        return b._replace(ogeler=(*b.ogeler, yeni)), n
     a = noktali(ok, [orta(o), orta(yeni)])._replace(id=n + 1, bas=Bag(o.id), son=Bag(n))
     return oturt(b._replace(ogeler=(*b.ogeler, yeni, a)), {n, n + 1}), n
 
@@ -1054,6 +1059,13 @@ def _cizim(o):
         return (Vurus(tuple(_murekkep(o.noktalar, o.kalinlik)), o.cizgi),)
     if o.tur == "cerceve":
         return (Vurus((("M", 0.0, 0.0), ("L", o.w, 0.0), ("L", o.w, o.h), ("L", 0.0, o.h), ("L", 0.0, 0.0)), o.cizgi, o.kalinlik),)
+    if o.kagit:
+        w, h, renk = o.w, o.h, o.dolgu or DOLGULAR[1]
+        k = min(24.0, 0.2 * min(w, h))
+        koyu = "#" + "".join(f"{int(int(renk[i:i + 2], 16) * 0.84):02x}" for i in (1, 3, 5))
+        kose, uc = ((w, h - k), (w - k, h)), (w - k, h - k)
+        return (Vurus((("M", 0.0, 0.0), ("L", w, 0.0), *(("L", *p) for p in kose), ("L", 0.0, h), ("L", 0.0, 0.0)), renk),
+                Vurus((("M", *kose[0]), ("L", *kose[1]), ("L", *uc), ("L", *kose[0])), koyu))
     rnd, g, k = random.Random(o.tohum), o.puruz * 1.1, o.kalinlik
     kesik = {"duz": (), "kesik": (4.0, 3.5), "nokta": (0.1, 2.5)}[o.stil]  # çizgi kalınlığının katı
     kat = range(2 if g and not kesik else 1)
@@ -1148,7 +1160,7 @@ def _duzelt(o):
                    yuvarlak=bool(o.yuvarlak), opaklik=_sayi(o.opaklik, 0, 1), tohum=int(_sayi(o.tohum, 0, 2 ** 31)), bas=bag(o.bas), son=bag(o.son),
                    uc_bas=sec(o.uc_bas, UCLAR, "uc_bas"), uc_son=sec(o.uc_son, UCLAR, "uc_son"), metin=str(o.metin)[:20_000], tip=sec(o.tip, YAZI_TIPLERI, "tip"),
                    boy=_sayi(o.boy, 1, 5000), hiza=sec(o.hiza, HIZALAR, "hiza"), grup=int(o.grup), dik=bool(o.dik) and o.tur == "ok", dirsek=_sayi(o.dirsek),
-                   dikey=sec(o.dikey, DIKEYLER, "dikey"), sarma=_sayi(o.sarma, 0), kilitli=bool(o.kilitli), kirp=_kirp_oku(o.kirp) if o.tur == "resim" else ())
+                   dikey=sec(o.dikey, DIKEYLER, "dikey"), sarma=_sayi(o.sarma, 0), kilitli=bool(o.kilitli), kirp=_kirp_oku(o.kirp) if o.tur == "resim" else (), kagit=bool(o.kagit) and o.tur == "kutu")
     if o.tur == "cerceve":
         o = o._replace(aci=0.0)
     if o.tur in CIZGILER:
