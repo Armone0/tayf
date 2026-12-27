@@ -1957,17 +1957,13 @@ class TahtaPenceresi(AnaPencere):
         """Sağ tık (Seç ve el aracında öğenin üstündeyken Ctrl + sağ tık): içte araçlar, dışta renkler ve kalınlıklar. Renk ve kalınlık seçince halka açık kalır."""
         if not self.b:
             return
-        for h in self.s.findChildren(halka.Halka):
-            h.kapat(True)
         s, araclar = self.s, {x[0]: x for x in ARACLAR if x}
         D = halka.Dilim
 
         def kur():
             koyu = T.koyu_mu(self.b.zemin)
             renkler, adlar = (FOSFORLAR, FOSFOR_ADLARI) if s.fosfor else (T.ACIKLAR, ("Beyaz", *RENK_ADLARI[1:])) if koyu else (T.KOYULAR, RENK_ADLARI)
-            simdi = s.stil["cizgi"]
-            L = [D(ad, "", lambda r=r: self.ayarla("cizgi", r), dolu=r, secili=r == simdi, kal=True) for r, ad in zip(renkler, adlar)]
-            L.append(D("Başka renk", "", self._halka_rengi, "palet", dolu="" if simdi in renkler else simdi, secili=simdi not in renkler))
+            L = halka.renk_dilimleri(renkler, adlar, s.stil["cizgi"], lambda r: self.ayarla("cizgi", r), self._halka_rengi)
             K = [D(ad, "", lambda v=v: self.ayarla("kalinlik", v), kalem=k, secili=v == s.stil["kalinlik"], kal=True) for v, ad, k in reversed(KALINLIKLAR)]
             A = [D(araclar[a][1], araclar[a][2], lambda a=a: self._arac(a), SIMGE.get(a, a), secili=a == s.arac and not s.fosfor) for a in HALKA_ARACLARI]
             A.insert(1, D("Fosforlu", "yarı saydam", lambda: self._arac("kalem", True), "vurgu", secili=s.fosfor))
@@ -1977,19 +1973,7 @@ class TahtaPenceresi(AnaPencere):
             """Ortada kalemin izi; üstüne gelinen renk ya da kalınlık denenmiş görünür."""
             renk = d.dolu if d and d.dolu else s.stil["cizgi"]
             kalin = next((v for v, ad, _ in KALINLIKLAR if d and d.kalem and ad == d.ad), s.stil["kalinlik"])
-            c.setPen(Qt.NoPen)
-            c.setBrush(QColor(self.b.zemin))
-            c.drawEllipse(QPointF(0, 0), r - 2, r - 2)
-            yol = QPainterPath(QPointF(-18, 0))
-            yol.cubicTo(-8, -22, 6, 14, 18, -8)
-            c.setBrush(Qt.NoBrush)
-            c.save()
-            c.setOpacity(c.opacity() * s.stil["opaklik"])
-            c.setPen(QPen(QColor(renk), min(18, kalin * FOSFOR_KAT) if s.fosfor else kalin, Qt.SolidLine, Qt.RoundCap))
-            c.drawPath(yol)
-            c.restore()
-            if d:
-                halka.yazi(c, QRectF(-r, 10, 2 * r, 14), d.ad, 10, T.ACIK if T.koyu_mu(self.b.zemin) else T.KOYU, True)
+            halka.iz_ciz(c, r, self.b.zemin, renk, kalin * (FOSFOR_KAT if s.fosfor else 1), s.stil["opaklik"], d.ad if d else "")
         halka.Halka(s, QPointF(q), kur, orta_ciz=ornek, basili=basili)
 
     def _halka_rengi(self):

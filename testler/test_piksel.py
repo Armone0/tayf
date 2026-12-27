@@ -18,6 +18,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import halka
 import piksel as P
 import pikselarac as A
 import pikselciz as C
@@ -795,6 +796,41 @@ def test_cizme():
     assert p.sira == n and p.statusBar().currentMessage()
     p.kayitli = p.b
     p.close()
+
+
+def test_kalem_halkasi():
+    """Ctrl + sağ tık halkayı açar; düz sağ tık ikinci renkle çizmeye devam eder."""
+    p = pencere()
+    s = p.s
+    p.palet_yaz(P.PALETLER["Tayf 32"])
+
+    def ac():
+        fare(s, QEvent.MouseButtonPress, (8, 8), Qt.RightButton, Qt.ControlModifier)
+        h = [h for h in s.findChildren(halka.Halka) if not h.kapaniyor]
+        assert len(h) == 1 and h[0].basili and s.is_ is None
+        QTest.qWait(350)
+        return h[0], {d.ad: no for no, d, *_ in h[0]._dilimler()}
+    h, no = ac()
+    assert len(no) == len(C.HALKA_ARACLARI) + 32 + 1 + 4 and p.sira == 1, "çizime dokunmadı"
+    for ad, k in no.items():  # sıkışık iki sırada da imlecin altındaki dilim doğru
+        assert h.bul(h.yeri(k)) == k, ad
+    h.sec(no["#c4483f"])
+    h.sec(no["4 piksel"])
+    assert s.renkler == ["#c4483f", YESIL] and s.ayar["boy"] == 4 and not h.kapaniyor and h.dilim(no["#c4483f"]).secili
+    h.sec("orta")
+    assert s.renkler == [YESIL, "#c4483f"] and not h.kapaniyor
+    h.sec(no["Doldur"])
+    QTest.qWait(200)
+    assert s.arac == "doldur" and p.e_arac["doldur"].isChecked()
+    for palet, sayi in (("Dört yeşil", 4), (tuple(f"#{i:06x}" for i in range(100)), C.HALKA_RENK[1])):
+        p.palet_yaz(P.PALETLER.get(palet, palet) if isinstance(palet, str) else palet)
+        h, no = ac()
+        assert len(no) == len(C.HALKA_ARACLARI) + sayi + 5
+        h.kapat(True)
+    p._arac("kalem")
+    p._boy(1)
+    surukle(s, (2, 2), (5, 2), dugme=Qt.RightButton)
+    assert len(dolular(p, "#c4483f")) == 4 and not [h for h in s.findChildren(halka.Halka) if not h.kapaniyor]
 
 
 def test_ayna_ve_secenekler():

@@ -88,6 +88,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Tulpar ile Ulukayın arasında kopyala-yapıştır
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
 - Kesikli ve noktalı çizgi, ok uçları
+- **Kalem halkası:** boş yere sağ tık araçları, renkleri ve kalınlıkları imlecin çevresinde açar (kalemde noktanın üstünde Ctrl + sağ tık)
 - SVG dosyası açma: şekil, yazı ve gruplar düzenlenebilir gelir
 - SVG, PNG ve JPEG olarak kaydetme
 - Şekilleri ve yazıları Ülgen'deki fotoğrafın üstüne (Ctrl+L) ya da Ulukayın'daki sayfaya gönderme
@@ -122,6 +123,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Işık, gölge, geçiş:** gölge fırçası rengi paletteki komşu tona çeker; renk geçişi titretmeyle karışır; seçtiğin pikseller fırça ucu olur
 - **Seçme:** dikdörtgen, serbest ya da aynı renk; taşı, tuvalde serbestçe döndür ve büyüt, çevir, kopyala, başka uygulamadan resim yapıştır
 - **Renk:** ton, doygunluk ve parlaklık kaydırıcıları; seçili rengin gölge ve ışık tonları kendisi çıkar
+- **Kalem halkası:** Ctrl + sağ tık araçları, paleti ve fırça boylarını imlecin çevresinde açar; ortasına tıklamak iki rengi değiştirir
 - **Palet:** beş hazır palet; kendi rengini ekle, çizimdekileri topla, `.gpl`, `.hex` ve `.pal` aç; çizimi titreterek az renge indir, yalnız paletle çiz, paletteki rengi değiştirince çizim de değişsin
 - **Katmanlar:** sırala, grupla, gizle, kilitle, birleştir, saydamlaştır; çarpma ve ekran gibi karışım modları; dış çizgi ekle, bir rengi her yerde değiştir
 - **Animasyon:** alttaki şeritte kareler; oynatma, kare süresi, önceki ve sonraki kareyi soluk gösterme, yürüme ve zıplama gibi bölümlere etiket, birine çizince hepsi değişen bağlı kareler

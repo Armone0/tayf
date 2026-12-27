@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Halka menü: imlecin çevresinde açılan dilimler. Akana'nın kalem halkası ve masaüstündeki modül halkası bunu kullanır.
+"""Halka menü: imlecin çevresinde açılan dilimler. Akana, Mergen ve Tulpar'ın kalem halkası ile masaüstündeki modül halkası bunu kullanır.
 
 Tıklayıp açılır, dilim tıklanınca seçilir. Tuşu bırakmadan bir dilime sürükleyip orada bırakmak da seçer."""
 import math
@@ -52,6 +52,29 @@ def yazi(c, r, metin, boy, renk, kalin=False):
     c.drawText(r, Qt.AlignCenter, metin)
 
 
+def renk_dilimleri(renkler, adlar, simdi, yaz, sor):
+    """Renkler ve en sonda "Başka renk": elde olan renk listede yoksa onu gösterir. yaz(renk), sor(): renk penceresi."""
+    L = [Dilim(ad, "", lambda r=r: yaz(r), dolu=r, secili=r == simdi, kal=True) for r, ad in zip(renkler, adlar)]
+    return [*L, Dilim("Başka renk", "", sor, "palet", dolu="" if simdi in renkler else simdi, secili=simdi not in renkler)]
+
+
+def iz_ciz(c, r, zemin, renk, kalin, opaklik=1.0, ad=""):
+    """Halkanın ortasında kalemin izi; zemin rengi tuvalinki."""
+    c.setPen(Qt.NoPen)
+    c.setBrush(QColor(zemin))
+    c.drawEllipse(QPointF(0, 0), r - 2, r - 2)
+    yol = QPainterPath(QPointF(-18, 0))
+    yol.cubicTo(-8, -22, 6, 14, 18, -8)
+    c.setBrush(Qt.NoBrush)
+    c.save()
+    c.setOpacity(c.opacity() * opaklik)
+    c.setPen(QPen(QColor(renk), min(18, kalin), Qt.SolidLine, Qt.RoundCap))
+    c.drawPath(yol)
+    c.restore()
+    if ad:
+        yazi(c, QRectF(-r, 10, 2 * r, 14), ad, 10, "#ffffff" if QColor(zemin).lightness() < 128 else "#22252b", True)
+
+
 class Halka(QWidget):
     """kur(): kuşakları döndürür, her seçimden sonra yeniden çağrılır. orta(): ortadaki düğmenin dilimi ya da None.
     p: içinde açıldığı parça; None ise halka kendi saydam penceresinde açılır, q ekrandaki yerdir ve ekran (QRect) dışına taşmaz.
@@ -59,6 +82,9 @@ class Halka(QWidget):
 
     def __init__(self, p, q, kur, orta=lambda: None, orta_ciz=None, basili=False, ekran=None):
         super().__init__(p, Qt.Widget if p else Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint)
+        for h in p.findChildren(Halka) if p else ():
+            if h is not self:
+                h.kapat(True)
         self.kur, self.orta, self.orta_ciz, self.kusaklar, self.dugme = kur, orta, orta_ciz, kur(), orta()
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setAttribute(Qt.WA_NoMousePropagation)
@@ -282,7 +308,9 @@ class Halka(QWidget):
         return super().event(e)
 
     def eventFilter(self, o, e):
-        if e.type() in (QEvent.Resize, QEvent.Hide, QEvent.WindowDeactivate):
+        if e.type() == QEvent.Resize and o is self.parent() and not o.isWindow() and o.rect().contains(self.alan):
+            self.setGeometry(o.rect())  # seçimle değişen panel tuvali birkaç piksel oynatabilir
+        elif e.type() in (QEvent.Resize, QEvent.Hide, QEvent.WindowDeactivate):
             self.kapat(True)
         return False
 
