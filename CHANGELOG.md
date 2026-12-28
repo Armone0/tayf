@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Değiştirildi
+
+- **Ana menünün kartları ışıklandı:** kolun ışığı karta dalının renginde yukarıdan dökülür, kenar çizgisi aşağı doğru söner; üstüne gelince ışık güçlenir. *Yakında* kartları sönük kalır.
+
 ### Düzeltildi
 
 - Yan panel açılıp kapanırken çalışma alanının üstünde kısa süre boydan boya ince bir çizgi kalıyordu; panelin kenarı artık panelle birlikte kayar.
