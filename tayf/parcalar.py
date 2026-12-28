@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Arayüz parçaları: arka plan işçisi, kaydırıcı, histogram, ton eğrisi, fotoğraf tuvali."""
 import math
+import re
 import subprocess
 
 import cv2
@@ -42,6 +43,20 @@ def resim_simgesi(resim, renk=None, soluk=False):
 
 def klasorde_goster(yol):
     subprocess.Popen(f'explorer /select,"{yol}"')
+
+
+def aralik_oku(metin, n):
+    """ "1-3, 5" gibi sayfa listesi -> sıralar (0'dan)."""
+    L = []
+    for p in filter(None, (x.strip() for x in metin.split(","))):
+        m = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", p)
+        a, b = (int(m[1]), int(m[2] or m[1])) if m else (0, 0)
+        if not 1 <= a <= n or not 1 <= b <= n:
+            raise ValueError(f'"{p}" anlaşılamadı. 1 ile {n} arasında, örnek: 1-3, 5')
+        L += range(a - 1, b) if a <= b else range(a - 1, b - 2, -1)
+    if not L:
+        raise ValueError("Sayfa yazılmadı.")
+    return L
 
 
 SON_COK = 24  # "Son açılanlar"da saklanan dosya
@@ -163,6 +178,15 @@ class AnaPencere(Kisayollu, QMainWindow):
         e.changed.connect(lambda: a.setEnabled(e.isEnabled()))
         e.setIcon(tema.simge("aktar"))
         return a
+
+    def _basilacak(self):
+        """Yazdırılacak sayfalar: (ad, ciz, adet, açık sayfa, dpi); yazdırılacak bir şey yoksa None."""
+        return self._onizlenen()
+
+    def yazdir(self):
+        if (a := self._basilacak()) and not QApplication.activeModalWidget():
+            from yazdir import YazdirPenceresi  # yazıcı kitaplığı yalnız gerekince yüklenir
+            YazdirPenceresi(self, *a).exec_()
 
     def showEvent(self, e):
         super().showEvent(e)

@@ -2705,6 +2705,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
         E(m, "Şablon olarak kaydet...", self.sablon_kaydet)
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         if not self.CIZIM:
             E(m, "Mockup: ürünün üstünde göster...", self.mockup, foto=False).setIcon(tema.simge("mockup"))
         if self.BOLUM == 2:
@@ -3243,8 +3244,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
 
     def onizle(self):
         """Çıktının kendisini tam ekran gösterir."""
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _onizlenen(self):
         self._bekleyeni_yaz()
-        Onizleme(self, self.ad, lambda _: birlestir(self.s.katmanlar, self.s.w, self.s.h)).exec_()
+        return self.ad, lambda _: birlestir(self.s.katmanlar, self.s.w, self.s.h)
 
     son_tur = ""  # son dışa aktarmada seçilen tür
 

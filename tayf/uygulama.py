@@ -220,6 +220,7 @@ class Pencere(AnaPencere):
         g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
         self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         self.e_toplu = E(m, "Toplu iş...", self.toplu_is, "Ctrl+Shift+T")
         self.e_toplu.setIcon(tema.simge("adimlar"))
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
@@ -3332,9 +3333,24 @@ class Pencere(AnaPencere):
         """Fotoğrafı bütün ayarlarıyla, tam boyda işleyip tam ekran gösterir."""
         if QApplication.activeModalWidget():  # önizlemeler üst üste açılıp kapanmıyor gibi görünmesin
             return
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _onizlenen(self):
         self._durdu()
         im, p = self.foto["tam"], copy.deepcopy(self.p)
-        Onizleme(self, self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))).exec_()
+        return self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))
+
+    def _basilacak(self):
+        """Şeritte birkaç fotoğraf seçiliyse hepsi, her biri bir sayfa."""
+        ad, acik = self._onizlenen()
+        yollar = self._secili()
+        if len(yollar) < 2:
+            return ad, acik
+
+        def ciz(i):
+            y = yollar[i]
+            return acik(0) if y == self.yol else qimage(islem.isle(dosya.ac(y)[0], dosya.ayar_oku(y)[0], tur=np.uint8))
+        return f"{len(yollar)} fotoğraf", ciz, len(yollar), yollar.index(self.yol) if self.yol in yollar else 0
 
     def _gonderilen_geldi(self, etiket, im):
         yol, self.gonderilen, varis = etiket

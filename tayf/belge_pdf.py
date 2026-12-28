@@ -3,7 +3,6 @@
 """PDF bölümü: hazır PDF'i açıp sayfalarını, yazılarını ve görsellerini düzenleme. Motoru pdf.py'dedir."""
 import json
 import math
-import re
 from collections import OrderedDict
 from pathlib import Path
 
@@ -22,7 +21,7 @@ import pdfparola
 import tema
 from katman import Studyo, resim_oku
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, SimgeEtiketi, YerliMenu, bos_karti_gizle, kart
+from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, SimgeEtiketi, YerliMenu, aralik_oku, bos_karti_gizle, kart
 
 ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle, köşesinden büyüt, üstteki yuvarlaktan döndür."),
            ("duzenle", "Yazıyı ve resmi değiştir", "D", "PDF'in kendi yazısına ya da resmine tıkla; düzenlenebilir hâle gelir."),
@@ -48,20 +47,6 @@ GENIS_PAY = 10  # yazının sağ tutamacının kutudan uzaklığı, ekran piksel
 ARA, KENAR = 18, 24  # sayfalar arası ve çevresi, ekran pikseli
 RESIM_TURU = " ".join("*" + u for u in sorted(dosya.UZANTILAR))
 GONDER_DPI = 200
-
-
-def aralik_oku(metin, n):
-    """ "1-3, 5" gibi sayfa listesi -> sıralar (0'dan)."""
-    L = []
-    for p in filter(None, (x.strip() for x in metin.split(","))):
-        m = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", p)
-        a, b = (int(m[1]), int(m[2] or m[1])) if m else (0, 0)
-        if not 1 <= a <= n or not 1 <= b <= n:
-            raise ValueError(f'"{p}" anlaşılamadı. 1 ile {n} arasında, örnek: 1-3, 5')
-        L += range(a - 1, b) if a <= b else range(a - 1, b - 2, -1)
-    if not L:
-        raise ValueError("Sayfa yazılmadı.")
-    return L
 
 
 def dik_koy(s, e, orta):
@@ -1448,6 +1433,7 @@ class PdfPenceresi(AnaPencere):
         kaydet = E(m, "PDF olarak kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Dışa aktar, böl, küçült...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         E(m, "Parola koy...", self.parola_sor)
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
@@ -2181,8 +2167,15 @@ class PdfPenceresi(AnaPencere):
 
     # --- önizleme ve başka modüller ---
 
+    def _onizlenen(self, dpi=GONDER_DPI):
+        self.s.alan_bitir()
+        return self.ad, lambda i: pdf.sayfa_resmi(self.sayfalar[i], dpi / 72), len(self.sayfalar), self.s.yer, dpi
+
     def onizle(self):
-        Onizleme(self, self.ad, lambda i: pdf.sayfa_resmi(self.sayfalar[i], GONDER_DPI / 72), len(self.sayfalar), self.s.yer, GONDER_DPI).exec_()
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _basilacak(self):
+        return self._onizlenen(300)
 
     def gonder(self, hedef):
         im = []

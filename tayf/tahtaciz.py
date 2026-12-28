@@ -2044,6 +2044,7 @@ class TahtaPenceresi(AnaPencere):
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
@@ -2936,8 +2937,11 @@ class TahtaPenceresi(AnaPencere):
         return resme(self.b.ogeler, self.b.zemin if zeminli else None, min(4.0, 2400 / max(r.width(), r.height())))
 
     def onizle(self):
-        if self._dolu():
-            Onizleme(self, self.ad, lambda _: self.buyuk()).exec_()
+        if a := self._onizlenen():
+            Onizleme(self, *a).exec_()
+
+    def _onizlenen(self):
+        return (self.ad, lambda _: self.buyuk()) if self._dolu() else None
 
     def _slaytlar(self):
         """([(öğeler, zemin, alan)], başlanacak sıra): her çerçeve bir slayt, çerçeve yoksa tahtanın tamamı. Seçili çerçeveden başlar."""

@@ -19,7 +19,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini ya da masaüstündeki simgesine Ctrl + sağ tıklayınca modüllerin halka hâlinde açılmasını seçersin. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini ya da masaüstündeki simgesine Ctrl + sağ tıklayınca modüllerin halka hâlinde açılmasını seçersin. Ctrl+P işi yazıcıya gönderir: kâğıda sığdırarak, gerçek boyunda ya da kitapçık olarak. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
 | Modül | Ne işe yarar | Adı nereden |
 |---|---|---|
@@ -335,6 +335,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Korkut'ta çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig'de karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur.
+- Yazdırırken renkler yazıcının kendi ayarıyla basılır, renk profili uygulanmaz. Çift tarafı kendisi basmayan yazıcıda önce ön yüzler, kâğıdı çevirince arka yüzler basılır.
 - Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.

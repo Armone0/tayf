@@ -1370,10 +1370,10 @@ class Sayfa(DuzenStudyo):
         for i, yol in enumerate(yollar):
             self.resim_yaz(str(yol), self.sayfa_ciktisi(i))
 
-    def onizle(self):
+    def _onizlenen(self):
         self._bitir()
         dpi = self.bilgi["dpi"]
-        Onizleme(self, self.ad, self.sayfa_ciktisi, len(self.sayfalar), max(0, self.yer), None if dpi == 96 else dpi).exec_()  # 96: ekran için
+        return self.ad, self.sayfa_ciktisi, len(self.sayfalar), max(0, self.yer), None if dpi == 96 else dpi  # 96: ekran için
 
     def egitim(self):
         from egitim import sayfa_egitimi
