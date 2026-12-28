@@ -132,6 +132,10 @@ class VideoPenceresi(AnaPencere):
         self.sure = QLabel(objectName="altbaslik")
         s.addWidget(self.zaman)
         s.addWidget(self.sure)
+        self.kes_yeri = QHBoxLayout()
+        self.kes_yeri.setSpacing(4)
+        s.addSpacing(10)
+        s.addLayout(self.kes_yeri)
         s.addStretch(1)
         self.cal_yeri = QHBoxLayout()
         self.cal_yeri.setSpacing(4)
@@ -149,6 +153,8 @@ class VideoPenceresi(AnaPencere):
         self.cizgi.git.connect(self.git)
         self.cizgi.secildi.connect(self.sec)
         self.cizgi.tasindi.connect(self.klip_tasi)
+        self.cizgi.kirpiliyor.connect(self._kirpiliyor)
+        self.cizgi.kirpildi.connect(self.klip_kisalt)
         self.cizgi.kaydi.connect(self._kaydirma_goster)
         self.cizgi.menu_istendi.connect(lambda yer: self.klip_menu.exec_(yer))
 
@@ -222,6 +228,12 @@ class VideoPenceresi(AnaPencere):
         m = cubuk.addMenu("Dü&zen")
         self.e_geri, self.e_ileri = E(m, "Geri al", lambda: self.gecmise_git(-1), "Ctrl+Z", foto=False), E(m, "İleri al", lambda: self.gecmise_git(1), "Ctrl+Y", foto=False)
         m = self.klip_menu = cubuk.addMenu("&Klip")
+        self.e_bol = E(m, "Buradan böl", self.klip_bol, "S")
+        self.e_bas_kirp = E(m, "Başını buraya kadar at", lambda: self._buradan_kirp(-1), "Q")
+        self.e_son_kirp = E(m, "Sonunu buradan at", lambda: self._buradan_kirp(1), "W")
+        for e, r in ((self.e_bol, "makas"), (self.e_bas_kirp, "bas_at"), (self.e_son_kirp, "son_at")):
+            e.setIcon(tema.simge(r))
+        m.addSeparator()
         self.klip_isleri = [E(m, "Öne al", lambda: self.klip_kaydir(-1), "Ctrl+Left", foto=False), E(m, "Arkaya al", lambda: self.klip_kaydir(1), "Ctrl+Right", foto=False)]
         m.addSeparator()
         self.klip_isleri += [E(m, "Çoğalt", self.klip_cogalt, "Ctrl+B", foto=False), E(m, "Sil", self.klip_sil, "Del", foto=False)]
@@ -245,7 +257,7 @@ class VideoPenceresi(AnaPencere):
         self.arac_menu = m = cubuk.addMenu("&Yardım")
         E(m, "Video eğitimi", self.egitim, "F1", foto=False)
 
-        for yer, L in ((self.cal_yeri, ((basa, "basa"), (geri, "sola_ok"), (self.e_cal, "cal"), (ileri, "saga_ok"), (sona, "sona"))), (self.yakin_yeri, ((uzak, "uzaklas"), (yakin, "yakinlas"), (sigdir, "sigdir")))):
+        for yer, L in ((self.kes_yeri, ((self.e_bol, "makas"), (self.e_bas_kirp, "bas_at"), (self.e_son_kirp, "son_at"))), (self.cal_yeri, ((basa, "basa"), (geri, "sola_ok"), (self.e_cal, "cal"), (ileri, "saga_ok"), (sona, "sona"))), (self.yakin_yeri, ((uzak, "uzaklas"), (yakin, "yakinlas"), (sigdir, "sigdir")))):
             for e, r in L:
                 e.setIcon(tema.simge(r))
                 e.setToolTip(f"{e.text()} ({e.shortcut().toString()})")
@@ -526,6 +538,36 @@ class VideoPenceresi(AnaPencere):
         if 0 <= yer < len(self.p["klipler"]):
             self.klip_tasi(self.secili, yer)
 
+    def klip_bol(self):
+        """Oynatma çubuğundaki klibi ikiye böler."""
+        yeni = video.bol(self.p, self.kare)
+        if yeni:
+            self.secili = yeni["no"]
+            self.adim()
+        else:
+            self.statusBar().showMessage("Burası zaten klibin başı. Çubuğu böleceğin yere götür.", 5000)
+
+    def klip_kisalt(self, no, kenar, fark):
+        fark = video.kisalt(self.p, no, kenar, fark)
+        k, n = video.klip_bul(self.p, no)
+        self.secili, self.kare = no, n if kenar < 0 else n + k["kare"] - 1
+        self.adim()
+
+    def _kirpiliyor(self, p, i):
+        """Kenar çekilirken klibin yeni ilk ya da son karesi görünür."""
+        self.dur()
+        self.kare_isci.iste(p, self._boyut(), i)
+        self.zaman.setText(sure_yazi(video.toplam(p), p["fps"]))
+
+    def _buradan_kirp(self, kenar):
+        """Çubuğun bulunduğu klibin solda ya da sağda kalan yanını atar."""
+        k, n = video.bul(self.p, self.kare)
+        a = self.kare - n
+        if not a:
+            self.statusBar().showMessage("Çubuk klibin başında; önce kesmek istediğin yere götür.", 5000)
+        else:
+            self.klip_kisalt(k["no"], kenar, a if kenar < 0 else a - k["kare"])
+
     def klip_cogalt(self):
         k = self.klip()
         yeni = {**k, "no": video.yeni_no(self.p)}
@@ -556,7 +598,7 @@ class VideoPenceresi(AnaPencere):
         self.kare_isci.iste(self.anlik, self._boyut(), self.kare, caliyor)
 
     def _kare_geldi(self, i, im):
-        if self.p["klipler"] and (i == self.kare or self.caliyor):
+        if self.p["klipler"] and (i == self.kare or self.caliyor or self.cizgi.tut):
             self.ekran.goster(im)
 
     def _zaman_goster(self):

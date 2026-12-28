@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Tepegöz'ün ekrandaki parçaları: önizleme, zaman çizgisi ve kareleri arka planda hazırlayan iş parçacığı."""
+import json
 import threading
 from bisect import bisect_right
 from collections import deque
@@ -18,6 +19,7 @@ ONDEN = 8  # çalarken önceden hazırlanan kare
 KUCUK_BOY = 46
 TEPE_HIZI = 50  # saniyede kaç ses tepesi saklanır
 CETVEL, SERIT, DALGA = 26, KUCUK_BOY, 34
+KENAR_PAYI = 8  # klibin ucundan tutulan genişlik
 ADIMLAR = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600)
 
 
@@ -60,32 +62,37 @@ class KareIsci(QThread):
             self.kosul.notify()
             return im
 
-    def _siradaki(self, son):
-        """(yapılacak iş, kare); beklemek gerekiyorsa None. Kilit altında çağrılır."""
+    def _siradaki(self, son, c):
+        """(kare, yalnız klibi açılacak mı); beklemek gerekiyorsa None. Kilit altında çağrılır."""
         if self.p is None:
             return None
         if self.istenen is not None:
-            return self.istenen
-        if self.caliyor and len(self.sira) < ONDEN:
+            return self.istenen, False
+        if self.caliyor:
+            n = video.toplam(self.p)
             i = max(son + 1, self.simdi)
-            if i < video.toplam(self.p):
-                return i
+            if len(self.sira) < ONDEN and i < n:
+                return i, False
+            i = min(son + round(self.p["fps"]), n - 1)
+            if c and not c.hazir_mi(video.bul(self.p, i)[0]):  # sıradaki klip geçişte beklenmesin
+                return i, True
         return None
 
     def run(self):
         c, boyut, son, surum = None, None, -1, -1
         while True:
             with self.kosul:
-                while not self.kapan and (i := self._siradaki(son)) is None:
-                    onden = self.caliyor and self.p and c
-                    if onden and c.hazirla(self.p, min(son + round(self.p["fps"]), video.toplam(self.p) - 1)):  # sıradaki klip geçişte beklenmesin
-                        continue
+                while not self.kapan and (x := self._siradaki(son, c)) is None:
                     self.kosul.wait()
                 if self.kapan:
                     break
+                i, yalniz_ac = x
                 p, surum, ilk = self.p, self.surum, self.istenen is not None
                 self.istenen = None
                 yeni = self.boyut
+            if yalniz_ac:
+                c.hazirla(p, i)
+                continue
             if c is None or yeni != boyut:
                 if c:
                     c.kapat()
@@ -165,6 +172,8 @@ class Cizgi(QWidget):
     git = pyqtSignal(int)
     secildi = pyqtSignal(object)         # klip numarası ya da None
     tasindi = pyqtSignal(int, int)       # klip numarası, yeni sırası
+    kirpiliyor = pyqtSignal(object, int) # kenarı çekilirken: geçici proje, gösterilecek kare
+    kirpildi = pyqtSignal(int, int, int) # klip numarası, kenar (-1 baş, 1 son), kaç kare
     kaydi = pyqtSignal()                 # görünen yer ya da ölçek değişti
     menu_istendi = pyqtSignal(object)
 
@@ -172,11 +181,11 @@ class Cizgi(QWidget):
         super().__init__()
         self.P = P
         self.p, self.olcek, self.sol, self.kare, self.secili = video.bos(), 4.0, 0.0, 0, None  # olcek: bir karenin pikseli
-        self.duran, self.tut, self.hedef = None, None, None
+        self.duran, self.tut, self.hedef, self.kirpma = None, None, None, 0
         self.setFixedHeight(CETVEL + SERIT + DALGA + 14)
         self.setMouseTracking(True)
         self.setAccessibleName("Zaman çizgisi")
-        self.setToolTip("Cetvele tıkla ya da sürükle: o ana git   Klibi sürükle: sırasını değiştir   Ctrl + tekerlek: yakınlaş")
+        self.setToolTip("Cetvele tıkla ya da sürükle: o ana git   Klibi sürükle: sırasını değiştir   Kenarından çek: kısalt   Ctrl + tekerlek: yakınlaş")
 
     def yaz(self, p):
         self.p = p
@@ -323,25 +332,60 @@ class Cizgi(QWidget):
             return x and x[0]
         return None
 
+    def kenar_bul(self, yer):
+        """(klip numarası, kenar -1 ya da 1); fare bir klibin ucunda değilse None."""
+        k = self.klip_bul(yer)
+        if k:
+            n = video.klip_bul(self.p, k["no"])[1]
+            a, b = self.x(n), self.x(n + k["kare"])
+            pay = min(KENAR_PAYI, (b - a) / 4)
+            if yer.x() < a + pay:
+                return k["no"], -1
+            if yer.x() > b - pay:
+                return k["no"], 1
+        return None
+
+    def _yapis(self, t, p):
+        """t karesini oynatma çubuğuna ve klip sınırlarına yapıştırır."""
+        L = [self.kare, *(n for _, n in video.baslangiclar(p)), video.toplam(p)]
+        y = min(L, key=lambda n: abs(n - t))
+        return y if abs(y - t) * self.olcek < 7 else round(t)
+
+    def _kirp(self, x):
+        no, kenar, n, p, sol = self.tut[1:]
+        q = json.loads(json.dumps(p))
+        fark = video.kisalt(q, no, kenar, self._yapis((x - 10) / self.olcek + sol, p) - n)
+        self.p, self.kirpma = q, fark
+        k, bas = video.klip_bul(q, no)
+        self.sol = sol - fark if kenar < 0 else sol  # başı çekilirken klibin sonu yerinde dursun
+        self.tazele()
+        self.kirpiliyor.emit(q, bas if kenar < 0 else bas + k["kare"] - 1)
+
     def _git(self, x):
         self.git.emit(max(0, min(round(self.kareye(x)), max(0, video.toplam(self.p) - 1))))
 
     def mousePressEvent(self, e):
         if e.button() not in (Qt.LeftButton, Qt.RightButton):
             return
-        k = self.klip_bul(e.pos())
+        k, uc = self.klip_bul(e.pos()), self.kenar_bul(e.pos())
         self.secildi.emit(k and k["no"])
         if e.button() == Qt.RightButton:
             if k:
                 self.menu_istendi.emit(e.globalPos())
+        elif uc:
+            n = video.klip_bul(self.p, uc[0])[1] + (k["kare"] if uc[1] > 0 else 0)
+            self.tut, self.kirpma = ("kenar", *uc, n, self.p, self.sol), 0
         else:
             self.tut = ("klip", k["no"], e.x()) if k else ("cubuk",)
             self._git(e.x())
 
     def mouseMoveEvent(self, e):
         if not self.tut:
+            self.setCursor(Qt.SizeHorCursor) if self.kenar_bul(e.pos()) else self.unsetCursor()
             return
-        if self.tut[0] == "cubuk":
+        if self.tut[0] == "kenar":
+            self._kirp(e.x())
+        elif self.tut[0] == "cubuk":
             self._git(e.x())
         elif self.hedef is not None or abs(e.x() - self.tut[2]) > 8:
             L = [n for _, n in video.baslangiclar(self.p)] + [video.toplam(self.p)]
@@ -354,7 +398,12 @@ class Cizgi(QWidget):
         tut, hedef, self.tut, self.hedef = self.tut, self.hedef, None, None
         self.unsetCursor()
         self.update()
-        if tut and tut[0] == "klip" and hedef is not None:
+        if tut and tut[0] == "kenar":
+            self.p = tut[4]
+            if self.kirpma:
+                self.kirpildi.emit(*tut[1:3], self.kirpma)
+            self.kaydir(self.sol)
+        elif tut and tut[0] == "klip" and hedef is not None:
             L = [n for _, n in video.baslangiclar(self.p)]
             eski = next(i for i, k in enumerate(self.p["klipler"]) if k["no"] == tut[1])
             yeni = bisect_right(L, hedef - 1)  # hedefin solunda kalan klip sayısı

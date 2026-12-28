@@ -7,6 +7,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Yeni modül, Tepegöz: video.** Ana menüde Korkut'un altında. Videolarını art arda koyar, sesiyle birlikte izler, tek MP4 olarak kaydedersin (özgün boy, 1080p, 720p ya da 480p). Klibi sürükleyip sırasını değiştirir, sesini kısarsın; beğendiğin kareyi resim olarak kaydeder ya da Ayzıt'a, Ülgen'e, Umay'a, Ulukayın'a ve Akana'ya gönderirsin. Proje dosyası `.tvd`. Ek paket yok: Windows'un kendi video çözücüsü ve kodlayıcısı kullanılır.
+- **Tepegöz, kesme:** S çubuğun durduğu yerden böler, Q klibin başını, W sonunu atar. Klibin kenarından çekince kısalır ya da videonun elverdiği kadar geri uzar; çekerken yeni ilk ya da son kare görünür, kenar çubuğa yapışır.
 
 ## [2.27] - 2026-12-27
 
