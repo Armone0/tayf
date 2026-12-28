@@ -207,6 +207,45 @@ def test_proje(d):
     assert not [f for f in d.iterdir() if "yaziliyor" in f.name]
 
 
+def test_araya(d):
+    """Kaynaktan seçilen parça araya girer ya da alttakinin yerine geçer; üzerine yazınca kalan yerinden oynamaz."""
+    def yeni():
+        p = V.bos()
+        p["medya"] = {"a": {"en": 640, "boy": 360, "fps": 30, "sure": 10.0, "ses": True}, "b": {"en": 640, "boy": 360, "fps": 30, "sure": 10.0, "ses": True}}
+        for i in range(3):
+            p["klipler"].append({"no": i + 1, "yol": "a", "bas": 1.0 + 3 * i, "kare": 60, **V.KLIP})
+        return p
+    ozet = lambda p: [(k["yol"], round(k["bas"] * 30), k["kare"]) for k in p["klipler"]]
+    p = yeni()
+    k = V.araya_koy(p, 60, "b", 2.0, 30)
+    assert ozet(p) == [("a", 30, 60), ("b", 60, 30), ("a", 120, 60), ("a", 210, 60)] and k["no"] == 4
+    V.araya_koy(p, 10, "b", 0, 5)
+    assert ozet(p)[:3] == [("a", 30, 10), ("b", 0, 5), ("a", 40, 50)] and V.toplam(p) == 215
+    V.araya_koy(p, 215, "b", 0, 5)
+    assert ozet(p)[-1] == ("b", 0, 5)
+    p = yeni()
+    V.uzerine_yaz(p, 20, "b", 0, 20)  # klibin içine
+    assert ozet(p) == [("a", 30, 20), ("b", 0, 20), ("a", 70, 20), ("a", 120, 60), ("a", 210, 60)] and V.toplam(p) == 180
+    V.uzerine_yaz(p, 50, "b", 0, 90)  # birkaç klibin üstüne
+    assert ozet(p)[2:] == [("a", 70, 10), ("b", 0, 90), ("a", 230, 40)] and V.toplam(p) == 180
+    V.uzerine_yaz(p, 170, "b", 0, 50)  # sonundan taşan
+    assert V.toplam(p) == 220
+    p = yeni()
+    p["klipler"][0].update(gecis="erime", gecis_sure=0.5)
+    p["klipler"][1].update(gecis="erime", gecis_sure=0.5)  # 45. karede başlar
+    p["klipler"][2].update(gecis="erime", gecis_sure=0.5)  # 90. karede başlar
+    once = json.dumps(p)
+    assert V.uzerine_yaz(p, 95, "b", 0, 10) is None and json.dumps(p) == once, "geçişin ortası"
+    V.uzerine_yaz(p, 45, "b", 0, 45)
+    assert ozet(p) == [("a", 30, 45), ("b", 0, 45), ("a", 210, 60)] and V.toplam(p) == 150
+    V.araya_koy(p, 0, "b", 0, 5)
+    assert [k["gecis"] for k in p["klipler"][:2]] == ["erime", "yok"]
+    p["medya"]["a"].update(donus=0, etiket="plaj")
+    p["medya"]["b"]["donus"] = 0
+    V.proje_yaz(d / "e.tvd", p)
+    assert [b.get("etiket") for b in V.proje_oku(d / "e.tvd")[0]["medya"].values()] == ["plaj", None]
+
+
 def test_dosya(d):
     """Taşınan dosyalar klasörde bulunup bağlanır, grupların içi de; paket başka yere taşınınca kendi dosyalarıyla açılır."""
     a, b = video_uret(d / "a.mp4", n=30), video_uret(d / "b.mp4", 360, 640, 25, 50, renk=(40, 60, 210))
@@ -1046,10 +1085,42 @@ def test_pencere_dosya(d):
     bekle(lambda: sayi(qdizi(p.ekran.resim)) == 5)
     p.paketle(d)
     bekle(lambda: not p.yaziliyor)
+
+    ad = p.p["klipler"][1]["yol"]  # kaynak penceresi: parça seç, araya ekle, üzerine yaz
+    p.kaynak_ac(ad)
+    k = p.kaynak
+    bekle(lambda: k.ekran.resim and sayi(qdizi(k.ekran.resim)) == 0)
+    k.git(10)
+    k.isaretle(0)
+    k.git(19)
+    k.isaretle(1)
+    if cikti:
+        bekle(lambda: sayi(qdizi(k.ekran.resim)) == 19)
+        k.grab().save(str(cikti / "kaynak.png"))
+        p.grab().save(str(cikti / "liste.png"))
+    p.git(5)
+    k.dugmeler["araya"].click()
+    assert [x["kare"] for x in p.p["klipler"]] == [5, 10, 25, 30] and p.kare == 15 and abs(p.klip()["bas"] - 10 / 30) < 1e-6
+    k.dugmeler["ustune"].click()
+    assert [x["kare"] for x in p.p["klipler"]] == [5, 10, 10, 15, 30] and p.kare == 25
+    k.ne.setCurrentIndex(1)
+    k.dugmeler["katman"].click()
+    assert p.ust() and (p.ust()["yer"], p.ust()["kare"], p.ust()["ses"]) == (25, 10, 0)
+    k.cal()
+    bekle(lambda: k.kare > 25 or not k.caliyor)
+    k.close()
+    assert p.kaynak is None
+    p.etiketle(ad, "Kamera iki")
+    p.ara.setText("iki")
+    assert [p.liste.item(i).isHidden() for i in range(p.liste.count())].count(False) == 1 and p.suz_yeri.isVisible()
+    p.ara.clear()
+    p.suz.setCurrentIndex(p.suz.findData("dizi"))
+    assert [p.liste.item(i).isHidden() for i in range(p.liste.count())].count(False) == 1
+    p.suz.setCurrentIndex(0)
     L = list(d.glob("* paketi/*.tvd"))
     assert len(L) == 1 and not V.proje_oku(L[0])[1] and len(list(L[0].parent.glob("Dosyalar/*.mp4"))) == 2
     p.kayitli = p.gecmis[p.sira]
-    w.close()
+    assert w.close()
 
 
 def test_bol():

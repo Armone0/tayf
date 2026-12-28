@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QPointF, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut,
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut,
                              QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 import cv2
@@ -25,6 +25,7 @@ import videoefekt
 import videogrup
 import videohafif
 import videokamera
+import videokaynak
 import videomaske
 import videopencere
 import videosabit
@@ -203,6 +204,9 @@ class Anahtarlar(QWidget):
             self.gecis.setCurrentIndex(self.gecis.findData(burada[0]))
 
 
+SUZGECLER = {"": "Hepsi", "video": "Videolar", "resim": "Fotoğraflar", "muzik": "Sesler", "dizi": "Gruplar", "bos": "Kullanılmayanlar"}
+
+
 class VideoPenceresi(AnaPencere):
     AD, BOLUM = "Tepegöz", 9
     VERI = kurtarma = uygulamayi_kapat = None
@@ -229,6 +233,7 @@ class VideoPenceresi(AnaPencere):
         self.kare, self.caliyor, self.secili, self.bekleyen = 0, False, None, 0
         self.kok, self.grup_yolu, self.grup_adi = self.p, [], None  # bütün proje; içinde durulan grupların (klip numarası, dışarıdaki kare) yolu; en içtekinin medya adı
         self.aktarmalar = []  # yazılan ve sırada bekleyen dosyalar: (yol, durduran)
+        self.kaynak = None  # açık kaynak penceresi
         self.hafif_ac, self.hafifler = True, set()  # kopyası hazırlanan ya da hazır videolar
         self.elmaslar = []  # (düğme, ayarları)
         self.e_gonderler, self.kurtar_isci, self.tutulan = {}, None, None
@@ -344,9 +349,30 @@ class VideoPenceresi(AnaPencere):
         self.liste.itemDoubleClicked.connect(lambda o: self.klip_koy(o.data(Qt.UserRole)))
         self.ekle_d = QPushButton(tema.simge("yeni"), " Video ekle")
         self.ekle_d.clicked.connect(self.ekle_sor)
+        self.liste.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.liste.customContextMenuRequested.connect(self._liste_menusu)
+        self.liste.itemSelectionChanged.connect(lambda: self.parca_d.setEnabled(self._secilen_dosya() is not None))
+        self.ara, self.suz = QLineEdit(placeholderText="Ad ya da etiket ara", clearButtonEnabled=True), QComboBox()
+        self.suz.setAccessibleName("Listede neler görünsün")
+        for a, ad in SUZGECLER.items():
+            self.suz.addItem(ad, a)
+        self.ara.textChanged.connect(lambda _: self._listeyi_suz())
+        self.suz.currentIndexChanged.connect(lambda _: self._listeyi_suz())
+        self.parca_d = QPushButton("Parça seç...", toolTip="Seçili videoyu ayrı pencerede izle, istediğin yerini araya ekle ya da alttakinin üzerine yaz")
+        self.parca_d.setEnabled(False)
+        self.parca_d.clicked.connect(lambda: self.kaynak_ac(self._secilen_dosya()))
+        self.suz_yeri = QWidget(objectName="bosluk")
+        s = QVBoxLayout(self.suz_yeri)
+        s.setContentsMargins(0, 0, 0, 0)
+        s.addWidget(self.ara)
+        s.addWidget(self.suz)
         k = kart(d, "Videoların")
+        k.addWidget(self.suz_yeri)
         k.addWidget(self.liste, 1)
-        k.addWidget(self.ekle_d)
+        s = QHBoxLayout()
+        s.addWidget(self.ekle_d)
+        s.addWidget(self.parca_d)
+        k.addLayout(s)
         k = kart(d, "Kameralar")
         self.kamera_kart, self.kamera_yer, self.kamera_dugmeler = k.parentWidget(), QGridLayout(), []
         self.kamera_yer.setSpacing(6)
@@ -1254,6 +1280,8 @@ class VideoPenceresi(AnaPencere):
 
     def _belge(self, p, ad, proje=None):
         self.dur()
+        if self.kaynak:
+            self.kaynak.close()
         self.p, self.ad, self.proje, self.kare, self.secili = p, ad, proje, 0, None
         self.kok, self.grup_yolu, self.grup_adi = p, [], None
         self.gecmis, self.sira = [json.dumps(p)], 0
@@ -1588,6 +1616,102 @@ class VideoPenceresi(AnaPencere):
                 o.setToolTip("Grup. Çift tıklayınca zaman çizgisinin sonuna eklenir." if self.p["medya"][yol].get("dizi") else yol)
                 self.liste.addItem(o)
                 self._simge_koy(o)
+        self._listeyi_suz()
+
+    def _listeyi_suz(self):
+        """Aranan ada ve seçilen türe uymayanları gizler; birkaç dosyadan azında arama kutusu görünmez."""
+        medya, tur = self.p["medya"], self.suz.currentData()
+        self.suz_yeri.setVisible(self.liste.count() > 5 or bool(tur or self.ara.text()) or any(b.get("etiket") for b in medya.values()))
+        aranan, kullanilan = self.ara.text().casefold().split(), set(videodosya.kullanilan(self._butun())) if tur == "bos" else ()
+        for i in range(self.liste.count()):
+            o = self.liste.item(i)
+            yol = o.data(Qt.UserRole)
+            b, ad = medya.get(yol, {}), video.adi(medya, yol)
+            etiket = b.get("etiket", "")
+            o.setText(f"{ad}\n{etiket}" if etiket else ad)
+            uyar = not tur or yol not in kullanilan if tur in ("", "bos") else not any(b.get(a) for a in ("resim", "muzik", "dizi")) if tur == "video" else bool(b.get(tur))
+            o.setHidden(not uyar or not all(x in f"{ad} {etiket}".casefold() for x in aranan))
+
+    def _secilen_dosya(self):
+        """Listede seçili, parçası seçilebilecek video; yoksa None."""
+        o = self.liste.currentItem()
+        yol = o and o.isSelected() and o.data(Qt.UserRole)
+        return yol if yol and yol in self.p["medya"] and not self.p["medya"][yol].get("muzik") else None
+
+    def _liste_menusu(self, yer):
+        o = self.liste.itemAt(yer)
+        if not o:
+            return
+        yol, m = o.data(Qt.UserRole), QMenu(self)
+        b = self.p["medya"][yol]
+        if not b.get("muzik"):
+            m.addAction("Parça seç...", lambda: self.kaynak_ac(yol))
+        m.addAction("Çubuğun durduğu yere ekle" if b.get("muzik") else "Sona ekle", lambda: self.klip_koy(yol))
+        if not b.get("dizi"):
+            m.addAction("Etiket ver...", lambda: self.etiket_sor(yol))
+        m.addSeparator()
+        sil = m.addAction("Listeden çıkar", lambda: self.listeden_cikar(yol))
+        sil.setEnabled(yol not in videodosya.kullanilan(self._butun()))
+        sil.setToolTip("Yalnız zaman çizgisinde kullanılmayanlar çıkarılır; dosyanın kendisi silinmez")
+        m.exec_(self.liste.viewport().mapToGlobal(yer))
+
+    def etiket_sor(self, yol):
+        ad, tamam = QInputDialog.getText(self, "Etiket", "Bu dosyayı nasıl bulmak istersin? (kamera adı, sahne, çekim...)", text=self.p["medya"][yol].get("etiket", ""))
+        if tamam:
+            self.etiketle(yol, ad)
+
+    def etiketle(self, yol, ad):
+        b = {**self.p["medya"][yol], "etiket": ad.strip()[:60]}
+        self.p["medya"][yol] = b if b["etiket"] else {a: v for a, v in b.items() if a != "etiket"}
+        self.adim(False)
+
+    def listeden_cikar(self, yol):
+        self._butun()["medya"].pop(yol)
+        self.adim(False)
+
+    def kaynak_ac(self, yol):
+        """Listedeki videoyu ayrı pencerede açar; oradan seçilen parça zaman çizgisine konur."""
+        if yol:
+            self.dur()
+            if self.kaynak:
+                self.kaynak.close()
+            k = self.kaynak = videokaynak.Kaynak(self, yol)
+            k.secildi.connect(self.parca_koy)
+            k.finished.connect(lambda _, k=k: setattr(self, "kaynak", None) if self.kaynak is k else None)
+            k.show()
+
+    def parca_koy(self, yol, bas, son, ne, nereye):
+        """Kaynağın bas ile son saniyeleri arasını zaman çizgisine koyar. ne: videokaynak.HEDEFLER; nereye: videokaynak.YERLER."""
+        self.dur()
+        self.adim()
+        p, kare = self.p, max(1, round((son - bas) * self.p["fps"]))
+        if yol not in p["medya"]:
+            return
+        if not p["klipler"] and (ne == "ses" or nereye == "katman"):
+            self.statusBar().showMessage("Önce zaman çizgisine bir klip koy.", 5000)
+            return
+        i = self.kare if p["klipler"] else 0
+        if nereye != "katman" and i == video.toplam(p) - 1:  # çubuk en sonda: sonuna eklemek istiyor
+            i += 1
+        if ne == "ses":
+            k = video.ses_ekle(p, min(i, self.kare), yol, bas, min(kare, max(1, video.toplam(p) - i)))
+        elif nereye == "katman":
+            k = video.ust_ekle(p, i, yol, p["medya"][yol])
+            k.update(bas=bas, kare=kare)
+        elif nereye == "sona" or not p["klipler"]:
+            k = video.klip_ekle(p, yol, p["medya"][yol])
+            k.update(bas=bas, kare=max(1, round((son - bas) * p["fps"])))
+        else:
+            k = (video.araya_koy if nereye == "araya" else video.uzerine_yaz)(p, i, yol, bas, kare)
+        if k is None:
+            self.statusBar().showMessage("Burası bir geçişin ortasında. Çubuğu biraz uzağa götür.", 5000)
+            return
+        if ne == "goruntu":
+            k["ses"] = 0.0
+        self.secili = k["no"]
+        self.adim(nereye != "ustune")
+        if nereye in ("araya", "ustune") and ne != "ses":  # sıradaki parça bunun ardına gelsin
+            self.git(min(i + k["kare"], video.toplam(p) - 1))
 
     def _simge_koy(self, o):
         kucuk = self.kucukler.get(o.data(Qt.UserRole))
@@ -2535,6 +2659,8 @@ class VideoPenceresi(AnaPencere):
 
     def hideEvent(self, e):
         super().hideEvent(e)
+        if self.kaynak:
+            self.kaynak.close()
         self.sesi_kapat()  # başka modüle geçilince ses aygıtı boşta kalsın
 
     # ================= dışa aktarma =================
@@ -2698,6 +2824,8 @@ class VideoPenceresi(AnaPencere):
     def bitir(self):
         """Tayf kapanıyor: süren işler ve ses durur, geçici sesler silinir."""
         self.depo.dur = True
+        if self.kaynak:
+            self.kaynak.close()
         self.sesi_kapat()
         self.kare_isci.kapat()
         self.kapaniyor.set()

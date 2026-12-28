@@ -386,6 +386,54 @@ def bol(p, i):
     return yeni
 
 
+def _ayir(p, i):
+    """Zaman çizgisini i. kareden keser; oradan başlayan klibin sırasını döndürür, kesilemiyorsa (geçişin ortası) None. i'de başlayan klibin geçişi kalkar."""
+    L = baslangiclar(p)
+    if i >= toplam(p):
+        return len(L)
+    j = next((j for j, (_, n) in enumerate(L) if n == i), None)
+    if j is None:
+        yeni = bol(p, i)
+        return p["klipler"].index(yeni) if yeni else None
+    if j:
+        kisalt(p, L[j - 1][0]["no"], 1, -ortusme(p, L[j - 1][0], L[j][0]))
+        L[j][0]["gecis"] = "yok"
+    return j
+
+
+def _parca(p, yol, bas, kare):
+    """Kaynaktan seçilen parçanın klibi; daha zaman çizgisinde değildir."""
+    return {"no": yeni_no(p), "yol": str(yol), "bas": max(0.0, bas), "kare": max(1, kare), **KLIP}
+
+
+def araya_koy(p, i, yol, bas, kare):
+    """Videonun bas saniyesinden başlayan parçasını i. kareye sokar, sonrası ileri kayar. Yeni klip; i bir geçişin ortasıysa None."""
+    L = baslangiclar(p)
+    j = next((j for j, (_, n) in enumerate(L) if n == i), None)
+    if j is None and (j := _ayir(p, i)) is None:
+        return None
+    k = _parca(p, yol, bas, kare)
+    if not j and L:  # videonun başındaki açılma yeni klibe kalır
+        k["gecis"], L[0][0]["gecis"] = L[0][0]["gecis"], "yok"
+    p["klipler"].insert(j, k)
+    return k
+
+
+def uzerine_yaz(p, i, yol, bas, kare):
+    """Parçayı i. kareden başlayarak alttaki kliplerin yerine koyar; öncesi ve sonrası yerinden oynamaz. Yeni klip; uçlardan biri bir geçişin ortasındaysa None."""
+    q = {**p, "klipler": [{**k, "anahtar": dict(k["anahtar"])} for k in p["klipler"]]}
+    kare = max(1, kare)
+    if (son := _ayir(q, i + kare)) is None:
+        return None
+    sag = q["klipler"][son:]
+    if (ilk := _ayir(q, i)) is None:
+        return None
+    k = _parca(q, yol, bas, kare)
+    q["klipler"] = [*q["klipler"][:ilk], k, *sag]
+    p["klipler"] = q["klipler"]
+    return k
+
+
 def _baslari_ayir(p, k, yeni, a):
     """a. kareden bölünen klibin iki parçasının videodaki başı; k daha kısaltılmamıştır."""
     if not p["medya"][k["yol"]].get("resim"):
@@ -1467,7 +1515,8 @@ def proje_coz(d, konum):
                 medya[AYAR] = {"en": int(d["en"]), "boy": int(d["boy"]), "fps": 30, "sure": RESIM_SURESI, "ses": False, "donus": 0, "resim": True, "ayar": True}
                 continue
             yeni[ad] = f = konum(ad)
-            medya[f] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}}
+            etiket = str(b.get("etiket", ""))[:60]
+            medya[f] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}, **({"etiket": etiket} if etiket else {})}
 
         def yolu(ad, icinde=()):
             """Dosyanın bulunduğu yer; grupsa önce içi okunur."""
