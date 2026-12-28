@@ -174,29 +174,6 @@ def akis(m, boy):
     return boy, f"kare/sn {len(sayi) / sn:.0f}", f"kare (ms) {sorted(b - a for a, b in zip(s, s[1:]))[15] * 1000:.1f}", f"işlemci %{100 * islem / sn:.0f}"
 
 
-def tani(m):  # geçici ölçüm
-    I = m.isik
-    I.ciz(1920, 1040)
-
-    def ol(ad, f, n):
-        time.sleep(0.2)
-        f()
-        w, c, t = time.perf_counter(), time.process_time(), time.thread_time()
-        for _ in range(n):
-            f()
-        w, c, t = time.perf_counter() - w, time.process_time() - c, time.thread_time() - t
-        print("tani %-9s %.3f ms, islemci %.2f kat, bu is parcacigi %.2f" % (ad, w / n * 1000, c / w, t / w))
-
-    print("tani", cv2.__version__, cv2.getNumThreads(), [x.strip() for x in cv2.getBuildInformation().splitlines() if "Parallel" in x])
-    for kat in (cv2.getNumThreads(), 1):
-        cv2.setNumThreads(kat)
-        ol("ciz", lambda: I.ciz(1920, 1040), 200)
-        ol("hesapla", lambda: I._hesapla(3.0), 200)
-        ol("ayar", lambda: (cv2.setNumThreads(1), cv2.setNumThreads(kat)), 5000)
-        ol("repaint", m.repaint, 200)
-        print("tani", kat, *akis(m, (1920, 1040)))
-
-
 def isik(w, m):
     """Açılışta kartlar sırayla gelir; ışık yalnız menü ekrandayken akar, ayarı ya da animasyonlar kapanınca durur."""
     bekle(lambda: m.girdi is None, 5)
@@ -211,7 +188,6 @@ def isik(w, m):
     assert k.geometry() == k.yer
     t = m.isik.t
     bekle(lambda: m.isik.t > t, 5)
-    tani(m)
     print("ışık", *akis(m, (1920, 1040)))
     w.bolume_git(8)
     assert not m.isik_adim.isActive(), "modüldeyken çalışmaz"
