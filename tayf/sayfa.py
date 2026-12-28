@@ -1523,6 +1523,10 @@ class Sayfa(DuzenStudyo):
         for i, yol in enumerate(yollar):
             self.resim_yaz(str(yol), self.sayfa_ciktisi(i))
 
+    def onizle(self):
+        p = matbaa.profil_bul(self.VERI) if self.BOLUM == 3 else None
+        Onizleme(self, *self._onizlenen(), prova=(p, matbaa.profil_adi(p)) if self.BOLUM == 3 else None).exec_()
+
     def _onizlenen(self):
         self._bitir()
         dpi = self.bilgi["dpi"]

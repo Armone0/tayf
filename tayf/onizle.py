@@ -6,6 +6,7 @@ import math
 
 import cv2
 import numpy as np
+from PIL import Image
 from PyQt5.QtCore import QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QKeySequence, QPainter, QPixmap
 from PyQt5.QtWidgets import QApplication, QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QShortcut, QVBoxLayout, QWidget
@@ -80,11 +81,12 @@ class Kure(QWidget):
 
 
 class Onizleme(QDialog):
-    def __init__(self, ebeveyn, ad, ciz, adet=1, no=0, dpi=None):
-        """ciz(sıra) -> tam boy QImage. dpi verilirse kâğıttaki gerçek boyu da gösterilir."""
+    def __init__(self, ebeveyn, ad, ciz, adet=1, no=0, dpi=None, prova=None):
+        """ciz(sıra) -> tam boy QImage. dpi verilirse kâğıttaki gerçek boyu da gösterilir. prova: (matbaa profili ya da None, adı); verilirse baskı rengi de görülür."""
         super().__init__(ebeveyn)
         self.setWindowTitle(f"Önizleme - {ad}")
         self.ciz, self.adet, self.no, self.dpi, self.im, self.olcu, self.zemin = ciz, adet, no, dpi, None, "sigdir", ZEMINLER[0][1]
+        self.prova, self.baskida, self.oran = prova, False, 0.0
         self.resim = QLabel(alignment=Qt.AlignCenter)
         self.alan = QScrollArea(alignment=Qt.AlignCenter)
         self.alan.setFrameShape(QScrollArea.NoFrame)
@@ -113,6 +115,11 @@ class Onizleme(QDialog):
                                   + ([("Baskı boyu", "baski", "Kâğıttaki gerçek boyu. Ekranın kendi ölçüsünü yanlış bildiriyorsa yaklaşık olur")] if dpi else [])
                                   + [("360°", "kure", "Telefonun ya da 360° kameranın küre fotoğrafının içinde gez: sürükle, tekerlekle yaklaş")], self.olcu_sec)
         self.kure_d = self.olculer.buttons()[-1]
+        if prova:
+            s.addSpacing(16)
+            self.baski_d = self._dugme(s, "Baskı rengi", self.baski_sec, checkable=True, enabled=bool(prova[0]), toolTip=(
+                f"Renkler kâğıtta böyle görünür: {prova[1]}. Parlak mavi, yeşil ve turuncu baskıda solar." if prova[0] else
+                "Önce Dosya > Matbaa renk profili ile matbaanın verdiği profili seç."))
         s.addSpacing(16)
         self.zeminler = self._grup(s, [(a, r, "Arkadaki renk; saydam yerler de bu renkte görünür") for a, r in ZEMINLER], self.zemin_sec)
         s.addSpacing(16)
@@ -152,11 +159,24 @@ class Onizleme(QDialog):
         self.zemin = renk
         self.goster()
 
+    def baski_sec(self, acik):
+        self.baskida, self.im = acik, None
+        self.goster()
+
+    def _baski_rengi(self, im):
+        import matbaa
+        im = im.convertToFormat(QImage.Format_RGB888)
+        w, h, satir = im.width(), im.height(), im.bytesPerLine()
+        yeni, self.oran = matbaa.prova(Image.frombuffer("RGB", (w, h), im.constBits().asstring(im.sizeInBytes()), "raw", "RGB", satir, 1), self.prova[0])
+        return QImage(yeni.tobytes(), w, h, 3 * w, QImage.Format_RGB888).copy()
+
     def goster(self):
         if self.im is None:
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
                 self.im = self.ciz(self.no)
+                if self.baskida:
+                    self.im = self._baski_rengi(self.im)
             finally:
                 QApplication.restoreOverrideCursor()
         kure = abs(self.im.width() / self.im.height() - 2) < 0.02 and self.im.width() >= 1000  # tam küre fotoğrafının eni boyunun iki katıdır
@@ -181,7 +201,8 @@ class Onizleme(QDialog):
         self.resim.resize(r.size() / o)
         self.alan.setStyleSheet(f"QScrollArea, QScrollArea > QWidget > QWidget {{ background: {self.zemin}; }}")
         self.bilgi.setText((f"Sayfa {self.no + 1}/{self.adet} · " if self.adet > 1 else "") + f"{w} x {h} piksel"
-                           + (f" · {w / self.dpi * 2.54:.1f} x {h / self.dpi * 2.54:.1f} cm" if self.dpi else ""))
+                           + (f" · {w / self.dpi * 2.54:.1f} x {h / self.dpi * 2.54:.1f} cm" if self.dpi else "")
+                           + (f" · Sayfanın %{math.ceil(self.oran * 100)} kadarı baskıda belirgin değişir" if self.baskida and self.oran >= 0.005 else ""))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

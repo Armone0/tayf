@@ -838,8 +838,41 @@ def test_cmyk(d):
         except ValueError:
             pass
     if p := S.matbaa.profil_bul(d):
+        parlak = Image.new("RGB", (40, 40), "white")
+        parlak.paste((0, 255, 0), (0, 0, 20, 40))
+        yeni, oran = S.matbaa.prova(parlak, p)  # ekran yeşili kâğıda sığmaz, kâğıdın beyazı kalır
+        r = yeni.getpixel((5, 5))
+        assert oran == 0.5 and max(r) - min(r) < 220 and min(yeni.getpixel((30, 5))) > 245, (oran, r)
         S.pdf_yaz(d / "profil.pdf", belge, cmyk=True, profil=p)
         assert b"/OutputIntents" in (d / "profil.pdf").read_bytes() and np.abs(ciz("profil.pdf")[1] - x).mean() < 40
+
+
+def test_prova(cek):
+    """Önizlemede Baskı rengi: profil varken resmi çevirir, yokken kapalıdır; kapatınca asıl renk döner."""
+    p = pencere(KUCUK)
+    p.katman_ekle(kare("#00ff00"))
+    acilan, eski, bul = [], S.Onizleme.exec_, S.matbaa.profil_bul
+    S.Onizleme.exec_ = lambda o: (o.setAttribute(Qt.WA_DontShowOnScreen), o.setWindowState(Qt.WindowNoState), o.resize(1300, 800), o.show(), acilan.append(o))
+    prova = S.matbaa.prova
+    try:
+        S.matbaa.profil_bul = lambda _: None
+        p.onizle()
+        assert not acilan[-1].baski_d.isEnabled()
+        S.matbaa.profil_bul = lambda _: S.matbaa.SRGB  # bulutta CMYK profili yok; çeviri test_cmyk'ta denenir
+        S.matbaa.prova = lambda im, _: (Image.merge("RGB", im.split()[::-1]).rotate(180), 0.25)
+        p.onizle()
+        o = acilan[-1]
+        asil = o.im.pixelColor(150, 150).name()
+        o.baski_d.click()
+        assert "%25" in o.bilgi.text() and o.im.size() == S.QSize(600, 800) and o.im.pixelColor(449, 649).name() == asil == "#00ff00"
+        cek(o, "sayfa-prova")
+        o.baski_d.click()
+        assert o.im.pixelColor(150, 150).name() == asil and "baskıda" not in o.bilgi.text()
+    finally:
+        S.Onizleme.exec_, S.matbaa.profil_bul, S.matbaa.prova = eski, bul, prova
+        for o in acilan:
+            o.close()
+    kapat(p)
 
 
 def test_izgara_kitap(d, cek):
@@ -929,7 +962,7 @@ if __name__ == "__main__":
         for ad, f in (("sayfalar", test_sayfalar), ("fare", lambda: test_fare(cek)), ("ana sayfa", lambda: test_ana_sayfa(cek)),
                       ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("barkod", lambda: test_barkod(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
                       ("aktar", lambda: test_aktar(Path(d), cek)), ("pencere", test_pencere), ("bolum", lambda: test_bolum(cek)),
-                      ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("izgara ve kitap", lambda: test_izgara_kitap(Path(d), cek)),
+                      ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("prova", lambda: test_prova(cek)), ("izgara ve kitap", lambda: test_izgara_kitap(Path(d), cek)),
                       ("gorunus", lambda: test_gorunus(cek))):
             f()
             print("tamam", ad)

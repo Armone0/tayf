@@ -177,7 +177,7 @@
   {"id": "4.5", "ad": "Akan metin, taban çizgisi ve kitap düzeni", "m": "ulukayin", "d": "bitti", "pr": 160, "not": "Satırlar taban çizgisine oturur, sayfalar kitap gibi karşılıklı durur."},
   {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "bitti", "ilgili": ["qr"], "not": "Ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar."},
   {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "bitti", "not": "Ctrl+P: kâğıda sığdırma, gerçek boy, bir yüze birkaç sayfa, kitapçık."},
-  {"id": "4.8", "ad": "Matbaa için CMYK PDF", "m": "ulukayin", "d": "bitti", "pr": 160},
+  {"id": "4.8", "ad": "Matbaa için CMYK PDF ve ekranda baskı rengi", "m": "ulukayin", "d": "bitti", "pr": 160, "not": "Baskı rengi önizlemede de görülür."},
   {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]},
   {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "pdf", "d": "plan", "ilgili": ["pdfmodul"], "not": "Görsel, PDF ve belgeleri topluca çevirir; ana menüde PDF modülünün altında olacak. Word belgesi için bilgisayarda Word ya da LibreOffice gerekir. Ses ve video sonra.", "onay": "başlama"}
 ]},
