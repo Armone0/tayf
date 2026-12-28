@@ -21,6 +21,8 @@ from PyQt5.QtWidgets import QMessageBox
 import uygulama
 import video as V
 import videociz
+import videodosya as D
+import videopencere
 from ses import BLOK, HIZ
 
 WIN = sys.platform == "win32"
@@ -203,6 +205,54 @@ def test_proje(d):
     except OSError as e:
         assert "yok.mp4" in str(e)
     assert not [f for f in d.iterdir() if "yaziliyor" in f.name]
+
+
+def test_dosya(d):
+    """Taşınan dosyalar klasörde bulunup bağlanır, grupların içi de; paket başka yere taşınınca kendi dosyalarıyla açılır."""
+    a, b = video_uret(d / "a.mp4", n=30), video_uret(d / "b.mp4", 360, 640, 25, 50, renk=(40, 60, 210))
+    p = V.bos()
+    for y in (a, b, a):
+        V.klip_ekle(p, y, V.bilgi(y))
+    import dosya
+    import islem
+    import videogrup
+    islem.LUT_KLASOR = d / "lut"
+    videogrup.grupla(p, {2})
+    p["klipler"][0]["lut"] = dosya.lut_sakla("deneme", "LUT_3D_SIZE 2\n" + "\n".join(f"{r} {g} {b_}" for b_ in (0, 1) for g in (0, 1) for r in (0, 1)))
+    p["medya"]["kullanilmayan.mp4"] = V.bilgi(a)
+    (d / "yeni" / "alt").mkdir(parents=True)
+    (d / "yeni" / "yanlis").mkdir()
+    a.rename(d / "yeni" / "alt" / "A.mp4")  # Windows büyük küçük harf ayırmaz
+    b.rename(d / "yeni" / "b.mp4")
+    video_uret(d / "yeni" / "yanlis" / "b.mp4", n=6)  # aynı adda, daha kısa
+    assert D.eksikler(p) == [str(a), str(b), "kullanilmayan.mp4"]
+    L = D.ara(d / "yeni", p, D.eksikler(p))
+    assert L == {str(a): str(d / "yeni" / "alt" / "A.mp4"), str(b): str(d / "yeni" / "b.mp4")}, L
+    q = D.bagla(p, L)
+    assert D.eksikler(q) == ["kullanilmayan.mp4"] and [k["kare"] for k in q["klipler"]] == [k["kare"] for k in p["klipler"]]
+    c = V.Cizer(q["en"], q["boy"])
+    assert sayi(c.kare(q, 3)) == 3 and c.kare(q, 40)[180, 320, 2] > 180 and not c.bozuk
+    c.kapat()
+
+    a2 = d / "yeni" / "a.mp4"  # başka klasörde aynı adlı ikinci video
+    video_uret(a2, n=12)
+    V.klip_ekle(q, a2, V.bilgi(a2))
+    ilerleme = []
+    yol = D.paketle(d / "paket", q, "İşim", lambda i, n: ilerleme.append((i, n)) or True)
+    assert yol.name == "İşim.tvd" and ilerleme[-1][0] == ilerleme[-1][1] and Path(L[str(a)]).is_file()
+    (d / "paket").rename(d / "tasindi")
+    (d / "yeni").rename(d / "saklandi")
+    lut = islem.LUT_KLASOR / p["klipler"][0]["lut"]
+    lut.unlink()
+    r, eksik = V.proje_oku(d / "tasindi" / "İşim.tvd")
+    assert not eksik and lut.is_file() and sorted(Path(y).name.lower() for y in D.dosyalar(r)) == ["a (2).mp4", "a.mp4", "b.mp4"]
+    assert all(str(d / "tasindi") in y for y in D.dosyalar(r))
+    assert D.paketle(d / "yarim", r, "x", lambda i, n: False) is None and not (d / "yarim").exists()
+    try:
+        D.paketle(d / "olmaz", q, "x")
+        raise AssertionError
+    except OSError as e:
+        assert "bulunamadı" in str(e) and not (d / "olmaz").exists()
 
 
 def test_grup(d):
@@ -958,6 +1008,48 @@ def test_pencere(d):
     klasor = p.depo.klasor
     p.kayitli = p.gecmis[p.sira]
     assert w.close() and not (klasor and klasor.exists())
+
+
+def test_pencere_dosya(d):
+    """Projedeki video taşınınca pencerede bulunup bağlanır; paket sırada yazılır."""
+    a, b = video_uret(d / "a.mp4", n=30, hz=0), video_uret(d / "b.mp4", n=30, hz=0)
+    w = uygulama.Pencere()
+    w.bolume_git(9)
+    p = w.video
+    p.resize(1300, 820)
+    p.ekle([a, b])
+    bekle(lambda: not p.bekleyen)
+    p.sec(p.p["klipler"][0]["no"])
+    p.grupla()
+    p.gruba_gir(p.secili)
+    V.proje_yaz(d / "p.tvd", p._butun())
+    p.kayitli = p.gecmis[p.sira]
+    (d / "yeni").mkdir()
+    for y in (a, b):
+        y.rename(d / "yeni" / y.name)
+    p.kayiplari_bul, sakla = lambda: None, p.kayiplari_bul
+    p.proje_yukle(d / "p.tvd")
+    p.kayiplari_bul = sakla
+    p.gruba_gir(p.p["klipler"][0]["no"])
+    x = videopencere.KayipDosyalar(p, p._butun(), d)
+    assert x.liste.topLevelItemCount() == 2 and not x.tamam.isEnabled()
+    x.klasorde_ara(str(d))
+    bekle(lambda: not x.durduran)
+    assert len(x.bulunan) == 2 and x.tamam.isEnabled()
+    if cikti:
+        x.show()
+        x.grab().save(str(cikti / "kayip.png"))
+    x.accept()
+    p.yeniden_bagla(x.bulunan)
+    assert not p.grup_yolu and p.kaydedilmemis_mi()
+    p.git(5)
+    bekle(lambda: sayi(qdizi(p.ekran.resim)) == 5)
+    p.paketle(d)
+    bekle(lambda: not p.yaziliyor)
+    L = list(d.glob("* paketi/*.tvd"))
+    assert len(L) == 1 and not V.proje_oku(L[0])[1] and len(list(L[0].parent.glob("Dosyalar/*.mp4"))) == 2
+    p.kayitli = p.gecmis[p.sira]
+    w.close()
 
 
 def test_bol():

@@ -221,6 +221,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Bölüm, GIF ve ses kaydetme:** I bölümün başını, O sonunu işaretler; Dışa aktar'da türü seç.
 - **Grup:** klipleri Ctrl ile seçip Ctrl+G'ye bas; çift tıklayınca içini düzenlersin.
 - **Çok kamera:** aynı anı çeken videoları seç, Klip menüsünden eşleştir; oynatırken 1, 2, 3... ile kamera değiştir.
+- **Kayıp dosyalar ve paket:** taşıdığın videolar tek klasör seçmekle yeniden bağlanır; proje, kullandığı dosyalarla başka bilgisayara taşınır.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
