@@ -300,14 +300,14 @@ def betik_testi(d):
         except AssertionError:
             print(sorted(str(f.relative_to(d)) for f in d.rglob("*")))
             for f in G.yeni_yeri(k).glob("*"):
-                if f.name in ("gunluk.txt", "hata"):
-                    print(f.name, f.read_text(errors="replace"))
+                if f.name == "hata":
+                    print(f.read_text(errors="replace"))
             raise
         return k, ilk, gunluk.read_text().splitlines() if gunluk.exists() else []
 
     k, _, g = dene("olur", "acilir")
     assert G.surum(k / "_internal") == "9.9" and G.surum(G.eski_yeri(k) / "_internal") == "1.0", "eski sürüm yedekte"
-    assert (k / "projem.txt").read_text() == "benim" and g == ["--guncellendi"] and not G.yeni_yeri(k).exists()
+    assert (k / "projem.txt").read_text() == "benim" and g == ["--guncellendi"] and not G.yeni_yeri(k).exists(), (g, list(k.parent.rglob("*")))
     k, _, g = dene("coker", "coker")
     assert G.surum(k / "_internal") == "1.0" and (k / "projem.txt").exists() and g == ["--guncellendi", "--guncellenemedi acilmadi"], g
     G.temizle(k)

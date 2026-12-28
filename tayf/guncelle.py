@@ -243,7 +243,7 @@ def _ortam(k):
     return {a: os.pathsep.join(x for x in v.split(os.pathsep) if x.lower() != ic and not x.lower().startswith(ic + os.sep)) if a.upper() == "PATH" else v for a, v in d.items()}
 
 
-def _baslat(komut, k, cikti=subprocess.DEVNULL):
+def _baslat(komut, k):
     """Ayrı ve penceresiz işlem. Paketin kitaplık klasörü alt işlemlere geçmesin: geçerse eski klasörün dosyaları açık kalır."""
     if sys.platform != "win32":
         return subprocess.Popen(komut, env=_ortam(k), cwd=k.parent)
@@ -252,7 +252,7 @@ def _baslat(komut, k, cikti=subprocess.DEVNULL):
     f(None)
     try:
         return subprocess.Popen(komut, env=_ortam(k), cwd=k.parent, creationflags=subprocess.CREATE_NO_WINDOW, close_fds=True,
-                                stdin=subprocess.DEVNULL, stdout=cikti, stderr=cikti)
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     finally:
         if getattr(sys, "frozen", False):
             f(sys._MEIPASS)
@@ -393,9 +393,8 @@ def betigi_baslat(k, no=None, sure=180):
         (y / ad).unlink(missing_ok=True)
     (y / "kur.ps1").write_text(BETIK, encoding="ascii")
     p = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-    with open(y / "gunluk.txt", "w") as g:  # betiğin kendi hatası; yolunda giderse klasörle birlikte silinir
-        return _baslat([str(p), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(y / "kur.ps1"),
-                        "-No", str(no or os.getpid()), "-Hedef", str(k), "-Sure", str(sure)], k, g)
+    return _baslat([str(p), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(y / "kur.ps1"),
+                    "-No", str(no or os.getpid()), "-Hedef", str(k), "-Sure", str(sure)], k)
 
 
 def betik_durumu(k):
