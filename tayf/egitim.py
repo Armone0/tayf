@@ -420,6 +420,8 @@ def video_egitimi(p):
          lambda: [p.cizgi], None, None),
         ("Oynat", "<b>Boşluk</b> tuşu oynatır ve durdurur. Sağ ve sol ok tuşları kare kare gezdirir.", lambda: [p.cal_serit], None, lambda: p.caliyor or not p.p["klipler"]),
         ("Böl ve at", "<b>S</b> çubuğun durduğu yerden böler; istemediğin parçaya tıklayıp <b>Delete</b> ile sil, arkası kendiliğinden kapanır. <b>Q</b> klibin başını, <b>W</b> sonunu atar.", lambda: [p.cal_serit], None, None),
+        ("Yazı ve altyazı", "<b>T</b> çubuğun durduğu yere yazı, <b>Shift + T</b> altyazı koyar. Yazıyı görüntünün üstünde sürükle; zaman çizgisindeki kutusunun kenarından çekince süresi değişir.",
+         lambda: [p.ust_cubuk.widgetForAction(p.e_yazi), p.ust_cubuk.widgetForAction(p.e_altyazi)], None, None),
         ("Klibin ayarları", "Tıkladığın klibin sesi sağdan açılıp kısılır. Klip menüsünde öne alma, çoğaltma ve silme var.", lambda: [p.panel], None, None),
         ("MP4 kaydet", "<b>Dışa aktar</b> hepsini sesiyle tek video yapar. Beğendiğin bir kareyi de <b>Gönder</b> ile Ayzıt'a ya da Ülgen'e yollarsın.", lambda: [p.ust_ana], None, None),
     ])

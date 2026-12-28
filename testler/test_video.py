@@ -304,6 +304,45 @@ def test_pencere(d):
         p.e_geri.trigger()
     assert kareler() == [60, 60]
 
+    p.git(10)  # yazı: ekle, yaz, taşı, kısalt; klip kesilince onu izler
+    p.e_yazi.trigger()
+    assert p.yazi_kart.isVisible() and not p.klip_kart.isVisible() and not p.klip_isleri[0].isEnabled() and p.klip_isleri[3].isEnabled()
+    p.y_metin.setPlainText("Merhaba ğüşıöç")
+    p.y_boy.degisti.emit(20.0)
+    p.adim()
+    y = p.yazi()
+    assert (y["yazi"], y["yer"], y["kare"], y["boy"]) == ("Merhaba ğüşıöç", 10, 90, 0.2)
+    p.git(40)
+    bekle(lambda: (qdizi(p.ekran.resim)[150:390, 200:760, :3].min(2) > 240).mean() > 0.05)
+    r = p.ekran.kare_yeri()
+    basla, bit = r.center().toPoint(), (r.center() + QPoint(3, int(r.height() * 0.3))).toPoint()
+    QTest.mousePress(p.ekran, Qt.LeftButton, pos=basla)
+    p.ekran.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, bit, Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    QTest.mouseRelease(p.ekran, Qt.LeftButton, pos=bit)
+    assert p.yazi()["x"] == 0.5 and abs(p.yazi()["y"] - 0.8) < 0.02 and len(p.gecmis) == p.sira + 1
+    yazi_y = c.yerler[0].ust + 10
+    cek(QPoint(yer(50).x(), yazi_y), QPoint(yer(65).x(), yazi_y), QPoint(yer(70).x(), yazi_y))
+    assert abs(p.yazi()["yer"] - 30) <= 1
+    cek(QPoint(yer(p.yazi()["yer"] + 90).x() - 3, yazi_y), QPoint(yer(61).x(), yazi_y))
+    assert p.yazi()["yer"] + p.yazi()["kare"] == 60, "klip sınırına yapışır"
+    p.git(40)
+    p.e_son_kirp.trigger()
+    assert kareler() == [40, 60] and p.p["yazilar"][0]["kare"] == 40 - p.p["yazilar"][0]["yer"]
+    (d / "a.srt").write_text("1\n00:00:00,500 --> 00:00:01,000\n<i>Bir</i>\n\n2\n00:00:01,000 --> 00:00:02,000\nİki\nsatır\n", encoding="utf-8")
+    p.srt_yukle(d / "a.srt")
+    p.y_boy.degisti.emit(6.0)
+    p.adim()
+    assert [(y["yazi"], y["yer"], y["kare"], y["boy"]) for y in p.p["yazilar"][1:]] == [("Bir", 15, 15, 0.06), ("İki\nsatır", 30, 30, 0.06)]
+    if cikti:
+        p.grab().save(str(cikti / "video-yazi.png"))
+    p.sec(p.p["klipler"][0]["no"])
+    p.oge_sil()
+    assert [y["yazi"] for y in p.p["yazilar"]] == ["İki\nsatır"] and p.p["yazilar"][0]["yer"] == 0 and p.p["yazilar"][0]["kare"] == 20
+    while p.sira:
+        p.e_geri.trigger()
+        if kareler() == [60, 60] and not p.p["yazilar"]:
+            break
+
     c = p.cizgi  # ikinci klibi öne sürükle
     yer = lambda kare: QPoint(int(c.x(kare)), 60)
     QTest.mousePress(c, Qt.LeftButton, pos=yer(90))
@@ -345,7 +384,7 @@ def test_pencere(d):
     w.son_ac(str(d / "is.tvd"), 9)
     assert p.isVisible() and len(p.p["klipler"]) == 2
     p.sec(p.p["klipler"][0]["no"])
-    p.klip_sil()
+    p.oge_sil()
     p.kurtarma = d / "ara.tvd"
     V.proje_yaz(p.kurtarma, p.p)
     p.kurtar()
@@ -366,6 +405,65 @@ def test_bol():
     assert V.kisalt(p, 2, -1, -500) == -90 and p["klipler"][1]["bas"] == 0 and p["klipler"][1]["kare"] == 150, "başı videonun başına dek geri uzar"
     assert V.kisalt(p, 2, 1, 999) == 150 and V.kisalt(p, 2, 1, -999) == -299 and V.kisalt(p, 1, -1, 99) == 29
     assert [k["kare"] for k in p["klipler"]] == [1, 1]
+
+
+def test_yazi(d):
+    """Yazı görüntüye işlenir, hareketleri çalışır, klip değişince görüntüsünü izler, dosyaları geri okunur."""
+    import videoyazi as Y
+    p = V.bos()
+    p["medya"]["a"] = {"en": 640, "boy": 360, "fps": 30, "sure": 10.0, "ses": False, "donus": 0}
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 100, "ses": 1.0}, {"no": 2, "yol": "a", "bas": 5.0, "kare": 100, "ses": 1.0}]
+    y = V.yazi_ekle(p, 10, "Selam\nDünya", kare=60, renk="#ff0000", zemin="yok", boy=0.2)
+    yaz, siyah = Y.Yazici(640, 360), np.zeros((360, 640, 4), np.uint8)
+    for hareket in Y.HAREKETLER:
+        y["hareket"] = hareket
+        dolu = []
+        for i in (0, 30, 59):
+            im = siyah.copy()
+            yaz.isle(im, y, i, 30)
+            assert not im[..., :2].max() > 3, "yalnız kırmızı"
+            dolu.append(int(im[..., 2].astype(int).sum()))
+        assert dolu[1] > 1e6 and (dolu[0] == dolu[1] if hareket == "yok" else dolu[0] < dolu[1] * 0.8 and dolu[2] < dolu[1] * 0.9), (hareket, dolu)
+    k = Y.kutu(y, 640, 360)
+    dolu = np.argwhere(im[..., 2] > 0)
+    assert abs(k.center().x() - 0.5) < 1e-6 and k.top() * 360 <= dolu[:, 0].min() and dolu[:, 0].max() <= k.bottom() * 360
+    a, b = Y.kutu(y, 640, 360), Y.kutu(y, 1920, 1080)
+    assert abs(a.width() - b.width()) < 0.02 and abs(a.height() - b.height()) < 0.02, "önizleme ve dışa aktarma aynı"
+    for x in (-50, 600):  # görüntüden taşan yazı
+        Y.bindir(siyah.copy(), np.full((50, 100, 4), 255, np.uint8), x, -20)
+
+    def dene(yer, kare, degistir):
+        q = json.loads(json.dumps(p))
+        q["yazilar"][0].update(yer=yer, kare=kare)
+        eski = json.loads(json.dumps(q))
+        degistir(q)
+        n = V.esle(eski, q)
+        return n or (q["yazilar"][0]["yer"], q["yazilar"][0]["kare"])
+    sil = lambda q: q["klipler"].pop(0)
+    assert dene(10, 60, sil) == 1 and dene(110, 50, sil) == (10, 50) and dene(80, 50, sil) == (0, 30)
+    assert dene(110, 50, lambda q: q["klipler"].reverse()) == (10, 50)
+    assert dene(20, 60, lambda q: V.bol(q, 50)) == (20, 60), "bölünce yazı yerinde durur"
+    assert dene(20, 60, lambda q: V.kisalt(q, 1, -1, 30)) == (0, 50) and dene(20, 60, lambda q: V.kisalt(q, 1, 1, -50)) == (20, 30)
+    assert dene(150, 90, lambda q: V.kisalt(q, 1, 1, -50)) == (100, 90), "videodan taşan kısım durur"
+
+    for ek, icerik in (("srt", "1\r\n00:00:01,500 --> 00:00:02,000\r\nÇok <b>iyi</b>\r\n\r\n".encode("cp1254")), ("vtt", "WEBVTT\n\n00:01.500 --> 00:02.000 align:left\nÇok iyi\n".encode())):
+        (d / f"a.{ek}").write_bytes(icerik)
+        assert Y.srt_oku(d / f"a.{ek}") == [(1.5, 2.0, "Çok iyi")]
+    L = [(0.0, 1.25, "bir"), (3601.001, 3602.0, "iki\nüç")]
+    Y.srt_yaz(d / "b.srt", L)
+    assert Y.srt_oku(d / "b.srt") == L
+    try:
+        (d / "c.srt").write_text("yok")
+        Y.srt_oku(d / "c.srt")
+        raise AssertionError
+    except ValueError:
+        pass
+    V.yazi_ekle(p, 5, "alt", True, boy=0.07)
+    assert V.yazi_ekle(p, 50, "alt 2", True)["boy"] == 0.07, "yeni altyazı öncekilere benzer"
+    assert [(x["yer"], x["kare"]) for x in p["yazilar"][1:]] == [(5, 45), (50, 90)], "iki altyazı üst üste binmez"
+    assert V.yazi_ekle(p, 20, "ara", True)["kare"] == 30
+    V.proje_yaz(d / "y.tvd", p)
+    assert V.proje_oku(d / "y.tvd")[0]["yazilar"] == p["yazilar"]
 
 
 def test_calinan():

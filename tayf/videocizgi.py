@@ -4,7 +4,7 @@
 import json
 import threading
 from bisect import bisect_right
-from collections import deque
+from collections import deque, namedtuple
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +19,7 @@ ONDEN = 8  # çalarken önceden hazırlanan kare
 KUCUK_BOY = 46
 TEPE_HIZI = 50  # saniyede kaç ses tepesi saklanır
 CETVEL, SERIT, DALGA = 26, KUCUK_BOY, 34
+YAZI_BOY, EN_COK_SIRA = 22, 4
 KENAR_PAYI = 8  # klibin ucundan tutulan genişlik
 ADIMLAR = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600)
 
@@ -116,11 +117,15 @@ class KareIsci(QThread):
 
 
 class Ekran(QWidget):
-    """Önizleme: kareyi sığdırıp ortalar."""
+    """Önizleme: kareyi sığdırıp ortalar. Üstündeki yazı fareyle taşınır; yerler görüntünün oranıdır."""
+    basildi = pyqtSignal(QPointF)
+    suruklendi = pyqtSignal(QPointF)     # basılan yerden bu yana
+    birakildi = pyqtSignal()
+    cift = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        self.resim = None
+        self.resim, self.cerceve, self.kilavuz, self.bas = None, None, (False, False), None
         self.setMinimumSize(240, 160)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -138,7 +143,38 @@ class Ekran(QWidget):
         c.fillRect(self.rect(), QColor(tema.FOTO_ZEMIN))
         if self.resim:
             c.setRenderHint(QPainter.SmoothPixmapTransform)
-            c.drawImage(self.kare_yeri(), self.resim)
+            r = self.kare_yeri()
+            c.drawImage(r, self.resim)
+            c.setPen(QPen(QColor(tema.VURGU), 1, Qt.DashLine))
+            if self.cerceve:
+                s = self.cerceve
+                c.drawRect(QRectF(r.x() + s.x() * r.width(), r.y() + s.y() * r.height(), s.width() * r.width(), s.height() * r.height()))
+            if self.kilavuz[0]:
+                c.drawLine(QPointF(r.center().x(), r.top()), QPointF(r.center().x(), r.bottom()))
+            if self.kilavuz[1]:
+                c.drawLine(QPointF(r.left(), r.center().y()), QPointF(r.right(), r.center().y()))
+
+    def _oran(self, yer):
+        r = self.kare_yeri()
+        return QPointF((yer.x() - r.x()) / r.width(), (yer.y() - r.y()) / r.height())
+
+    def mousePressEvent(self, e):
+        if self.resim and e.button() == Qt.LeftButton:
+            self.bas = self._oran(e.pos())
+            self.basildi.emit(self.bas)
+
+    def mouseMoveEvent(self, e):
+        if self.bas is not None and self.resim:
+            self.suruklendi.emit(self._oran(e.pos()) - self.bas)
+
+    def mouseReleaseEvent(self, e):
+        if self.bas is not None:
+            self.bas, self.kilavuz = None, (False, False)
+            self.birakildi.emit()
+            self.update()
+
+    def mouseDoubleClickEvent(self, e):
+        self.cift.emit()
 
 
 def kucukler(yol, b):
@@ -167,11 +203,29 @@ def tepeler(ses):
     return (np.concatenate(L) / 32768).astype(np.float32) if L else np.zeros(0, np.float32)
 
 
+Yer = namedtuple("Yer", "tur no oge bas kare ust boy")
+
+
+def yerlestir(p):
+    """Zaman çizgisindeki öğelerin yerleri: üstte yazılar (üst üste binenler ayrı sırada), altında klipler."""
+    L, ust = [], CETVEL + 6
+    siralar = []
+    for y in sorted(p["yazilar"], key=lambda y: (y["altyazi"], y["yer"])):
+        i = next((i for i, son in enumerate(siralar) if son <= y["yer"]), None)
+        if i is None:
+            i = min(len(siralar), EN_COK_SIRA - 1)
+            siralar[i:] = [0]
+        siralar[i] = max(siralar[i], y["yer"] + y["kare"])
+        L.append(Yer("yazi", y["no"], y, y["yer"], y["kare"], ust + i * (YAZI_BOY + 3), YAZI_BOY))
+    ust += len(siralar) * (YAZI_BOY + 3)
+    return L + [Yer("klip", k["no"], k, n, k["kare"], ust, SERIT + DALGA) for k, n in video.baslangiclar(p)]
+
+
 class Cizgi(QWidget):
     """Zaman çizgisi: cetvel, art arda duran klipler ve oynatma çubuğu."""
     git = pyqtSignal(int)
     secildi = pyqtSignal(object)         # klip numarası ya da None
-    tasindi = pyqtSignal(int, int)       # klip numarası, yeni sırası
+    tasindi = pyqtSignal(int, int)       # klip numarası, yeni sırası; yazıda yeni karesi
     kirpiliyor = pyqtSignal(object, int) # kenarı çekilirken: geçici proje, gösterilecek kare
     kirpildi = pyqtSignal(int, int, int) # klip numarası, kenar (-1 baş, 1 son), kaç kare
     kaydi = pyqtSignal()                 # görünen yer ya da ölçek değişti
@@ -181,14 +235,16 @@ class Cizgi(QWidget):
         super().__init__()
         self.P = P
         self.p, self.olcek, self.sol, self.kare, self.secili = video.bos(), 4.0, 0.0, 0, None  # olcek: bir karenin pikseli
-        self.duran, self.tut, self.hedef, self.kirpma = None, None, None, 0
-        self.setFixedHeight(CETVEL + SERIT + DALGA + 14)
+        self.duran, self.tut, self.hedef, self.kirpma, self.yerler = None, None, None, None, []
+        self.yaz(self.p)
         self.setMouseTracking(True)
         self.setAccessibleName("Zaman çizgisi")
         self.setToolTip("Cetvele tıkla ya da sürükle: o ana git   Klibi sürükle: sırasını değiştir   Kenarından çek: kısalt   Ctrl + tekerlek: yakınlaş")
 
-    def yaz(self, p):
-        self.p = p
+    def yaz(self, p, sol=None):
+        self.p, self.yerler, self.sol = p, yerlestir(p), self.sol if sol is None else sol
+        self.klip_ust = max((y.ust for y in self.yerler), default=CETVEL + 6)
+        self.setFixedHeight(self.klip_ust + SERIT + DALGA + 8)
         self.tazele()
 
     def tazele(self):
@@ -249,7 +305,7 @@ class Cizgi(QWidget):
         c.setRenderHint(QPainter.Antialiasing)
         if self.hedef is not None:
             x = self.x(self.hedef)
-            c.fillRect(QRectF(x - 2, CETVEL, 4, SERIT + DALGA + 8), QColor(tema.YAZI))
+            c.fillRect(QRectF(x - 2, self.klip_ust - 4, 4, SERIT + DALGA + 8), QColor(tema.YAZI))
         x = self.x(self.kare)
         c.setPen(QPen(QColor(tema.VURGU), 1.5))
         c.drawLine(QPointF(x, 10), QPointF(x, self.height()))
@@ -275,10 +331,20 @@ class Cizgi(QWidget):
             c.drawText(QPointF(x + 4, CETVEL - 9), f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60:02d}:{s % 60:02d}")
             s += adim
         c.setRenderHint(QPainter.Antialiasing)
-        for k, n in video.baslangiclar(self.p):
-            r = QRectF(self.x(n), CETVEL + 6, k["kare"] * self.olcek, SERIT + DALGA)
+        for y in self.yerler:
+            r = QRectF(self.x(y.bas), y.ust, y.kare * self.olcek, y.boy)
             if r.right() > 0 and r.left() < self.width():
-                self._klip_ciz(c, k, r)
+                (self._klip_ciz if y.tur == "klip" else self._yazi_ciz)(c, y.oge, r)
+
+    def _yazi_ciz(self, c, y, r):
+        r, secili = r.adjusted(0.5, 0, -0.5, 0), y["no"] == self.secili
+        c.setPen(QPen(QColor(tema.VURGU), 2) if secili else Qt.NoPen)
+        c.setBrush(QColor(tema.LOGO[2 if y["altyazi"] else 1]))
+        c.drawRoundedRect(r.adjusted(1, 1, -1, -1) if secili else r, 4, 4)
+        bas = max(r.left(), 0) + 7
+        ad = c.fontMetrics().elidedText(" ".join(y["yazi"].split()) or "Boş yazı", Qt.ElideRight, int(min(r.right(), self.width()) - bas - 5))
+        c.setPen(QColor("#101010"))
+        c.drawText(QPointF(bas, r.top() + 15), ad)
 
     def _klip_ciz(self, c, k, r):
         ic = r.adjusted(0.5, 0, -0.5, 0)
@@ -326,40 +392,44 @@ class Cizgi(QWidget):
 
     # ---------- fare ----------
 
-    def klip_bul(self, yer):
-        if CETVEL + 6 <= yer.y() <= CETVEL + 6 + SERIT + DALGA:
-            x = video.bul(self.p, int(np.floor(self.kareye(yer.x()))))
-            return x and x[0]
-        return None
+    def oge(self, yer):
+        """Farenin altındaki öğenin yeri (Yer) ya da None; üst üste binenlerde sonra çizilen."""
+        t = self.kareye(yer.x())
+        return next((y for y in reversed(self.yerler) if y.ust <= yer.y() <= y.ust + y.boy and y.bas <= t < y.bas + y.kare), None)
 
     def kenar_bul(self, yer):
-        """(klip numarası, kenar -1 ya da 1); fare bir klibin ucunda değilse None."""
-        k = self.klip_bul(yer)
-        if k:
-            n = video.klip_bul(self.p, k["no"])[1]
-            a, b = self.x(n), self.x(n + k["kare"])
+        """(öğe numarası, kenar -1 ya da 1); fare bir öğenin ucunda değilse None."""
+        y = self.oge(yer)
+        if y:
+            a, b = self.x(y.bas), self.x(y.bas + y.kare)
             pay = min(KENAR_PAYI, (b - a) / 4)
             if yer.x() < a + pay:
-                return k["no"], -1
+                return y.no, -1
             if yer.x() > b - pay:
-                return k["no"], 1
+                return y.no, 1
         return None
 
-    def _yapis(self, t, p):
-        """t karesini oynatma çubuğuna ve klip sınırlarına yapıştırır."""
-        L = [self.kare, *(n for _, n in video.baslangiclar(p)), video.toplam(p)]
-        y = min(L, key=lambda n: abs(n - t))
-        return y if abs(y - t) * self.olcek < 7 else round(t)
+    def _yapis(self, t, p, no, uzunluk=0):
+        """t karesini oynatma çubuğuna, klip ve öbür öğelerin sınırlarına yapıştırır. uzunluk verilirse öğenin sonu da yapışır."""
+        L = {self.kare, 0, *(n for y in yerlestir(p) if y.no != no for n in (y.bas, y.bas + y.kare))}
+        n, y = min(((n, u) for n in L for u in (0, uzunluk)), key=lambda x: abs(x[0] - x[1] - t))
+        return max(0, n - y) if abs(n - y - t) * self.olcek < 7 else max(0, round(t))
 
     def _kirp(self, x):
         no, kenar, n, p, sol = self.tut[1:]
         q = json.loads(json.dumps(p))
-        fark = video.kisalt(q, no, kenar, self._yapis((x - 10) / self.olcek + sol, p) - n)
-        self.p, self.kirpma = q, fark
-        k, bas = video.klip_bul(q, no)
-        self.sol = sol - fark if kenar < 0 else sol  # başı çekilirken klibin sonu yerinde dursun
-        self.tazele()
+        self.kirpma = fark = video.kisalt(q, no, kenar, self._yapis((x - 10) / self.olcek + sol, p, no) - n)
+        tur, k, bas = video.oge_bul(q, no)
+        self.yaz(q, sol - fark if kenar < 0 and tur == "klip" else sol)  # klibin başı çekilirken sonu yerinde dursun
         self.kirpiliyor.emit(q, bas if kenar < 0 else bas + k["kare"] - 1)
+
+    def _tasi(self, x):
+        no, bas_x, p = self.tut[1:]
+        q = json.loads(json.dumps(p))
+        k = video.oge_bul(q, no)[1]
+        k["yer"] = self._yapis(k["yer"] + (x - bas_x) / self.olcek, p, no, k["kare"])
+        self.kirpma = k["yer"]
+        self.yaz(q)
 
     def _git(self, x):
         self.git.emit(max(0, min(round(self.kareye(x)), max(0, video.toplam(self.p) - 1))))
@@ -367,26 +437,32 @@ class Cizgi(QWidget):
     def mousePressEvent(self, e):
         if e.button() not in (Qt.LeftButton, Qt.RightButton):
             return
-        k, uc = self.klip_bul(e.pos()), self.kenar_bul(e.pos())
-        self.secildi.emit(k and k["no"])
+        k, uc = self.oge(e.pos()), self.kenar_bul(e.pos())
+        self.secildi.emit(k and k.no)
+        self.kirpma = None
         if e.button() == Qt.RightButton:
             if k:
                 self.menu_istendi.emit(e.globalPos())
         elif uc:
-            n = video.klip_bul(self.p, uc[0])[1] + (k["kare"] if uc[1] > 0 else 0)
-            self.tut, self.kirpma = ("kenar", *uc, n, self.p, self.sol), 0
+            self.tut = "kenar", *uc, k.bas + (k.kare if uc[1] > 0 else 0), self.p, self.sol
+        elif k and k.tur != "klip":
+            self.tut = "oge", k.no, e.x(), self.p
         else:
-            self.tut = ("klip", k["no"], e.x()) if k else ("cubuk",)
+            self.tut = ("klip", k.no, e.x()) if k else ("cubuk",)
             self._git(e.x())
 
     def mouseMoveEvent(self, e):
         if not self.tut:
             self.setCursor(Qt.SizeHorCursor) if self.kenar_bul(e.pos()) else self.unsetCursor()
             return
-        if self.tut[0] == "kenar":
+        tur = self.tut[0]
+        if tur == "kenar":
             self._kirp(e.x())
-        elif self.tut[0] == "cubuk":
+        elif tur == "cubuk":
             self._git(e.x())
+        elif tur == "oge":
+            if self.kirpma is not None or abs(e.x() - self.tut[2]) > 4:
+                self._tasi(e.x())
         elif self.hedef is not None or abs(e.x() - self.tut[2]) > 8:
             L = [n for _, n in video.baslangiclar(self.p)] + [video.toplam(self.p)]
             t = self.kareye(e.x())
@@ -398,12 +474,16 @@ class Cizgi(QWidget):
         tut, hedef, self.tut, self.hedef = self.tut, self.hedef, None, None
         self.unsetCursor()
         self.update()
-        if tut and tut[0] == "kenar":
-            self.p = tut[4]
-            if self.kirpma:
-                self.kirpildi.emit(*tut[1:3], self.kirpma)
+        if not tut:
+            return
+        if tut[0] in ("kenar", "oge"):
+            self.yaz(tut[4 if tut[0] == "kenar" else 3])  # asıl değişikliği pencere yapar
+            if self.kirpma is not None:
+                self.kirpildi.emit(*tut[1:3], self.kirpma) if tut[0] == "kenar" else self.tasindi.emit(tut[1], self.kirpma)
+            elif tut[0] == "oge":
+                self._git(e.x())
             self.kaydir(self.sol)
-        elif tut and tut[0] == "klip" and hedef is not None:
+        elif tut[0] == "klip" and hedef is not None:
             L = [n for _, n in video.baslangiclar(self.p)]
             eski = next(i for i, k in enumerate(self.p["klipler"]) if k["no"] == tut[1])
             yeni = bisect_right(L, hedef - 1)  # hedefin solunda kalan klip sayısı

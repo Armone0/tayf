@@ -32,7 +32,7 @@ MODULLER = {"simgehalka", "katman", "klasor", "psdoku", "cizim", "svgal", "sayfa
             "piksel", "pikselciz", "pikselkare", "pikseltablo", "pikselyazi", "pikselfoto", "pikselarac", "pikseldonus", "pikselkaro", "pikselfilm", "pikselcesit", "pikselhazir",
             "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimyapay", "hareket",
             "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "tahtaharita", "yuzen",
-            "video", "videomf", "videociz", "videocizgi"}
+            "video", "videomf", "videociz", "videocizgi", "videoyazi"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
 KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen", "test_video"}
 

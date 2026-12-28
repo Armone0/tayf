@@ -18,7 +18,7 @@ from ses import BLOK, HIZ
 
 UZANTILAR = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm", ".3gp", ".mts", ".m2ts")
 UZANTI = ".tvd"
-SURUM = 1
+SURUM = 2
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 3
 BOYLAR = {"Özgün boy": None, "1080p": 1080, "720p": 720, "480p": 480}  # kısa kenar
@@ -106,7 +106,7 @@ class Okuyucu:
 # ---------- proje ----------
 
 def bos():
-    return {"surum": SURUM, "en": 1920, "boy": 1080, "fps": 30, "medya": {}, "klipler": []}
+    return {"surum": SURUM, "en": 1920, "boy": 1080, "fps": 30, "medya": {}, "klipler": [], "yazilar": []}
 
 
 def fps_yuvarla(fps):
@@ -115,7 +115,7 @@ def fps_yuvarla(fps):
 
 
 def yeni_no(p):
-    return max((k["no"] for k in p["klipler"]), default=0) + 1
+    return max((k["no"] for k in p["klipler"] + p["yazilar"]), default=0) + 1
 
 
 def klip_ekle(p, yol, b, yer=None):
@@ -151,6 +151,14 @@ def bul(p, i):
     return None
 
 
+def oge_bul(p, no):
+    """("klip" ya da "yazi", öğe, zaman çizgisindeki ilk karesi)"""
+    for k, n in baslangiclar(p):
+        if k["no"] == no:
+            return "klip", k, n
+    return next((("yazi", y, y["yer"]) for y in p["yazilar"] if y["no"] == no), None)
+
+
 def klip_bul(p, no):
     """(klip, ilk karesi)"""
     return next((x for x in baslangiclar(p) if x[0]["no"] == no), None)
@@ -169,9 +177,17 @@ def bol(p, i):
 
 
 def kisalt(p, no, kenar, fark):
-    """Klibin başını (kenar -1) ya da sonunu (1) fark kare kaydırır; videonun elverdiği kadar uzar. Olan farkı döndürür."""
-    k, fps = klip_bul(p, no)[0], p["fps"]
-    if kenar < 0:
+    """Klibin ya da yazının başını (kenar -1) ya da sonunu (1) fark kare kaydırır; klip videonun elverdiği kadar uzar. Olan farkı döndürür."""
+    (tur, k, _), fps = oge_bul(p, no), p["fps"]
+    if tur == "yazi":
+        if kenar < 0:
+            fark = max(-k["yer"], min(fark, k["kare"] - 1))
+            k["yer"] += fark
+            k["kare"] -= fark
+        else:
+            fark = max(1, k["kare"] + fark) - k["kare"]
+            k["kare"] += fark
+    elif kenar < 0:
         fark = max(-int(k["bas"] * fps + 0.05), min(fark, k["kare"] - 1))
         k["bas"] = max(0.0, k["bas"] + fark / fps)
         k["kare"] -= fark
@@ -180,6 +196,56 @@ def kisalt(p, no, kenar, fark):
         fark = max(1, min(k["kare"] + fark, en_cok)) - k["kare"]
         k["kare"] += fark
     return fark
+
+
+def yazi_ekle(p, i, yazi, altyazi=False, kare=None, **bicim):
+    """i. kareden başlayan yazı; altyazılar ortak görünür, yenisi öncekilerin biçimini alır."""
+    from videoyazi import BICIM, HAZIR
+    y = {"no": yeni_no(p), "altyazi": altyazi, "yazi": yazi, "yer": i, "kare": kare or round(3 * p["fps"]), **BICIM, **(HAZIR["Altyazı"] if altyazi else {}), **bicim}
+    eski = next((x for x in p["yazilar"] if x["altyazi"]), None) if altyazi else None
+    if eski:
+        y.update({a: eski[a] for a in BICIM})
+    if altyazi:  # altyazılar üst üste binmesin: öncekini kısalt, sonrakine değmeden bit
+        for x in p["yazilar"]:
+            if x["altyazi"] and x["yer"] < i:
+                x["kare"] = min(x["kare"], i - x["yer"])
+            elif x["altyazi"] and x["yer"] > i:
+                y["kare"] = min(y["kare"], x["yer"] - i)
+    p["yazilar"].append(y)
+    return y
+
+
+def esle(eski, p):
+    """Klipler değişince yazılar üstünde durdukları görüntüyü izler: kesilen yerin yazısı kısalır ya da silinir. Silinen yazı sayısını döndürür."""
+    fps, yerler = p["fps"], {k["no"]: (k, n) for k, n in baslangiclar(p)}
+    eskiler = baslangiclar(eski)
+    yeniler = [x for no, x in yerler.items() if no not in {k["no"] for k, _ in eskiler}]  # bölmenin ikinci parçaları
+    son, kalan = toplam(eski), []
+    for y in p["yazilar"]:
+        yer, kare = None, max(0, y["yer"] + y["kare"] - max(son, y["yer"]))  # videonun sonundan taşan kısım olduğu gibi kalır
+        for k, n in eskiler:
+            a, b = max(y["yer"], n) - n, min(y["yer"] + y["kare"], n + k["kare"]) - n
+            if a >= b:
+                continue
+            s, s1 = k["bas"] + a / fps, k["bas"] + b / fps
+            ayni = yerler.get(k["no"])
+            adaylar = [x for x in (ayni, *yeniler) if x and x[0]["yol"] == k["yol"]]
+            while s < s1 - 0.5 / fps:
+                q = next((x for x in adaylar if x[0]["bas"] - 0.5 / fps <= s < x[0]["bas"] + (x[0]["kare"] - 0.5) / fps), None)
+                if q is None:  # bu an artık yok; klibin kalan ilk karesine atla
+                    s = min((x[0]["bas"] for x in adaylar if x[0]["bas"] > s), default=s1)
+                    continue
+                son_an = min(s1, q[0]["bas"] + q[0]["kare"] / fps)
+                yer = q[1] + round((s - q[0]["bas"]) * fps) if yer is None else yer
+                kare += round((son_an - s) * fps)
+                s = son_an
+        if yer is None and kare:
+            yer = toplam(p) + max(0, y["yer"] - son)
+        if kare:
+            kalan.append({**y, "yer": yer, "kare": kare})
+    silinen = len(p["yazilar"]) - len(kalan)
+    p["yazilar"] = kalan
+    return silinen
 
 
 def kare_ornek(p, i):
@@ -197,7 +263,7 @@ class Cizer:
     """Projenin karelerini verilen boyda üretir. Açıldığı iş parçacığında kullanılır."""
 
     def __init__(self, en, boy):
-        self.en, self.boy, self.acik, self.bozuk = en, boy, {}, {}
+        self.en, self.boy, self.acik, self.bozuk, self.yazici = en, boy, {}, {}, None
 
     def _okuyucu(self, p, k):
         """Aynı dosyanın iki klibi ayrı okuyucu ister: geçişte sarma beklenmez."""
@@ -213,6 +279,18 @@ class Cizer:
 
     def kare(self, p, i):
         """BGRX (boy, en, 4); klip yoksa ya da dosyası açılamazsa siyah."""
+        im = self._goruntu(p, i)
+        L = [y for y in p["yazilar"] if y["yer"] <= i < y["yer"] + y["kare"]]
+        if L:
+            if self.yazici is None:
+                import videoyazi
+                self.yazici = videoyazi.Yazici(self.en, self.boy)
+            im = im.copy()  # okuyucu bu kareyi yeniden verebilir
+            for y in sorted(L, key=lambda y: y["altyazi"]):  # altyazı en üstte
+                self.yazici.isle(im, y, i - y["yer"], p["fps"])
+        return im
+
+    def _goruntu(self, p, i):
         x = bul(p, i)
         im = self._klip_karesi(p, x[0], x[0]["bas"] + (i - x[1]) / p["fps"]) if x else None
         if im is None:
@@ -403,6 +481,16 @@ def proje_yaz(yol, p):
         gecici.unlink(missing_ok=True)
 
 
+def _yazi_oku(p, y):
+    from videoyazi import BICIM, HAREKETLER, ZEMINLER
+    x = {"no": yeni_no(p), "altyazi": bool(y["altyazi"]), "yazi": str(y["yazi"])[:2000], "yer": max(0, int(y["yer"])), "kare": max(1, int(y["kare"]))}
+    x.update({a: type(v)(y.get(a, v)) for a, v in BICIM.items()})
+    x.update(boy=min(1.0, max(0.01, x["boy"])), x=min(1.5, max(-0.5, x["x"])), y=min(1.5, max(-0.5, x["y"])))
+    x["zemin"] = x["zemin"] if x["zemin"] in ZEMINLER else "yok"
+    x["hareket"] = x["hareket"] if x["hareket"] in HAREKETLER else "yok"
+    return x
+
+
 def proje_oku(yol):
     """(proje, bulunamayan dosyaların adları). Bozuk dosyada ValueError."""
     yol = Path(yol)
@@ -426,6 +514,8 @@ def proje_oku(yol):
             p["medya"][str(f)] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"])}
         for k in d["klipler"]:
             p["klipler"].append({"no": yeni_no(p), "yol": yeni[k["yol"]], "bas": max(0.0, float(k["bas"])), "kare": max(1, int(k["kare"])), "ses": min(2.0, max(0.0, float(k["ses"])))})
+        for y in d.get("yazilar", []):
+            p["yazilar"].append(_yazi_oku(p, y))
         return p, eksik
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise ValueError("Bu dosya bir Tayf video projesi değil ya da bozulmuş.") from e
