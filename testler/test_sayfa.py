@@ -20,6 +20,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import akis
 import katman as K
 import liste
 import sayfa as S
@@ -841,6 +842,80 @@ def test_cmyk(d):
         assert b"/OutputIntents" in (d / "profil.pdf").read_bytes() and np.abs(ciz("profil.pdf")[1] - x).mean() < 40
 
 
+def test_izgara_kitap(d, cek):
+    """Taban çizgisi ızgarası ve kitap düzeni: satırlar çizgilerde, sayfalar karşılıklı, kaydet aç aynı."""
+    p = pencere(dict(KUCUK, izgara=20.0, sutun=2))
+    s, g = p.s, S.izgara(p.bilgi)
+
+    def tabanlar(k):
+        T = k.matris()
+        return [T.map(QPointF(0, r.y() + r.ascent())).y() for r in k.duzen()[0]]
+
+    def oturdu(k):
+        t = tabanlar(k)
+        return len(t) > 1 and all(abs((y - g[1]) / g[0] - round((y - g[1]) / g[0])) < 0.02 for y in t)
+    for boy, x, y in ((12, 100, 113), (17, 350, 151.5)):
+        p.yazi_ekle(dict(YAZI, metin="bir iki üç dört beş altı yedi sekiz dokuz on " * 6, boy=boy), QPointF(x, y))
+        k = s.katman()
+        k.yazi["yuk"] = 300
+        k.degisti()
+        assert not oturdu(k)
+        p.izgaraya_oturt()
+        assert oturdu(k) and p.kutu_izgara.isChecked()
+        k.y += 7.3  # taşınınca satırlar yeniden oturur
+        assert oturdu(k)
+        k.olcek = 1.3
+        assert oturdu(k)
+        assert akis.sigan(k, k.yazi["metin"]) == sum(r.textLength() for r in k.duzen()[0])
+        p._kutu_yaz(yuk=0)
+        assert not k.tasti() and oturdu(k)
+        p._bekleyeni_yaz()
+    cek(p, "sayfa-izgara")
+    p.belge_ayarla({**p.bilgi, "izgara": 30.0})
+    g = S.izgara(p.bilgi)
+    assert all(oturdu(k) for k in s.katmanlar)
+    p.git(-1)
+    g = S.izgara(p.bilgi)
+    assert p.bilgi["izgara"] == 20 and all(oturdu(k) for k in s.katmanlar)
+    p.belge_ayarla({**p.bilgi, "izgara": 0.0})
+    assert not any(k.yazi.get("izgara") for k in s.katmanlar)
+    p.git(-1)
+
+    # kitap: ilk sayfa tek, sonrakiler çift; ana sayfa solda aynalı
+    for _ in range(3):
+        p.sayfa_ekle()
+    p.sayfaya_git(-1)
+    p.katman_ekle(kare(x=520, y=60, boy=40))
+    p.belge_ayarla({**p.bilgi, "kitap": 1, "cilt": 10.0})
+    pay = S.px(p.bilgi, 10)
+    assert abs(S.sutunlar(p.bilgi, 0)[0][0] - S.sutunlar(p.bilgi, 1)[0][0] - pay) < 1e-6
+    beklenen = {0: None, 1: (1, 2), 2: (-1, 1), 3: None}
+    for i, komsu in beklenen.items():
+        p.sayfaya_git(i)
+        assert s.komsu == komsu, (i, s.komsu)
+        assert s.altlik[0].x == (60 if i in (1, 3) else 540), (i, s.altlik[0].x)
+    p.sayfaya_git(1)
+    p.katman_ekle(kare("#0000cc", x=300, y=400))
+    orta = s.gorunus().map(QPointF(s.w, s.h / 2))
+    assert abs(orta.x() - s.width() / 2) < 1
+    p.sayfaya_git(2)
+    renk = s.grab().toImage()
+    q = s.gorunus().map(QPointF(350 - s.w, 450)) * s.devicePixelRatioF()
+    assert renk.pixelColor(int(q.x()), int(q.y())).blue() > renk.pixelColor(int(q.x()), int(q.y())).red() + 60  # karşı sayfa soluk görünür
+    cek(p, "sayfa-kitap")
+    QTest.mouseClick(s, Qt.LeftButton, Qt.NoModifier, ekran(p, 300 - s.w, 200))
+    assert p.yer == 1
+    p._bitir()
+    p._yenile()
+    S.belge_yaz(d / "kitap.tsf", p._belge())
+    b = S.belge_oku(d / "kitap.tsf")
+    assert b["bilgi"] == p.bilgi and [k.yazi["izgara"] for k in b["sayfalar"][0]] == [S.izgara(p.bilgi)] * 2
+    e = S.BelgePenceresi(None, "Belge ayarları", p.bilgi)
+    assert {a: v for a, v in e.deger().items() if a in p.bilgi} == p.bilgi
+    e.deleteLater()
+    kapat(p)
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -854,6 +929,7 @@ if __name__ == "__main__":
         for ad, f in (("sayfalar", test_sayfalar), ("fare", lambda: test_fare(cek)), ("ana sayfa", lambda: test_ana_sayfa(cek)),
                       ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("barkod", lambda: test_barkod(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
                       ("aktar", lambda: test_aktar(Path(d), cek)), ("pencere", test_pencere), ("bolum", lambda: test_bolum(cek)),
-                      ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("gorunus", lambda: test_gorunus(cek))):
+                      ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("izgara ve kitap", lambda: test_izgara_kitap(Path(d), cek)),
+                      ("gorunus", lambda: test_gorunus(cek))):
             f()
             print("tamam", ad)

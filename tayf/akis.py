@@ -14,10 +14,24 @@ def _duz_ek(metin):
     return (metin.split(None, 1) or [""])[0][:80]
 
 
+def satir_yeri(k, boy, cikis):
+    """(ilk satırın üstü, satırdan satıra iniş), kutunun pikseliyle. boy, cikis: harf yüksekliği ve taban çizgisinin satır üstüne uzaklığı.
+    Kutu ızgaraya oturuyorsa taban çizgileri sayfadaki çizgilere denk gelir; satır aralığı çizginin en yakın katı olur."""
+    y = k.yazi
+    inis, g = boy * y["aralik"] / 100, y.get("izgara")
+    if not g or k.aci % 360 or k.pers:
+        return 0.0, inis
+    adim, bas = g
+    ust = k.y - y["yuk"] / 2 * k.olcek  # yazının üst kenarı sayfada
+    ilk = math.ceil((ust + cikis * k.olcek - bas) / adim - 1e-6) * adim + bas
+    return (ilk - ust) / k.olcek - cikis, max(1, math.ceil(inis * k.olcek / adim - 0.25)) * adim / k.olcek
+
+
 def sigan(k, metin):
     """k kutusuna metnin başından kaç harf sığar? Bir satır bile sığmazsa 0."""
     y, f = k.yazi, k._font()
-    olcu, ust, i = QFontMetricsF(f), 0.0, 0
+    olcu, i = QFontMetricsF(f), 0
+    ust, inis = satir_yeri(k, olcu.height(), olcu.ascent())
     secenek = QTextOption(Qt.AlignLeft)
     secenek.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
     while i <= len(metin):
@@ -31,7 +45,7 @@ def sigan(k, metin):
             if ust + olcu.height() > y["yuk"] + 0.5:
                 d.endLayout()
                 return i + s.textStart()
-            ust += olcu.height() * y["aralik"] / 100
+            ust += inis
         d.endLayout()
         i = son + 1
     return len(metin)
