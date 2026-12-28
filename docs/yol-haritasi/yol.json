@@ -155,13 +155,13 @@
   {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "bitti", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Tulpar, Ulukayın ve Umay'ın Gönder menüsünde.", "pr": 225},
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "bitti", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara. Adımlar adla saklanır, başlamadan denenir.", "pr": 223}
 ]},
-{"id":"faz3","no":"Faz 3","ad":"Tasarım ve şablonlar","tarih":"","ozet":"Marka, şablon ve yazı stilleri bitti; üç küçük iş kaldı.","isler":[
+{"id":"faz3","no":"Faz 3","ad":"Tasarım ve şablonlar","tarih":"","ozet":"Marka, şablon ve yazı stilleri bitti; son bir iş kaldı.","isler":[
   {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "tasarim", "d": "bitti", "not": "Birden çok marka saklanır, tasarıma tek tıkla uygulanır.", "pr": 142},
   {"id": "3.2", "ad": "Boyuta uyarlama", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Gönderiyi hikâyeye ya da kapağa çevirme.", "pr": 59},
   {"id": "3.3", "ad": "Daha çok şablon", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "tasarimmodul"], "not": "52 hazır tasarım: takvim, duvar kâğıdı, özgeçmiş, menü, belge ve kapaklar da var.", "pr": 142},
   {"id": "3.4", "ad": "Renk geçişli yazı, gölge ve dış çizgi", "m": "tulpar", "d": "bitti", "ilgili": ["ayarkatman"], "not": "Ülgen ve Ulukayın'da da var. Neon, içi boş, yankı gibi efektler de sağ panelde.", "pr": 226},
   {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "tasarim", "d": "bitti", "bekler": ["3.1"], "not": "Birbirine yakışan yazı tipi ikilileri de tek tıkla uygulanır.", "pr": 142},
-  {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "plan"},
+  {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "bitti", "ilgili": ["3.4"], "not": "Harfler noktalarından çekilir; dış çizgi, renk geçişi ve efektler de şekil olur.", "pr": 227},
   {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tasarim", "d": "bitti", "ilgili": ["ikon", "tasarimmodul"], "not": "160'tan çok şekil, çerçeve, renkli çıkartma, çizgi, süs ve ikon; 14 desen, 6 doku.", "pr": 142},
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "plan", "ilgili": ["gonder"]},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["3.1"], "pr": 142}

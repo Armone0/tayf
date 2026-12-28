@@ -1167,6 +1167,11 @@ class Sayfa(DuzenStudyo):
         else:
             self._kutu_uygula(k, d)
 
+    def _cevrilmez(self, k):
+        return super()._cevrilmez(k) or ("Akan yazı şekle çevrilmez. Önce Akan yazı > Akıştan çıkar." if k.yazi.get("akis") else
+                                         "Sayfa numarası her sayfada değişir, şekle çevrilmez." if self.yer < 0 and NUMARA in k.yazi["metin"] else
+                                         "Metin kutuya sığmıyor. Önce kutuyu metne uydur." if k.tasti() else "")
+
     def _yazi_duzenle(self, k):
         if not self.s.katman():
             self.statusBar().showMessage("Bu sayfada seçili bir katman yok.", 5000)
