@@ -276,9 +276,11 @@ irm https://raw.githubusercontent.com/Armone0/tayf/main/install.ps1 | iex
 
 Elle kurmak istersen:
 
-1. **[Tayf-2.19-windows.zip](https://github.com/Armone0/tayf/releases/latest/download/Tayf-2.19-windows.zip)** dosyasını indir. Python gerekmez, yapay zekâ modelleri içindedir.
+1. **[Son sürümün sayfasını](https://github.com/Armone0/tayf/releases/latest)** aç, *Assets* altındaki `-windows.zip` ile biten dosyayı indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. Bir modülü ilk açtığında kısa bir eğitim önerir.
+
+Sonraki sürümlere *Yardım > Güncellemeleri denetle* ile geçersin.
 
 > Windows "bilgisayarınızı korudu" uyarısı gösterebilir, çünkü uygulama dijital olarak imzalı değil. Devam etmek istersen **Ek bilgi > Yine de çalıştır**. İçin rahat etmezse aşağıdaki gibi kaynaktan çalıştırabilirsin.
 

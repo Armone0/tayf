@@ -21,6 +21,8 @@ from PyQt5.QtWidgets import QApplication, QMessageBox, QWidget
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import ayarpencere
 import gecis
+import guncelle
+import guncellepencere
 import katman as K
 import mockuppencere
 import piksel
@@ -583,8 +585,31 @@ def paneller(d):
     assert not w.muzik.e_panel
     p.kayitli = p.sira
     ayarlar(w, d)
-    w.close()
+    guncelleme(w)
     assert w.kapandi
+
+
+def guncelleme(w):
+    """Güncelleme ana menüden açılır, sonucu bildirilir, kurmak için Tayf kapanır. Ağ ve klasör işi test_guncelle.py'de."""
+    guncelle.son_surum = lambda: guncelle.Surum("999", "- yeni", "", 0, "")
+    w.menu_goster()
+    w.menu.guncelle_d.click()
+    g = w.guncelleme
+    bekle(lambda: g.durum == guncellepencere.DURDU)
+    assert g.isVisible() and "999" in g.baslik.text() and "kaynak koddan" in g.yazi.text()
+    for sonuc, metin in (((True, ""), "kuruldu"), ((False, "Yeni sürüm açılmadı."), "eski sürüm açıldı")):
+        w.guncelleme_sonucu(sonuc)
+        k = QApplication.activeModalWidget()
+        assert metin in k.text() and k.parent() is w.menu
+        k.close()
+        QTest.qWait(50)
+    soru, sorulan = QMessageBox.question, []
+    QMessageBox.question = lambda *a, **k: sorulan.append(a[1]) or QMessageBox.No
+    g.durum = guncellepencere.INIYOR
+    assert not w.guncelleme_icin_kapat() and sorulan == ["Güncelleme iniyor"]
+    QMessageBox.question = soru
+    g.durum = guncellepencere.KURULUYOR
+    assert w.guncelleme_icin_kapat() and not g.isVisible()
 
 
 class BicimSayaci(QObject):
@@ -662,6 +687,8 @@ def ayarlar(w, d):
         w.bolume_git(i)
         m = next(x.menu() for x in w.ekrandaki().menuBar().actions() if x.text().replace("&", "") == "Düzen")
         assert m.actions()[-1].shortcut().toString() == "Ctrl+,"
+        y = next(x.menu() for x in w.ekrandaki().menuBar().actions() if x.text().replace("&", "") == "Yardım")
+        assert y.actions()[-1].text() == "Güncellemeleri denetle...", MODULLER[i][0]
     m.actions()[-1].trigger()
     assert w.ayar_pencere.isVisible()
     w.ayar_pencere.close()

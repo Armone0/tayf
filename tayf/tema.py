@@ -181,6 +181,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "asagi": "M10 4v12 M5 11l5 5 5-5",
     "one": "M3 3h9v9H3z M4.500 4.500h6v6h-6z M6 6h3v3H6z M7.500 7v1 M15 8h2v9H8v-2",
     "arkaya": "M12 5.500V3H3v9h2.500 M3.500 4.500h7 M3.500 6h2.500 M4.500 4v7 M8 8h9v9H8z",
+    "guncelle": "M10 3v9.500 M6.500 9L10 12.500 13.500 9 M4 13v4h12v-4",
     "ok_asagi": "M4 7l6 6 6-6",
     "ok_yukari": "M4 13l6-6 6 6",
     "ok_sag": "M7 4l6 6-6 6",

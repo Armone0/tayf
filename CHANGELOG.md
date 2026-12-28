@@ -2,6 +2,16 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Uygulama içinden güncelleme:** *Yardım > Güncellemeleri denetle* (her modülde) ve ana menünün sağ üstündeki düğme. Yeni sürüm varsa yeniliklerini gösterir, sen çalışırken indirir, doğrular ve bu bilgisayarda dener. *Şimdi kur* deyince Tayf kapanıp yeni sürümle açılır; kaydedilmemiş iş varsa önce sorulur. Eski sürüm yanındaki `.eski` klasöründe kalır, yenisi açılmazsa geri gelir. Kendiliğinden denetlemez.
+
+### Düzeltildi
+
+- README'deki indirme bağlantısı eski bir sürümü gösteriyordu; artık her zaman son sürümün sayfasına gider.
+
 ## [2.32] - 2026-12-28
 
 ### Eklendi

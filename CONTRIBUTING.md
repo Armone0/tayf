@@ -53,6 +53,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `gecis.py` | Pencere geçişi ve animasyonu, yumuşak tekerlek, panel, menü ve düğme geçişleri, koyu başlık çubuğu |
 | `kutucek.py` | Sayı kutularını fareyle çekerek ayarlama; geçmişe yazan işlev `kutucek.ertele` ile çekişin bitmesini bekler |
 | `ders.py`, `ayzitders.py` | Dersler penceresi; Ayzıt derslerinin metinleri, örnek ayarları ve uygulama adımları |
+| `guncelle.py`, `guncellepencere.py` | Uygulama içinden güncelleme: indirme, doğrulama ve klasörü değiştiren betik; penceresi. Sürüm numarası `CHANGELOG.md`'nin en üstünden okunur |
 | `tepsi.py` | Ana menü kapatılınca saatin yanında bekleme; ikinci kez başlatılan Tayf bekleyeni uyandırır |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
 | `klasor.py`, `psdoku.py` | Ülgen'in katman klasörleri; PSD ve PSB açma |
@@ -119,6 +120,8 @@ Modeller indirilmiş olmalı:
 pip install pyinstaller
 python exe_yap.py
 ```
+
+Uygulama içinden güncelleme sürümde `Tayf-<numara>-windows.zip` adlı dosyayı arar; içindeki `Tayf` klasörü `dist/Tayf`'tır.
 
 ## Kod nasıl yazılıyor?
 
