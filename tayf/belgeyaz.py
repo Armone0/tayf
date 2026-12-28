@@ -30,6 +30,7 @@ def _hazirla(s):
     if alt:
         s.kenar[3] = min(s.boy * 0.45, max(s.kenar[3], s.alt_uzak + max(alt)))
     B.sayfa_olcusu(s)
+    _tablo_ustleri(s)
     L, H = s.doc.documentLayout(), s.doc.pageSize().height()
     bas, n = None, 0
     for b in B.bloklar(s.doc):
@@ -49,6 +50,22 @@ def _hazirla(s):
             bas = None
         elif bas is None:
             bas = b
+
+
+def _tablo_ustleri(s):
+    """Tek sayfaya sığan tabloyu üstündeki paragraftan ayırır; bölünen tabloda bu boşluk her sayfada yinelenirdi."""
+    L, H, degisti = s.doc.documentLayout(), s.doc.pageSize().height(), False
+    for t in s.doc.rootFrame().childFrames():
+        f = t.frameFormat()
+        ust = f.property(B.TABLO_USTU) or 0
+        q = L.frameBoundingRect(t) if ust > f.topMargin() else None
+        if q is not None and int(q.top() / H) == int((q.bottom() + ust) / H):
+            f.setTopMargin(ust)
+            t.setFrameFormat(f)
+            degisti = True
+    if degisti:
+        s.doc.setPageSize(QSizeF())
+        B.sayfa_olcusu(s)
 
 
 def _sutun_sayisi(s):
@@ -83,14 +100,14 @@ def _doc_ciz(c, doc, r):
     _kenarlar(c, doc, r)
     b = QAbstractTextDocumentLayout.PaintContext()
     b.palette.setColor(QPalette.Text, Qt.black)
-    b.clip = r.adjusted(0, 2, 0, -2)  # sınıra değen komşu sayfa satırı görünmeden PDF'e yazılmasın
+    b.clip = r
     L.draw(c, b)
     for t in doc.rootFrame().childFrames():  # Qt, sayfada bölünen tablonun o sayfadaki alt çizgisini çizmez
         if isinstance(t, QTextTable):
             q, h = L.frameBoundingRect(t), t.cellAt(t.rows() - 1, 0).format().toTableCellFormat()
             if q.top() < r.bottom() - 1 < q.bottom() - 2 and h.bottomBorder() > 0:
                 c.setPen(QPen(h.bottomBorderBrush(), h.bottomBorder()))
-                x, y = q.left() + t.format().leftMargin(), r.bottom() - t.format().topMargin()
+                x, y = q.left() + t.format().leftMargin(), r.bottom() - B.SAYFA_PAYI * B.KAT / 2 - t.format().topMargin()
                 c.drawLine(QPointF(x, y), QPointF(x + sum(g.rawValue() for g in t.format().columnWidthConstraints()), y))
 
 
@@ -149,7 +166,7 @@ def sayfalar(belge):
         for b in B.bloklar(s.doc) if s.yuzenler else ():
             for i in json.loads(b.blockFormat().property(B.YUZEN) or "[]"):
                 y = yer.blockBoundingRect(b).top()
-                yuzen.setdefault(int(y / H), []).append((s.yuzenler[i], y % H / s.k))
+                yuzen.setdefault(int(y / H), []).append((s.yuzenler[i], y % H / s.k - B.SAYFA_PAYI))
         def sutun_x(j, s=s, en=en):
             return s.kenar[0] + j * (en + s.sutun_ara)
         for i in range(n):
@@ -175,8 +192,9 @@ def sayfalar(belge):
                     c.save()
                     c.translate(sutun_x(j), s.kenar[1])
                     c.scale(1 / s.k, 1 / s.k)
-                    c.translate(0, -p * H)
-                    r = QRectF(-20 * s.k, p * H, W + 40 * s.k, H)
+                    pay = B.SAYFA_PAYI * s.k
+                    c.translate(0, -p * H - pay)
+                    r = QRectF(-20 * s.k, p * H + pay / 2, W + 40 * s.k, H - pay)
                     c.setClipRect(r.adjusted(-s.kenar[0] * s.k, 0, s.kenar[2] * s.k, 0))
                     _doc_ciz(c, s.doc, r)
                     c.restore()

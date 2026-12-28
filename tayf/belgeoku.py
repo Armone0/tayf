@@ -34,7 +34,8 @@ KAT = 10.0  # kâğıt düzeninde 1 punto kaç birim: yazı ölçüsü tam sayı
 EN_COK_XML, EN_COK_RESIM, EN_COK_METIN = 80 << 20, 200 << 20, 40 << 20
 SAYFA_NO, SAYFA_SAYISI = "\ue000", "\ue001"  # üst ve alt bilgide, basılırken yerine sayı yazılır
 CERCEVE, YUZEN = QTextFormat.UserProperty + 1, QTextFormat.UserProperty + 2  # paragrafın kenar çizgileri; sayfada serbest duran resimler
-SONRAKIYLE = QTextFormat.UserProperty + 3
+SONRAKIYLE, TABLO_USTU = QTextFormat.UserProperty + 3, QTextFormat.UserProperty + 4
+SAYFA_PAYI = 6.0  # dizerken sayfaların arasında bırakılan boşluk, punto: komşu sayfanın ilk satırı bu sayfaya görünmeden yazılmasın
 # Wingdings ve Symbol yazı tiplerinin sık kullanılan işaretleri
 ISARET = {0xA7: "▪", 0xB7: "•", 0xFC: "✓", 0xFB: "✗", 0xFE: "☑", 0xFD: "☒", 0xA8: "◻", 0x6F: "□", 0x71: "❑", 0xD8: "➢", 0x76: "❖", 0xE0: "→", 0xDF: "←", 0x6E: "■", 0x6C: "●", 0x4A: "☺", 0x28: "☎", 0x2A: "✉"}
 HIZA = {"center": Qt.AlignHCenter, "right": Qt.AlignRight, "end": Qt.AlignRight, "both": Qt.AlignJustify, "distribute": Qt.AlignJustify}
@@ -1105,11 +1106,9 @@ class _Docx:
                 break
             baslik += 1
         f.setHeaderRowCount(min(baslik, len(satirlar) - 1))
-        f.setTopMargin(k)  # bölündüğü sayfaların başındaki çizgi görünsün; Qt bu boşluğu her sayfada bırakır, paragraf arası bu yüzden buraya yazılmaz
-        if y.son and not y.bos:
-            q = y.c.blockFormat()
-            q.setBottomMargin(y.son[0] * k)
-            y.c.setBlockFormat(q)
+        f.setTopMargin(k)  # bölündüğü sayfaların başındaki çizgi görünsün; Qt bu boşluğu her sayfada bırakır, paragraf arası bu yüzden ayrı tutulur
+        if y.son:
+            f.setProperty(TABLO_USTU, y.son[0] * k)
         m = len(satirlar)
         t = y.c.insertTable(m, n, f)
         for i, L in enumerate(hucreler):
@@ -1381,4 +1380,9 @@ def _kopyala(kaynak, hedef, x):
 def sayfa_olcusu(s):
     """Bölümün belgesini sütun boyunda sayfalara dizer."""
     en, boy = s.ic()
-    s.doc.setPageSize(QSizeF(en * s.k, boy * s.k))
+    f, pay = s.doc.rootFrame().frameFormat(), SAYFA_PAYI * s.k
+    if f.topMargin() != pay:
+        f.setTopMargin(pay)
+        f.setBottomMargin(pay)
+        s.doc.rootFrame().setFrameFormat(f)
+    s.doc.setPageSize(QSizeF(en * s.k, boy * s.k + 2 * pay))
