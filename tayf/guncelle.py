@@ -300,6 +300,7 @@ def hazirla(s, k, ilerle, dur):
 
 # --- yerine koyma ---
 
+# İşlev adları PowerShell'in kısa adlarıyla çakışmamalı (Ac = Add-Content); kısa ad öne geçer.
 # Windows PowerShell 5.1. ASCII kalmalı: BOM'suz dosyada Türkçe harfler bozulur.
 BETIK = r"""param([int]$No, [string]$Hedef, [int]$Sure = 180)
 $ErrorActionPreference = 'Stop'
@@ -325,7 +326,7 @@ function Sil($d) {
         catch { if ($i -ge 10) { throw }; Start-Sleep -Milliseconds 500 }
     }
 }
-function Ac($klasor, $secenek) {
+function Calistir($klasor, $secenek) {
     $b = New-Object Diagnostics.ProcessStartInfo
     $b.FileName = Join-Path $klasor 'Tayf.exe'
     $b.Arguments = $secenek
@@ -359,7 +360,7 @@ try {
     Get-ChildItem -LiteralPath $eski -Force | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Hedef $_.Name)) } |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $Hedef -Recurse -Force }
     $neden = 'acilmadi'
-    $y = Ac $Hedef '--guncellendi'
+    $y = Calistir $Hedef '--guncellendi'
     $son = (Get-Date).AddSeconds($Sure)
     while (-not (Var 'acildi')) {
         if ($y.HasExited -or (Get-Date) -gt $son) { throw 'acilmadi' }
@@ -378,7 +379,7 @@ catch {
         } catch { $yer = $eski }  # yerine donemedi ama calisir durumda
     }
     try { Yaz 'hata' "${neden}: $ayrinti" } catch { }
-    Ac $yer "--guncellenemedi $neden" | Out-Null
+    Calistir $yer "--guncellenemedi $neden" | Out-Null
     exit
 }
 try { Sil $is } catch { }
