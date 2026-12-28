@@ -37,6 +37,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, müziği uydurma:** *Videonun süresine uydur* şarkıyı video kadar kısaltır ya da uzatır. Şarkı hızlanmaz: birbirine benzeyen yerleri bulunup aralarından atlanır, vuruş kaymaz, şarkı kendi sonuyla biter. Asıl dosya değişmez.
 - **Tepegöz, ham videonun rengi:** Renk bölümünde *Videonun bütün parçaları* seçilince renk ayarları kesilen parçaların hepsine birden işler; sonradan eklenen parçalar da o renkle gelir. Klibin kendi rengi onun üstüne biner.
 - **Tepegöz, gizleme ve kilitleme:** seçili klip, yazı, katman ya da müzik *Klip > Gizle* (Ctrl+Shift+H) ile silinmeden kapatılır, *Kilitle* (Ctrl+L) ile yanlışlıkla değişmesi, taşınması ve silinmesi önlenir. Bütün yazılar, altyazılar, üst katmanlar ya da müzikler birlikte de gizlenir.
+- **Tepegöz, izleyen kadraj:** yatay çekilmiş videoyu dikey yaparken *Kadraj bir şeyi izlesin* deyip kişiye ya da nesneye tıklarsın; kadraj klip boyunca onu ortada tutar, kenarda boşluk bırakmaz. Sonuç anahtar kareler olarak yazılır, elle de düzeltilir.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27

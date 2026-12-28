@@ -642,8 +642,8 @@ def maske_matrisi(p, k, a, en, boy):
     return w, h, np.vstack([videoefekt.matris(w, h, en, boy, k["sigdirma"], k["kay"], *(d[ad] for ad in ("x", "y", "boyut", "aci"))), (0, 0, 1)])
 
 
-def maske_izle(p, k, a, dur=lambda: False):
-    """Maskenin a. kareden sonra klibin sonuna dek görüntüyü izleyen yerleri; videomaske.izle'nin verdikleri. dur() doğru olunca bırakır."""
+def maske_izle(p, k, a, dur=lambda: False, d=None):
+    """d: maskenin ilk karedeki ayarları, verilmezse klibinkiler. Maskenin a. kareden sonra klibin sonuna dek görüntüyü izleyen yerleri; videomaske.izle'nin verdikleri. dur() doğru olunca bırakır."""
     en, boy = sigdir(p["en"], p["boy"], 640, 640)
     c = Cizer(en, boy)
 
@@ -658,9 +658,54 @@ def maske_izle(p, k, a, dur=lambda: False):
                 return
             yield im if k["yol"] == AYAR else videoefekt.don(im, k["don"], k["ayna"])
     try:
-        return list(videomaske.izle(kareler(), anahtar.coz(k, a)))
+        return list(videomaske.izle(kareler(), d or anahtar.coz(k, a)))
     finally:
         c.kapat()
+
+
+def kadraj_noktasi(p, k, a, yer):
+    """Çerçevede yer (oranla) noktasında duran şeyin klibin karesindeki yeri, oranla."""
+    w, h, m = maske_matrisi(p, k, a, p["en"], p["boy"])
+    x, y, _ = np.linalg.inv(m) @ (yer[0] * p["en"], yer[1] * p["boy"], 1)
+    return x / w, y / h
+
+
+def kadraj_izle(p, k, a, nokta, dur=lambda: False, ilerle=lambda o: None):
+    """Klibin a. karesinde nokta'da duran şeyi ortada tutan ayarlar: (yazılacak ayarlar, izlenen kare sayısı). Çerçeve hep dolu kalır. Durdurulursa None."""
+    w, h = (b := p["medya"][k["yol"]])["en"], b["boy"]
+    w, h = (h, w) if k["don"] % 180 else (w, h)
+    en = 0.2 * min(1, h / w)
+    d = {**KLIP, "maske": "daire", "maske_x": nokta[0], "maske_y": nokta[1], "maske_en": en, "maske_boy": en * w / h}
+    duz = {**k, "sabit": k["sabit"], "maske": "", "akis": False}
+    ileri = maske_izle(p, duz, a, dur, d)
+    ilerle(0.5)
+    ters = {**duz, "ters": not k["ters"], "no": -1}  # geriye doğru okumak pahalı; ters oynayan kopyası ileri okunur
+    geri = maske_izle({**p, "klipler": [ters]}, ters, k["kare"] - 1 - a, dur, d) if a and "hiz" not in k["anahtar"] else []
+    if dur():
+        return None
+    L = np.array([x[:2] for x in geri[::-1]] + [nokta] + [x[:2] for x in ileri])
+    ilk, izlenen = a - len(geri), len(L)
+    L = np.concatenate([np.repeat(L[:1], ilk, 0), L, np.repeat(L[-1:], k["kare"] - ilk - izlenen, 0)])
+    s = max(1.0, 0.25 * p["fps"])
+    n = int(3 * s)
+    g = np.exp(-0.5 * (np.arange(-n, n + 1) / s) ** 2)
+    L = np.stack([np.convolve(np.pad(c, n, "edge"), g / g.sum(), "valid") for c in L.T], 1)
+    W, H = p["en"], p["boy"]
+    q = {**k, "sigdirma": "doldur", "kay": 0, "aci": 0.0, "hareket": "yok", "boyut": max(1.0, k["boyut"]), "anahtar": {}}
+    w, h = boyutu(p, q, W, H)
+    w, h = (h, w) if k["don"] % 180 else (w, h)
+    if max(w * q["boyut"] / W, h * q["boyut"] / H) < 1.08:  # kayacak yer yoksa biraz yakınlaşır
+        q["boyut"] = 1.4
+    yeni = {}
+    for i, (ad, uzun, cerceve) in enumerate((("x", w * q["boyut"], W), ("y", h * q["boyut"], H))):
+        pay = max(0.0, (uzun - cerceve) / 2 / cerceve)  # bundan çok kayınca kenar görünür
+        v = np.clip(0.5 - (L[:, i] - 0.5) * uzun / cerceve, 0.5 - pay, 0.5 + pay)
+        yeni[ad] = [[t, x, "duz"] for t, x in videomaske.sadelestir([[t, float(x)] for t, x in enumerate(v)], 0.002)] if len(v) > 1 else [[0, float(v[0]), "duz"]]
+        if np.ptp(v) < 0.004:
+            q[ad] = float(v.mean())
+            del yeni[ad]
+    anahtarlar = {**{ad: M for ad, M in k["anahtar"].items() if ad not in ("x", "y", "boyut", "aci")}, **yeni}
+    return {**{ad: q[ad] for ad in ("sigdirma", "kay", "aci", "hareket", "boyut", "x", "y")}, "anahtar": anahtarlar}, izlenen
 
 
 def ses_ekle(p, i, yol, bas=0.0, kare=None, **ayar):
