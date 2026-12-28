@@ -2,11 +2,16 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [2.30] - 2026-12-28
+## [Yayınlanmadı]
 
 ### Eklendi
 
 - **Ayzıt dersleri:** Yardım menüsünde (Shift+F1) ve ana menüdeki Eğitim düğmesinde. Yedi kurs, 27 ders: Başlangıç, Işık, Renk, Çerçeve ve onarım, Maskeler, Detay, İş akışı. Her derste yazı, gerçek fotoğraflarla karşılaştırmalar ve Ayzıt'ın üstünde adım adım yapılan bir uygulama var. Biten dersler işaretlenir.
+
+## [2.30] - 2026-12-28
+
+### Eklendi
+
 - **Barkod:** *Katman > Barkod* (Tulpar, Ulukayın ve Umay) ürün (EAN-13, EAN-8, UPC-A), koli (ITF-14) ve harf rakam (Code 128, Code 39) barkodu çizer. Eksik denetim rakamını hesaplar, yanlış numarayı söyler. Vektördür, baskıda standart boyda gelir; *Listeden üret* ile her sayfanınki ayrı olur.
 - **Yazdırma:** Ctrl+P, Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Mergen, Akana ve Bitig'de. Kâğıdı basmadan görürsün; kâğıda sığdırır, doldurur, gerçek boyunda ya da verdiğin ende basar. Bir yüze 2, 4 ya da 9 sayfa koyar, ortadan katlanan kitapçık dizer, çift taraflı basar. Ayzıt'ta şeritte seçili fotoğrafların hepsini basar.
 - **Bitig, belge tarama:** *Dosya > Belge tara* (Ctrl+Shift+T) kâğıdın telefonla çekilmiş fotoğraflarını PDF yapar. Kâğıdın köşelerini kendisi bulur, eğik çekileni düzeltir, gölgeyi siler, kâğıdı beyazlatır. Köşeleri sürükleyip düzeltirsin; renkli, gri ya da siyah beyaz yazı seçilir. Birkaç fotoğraf birlikte taranır.
