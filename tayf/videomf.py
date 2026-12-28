@@ -126,6 +126,16 @@ def _yeni(islev, *a):
     return Nesne(p.value)
 
 
+def _oznitelikler(*ciftler):
+    p = c_void_p()  # öbürlerinden farklı: sonuç ilk sırada
+    _plat.MFCreateAttributes.restype = HR
+    _bak(_plat.MFCreateAttributes(byref(p), c_uint32(4)), "MFCreateAttributes")
+    o = Nesne(p.value)
+    for a, d in ciftler:
+        o.SetUINT32(a, d)
+    return o
+
+
 def _al(yontem, *a):
     p = c_void_p()
     yontem(*a, byref(p))
@@ -169,9 +179,7 @@ def _medya_turu(*ciftler):
 
 def _oku_ac(yol, ceviri):
     _basla()
-    oz = _yeni(_plat.MFCreateAttributes, c_uint32(2))
-    if ceviri:
-        oz.SetUINT32(GELISMIS_CEVIRI, 1)
+    oz = _oznitelikler((GELISMIS_CEVIRI, int(ceviri)))
     return _yeni(_rw.MFCreateSourceReaderFromURL, c_wchar_p(str(yol)), c_void_p(oz.p))
 
 
@@ -331,8 +339,7 @@ class Yazici:
                     raise
 
     def _ac(self, yol, sesli, bit_hizi, donanim):
-        oz = _yeni(_plat.MFCreateAttributes, c_uint32(2))
-        oz.SetUINT32(DONANIM, donanim)
+        oz = _oznitelikler((DONANIM, donanim))
         self.w = _yeni(_rw.MFCreateSinkWriterFromURL, c_wchar_p(str(yol)), None, c_void_p(oz.p))
         ortak = ((TUR, VIDEO), (BOY, (self.en, self.boy)), (KARE_HIZI, (round(self.fps * 1000), 1000)), (PIKSEL_ORANI, (1, 1)), (TARAMA, 2), (MATRIS, 1), (ARALIK, 2))
         self.video = self._akis(_medya_turu(*ortak, (ALT_TUR, _bicim("H264")), (BIT_HIZI, bit_hizi), (PROFIL, 100)), _medya_turu(*ortak, (ALT_TUR, _bicim("NV12")), (ADIM, self.en)))
