@@ -270,8 +270,8 @@ def betik_testi(d):
     subprocess.run([Path(os.environ["SystemRoot"]) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe", "/nologo", f"/out:{d / 'sahte.exe'}", str(d / "p.cs")], check=True)
     exe = (d / "sahte.exe").read_bytes()
 
-    def dene(ad, mod, once="", sure=60, kur_=True):
-        """(klasör, betiğin ilk yanıtı). once: başka işlemin seçeneği."""
+    def dene(ad, mod, *acilan, once="", sure=60, kur_=True):
+        """(klasör, betiğin ilk yanıtı). acilan: Tayf'ın sırayla hangi seçeneklerle açılacağı. once: başka işlemin seçeneği."""
         k = d / f"Tayf {ad} [ş]"
         kur(k, exe=exe)
         (k / "projem.txt").write_text("benim")
@@ -296,28 +296,28 @@ def betik_testi(d):
                 p.wait()
         gunluk = k.with_name(k.name + ".gunluk")
         try:
-            bekle(lambda: gunluk.exists() or ilk != "tamam" or not kur_, 30)
+            bekle(lambda: (gunluk.read_text().splitlines() if gunluk.exists() else []) == list(acilan), 30)  # açılan işlem günlüğe betik bittikten sonra da yazabilir
         except AssertionError:
-            print(sorted(str(f.relative_to(d)) for f in d.rglob("*")))
+            print(gunluk.exists() and gunluk.read_text(), sorted(str(f.relative_to(d)) for f in d.rglob("*")))
             for f in G.yeni_yeri(k).glob("*"):
                 if f.name == "hata":
                     print(f.read_text(errors="replace"))
             raise
-        return k, ilk, gunluk.read_text().splitlines() if gunluk.exists() else []
+        return k, ilk
 
-    k, _, g = dene("olur", "acilir")
+    k, _ = dene("olur", "acilir", "--guncellendi")
     assert G.surum(k / "_internal") == "9.9" and G.surum(G.eski_yeri(k) / "_internal") == "1.0", "eski sürüm yedekte"
-    assert (k / "projem.txt").read_text() == "benim" and g == ["--guncellendi"] and not G.yeni_yeri(k).exists(), (g, list(k.parent.rglob("*")))
-    k, _, g = dene("coker", "coker")
-    assert G.surum(k / "_internal") == "1.0" and (k / "projem.txt").exists() and g == ["--guncellendi", "--guncellenemedi acilmadi"], g
+    assert (k / "projem.txt").read_text() == "benim" and not G.yeni_yeri(k).exists()
+    k, _ = dene("coker", "coker", "--guncellendi", "--guncellenemedi acilmadi")
+    assert G.surum(k / "_internal") == "1.0" and (k / "projem.txt").exists()
     G.temizle(k)
     assert not G.yeni_yeri(k).exists() and not G.eski_yeri(k).exists()
-    k, _, g = dene("takilir", "takilir", sure=3)
-    assert G.surum(k / "_internal") == "1.0" and g[-1] == "--guncellenemedi acilmadi"
-    k, _, g = dene("vazgecti", "acilir", kur_=False)
-    assert G.surum(k / "_internal") == "1.0" and G.surum(G.eski_yeri(k) / "_internal") == "0.9" and not g
-    k, ilk, g = dene("mesgul", "acilir", "--mcp")
-    assert ilk == "mesgul" and G.surum(k / "_internal") == "1.0" and not g
+    k, _ = dene("takilir", "takilir", "--guncellendi", "--guncellenemedi acilmadi", sure=3)
+    assert G.surum(k / "_internal") == "1.0"
+    k, _ = dene("vazgecti", "acilir", kur_=False)
+    assert G.surum(k / "_internal") == "1.0" and G.surum(G.eski_yeri(k) / "_internal") == "0.9"
+    k, ilk = dene("mesgul", "acilir", once="--mcp")
+    assert ilk == "mesgul" and G.surum(k / "_internal") == "1.0"
     k = d / "Tayf bozuk"
     kur(k, exe=exe)
     G._baglan = Sunucu(paket(mod="bozuk", exe=exe))
