@@ -435,9 +435,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 64, 43, True, pay=0, birak=False), tur)
                                                 for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 4)
         f.addWidget(self.efekt_izgara)
-        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(objectName="bosluk"), None, {}
-        QVBoxLayout(self.efekt_panel).setContentsMargins(0, 0, 0, 0)
-        f.addWidget(self.efekt_panel)
+        f.addWidget(self.efekt_panel)  # öbür modüllerin Yazı görünüşü kartından
         self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yazi_panel)
 
     def _sayfa_paneli(self):
@@ -1011,52 +1009,15 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.bekle.start()
         self._katman_goster()
 
-    def _efekt_yaz(self, f):
-        """Seçili yazıların efektini f(yazı) ile değiştirir; yazı yerinden oynamaz."""
-        for x in self._hedefler():
-            if x.yazi:
-                self._kutu_uygula(x, {"efekt": f(x.yazi)})
-        self.s.update()
-        self.bekle.start()
-        self._katman_goster()
-
-    def efekt_sec(self, tur):
-        self._efekt_yaz(lambda y: tur and yaziefekt.yeni(tur, y["renk"]))
-
-    def _efekt_ayarla(self, alan, v):
-        """Kaydırıcı yalnız aynı efekti taşıyan yazılara işler."""
-        tur = self.efekt_kurulu
-        self._efekt_yaz(lambda y: {**y["efekt"], alan: v} if (y.get("efekt") or {}).get("tur") == tur else y.get("efekt"))
-
-    def _efekt_rengi(self, alan, ad):
-        r = QColorDialog.getColor(QColor(self.s.katman().yazi["efekt"][alan]), self, ad)
-        if r.isValid():
-            self._efekt_ayarla(alan, r.name())
+    def _yazi_gor_goster(self, k):
+        self.yazi_gor_panel.hide()  # yazının bütün ayarları yazi_panel'de
 
     def _efekt_goster(self, e):
-        tur = e and e["tur"]
+        super()._efekt_goster(e)
         for k in self.efekt_izgara.kutucuklar:
-            if k.secili != (k.tur == tur):
-                k.secili = k.tur == tur
+            if k.secili != (k.tur == self.efekt_kurulu):
+                k.secili = k.tur == self.efekt_kurulu
                 k.update()
-        if self.efekt_kurulu != tur:
-            d = self.efekt_panel.layout()
-            while d.count():
-                o = d.takeAt(0).widget()
-                o.hide()
-                o.deleteLater()
-            self.efekt_kurulu, self.efekt_kutu = tur, {}
-            for a, ad, _ in yaziefekt.TURLER[tur][1] if tur else ():
-                b = self.efekt_kutu[a] = QPushButton(f" {ad}")
-                b.clicked.connect(lambda _, a=a, ad=ad: self._efekt_rengi(a, ad))
-                d.addWidget(b)
-            for a, ad, az, cok, ilk in yaziefekt.TURLER[tur][2] if tur else ():
-                b = self.efekt_kutu[a] = Kaydirici(ad, az, cok, 1, ilk, arac=True)
-                b.degisti.connect(lambda v, a=a: self._efekt_ayarla(a, v))
-                d.addWidget(b)
-        self.efekt_panel.setVisible(bool(tur))
-        for a, b in self.efekt_kutu.items():
-            b.yaz(e[a]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(e[a]))
 
     @staticmethod
     def _genislet(k, d):

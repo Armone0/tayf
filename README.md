@@ -88,6 +88,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - Kalem ile köşe ve eğri çizme; noktalar sonradan düzenlenir, büyütünce bozulmaz
 - Şekilleri birleştirme, çıkarma, kesiştirme; kavisli yazı
+- **Yazı görünüşü:** renk geçişi, gölge, dış çizgi, neon ve benzeri efektler; Ülgen ve Ulukayın'da da var
 - Birkaç şekli birlikte seçme, gruplama, kilitleme, hizalama ve aralık eşitleme; ızgara ve cetvel
 - Tulpar ile Ulukayın arasında kopyala-yapıştır
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma

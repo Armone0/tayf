@@ -5,8 +5,8 @@ import math
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPainterPathStroker, QPen
+from PyQt5.QtCore import QPointF, Qt
+from PyQt5.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPainterPathStroker, QPen
 
 # tur: (ad, [(renk alanı, adı, başlangıç)], [(alan, ad, en az, en çok, başlangıç)])
 TURLER = {
@@ -79,6 +79,25 @@ def _yay(a, r):
     h, w = a.shape[:2]
     k = cv2.resize(a, (max(1, w // n), max(1, h // n)), interpolation=cv2.INTER_AREA)
     return cv2.resize(cv2.GaussianBlur(k, (0, 0), r / n), (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def gecis_ucu(yol, e):
+    """Renk geçişinin başladığı ve bittiği nokta: harflerin kapladığı yer kadar."""
+    r, a = yol.boundingRect(), math.radians(e["aci"])
+    u = (abs(r.width() * math.cos(a)) + abs(r.height() * math.sin(a))) / 2
+    d = QPointF(u * math.cos(a), u * math.sin(a))
+    return r.center() - d, r.center() + d
+
+
+def dolgu(yol, y):
+    """Harflerin içi: düz renk ya da renk geçişi."""
+    e = y.get("efekt")
+    if not e or e["tur"] != "gecis":
+        return QBrush(QColor(y["renk"]))
+    g = QLinearGradient(*gecis_ucu(yol, e))
+    g.setColorAt(0, QColor(y["renk"]))
+    g.setColorAt(1, QColor(e["renk"]))
+    return QBrush(g)
 
 
 def _zemin_yolu(yol, satirlar, boy, e):
@@ -158,15 +177,12 @@ def ciz(im, yol, y, s, satirlar):
         c.scale(s, s)
         c.fillPath(_zemin_yolu(yol, satirlar, b, e), QColor(e["renk"]))
         c.end()
+    elif y.get("golge"):  # geçişli yazıda düz gölge de olur
+        isik("#000000", b * 0.05, b * 0.04, 0.75)
     if t in ("bos", "kayik"):
         yol = yol.simplified()  # üst üste binen harf parçalarının iç çizgileri görünmesin
         bas(im, None, cizgi=renk, kalin=b * e["kalin"] / 100)
         return
     if t == "gecis":
-        r, a = yol.boundingRect(), math.radians(e["aci"])
-        u = (abs(r.width() * math.cos(a)) + abs(r.height() * math.sin(a))) / 2
-        g = QLinearGradient(r.center().x() - u * math.cos(a), r.center().y() - u * math.sin(a), r.center().x() + u * math.cos(a), r.center().y() + u * math.sin(a))
-        g.setColorAt(0, renk)
-        g.setColorAt(1, QColor(e["renk"]))
-        renk = g
+        renk = dolgu(yol, y)
     bas(im, renk, cizgi=kr, kalin=2 * kenar)

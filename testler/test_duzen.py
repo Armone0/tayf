@@ -863,6 +863,73 @@ def test_harf(d):
     assert K.proje_oku(d / "h.fdk", S.Metin)[2][0].yazi["harf"] == 50
 
 
+def test_yazi_gorunusu(d, cek):
+    """Ülgen, Tulpar ve Ulukayın'da yazıya geçiş, gölge ve dış çizgi panelden verilir; yazı yerinden oynamaz, PDF ve SVG'de vektör kalır."""
+    yazi = {"metin": "HHHHHH", "font": "Montserrat", "boy": 160, "renk": "#ff0000", "kalin": True, "italik": False}
+    for ad, sinif, tur in (("ulgen", K.Studyo, K.Katman), ("tulpar", Cizim, K.Katman), ("ulukayin", S.Sayfa, S.Metin)):
+        if sinif is S.Sayfa:
+            p = pencere()
+        else:
+            p = kur(sinif=Cizim) if sinif is Cizim else K.Studyo()
+            if sinif is K.Studyo:
+                p.setAttribute(Qt.WA_DontShowOnScreen)
+                p.resize(1280, 800)
+                p.show()
+                p.belge_ac(1000, 800, [K.Katman("zemin", 500, 400, foto(1000, 800))], "x")
+        assert p.yazi_gor_panel.isHidden(), ad
+        k = tur("y", p.s.w / 2, p.s.h / 2, yazi={**(S.KUTU if tur is S.Metin else {}), **yazi})
+        p.katman_ekle(k)
+        orta = k.x, k.y
+        assert not p.yazi_gor_panel.isHidden() and not p.yazi_golge.isHidden() and p.yazi_kenar_renk.isHidden()
+        p.efekt_tur.setCurrentIndex(p.efekt_tur.findData("gecis"))
+        p.efekt_tur.activated.emit(p.efekt_tur.currentIndex())
+        p._efekt_ayarla("renk", "#0000ff")
+        im, r = K.birlestir([k], p.s.w, p.s.h), k.matris().map(k._yazi_yolu()).boundingRect()
+        renkler = [im.pixelColor(x, y) for y in (round(r.center().y() + r.height() * 0.3),) for x in range(round(r.left()), round(r.right())) if im.pixelColor(x, y).alpha() == 255]
+        assert renkler[3].red() > 230 and renkler[-3].blue() > 230 and 90 < renkler[len(renkler) // 2].red() < 165, ad
+        p.yazi_kenar._yeni(6)
+        p.yazi_golge.click()
+        assert k.yazi["kenar"] == 6 and type(k.yazi["kenar"]) is int and k.yazi["golge"] and not p.yazi_kenar_renk.isHidden()
+        assert abs(k.x - orta[0]) < 0.01 and abs(k.y - orta[1]) < 0.01, ad
+        im = K.birlestir([k], p.s.w, p.s.h)
+        assert im.pixelColor(round(r.right() + 4), round(r.center().y())).name() == "#000000", "dış çizgi"
+        assert 0 < im.pixelColor(round(r.right() + 13), round(r.bottom() + 10)).alpha() < 255, "geçişli yazının gölgesi de olur"
+        p.adim()
+        cek(p, f"77_yazi_{ad}")
+        p.git(-1)
+        assert not p.s.katman().yazi.get("golge"), ad
+        p.git(1)
+        k = p.s.katman()
+        assert k.yazi["golge"] and k.yazi["efekt"]["tur"] == "gecis"
+        K.proje_yaz(d / "yg.fdk", p.s.w, p.s.h, [k])
+        assert K.proje_oku(d / "yg.fdk", tur)[2][0].yazi["efekt"] == k.yazi["efekt"]
+        p.yazi_golge.click()
+        s = K.svg([k], p.s.w, p.s.h)
+        assert "<linearGradient" in s and "<image" not in s and s.count("url(#r0)") == 1, ad
+        a, b = K.birlestir([k], p.s.w, p.s.h), K.bos(p.s.w, p.s.h)
+        c = QPainter(b)
+        QSvgRenderer(s.encode()).render(c)
+        c.end()
+        y = round(r.center().y())
+        for x in range(round(r.left()) + 12, round(r.right()), 60):
+            assert abs(a.pixelColor(x, y).red() - b.pixelColor(x, y).red()) < 12, (ad, x)
+        if sinif is S.Sayfa:
+            p.adim()
+            S.pdf_yaz(d / "yg.pdf", p._belge())
+            S.pdf_yaz(d / "ygc.pdf", p._belge(), cmyk=True)
+            assert b"/Subtype /Image" not in (d / "yg.pdf").read_bytes() and b"DeviceRGB" not in (d / "ygc.pdf").read_bytes()
+        p.efekt_tur.setCurrentIndex(p.efekt_tur.findData("bos"))
+        p.efekt_tur.activated.emit(p.efekt_tur.currentIndex())
+        assert p.yazi_kenar.isHidden() and p.yazi_golge.isHidden() and set(p.efekt_kutu) == {"kalin"}
+        p.efekt_sec(None)
+        assert p.efekt_panel.isHidden() and not k.yazi["efekt"]
+        k.kilit = True
+        p._katman_goster()
+        assert not p.yazi_gor_panel.isEnabled()
+        p._bekleyeni_yaz()
+        kapat(p)
+
+
 def test_ikon(cek):
     c = kur(sinif=Cizim)
     for ad in ikon.IKONLAR:
@@ -930,7 +997,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

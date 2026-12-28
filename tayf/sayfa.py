@@ -19,6 +19,7 @@ import akis
 import dosya
 import matbaa
 import tema
+import yaziefekt
 from duzen import DuzenStudyo, DuzenTuvali
 from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
 from onizle import Onizleme
@@ -125,7 +126,7 @@ class Metin(Katman):
         y, kutulu = self.yazi, self.kutulu()
         ozel = y and (self._pay() or y.get("kavis"))  # tuvalde görüntü olarak çizilir
         # PDF'te kenarlı ve kavisli yazı da vektör kalır; gölge bulanık, yarı saydam kenar ise üst üste bindiği için resim olur
-        vektor = ozel and isinstance(c.device(), QPdfWriter) and not y.get("golge") and not y.get("efekt") and (self.opaklik == 1 or not y.get("kenar"))
+        vektor = ozel and isinstance(c.device(), QPdfWriter) and not y.get("golge") and (y.get("efekt") or {"tur": "gecis"})["tur"] == "gecis" and (self.opaklik == 1 or not y.get("kenar"))
         if not vektor and (ozel or not kutulu):
             super().ciz(c, ekran_orani)
             return
@@ -136,8 +137,8 @@ class Metin(Katman):
         if vektor:
             yol = self._yazi_yolu()
             if y.get("kenar"):
-                c.strokePath(yol, QPen(QColor(y["kenar_renk"]), 2 * y["kenar"], Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            c.fillPath(yol, QColor(y["renk"]))
+                c.strokePath(yol, QPen(QColor(y.get("kenar_renk", "#000000")), 2 * y["kenar"], Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            c.fillPath(yol, yaziefekt.dolgu(yol, y))
         elif self.harfler is not None:
             c.fillPath(self._yazi_yolu(), QColor(y["renk"]))
         else:
@@ -1158,6 +1159,13 @@ class Sayfa(DuzenStudyo):
             k.degisti()
         fark = once - k.matris().map(QPointF(k._pay(), k._pay()))
         k.x, k.y = k.x + fark.x(), k.y + fark.y()
+
+    def _yazi_uygula(self, k, d):
+        """Akan yazıda görünüş zincirin bütün kutularında aynı olur."""
+        if k.yazi.get("akis") and self.yer >= 0:
+            self._zincire_yaz(k.yazi["akis"]["id"], lambda y, ilk: {**y, **d})
+        else:
+            self._kutu_uygula(k, d)
 
     def _yazi_duzenle(self, k):
         if not self.s.katman():
