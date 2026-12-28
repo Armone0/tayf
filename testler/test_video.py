@@ -388,6 +388,8 @@ def test_pencere(d):
     assert abs(p.klip()["x"] - 0.75) < 0.01 and p.klip()["y"] == 0.5
     if cikti:
         p.grab().save(str(cikti / "video-anahtar.png"))
+    p.anahtarlari_sil(("ses",))
+    assert p.klip()["anahtar"]
     p.anahtarlari_sil()
     assert not p.klip()["anahtar"] and p.klip()["boyut"] == 1
     for _ in range(6):
@@ -406,7 +408,14 @@ def test_pencere(d):
     assert p.muzik()["kis"] and p.muzik()["ses"] == 0.5
     if cikti:
         p.grab().save(str(cikti / "video-muzik.png"))
+    p.git(20)
+    [b for b, adlar in p.elmaslar if adlar == ("ses",)][-1].click()
     p.git(45)
+    p.m_ses.degisti.emit(80.0)
+    p.adim()
+    assert [a[:2] for a in p.muzik()["anahtar"]["ses"]] == [[5, 0.5], [30, 0.8]] and p.m_anahtarlar.isVisibleTo(p.panel)
+    if cikti:
+        p.grab().save(str(cikti / "video-seskare.png"))
     p.e_bol.trigger()
     assert [s["kare"] for s in p.p["sesler"]] == [30, 60] and kareler() == [60, 60], "seçili müzik bölünür, klip değil"
     p.oge_sil()
@@ -789,6 +798,21 @@ def test_muzik(d):
     yeni = V.oge_bol(p, s["no"], 30)
     assert (s["kare"], yeni["yer"], yeni["kare"], yeni["bas"]) == (30, 30, 90, 2.0) and V.oge_bol(p, s["no"], 30) is None
     assert V.kisalt(p, yeni["no"], -1, -999) == -30 and yeni["bas"] == 1.0 and V.kisalt(p, yeni["no"], 1, 999) == 150 and yeni["kare"] == 270
+
+    A = V.anahtar  # ses düzeyi anahtarla değişir, parçalar aynı çıkar
+    p["sesler"], k["ses"] = [], 0.0
+    m = V.ses_ekle(p, 0, "m")
+    A.yaz(m, "ses", 30, 0.0)
+    A.yaz(m, "ses", 90, 1.0)
+    A.gecis_yaz(m, 30, "duz")
+    x = V.karistir(p, sesler, 0, 4 * HIZ)[0]
+    assert not x[:HIZ].any() and abs(x[2 * HIZ] - 0.25) < 1e-3 and abs(x[int(3.5 * HIZ)] - 0.5) < 1e-3
+    y = np.concatenate([V.karistir(p, sesler, i, 1000)[0] for i in range(0, 3 * HIZ, 1000)])
+    assert np.allclose(y, x[:len(y)], atol=1e-4)
+    k["ses"] = 1.0
+    A.yaz(k, "ses", 0, 0.0)
+    A.yaz(k, "ses", 80, 1.0)
+    assert V.sesli(k) and V.sesi_ayir(p, k)["anahtar"]["ses"][1][0] == 80 and not V.sesli(k) and p["sesler"][-1]["anahtar"] and not k["anahtar"]
 
     for uz, bicim in ((".wav", "WAV, 16 bit"), (".mp3", "MP3, 192 kbit/sn"), (".flac", "FLAC, kayıpsız"), (".ogg", "OGG")):
         yol = d / f"müzik ş{uz}"

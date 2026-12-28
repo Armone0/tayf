@@ -64,9 +64,10 @@ def sil(o, ad, t):
             o[ad] = a[1]
 
 
-def sabitle(o, t):
-    """Bütün anahtarları kaldırır, ayarlar t. karedeki değerinde kalır."""
-    o.update(coz(o, t), anahtar={})
+def sabitle(o, t, adlar=None):
+    """Anahtarları kaldırır, ayarlar t. karedeki değerinde kalır. adlar: yalnız bu ayarlar."""
+    kalan = {ad: L for ad, L in o["anahtar"].items() if adlar and ad not in adlar}
+    o.update({ad: v for ad, v in coz(o, t).items() if ad not in kalan}, anahtar=kalan)
 
 
 def _her(o, f):
@@ -81,9 +82,9 @@ def olcekle(o, oran):
     _her(o, lambda L: [[a[0] * oran, *a[1:]] for a in L])
 
 
-def anlar(o):
+def anlar(o, adlar=None):
     """Öğenin içinde kalan anahtar kareleri, sıralı."""
-    return sorted({n for L in o["anahtar"].values() for a in L if 0 <= (n := round(a[0])) < o["kare"]})
+    return sorted({n for ad, L in o["anahtar"].items() if not adlar or ad in adlar for a in L if 0 <= (n := round(a[0])) < o["kare"]})
 
 
 def tasi(o, eski, yeni):
@@ -95,8 +96,8 @@ def tasi(o, eski, yeni):
         _her(o, f)
 
 
-def gecis_yaz(o, t, tur):
-    _her(o, lambda L: [[*a[:2], tur] if round(a[0]) == t else a for a in L])
+def gecis_yaz(o, t, tur, adlar=None):
+    o["anahtar"] = {ad: [[*a[:2], tur] if round(a[0]) == t and (not adlar or ad in adlar) else a for a in L] for ad, L in o["anahtar"].items()}
 
 
 def dosyadan(d, sinirlar):
