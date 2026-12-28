@@ -88,6 +88,8 @@ def sec(degisen):
             yol = "tayf/gercek.py"
         if yol.startswith("tayf/mockuplar/"):  # yalnız mockup.py okur
             yol = "tayf/mockup.py"
+        if yol.startswith("tayf/ders_foto/"):  # yalnız ders.py okur
+            yol = "tayf/ders.py"
         if belge(yol):
             continue
         if duzen(yol):

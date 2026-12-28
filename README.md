@@ -47,6 +47,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 - **Yapay zekâyla netleştirme ve büyütme:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
 - **Toplu iş:** arka planı sil, zemin koy, boyutlandır, filigran bas, kaydet; adımları bir kez ayarla, seçtiğin bütün fotoğraflara uygulansın, ayarını adla sakla
 - **360° fotoğraf:** önizlemede içinde sürükleyerek gezersin
+- **Ayzıt dersleri** (Shift+F1): ışıktan maskelere 27 ders; okur, gerçek bir fotoğrafın üstünde adım adım yaparsın
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
 - **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; çekim, yazar ve telif bilgisi, istersen konumsuz; sırayı gösteren kuyruk
 
@@ -378,6 +379,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 | [Montserrat, Poppins, Oswald, Bebas Neue, Playfair Display, Lora, Caveat, Pacifico](tayf/yazi_tipi) (yazı tipleri, [Google Fonts](https://github.com/google/fonts) üzerinden) | OFL-1.1 |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (büyütme modeli, ONNX'e çevrildi) | [BSD-3-Clause](tayf/model/buyut-LISANS.txt) |
 | [VCSL](https://github.com/sgossner/VCSL) (piyano, arp, klavsen, davul, darbuka ve def kayıtları) | [CC0-1.0](tayf/kayitlar/LISANS.txt) |
+| Derslerin fotoğrafları ([Wikimedia Commons](https://commons.wikimedia.org), çekenler listede) | [CC0-1.0](tayf/ders_foto/LISANS.txt) |
 | [FreePats](https://freepats.zenvoid.org) naylon gitar ve bas kayıtları | [CC0-1.0](tayf/kayitlar/LISANS.txt) |
 | [FreePats](https://freepats.zenvoid.org/Guitar/steel-acoustic-guitar.html) çelik gitar kayıtları (FlameStudios) | [GPL-3.0 ve sonrası, besteler için özel istisna](tayf/kayitlar/LISANS.txt) |
 

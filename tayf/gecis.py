@@ -553,6 +553,8 @@ class Acilma(_Ortu):
         return self.baslik.mapTo(self.parent(), QPoint(0, self.baslik.height())).y()
 
     def _cek(self):
+        if not self.parent():  # çekilmeden bölüm yeniden açılıp kapandı: bitir() bu geçişi kaldırdı
+            return
         self.acik = not self.ic.isHidden()
         if self.acik:
             self.boy = self.ic.height()

@@ -1,8 +1,10 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Dersler penceresi: solda kurslar ve dersler, sağda dersin yazısı. "Uygulamada yap" dersi örnek fotoğrafla modülün üstünde yaptırır."""
+"""Dersler penceresi: solda kurslar ve dersler, sağda dersin yazısı. "Uygulamada yap" dersi kendi fotoğrafıyla modülün üstünde yaptırır."""
 import copy
 import json
+import shutil
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -10,18 +12,21 @@ from PyQt5.QtCore import QPoint, QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QPainter, QPen, QPixmap
 from PyQt5.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+import dosya
 import islem
 import tema
-from ayzitders import KURSLAR
+from ayzitders import FOTOLAR, KURSLAR
 from egitim import Egitim
 from parcalar import Egri, Histogram, qresim
 
+KLASOR = Path(__file__).parent / "ders_foto"
 EN = 620  # yazı sütunu; daha genişte satırlar okunmaz oluyor
 
 
 def ayarlar(d):
-    """Derste yazılan kısa ayarları tam ayara çevirir. egri: yalnız bütün renklerin eğrisi."""
+    """Derste yazılan kısa ayarları tam ayara çevirir. egri: yalnız bütün renklerin eğrisi. kirp: yalnız değişenler."""
     p = {**islem.varsayilan(), **copy.deepcopy(d)}
+    p["kirp"] = {**islem.varsayilan()["kirp"], **d.get("kirp", {})}
     if "egri" in d:
         p["egri"] = {**islem.varsayilan()["egri"], "rgb": copy.deepcopy(d["egri"])}
     return p
@@ -75,12 +80,13 @@ class Karsi(QWidget):
 
 
 class Uygulama(Egitim):
-    """Panele bakan adımlarda kutu fotoğrafın sol altında durur: ayar değişirken güneş ve gökyüzü görünsün."""
+    """Panele ve şeride bakan adımlarda kutu fotoğrafın sol altında durur: ayar değişirken güneş ve gökyüzü görünsün."""
 
     def _yerles(self, acik):
         t = self.pencere.tuval
         yer = t.mapTo(self.pencere, QPoint(16, t.height() - self.height() - 16))
-        if not acik or acik[0].left() < yer.x() + self.width():
+        altta = bool(acik) and acik[0].top() >= yer.y() + self.height()  # şeride bakan adım: kutu fotoğrafları örtmesin
+        if not acik or not altta and acik[0].left() < yer.x() + self.width():
             super()._yerles(acik)
         elif self.pos() != yer:
             self.move(yer)
@@ -91,7 +97,7 @@ class DersPenceresi(QDialog):
 
     def __init__(self, P):
         super().__init__(P)
-        self.P, self.donus, self.resimler = P, None, {}
+        self.P, self.donus, self.resimler, self.kaynaklar = P, None, {}, {}
         self.dersler = [d for k in KURSLAR for d in k.dersler]
         try:
             self.biten = set(json.loads(P.ayar.value("ders_biten", "[]")))
@@ -145,7 +151,7 @@ class DersPenceresi(QDialog):
         alt.setSpacing(8)
         self.onceki, self.sonraki = QPushButton("Önceki ders"), QPushButton("Sonraki ders")
         self.yap = QPushButton("Uygulamada yap", objectName="ana")
-        self.yap.setToolTip("Dersi örnek fotoğrafla, adım adım yaptırır. Kendi fotoğrafın değişmez")
+        self.yap.setToolTip("Dersi hazır bir fotoğrafla, adım adım yaptırır. Kendi fotoğrafın değişmez")
         self.onceki.clicked.connect(lambda: self.sec(self.no - 1))
         self.sonraki.clicked.connect(lambda: self.sec(self.no + 1))
         self.yap.clicked.connect(self.basla)
@@ -197,6 +203,8 @@ class DersPenceresi(QDialog):
         w.setTextInteractionFlags(Qt.TextSelectableByMouse)
         w.setIndent(0)
         w.setFixedWidth(EN)
+        w.ensurePolished()
+        w.setFixedHeight(w.heightForWidth(EN))  # kaydırma alanı dar hesaplayınca yazılar birbirine yapışıyordu
         return w
 
     def _baslik(self, metin):
@@ -208,37 +216,48 @@ class DersPenceresi(QDialog):
     def _alt(self, w, metin):
         k, y = QWidget(), self._yazi(metin, "aciklama")
         k.setFixedWidth(EN)
-        y.ensurePolished()
-        y.setFixedHeight(y.heightForWidth(EN))
         d = QVBoxLayout(k)
         d.setContentsMargins(0, 4, 0, 4)
         d.setSpacing(6)
         d.addWidget(w)
         d.addWidget(y)
-        k.setFixedHeight(d.sizeHint().height())  # kaydırma alanı dar hesaplayınca yazı resme biniyordu
+        k.setFixedHeight(d.sizeHint().height())
         return k
 
     def _resim(self, ayar):
-        """Örnek fotoğrafın bu ayarlarla hâli; bir kez hesaplanır."""
+        """Dersin fotoğrafının bu ayarlarla hâli; bir kez hesaplanır. Ayar olmayan anahtarlar: foto (başka fotoğraf),
+        yakin (sonucun gösterilecek parçası, 0..1), maskelerde bul: Gökyüzü."""
+        ayar = {"foto": self.dersler[self.no].foto, **ayar}
         ad = json.dumps(ayar, sort_keys=True)
         if ad not in self.resimler:
-            if not self.resimler:
-                with Image.open(self.P._ornek()) as im:
-                    self.kaynak = islem.kucult(np.asarray(im.convert("RGB")), 2 * EN)
-            self.resimler[ad] = islem.sekiz_bit(islem.isle(self.kaynak, ayarlar(ayar)))
+            foto, yakin = ayar.pop("foto"), ayar.pop("yakin", None)
+            if foto not in self.kaynaklar:
+                with Image.open(KLASOR / FOTOLAR[foto]) as im:
+                    self.kaynaklar[foto] = np.asarray(im.convert("RGB"))
+            a = self.kaynaklar[foto]
+            p = ayarlar(ayar)
+            for m in p["maskeler"]:
+                if m.pop("bul", None):
+                    m.update(islem.resim_maskesi("Gökyüzü", islem.gokyuzu_bul(a)), ayar=m["ayar"], birles=m["birles"])
+            a = islem.sekiz_bit(islem.isle(a if yakin else islem.kucult(a, 2 * EN), p))
+            if yakin:
+                h, w = a.shape[:2]
+                a = a[round(yakin[1] * h):round(yakin[3] * h), round(yakin[0] * w):round(yakin[2] * w)].copy()
+            self.resimler[ad] = a
         return self.resimler[ad]
 
     def _karsi(self, once, sonra, metin):
         return self._alt(Karsi(*((ad, qresim(self._resim(a))) for ad, a in (once, sonra))), metin)
 
-    def _yanyana(self, ogeler, kur):
-        """Adlı parçaları eşit sütunlara dizer. kur(öge, en, düzen) sütunu doldurur."""
+    def _yanyana(self, ogeler, kur, pay=None):
+        """Adlı parçaları sütunlara dizer. kur(öge, en, düzen) sütunu doldurur; pay: enlerin oranı, yoksa eşit."""
         k, ara = QWidget(), 12
         s = QHBoxLayout(k)
         s.setContentsMargins(0, 0, 0, 0)
         s.setSpacing(ara)
-        en = (EN - ara * (len(ogeler) - 1)) // len(ogeler)
-        for ad, x in ogeler:
+        pay = pay or [1] * len(ogeler)
+        for (ad, x), n in zip(ogeler, pay):
+            en = int((EN - ara * (len(ogeler) - 1)) * n / sum(pay))
             d = QVBoxLayout()
             d.setSpacing(4)
             kur(x, en, d)
@@ -246,17 +265,23 @@ class DersPenceresi(QDialog):
             s.addLayout(d)
         return k
 
+    def _kare(self, ayar, en, d):
+        r, o = QLabel(), self.devicePixelRatioF()
+        im = qresim(self._resim(ayar)).scaledToWidth(round(en * o), Qt.SmoothTransformation)
+        im.setDevicePixelRatio(o)
+        r.setPixmap(QPixmap.fromImage(im))
+        d.addWidget(r)
+
+    def _resimler(self, *p):
+        oran = [a.shape[1] / a.shape[0] for a in (self._resim(ayar) for _, ayar in p[:-1])]
+        return self._alt(self._yanyana(p[:-1], self._kare, oran), p[-1])
+
     def _dagilim(self, *p):
         def kur(ayar, en, d):
-            a = self._resim(ayar)
-            r, h = QLabel(), Histogram()
-            o = self.devicePixelRatioF()
-            im = qresim(a).scaledToWidth(round(en * o), Qt.SmoothTransformation)
-            im.setDevicePixelRatio(o)
-            r.setPixmap(QPixmap.fromImage(im))
+            self._kare(ayar, en, d)
+            h = Histogram()
             h.setFixedWidth(en)
-            h.goster(a)
-            d.addWidget(r)
+            h.goster(self._resim(ayar))
             d.addWidget(h)
         return self._alt(self._yanyana(p[:-1], kur), p[-1])
 
@@ -272,14 +297,26 @@ class DersPenceresi(QDialog):
 
     # --- uygulama ---
 
+    def _yer(self):
+        return self.P._ornek().parent / "dersler"
+
+    def _hazirla(self):
+        """Ders fotoğraflarını yazılabilir bir klasöre koyar; önceki derslerden kalan ayarlar silinir."""
+        yer = self._yer()
+        yer.mkdir(parents=True, exist_ok=True)
+        for ad in FOTOLAR.values():
+            if not (yer / ad).exists() or (yer / ad).stat().st_size != (KLASOR / ad).stat().st_size:
+                shutil.copyfile(KLASOR / ad, yer / ad)
+            dosya.ayar_yolu(yer / ad).unlink(missing_ok=True)
+        return yer / FOTOLAR[self.dersler[self.no].foto]
+
     def basla(self):
-        """Pencere çekilir, örnek fotoğraf açılır; adımlar bitince ya da atlanınca pencere geri gelir."""
+        """Pencere çekilir, dersin fotoğrafı açılır; adımlar bitince ya da atlanınca pencere geri gelir."""
         P = self.P
-        ornek = P._ornek()
-        if P.yol and P.yol != ornek:
+        if P.yol and P.yol.parent != self._yer():
             self.donus = P.yol
         self.hide()
-        P._egitim_baslat(self._adimlar)
+        P._egitim_baslat(self._adimlar, self._hazirla())
 
     def _adimlar(self, P):
         ders = self.dersler[self.no]
@@ -306,6 +343,6 @@ class DersPenceresi(QDialog):
 
     def closeEvent(self, e):
         """Derslerden önce açık olan fotoğrafa döner."""
-        if self.donus and self.donus.exists() and self.P.yol == self.P._ornek():
+        if self.donus and self.donus.exists() and self.P.yol and self.P.yol.parent == self._yer():
             self.P.konum_ac(self.donus)
         super().closeEvent(e)

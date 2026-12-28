@@ -1,0 +1,14 @@
+Ayzıt derslerinin fotoğrafları: kaynaklar ve lisanslar
+
+Hepsi CC0 1.0 (kamu malı): https://creativecommons.org/publicdomain/zero/1.0/
+Unsplash'ta CC0 ile yayımlandıkları dönemde Wikimedia Commons'a aktarılmış kopyalardır; lisansları 28 Aralık 2026'da dosya sayfalarından
+denetlendi. Commons'ın 1920 piksellik kopyaları kullanıldı, dosyaların içindeki çekim ve konum bilgisi silindi.
+
+gunbatimi.jpg  Danka & Peter        https://commons.wikimedia.org/wiki/File:Scotland_lake_sunset_(Unsplash).jpg
+gol.jpg        Mark Basarab         https://commons.wikimedia.org/wiki/File:Sunset_over_Peyto_Lake_(Unsplash).jpg
+kizak.jpg      James Padolsey       https://commons.wikimedia.org/wiki/File:Kungsleden_sled_dogs_(Unsplash).jpg
+meyve.jpg      Peter Feghali        https://commons.wikimedia.org/wiki/File:Fruits_and_Vegetables_(Unsplash).jpg
+kopek.jpg      Multa Media          https://commons.wikimedia.org/wiki/File:Dog_(Unsplash).jpg
+bina.jpg       Sebastien Gabriel    https://commons.wikimedia.org/wiki/File:Old_Paris_building_(Unsplash).jpg
+gece.jpg       Israel Sundseth      https://commons.wikimedia.org/wiki/File:Dim_urban_street_(Unsplash).jpg
+sis.jpg        Thomas Griesbeck     https://commons.wikimedia.org/wiki/File:Heavy_fog_above_a_forest_(Unsplash).jpg

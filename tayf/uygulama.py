@@ -3401,10 +3401,10 @@ class Pencere(AnaPencere):
             self.ayar.setValue(ad, 1)
             self.ekrandaki().bildir(f"{MODULLER[i][0]} ilk kez açıldı. Kısa bir eğitimi var.", dugme=("Eğitimi başlat", lambda: self.egitim_ac(i)))
 
-    def _egitim_baslat(self, tur):
-        """Eğitim her zaman örnek fotoğrafla yapılır; kullanıcının fotoğrafının ayarları değişmez."""
+    def _egitim_baslat(self, tur, yol=None):
+        """Eğitim örnek fotoğrafla ya da dersin fotoğrafıyla (yol) yapılır; kullanıcının fotoğrafının ayarları değişmez."""
         self._goster(self)
-        yol = self._ornek()
+        yol = yol or self._ornek()
         self._alan_uygula(self.ilk_alan)  # turun gösterdiği yerler görünsün; seçili çalışma alanı sonraki açılışta geri gelir
         self.egitim_bekliyor = tur
         self.konum_ac(yol)
