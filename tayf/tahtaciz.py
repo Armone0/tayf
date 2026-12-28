@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QCo
 
 import coklu
 import dosya
+import gecis
 import halka
 import kisayol
 import tahta as T
@@ -460,6 +461,7 @@ class Tahta(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(1.2 ** adim, yer))
         self.b, self.secim, self.arac, self.n, self.kay = None, frozenset(), "sec", 1.0, QPointF(-200, -150)
         self.stil = {"cizgi": T.KOYU, "dolgu": "", "doku": "tarama", "kalinlik": 2.0, "stil": "duz", "puruz": 1, "yuvarlak": True, "dik": False, "opaklik": 1.0,
                      "uc_bas": "", "uc_son": "ok", "tip": "el", "boy": 28.0, "hiza": "orta", "dikey": "orta"}
@@ -497,6 +499,7 @@ class Tahta(QWidget):
 
     def yakinlas(self, kat, q=None):
         """kat: çarpan, 0 ise gerçek boy."""
+        self.tekerlek.kes()
         q = q or QPointF(self.width() / 2, self.height() / 2)
         p = self.tahtada(q)
         self.n = min(max(self.n * kat, EN_AZ), EN_COK) if kat else 1.0
@@ -1273,7 +1276,7 @@ class Tahta(QWidget):
 
     def wheelEvent(self, e):
         if self.b and e.angleDelta().y():
-            self.yakinlas(1.2 ** (e.angleDelta().y() / 120), e.posF())
+            self.tekerlek.ekle(e.angleDelta().y() / 120, e.posF(), abs(e.angleDelta().y()) < 60)
 
     def leaveEvent(self, e):
         super().leaveEvent(e)

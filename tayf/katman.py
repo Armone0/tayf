@@ -33,6 +33,7 @@ import akis
 import dosya
 import efekt
 import eklenti
+import gecis
 import hareket
 import islem
 import klasor
@@ -1387,6 +1388,7 @@ class Sahne(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self.olcek() * 1.25 ** adim, yer))
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.w = self.h = 0
@@ -1512,6 +1514,7 @@ class Sahne(QWidget):
     def yakinlas(self, oran, pos=None):
         if not self.w:
             return
+        self.tekerlek.kes()
         pos = pos or QPointF(self.width() / 2, self.height() / 2)
         q = self.tuvale(pos)
         self.oran = None if oran is None or oran <= self.sigdir_orani() else min(oran, 16)
@@ -1521,7 +1524,7 @@ class Sahne(QWidget):
 
     def wheelEvent(self, e):
         if self.w:
-            self.yakinlas(self.olcek() * 1.25 ** (e.angleDelta().y() / 120), QPointF(e.pos()))
+            self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.pos()), abs(e.angleDelta().y()) < 60)
 
     def resizeEvent(self, e):
         self.gorunum.emit()

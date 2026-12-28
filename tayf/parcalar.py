@@ -11,6 +11,7 @@ from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QLinearGradi
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
                              QSlider, QStyledItemDelegate, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
+import gecis
 import islem
 import tema
 from kisayol import Kisayollu
@@ -853,6 +854,7 @@ class Tuval(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self.simdiki_oran() * 1.25 ** adim, yer))
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -938,6 +940,7 @@ class Tuval(QWidget):
     def yakinlas(self, oran, pos=None):
         if not self.kaynak:
             return
+        self.tekerlek.kes()
         pos = pos or QPointF(self.width() / 2, self.height() / 2)
         u, v = self._uv(pos)
         W, H = self._donusum()[1]
@@ -954,7 +957,7 @@ class Tuval(QWidget):
 
     def wheelEvent(self, e):
         if self.kaynak:
-            self.yakinlas(self.simdiki_oran() * 1.25 ** (e.angleDelta().y() / 120), QPointF(e.pos()))
+            self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.pos()), abs(e.angleDelta().y()) < 60)
 
     def resizeEvent(self, e):
         self.parca = None
