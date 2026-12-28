@@ -242,12 +242,9 @@ def bilgi(yol):
 
 
 class Kareler:
-    """Videonun karelerini sırayla, istenen boyda verir: ileri() -> (saniye, BGRX dizi)."""
+    """Videonun karelerini sırayla, istenen boyda verir; telefonun yan yazdığı dik videoyu Windows çevirir (DONUS 0). ileri() -> (saniye, BGRX dizi)."""
 
     def __init__(self, yol, b, en, boy):
-        self.donus = b["donus"]
-        if self.donus in (90, 270):
-            en, boy = boy, en
         self.en, self.boy = en, boy
         self.r = _oku_ac(yol, True)
         self.r.SetStreamSelection(HEPSI, 0)
@@ -276,8 +273,6 @@ class Kareler:
         im = a[:abs(self.adim) * self.yuk].reshape(self.yuk, -1, 4)[:, :self.gen]
         if self.adim < 0:
             im = im[::-1]
-        if self.donus:
-            return cv2.rotate(np.ascontiguousarray(im), {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}[self.donus])
         return im.copy()
 
     def sar(self, t):
