@@ -216,6 +216,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Geriye oynatma ve değişen hız:** klip tersten oynar, hız klibin içinde anahtar karelerle değişir.
 - **Kesme araçları:** sınır ve içerik kaydırma (Alt), birlikte seçme (Ctrl), kopyala yapıştır, görünüş yapıştırma, işaretler (M), sesin görüntüden önce başlaması ya da sonra bitmesi.
 - **Ses ayarları:** gürültü azaltma, ton, sıkıştırma, oda, yankı, ses yüksekliğini eşitleme ve hazır ayarlar.
+- **Titreme giderme:** elde çekilmiş videonun kamera hareketini yumuşatır.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma

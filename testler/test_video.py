@@ -1191,6 +1191,48 @@ def test_ses_ayarlari(d):
     assert q["klipler"][0]["ses_fx"] == {"temizle": 80} and q["sesler"][0]["ses_fx"] == {"bas": 3}
 
 
+def test_titreme(d):
+    """Titreyen videoda ardışık karelerin hareketi azalır, kenarda boşluk kalmaz, bilerek yapılan kayma sürer."""
+    import cv2
+    import videosabit as T
+    rng = np.random.default_rng(5)
+    buyuk = cv2.resize(rng.integers(0, 256, (80, 160, 3), np.uint8), (1600, 800), interpolation=cv2.INTER_CUBIC)
+    Y = V._CvYazici(d / "t.mp4", 640, 360, 30, False, 1)
+    for i in range(330):  # yavaş sağa kayma ve el titremesi
+        x, y, a = 60 + i * 1.5 + rng.normal(0, 4), 200 + rng.normal(0, 4), rng.normal(0, 0.4)
+        m = cv2.getRotationMatrix2D((x + 320, y + 180), a, 1)
+        m[:, 2] -= x, y
+        Y.kare(cv2.cvtColor(cv2.warpAffine(buyuk, m, (640, 360), flags=cv2.INTER_LINEAR), cv2.COLOR_BGR2BGRA))
+    Y.bitir()
+    p = V.bos()
+    k = V.klip_ekle(p, d / "t.mp4", V.bilgi(d / "t.mp4"))
+    c = V.Cizer(640, 360)
+
+    def titreme():
+        L = [cv2.cvtColor(c.kare(p, i), cv2.COLOR_BGRA2GRAY) for i in range(100, 160)]
+        h = np.array([T._hareket(a, b) for a, b in zip(L, L[1:])])
+        return np.abs(np.diff(h[:, :2] * (640, 360), axis=0)).mean(), h[:, 0].mean() * 640
+    once, kayma = titreme()
+    ham = c.kare(p, 120)
+    k["sabit"] = 50
+    assert V.titreme_parcalari(p) == [(k["yol"], 0), (k["yol"], 1)] and (c.kare(p, 120) == ham).all()  # daha ölçülmedi
+    t = time.time()
+    for y, i in V.titreme_parcalari(p):
+        assert T.olc(y, p["medya"][y], i)
+    print("titreme ölçümü", round((time.time() - t) / 330 * 1000, 1), "ms/kare")
+    assert not V.titreme_parcalari(p) and sum(len(x) for x in T.OLCULEN[k["yol"]].values()) == 330
+    sonra, kayma2 = titreme()
+    print("titreme", round(once, 2), "->", round(sonra, 2), "kayma", round(kayma, 2), round(kayma2, 2))
+    assert sonra < once / 4 and abs(kayma2 / kayma - 1) < 0.35
+    zaman, fark, yakin = T._duzeltme(k["yol"], 0.0, 11.0, (0, 1), 50)
+    im = np.full((360, 640, 4), 200, np.uint8)
+    im[:2], im[-2:], im[:, :2], im[:, -2:] = 0, 0, 0, 0  # kenar çizgisi görünürse boşluk kalmıştır
+    assert 1 < yakin <= T.EN_COK and all(T.duzelt(im, k["yol"], t, 0.0, 11.0, 11.0, 50).min() > 150 for t in zaman[::7])
+    c.kapat()
+    T.OLCULEN.clear()
+    assert not T.olc(k["yol"], p["medya"][k["yol"]], 0, lambda: True) and not T.OLCULEN
+
+
 def test_ust(d):
     """Üst katman: yeri, saydamlığı, karışımı, sesi, kesilmesi ve alttaki klipler değişince yerinde kalması."""
     import cv2

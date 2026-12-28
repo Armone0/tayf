@@ -212,7 +212,8 @@
   {"id": "videohiz", "ad": "Video: geriye oynatma ve değişen hız", "m": "video", "d": "bitti", "bekler": ["videomaske"], "not": "Klip geriye oynar; hız anahtar karelerle klip içinde değişir.", "pr": 197},
   {"id": "videokesme", "ad": "Video: kesme araçları", "m": "video", "d": "bitti", "bekler": ["videohiz"], "not": "Sınır ve içerik kaydırma, birlikte seçme, kopyala yapıştır, işaretler, sesin önce başlaması.", "pr": 198},
   {"id": "videoses", "ad": "Video: ses araçları", "m": "video", "d": "bitti", "bekler": ["videokesme"], "not": "Gürültü azaltma, bas/orta/tiz, sıkıştırma, oda, yankı, ses yüksekliğini eşitleme.", "pr": 199},
-  {"id": "videoileri", "ad": "Video: titreme giderme, yeni geçişler, dışa aktarma", "m": "video", "d": "simdi", "bekler": ["videoses"], "not": "Her biri ayrı eklenir."},
+  {"id": "videotitreme", "ad": "Video: titreme giderme", "m": "video", "d": "bitti", "bekler": ["videoses"], "not": "Elde çekilmiş videonun kamera hareketini yumuşatır.", "pr": 200},
+  {"id": "videoileri", "ad": "Video: yeni geçişler, şekiller, dışa aktarma", "m": "video", "d": "simdi", "bekler": ["videotitreme"], "not": "Her biri ayrı eklenir."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[
