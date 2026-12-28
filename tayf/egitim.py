@@ -413,7 +413,7 @@ def piksel_egitimi(p):
 def video_egitimi(p):
     """Kendi videosuyla yapılır; yalnız klip eklenir ve seçilir."""
     Egitim(p, [
-        ("Tepegöz: video", "Burada videolarını art arda koyar, tek bir MP4 olarak kaydedersin. Videolarının kendisi değişmez.", lambda: [], None, None),
+        ("Tepegöz: video", "Burada videolarını art arda koyar, tek video olarak kaydedersin. Videolarının kendisi değişmez.", lambda: [], None, None),
         ("Video ekle", "<b>Video ekle</b> düğmesine bas ya da dosyayı buraya sürükle; fotoğraf da olur. Birkaçını birden seçebilirsin, sırayla dizilirler.",
          lambda: [p.ekle_d], None, lambda: bool(p.p["klipler"])),
         ("Zaman çizgisi", "Her kutu bir klip, altındaki dalga sesi. <b>Cetvelde</b> sürükle: o ana git. Klibi tutup sürüklersen sırası değişir, <b>kenarından</b> çekersen kısalır. Ctrl + tekerlek yakınlaştırır.",
@@ -426,7 +426,8 @@ def video_egitimi(p):
         ("Hareket ettir", "Ayarın yanındaki küçük elmas, o andaki değeri tutar. Çubuğu ileri götürüp değeri değiştir: arada kendiliğinden hareket eder. Elmasları klibin üstünde sürükleyip zamanını değiştirirsin.", lambda: [p.panel], None, None),
         ("Müzik", "<b>Müzik</b> düğmesi çubuğun durduğu yere müzik koyar, kliplerin altında durur. Korkut'ta yaptığın şarkıyı onun Dosya menüsünden buraya gönderebilirsin.",
          lambda: [p.ust_cubuk.widgetForAction(p.e_muzik)], None, None),
-        ("MP4 kaydet", "<b>Dışa aktar</b> hepsini sesiyle tek video yapar. Beğendiğin bir kareyi de <b>Gönder</b> ile Ayzıt'a ya da Ülgen'e yollarsın.", lambda: [p.ust_ana], None, None),
+        ("Büyük işler", "Klipleri Ctrl ile seçip <b>Ctrl + G</b>'ye basınca tek klip olurlar; çift tıklayınca içi açılır. Aynı anı çeken videoları <b>Klip</b> menüsündeki <b>Çok kamera</b> seslerinden eşleştirir.", lambda: [p.cizgi], None, None),
+        ("Dışa aktar", "<b>Dışa aktar</b> hepsini sesiyle tek video yapar; GIF ya da yalnız ses de olur. <b>I</b> ve <b>O</b> kaydedilecek bölümü işaretler. Beğendiğin bir kareyi de <b>Gönder</b> ile Ayzıt'a ya da Ülgen'e yollarsın.", lambda: [p.ust_ana], None, None),
     ])
 
 
