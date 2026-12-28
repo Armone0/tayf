@@ -106,8 +106,7 @@ def paketle(klasor, p, ad, ilerle=lambda i, n: True):
                     b.write(x)
                     i += len(x)
                     if not ilerle(min(i, n), n):
-                        shutil.rmtree(klasor)
-                        return None
+                        raise video._Vazgecildi
             shutil.copystat(f, hedef)
             yeni[y] = str(hedef)
         for ad_ in _lutlar(p):
@@ -116,6 +115,9 @@ def paketle(klasor, p, ad, ilerle=lambda i, n: True):
         yol = klasor / f"{ad}{video.UZANTI}"
         video.proje_yaz(yol, bagla(p, yeni))
         return yol
+    except video._Vazgecildi:  # açık dosyalar artık kapandı
+        shutil.rmtree(klasor, ignore_errors=True)
+        return None
     except BaseException:
         shutil.rmtree(klasor, ignore_errors=True)
         raise
