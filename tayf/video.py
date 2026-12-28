@@ -22,6 +22,7 @@ import anahtar
 import ses
 import videoefekt
 import videomaske
+import videosabit
 import videoses
 from ses import BLOK, HIZ
 
@@ -30,7 +31,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 13
+SURUM = 14
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -174,7 +175,7 @@ def okuyucu_ac(yol, b, en, boy, ters=False):
 # ---------- proje ----------
 
 # Klibin videodan bağımsız ayarları. gecis: bu klibe girilirken; ilk klipte siyahtan açılır. kay: dolduran görüntünün hangi yanı görünür.
-KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
+KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False, "sabit": 0,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
         "egri": {}, "denge": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, maske_nokta, ses_fx: yerinde değişmez, yenisi konur
@@ -291,6 +292,17 @@ def _karesi(k, m):
     """mesafe()'nin tersi: videoda m kare gidilen yer, klibin kaçıncı karesi."""
     Y = _hizlari(k)
     return _uzat(m, *Y[::-1]) if Y else m / k.get("hiz", 1.0)
+
+
+def gorunen_yer(p, k):
+    """Klibin videodan gösterdiği yer, saniyeyle."""
+    return k["bas"], k["bas"] + mesafe(k, k["kare"]) / p["fps"]
+
+
+def titreme_parcalari(p):
+    """Titremesi giderilecek kliplerin ölçülmemiş parçaları: (video, parça)."""
+    L = [(k["yol"], i) for k in p["klipler"] + p["ustler"] if k["sabit"] and not p["medya"][k["yol"]].get("resim") for i in videosabit.parcalar(*gorunen_yer(p, k), p["medya"][k["yol"]]["sure"])]
+    return [x for x in dict.fromkeys(L) if x[1] not in videosabit.OLCULEN.get(x[0], ())]
 
 
 def ozel_hiz(k):
@@ -597,7 +609,7 @@ def hizi_koru(p, k, f):
 
 
 # Bir klipten öbürüne yapıştırılan görünüş ayarları
-GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "ses_fx", "gecis", "gecis_sure", "anahtar")]
+GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "ses_fx", "gecis", "gecis_sure", "anahtar", "sabit")]
 
 
 def gorunus_yapistir(k, hedef):
@@ -862,7 +874,10 @@ class Cizer:
         if k["yol"] in self.bozuk:
             return None
         try:
-            return self._okuyucu(p, k).kare(t)
+            im = self._okuyucu(p, k).kare(t)
+            if k["sabit"] and im is not None and not (b := p["medya"][k["yol"]]).get("resim"):
+                im = videosabit.duzelt(im, k["yol"], t, *gorunen_yer(p, k), b["sure"], k["sabit"])
+            return im
         except OSError as e:
             self.bozuk[k["yol"]] = str(e)
             return None
@@ -1208,7 +1223,7 @@ def _secim(x, L, yedek):
 
 def _klip_oku(p, k, yol):
     x = {"no": yeni_no(p), "yol": yol, "bas": max(0.0, float(k["bas"])), "kare": max(1, int(k["kare"])), **{a: type(v)(k.get(a, v)) for a, v in KLIP.items()}}
-    for a, az, cok in (("ses", 0, 2), ("hiz", 0, 8), ("ses_gir", 0, 60), ("ses_cik", 0, 60), ("ses_once", -5, 5), ("ses_sonra", -5, 5), ("gecis_sure", 0.05, 10), ("kay", -100, 100), *((r, -100, 100) for r in videoefekt.RENKLER)):
+    for a, az, cok in (("ses", 0, 2), ("hiz", 0, 8), ("ses_gir", 0, 60), ("ses_cik", 0, 60), ("ses_once", -5, 5), ("ses_sonra", -5, 5), ("gecis_sure", 0.05, 10), ("sabit", 0, 100), ("kay", -100, 100), *((r, -100, 100) for r in videoefekt.RENKLER)):
         x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
     x["egri"] = {a: [[min(1.0, max(0.0, float(v))) for v in n[:2]] for n in sorted(L)] for a, L in x["egri"].items() if a in videoefekt.KANALLAR and len(L) > 1 and len({n[0] for n in L}) == len(L)}
     x["denge"] = {a: [min(cok, max(az, float(v))) for v, az, cok in zip(L, (0, 0, -100), (360, 100, 100))] for a, L in x["denge"].items() if a in videoefekt.BOLGELER and len(L) == 3}

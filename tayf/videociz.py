@@ -22,6 +22,7 @@ import tema
 import video
 import videoefekt
 import videomaske
+import videosabit
 import videoses
 import videoyazi
 from katman import Studyo
@@ -190,6 +191,7 @@ class VideoPenceresi(AnaPencere):
         self.elmaslar = []  # (düğme, ayarları)
         self.e_gonderler, self.kurtar_isci, self.tutulan = {}, None, None
         self.cizilen, self.maske_tut, self.izlenen = None, None, None  # kalemle çizilen noktalar; sürüklenen maske; süren izlemeyi durduran
+        self.olculen, self.kapaniyor = None, threading.Event()  # titremesi ölçülen parça
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
@@ -506,6 +508,10 @@ class VideoPenceresi(AnaPencere):
         s.addWidget(b)
         s.addWidget(self.ayna_k)
         k.addLayout(s)
+        self.sabit_k = Kaydirici("Titremeyi gider", 0, 100, 1, 0, arac=True, birim="%")
+        self.sabit_k.setToolTip("Elde çekilmiş videoyu yumuşatır. Kenarlar görünmesin diye görüntü biraz yakınlaşır.")
+        self.sabit_k.degisti.connect(lambda v: self._klip_yaz(sabit=int(v)))
+        k.addWidget(self.sabit_k)
         k = bolum(d, "Yer ve boyut")
         self.klip_kartlari.append(k.kart)
         for ad, yazi, az, cok, sifir, adlar in (("x", "Yatay", -150, 150, 0, ("x", "y")), ("y", "Dikey", -150, 150, 0, ()), ("boyut", "Boyut", 5, 400, 100, ("boyut",)), ("aci", "Döndürme", -360, 360, 0, ("aci",)), ("opak", "Saydamlık", 0, 100, 0, ("opak",))):
@@ -1214,6 +1220,7 @@ class VideoPenceresi(AnaPencere):
             self.secili = None
         self.calinan.p = p
         self._hizlilari_hazirla()
+        self._titreme_olc()
         self.kare = max(0, min(self.kare, n - 1))
         if self.caliyor:
             self.dur()
@@ -1326,6 +1333,8 @@ class VideoPenceresi(AnaPencere):
             for ad, o in self.klip_kutulari.items():
                 o.setCurrentIndex(o.findData(k[ad]))
             self.ayna_k.setChecked(k["ayna"])
+            self.sabit_k.setVisible(not b.get("resim"))
+            self.sabit_k.yaz(k["sabit"])
             self.gorunum_k.setCurrentIndex(0)
             ilk = p["klipler"] and k is p["klipler"][0]
             self.gecis_ipucu.setText("İlk klip: video siyahtan açılır." if ilk else "Bu klibe, öncekinin sonuna binerek girilir.")
@@ -1384,6 +1393,9 @@ class VideoPenceresi(AnaPencere):
         if tur == "izle":
             self._maske_izlendi(*yol, x)
             return
+        if tur == "titreme":
+            self._titreme_olculdu()
+            return
         if tur == "ust":
             self.bozuk.pop(yol, None)
             if self.p["klipler"]:
@@ -1421,6 +1433,9 @@ class VideoPenceresi(AnaPencere):
         if tur == "izle":
             self._izleme_bitti()
             self.statusBar().showMessage(f"Maske izleyemedi: {m}", 10000)
+        elif tur == "titreme":
+            self._titreme_olculdu(False)
+            self.statusBar().showMessage(f"Titreme ölçülemedi: {m}", 10000)
         elif tur in ("bilgi", "ust"):
             self.acilamayan.append(f"{Path(yol).name}: {m}")
             self._biri_acildi()
@@ -1446,6 +1461,24 @@ class VideoPenceresi(AnaPencere):
         if b["ses"] and yol not in self.tepeler:
             self.tepeler[yol] = None
             self.ses_isci.ekle(yol, lambda: tepeler(self.depo.coz(yol)))
+
+    def _titreme_olc(self):
+        """Titremesi giderilecek kliplerin kamera hareketini parça parça, arka planda ölçer."""
+        L = video.titreme_parcalari(self.p)
+        if L and not self.olculen:
+            self.olculen = L[0]
+            self.statusBar().showMessage(f"Titreme ölçülüyor, kalan {len(L)} parça")
+            yol, i = L[0]
+            b, dur = dict(self.p["medya"][yol]), self.kapaniyor.is_set
+            self.isci.ekle(("titreme", yol), lambda: videosabit.olc(yol, b, i, dur))
+
+    def _titreme_olculdu(self, oldu=True):
+        self.olculen = None
+        if video.titreme_parcalari(self.p) and oldu:
+            self._titreme_olc()
+        else:
+            self.statusBar().clearMessage()
+        self._kare_iste(self.caliyor)
 
     def _hizlilari_hazirla(self):
         """Hızı ya da ses ayarları değişen seslerin yeni hâlini arka planda hazırlar."""
@@ -2117,6 +2150,8 @@ class VideoPenceresi(AnaPencere):
                     self.depo.hizli(y, hiz)
             for ad in {video.islenmis_ses(k) for k in p["klipler"] + p["ustler"] + p["sesler"] if p["medya"][k["yol"]]["ses"]} - {None}:
                 self.depo.efektli(*ad)
+            for y, i in video.titreme_parcalari(p):
+                videosabit.olc(y, p["medya"][y], i, lambda: self.aktar_dur)
             return video.yaz(yol, p, self.depo.sesler, kisa, ilerle)
         self._ilerleme(0)
         self.aktar_isci.ekle(("mp4", str(yol)), is_)
@@ -2229,6 +2264,7 @@ class VideoPenceresi(AnaPencere):
         self.aktar_dur = self.depo.dur = True
         self.sesi_kapat()
         self.kare_isci.kapat()
+        self.kapaniyor.set()
         if self.izlenen:
             self.izlenen.set()
         for i in (self.isci, self.ses_isci, self.aktar_isci):
