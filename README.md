@@ -228,6 +228,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Renk eşitleme:** iki klibi yan yana koy, birinin ışığını ve rengini öbürüne benzet.
 - **Akıcı ağır çekim:** yavaşlatılan klibin ara karelerini Tepegöz çizer.
 - **Ses yüksekliği:** videonun sesini ölçüp yayınlanacağı yerin düzeyine getirir.
+- **Müziği uydurma:** şarkıyı videonun süresine göre, başını ve sonunu bozmadan kısaltır ya da uzatır.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
