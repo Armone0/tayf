@@ -28,6 +28,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, gruplar:** seçilen klipler, üstlerindeki yazı ve katmanlarla birlikte tek klip olur (Ctrl+G). Çift tıklayınca içi kendi zaman çizgisinde açılır; grup birkaç yerde kullanılmışsa değişiklik hepsinde görünür. Gruba tek klip gibi hız, renk, geçiş ve maske verilir.
 - **Tepegöz, çok kamera:** aynı anı çeken 2 ile 9 arası video seslerinden kendiliğinden eşleşir. Oynatırken 1, 2, 3... tuşlarıyla görünen kamera değişir; ses ilk videodan kesintisiz sürer, her kameranın renk ayarı kendinin kalır.
 - **Tepegöz, dosyalar:** yeri değişen videolar için *Dosya > Kayıp dosyaları bul* bir klasörü alt klasörleriyle arar, hepsini birden bağlar; adı değişeni kendin gösterirsin. *Projeyi dosyalarıyla paketle* projeyi kullandığı videolarla yeni bir klasöre kopyalar; başka bilgisayarda doğrudan açılır.
+- **Tepegöz, parça seçme:** listedeki videoyu *Parça seç* ile ayrı pencerede izler, I ve O ile istediğin yerini işaretler, zaman çizgisinde araya ekler ya da alttaki görüntünün üzerine yazarsın; üzerine yazınca videonun kalanı yerinden oynamaz. Yalnız görüntüsü ya da yalnız sesi de alınır. Listede ada ve etikete göre arama, türe göre süzme var; kullanılmayan dosya listeden çıkarılır.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27
