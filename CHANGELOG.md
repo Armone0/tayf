@@ -9,6 +9,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ana menüde akan ışık:** arkada logonun dört rengi beyaz çubuktan dallara doğru yavaşça süzülür ve fareni hafifçe izler. Yalnız ana menü ekrandayken çalışır; *Ayarlar > Görünüm ve Tema > Ana menüde akan ışık* ile kapanır. Ekran kartı gerekmez.
 - **Ana menü canlandı:** Tayf açılınca kollar iner, kartlar sırayla yukarı kayarak gelir. Üstüne geldiğin kart biraz kalkar, dalının kolundan karta bir parıltı iner. Geçiş animasyonları kapalıysa hiçbiri oynamaz.
 - **Yumuşak tekerlek:** yakınlaştırma ve kaydırma artık zıplamadan akar: Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Akana, Mergen, Bitig, Korkut ve Tepegöz'de; panellerde ve listelerde de. Vardığı yer eskisiyle aynıdır, tuvale basınca hemen durur. *Ayarlar > Geçiş animasyonları* kapalıysa eskisi gibi atlar.
+- **Yumuşak geçişler:** yan paneller (F7, F8) kenardan kayar, Ayzıt'ın panel bölümleri açılıp kapanırken akar, menüler ve açılır listeler belirerek gelir, düğmelerin rengi yumuşak değişir. Her biri 0,2 saniyeden kısadır ve tıklamayı bekletmez.
 
 ### Düzeltildi
 

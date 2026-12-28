@@ -237,7 +237,7 @@ class AnaPencere(Kisayollu, QMainWindow):
         self.e_panel = {}
         menu.addSeparator()
         for yan, ad, tus in (("sol", self.SOL_PANEL[0], "F8"), ("sag", "Sağ panel", "F7")):
-            e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self.panel_goster(y, any(o.isHidden() for o in self._yan(y))), tus, True, foto=False)
+            e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self._panel_degistir(y), tus, True, foto=False)
             e.setIcon(tema.simge((f"panel_{yan}", f"panel_{yan}_acik"), tema.YAZI2, tema.YAZI2))
             e.setPriority(QAction.LowPriority)  # yalnız simge
             if yan == "sol":
@@ -252,6 +252,11 @@ class AnaPencere(Kisayollu, QMainWindow):
         dok, cubuk = (Qt.LeftDockWidgetArea, Qt.LeftToolBarArea) if yan == "sol" else (Qt.RightDockWidgetArea, Qt.RightToolBarArea)
         return ([o for o in self.findChildren(QDockWidget) if self.dockWidgetArea(o) == dok]
                 + [o for o in self.findChildren(QToolBar) if self.toolBarArea(o) == cubuk])
+
+    def _panel_degistir(self, yan):
+        L = self._yan(yan)
+        acik = any(o.isHidden() for o in L)
+        gecis.paneli_kaydir(self, L, yan == "sag", lambda: self.panel_goster(yan, acik))
 
     def panel_goster(self, yan, acik):
         """Kenardaki panelleri birlikte açar ya da gizler; çalışma alanı boşalan yere yayılır."""

@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Yumuşak tekerlek: yakınlaşma ve kaydırma birkaç kareye yayılır ama her zaman çevrilen kadar gider. Çalıştır: python testler/test_gecis.py"""
-from PyQt5.QtCore import QPoint, QPointF, Qt
+"""Yumuşak tekerlek ve arayüz geçişleri: yakınlaşma ve kaydırma birkaç kareye yayılır ama her zaman çevrilen kadar gider. Çalıştır: python testler/test_gecis.py"""
+from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt5.QtGui import QPainter, QWheelEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QLabel, QScrollArea, QWidget
+from PyQt5.QtWidgets import QApplication, QDockWidget, QLabel, QMainWindow, QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import gecis
@@ -128,10 +128,64 @@ def buyume():
     assert not g.isVisible(), "basınca hemen yerine oturur"
 
 
+def ortuler():
+    """Düğme rengi, yan panel, açılır bölüm ve menü yumuşak geçer; yerleşim hemen doğrudur, örtü kendiliğinden kalkar."""
+    p, ic = QMainWindow(), QWidget()
+    p.setCentralWidget(ic)
+    dok, alan, panel = QDockWidget(), QScrollArea(widgetResizable=True), QWidget()
+    d = QVBoxLayout(panel)
+    baslik, govde, alt = QPushButton("Bölüm"), QLabel("içi"), QLabel("alttaki")
+    govde.setFixedHeight(80)
+    for o in (baslik, govde, alt):
+        d.addWidget(o)
+    d.addStretch()
+    alan.setWidget(panel)
+    dok.setWidget(alan)
+    p.addDockWidget(Qt.RightDockWidgetArea, dok)
+    p.resize(700, 400)
+    p.show()
+    QTest.qWait(50)
+    QApplication.sendEvent(baslik, QEvent(QEvent.Enter))
+    QApplication.sendEvent(baslik, QEvent(QEvent.Leave))
+    assert len([s for s in baslik.findChildren(gecis.Soluk) if s.isVisible()]) == 1, "üst üste binmez"
+    bekle(lambda: not baslik.findChildren(gecis.Soluk), 5)
+    en = ic.width()
+    for acik in (False, True, False, True):  # bitmeden yeniden basılabilir
+        gecis.paneli_kaydir(p, [dok], True, lambda: dok.setVisible(acik))
+        k, = p.findChildren(gecis.Kayma)
+        assert dok.isVisible() == acik and (ic.width() == en) == acik and k.acik == acik and k.panel.right() == p.width() - 1
+        QTest.qWait(30)
+        assert not k.grab().isNull()
+    bekle(lambda: not p.findChildren(gecis.Kayma), 5)
+    y = alt.y()
+    for acik in (False, True):
+        gecis.bolumu_ac(baslik, govde, acik)
+        a, = alan.viewport().findChildren(gecis.Acilma)
+        QTest.qWait(40)
+        assert govde.isVisible() == acik and a.acik == acik and a.boy == 80 and not a.kaydi and (alt.y() == y) == acik
+        bekle(lambda: not alan.viewport().findChildren(gecis.Acilma), 5)
+    m = QMenu(p)
+    m.addAction("a")
+    for _ in range(2):
+        m.popup(QPoint(10, 10))
+        QTest.qWait(20)
+        m.hide()
+        assert m.windowOpacity() == 1, "yarıda kapanan menü soluk kalmaz"
+    m.popup(QPoint(10, 10))
+    bekle(lambda: m.windowOpacity() == 1, 5)
+    m.hide()
+    ac[0] = False
+    gecis.paneli_kaydir(p, [dok], True, lambda: dok.setVisible(False))
+    gecis.soldur(baslik)
+    gecis.bolumu_ac(baslik, govde, False)
+    assert not dok.isVisible() and govde.isHidden() and not p.findChildren(gecis._Ortu), "animasyonlar kapalıyken hemen"
+    ac[0] = True
+
+
 if __name__ == "__main__":
     uyg, ac = QApplication([]), [True]
     gecis.animasyon_acik = lambda: ac[0]
     gecis.bicimle(uyg)
-    for f in (akici, tuval, liste, buyume):
+    for f in (akici, tuval, liste, buyume, ortuler):
         f()
         print("tamam", f.__name__)

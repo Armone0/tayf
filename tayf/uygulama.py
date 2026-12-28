@@ -488,7 +488,7 @@ class Pencere(AnaPencere):
         d.setSpacing(0)
 
         def ac(v):
-            ic.setVisible(v)
+            gecis.bolumu_ac(b, ic, v)
             b.setIcon(tema.simge("acik" if v else "kapali", tema.YAZI2, tema.YAZI2))
         b.toggled.connect(ac)
         self.panel.addWidget(b)
@@ -877,7 +877,7 @@ class Pencere(AnaPencere):
         for ad in ("Ton eğrisi", "Renklendirme"):
             b, w = QPushButton(ad, checkable=True), QWidget()
             b.setToolTip(f"{ad}: yalnız seçili yerde. Yanındaki nokta, ayar verildiğini gösterir")
-            b.toggled.connect(w.setVisible)
+            b.toggled.connect(lambda v, b=b, w=w: gecis.bolumu_ac(b, w, v))
             w.hide()
             y = QVBoxLayout(w)
             y.setContentsMargins(0, 8, 0, 0)
