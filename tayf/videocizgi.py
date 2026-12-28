@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import QSizePolicy, QWidget
 import anahtar
 import tema
 import video
+import videoyazi
 
 ONDEN = 8  # çalarken önceden hazırlanan kare
 KUCUK_BOY = 46
@@ -454,7 +455,7 @@ class Cizgi(QWidget):
         c.setBrush(QColor(tema.LOGO[2 if y["altyazi"] else 1]))
         c.drawRoundedRect(r.adjusted(1, 1, -1, -1) if secili else r, 4, 4)
         bas = max(r.left(), 0) + 7
-        ad = c.fontMetrics().elidedText(" ".join(y["yazi"].split()) or "Boş yazı", Qt.ElideRight, int(min(r.right(), self.width()) - bas - 5))
+        ad = c.fontMetrics().elidedText(" ".join(y["yazi"].split()) or videoyazi.SEKILLER.get(y["sekil"], "Boş yazı"), Qt.ElideRight, int(min(r.right(), self.width()) - bas - 5))
         c.setPen(QColor("#101010"))
         c.drawText(QPointF(bas, r.top() + 15), ad)
 

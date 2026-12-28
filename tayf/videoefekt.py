@@ -9,7 +9,8 @@ import numpy as np
 
 import islem
 
-GECISLER = {"yok": "Yok", "erime": "Erime", "siyah": "Siyahtan geçiş", "beyaz": "Beyazdan geçiş", "kay": "Kayma", "sil": "Silinme", "yakin": "Yakınlaşma"}
+GECISLER = {"yok": "Yok", "erime": "Erime", "siyah": "Siyahtan geçiş", "beyaz": "Beyazdan geçiş", "kay": "Kayma", "yukari": "Yukarı itme", "sil": "Silinme", "kapi": "Ortadan açılma", "daire": "Daire açılması", "saat": "Saat ibresi",
+            "yakin": "Yakınlaşma", "firil": "Fırıl dönme", "bulanik": "Bulanıklaşma", "piksel": "Karelenme", "isik": "Işık patlaması", "parlak": "Parlaktan erime"}
 SIGDIRMALAR = {"sigdir": "Tamamı görünsün", "doldur": "Çerçeveyi doldursun", "bulanik": "Kenarlar bulanık dolsun"}
 HAREKETLER = {"yok": "Yok", "yakinlas": "Yavaşça yakınlaş", "uzaklas": "Yavaşça uzaklaş", "saga": "Sağa süzül", "sola": "Sola süzül"}
 RENKLER = ("isik", "kontrast", "sicaklik", "doygunluk")
@@ -344,6 +345,24 @@ def karart(im, guc):
     return im if guc >= 1 else cv2.convertScaleAbs(im, alpha=max(0.0, guc))
 
 
+@lru_cache(4)
+def _acilma_sirasi(tur, h, w):
+    """Her noktanın geçişte açılacağı an, 0-1 float32."""
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    x, y = x - (w - 1) / 2, y - (h - 1) / 2
+    if tur == "kapi":
+        return np.abs(x) / (w / 2)
+    if tur == "daire":
+        return np.hypot(x, y) / math.hypot(w / 2, h / 2)
+    return np.mod(np.arctan2(x, -y) / (2 * np.pi), 1).astype(np.float32)  # saat: tepeden sağa döner
+
+
+def _sirayla(a, b, sira, o, pay):
+    """sira'sı o'dan küçük yerlerde b, büyük yerlerde a; aradaki kenar pay kadar yumuşak."""
+    g = cv2.threshold(cv2.max(cv2.addWeighted(sira, -1 / pay, sira, 0, o * (1 + pay) / pay), 0), 1, 1, cv2.THRESH_TRUNC)[1]
+    return cv2.blendLinear(b, a, g, 1 - g)
+
+
 def gecis(a, b, tur, o):
     """a'dan b'ye geçişin o (0 ile 1 arası) anı."""
     if tur in ("siyah", "beyaz"):
@@ -354,6 +373,27 @@ def gecis(a, b, tur, o):
     if tur == "kay":
         x = round(w * y)
         return np.concatenate([a[:, x:], b[:, :x]], 1)
+    if tur == "yukari":
+        x = round(h * y)
+        return np.concatenate([a[x:], b[:x]], 0)
+    if tur in ("kapi", "daire", "saat"):
+        return _sirayla(a, b, _acilma_sirasi(tur, h, w), y, 0.02 if tur == "saat" else 0.05)
+    if tur == "parlak":
+        return _sirayla(a, b, 1 - cv2.cvtColor(b, cv2.COLOR_BGRA2GRAY).astype(np.float32) / 255, y, 0.35)
+    if tur == "isik":
+        im = cv2.addWeighted(a, 1 - y, b, y, 0)
+        return cv2.convertScaleAbs(im, alpha=1 + 0.5 * math.sin(math.pi * o), beta=110 * math.sin(math.pi * o) ** 2)
+    if tur in ("piksel", "bulanik"):
+        g, im = math.sin(math.pi * o), cv2.addWeighted(a, 1 - y, b, y, 0)
+        if g < 0.02:
+            return im
+        n = max(1.0, g * min(w, h) / (12 if tur == "piksel" else 30))
+        kucuk = cv2.resize(im, (max(2, round(w / n)), max(2, round(h / n))), interpolation=cv2.INTER_AREA)
+        return cv2.resize(kucuk if tur == "piksel" else cv2.GaussianBlur(kucuk, (0, 0), 1), (w, h), interpolation=cv2.INTER_NEAREST if tur == "piksel" else cv2.INTER_CUBIC)
+    if tur == "firil":  # ilk yarıda çıkan, ikinci yarıda gelen klip döner
+        im, g = (a, 2 * o * o) if o < 0.5 else (b, -2 * (1 - o) ** 2)
+        m = cv2.getRotationMatrix2D((w / 2, h / 2), -g * 180, 1 + 3 * abs(g))
+        return cv2.warpAffine(im, m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     if tur == "sil":
         pay = max(2, w // 12)  # yumuşak kenar
         g = np.clip((y * (w + pay) - np.arange(w)) / pay, 0, 1).astype(np.float32)

@@ -604,6 +604,23 @@ def test_pencere(d):
         p.adim()
         assert p.p["klipler"][0]["ses"] == 0.5
 
+    n = len(p.p["yazilar"])
+    p.git(0)
+    p.sekil_ekle("yildiz")
+    y = V.oge_bul(p.p, p.secili)[1]
+    assert y["sekil"] == "yildiz" and not p.cizgi.grup and len(p.p["yazilar"]) == n + 1
+    p._yazi_yaz(aci=30.0)
+    p.adim()
+    p.baslik_ekle("İsim ve görev")
+    assert len(p.p["yazilar"]) == n + 4 and len(p.cizgi.grup) == 2 and V.oge_bul(p.p, p.secili)[1]["yazi"] == "Ad Soyad"
+    p.oge_sil()
+    p.e_geri.trigger()
+    p.e_geri.trigger()
+    p.e_geri.trigger()
+    p.e_geri.trigger()
+    assert len(p.p["yazilar"]) == n
+    p.sec(p.p["klipler"][0]["no"])
+
     p.proje = str(d / "is.tvd")
     assert p.kaydet() and not p.kaydedilmemis() and p.ozet()["durum"] == "Kaydedildi"
     p.mp4_yaz(d / "son.mp4")
@@ -1231,6 +1248,58 @@ def test_titreme(d):
     c.kapat()
     T.OLCULEN.clear()
     assert not T.olc(k["yol"], p["medya"][k["yol"]], 0, lambda: True) and not T.OLCULEN
+
+
+def test_sekil_baslik(d):
+    """Şekiller, dönüş ve saydamlık, gelişin ve gidişin hareketi, hazır başlıklar, bütün geçişler."""
+    import cv2
+    import videoefekt as F
+    import videoyazi as Y
+    p = V.bos()
+    cv2.imwrite(str(d / "a.png"), np.zeros((360, 640, 3), np.uint8))
+    V.klip_ekle(p, d / "a.png", V.bilgi(d / "a.png"))
+    p.update(en=640, boy=360)
+    c = V.Cizer(640, 360)
+    y = V.yazi_ekle(p, 0, "", kare=60, sekil="dikdortgen", en=0.5, boy=0.25, zemin="yok", hareket="yok")
+    im = c.kare(p, 30)[..., 1]
+    assert im[180, 320] == 255 and abs((im > 128).sum(0).max() - 90) <= 1 and abs((im > 128).sum(1).max() - 180) <= 1
+    y["aci"], y["opak"] = 90.0, 0.5
+    im = c.kare(p, 30)[..., 1]
+    assert abs(int(im[180, 320]) - 128) <= 1 and abs((im > 64).sum(0).max() - 180) <= 2 and abs((im > 64).sum(1).max() - 90) <= 2
+    k = np.array(Y.koseler(y, 640, 360)) * (640, 360)
+    assert np.allclose(np.ptp(k, 0), (90, 180), atol=1)
+    y.update(aci=0.0, opak=1.0)
+    for a in Y.SEKILLER:
+        y["sekil"] = a
+        assert c.kare(p, 30)[..., 1].max() == 255, a
+    y.update(sekil="dikdortgen", hareket="soldan", cikis="belir")
+    x = [c.kare(p, i)[..., 1] for i in (1, 30, 58)]
+    assert (x[0] > 128).any(0).argmax() < 20 and not (x[0][:, 420:] > 0).any() and 20 < x[2][180, 320] < 235 and (x[2].any(0) == x[1].any(0)).all()
+    y.update(hareket="ac", cikis="ayni")
+    x = c.kare(p, 2)[..., 1]
+    assert x[180, 240] == 255 and x[180, 400] == 0
+    y.update(sekil="", yazi="bir iki üç", boy=0.2)
+    for a in Y.HAREKETLER:
+        y["hareket"] = a
+        assert c.kare(p, 1).shape == (360, 640, 4) and c.kare(p, 30)[..., 1].max() == 255, a
+    y["hareket"] = "sozcuk"
+    en = [np.flatnonzero(c.kare(p, i)[..., 1].any(0)) for i in (1, 45)]
+    assert np.ptp(en[0]) < np.ptp(en[1]) * 0.6
+    y.update(hareket="yok", aralik=50)
+    assert np.ptp(np.flatnonzero(c.kare(p, 30)[..., 1].any(0))) > np.ptp(en[1]) * 1.2
+    for ad in Y.BASLIKLAR:
+        q = json.loads(json.dumps({**p, "yazilar": []}))
+        L = V.baslik_ekle(q, 10, ad)
+        assert len(L) == len(set(L)) == len(q["yazilar"]) and len({x["yer"] + x["kare"] for x in q["yazilar"]}) == 1 and c.kare(q, 60)[..., 1].max() > 200, ad
+        for x in q["yazilar"]:
+            assert all(0 <= a <= 1 and 0 <= b <= 1 for a, b in Y.koseler(x, 640, 360)), ad
+    V.proje_yaz(d / "b.tvd", q)
+    assert [{**x, "no": 0} for x in V.proje_oku(d / "b.tvd")[0]["yazilar"]] == [{**x, "no": 0} for x in q["yazilar"]]
+    c.kapat()
+    a, b = np.full((180, 320, 4), 60, np.uint8), np.full((180, 320, 4), 200, np.uint8)
+    for t in list(F.GECISLER)[1:]:
+        L = [F.gecis(a, b, t, o) for o in (0.0, 0.5, 1.0)]
+        assert all(x.shape == a.shape and x.dtype == np.uint8 for x in L) and abs(L[0][..., :3].astype(int) - 60).max() <= 2 and abs(L[2][..., :3].astype(int) - 200).max() <= 2, t
 
 
 def test_ust(d):
