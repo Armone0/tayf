@@ -379,6 +379,20 @@ def test_pencere(d):
     if cikti:
         p.grab().save(str(cikti / "video-renk.png"))
     p.e_geri.trigger()
+    n, hiz = p.klip()["kare"], next(b for b, adlar in p.elmaslar if adlar == ("hiz",))
+    p.git(10)
+    hiz.click()
+    p.git(40)
+    hiz.click()
+    p.hiz_k.degisti.emit(200)
+    p.adim()
+    assert p.klip()["kare"] < n and p.klip()["hiz"] == 1 and abs(p.klip()["anahtar"]["hiz"][1][1] - 2) < 1e-9
+    p.anahtarlari_sil(("hiz",))
+    p.ters_k.click()
+    assert p.klip()["ters"]
+    for _ in range(5):
+        p.e_geri.trigger()
+    assert p.klip()["kare"] == n and not p.klip()["anahtar"] and not p.klip()["ters"]
     p.maske_kart.kart.baslik.mousePressEvent(None)
     p.maske_sekil.setCurrentIndex(p.maske_sekil.findData("daire"))
     p.maske_sekil.activated.emit(1)
@@ -958,6 +972,80 @@ def test_maske(d):
 
     m = M.resim({**k, "maske": "kisi"}, np.full((360, 640, 4), 90, np.uint8))  # kişi yok
     assert m.shape == (360, 640) and m.mean() < 60
+
+
+def test_degisen_hiz(d):
+    """Geriye oynatma ve klip içinde değişen hız: görüntü, süre, bölme, kısaltma, ses ve yazıların izlemesi."""
+    import anahtar as A
+    Y = V._CvYazici(d / "s.mp4", 320, 180, 30, False, 1)
+    for i in range(120):  # karenin parlaklığı onun numarası
+        Y.kare(np.full((180, 320, 4), 20 + i, np.uint8))
+    Y.bitir()
+    p = V.bos()
+    k = V.klip_ekle(p, d / "s.mp4", V.bilgi(d / "s.mp4"))
+    c = V.Cizer(320, 180)
+
+    def no(i):
+        return int(c.kare(p, i)[90, 160, 1]) - 20
+    assert k["kare"] == 120 and abs(no(0)) <= 1 and abs(no(100) - 100) <= 1
+    k["ters"] = True
+    assert all(abs(no(i) - (119 - i)) <= 1 for i in (0, 1, 2, 40, 41, 90, 119, 10)), [no(i) for i in (0, 40, 119)]
+    # kısaltma: baştan 10, sondan 20 kare; sonra geri uzar, dosyayı aşmaz
+    assert V.kisalt(p, k["no"], -1, 10) == 10 and V.kisalt(p, k["no"], 1, -20) == -20
+    assert k["kare"] == 90 and abs(no(0) - 109) <= 1 and abs(no(89) - 20) <= 1
+    assert V.kisalt(p, k["no"], -1, -50) == -10 and V.kisalt(p, k["no"], 1, 50) == 20 and abs(k["bas"]) < 1e-6
+    y = V.yazi_ekle(p, 70, "bak", kare=20)
+    eski = json.loads(json.dumps(p))
+    b = V.bol(p, 50)
+    assert abs(no(49) - 70) <= 1 and abs(no(50) - 69) <= 1 and abs(no(119)) <= 1 and b["kare"] == 70
+    V.esle(eski, p)
+    assert (p["yazilar"][0]["yer"], p["yazilar"][0]["kare"]) == (70, 20)
+    p["klipler"].remove(k)  # ilk parça gidince yazı görüntüsüyle sola kayar
+    eski["klipler"][0]["no"] = k["no"]
+    V.esle({**eski, "klipler": [k, b]}, p)
+    assert (p["yazilar"][0]["yer"], p["yazilar"][0]["kare"]) == (20, 20), p["yazilar"]
+    p["klipler"], p["yazilar"] = [k], []
+    k.update(ters=False, bas=0.0, kare=120)
+
+    # ilk saniye olağan, sonra yarı hıza iner
+    uz = V.mesafe(k, 120) / 30
+    V.hizi_koru(p, k, lambda: (A.yaz(k, "hiz", 30, 1.0), A.yaz(k, "hiz", 60, 1.0)))
+    assert k["kare"] == 120
+    V.hizlandir(p, k, 0.5, uz, 60)
+    A.gecis_yaz(k, 30, "duz", None)
+    V.suresini_bul(p, k, uz)
+    assert abs(V.mesafe(k, 60) - (30 + 22.5)) < 0.1 and k["kare"] == 60 + round((120 - 52.5) / 0.5) and abs(V.mesafe(k, k["kare"]) - 120) < 0.6
+    assert abs(no(20) - 20) <= 1 and abs(no(60) - 52) <= 1 and abs(no(100) - 72) <= 1
+    assert all(abs(V._karesi(k, V.mesafe(k, a)) - a) < 1e-6 for a in (-5, 0, 31.5, 60, 200)) and np.allclose(V.mesafe(k, np.array([-4, 200])), (-4, 52.5 + 70))
+    son = no(150)
+    b = V.bol(p, 45)
+    assert abs(no(150) - son) <= 1 and V.kisalt(p, b["no"], -1, -100) < -30 and b["bas"] < 0.05
+    V.proje_yaz(d / "h.tvd", p)
+    q, _ = V.proje_oku(d / "h.tvd")
+    assert q["klipler"][0]["anahtar"] == k["anahtar"]
+    donuk = V.dondur(p, 20)
+    assert donuk["hiz"] == 0 and "hiz" not in donuk["anahtar"] and abs(no(30) - 20) <= 1
+    c.kapat()
+
+    # ses: geriye çalan, sesin tersidir; değişen hızda süre tutar
+    p = V.bos()
+    b = {"en": 320, "boy": 180, "fps": 30, "sure": 2.0, "ses": True, "donus": 0}
+    k = V.klip_ekle(p, "x.mp4", b)
+    s = (np.linspace(0, 20000, 2 * V.HIZ)[:, None] * np.ones(2)).astype(np.int16)
+    duz = V.karistir(p, {"x.mp4": s}, 0, 2 * V.HIZ)
+    k["ters"] = True
+    ters = V.karistir(p, {"x.mp4": s}, 0, 2 * V.HIZ)
+    parca = np.concatenate([V.karistir(p, {"x.mp4": s}, a, 1000) for a in range(0, 5000, 1000)], 1)
+    assert np.abs(ters - duz[:, ::-1]).max() < 1e-4 and (parca == ters[:, :5000]).all()
+    V.hizlandir(p, k, 2.0, 2.0)
+    assert k["kare"] == 30 and abs(V.karistir(p, {"x.mp4": s}, 0, 100)[0, 0] - 20000 / 32768) < 0.01  # hızlısı hazır değilken
+    k.update(ters=False, hiz=1.0, kare=60)
+    A.yaz(k, "hiz", 0, 0.5)
+    V.suresini_bul(p, k, 2.0)
+    x = V.karistir(p, {"x.mp4": s}, 0, 4 * V.HIZ)
+    assert k["kare"] == 120 and np.abs(x[0, ::2][:80000] - duz[0, :80000]).max() < 1e-3
+    b = V._kisma(p, V.baslangiclar(p), {"x.mp4": s}, 0, V.HIZ)
+    assert np.isfinite(b).all()
 
 
 def test_ust(d):

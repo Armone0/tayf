@@ -310,7 +310,11 @@ class VideoPenceresi(AnaPencere):
         self.gir_k.degisti.connect(lambda v: self._klip_yaz(ses_gir=v / 10))
         self.cik_k.degisti.connect(lambda v: self._klip_yaz(ses_cik=v / 10))
         self.ses_anahtarlar, self.ses_satir = Anahtarlar(self, ("ses",)), self._elmasli(self.ses_k, "Ses", ("ses",))
-        for o in (self.klip_ad, self.klip_bilgi, self.hiz_k, self.ses_satir, self.ses_anahtarlar, self.gir_k, self.cik_k):
+        self.hiz_satiri = self._elmasli(self.hiz_k, "Hız", ("hiz",))
+        self.hiz_anahtarlar = Anahtarlar(self, ("hiz",))
+        self.ters_k = QCheckBox("Geriye oynat")
+        self.ters_k.clicked.connect(lambda v: self._klip_yaz(True, ters=v))
+        for o in (self.klip_ad, self.klip_bilgi, self.hiz_satiri, self.hiz_anahtarlar, self.ters_k, self.ses_satir, self.ses_anahtarlar, self.gir_k, self.cik_k):
             k.addWidget(o)
         self._klip_kartlari(d)
         self._yazi_karti(d)
@@ -733,12 +737,12 @@ class VideoPenceresi(AnaPencere):
         k = self._oge()
         self.dur()
         t = self._oge_ani(k)
-        if any(anahtar.bul(k, ad, t) for ad in adlar):
+        var = any(anahtar.bul(k, ad, t) for ad in adlar)
+
+        def yap():
             for ad in adlar:
-                anahtar.sil(k, ad, t)
-        else:
-            for ad in adlar:
-                anahtar.yaz(k, ad, t, anahtar.oku(k, ad, t))
+                anahtar.sil(k, ad, t) if var else anahtar.yaz(k, ad, t, anahtar.oku(k, ad, t))
+        video.hizi_koru(self.p, k, yap)
         self.kare = video.oge_bul(self.p, k["no"])[2] + t
         self.adim()
 
@@ -751,17 +755,17 @@ class VideoPenceresi(AnaPencere):
 
     def anahtar_gecisi(self, tur, adlar=None):
         k = self._oge()
-        anahtar.gecis_yaz(k, self._oge_ani(k), tur, adlar)
+        video.hizi_koru(self.p, k, lambda: anahtar.gecis_yaz(k, self._oge_ani(k), tur, adlar))
         self.adim()
 
     def anahtarlari_sil(self, adlar=None):
         k = self._oge()
-        anahtar.sabitle(k, self._oge_ani(k), adlar)
+        video.hizi_koru(self.p, k, lambda: anahtar.sabitle(k, self._oge_ani(k), adlar))
         self.adim()
 
     def _anahtar_tasindi(self, no, eski, yeni):
         k, n = video.oge_bul(self.p, no)[1:]
-        anahtar.tasi(k, eski, yeni)
+        video.hizi_koru(self.p, k, lambda: anahtar.tasi(k, eski, yeni))
         self.kare = n + yeni
         self.adim()
 
@@ -779,11 +783,12 @@ class VideoPenceresi(AnaPencere):
             for ad, o in self.yer_kaydiricilari.items():
                 o.yaz(YER[ad][0](d[ad]))
             self.ses_k.yaz(d["ses"] * 100)
+            self.hiz_k.yaz(d["hiz"] * 100)
             for ad, o in self.klip_kaydiricilari.items():
                 o.yaz(d[ad])
             for ad, o in self.maske_kaydiricilari.items():
                 o.yaz(MASKE[ad][0](d[ad]))
-            serit = self.k_anahtarlar, self.ses_anahtarlar, self.renk_anahtarlar, self.efekt_anahtarlar, self.maske_anahtarlar
+            serit = self.hiz_anahtarlar, self.k_anahtarlar, self.ses_anahtarlar, self.renk_anahtarlar, self.efekt_anahtarlar, self.maske_anahtarlar
         elif self.yazi():
             self.y_boy.yaz(d["boy"] * 100)
             serit = self.y_anahtarlar,
@@ -888,7 +893,8 @@ class VideoPenceresi(AnaPencere):
     def _hiz_yaz(self, v):
         k = self.klip()
         ilk = next((x for x in [y for d in [json.loads(self.gecmis[self.sira])] for y in d["klipler"] + d["ustler"]] if x["no"] == k["no"]), k)  # çekerken yuvarlama birikmesin
-        video.hizlandir(self.p, k, v / 100, ilk["kare"] * ilk["hiz"] / self.p["fps"])
+        video.hizlandir(self.p, k, v / 100, video.mesafe(ilk, ilk["kare"]) / self.p["fps"], self._oge_ani(k))
+        self._anahtar_goster()
         self._canli(True)
 
     def _oran_yaz(self, ad):
@@ -1197,7 +1203,7 @@ class VideoPenceresi(AnaPencere):
             for o, v in ((self.m_gir, s["ses_gir"] * 10), (self.m_cik, s["ses_cik"] * 10)):
                 o.yaz(v)
             self.m_kis.setChecked(s["kis"])
-        self.e_ayir.setEnabled(bool(k and video.sesli(k) and k["hiz"] == 1 and p["medya"][k["yol"]]["ses"]))
+        self.e_ayir.setEnabled(bool(k and video.sesli(k) and k["hiz"] == 1 and not video.ozel_hiz(k) and p["medya"][k["yol"]]["ses"]))
         for o in (self.klip_kart, *self.klip_kartlari):
             o.setVisible(bool(k))
         u = self.ust()
@@ -1244,8 +1250,9 @@ class VideoPenceresi(AnaPencere):
                 o.setVisible(b["ses"] and bool(k["hiz"]))
             self.gir_k.yaz(k["ses_gir"] * 10)
             self.cik_k.yaz(k["ses_cik"] * 10)
-            self.hiz_k.setVisible(not video.sinirsiz(p, k))
-            self.hiz_k.yaz(k["hiz"] * 100)
+            for o in (self.hiz_satiri, self.ters_k):
+                o.setVisible(not video.sinirsiz(p, k))
+            self.ters_k.setChecked(k["ters"])
             self.gecis_k.yaz(k["gecis_sure"] * 10)
             for ad, o in self.klip_kutulari.items():
                 o.setCurrentIndex(o.findData(k[ad]))

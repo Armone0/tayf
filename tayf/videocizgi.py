@@ -397,10 +397,11 @@ class Cizgi(QWidget):
         tepe = self.P.tepeler.get(k["yol"])
         if tepe is None or not len(tepe) or not hiz:
             return
-        sn, alt = self.olcek * self.p["fps"], r.bottom()
+        alt = r.bottom()
         xs = np.arange(int(max(r.left(), 0)), int(min(r.right(), self.width())) + 1)
-        a = ((k["bas"] + (xs - r.left()) / sn * hiz) * TEPE_HIZI).astype(int).clip(0)
-        b = np.maximum(a + 1, a + int(np.ceil(TEPE_HIZI / sn * hiz)))
+        t = video.an(self.P.p, k, (np.append(xs, xs[-1] + 1) - r.left()) / self.olcek) * TEPE_HIZI
+        a = np.minimum(t[:-1], t[1:]).astype(int).clip(0)
+        b = np.maximum(a + 1, np.ceil(np.maximum(t[:-1], t[1:])).astype(int))
         v = [float(tepe[i:j].max()) if i < len(tepe) else 0.0 for i, j in zip(a, b)]
         L = k["anahtar"].get("ses")
         guc = anahtar.deger(L, (xs - r.left()) / self.olcek) if L else np.full(len(xs), k["ses"])
@@ -455,13 +456,13 @@ class Cizgi(QWidget):
             en = L[0].width()
             x = r.left() + int((gor0 - r.left()) / en) * en
             while x < gor1:
-                t = k["bas"] + (x - r.left()) / sn * k["hiz"]
+                t = video.an(self.P.p, k, (x - r.left()) / self.olcek)
                 c.drawImage(QPointF(x, r.top()), L[min(len(L) - 1, max(0, int(t / aralik)))])
                 x += en
         if r.height() > UST_BOY:
             self._dalga(c, k, r, DALGA - 5, k["hiz"])
         if r.width() > 60:
-            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18))) if k["yol"] != video.AYAR else "Ayar katmanı"
+            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "Değişen hız  " if "hiz" in k["anahtar"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + ("Geriye  " if k["ters"] else "") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18))) if k["yol"] != video.AYAR else "Ayar katmanı"
             en = c.fontMetrics().horizontalAdvance(ad)
             if ad:
                 c.setPen(Qt.NoPen)

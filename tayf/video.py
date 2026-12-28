@@ -11,6 +11,8 @@ import shutil
 import sys
 import tempfile
 import threading
+from collections import deque
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -27,7 +29,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 10
+SURUM = 11
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -144,14 +146,34 @@ class Okuyucu:
         self.k.kapat()
 
 
-def okuyucu_ac(yol, b, en, boy):
-    return _Resim(yol, en, boy) if b.get("resim") else Okuyucu(yol, b, en, boy)
+class TersOkuyucu(Okuyucu):
+    """Geriye oynayan klip: videoyu baştan sona doğru parça parça okur, parçanın karelerini bellekte tutup sondan başa verir."""
+
+    def __init__(self, yol, b, en, boy):
+        super().__init__(yol, b, en, boy)
+        self.L, self.fps = deque(maxlen=min(48, max(4, 160_000_000 // (en * boy * 4)))), b["fps"]
+
+    def kare(self, t):
+        t = min(t, self.sure) + 0.0005
+        if not self.L or not self.L[0][0] <= t < self.L[-1][0] + 1.5 / self.fps:
+            self.L.clear()
+            self.k.sar(max(0, t - (self.L.maxlen - 1) / self.fps))
+            while (x := self.k.ileri()) and (x[0] <= t or not self.L):
+                self.L.append((x[0], x[1].copy()))
+            if not self.L:
+                x = super().kare(t)  # yazan süreden önce biten video
+                return x
+        return next((im for a, im in reversed(self.L) if a <= t), self.L[0][1])
+
+
+def okuyucu_ac(yol, b, en, boy, ters=False):
+    return _Resim(yol, en, boy) if b.get("resim") else (TersOkuyucu if ters else Okuyucu)(yol, b, en, boy)
 
 
 # ---------- proje ----------
 
 # Klibin videodan bağımsız ayarları. gecis: bu klibe girilirken; ilk klipte siyahtan açılır. kay: dolduran görüntünün hangi yanı görünür.
-KLIP = {"ses": 1.0, "hiz": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
+KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
         "egri": {}, "denge": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, maske_nokta: yerinde değişmez, yenisi konur
@@ -159,6 +181,7 @@ KLIP = {"ses": 1.0, "hiz": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "gecis": "yok", 
 KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}, **videomaske.ALAN}
 YER = "x", "y", "boyut", "aci", "opak"
 SES_ANAHTAR = {"ses": (0, 2)}
+HIZ_ANAHTAR = {"hiz": (0.1, 8)}  # değişince klibin süresi de değişir: hizi_koru
 YAZI_ANAHTAR = {"x": (-0.5, 1.5), "y": (-0.5, 1.5), "boy": (0.01, 1)}
 ORANLAR = {"ilk": ("İlk klipten", None), "yatay": ("Yatay 16:9", (1920, 1080)), "dikey": ("Dikey 9:16", (1080, 1920)), "kare": ("Kare 1:1", (1080, 1080)), "gonderi": ("Gönderi 4:5", (1080, 1350))}
 
@@ -227,7 +250,51 @@ def ortusme(p, once, k):
 
 def an(p, k, a):
     """Klibin a. karesinin videodaki saniyesi."""
-    return k["bas"] + a / p["fps"] * k["hiz"]
+    m = mesafe(k, a)
+    return k["bas"] + (mesafe(k, k["kare"]) - m if k.get("ters") else m) / p["fps"]
+
+
+def kare_ani(p, k, a):
+    """Klibin a. karesinde görünen görüntünün videodaki saniyesi; geri oynarken karenin sonu değil başı."""
+    return an(p, k, a + 1 if k.get("ters") else a)
+
+
+@lru_cache(64)
+def _yol(L):
+    """Hız anahtarlarından (kareler, o kareye dek videoda gidilen yol); uçların dışında hız sabittir."""
+    x = np.arange(math.floor(min(0, L[0][0])) - 1, math.ceil(max(0, L[-1][0])) + 2)
+    y = np.concatenate([[0], np.cumsum(anahtar.deger(L, x[:-1] + 0.5))])
+    return x, y - y[np.searchsorted(x, 0)]
+
+
+def _uzat(v, x, y):
+    """np.interp, uçlarda aynı eğimle sürer."""
+    s = np.interp(v, x, y)
+    s = np.where(v < x[0], y[0] + (v - x[0]) * (y[1] - y[0]) / (x[1] - x[0]), s)
+    s = np.where(v > x[-1], y[-1] + (v - x[-1]) * (y[-1] - y[-2]) / (x[-1] - x[-2]), s)
+    return s if s.ndim else float(s)
+
+
+def _hizlari(k):
+    L = k["anahtar"].get("hiz")
+    return L and _yol(tuple(map(tuple, L)))
+
+
+def mesafe(k, a):
+    """Klibin başından a. karesine dek videoda gidilen yol, kare sayısıyla. a dizi de olabilir."""
+    Y = _hizlari(k)
+    return _uzat(a, *Y) if Y else a * k.get("hiz", 1.0)
+
+
+def _karesi(k, m):
+    """mesafe()'nin tersi: videoda m kare gidilen yer, klibin kaçıncı karesi."""
+    Y = _hizlari(k)
+    return _uzat(m, *Y[::-1]) if Y else m / k.get("hiz", 1.0)
+
+
+def ozel_hiz(k):
+    """Klip geriye oynuyor ya da hızı zamanla değişiyor."""
+    return bool(k.get("ters") or k["anahtar"].get("hiz"))
 
 
 def sinirsiz(p, k):
@@ -268,25 +335,35 @@ def bol(p, i):
     a, j = i - n, L.index(k)
     if j and a // 2 < ortusme(p, L[j - 1], k) or j + 1 < len(L) and (k["kare"] - a) // 2 < ortusme(p, k, L[j + 1]):
         return None
-    yeni = {**k, "no": yeni_no(p), "bas": k["bas"] if p["medya"][k["yol"]].get("resim") else an(p, k, a), "kare": k["kare"] - a, "gecis": "yok", "ses_gir": 0.0}
+    yeni = {**k, "no": yeni_no(p), "kare": k["kare"] - a, "gecis": "yok", "ses_gir": 0.0}
+    _baslari_ayir(p, k, yeni, a)
     anahtar.kaydir(yeni, -a)
     k["kare"], k["ses_cik"] = a, 0.0
     L.insert(j + 1, yeni)
     return yeni
 
 
+def _baslari_ayir(p, k, yeni, a):
+    """a. kareden bölünen klibin iki parçasının videodaki başı; k daha kısaltılmamıştır."""
+    if not p["medya"][k["yol"]].get("resim"):
+        (k if k["ters"] else yeni)["bas"] = an(p, k, a)  # geri oynarken ikinci parça videonun daha başındadır
+
+
 def kisalt(p, no, kenar, fark):
     """Öğenin başını (kenar -1) ya da sonunu (1) fark kare kaydırır; videosunun elverdiği kadar uzar. Olan farkı döndürür."""
     (tur, k, _), fps = oge_bul(p, no), p["fps"]
     kaynak = tur != "yazi" and not (tur != "ses" and sinirsiz(p, k))  # süresi dosyanınkiyle sınırlı
-    hiz = k.get("hiz", 1.0)
+    ters, boy = k.get("ters"), mesafe(k, k["kare"]) if kaynak else 0
+    once = kaynak and k["bas"] * fps  # videonun öncesinde ve sonrasında kalan kareler
+    sonra = kaynak and p["medya"][k["yol"]]["sure"] * fps - once - boy
     if kenar < 0:
         fark = min(fark, k["kare"] - 1)
         if tur != "klip":
             fark = max(fark, -k["yer"])
         if kaynak:
-            fark = max(fark, -int(k["bas"] / hiz * fps + 0.05))
-            k["bas"] = max(0.0, k["bas"] + fark / fps * hiz)
+            fark = max(fark, min(0, math.ceil(_karesi(k, -(sonra if ters else once)) - 0.05)))
+            if not ters:
+                k["bas"] = max(0.0, k["bas"] + mesafe(k, fark) / fps)
         if tur != "klip":
             k["yer"] += fark
         k["kare"] -= fark
@@ -294,7 +371,9 @@ def kisalt(p, no, kenar, fark):
     else:
         fark = max(fark, 1 - k["kare"])
         if kaynak:
-            fark = min(fark, max(0, int((p["medya"][k["yol"]]["sure"] - k["bas"]) / hiz * fps + 0.05) - k["kare"]))
+            fark = min(fark, max(0, int(_karesi(k, boy + (once if ters else sonra)) + 0.05) - k["kare"]))
+            if ters:
+                k["bas"] = max(0.0, k["bas"] - (mesafe(k, k["kare"] + fark) - boy) / fps)
         k["kare"] += fark
     return fark
 
@@ -305,15 +384,15 @@ def oge_bol(p, no, i):
     if not n < i < n + k["kare"]:
         return None
     yeni = {**k, "no": yeni_no(p), "yer": i, "kare": n + k["kare"] - i}
+    if tur == "ust":
+        _baslari_ayir(p, k, yeni, i - n)
+        yeni["belir"] = k["kaybol"] = 0.0
     k["kare"] = i - n
     anahtar.kaydir(yeni, n - i)
     if tur != "yazi":
         yeni["ses_gir"] = k["ses_cik"] = 0.0
     if tur == "ses":
         yeni["bas"] = k["bas"] + (i - n) / p["fps"]
-    if tur == "ust":
-        yeni["bas"] = k["bas"] if p["medya"][k["yol"]].get("resim") else an(p, k, i - n)
-        yeni["belir"] = k["kaybol"] = 0.0
     L = p[LISTELER[tur]]
     L.insert(L.index(k) + 1, yeni)
     return yeni
@@ -400,7 +479,7 @@ def maske_izle(p, k, a, dur=lambda: False):
         for i in range(a, k["kare"]):
             if dur():
                 return
-            im = c.kare(q, n + i) if k["yol"] == AYAR else c._klip_karesi(p, k, an(p, k, i))
+            im = c.kare(q, n + i) if k["yol"] == AYAR else c._klip_karesi(p, k, kare_ani(p, k, i))
             if im is None:
                 return
             yield im if k["yol"] == AYAR else videoefekt.don(im, k["don"], k["ayna"])
@@ -448,20 +527,40 @@ def dondur(p, i, sure=2.0):
     if not x:
         return None
     (k, n), L = x, p["klipler"]
+    t = kare_ani(p, k, i - n)
     if i > n and bol(p, i) is None:
         return None
-    yeni = {**k, "no": yeni_no(p), "bas": an(p, k, i - n), "hiz": 0.0, "kare": max(1, round(sure * p["fps"])), "gecis": "yok"}
+    yeni = {**k, "no": yeni_no(p), "bas": t, "kare": max(1, round(sure * p["fps"])), "gecis": "yok"}
     if i == n:  # klibin başı donuyor: geçiş donan kareye kalır
         yeni["gecis"], k["gecis"] = k["gecis"], "yok"
     anahtar.sabitle(yeni, i - n)
+    yeni.update(hiz=0.0, ters=False)
     L.insert(L.index(k) + (i > n), yeni)
     return yeni
 
 
-def hizlandir(p, k, hiz, uzunluk):
-    """Klibin hızını değiştirir. uzunluk: klibin videodan aldığı saniye; süresi ona göre değişir."""
-    anahtar.olcekle(k, k["hiz"] / hiz)
-    k["hiz"], k["kare"] = hiz, max(1, round(uzunluk / hiz * p["fps"]))
+def hizlandir(p, k, hiz, uzunluk, a=0):
+    """Klibin hızını değiştirir; hızı zamanla değişiyorsa a. kareye anahtar koyar. uzunluk: klibin videodan aldığı saniye; süresi ona göre değişir."""
+    if "hiz" in k["anahtar"]:
+        anahtar.yaz(k, "hiz", a, hiz)
+    else:
+        anahtar.olcekle(k, k["hiz"] / hiz)
+        k["hiz"] = hiz
+    suresini_bul(p, k, uzunluk)
+
+
+def suresini_bul(p, k, uzunluk):
+    """Klibin süresi, videodan uzunluk saniye alacak kadar olur."""
+    k["kare"] = max(1, round(_karesi(k, uzunluk * p["fps"])))
+
+
+def hizi_koru(p, k, f):
+    """f() hız anahtarlarını değiştirse de klip videonun aynı yerini gösterir."""
+    once, uzunluk = k["anahtar"].get("hiz"), k["hiz"] if k and "hiz" in k else 0
+    uzunluk = uzunluk and mesafe(k, k["kare"]) / p["fps"]
+    f()
+    if uzunluk and k["anahtar"].get("hiz") != once and not sinirsiz(p, k):
+        suresini_bul(p, k, uzunluk)
 
 
 def yazi_ekle(p, i, yazi, altyazi=False, kare=None, **bicim):
@@ -483,7 +582,7 @@ def yazi_ekle(p, i, yazi, altyazi=False, kare=None, **bicim):
 
 def dizilis(p):
     """Yazıların yerini etkileyen her şey."""
-    return [(k["no"], n, k["bas"], k["kare"], k["hiz"]) for k, n in baslangiclar(p)]
+    return [(k["no"], n, k["bas"], k["kare"], k["hiz"], k["ters"], k["anahtar"].get("hiz")) for k, n in baslangiclar(p)]
 
 
 def esle(eski, p):
@@ -510,6 +609,16 @@ def esle(eski, p):
                 continue
             s, s1 = an(eski, k, a), an(eski, k, b)
             adaylar = [x for x in (ayni, *yeniler) if x and x[0]["yol"] == k["yol"]]
+            if ozel_hiz(k) or any(ozel_hiz(x[0]) for x in adaylar):
+                eski_an = an(eski, k, np.arange(a, b + 1))
+                for q, ilk in sorted(adaylar, key=lambda x: x[1]):
+                    t = an(p, q, np.arange(q["kare"]) + 0.5)
+                    ic = np.flatnonzero((t > min(s, s1)) & (t < max(s, s1)))
+                    if len(ic):
+                        if yer is None:
+                            atlanan, yer = n + a + int(np.abs(eski_an - an(p, q, int(ic[0]))).argmin()) - y["yer"], ilk + int(ic[0])
+                        kare += len(ic)
+                continue
             while s < s1 - 0.5 * k["hiz"] / fps:
                 q = next((x for x in adaylar if x[0]["hiz"] and an(p, x[0], -0.5) <= s < an(p, x[0], x[0]["kare"] - 0.5)), None)
                 if q is None:  # bu an artık yok; klibin kalan ilk karesine atla
@@ -566,14 +675,14 @@ class Cizer:
 
     @staticmethod
     def _ad(k):
-        return k["no"], k["yol"], k["don"] % 180, k["sigdirma"] == "doldur"
+        return k["no"], k["yol"], k["don"] % 180, k["sigdirma"] == "doldur", k["ters"]
 
     def _okuyucu(self, p, k):
         """Aynı dosyanın iki klibi ayrı okuyucu ister: geçişte sarma beklenmez."""
         ad = self._ad(k)
         o = self.acik.pop(ad, None)
         if o is None:
-            o = okuyucu_ac(k["yol"], p["medya"][k["yol"]], *boyutu(p, k, self.en, self.boy))
+            o = okuyucu_ac(k["yol"], p["medya"][k["yol"]], *boyutu(p, k, self.en, self.boy), k["ters"])
             while len(self.acik) >= OKUYUCU_COK:
                 self.acik.pop(next(iter(self.acik))).kapat()
         self.acik[ad] = o  # en son kullanılan sonda
@@ -617,7 +726,7 @@ class Cizer:
                 y = videomaske.karis(alt, y, m)
             cv2.addWeighted(alt, 1 - guc, y, guc, 0, dst=alt)
             return
-        im = self._klip_karesi(p, k, an(p, k, a))
+        im = self._klip_karesi(p, k, kare_ani(p, k, a))
         if im is None:
             return
         im, a_ = videoefekt.don(im, k["don"], k["ayna"]), None
@@ -646,7 +755,7 @@ class Cizer:
 
     def _klip(self, p, k, a):
         """Klibin a. karesi, ayarları uygulanmış ve çerçeveye oturmuş."""
-        im = self._klip_karesi(p, k, an(p, k, a))
+        im = self._klip_karesi(p, k, kare_ani(p, k, a))
         if im is None:
             return np.zeros((self.boy, self.en, 4), np.uint8)
         d = anahtar.coz(k, a)
@@ -687,7 +796,7 @@ class Cizer:
         """i. karenin klibini önceden açar."""
         x = bul(p, i)
         if x and not self.hazir_mi(x[0]):
-            self._klip_karesi(p, x[0], x[0]["bas"])
+            self._klip_karesi(p, x[0], kare_ani(p, x[0], 0))
 
     def hazir_mi(self, k):
         return self._ad(k) in self.acik or k["yol"] in self.bozuk
@@ -778,14 +887,16 @@ def karistir(p, sesler, bas, n):
             continue
         ilk, son = max(a, bas), min(b, bas + n)
         h = k["hiz"]
-        hazir = s if h == 1 else sesler.get((k["yol"], h))
+        hazir = None if "hiz" in k["anahtar"] else s if h == 1 else sesler.get((k["yol"], h))
         if hazir is not None:
-            kaynak = round(k["bas"] / h * HIZ) + ilk - a
+            kaynak = round(k["bas"] / h * HIZ) + (b - son if k["ters"] else ilk - a)
             parca = np.asarray(hazir[kaynak:kaynak + son - ilk], np.float32).T
-        else:  # hızlı hâli daha hazır değil: perdesi de değişir
-            t = k["bas"] * HIZ + np.arange(ilk - a, son - a) * h
-            y0 = int(t[0])
-            y = np.asarray(s[y0:int(t[-1]) + 2], np.float32).T
+            if k["ters"]:
+                parca = np.pad(parca, ((0, 0), (0, son - ilk - parca.shape[1])))[:, ::-1]
+        else:  # hızı zamanla değişiyor ya da hızlı hâli daha hazır değil: perdesi de değişir
+            t = np.maximum(0, an(p, k, (np.arange(ilk - a, son - a) + k["ters"]) * p["fps"] / HIZ) * HIZ)
+            y0 = int(t.min())
+            y = np.asarray(s[y0:int(t.max()) + 2], np.float32).T
             parca = np.stack([np.interp(t - y0, np.arange(y.shape[1]), c, right=0) for c in y]) if y.shape[1] else np.zeros((2, 0), np.float32)
         t = np.arange(ilk - a, ilk - a + parca.shape[1])
         x[:, ilk - bas:ilk - bas + len(t)] += parca * np.float32(ses_gucu(p, k, t) / 32768 * _zarf(p, L, k, j, t, b - a))
@@ -832,7 +943,7 @@ def _kisma(p, L, sesler, bas, n):
         a, b = kare_ornek(p, ilk), kare_ornek(p, ilk + k["kare"])
         t = i * KISMA_ADIM
         for j in np.flatnonzero((t >= a) & (t < b)):
-            y = round(k["bas"] * HIZ + (t[j] - a) * k["hiz"])
+            y = max(0, round(an(p, k, (t[j] - a) * p["fps"] / HIZ) * HIZ) - (KISMA_ADIM if k["ters"] else 0))
             parca = np.asarray(s[y:y + KISMA_ADIM:8], np.float32)
             if len(parca) and np.sqrt((parca ** 2).mean()) * ses_gucu(p, k, t[j] - a) / 32768 > KISMA_ESIK:
                 var[j] = 1
@@ -982,7 +1093,7 @@ def _klip_oku(p, k, yol):
         x[a] = _secim(x[a], L, KLIP[a])
     for a, (az, cok) in KLIP_ANAHTAR.items():
         x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
-    x["anahtar"] = anahtar.dosyadan(x["anahtar"], {**KLIP_ANAHTAR, **SES_ANAHTAR})
+    x["anahtar"] = anahtar.dosyadan(x["anahtar"], {**KLIP_ANAHTAR, **SES_ANAHTAR, **HIZ_ANAHTAR})
     return x
 
 

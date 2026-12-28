@@ -213,6 +213,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Efektler:** bulanıklık, mozaik, parlama, film greni ve öbürleri; hepsi zamanla değişebilir
 - **Gelişmiş renk:** eğriler, gölge/orta/parlak tekerlekleri, LUT, bütün klipleri birden renklendiren ayar katmanı ve renk göstergeleri.
 - **Maske:** daire, kutu, kalem ya da kendiliğinden bulunan kişi; klibin bir parçasını gösterir ya da efekti yalnız oraya uygular, hareket eden şeyi izler.
+- **Geriye oynatma ve değişen hız:** klip tersten oynar, hız klibin içinde anahtar karelerle değişir.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
