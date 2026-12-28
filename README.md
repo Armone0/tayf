@@ -45,6 +45,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 - **Kütüphane:** klasörlerin tek yerde; arama, akıllı koleksiyonlar, tarihe ve makineye göre düzen, benzer fotoğrafları bulma, toplu adlandırma, etikete göre klasörleme, kontakt baskı, moodboard
 - **Birkaç fotoğrafla:** kolaj, HDR, panorama, netliği birleştirme (odak), uzun pozlama, yıldız izi, başka fotoğrafın gökyüzünü koyma, ayar kopyalama, toplu dışa aktarma
 - **Yapay zekâyla netleştirme ve büyütme:** greni temizler, ayrıntıyı tamamlar; aynı boyda ya da 2 ve 4 kat büyüterek
+- **Toplu iş:** arka planı sil, zemin koy, boyutlandır, filigran bas, kaydet; adımları bir kez ayarla, seçtiğin bütün fotoğraflara uygulansın, ayarını adla sakla
 - **360° fotoğraf:** önizlemede içinde sürükleyerek gezersin
 - **Çalışma alanları:** renk, rötuş ve fotoğraf seçme için hazır panel düzenleri; kendi düzenini kaydedersin
 - **Dışa aktarma:** JPEG, WebP, PNG, 16 bit TIFF; filigran, çerçeve ve "en çok 2 MB olsun" sınırı; çekim, yazar ve telif bilgisi, istersen konumsuz; sırayı gösteren kuyruk
@@ -322,6 +323,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Derinlik tek fotoğraftan tahmin edilir; metre değil, fotoğrafın içindeki yakın ve uzak sırasıdır. Ayna ve cam yanıltabilir.
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Gökyüzü değiştirme bu tanımaya dayanır. Kafes kule ve sık dal arasındaki gökyüzü eski hâliyle kalabilir, gökyüzünün önündeki açık renkli ince nesne silinebilir; sudaki yansıma değişmez.
+- Toplu işte arka planı yapay zekâ siler, tek tek düzeltilmez: ince tel, saç ve cam eksik kalabilir. Belirgin konusu olmayan fotoğraf kaydedilmez, iş bitince adı ve nedeni yazar.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
 - Tepegöz videoları tek görüntü katmanında art arda dizer; görüntü üstüne görüntü yok. Hangi videonun açılacağı Windows'un çözücülerine bağlıdır; bazı bilgisayarlarda HEVC için Microsoft Store'daki uzantı gerekir. Önizleme küçültülmüş boyda oynar.
 - Korkut'ta çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.

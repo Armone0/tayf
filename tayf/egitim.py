@@ -594,6 +594,8 @@ def yenilik_fotograf(p):
          "uygulaması Ayzıt, Ülgen, Tulpar ve Ulukayın'da sen izlerken çalışır. Beğenmezsen Ctrl+Z. İzin her açılışta kapalı gelir.", lambda: _menu_yeri(p, "Araçlar"), None, None),
         ("Dışa aktarma kuyruğu", "Çok fotoğraf aktarırken <b>Ctrl+Shift+E</b> ile sırayı görür, bekleyenleri tek tek iptal edersin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Toplu iş", "<b>Ctrl+Shift+T</b>: arka planı silme, zemin, boyut, filigran ve kaydetme bir kez ayarlanır, şeritte seçtiğin bütün "
+         "fotoğraflara uygulanır. Ayarını adla kaydeder, sonra listeden seçersin.", lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
         ("Yeni modüller", "<b>Ana menü</b>'de beyaz tahta için <b>Akana</b>, hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",
