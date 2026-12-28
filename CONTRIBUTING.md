@@ -71,7 +71,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `besteci.py` | Piyano araçları: akor, arpej, ezgi... Nota listesi alır, yenisini döndürür |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |
-| `videociz.py`, `videocizgi.py`, `video.py`, `videomf.py` | Tepegöz: video penceresi; önizleme ve zaman çizgisi; projenin karelerinin ve sesinin hesabı, MP4; Windows'un video parçalarıyla (Media Foundation) okuma ve yazma |
+| `videociz.py`, `videocizgi.py`, `video.py`, `videoyazi.py`, `videomf.py` | Tepegöz: video penceresi; önizleme ve zaman çizgisi; projenin karelerinin ve sesinin hesabı, MP4; yazılar, hareketleri ve SRT; Windows'un video parçalarıyla (Media Foundation) okuma ve yazma |
 | `klip.py`, `muzikses.py` | Ses kliplerinin hesabı (hız, perde, vuruş ve tempo bulma); klip paneli, dalga düzenleyici, mikrofon, Sesler sekmesi |
 | `olcum.py`, `muzikolcum.py` | Ses ölçümleri (LUFS, gerçek tepe); Ölçerler sekmesi |
 | `derin.py`, `muzikderin.py` | Dalga tablosu, toplamalı, dörtlü FM, tanecikli ve yaylı çalgılar; üstünde sürüklenen resimleri |
