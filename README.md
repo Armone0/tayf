@@ -214,6 +214,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Gelişmiş renk:** eğriler, gölge/orta/parlak tekerlekleri, LUT, bütün klipleri birden renklendiren ayar katmanı ve renk göstergeleri.
 - **Maske:** daire, kutu, kalem ya da kendiliğinden bulunan kişi; klibin bir parçasını gösterir ya da efekti yalnız oraya uygular, hareket eden şeyi izler.
 - **Geriye oynatma ve değişen hız:** klip tersten oynar, hız klibin içinde anahtar karelerle değişir.
+- **Kesme araçları:** sınır ve içerik kaydırma (Alt), birlikte seçme (Ctrl), kopyala yapıştır, görünüş yapıştırma, işaretler (M), sesin görüntüden önce başlaması ya da sonra bitmesi.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma

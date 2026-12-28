@@ -379,6 +379,29 @@ def test_pencere(d):
     if cikti:
         p.grab().save(str(cikti / "video-renk.png"))
     p.e_geri.trigger()
+    # birlikte seçme, kopyalama, işaret
+    ilk = [k["no"] for k in p.p["klipler"]]
+    p.sec(ilk[0])
+    p.secime_kat(ilk[1])
+    assert set(p.secilenler()) == set(ilk[:2]) and p.secili == ilk[1]
+    p.kopyala()
+    p.git(0)
+    p.yapistir()
+    assert len(p.p["klipler"]) == len(ilk) + 2 and len(p.secilenler()) == 2
+    p.oge_sil()
+    assert [k["no"] for k in p.p["klipler"]] == ilk
+    p.hepsini_sec()
+    assert len(p.secilenler()) >= len(ilk)
+    p.git(5)
+    p.isaretle()
+    p.git(20)
+    p.isarete(-1)
+    assert p.kare == 5 and p.p["isaretler"] == [{"kare": 5, "ad": ""}]
+    p.isaretle()
+    assert not p.p["isaretler"]
+    for _ in range(4):
+        p.e_geri.trigger()
+    p.sec(ilk[0])
     n, hiz = p.klip()["kare"], next(b for b, adlar in p.elmaslar if adlar == ("hiz",))
     p.git(10)
     hiz.click()
@@ -1046,6 +1069,66 @@ def test_degisen_hiz(d):
     assert k["kare"] == 120 and np.abs(x[0, ::2][:80000] - duz[0, :80000]).max() < 1e-3
     b = V._kisma(p, V.baslangiclar(p), {"x.mp4": s}, 0, V.HIZ)
     assert np.isfinite(b).all()
+
+
+def test_kesme(d):
+    """Sınır ve içerik kaydırma, kopyala yapıştır, görünüş yapıştırma, işaretler, sesin görüntüden önce başlaması."""
+    b = {"en": 320, "boy": 180, "fps": 30, "sure": 4.0, "ses": True, "donus": 0}
+    p = V.bos()
+    a, k = V.klip_ekle(p, "a.mp4", b), V.klip_ekle(p, "b.mp4", b)
+    assert V.sinir_kaydir(p, k["no"], 10) == 0 and V.sinir_kaydir(p, a["no"], 5) == 0  # öncekinin videosu bitti; ilk klibin sınırı yok
+    assert V.sinir_kaydir(p, k["no"], -30) == 0, "ikincinin videosunun başı zaten görünüyor"
+    V.kisalt(p, a["no"], 1, -30)
+    V.kisalt(p, k["no"], -1, 40)
+    assert V.toplam(p) == 170 and V.sinir_kaydir(p, k["no"], 50) == 30 and (a["kare"], k["kare"]) == (120, 50) and abs(k["bas"] - 70 / 30) < 1e-6
+    assert V.sinir_kaydir(p, k["no"], -100) == -70 and (a["kare"], k["kare"]) == (50, 120) and V.toplam(p) == 170
+    assert V.icerik_kaydir(p, a["no"], -20) == -20 and abs(a["bas"] - 20 / 30) < 1e-9 and a["kare"] == 50
+    assert V.icerik_kaydir(p, a["no"], 90) == 20 and a["bas"] == 0 and V.icerik_kaydir(p, a["no"], -500) == -70
+    a["ters"] = True
+    assert V.icerik_kaydir(p, a["no"], -20) == -20 and abs(a["bas"] - 50 / 30) < 1e-6
+    a.update(ters=False, bas=1.0)
+
+    y = V.yazi_ekle(p, 60, "bir", kare=20)
+    s = V.ses_ekle(p, 10, "m.wav", kare=30) if p["medya"].setdefault("m.wav", {**b, "muzik": True}) else None
+    a.update(isik=30, maske="daire", anahtar={"ses": [[0, 1.0, "duz"]], "opak": [[0, 0.5, "duz"]]})
+    pano = V.kopyala(p, [y["no"], s["no"]])
+    L = V.yapistir(p, pano, 100)
+    assert len(set(L)) == 2 and p["sesler"][1]["yer"] == 100 and p["yazilar"][1]["yer"] == 150 and p["sesler"][1]["no"] != s["no"]
+    pano = V.kopyala(p, [a["no"], y["no"]])
+    L = V.yapistir(p, pano, 45)  # en yakın sınır: 50
+    assert [x["yol"] for x in p["klipler"]] == ["a.mp4", "a.mp4", "b.mp4"] and p["klipler"][1]["no"] == L[0] and len({x["no"] for ad in V.LISTELER.values() for x in p[ad]}) == 8
+    assert y["no"] and [x["yer"] for x in p["yazilar"]] == [110, 200, 110], [x["yer"] for x in p["yazilar"]]
+    q = V.bos()
+    V.yapistir(q, V.kopyala(p, [a["no"]]), 0)
+    assert (q["en"], q["boy"]) == (320, 180) and q["klipler"][0]["yol"] in q["medya"]
+    k["anahtar"] = {"ses": [[5, 0.2, "duz"]], "x": [[0, 0.1, "duz"]]}
+    V.gorunus_yapistir(a, k)
+    assert k["isik"] == 30 and k["maske"] == "daire" and k["anahtar"] == {"ses": [[5, 0.2, "duz"]], "opak": [[0, 0.5, "duz"]]} and k["yol"] == "b.mp4"
+    p["isaretler"] = [{"kare": 12, "ad": "vuruş"}]
+    p["medya"] = {y: {**b, "muzik": True} if y == "m.wav" else b for y, b in p["medya"].items()}
+    V.proje_yaz(d / "k.tvd", p)
+    assert V.proje_oku(d / "k.tvd")[0]["isaretler"] == p["isaretler"]
+
+    # ses önce başlar, sonra biter; videosunda ses olmayan yere geçmez
+    p = V.bos()
+    a, k = V.klip_ekle(p, "a.mp4", b), V.klip_ekle(p, "b.mp4", b)
+    V.kisalt(p, k["no"], -1, 60)  # başından iki saniye kesik
+    s = {"a.mp4": np.zeros((4 * V.HIZ, 2), np.int16), "b.mp4": (np.linspace(0, 20000, 4 * V.HIZ)[:, None] * np.ones(2)).astype(np.int16)}
+    duz = V.karistir(p, s, 0, 6 * V.HIZ)
+    k["ses_once"] = 1.0
+    x = V.karistir(p, s, 0, 6 * V.HIZ)
+    assert not duz[:, :4 * V.HIZ].any() and np.abs(x[:, 4 * V.HIZ:] - duz[:, 4 * V.HIZ:]).max() < 1e-4 and not x[:, :3 * V.HIZ - 5].any()
+    assert abs(x[0, int(3.5 * V.HIZ)] - 7500 / 32768) < 1e-3, "o ana denk gelen ses"
+    k["ses_once"] = 5.0
+    assert V.ses_uclari(p, k, 120, 60) == (60, 180)
+    k["ses_once"] = -1.0
+    x = V.karistir(p, s, 0, 6 * V.HIZ)
+    assert not x[:, :5 * V.HIZ - 5].any() and np.abs(x[:, 5 * V.HIZ + 5:] - duz[:, 5 * V.HIZ + 5:]).max() < 1e-4
+    V.kisalt(p, a["no"], 1, -60)
+    a["ses_sonra"] = 5.0
+    assert V.ses_uclari(p, a, 0, 60) == (0, 120)
+    a["ters"] = True
+    assert V.ses_uclari(p, a, 0, 60) == (0, 60)
 
 
 def test_ust(d):
