@@ -7,13 +7,14 @@ import json
 import os
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
-from PyQt5.QtGui import QImage, QMouseEvent, QWheelEvent
+from PyQt5.QtGui import QImage, QMouseEvent, QRegion, QWheelEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -883,6 +884,85 @@ def test_cizme():
     n = p.sira
     surukle(s, (5, 5))
     assert p.sira == n and p.statusBar().currentMessage()
+    p.kayitli = p.b
+    p.close()
+
+
+def test_parca_yenileme():
+    """Çizerken ve gezinirken yalnız değişen yer yenilenir; ekranda kalan görüntü baştan çizilmişle aynıdır."""
+    p = pencere(128, 128)
+    p.kat_ekle()
+    QApplication.processEvents()
+    s = p.s
+    s.underMouse = lambda: True  # testte gerçek fare yok, fırça izi yine de çizilsin
+    oran = s.devicePixelRatioF()
+    ekran = QImage(s.size() * oran, QImage.Format_RGB32)
+    ekran.setDevicePixelRatio(oran)
+    kirli = [QRegion(s.rect())]
+    s.update = lambda *r: kirli.append(QRegion(r[0]) if r else QRegion(s.rect()))
+    alanlar = []
+
+    def bak(ad):
+        bolge = QRegion()
+        for r in kirli:
+            bolge |= r
+        kirli.clear()
+        bolge &= s.rect()
+        if not bolge.isEmpty():
+            s.render(ekran, bolge.boundingRect().topLeft(), bolge)
+        alanlar.append(sum(r.width() * r.height() for r in bolge.rects()) / (s.width() * s.height()))
+        tam = QImage(ekran.size(), QImage.Format_RGB32)
+        tam.setDevicePixelRatio(oran)
+        s.render(tam)
+        a, b = (np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4)[..., :3].astype(int) for im in (ekran, tam))
+        fark = np.abs(a - b).max(2)
+        assert fark.max() <= 3, (ad, fark.max(), np.argwhere(fark > 3)[:4])
+
+    bak("ilk")
+    for boy, ayna, n in ((1, False, s.n), (5, True, s.n), (3, False, 9), (4, True, 2)):
+        s.ayar.update(boy=boy, ayna_x=ayna)
+        s.n = n
+        s.update()
+        for arac in ("kalem", "silgi", "cizgi", "dikdortgen", "elips", "sprey", "golge", "secim"):
+            p._arac(arac)
+            bak(arac)
+            for q in ((40, 40), (50, 44), (70, 60)):
+                fare(s, QEvent.MouseMove, q, Qt.NoButton)
+                bak((arac, "gezinme", q))
+            fare(s, QEvent.MouseButtonPress, (40, 40))
+            bak((arac, "basma"))
+            for q in ((60, 50), (90, 70), (45, 48)):
+                fare(s, QEvent.MouseMove, q)
+                bak((arac, q))
+            fare(s, QEvent.MouseButtonRelease, (45, 48))
+            bak((arac, "bırakma"))
+        s._sec(None)
+    assert sorted(alanlar)[len(alanlar) // 3] < 0.2, sorted(alanlar)[::20]
+    del s.update, s.underMouse
+
+    def olc(f):
+        L = []
+        for i in range(5):
+            f(i)
+            t = time.perf_counter()
+            QApplication.processEvents()
+            L.append((time.perf_counter() - t) * 1000)
+        return sorted(L)[2]
+
+    p._arac("kalem")
+    p.showNormal()
+    p.resize(1900, 1000)
+    p.yeni(512, 512)
+    QApplication.processEvents()
+    s.n, s.kay = 4, (0, 0)  # ızgara görünsün
+    s.update()
+    QApplication.processEvents()
+    tam = olc(lambda i: s.update())
+    gezinme = olc(lambda i: fare(s, QEvent.MouseMove, (100 + 9 * i, 90), Qt.NoButton))
+    fare(s, QEvent.MouseButtonPress, (100, 100))
+    kalem = olc(lambda i: fare(s, QEvent.MouseMove, (110 + 9 * i, 110)))
+    fare(s, QEvent.MouseButtonRelease, (140, 110))
+    print(f"   piksel tuvali (ms): baştan {tam:.1f}, gezinirken {gezinme:.1f}, çizerken {kalem:.1f}")
     p.kayitli = p.b
     p.close()
 
