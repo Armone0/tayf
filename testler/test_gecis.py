@@ -157,6 +157,20 @@ def ortuler():
         QTest.qWait(30)
         assert not k.grab().isNull()
     bekle(lambda: not p.findChildren(gecis.Kayma), 5)
+    ic.setStyleSheet("background: #ffffff")
+    for sag in (True, False):  # panelin ayracı da onunla kayar, çalışma alanının üstünde iz bırakmaz
+        p.addDockWidget(Qt.RightDockWidgetArea if sag else Qt.LeftDockWidgetArea, dok)
+        QTest.qWait(30)
+        for acik in (False, True):
+            gecis.paneli_kaydir(p, [dok], sag, lambda: dok.setVisible(acik))
+            k, = p.findChildren(gecis.Kayma)
+            k.akis.stop()
+            k._ilerle(0.2 if acik else 0.8)
+            r = k.grab().toImage()
+            kalan = [r.pixelColor(x, 200).lightness() for x in range(r.width())][::1 if sag else -1]
+            n = round(0.8 * k.panel.width())  # panelin çekildiği yer
+            assert min(kalan[:p.width() - k.panel.width() + n - 1]) == 255, (sag, acik)
+            k.bitir()
     y = alt.y()
     for acik in (False, True):
         gecis.bolumu_ac(baslik, govde, acik)
