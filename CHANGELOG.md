@@ -23,6 +23,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
+- **Araç çubuklarında kaybolan simgeler:** fare üstünden geçtikten sonra düğme düz, koyu bir dikdörtgene dönüyor ve öyle kalıyordu. Bütün modüllerde düzeltildi.
 - Yan panel açılıp kapanırken çalışma alanının üstünde kısa süre boydan boya ince bir çizgi kalıyordu; panelin kenarı artık panelle birlikte kayar.
 
 ## [2.29] - 2026-12-28

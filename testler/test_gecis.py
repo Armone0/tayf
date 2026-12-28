@@ -1,10 +1,12 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Yumuşak tekerlek ve arayüz geçişleri: yakınlaşma ve kaydırma birkaç kareye yayılır ama her zaman çevrilen kadar gider. Çalıştır: python testler/test_gecis.py"""
+import gc
+
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt5.QtGui import QPainter, QWheelEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QDockWidget, QLabel, QMainWindow, QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QApplication, QDockWidget, QLabel, QMainWindow, QMenu, QPushButton, QScrollArea, QToolBar, QVBoxLayout, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import gecis
@@ -196,10 +198,46 @@ def ortuler():
     ac[0] = True
 
 
+def sahipsiz():
+    """Araç çubuğunun düğmesini ve panelin kaydırma çubuğunu Qt kurar, Python'da sahibi yoktur. Geçişleri yine de oynar ve kalkar;
+    yoksa düğme fare geçince düz bir dikdörtgene dönüyor."""
+    p, cubuk, alan, ic = QMainWindow(), QToolBar(), QScrollArea(), QWidget()
+    p.setStyleSheet("QWidget { background: #203040 } QToolButton { background: #ff8800 }")
+    p.addToolBar(cubuk)
+    cubuk.addAction("Yeni")
+    ic.setFixedSize(200, 3000)
+    alan.setWidget(ic)
+    p.setCentralWidget(alan)
+    p.resize(400, 300)
+    p.show()
+    QTest.qWait(50)
+
+    def dugme():
+        return cubuk.widgetForAction(cubuk.actions()[0])
+    once = dugme().grab().toImage()
+    for _ in range(3):
+        for t in (QEvent.Enter, QEvent.Leave):
+            QApplication.sendEvent(dugme(), QEvent(t))
+            gc.collect()
+            assert any(o.isVisible() for o in dugme().findChildren(gecis.Soluk))
+            QTest.qWait(20)
+    bekle(lambda: not any(o.isVisible() for o in dugme().findChildren(QWidget)), 5)
+    assert dugme().grab().toImage() == once
+    QTest.qWait(20)
+    assert not dugme().findChildren(QWidget) and not any(isinstance(o, gecis._Ortu) for o in gecis._yasayan.values()), "biten geçiş bellekte kalmaz"
+    cevir(alan.verticalScrollBar(), -120)
+    gc.collect()
+    bekle(lambda: alan.verticalScrollBar().value() > 0, 5)
+    n = len(gecis._yasayan)
+    p.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert len(gecis._yasayan) < n, "parçasıyla birlikte silinir"
+
+
 if __name__ == "__main__":
     uyg, ac = QApplication([]), [True]
     gecis.animasyon_acik = lambda: ac[0]
     gecis.bicimle(uyg)
-    for f in (akici, tuval, liste, buyume, ortuler):
+    for f in (akici, tuval, liste, buyume, ortuler, sahipsiz):
         f()
         print("tamam", f.__name__)
