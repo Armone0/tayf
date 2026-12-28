@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QEvent, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtGui import QBrush, QColor, QCursor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient
 from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QToolButton, QWidget
 
 import gecis
@@ -19,9 +19,10 @@ from parcalar import YerliMenu
 IPUCU = "Fotoğrafı ya da projeyi bu pencereye sürükleyebilirsin; doğru modülde açılır."
 TEK = Qt.AlignLeft | Qt.AlignVCenter
 KART_BOY, KART_KISA, SATIR_ARA = 104, 84, 12  # yer daralınca önce kartlar KART_KISA'ya iner, sonra kollar kısalır
+KOSE = 16  # kartın köşe yarıçapı
 ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 12
 SOLUK = 0.6  # seçili olmayan dalların ışık kolundaki parlaklık (1 tam)
-KALKIS = 4  # üstüne gelinen kart bu kadar yükselir
+KALKIS = 3  # üstüne gelinen kart bu kadar yükselir
 GIRIS, KAYMA = 200, 24  # açılışta her kart bu sürede (ms), bu kadar aşağıdan gelir
 AKIS = 320  # ms, ışığın koldan karta inmesi
 
@@ -123,14 +124,24 @@ class Kart(QAbstractButton):
     def _ciz(self, c):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         w, h = self.yer.width(), self.yer.height()
-        kalem = 1 + self.vurgu
-        c.setBrush(_karis(tema.KART, tema.UZERI, self.vurgu))
-        c.setPen(QPen(_karis(tema.KART_KENAR, self.renk, self.vurgu), kalem))
-        c.drawRoundedRect(QRectF(0, 0, w, h).adjusted(kalem / 2, kalem / 2, -kalem / 2, -kalem / 2), 14, 14)
+        guc = 0.36 + 0.2 * self.vurgu if tema.KOYU else 0.2 + 0.14 * self.vurgu  # açık zeminde az ışık yeter, yazı okunaklı kalır
+        kutu = QRectF(0, 0, w, h).adjusted(0.6, 0.6, -0.6, -0.6)
+        isik, kenar = QRadialGradient(w / 2, 0, w * 0.8), QLinearGradient(0, 0, 0, h)  # kolun ışığı üst kenardan karta dökülür
+        for g, bas, son in ((isik, guc, 0), (kenar, 0.95, 0.12 if tema.KOYU else 0.3)):
+            for yer, o in ((0, bas), (1, son)):
+                r = QColor(self.renk)
+                r.setAlphaF(o)
+                g.setColorAt(yer, r)
+        c.setPen(Qt.NoPen)
+        c.setBrush(_karis(tema.TUVAL, tema.KART, 0.3) if tema.KOYU else QColor(tema.KART))
+        c.drawRoundedRect(kutu, KOSE, KOSE)
+        c.setBrush(isik)
+        c.setPen(QPen(QBrush(kenar), 1.2))
+        c.drawRoundedRect(kutu, KOSE, KOSE)
         if self.ust:
             en = self.parent().kol_en
             c.fillRect(QRectF((w - en) / 2, 0, en, 4), QColor(self.renk))
-        _kart_ici(c, QRectF(0, 0, w, h), tema._ciz(self.simge, self.renk, 108, 1.4), self.ad, self.tur, 21, tema.YAZI, QColor(self.renk).lighter(118) if tema.KOYU else QColor(self.renk).darker(135), True)
+        _kart_ici(c, QRectF(0, 0, w, h), tema._ciz(self.simge, "#f4f1ea" if tema.KOYU else tema.YAZI, 108, 1.4), self.ad, self.tur, 21, "#ffffff" if tema.KOYU else tema.YAZI, QColor(self.renk).lighter(118) if tema.KOYU else QColor(self.renk).darker(135), True)
         if self.is_:  # açık iş var; adı ve durumu ipucunda
             c.setPen(Qt.NoPen)
             c.setBrush(QColor(self.renk))
@@ -442,7 +453,7 @@ class AnaMenu(QWidget):
                     continue
                 c.setBrush(QColor(tema.PANEL))
                 c.setPen(QPen(QColor(tema.CIZGI), 1, Qt.DashLine))
-                c.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+                c.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), KOSE, KOSE)
                 if not j:
                     c.fillRect(QRectF(orta - self.kol_en / 2, r.y(), self.kol_en, 4), QColor(renk))
                 _kart_ici(c, r, tema._ciz("saat", _karis(tema.PANEL, renk, 0.45).name(), 108, 1.4), k, "Yakında", 18, tema.YAZI2, tema.YAZI3, False)
