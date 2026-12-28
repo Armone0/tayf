@@ -770,6 +770,20 @@ def test_pencere(d):
     if cikti:
         p.grab().save(str(cikti / "video-renk.png"))
     p.e_geri.trigger()
+    p.e_bol.trigger()  # ham videonun rengi: kesilen iki parça birlikte değişir
+    p.renk_yeri.setCurrentIndex(1)
+    p.renk_yeri.activated.emit(1)
+    p.klip_kaydiricilari["isik"].degisti.emit(30)
+    p.tekerler["golge"].degisti.emit(200.0, 60.0)
+    p.adim()
+    assert p.p["medya"][p.klip()["yol"]]["renk"] == {"isik": 30, "denge": {"golge": [200.0, 60.0, 0.0]}} and not p.klip()["isik"] and not p.klip()["denge"]
+    assert p.klip_kaydiricilari["isik"].deger() == 30
+    p.renk_yeri.setCurrentIndex(0)
+    p.renk_yeri.activated.emit(0)
+    assert p.klip_kaydiricilari["isik"].deger() == 0 and "ayarlı" in p.renk_yeri.itemText(1)
+    p.e_geri.trigger()
+    p.e_geri.trigger()
+    assert "renk" not in p.p["medya"][p.p["klipler"][0]["yol"]]
     # birlikte seçme, kopyalama, işaret
     ilk = [k["no"] for k in p.p["klipler"]]
     p.sec(ilk[0])
@@ -1539,6 +1553,12 @@ def test_renklendir(d):
         assert abs(int(sonra[y, q, 0]) - int(F.renklendir(once[y:y + 1, q:q + 1], a)[0, 0, 0])) <= 1, "alttaki katmana da işler"
     a["opak"] = 0.0
     assert (c.kare(p, 31) == once).all()
+    p["medya"][str(d / "a.png")]["renk"] = {"doygunluk": -40, "lut": ad, "bant": {"mavi": [0.0, 20.0, 0.0]}}  # ham videonun rengi bütün kliplere işler
+    x = c.kare(p, 29)
+    assert x[180, 30, 0] != 100 and x[90, 480, 0] != once[90, 480, 0]
+    import videodosya
+    V.medyaya(p, d / "a.png", V.bilgi(d / "a.png"))
+    assert p["medya"][str(d / "a.png")]["renk"]["lut"] == ad and videodosya._lutlar(p) == {ad}
     c.kapat()
     V.proje_yaz(d / "r.tvd", p)
     q, eksik = V.proje_oku(d / "r.tvd")

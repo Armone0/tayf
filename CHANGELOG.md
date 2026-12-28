@@ -35,6 +35,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, ağır çekimde ara kare:** yavaşlatılmış klipte *Ara kareleri üret* açılınca iki kare arasındaki hareket hesaplanıp yeni kareler çizilir, görüntü takılarak ilerlemez. Sahne değişiminde uydurma kare üretilmez.
 - **Tepegöz, ses yüksekliği:** bütün videonun sesi ölçülür (LUFS) ve istersen internet videosu, konuşma ya da televizyon düzeyine getirilir. Ani yüksek yerler bozulmadan bastırılır; önizlemede duyduğun ses kaydedilenle aynıdır.
 - **Tepegöz, müziği uydurma:** *Videonun süresine uydur* şarkıyı video kadar kısaltır ya da uzatır. Şarkı hızlanmaz: birbirine benzeyen yerleri bulunup aralarından atlanır, vuruş kaymaz, şarkı kendi sonuyla biter. Asıl dosya değişmez.
+- **Tepegöz, ham videonun rengi:** Renk bölümünde *Videonun bütün parçaları* seçilince renk ayarları kesilen parçaların hepsine birden işler; sonradan eklenen parçalar da o renkle gelir. Klibin kendi rengi onun üstüne biner.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27

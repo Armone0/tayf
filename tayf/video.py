@@ -34,7 +34,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 21
+SURUM = 22
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
@@ -205,6 +205,7 @@ KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "akis": False, "ses_gir": 0.0, "s
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
         "egri": {}, "denge": {}, "bant": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, bant, maske_nokta, ses_fx: yerinde değişmez, yenisi konur
 # Anahtar kareyle değişebilen ayarlar ve sınırları. x, y: ortasının çerçevedeki yeri, oranla; boyut: 1 yerleşimin verdiği boy.
+RENK = (*videoefekt.RENKLER, "egri", "denge", "bant", "lut", "lut_guc")  # medya kaydında "renk" olarak da durabilir: o videonun bütün parçalarına işler
 KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}, **videomaske.ALAN}
 YER = "x", "y", "boyut", "aci", "opak"
 SES_ANAHTAR = {"ses": (0, 2)}
@@ -235,11 +236,21 @@ def yeni_no(p):
     return max((k["no"] for k in p["klipler"] + p["yazilar"] + p["sesler"] + p["ustler"]), default=0) + 1
 
 
+def renk_farki(d):
+    """Renk ayarlarından yalnız değişmiş olanlar."""
+    return {a: d[a] for a in RENK if d[a] != KLIP[a]}
+
+
+def medyaya(p, yol, b):
+    """Dosyayı listeye koyar; önceden varsa etiketi ve rengi kalır."""
+    p["medya"][str(yol)] = {**{a: v for a, v in p["medya"].get(str(yol), {}).items() if a in ("etiket", "renk")}, **b}
+
+
 def klip_ekle(p, yol, b, yer=None):
     """Videonun tamamını zaman çizgisine koyar; ilk klip projenin boyunu ve hızını belirler."""
     if not p["klipler"]:
         p["fps"] = fps_yuvarla(b["fps"])
-    p["medya"][str(yol)] = b
+    medyaya(p, yol, b)
     # aşağı yuvarlanır: ses görüntüden birkaç milisaniye uzun yazılır, klibin sonunda son kare iki kez durmasın
     k = {"no": yeni_no(p), "yol": str(yol), "bas": 0.0, "kare": max(1, int(b["sure"] * p["fps"] + 0.05)), **KLIP}
     p["klipler"].insert(len(p["klipler"]) if yer is None else yer, k)
@@ -551,7 +562,7 @@ LISTELER = {"klip": "klipler", "yazi": "yazilar", "ses": "sesler", "ust": "ustle
 
 def ust_ekle(p, i, yol, b):
     """i. kareden başlayan üst katman: sağ üstte küçük görüntü."""
-    p["medya"][str(yol)] = b
+    medyaya(p, yol, b)
     k = {"no": yeni_no(p), "yol": str(yol), "bas": 0.0, "yer": i, **KLIP, **UST, "boyut": 0.4, "x": 0.76, "y": 0.26}
     k["kare"] = max(1, min(int(b["sure"] * p["fps"] + 0.05), max(1, toplam(p) - i)))
     p["ustler"].append(k)
@@ -979,6 +990,10 @@ class Cizer:
             return None
 
     def _klip_karesi(self, p, k, t):
+        im, renk = self._ham_kare(p, k, t), p["medya"][k["yol"]].get("renk")
+        return videoefekt.renklendir(im, {**KLIP, **renk}) if renk and im is not None else im
+
+    def _ham_kare(self, p, k, t):
         if k["yol"] in self.bozuk:
             return None
         b = p["medya"][k["yol"]]
@@ -1473,16 +1488,24 @@ def _secim(x, L, yedek):
     return x if x in L else yedek
 
 
-def _klip_oku(p, k, yol):
-    x = {"no": yeni_no(p), "yol": yol, "bas": max(0.0, float(k["bas"])), "kare": max(1, int(k["kare"])), **{a: type(v)(k.get(a, v)) for a, v in KLIP.items()}}
-    for a, az, cok in (("ses", 0, 2), ("hiz", 0, 8), ("ses_gir", 0, 60), ("ses_cik", 0, 60), ("ses_once", -5, 5), ("ses_sonra", -5, 5), ("gecis_sure", 0.05, 10), ("sabit", 0, 100), ("kay", -100, 100), *((r, -100, 100) for r in videoefekt.RENKLER)):
-        x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
+def _renk_oku(x):
+    """Renk ayarları sınırlarına çekilir."""
+    for a in videoefekt.RENKLER:
+        x[a] = min(100, max(-100, x[a]))
     x["egri"] = {a: [[min(1.0, max(0.0, float(v))) for v in n[:2]] for n in sorted(L)] for a, L in x["egri"].items() if a in videoefekt.KANALLAR and len(L) > 1 and len({n[0] for n in L}) == len(L)}
     x["denge"] = {a: [min(cok, max(az, float(v))) for v, az, cok in zip(L, (0, 0, -100), (360, 100, 100))] for a, L in x["denge"].items() if a in videoefekt.BOLGELER and len(L) == 3}
-    x["ses_fx"] = videoses.dosyadan(x["ses_fx"])
     x["bant"] = {a: [min(100.0, max(-100.0, float(v))) for v in L] for a, L in x["bant"].items() if a in videoefekt.BANTLAR and len(L) == 3}
     x["lut"] = "" if set(x["lut"]) & set("/\\:") or not x["lut"].endswith(".cube") else x["lut"]
     x["lut_guc"] = min(100, max(0, x["lut_guc"]))
+    return x
+
+
+def _klip_oku(p, k, yol):
+    x = {"no": yeni_no(p), "yol": yol, "bas": max(0.0, float(k["bas"])), "kare": max(1, int(k["kare"])), **{a: type(v)(k.get(a, v)) for a, v in KLIP.items()}}
+    for a, az, cok in (("ses", 0, 2), ("hiz", 0, 8), ("ses_gir", 0, 60), ("ses_cik", 0, 60), ("ses_once", -5, 5), ("ses_sonra", -5, 5), ("gecis_sure", 0.05, 10), ("sabit", 0, 100), ("kay", -100, 100)):
+        x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
+    _renk_oku(x)
+    x["ses_fx"] = videoses.dosyadan(x["ses_fx"])
     x["maske_nokta"] = [[min(0.5, max(-0.5, float(v))) for v in n[:2]] for n in x["maske_nokta"]][:2000]
     x["maske"] = "" if x["maske"] == "kalem" and len(x["maske_nokta"]) < 3 else _secim(x["maske"], videomaske.SEKILLER, "")
     x["maske_is"] = _secim(x["maske_is"], videomaske.ISLER, "goster")
@@ -1553,6 +1576,8 @@ def proje_coz(d, konum):
             yeni[ad] = f = konum(ad)
             etiket = str(b.get("etiket", ""))[:60]
             medya[f] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}, **({"etiket": etiket} if etiket else {})}
+            if b.get("renk"):
+                medya[f]["renk"] = renk_farki(_renk_oku({a: type(KLIP[a])(b["renk"].get(a, KLIP[a])) for a in RENK}))
 
         def yolu(ad, icinde=()):
             """Dosyanın bulunduğu yer; grupsa önce içi okunur."""
@@ -1598,7 +1623,7 @@ def _lutlari_al(p, klasor):
     """Pakette gelen renk tablolarını, bu bilgisayarda yoksa Tayf'ın klasörüne koyar."""
     import islem
     for q in (p, *(b["dizi"] for b in p["medya"].values() if b.get("dizi"))):
-        for k in q["klipler"] + q["ustler"]:
+        for k in q["klipler"] + q["ustler"] + [{"lut": "", **b.get("renk", {})} for b in p["medya"].values()]:
             f = klasor / k["lut"]
             if k["lut"] and islem.LUT_KLASOR and f.is_file() and not (islem.LUT_KLASOR / k["lut"]).exists():
                 islem.LUT_KLASOR.mkdir(parents=True, exist_ok=True)
