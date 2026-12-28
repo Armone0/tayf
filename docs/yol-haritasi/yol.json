@@ -169,16 +169,16 @@
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "bitti", "ilgili": ["gonder"], "not": "Bütün sayfalardaki kopyalar birlikte yenilenir, çerçeveleri değişmez.", "pr": 228},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["3.1"], "pr": 142}
 ]},
-{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"PDF modülünün kendisi açıldı; buradaki işler onun ve Ulukayın'ın devamı.","isler":[
+{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"Tarama, tablo ve grafik, barkod, yazdırma, kitap düzeni, baskı rengi ve sunum bitti; yayınlanmadı.","isler":[
   {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "pdf", "d": "bitti", "bekler": ["pdfmodul"], "pr": 53},
   {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "pdf", "d": "bitti", "bekler": ["4.1"], "pr": 53},
-  {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "pdf", "d": "bitti", "bekler": ["2.1"], "not": "Kâğıdın fotoğrafından: köşeleri bulur, düzeltir, gölgeyi siler. PDF modülünde."},
-  {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "bitti", "not": "Excel'den yapıştırılır, çift tıklayınca değişir."},
-  {"id": "4.5", "ad": "Akan metin, taban çizgisi ve kitap düzeni", "m": "ulukayin", "d": "bitti", "pr": 160, "not": "Satırlar taban çizgisine oturur, sayfalar kitap gibi karşılıklı durur."},
-  {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "bitti", "ilgili": ["qr"], "not": "Ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar."},
-  {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "bitti", "not": "Ctrl+P: kâğıda sığdırma, gerçek boy, bir yüze birkaç sayfa, kitapçık."},
-  {"id": "4.8", "ad": "Matbaa için CMYK PDF ve ekranda baskı rengi", "m": "ulukayin", "d": "bitti", "pr": 160, "not": "Baskı rengi önizlemede de görülür."},
-  {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]},
+  {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "pdf", "d": "bitti", "pr": 238, "bekler": ["2.1"], "not": "Kâğıdın fotoğrafından: köşeleri bulur, düzeltir, gölgeyi siler. PDF modülünde."},
+  {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "bitti", "pr": 241, "not": "Excel'den yapıştırılır, çift tıklayınca değişir."},
+  {"id": "4.5", "ad": "Akan metin, taban çizgisi ve kitap düzeni", "m": "ulukayin", "d": "bitti", "pr": 239, "not": "Satırlar taban çizgisine oturur, sayfalar kitap gibi karşılıklı durur."},
+  {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "bitti", "pr": 236, "ilgili": ["qr"], "not": "Ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar."},
+  {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "bitti", "pr": 237, "not": "Ctrl+P: kâğıda sığdırma, gerçek boy, bir yüze birkaç sayfa, kitapçık."},
+  {"id": "4.8", "ad": "Matbaa için CMYK PDF ve ekranda baskı rengi", "m": "ulukayin", "d": "bitti", "pr": 240, "not": "Baskı rengi önizlemede de görülür."},
+  {"id": "4.9", "ad": "Slayt notları, geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "bitti", "pr": 242, "bekler": ["3.3"], "not": "Notlar ikinci ekranda görünür, Umay'da da var."},
   {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "pdf", "d": "plan", "ilgili": ["pdfmodul"], "not": "Görsel, PDF ve belgeleri topluca çevirir; ana menüde PDF modülünün altında olacak. Word belgesi için bilgisayarda Word ya da LibreOffice gerekir. Ses ve video sonra.", "onay": "başlama"}
 ]},
 {"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Beyaz tahta, SVG açma ve GIF bitti; sırada çizimin eksikleri ve video var.","isler":[

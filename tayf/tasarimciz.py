@@ -894,7 +894,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             return
         (w, h), (w2, h2) = ((x["w"], x["h"]) for x in (b["bilgi"], self.bilgi))
         yeni = [T.uyarla(s, w, h, w2, h2) if (w, h) != (w2, h2) else [k.kopya() for k in s] for s in b["sayfalar"]]
-        self._sayfalari_yaz([*self.sayfalar[:self.yer], *yeni, *self.sayfalar[self.yer + 1:]], self.yer)
+        self._sayfalari_yaz([*self.sayfalar[:self.yer], *yeni, *self.sayfalar[self.yer + 1:]], self.yer,
+                             eski=[*range(self.yer + 1), *[None] * (len(yeni) - 1), *range(self.yer + 1, len(self.sayfalar))])
 
         yeri = self.gecmis[self.sira]
 

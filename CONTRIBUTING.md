@@ -60,6 +60,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `svgal.py` | SVG dosyasını Tulpar'ın düzenlenebilen katmanlarına çevirme; dosyanın dışına ve ağa bakmaz |
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `barkod.py` | Barkodların hesabı, çizimi ve penceresi |
+| `slayt.py` | Ulukayın ve Umay'da tam ekran sunum ve sunucu ekranı |
 | `cizelge.py` | Tablo ve grafik: çizim, veri penceresi |
 | `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |

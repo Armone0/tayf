@@ -104,4 +104,5 @@ def uret(belge, satirlar):
         raise ValueError(f"{n} sayfa çıkıyor, bir belgede en çok {EN_COK} sayfa olur. Listeyi böl.")
     h = [*(belge.get("hangi") or []), *[0] * len(belge["sayfalar"])][:len(belge["sayfalar"])]
     return {"bilgi": dict(belge["bilgi"]), "ana": belge["ana"], "analar": list(belge.get("analar") or []), "hangi": h * len(satirlar),
+            "notlar": (belge.get("notlar") or []) * len(satirlar),
             "sayfalar": akis.akit([[_doldur(k, r, i) for k in s] for i, r in enumerate(satirlar) for s in belge["sayfalar"]])}
