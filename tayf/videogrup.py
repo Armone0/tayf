@@ -34,7 +34,7 @@ def kayit(medya, ic, ad):
 
 def yollari(ic):
     """İçerikte kullanılan dosyalar ve gruplar."""
-    return {k["yol"] for a in LISTELER for k in ic[a]}
+    return {k["yol"] for a in LISTELER for k in ic[a]} | {k["yol"] for t in ic.get("kameralar", ()) for k in t["L"]}
 
 
 def hepsi(medya, yollar):
@@ -68,7 +68,8 @@ def grupla(p, nolar):
     if son + 1 < len(L) and L[son + 1][0]["gecis"] != "yok":  # grup son klibinden uzun: geçişin süresi büyümesin
         L[son + 1][0]["gecis_sure"] = max(1, video.ortusme(p, icteki[-1], L[son + 1][0])) / p["fps"]
     bas["gecis"] = "yok"
-    ic = {**icerik(video.bos()), **{a: p[a] for a in ("oran", "en", "boy", "fps")}, "klipler": icteki}
+    ic = {**icerik(video.bos()), **{a: p[a] for a in ("oran", "en", "boy", "fps")}, "klipler": icteki,
+          "kameralar": [t for t in p["kameralar"] if t["no"] in {k["kamera"] for k in icteki}]}
     for a in ("ustler", "yazilar", "sesler"):
         alinan = [y for y in p[a] if y["no"] in nolar and n0 <= y["yer"] and y["yer"] + y["kare"] <= n1]
         p[a] = [y for y in p[a] if y not in alinan]
@@ -93,6 +94,13 @@ def coz(p, no):
         y["no"] = ilk + i
         if "yer" in y:
             y["yer"] += n
+    son = max((t["no"] for t in p["kameralar"]), default=0)
+    for t in q["kameralar"]:
+        for y in q["klipler"]:
+            y["kamera"] = -(son + t["no"]) if y["kamera"] == t["no"] else y["kamera"]  # eksi: yeni numarası başka takımla karışmasın
+    for y in q["klipler"]:
+        y["kamera"] = abs(y["kamera"])
+    p["kameralar"] = [*p["kameralar"], *({**t, "no": son + t["no"]} for t in q["kameralar"])]
     q["klipler"][0].update(gecis=k["gecis"], gecis_sure=k["gecis_sure"])
     p["klipler"][j:j + 1] = q["klipler"]
     for a in ("ustler", "yazilar", "sesler"):

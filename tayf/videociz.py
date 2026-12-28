@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QPointF, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut,
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut,
                              QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 import cv2
@@ -23,6 +23,7 @@ import video
 import videoefekt
 import videogrup
 import videohafif
+import videokamera
 import videomaske
 import videosabit
 import videoses
@@ -344,6 +345,18 @@ class VideoPenceresi(AnaPencere):
         k = kart(d, "Videoların")
         k.addWidget(self.liste, 1)
         k.addWidget(self.ekle_d)
+        k = kart(d, "Kameralar")
+        self.kamera_kart, self.kamera_yer, self.kamera_dugmeler = k.parentWidget(), QGridLayout(), []
+        self.kamera_yer.setSpacing(6)
+        k.addLayout(self.kamera_yer)
+        self.kamera_ince = Kaydirici("Eşlemeyi düzelt", -30, 30, 1, 0, arac=True, birim=" kare")
+        self.kamera_ince.setToolTip("Görünen kameranın görüntüsü sesten birkaç kare ilerideyse ya da gerideyse kaydır")
+        self.kamera_ince.degisti.connect(self._kamera_duzelt)
+        k.addWidget(self.kamera_ince)
+        o = QLabel("Oynatırken 1, 2, 3... tuşlarına bas ya da resme tıkla: o andan sonra o kamera görünür.", objectName="ipucu")
+        o.setWordWrap(True)
+        k.addWidget(o)
+        self.kamera_kart.hide()
         dok = QDockWidget("Videolar", self)
         dok.setTitleBarWidget(QWidget())
         dok.setFeatures(QDockWidget.NoDockWidgetFeatures)
@@ -1152,6 +1165,12 @@ class VideoPenceresi(AnaPencere):
         self.e_gir = E(m, "Grubun içini aç", lambda: self.gruba_gir(self.secili), "Ctrl+Return", foto=False)
         self.e_cik = E(m, "Gruptan çık", self.gruptan_cik, "Ctrl+Backspace", foto=False)
         self.e_coz = E(m, "Grubu dağıt", self.grubu_coz, "Ctrl+Shift+G", foto=False)
+        g = m.addMenu(tema.simge("video"), "Çok kamera")
+        self.e_kamera = E(g, "Seçili klipleri eşleştir", self.kamera_kur, foto=False)
+        self.e_kamera.setToolTip("Aynı anı çeken videoları seslerinden eşleştirir; sonra 1, 2, 3... ile kamera değiştirirsin")
+        g.addSeparator()
+        for j in range(9):
+            E(g, f"{j + 1}. kameraya geç", lambda j=j: self.kameraya_gec(j), str(j + 1))
         self.e_kayit = E(m, "Seslendirme kaydet ya da bitir", self.seslendir, "Ctrl+Shift+R")
         m.addSeparator()
         self.klip_isleri += [E(m, "Çoğalt", self.oge_cogalt, "Ctrl+B", foto=False), E(m, "Sil", self.oge_sil, "Del", foto=False)]
@@ -1299,9 +1318,12 @@ class VideoPenceresi(AnaPencere):
                 m = json.dumps(self._butun())
                 if silinen:
                     self.statusBar().showMessage(f"Atılan görüntünün üstündeki {silinen} yazı da silindi. Geri al ile döner.", 8000)
-            self.gecmis = [*self.gecmis[:self.sira + 1], m][-GECMIS_COK:]
-            self.sira = len(self.gecmis) - 1
+            self._gecmise_yaz(m)
             self._goster()
+
+    def _gecmise_yaz(self, m):
+        self.gecmis = [*self.gecmis[:self.sira + 1], m][-GECMIS_COK:]
+        self.sira = len(self.gecmis) - 1
 
     def gecmise_git(self, yon):
         self.adim()
@@ -1343,6 +1365,100 @@ class VideoPenceresi(AnaPencere):
             self.statusBar().showMessage("Tek klip oldu. Çift tıklayınca içi açılır.", 8000)
         else:
             self.statusBar().showMessage("Önce gruplanacak klipleri seç: Ctrl basılıyken tıkla.", 6000)
+
+    # ================= çok kamera =================
+
+    def kamera_kur(self):
+        """Seçili klipleri arka planda seslerinden eşleştirir."""
+        self.dur()
+        self.adim()
+        L = [k for k, _ in video.baslangiclar(self.p) if k["no"] in self.secilenler()]
+        if not 2 <= len(L) <= 9 or len({k["yol"] for k in L}) < len(L):
+            QMessageBox.information(self, "Çok kamera", "Aynı anı çeken 2 ile 9 arası videoyu zaman çizgisine koy ve hepsini Ctrl ile tıklayıp seç. İlkinin sesi kullanılır.")
+        elif not all(videokamera.uygun(self.p, k) for k in L):
+            QMessageBox.information(self, "Çok kamera", "Fotoğraf, grup ve hızı değiştirilmiş klip eşleştirilemez.")
+        else:
+            self.statusBar().showMessage("Videoların sesleri eşleştiriliyor...")
+            K = [(k["yol"], self.p["medya"][k["yol"]]["ses"]) for k in L]
+            self.ses_isci.ekle(("kamera", [k["no"] for k in L]), lambda: videokamera.esles(self.depo, K, self.kapaniyor.is_set))
+
+    def _kameralar_eslesti(self, nolar, L):
+        self.statusBar().clearMessage()
+        if L is None or not all(video.klip_bul(self.p, no) for no in nolar):  # bu arada klip silindi ya da başka gruba geçildi
+            return
+        self.adim()
+        yok = [video.adi(self.p["medya"], video.klip_bul(self.p, no)[0]["yol"]) for no, s in zip(nolar, L) if s is None]
+        k = videokamera.kur(self.p, nolar, L)
+        self._birlikte_sec(k["no"], [k["no"]])
+        self.kare = video.klip_bul(self.p, k["no"])[1]
+        self.adim(False)
+        if yok:
+            QMessageBox.information(self, "Sesten eşleşmeyen var", "Şunların sesi ilk videonunkine benzetilemedi: " + ", ".join(yok) + ".\n\nBunlarda kliplerin başları aynı an sayıldı. Tutmuyorsa geri al, kliplerin başını aynı ana (örneğin bir el çırpmasına) kırpıp yeniden eşleştir.")
+        else:
+            self.statusBar().showMessage("Kameralar eşleşti. Oynat, 1, 2, 3... ile kamera değiştir.", 8000)
+
+    def kameraya_gec(self, j):
+        x = video.bul(self.p, self.kare)
+        t = videokamera.takim(self.p, x and x[0])
+        if not t or j >= len(t[0]):
+            return
+        if not self.caliyor:
+            self.adim()
+        try:
+            k = videokamera.gec(self.p, self.kare, j)
+        except ValueError as e:
+            self.statusBar().showMessage(str(e), 4000)
+            return
+        if k and self.caliyor:  # oynatma durmadan sürer; her geçiş ayrı geri alınır
+            self._canli(True)
+            self.ses_t.stop()
+            self._gecmise_yaz(json.dumps(self._butun()))
+            self.e_geri.setEnabled(True)
+        elif k:
+            self.secili = k["no"]
+            self.adim(False)
+        self._kameralari_goster()
+
+    def _kamera_duzelt(self, v):
+        x = video.bul(self.p, self.kare)
+        if x and videokamera.takim(self.p, x[0]):
+            videokamera.duzelt(self.p, x[0], int(v))
+            self._canli(True)
+
+    def _kameralari_goster(self):
+        """Çubuğun durduğu yerdeki kameraların görüntüsü; görünen kamera işaretli."""
+        x = video.bul(self.p, self.kare)
+        t = videokamera.takim(self.p, x and x[0])
+        self.kamera_kart.setVisible(bool(t))
+        if not t:
+            return
+        L, simdi = t
+        while len(self.kamera_dugmeler) < len(L):
+            j, o = len(self.kamera_dugmeler), QToolButton()
+            o.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            o.setCheckable(True)
+            o.setIconSize(QSize(92, 52))
+            o.setFocusPolicy(Qt.TabFocus)
+            o.clicked.connect(lambda _, j=j: (self.kameraya_gec(j), self._kameralari_goster()))
+            self.kamera_yer.addWidget(o, j // 2, j % 2)
+            self.kamera_dugmeler.append(o)
+        for j, o in enumerate(self.kamera_dugmeler):
+            o.setVisible(j < len(L))
+            if j >= len(L):
+                continue
+            yol = L[j]["yol"]
+            an, kucuk = videokamera.ani(self.p, x[0], self.kare - x[1], j), self.kucukler.get(yol)
+            im = kucuk[1][min(len(kucuk[1]) - 1, int(an / kucuk[0]))] if an is not None and kucuk and kucuk[1] else None
+            if o.property("resim") != (anahtar_ := im.cacheKey() if im else 0):
+                o.setProperty("resim", anahtar_)
+                o.setIcon(QIcon(QPixmap.fromImage(im)) if im else tema.simge("video", tema.YAZI2))
+            ad = video.adi(self.p["medya"], yol)
+            o.setText(o.fontMetrics().elidedText(f"{j + 1}  {ad}", Qt.ElideMiddle, 96))
+            o.setToolTip(ad if an is not None else f"{ad}: o sırada kayıtta değil")
+            o.setAccessibleName(f"{j + 1}. kamera, {ad}")
+            o.setEnabled(an is not None)
+            o.setChecked(j == simdi)
+        self.kamera_ince.yaz(L[simdi]["ince"])
 
     def grubu_coz(self):
         self.dur()
@@ -1456,6 +1572,7 @@ class VideoPenceresi(AnaPencere):
             self.m_kis.setChecked(s["kis"])
         grup = bool(k and p["medya"][k["yol"]].get("dizi"))
         self.e_grupla.setEnabled(any(video.klip_bul(p, no) for no in self.secilenler()))
+        self.e_kamera.setEnabled(sum(bool(video.klip_bul(p, no)) for no in self.secilenler()) > 1)
         self.e_gir.setEnabled(grup)
         self.e_coz.setEnabled(grup and not self.ust())
         self.e_cik.setEnabled(bool(self.grup_yolu))
@@ -1601,6 +1718,7 @@ class VideoPenceresi(AnaPencere):
                 if self.liste.item(i).data(Qt.UserRole) == yol:
                     self._simge_koy(self.liste.item(i))
             self.cizgi.tazele()
+            self._kameralari_goster()
 
     def _ses_olmadi(self, etiket, m):
         if etiket[0] == "muzik":
@@ -1714,7 +1832,9 @@ class VideoPenceresi(AnaPencere):
 
     def _ses_geldi(self, yol, t):
         if isinstance(yol, tuple):
-            if yol[0] == "muzik":
+            if yol[0] == "kamera":
+                self._kameralar_eslesti(yol[1], t)
+            elif yol[0] == "muzik":
                 self.p["medya"][yol[1]] = t
                 self.bozuk.pop(yol[1], None)
                 self._hazirla(yol[1], t)
@@ -2282,6 +2402,8 @@ class VideoPenceresi(AnaPencere):
 
     def _zaman_goster(self):
         self.zaman.setText(sure_yazi(self.kare, self.p["fps"]))
+        if not self.caliyor or self.kare % 6 == 0:
+            self._kameralari_goster()
 
     def git(self, i):
         """Oynatma çubuğunu i. kareye götürür; oynuyorsa oradan sürer."""

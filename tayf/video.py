@@ -33,7 +33,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 17
+SURUM = 18
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -185,7 +185,7 @@ def okuyucu_ac(yol, b, en, boy, ters=False, medya=None, hafif=None):
 # ---------- proje ----------
 
 # Klibin videodan bağımsız ayarları. gecis: bu klibe girilirken; ilk klipte siyahtan açılır. kay: dolduran görüntünün hangi yanı görünür.
-KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False, "sabit": 0,
+KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "kamera": 0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False, "sabit": 0,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
         "egri": {}, "denge": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, maske_nokta, ses_fx: yerinde değişmez, yenisi konur
@@ -208,7 +208,7 @@ def adi(medya, yol):
 
 
 def bos():
-    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": [], "aralik": None}
+    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": [], "aralik": None, "kameralar": []}
 
 
 def fps_yuvarla(fps):
@@ -638,7 +638,7 @@ def hizi_koru(p, k, f):
 
 
 # Bir klipten öbürüne yapıştırılan görünüş ayarları
-GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "ses_fx", "gecis", "gecis_sure", "anahtar", "sabit")]
+GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "ses_fx", "gecis", "gecis_sure", "anahtar", "sabit", "kamera")]
 
 
 def gorunus_yapistir(k, hedef):
@@ -1442,6 +1442,7 @@ def _icerik_oku(d, medya, yeni):
         p["sesler"].append({"no": yeni_no(p), "yol": yeni(s["yol"]), "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
                             **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
     p["isaretler"] = [{"kare": n, "ad": ad} for n, ad in sorted({max(0, int(x["kare"])): str(x["ad"])[:100] for x in d.get("isaretler", [])}.items())]
+    p["kameralar"] = [{"no": int(t["no"]), "L": [{"yol": yeni(x["yol"]), "kay": float(x["kay"]), "ince": min(30, max(-30, int(x["ince"])))} for x in t["L"]]} for t in d.get("kameralar", [])]
     if d.get("aralik"):
         a, b = d["aralik"]
         a, b = max(0, int(a)), b and int(b)
