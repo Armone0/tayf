@@ -22,6 +22,7 @@ import katman as K
 import sayfa as S
 import svgal as V
 import uygulama
+import yaziefekt as E
 from cizim import Cizim
 from test_sayfa import ekran, kapat, pencere
 from test_uygulama import bekle, suruk
@@ -930,6 +931,86 @@ def test_yazi_gorunusu(d, cek):
         kapat(p)
 
 
+def test_yazidan_sekil(cek):
+    """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
+    yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
+    p = kur(sinif=Cizim)
+    zemin = p.s.katmanlar[0]
+
+    def fark(a, b):
+        x, y = (K.dizi(K.birlestir([zemin, *L], 1000, 800)).astype(int) for L in (a, b))
+        return np.abs(x - y)[..., :3].max(2)
+    for ek, n in (({}, 1), ({"kenar": 8}, 2), ({"kavis": 45}, 1), ({"kavis": -60, "kenar": 5}, 2), ({"harf": -14}, 1),  # sıkışan harfler üst üste biner
+                  *(({"efekt": E.yeni(t, yazi["renk"])}, m) for t, m in (("gecis", 1), ("bos", 1), ("kayik", 2), ("yanki", 3), ("cift", 3), ("zemin", 2))),
+                  ({"kavis": 50, "efekt": E.yeni("zemin", "#c03028")}, 2)):
+        k = K.Katman("y", 500, 400, yazi={**yazi, **ek})
+        k.aci, k.olcek, k.opaklik = 12, 0.9, 0.8 if n == 1 else 1
+        p.katman_ekle(k)
+        p.yaziyi_cevir()
+        yeni = p.s.katmanlar[1:]
+        assert len(yeni) == n and all(x.vektor and not x.yazi for x in yeni) and p.s.katman() is yeni[-1], ek
+        assert len({x.grup for x in yeni}) == 1 and bool(yeni[0].grup) == (n > 1) and len(p.s.secililer()) == n, ek
+        f = fark([k], yeni)
+        assert (f > 60).mean() < 0.0012 and f.mean() < 0.5, (ek, (f > 60).mean(), f.mean())
+        nokta_ = sum(len(y["n"]) for y in yeni[-1].vektor["yollar"])
+        assert 60 < nokta_ < 700, (ek, nokta_)
+        p.git(-1)
+        assert p.s.katman().yazi["metin"] == yazi["metin"], ek
+        p.sil()
+    # bulanık gölge: Tulpar'da söylenir, Ülgen'de katman efekti olur
+    k = K.Katman("y", 500, 400, yazi={**yazi, "golge": True})
+    p.katman_ekle(k)
+    mesaj = []
+    p.s.mesaj.connect(mesaj.append)
+    p.yaziyi_cevir()
+    assert "gölge" in mesaj[-1] and not p.s.katman().stil
+    p._arac("kalem")
+    cek(p, "78_sekle_cevrilen")
+    p.yaziyi_cevir()
+    assert mesaj[-1] == "Önce bir yazı seç."
+    kapat(p)
+    u = K.Studyo()
+    u.setAttribute(Qt.WA_DontShowOnScreen)
+    u.show()
+    u.belge_ac(1000, 800, [zemin.kopya()], "x")
+    for ek in ({"golge": True, "kenar": 6}, {"efekt": E.yeni("golge", "#c03028")}, {"efekt": E.yeni("kalkik", "#c03028")}, {"efekt": E.yeni("neon", "#ff2bd6")}):
+        k = K.Katman("y", 500, 400, yazi={**yazi, **ek})
+        u.katman_ekle(k)
+        ust = K.sekil_katmani("kırpılı", "dikdortgen", QPointF(0, 0), QPointF(500, 800), 1, True, QColor("#00aa00"))
+        ust.kirp = True
+        u.katman_ekle(ust)
+        u.s.aktif -= 1
+        u.yaziyi_cevir()
+        yeni = u.s.katmanlar[1:]
+        assert yeni[-1].kirp and yeni[-2] is u.s.katman() and yeni[0].stil, ek
+        if ek.get("efekt", {}).get("tur") != "neon":  # parıltının yayılışı benzer, aynı değil; öbürlerinde fark yarım piksellik kenardır
+            assert fark([k], yeni[:-1]).mean() < 1, (ek, fark([k], yeni[:-1]).mean())
+        u.git(-1)
+        u.s.aktif = 2
+        u.sil()
+        u.sil()
+    u._bekleyeni_yaz()
+    kapat(u)
+    # Ulukayın: kutulu yazı; akan, taşan, kilitli yazı ve sayfa numarası çevrilmez
+    s = pencere()
+    s.yazi_ekle({**yazi, "metin": "Birkaç satıra bölünen uzun yazı"}, QPointF(400, 400))
+    k, mesaj = s.s.katman(), []
+    once = K.birlestir([k], s.s.w, s.s.h)
+    s.s.mesaj.connect(mesaj.append)
+    for boz, soz in ((lambda: setattr(k, "kilit", True), "kilitli"), (lambda: (setattr(k, "kilit", False), s._kutu_yaz(yuk=160)), "sığmıyor")):
+        boz()
+        s.yaziyi_cevir()
+        assert soz in mesaj[-1] and s.s.katman().yazi, soz
+    s._kutu_yaz(yuk=0)
+    s.yaziyi_cevir()
+    assert s.s.katman().vektor and np.abs(K.dizi(once).astype(int) - K.dizi(K.birlestir(s.s.katmanlar, s.s.w, s.s.h)))[..., 3].mean() < 0.3
+    s.numara_ekle()
+    s.yaziyi_cevir()
+    assert "numarası" in mesaj[-1] and s.s.katman().yazi
+    s._bekleyeni_yaz()
+    kapat(s)
+
+
 def test_ikon(cek):
     c = kur(sinif=Cizim)
     for ad in ikon.IKONLAR:
@@ -997,7 +1078,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

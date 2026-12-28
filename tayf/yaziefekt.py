@@ -100,6 +100,31 @@ def dolgu(yol, y):
     return QBrush(g)
 
 
+def sekiller(yol, y, satirlar):
+    """Yazının bulanık olmayan parçaları, alttan üste: (yol, iç rengi, çizgi rengi, çizgi kalınlığı, saydamlık). Üstteki, yazının kendisidir."""
+    e, b, kenar = y.get("efekt") or {"tur": None}, y["boy"], y.get("kenar", 0)
+    t, k, renk, L = e["tur"], math.sqrt(0.5), QColor(y["renk"]).name(), []
+    if t == "yanki":
+        for n, opak in ((2, 0.25), (1, 0.5)):
+            kay = b * e["uzaklik"] / 100 * k * n
+            L.append((yol.translated(kay, kay), renk, None, 0, opak))
+    elif t == "cift":
+        kay = b * e["uzaklik"] / 100
+        L += (yol.translated(-kay, -kay * 0.4), e["renk"], None, 0, 1), (yol.translated(kay, kay * 0.4), e["renk2"], None, 0, 1)
+    elif t == "kayik":
+        kay = b * e["uzaklik"] / 100 * k
+        L.append((yol.translated(kay, kay), e["renk"], None, 0, 1))
+    elif t == "neon":
+        renk = QColor(*(round(x + (255 - x) * 0.82) for x in QColor(e["renk"]).getRgb()[:3])).name()
+    elif t == "zemin":
+        L.append((_zemin_yolu(yol, satirlar, b, e), e["renk"], None, 0, e["guc"] / 100))
+    if t in ("bos", "kayik"):
+        return [*L, (yol.simplified(), None, renk, b * e["kalin"] / 100, 1)]  # üst üste binen harf parçalarının iç çizgileri görünmesin
+    if kenar:
+        L.append((yol, None, y.get("kenar_renk", "#000000"), 2 * kenar, 1))
+    return [*L, (yol, renk, None, 0, 1)]
+
+
 def _zemin_yolu(yol, satirlar, boy, e):
     z, en = QPainterPath(), boy * e["yayil"] / 100
     z.setFillRule(Qt.WindingFill)
@@ -122,67 +147,53 @@ def _zemin_yolu(yol, satirlar, boy, e):
 def ciz(im, yol, y, s, satirlar):
     """Yazıyı efektiyle boş im'e çizer. yol: harflerin yolu, s: im'in ölçeği, satirlar: satırların dikdörtgenleri (kavislide None)."""
     e, b, kenar = y["efekt"], y["boy"], y.get("kenar", 0)
-    t, k = e["tur"], math.sqrt(0.5)
+    t = e["tur"]
 
-    def bas(hedef, dolgu, dx=0.0, dy=0.0, cizgi=None, kalin=0.0, opak=1.0):
+    def bas(hedef, yol, dolgu, cizgi=None, kalin=0.0, opak=1.0):
         c = QPainter(hedef)
         c.setRenderHint(QPainter.Antialiasing)
         c.setOpacity(opak)
         c.scale(s, s)
-        c.translate(dx, dy)
-        if cizgi is not None and kalin:
-            c.strokePath(yol, QPen(cizgi, kalin, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        if dolgu is not None:
-            c.fillPath(yol, dolgu)
+        if cizgi and kalin:
+            c.strokePath(yol, QPen(QColor(cizgi), kalin, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        if dolgu:
+            c.fillPath(yol, QBrush(QColor(dolgu)) if isinstance(dolgu, str) else dolgu)
         c.end()
 
     def isik(renk, kay, r, guc, kalin=0.0):
         """Yazının bulanık lekesi, im'in üstüne."""
         ara = QImage(im.size(), im.format())
         ara.fill(Qt.transparent)
-        renk = QColor(renk)
-        bas(ara, renk, kay, kay, renk, 2 * kenar + kalin)
+        bas(ara, yol.translated(kay, kay), renk, renk, 2 * kenar + kalin)
         a = _dizi(ara)
         a[:] = np.minimum(_yay(a, r * s).astype(np.float32) * guc, 255)
         a[..., :3] = np.minimum(a[..., :3], a[..., 3:])
         c = QPainter(im)
         c.drawImage(0, 0, ara)
         c.end()
-    renk, kr = QColor(y["renk"]), QColor(y.get("kenar_renk", "#000000"))
     if t == "golge":
-        isik(e["renk"], b * e["uzaklik"] / 100 * k, b * e["yumusak"] / 250, e["guc"] / 100)
+        isik(e["renk"], b * e["uzaklik"] / 100 * math.sqrt(0.5), b * e["yumusak"] / 250, e["guc"] / 100)
     elif t == "kalkik":
         isik("#000000", b * 0.03, b * 0.1, 0.9 * e["guc"] / 100)
-    elif t == "yanki":
-        for n, opak in ((2, 0.25), (1, 0.5)):
-            kay = b * e["uzaklik"] / 100 * k * n
-            bas(im, renk, kay, kay, opak=opak)
-    elif t == "cift":
-        kay = b * e["uzaklik"] / 100
-        bas(im, QColor(e["renk"]), -kay, -kay * 0.4)
-        bas(im, QColor(e["renk2"]), kay, kay * 0.4)
-    elif t == "kayik":
-        kay = b * e["uzaklik"] / 100 * k
-        bas(im, QColor(e["renk"]), kay, kay)
     elif t == "neon":
         g = e["guc"] / 100
         isik(e["renk"], 0, b * 0.17, 1.3 * g)
         isik(e["renk"], 0, b * 0.05, 1.2 * g, b * 0.03)
-        r = QColor(e["renk"])
-        renk = QColor(*(round(x + (255 - x) * 0.82) for x in r.getRgb()[:3]))
-    elif t == "zemin":
-        c = QPainter(im)
-        c.setRenderHint(QPainter.Antialiasing)
-        c.setOpacity(e["guc"] / 100)
-        c.scale(s, s)
-        c.fillPath(_zemin_yolu(yol, satirlar, b, e), QColor(e["renk"]))
-        c.end()
-    elif y.get("golge"):  # geçişli yazıda düz gölge de olur
+    elif t == "gecis" and y.get("golge"):  # öbür efektlerin düz gölgesi yok
         isik("#000000", b * 0.05, b * 0.04, 0.75)
-    if t in ("bos", "kayik"):
-        yol = yol.simplified()  # üst üste binen harf parçalarının iç çizgileri görünmesin
-        bas(im, None, cizgi=renk, kalin=b * e["kalin"] / 100)
-        return
+    L = sekiller(yol, y, satirlar)
     if t == "gecis":
-        renk = dolgu(yol, y)
-    bas(im, renk, cizgi=kr, kalin=2 * kenar)
+        L[-1] = yol, dolgu(yol, y), None, 0, 1
+    for p, ic, cizgi, kalin, opak in L:
+        bas(im, p, ic, cizgi, kalin, opak)
+
+
+def stil(y, olcek):
+    """Bulanık gölgenin ve ışığın katman efekti karşılığı: {tür: alanlar}. Yazı şekle çevrilince Ülgen'de kaybolmasın diye."""
+    e, b = y.get("efekt") or {"tur": None}, y["boy"] * olcek
+    t = e["tur"]
+    if t == "neon":
+        return {"parilti": {"renk": e["renk"], "yumusak": b * 0.34, "guc": e["guc"]}}
+    g = ((e["renk"], b * e["uzaklik"] / 100, b * e["yumusak"] / 125, e["guc"]) if t == "golge" else ("#000000", b * 0.042, b * 0.2, 0.9 * e["guc"]) if t == "kalkik" else
+         ("#000000", b * 0.07, b * 0.08, 75) if y.get("golge") and t in (None, "gecis") else None)
+    return {"golge": dict(zip(("renk", "uzaklik", "yumusak", "guc"), g))} if g else {}
