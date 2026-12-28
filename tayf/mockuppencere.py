@@ -15,6 +15,7 @@ import mockup
 import tema
 from parcalar import Isci, Kaydirici, kart
 
+DOSYA = "mockup.json"  # ürünlerin ayarları, veri klasöründe
 ONIZLEME, KUCUK = 2, 8  # önizleme ve ürün düğmesi resmin kaçta biri
 
 
@@ -109,25 +110,35 @@ def ayar_oku(d, ad):
     return s
 
 
+def ayarlari_oku(veri):
+    """(son ürün, ürün: ayarları). veri: kullanıcının veri klasörü ya da None."""
+    try:
+        sakli = json.loads((Path(veri) / DOSYA).read_text("utf-8")) if veri else {}
+        sakli = sakli if isinstance(sakli, dict) else {}
+    except (OSError, ValueError):
+        sakli = {}
+    return sakli.get("urun") if sakli.get("urun") in mockup.URUNLER else "telefon", {a: ayar_oku(sakli.get(a), a) for a in mockup.URUNLER}
+
+
+def urun_resmi(urun, tasarim, d, kucult):
+    """Tasarımın üstünde durduğu ürün; arka planda da çağrılır."""
+    return _qresim(mockup.birlestir(*mockup.oturt(urun, tasarim, d, kucult)))
+
+
 class MockupPenceresi(QDialog):
     """studyo: sonucu açacak ve kaydedecek Ülgen penceresi. im: tasarım; None ise dosyadan seçilir.
-    ust: üstünde duracağı pencere; verilmezse studyo."""
+    ust: üstünde duracağı pencere; verilmezse studyo. urun: açılınca seçili gelen; verilmezse son kullanılan."""
 
-    def __init__(self, studyo, im=None, ad="tasarım", ust=None):
+    def __init__(self, studyo, im=None, ad="tasarım", ust=None, urun=None):
         super().__init__(ust or studyo)
         self.setWindowTitle("Mockup")
         self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         self.resize(1120, 720)
         self.studyo, self.ad = studyo, ad
         self.tasarim = im and tasarim_dizisi(im)
-        self.dosya = studyo.VERI and Path(studyo.VERI) / "mockup.json"
-        try:
-            sakli = json.loads(self.dosya.read_text("utf-8")) if self.dosya else {}
-            sakli = sakli if isinstance(sakli, dict) else {}
-        except (OSError, ValueError):
-            sakli = {}
-        self.ayarlar = {a: ayar_oku(sakli.get(a), a) for a in mockup.URUNLER}
-        self.urun = sakli.get("urun") if sakli.get("urun") in mockup.URUNLER else "telefon"
+        self.dosya = studyo.VERI and Path(studyo.VERI) / DOSYA
+        son, self.ayarlar = ayarlari_oku(studyo.VERI)
+        self.urun = urun or son
         self.isci, self.kucukler = Isci(self, True), Isci(self, False)
         self.isci.bitti.connect(self._cizildi)
         self.isci.hata.connect(lambda _, h: self.durum.setText(h))
@@ -241,7 +252,7 @@ class MockupPenceresi(QDialog):
         if self.on.bos:
             self.durum.setText("Önce tasarımını seç: ürüne tıkla ya da resmi buraya bırak.")
         u, t, d = self.urun, self.tasarim, dict(self.d)
-        self.isci.ekle(u, lambda: _qresim(mockup.birlestir(*mockup.oturt(u, t, d, ONIZLEME))))
+        self.isci.ekle(u, lambda: urun_resmi(u, t, d, ONIZLEME))
 
     def _cizildi(self, u, im):
         if u == self.urun:
@@ -252,7 +263,7 @@ class MockupPenceresi(QDialog):
         """Ürün düğmelerinde de kendi tasarımı görünür."""
         self.kucukler.bosalt()
         for i, a in enumerate(mockup.URUNLER):
-            self.kucukler.ekle(i, lambda a=a, t=self.tasarim, d=dict(self.ayarlar[a]): _qresim(mockup.birlestir(*mockup.oturt(a, t, d, KUCUK))))
+            self.kucukler.ekle(i, lambda a=a, t=self.tasarim, d=dict(self.ayarlar[a]): urun_resmi(a, t, d, KUCUK))
 
     def _kucuk_geldi(self, i, im):
         p, s = QPixmap.fromImage(im), QIcon()

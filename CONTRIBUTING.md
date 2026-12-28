@@ -71,6 +71,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `cevir.py`, `cevirpencere.py`, `cevirresim.py` | Alaz: dosya çevirmenin kendisi, raflı penceresi ve küçük resimler |
 | `belgeoku.py`, `belgeyaz.py` | DOCX, HTML, Markdown, düz yazı ve PDF'i belge olarak açma; belgeyi PDF, DOCX, HTML, Markdown, düz yazı yazma |
 | `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
+| `tasarimmockup.py` | Umay'ın Mockup bölümü: açık sayfa ürünlerin üstünde, küçük resimleri arka planda çizilir |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py`, `pdfparola.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor; açılış parolası |
 | `tarama.py`, `taramapencere.py` | Bitig'in belge taraması: köşe bulma, düzeltme ve gölge temizlemenin hesabı; penceresi |

@@ -1,5 +1,5 @@
 {"guncelleme":"2026-12-28","simdi":"menu","kollar":[
-  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
+  {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen, Akana", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Akana", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig, Alaz", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig", "cevirici": "Alaz"}},
@@ -146,9 +146,9 @@
   {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Mockup kartı ve Faz 4'teki dosya çevirici bitti, daha yayınlanmadı.","isler":[
+{"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Umay'ın Mockup bölümü ve Faz 4'teki dosya çevirici bitti, daha yayınlanmadı.","isler":[
   {"id": "guncelle", "ad": "Uygulama içinden güncelleme", "m": "ortak", "d": "bitti", "pr": 253, "not": "Yardım menüsünden; indirir, dener, kurar. Olmazsa eski sürüme döner."},
-  {"id": "mockupkart", "ad": "Ana menüden Mockup", "m": "mockup", "d": "bitti", "ilgili": ["2.2", "anamenu"], "not": "Kart pencereyi menünün üstünde açar.", "pr": 247}
+  {"id": "mockupkart", "ad": "Umay'da Mockup bölümü", "m": "tasarim", "d": "bitti", "ilgili": ["2.2", "tasarimmodul"], "not": "Açık sayfa ürünlerin üstünde görünür. Ana menüdeki kartın yerine geçti.", "pr": 255}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
@@ -156,7 +156,7 @@
 ]},
 {"id":"faz2","no":"Faz 2","ad":"Mockup ve toplu iş","tarih":"","ozet":"Tasarımı telefona, kupaya, tişörte oturtma ve çok fotoğrafı tek seferde işleme.","isler":[
   {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "bitti", "ilgili": ["katman"], "pr": 222},
-  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "bitti", "bekler": ["2.1"], "not": "Ürün görsellerini kendimiz çizdik. Kendi fotoğrafındaki kumaşa ya da kâğıda da uydurulur.", "pr": 224},
+  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "ulgen", "d": "bitti", "bekler": ["2.1"], "not": "Ürün görsellerini kendimiz çizdik. Kendi fotoğrafındaki kumaşa ya da kâğıda da uydurulur.", "pr": 224},
   {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "bitti", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Tulpar, Ulukayın ve Umay'ın Gönder menüsünde.", "pr": 225},
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "bitti", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara. Adımlar adla saklanır, başlamadan denenir.", "pr": 223}
 ]},

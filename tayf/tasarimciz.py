@@ -24,6 +24,7 @@ from parcalar import VURGU, Kaydirici, kart
 from sayfa import EN_COK, KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
+from tasarimmockup import MockupBolumu
 from tasarimparca import TASI, Izgara, Kutucuk, Solma, ciz
 from tasarimsablon import SABLONLAR
 
@@ -323,7 +324,7 @@ def yuksekligi_uydur(k):
 
 # ---------- pencere ----------
 
-class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
+class Tasarim(MarkaBolumu, HareketBolumu, MockupBolumu, Sayfa):
     AD, BOLUM = "Umay", 7
     UZANTI, TUR, SAHNE = ".tds", "Tasarım (*.tds)", TasarimTuvali
     VARSAYILAN, CIKTI = T.bilgi(1080, 1350), ("png", "jpg", "pdf")
@@ -334,7 +335,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     BOS_LISTE = "Henüz öğe yok."
     BOLUMLER = (("sablon", "Şablon", "sablon"), ("oge", "Öğe", "ogeler"), ("yazi", "Yazı", "yazi"), ("foto", "Fotoğraf", "ac"),
                 ("zemin", "Zemin", "zemin"), ("renk", "Renk", "palet"),
-                ("marka", "Marka", "bayrak"), ("hareket", "Hareket", "cal"))
+                ("marka", "Marka", "bayrak"), ("hareket", "Hareket", "cal"), ("mockup", "Mockup", "mockup"))
 
     # --- paneller ---
 
@@ -569,6 +570,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.e_bolum[kod].setChecked(True)
         if kod == "renk":
             self._renkleri_goster()
+        elif kod == "mockup":
+            self._mockuplari_ciz()
 
     def _baslik(self, d, metin, aciklama=None):
         s = QVBoxLayout()
@@ -1276,6 +1279,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.yigin.setEnabled(bool(self.s.w))
         if self.acik_bolum == "renk":
             self._renkleri_goster()
+        elif self.acik_bolum == "mockup":
+            self.mockup_bekle.start()
 
     def _sayfa_listesi(self):
         super()._sayfa_listesi()

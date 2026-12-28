@@ -4,8 +4,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
-### Değişti
+### Değiştirildi
 
+- **Mockup, Umay'ın sol menüsünde:** açık sayfan telefon, tabela, kupa, tişört ve kutunun üstünde hazır görünür, sen değiştirdikçe yenilenir. Ürüne tıklayınca pencere Umay'ın üstünde açılır. Ana menüdeki *Mockup* kartı kalktı; Ülgen'deki *Dosya > Mockup* ve öbür modüllerdeki *Gönder* yerinde.
 - **Alaz'ın yeni ekranı:** dosyalar türüne göre raflara ayrılır ve küçük resimleriyle görünür: ilk sayfa, videodan bir kare, ses dalgası. Ne olacakları raftaki düğmelerle seçilir, her rafın kalitesi ve boyu ayrıdır. Tek PDF'e girecekler numaralı tek rafta toplanır. Çevrilince eski ve yeni boyut yan yana yazar.
 
 ### Düzeltildi

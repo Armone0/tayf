@@ -2897,6 +2897,8 @@ class Pencere(AnaPencere):
                 p.belge_acildi.connect(self._sayfayi_tazele)
             if i in (3, 7):
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
+            if i == 7:
+                p.mockup_istendi.connect(self._tasarim_mockupu)
             self._yapay_ekle(p)
         return p
 
@@ -2954,7 +2956,6 @@ class Pencere(AnaPencere):
         son = self._son_komutlar()
         if p is self.menu:
             L = [K("Dosya aç...", "Ana menü", tema.simge("klasor", tema.YAZI2), "Ctrl+O", self.dosya_sor),
-                 K("Mockup: tasarımı ürünün üstünde göster", "Ana menü", tema.simge("mockup", tema.YAZI2), "", self.mockup_ac),
                  K("Ayarlar...", "Ana menü", tema.simge("ayarlar", tema.YAZI2), AYARLAR, self.ayarlar_penceresi),
                  K("Güncellemeleri denetle...", "Ana menü", tema.simge("guncelle", tema.YAZI2), "", self.guncelleme_penceresi),
                  K("Açık ya da koyu temaya geç", "Ana menü", tema.simge("ay", tema.YAZI2), "", self.tema_gecis),
@@ -3054,7 +3055,6 @@ class Pencere(AnaPencere):
         if not self.menu:
             m = self.menu = AnaMenu(self.close, self.tepsi.gir)
             m.secildi.connect(self._menuden)
-            m.mockup_istendi.connect(self.mockup_ac)
             m.dosya_istendi.connect(self.dosya_sor)
             m.birakildi.connect(self.dosya_ac)
             m.egitim_istendi.connect(self.egitim_ac)
@@ -3073,10 +3073,10 @@ class Pencere(AnaPencere):
         self.bolume_git(i)
         self._egitim_oner(i)
 
-    def mockup_ac(self):
-        """Ana menüdeki Mockup kartı: pencere menünün üstünde açılır, Ülgen'e yalnız sonuç orada açılınca geçilir."""
+    def _tasarim_mockupu(self, im, ad, urun):
+        """Umay'daki Mockup bölümü: pencere Umay'ın üstünde açılır, Ülgen'e yalnız sonuç orada açılınca geçilir."""
         st = self._modul(1)
-        if st.mockup(ust=self.menu):
+        if st.mockup(im, ad, self.tasarim, urun):
             self._goster(st)
 
     def dosya_sor(self):
@@ -3614,7 +3614,7 @@ class Pencere(AnaPencere):
         for p in (self.menu, *moduller, self):
             if p:
                 p.hide()
-        for p in filter(None, (self.muzik, self.pdf, self.video, self.cevirici)):
+        for p in filter(None, (self.muzik, self.pdf, self.tasarim, self.video, self.cevirici)):
             p.bitir()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci, self.bag_isci):
