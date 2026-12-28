@@ -270,17 +270,21 @@ class Cizgi(QWidget):
     kirpildi = pyqtSignal(int, int, int) # klip numarası, kenar (-1 baş, 1 son), kaç kare
     kaydi = pyqtSignal()                 # görünen yer ya da ölçek değişti
     menu_istendi = pyqtSignal(object)
+    eklendi = pyqtSignal(int)            # Ctrl ile tıklanan öğe: seçime katılır ya da çıkar
+    sinir_kaydi = pyqtSignal(int, int)   # klip numarası, öncekiyle sınırının kaydığı kare
+    icerik_kaydi = pyqtSignal(int, int)  # klip numarası, içindeki görüntünün kaydığı kare
     anahtar_tasindi = pyqtSignal(int, int, int)  # öğe numarası, öğenin başından eski ve yeni kare
 
     def __init__(self, P):
         super().__init__()
         self.P = P
         self.p, self.olcek, self.sol, self.kare, self.secili = video.bos(), 4.0, 0.0, 0, None  # olcek: bir karenin pikseli
+        self.grup = set()  # secili ile birlikte seçilen öbür öğeler
         self.duran, self.tut, self.hedef, self.kirpma, self.yerler = None, None, None, None, []
         self.yaz(self.p)
         self.setMouseTracking(True)
         self.setAccessibleName("Zaman çizgisi")
-        self.setToolTip("Cetvele tıkla ya da sürükle: o ana git   Klibi sürükle: sırasını değiştir   Kenarından çek: kısalt   Ctrl + tekerlek: yakınlaş")
+        self.setToolTip("Cetvele tıkla ya da sürükle: o ana git   Klibi sürükle: sırasını değiştir   Kenarından çek: kısalt   Alt ile kenar: iki klibin sınırını kaydır   Alt ile klip: içindeki görüntüyü kaydır   Ctrl + tık: birlikte seç   Ctrl + tekerlek: yakınlaş")
 
     def yaz(self, p, sol=None):
         self.p, self.yerler, self.sol = p, yerlestir(p), self.sol if sol is None else sol
@@ -372,6 +376,19 @@ class Cizgi(QWidget):
             c.drawText(QPointF(x + 4, CETVEL - 9), f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60:02d}:{s % 60:02d}")
             s += adim
         c.setRenderHint(QPainter.Antialiasing)
+        for i in self.p["isaretler"]:
+            x = self.x(i["kare"])
+            c.setPen(QPen(QColor(tema.LOGO[1]), 1))
+            c.drawLine(QPointF(x, CETVEL - 10), QPointF(x, self.height()))
+            c.setPen(Qt.NoPen)
+            c.setBrush(QColor(tema.LOGO[1]))
+            en = c.fontMetrics().horizontalAdvance(i["ad"]) + 8 if i["ad"] else 0
+            if en:
+                c.drawRoundedRect(QRectF(x, CETVEL - 16, en, 15), 3, 3)
+                c.setPen(QColor("#101010"))
+                c.drawText(QPointF(x + 4, CETVEL - 5), i["ad"])
+            else:
+                c.drawPolygon(QPolygonF([QPointF(x - 5, CETVEL - 12), QPointF(x + 5, CETVEL - 12), QPointF(x + 5, CETVEL - 6), QPointF(x, CETVEL - 1), QPointF(x - 5, CETVEL - 6)]))
         for y in self.yerler:
             r = QRectF(self.x(y.bas), y.ust, y.kare * self.olcek, y.boy)
             if r.right() > 0 and r.left() < self.width():
@@ -427,12 +444,12 @@ class Cizgi(QWidget):
         c.drawText(QPointF(bas, r.top() + 13), ad)
         c.restore()
         c.setBrush(Qt.NoBrush)
-        secili, bozuk = s["no"] == self.secili, s["yol"] in self.P.bozuk
+        secili, bozuk = s["no"] in {self.secili, *self.grup}, s["yol"] in self.P.bozuk
         c.setPen(QPen(QColor(tema.HATA if bozuk else tema.VURGU if secili else tema.KENAR), 2 if secili or bozuk else 1))
         c.drawRoundedRect(ic.adjusted(1, 1, -1, -1), 5, 5)
 
     def _yazi_ciz(self, c, y, r):
-        r, secili = r.adjusted(0.5, 0, -0.5, 0), y["no"] == self.secili
+        r, secili = r.adjusted(0.5, 0, -0.5, 0), y["no"] in {self.secili, *self.grup}
         c.setPen(QPen(QColor(tema.VURGU), 2) if secili else Qt.NoPen)
         c.setBrush(QColor(tema.LOGO[2 if y["altyazi"] else 1]))
         c.drawRoundedRect(r.adjusted(1, 1, -1, -1) if secili else r, 4, 4)
@@ -472,7 +489,7 @@ class Cizgi(QWidget):
                 c.drawText(QPointF(max(gor0, r.left()) + 11, r.top() + 17), ad)
         c.restore()
         c.setBrush(Qt.NoBrush)
-        secili, bozuk = k["no"] == self.secili, k["yol"] in self.P.bozuk
+        secili, bozuk = k["no"] in {self.secili, *self.grup}, k["yol"] in self.P.bozuk
         c.setPen(QPen(QColor(tema.HATA if bozuk else tema.VURGU if secili else tema.KENAR), 2 if secili or bozuk else 1))
         c.drawRoundedRect(ic.adjusted(1, 1, -1, -1), 5, 5)
 
@@ -515,7 +532,7 @@ class Cizgi(QWidget):
 
     def _yapis(self, t, p, no, uzunluk=0):
         """t karesini oynatma çubuğuna, klip ve öbür öğelerin sınırlarına yapıştırır. uzunluk verilirse öğenin sonu da yapışır."""
-        L = {self.kare, 0, *(n for y in yerlestir(p) if y.no != no for n in (y.bas, y.bas + y.kare))}
+        L = {self.kare, 0, *(i["kare"] for i in p["isaretler"]), *(n for y in yerlestir(p) if y.no != no for n in (y.bas, y.bas + y.kare))}
         n, y = min(((n, u) for n in L for u in (0, uzunluk)), key=lambda x: abs(x[0] - x[1] - t))
         return max(0, n - y) if abs(n - y - t) * self.olcek < 7 else max(0, round(t))
 
@@ -527,16 +544,32 @@ class Cizgi(QWidget):
         self.yaz(q, sol - fark if kenar < 0 and tur == "klip" else sol)  # klibin başı çekilirken sonu yerinde dursun
         self.kirpiliyor.emit(q, bas if kenar < 0 else bas + k["kare"] - 1)
 
+    def _sinir(self, x):
+        no, n, p, sol = self.tut[1:]
+        q = json.loads(json.dumps(p))
+        self.kirpma = video.sinir_kaydir(q, no, self._yapis((x - 10) / self.olcek + sol, p, no) - n)
+        self.yaz(q)
+        self.kirpiliyor.emit(q, n + self.kirpma)
+
+    def _icerik(self, x):
+        no, bas_x, p = self.tut[1:]
+        q = json.loads(json.dumps(p))
+        self.kirpma = video.icerik_kaydir(q, no, round((x - bas_x) / self.olcek))
+        self.yaz(q)
+        self.kirpiliyor.emit(q, self.kare)
+
     def _tasi(self, x):
         no, bas_x, p = self.tut[1:]
         q = json.loads(json.dumps(p))
         k = video.oge_bul(q, no)[1]
         k["yer"] = self._yapis(k["yer"] + (x - bas_x) / self.olcek, p, no, k["kare"])
         self.kirpma = k["yer"]
+        video.birlikte_kaydir(q, self.grup, k["yer"] - video.oge_bul(p, no)[2])
         self.yaz(q)
 
     def _git(self, x):
-        self.git.emit(max(0, min(round(self.kareye(x)), max(0, video.toplam(self.p) - 1))))
+        i = next((i["kare"] for i in self.p["isaretler"] if abs(self.x(i["kare"]) - x) < 5), round(self.kareye(x)))  # işarete yapışır
+        self.git.emit(max(0, min(i, max(0, video.toplam(self.p) - 1))))
 
     def mousePressEvent(self, e):
         if e.button() not in (Qt.LeftButton, Qt.RightButton):
@@ -547,11 +580,21 @@ class Cizgi(QWidget):
             self.git.emit(video.oge_bul(self.p, self.secili)[2] + n)
             return
         k, uc = self.oge(e.pos()), self.kenar_bul(e.pos())
+        if k and e.modifiers() & Qt.ControlModifier and e.button() == Qt.LeftButton:
+            self.eklendi.emit(k.no)
+            return
         self.secildi.emit(k and k.no)
         self.kirpma = None
         if e.button() == Qt.RightButton:
             if k:
                 self.menu_istendi.emit(e.globalPos())
+        elif k and e.modifiers() & Qt.AltModifier and k.tur in ("klip", "ust"):
+            sira = [y.no for y in self.yerler if y.tur == "klip"]
+            j = sira.index(k.no) + (uc[1] > 0) if uc and k.tur == "klip" else 0
+            if 0 < j < len(sira):
+                self.tut = "sinir", sira[j], video.oge_bul(self.p, sira[j])[2], self.p, self.sol
+            else:
+                self.tut = "icerik", k.no, e.x(), self.p
         elif uc:
             self.tut = "kenar", *uc, k.bas + (k.kare if uc[1] > 0 else 0), self.p, self.sol
         elif k and k.tur != "klip":
@@ -572,6 +615,11 @@ class Cizgi(QWidget):
         elif tur == "anahtar":
             if self.kirpma is not None or abs(self.x(video.oge_bul(self.p, self.tut[1])[2] + self.tut[2]) - e.x()) > 4:
                 self._anahtar_tasi(e.x())
+        elif tur == "sinir":
+            self._sinir(e.x())
+        elif tur == "icerik":
+            self.setCursor(Qt.SizeAllCursor)
+            self._icerik(e.x())
         elif tur == "oge":
             if self.kirpma is not None or abs(e.x() - self.tut[2]) > 4:
                 self._tasi(e.x())
@@ -595,6 +643,12 @@ class Cizgi(QWidget):
             elif tut[0] == "oge":
                 self._git(e.x())
             self.kaydir(self.sol)
+        elif tut[0] in ("sinir", "icerik"):
+            self.yaz(tut[3])
+            if self.kirpma:
+                (self.sinir_kaydi if tut[0] == "sinir" else self.icerik_kaydi).emit(tut[1], self.kirpma)
+            else:
+                self.git.emit(self.kare)  # önizleme eski hâline
         elif tut[0] == "anahtar":
             self.yaz(tut[3])
             if self.kirpma not in (None, tut[2]):
