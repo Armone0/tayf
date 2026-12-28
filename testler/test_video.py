@@ -13,8 +13,8 @@ from pathlib import Path
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
-from PyQt5.QtCore import QEvent, QPoint, Qt
-from PyQt5.QtGui import QMouseEvent
+from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt5.QtGui import QColor, QMouseEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
@@ -415,6 +415,14 @@ def test_pencere(d):
     p.ekran.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, bit, Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
     QTest.mouseRelease(p.ekran, Qt.LeftButton, pos=bit)
     assert p.ust() and abs(p.ust()["x"] - 0.26) < 0.01
+    p.perde_k.click()
+    renk = QColor(p.ust()["perde_renk"])
+    assert p.ust()["perde"] and p.perde_ayar.isVisibleTo(p.panel) and renk.red() > 180 > 90 > renk.green(), renk.name()
+    p.perde_sec.click()
+    bekle(lambda: qdizi(p.ekran.resim)[140, 250, 2] > 180)
+    p._ekrana_basildi(QPointF(0.26, 0.26))
+    assert not p.perde_sec.isChecked() and p.ust()["perde_renk"].startswith("#d")
+    bekle(lambda: qdizi(p.ekran.resim)[140, 250, 0] > 180)
     p.e_uste.trigger()
     assert not p.p["ustler"] and len(p.p["klipler"]) == 3 and p.e_uste.text() == "Üst katmana taşı"
     p.e_uste.trigger()
@@ -826,7 +834,22 @@ def test_ust(d):
     y["yer"] = 90
     y = V.alta_al(p, y)
     assert p["klipler"][1] is y and set(y) == set(p["klipler"][0]) and len(p["ustler"]) == 1
-    u.update(mod="ekran", kaybol=0.5)
+    import videoefekt as F  # yeşil perde: gölgeli zemin silinir, öndeki kalır, kenarında yeşil kalmaz
+    x = np.zeros((360, 640, 3), np.uint8)
+    x[:] = np.linspace(110, 200, 640).astype(np.uint8)[None, :, None] * np.array((0.3, 1.0, 0.25))
+    cv2.circle(x, (320, 180), 80, (90, 120, 210), -1, cv2.LINE_AA)
+    cv2.imwrite(str(d / "perde.png"), x)
+    renk = F.perde_bul(np.dstack([x, x[..., 0]]))
+    assert int(renk[3:5], 16) > 1.8 * max(int(renk[1:3], 16), int(renk[5:], 16)), renk
+    assert F.perde_bul(np.full((50, 90, 4), 120, np.uint8)) is None
+    v = V.ust_ekle(p, 0, d / "perde.png", V.bilgi(d / "perde.png"))
+    v.update(boyut=1.0, x=0.5, y=0.5, perde=True, perde_renk=renk)
+    im = c.kare(p, 5)[..., :3].astype(int)
+    assert abs(im[20, ::40] - (200, 100, 50)).max() <= 2 and abs(im[180, 320] - (90, 120, 210)).max() <= 3, (im[20, ::80], im[180, 320])
+    fark = im[..., 1] - im[..., [0, 2]].max(2)
+    assert fark.max() <= 20, ("yeşil kenar", fark.max(), im[np.unravel_index(fark.argmax(), fark.shape)])
+    p["ustler"].remove(v)
+    u.update(mod="ekran", kaybol=0.5, perde=True, perde_guc=50)
     V.proje_yaz(d / "u.tvd", p)
     z, _ = V.proje_oku(d / "u.tvd")
     for a, b in zip(p["klipler"] + p["ustler"], z["klipler"] + z["ustler"]):

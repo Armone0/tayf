@@ -209,6 +209,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Müzik ve seslendirme:** MP3, WAV, FLAC, OGG, M4A ekle ya da şarkını Korkut'tan gönder; konuşma varken kendiliğinden kısılır. Mikrofondan seslendirme kaydet, klibin sesini ayır
 - **Anahtar kareler (keyframe):** klip, fotoğraf ve yazı istediğin anda yer ve boy değiştirir; klip döner, saydamlaşır; klibin ve müziğin sesi yükselir, alçalır
 - **Üst katman:** videonun üstüne video, fotoğraf ya da logo; sekiz karışım biçimi
+- **Yeşil perde:** düz renkli zemin tek tıkla silinir
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma

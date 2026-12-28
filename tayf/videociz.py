@@ -338,7 +338,7 @@ class VideoPenceresi(AnaPencere):
             o = self.klip_kaydiricilari[ad] = Kaydirici(yazi, -100, 100)
             o.degisti.connect(lambda v: self._klip_yaz(**{ad: int(v)}))
             return o
-        self.klip_kutulari, self.klip_kaydiricilari, self.klip_kartlari, self.yer_kaydiricilari = {}, {}, [], {}
+        self.klip_kutulari, self.klip_kaydiricilari, self.klip_kartlari, self.yer_kaydiricilari, self.perde_kaydiricilari = {}, {}, [], {}, {}
         k = kart(d, "Üst katman")
         self.ust_kart = k.parentWidget()
         self.mod_k = QComboBox()
@@ -354,6 +354,27 @@ class VideoPenceresi(AnaPencere):
         self.kaybol_k.degisti.connect(lambda v: self._klip_yaz(kaybol=v / 10))
         k.addWidget(self.belir_k)
         k.addWidget(self.kaybol_k)
+        k = kart(d, "Yeşil perde")
+        self.perde_kart = k.parentWidget()
+        self.perde_k = QCheckBox("Düz renkli zemini sil")
+        self.perde_k.setToolTip("Yeşil ya da mavi perde önünde çekilen videoda zemin kalkar, alttaki görüntü görünür")
+        self.perde_k.clicked.connect(self._perde_ac)
+        k.addWidget(self.perde_k)
+        self.perde_ayar = QWidget(objectName="bosluk")
+        s = QVBoxLayout(self.perde_ayar)
+        s.setContentsMargins(0, 0, 0, 0)
+        t = QHBoxLayout()
+        self.perde_renk = RenkDugmesi("Silinen renk", "#00c000", lambda: self._klip_yaz(perde_renk=QColor(self.perde_renk.renk).name()))
+        self.perde_sec = QPushButton("Görüntüden seç", checkable=True)
+        self.perde_sec.clicked.connect(self._perde_secmeye_basla)
+        t.addWidget(self.perde_renk)
+        t.addWidget(self.perde_sec, 1)
+        s.addLayout(t)
+        for ad, yazi, sifir in (("perde_guc", "Genişlik", 35), ("perde_yumusak", "Yumuşak kenar", 20)):
+            o = self.perde_kaydiricilari[ad] = Kaydirici(yazi, 0, 100, 1, sifir, arac=True)
+            o.degisti.connect(lambda v, a=ad: self._klip_yaz(**{a: int(v)}))
+            s.addWidget(o)
+        k.addWidget(self.perde_ayar)
         k = kart(d, "Geçiş")
         self.gecis_kart = k.parentWidget()
         self.klip_kartlari.append(self.gecis_kart)
@@ -507,6 +528,37 @@ class VideoPenceresi(AnaPencere):
             self._bagli_goster(k)
             if bitti:
                 self.adim()
+
+    def _perde_ac(self, v):
+        """Açılınca silinecek rengi klibin kenarlarından kendisi bulur."""
+        k = self.ust()
+        d = {"perde": v}
+        kucuk = self.kucukler.get(k["yol"])
+        if v and kucuk and kucuk[1]:
+            im = kucuk[1][min(len(kucuk[1]) - 1, int(video.an(self.p, k, self._oge_ani(k)) / kucuk[0]))].convertToFormat(QImage.Format_RGB32)
+            renk = videoefekt.perde_bul(np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4))
+            if renk:
+                d["perde_renk"] = renk
+            else:
+                self.statusBar().showMessage("Kenarlarda düz ve canlı bir renk bulunamadı. Silinecek rengi görüntüden seç.", 8000)
+        self._klip_yaz(True, **d)
+
+    def _perde_secmeye_basla(self, v):
+        """Perde kapalı gösterilir; görüntüde tıklanan renk silinir."""
+        self.dur()
+        p = json.loads(json.dumps(self.p))
+        video.oge_bul(p, self.secili)[1]["perde"] = not v
+        self.kare_isci.iste(p, self._boyut(), self.kare)
+        self.ekran.setCursor(Qt.CrossCursor) if v else self.ekran.unsetCursor()
+        if v:
+            self.statusBar().showMessage("Silinecek renge görüntünün üstünde tıkla.", 8000)
+
+    def _perde_sec(self, yer):
+        self.perde_sec.setChecked(False)
+        self.ekran.unsetCursor()
+        im = self.ekran.resim
+        x, y = (int(max(0, min(0.999, a)) * b) for a, b in ((yer.x(), im.width()), (yer.y(), im.height())))
+        self._klip_yaz(True, perde=True, perde_renk=im.pixelColor(x, y).name())
 
     def _bagli_goster(self, k):
         """Başka ayara bağlı olanlar."""
@@ -835,6 +887,7 @@ class VideoPenceresi(AnaPencere):
         u = self.ust()
         self.gecis_kart.setVisible(bool(k and not u))
         self.ust_kart.setVisible(bool(u))
+        self.perde_kart.setVisible(bool(u))
         self.gorunum_satirlari.setVisible(bool(k and not u))
         self.e_uste.setText("Sıradaki klipler arasına al" if u else "Üst katmana taşı")
         self.e_uste.setEnabled(bool(u or k and len(p["klipler"]) > 1))
@@ -844,6 +897,11 @@ class VideoPenceresi(AnaPencere):
             self.mod_k.setCurrentIndex(self.mod_k.findData(u["mod"]))
             self.belir_k.yaz(u["belir"] * 10)
             self.kaybol_k.yaz(u["kaybol"] * 10)
+            self.perde_k.setChecked(u["perde"])
+            self.perde_ayar.setVisible(u["perde"])
+            self.perde_renk.ayarla(u["perde_renk"])
+            for ad, o in self.perde_kaydiricilari.items():
+                o.yaz(u[ad])
         self.oran_k.setCurrentIndex(self.oran_k.findData(p["oran"]))
         self.karart_k.setChecked(p["karart"])
         self.yazi_kart.setVisible(bool(y))
@@ -1025,6 +1083,8 @@ class VideoPenceresi(AnaPencere):
 
     def sec(self, no):
         self.secili = self.cizgi.secili = no
+        if self.perde_sec.isChecked():
+            self.perde_sec.click()
         self.cizgi.tazele()
         self._panel_goster()
 
@@ -1316,6 +1376,10 @@ class VideoPenceresi(AnaPencere):
 
     def _ekrana_basildi(self, yer):
         if self.caliyor:
+            return
+        if self.perde_sec.isChecked() and self.ust():
+            self._perde_sec(yer)
+            self.tutulan = None
             return
         L = [y for y in sorted(self._gorunen_yazilar(), key=lambda y: y["altyazi"]) if videoyazi.kutu(self._an(y), *self._boyut()).contains(yer)]
         if not L:
