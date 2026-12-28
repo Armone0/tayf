@@ -151,7 +151,7 @@
 ]},
 {"id":"faz2","no":"Faz 2","ad":"Mockup ve toplu iş","tarih":"","ozet":"Tasarımı telefona, kupaya, tişörte oturtma ve çok fotoğrafı tek seferde işleme.","isler":[
   {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "bitti", "ilgili": ["katman"], "pr": 222},
-  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "simdi", "bekler": ["2.1"], "onay": "mockup görselleri"},
+  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "bitti", "bekler": ["2.1"], "not": "Ürün görsellerini kendimiz çizdik. Kendi fotoğrafındaki kumaşa ya da kâğıda da uydurulur.", "pr": 224},
   {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "plan", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Ulukayın'dan da gönderilecek."},
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "bitti", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara. Adımlar adla saklanır, başlamadan denenir.", "pr": 223}
 ]},

@@ -2225,6 +2225,35 @@ class SecimPenceresi(QDialog):
 
 # ---------- pencere ----------
 
+class YuzeyPenceresi(QDialog):
+    """Tasarımı alttaki kumaşın ya da kâğıdın kırışığına ve gölgesine uydurur; tuvalde canlı görünür."""
+
+    def __init__(self, ebeveyn, yuzey, dene):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Alttaki yüzeye uydur")
+        self.setFixedWidth(360)
+        self.yuzey, self.dene = yuzey, dene
+        self.kirisik, self.golge = (Kaydirici(ad, 0, 100, 1, v, arac=True) for ad, v in (("Kırışık", 50), ("Gölge ve ışık", 70)))
+        self.bekle = QTimer(self, singleShot=True, interval=60, timeout=self.uygula)
+        f = QVBoxLayout(self)
+        for k in (self.kirisik, self.golge):
+            k.degisti.connect(lambda _: self.bekle.start())
+            f.addWidget(k)
+        f.addWidget(QLabel("Katmanın aslı gizlenir, silinmez.", objectName="ipucu"))
+        f.addWidget(_dugmeler(self))
+        self.uygula()
+
+    def uygula(self):
+        self.bekle.stop()
+        a = self.yuzey.uydur(self.kirisik.deger(), self.golge.deger())
+        self.dene(QImage(a.tobytes(), a.shape[1], a.shape[0], a.shape[1] * 4, BICIM).copy())
+
+    def accept(self):
+        if self.bekle.isActive():
+            self.uygula()
+        super().accept()
+
+
 class Studyo(klasor.Klasorlu, AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
     BOS_LISTE = "Henüz katman yok."
@@ -2528,6 +2557,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
         E(m, "Şablon olarak kaydet...", self.sablon_kaydet)
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        if not self.CIZIM:
+            E(m, "Mockup: ürünün üstünde göster...", self.mockup, foto=False).setIcon(tema.simge("mockup"))
         if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
         g = self._gonder_menusu(m)
@@ -2570,7 +2601,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                                E(m, "Maske ekle (seçim varsa ondan)", self.maske_ekle)]  # klasör ya da birden çok katman seçiliyken kapalı
             self.maske_eylem = [E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
             m.addSeparator()
-            self.tek_katman.append(E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir))
+            self.tek_katman += [E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir), E(m, "Alttaki yüzeye uydur (kırışık, gölge)...", self.yuzeye_uydur)]
             self.eklenti_menu = m.addMenu("Eklentiler")
             self.eklenti_menu.aboutToShow.connect(self._eklenti_menu_doldur)
         m.addSeparator()
@@ -2784,6 +2815,14 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         im = []
         if self._dene("Gönderilemedi", lambda: im.append(self._tek_resim())) and im[0]:
             self.resim_gonderildi.emit(hedef, im[0], Path(self.ad).stem)
+
+    def mockup(self, im=None, ad=None):
+        """Tasarımı telefon, kupa gibi bir ürünün üstünde gösteren pencere. im verilmezse açık iş, o da yoksa pencerede dosya seçilir."""
+        from mockuppencere import MockupPenceresi
+        if not im and self.s.w:
+            self._bekleyeni_yaz()
+            im, ad = birlestir(self.s.katmanlar, self.s.w, self.s.h), Path(self.ad).stem
+        MockupPenceresi(self, im, ad or "tasarım").exec_()
 
     def resim_koy(self, im, ad, bagli=None):
         """Resmi tuvale sığdırıp ortaya yeni katman olarak koyar."""
@@ -3081,7 +3120,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def resim_yaz(self, yol, im=None):
         dosya.kaynak_mi(self.kaynak, yol)
         im = (im or birlestir(self.s.katmanlar, self.s.w, self.s.h)).convertToFormat(QImage.Format_RGBA8888)
-        r = Image.fromarray(dizi(im)[:, :self.s.w].copy())
+        r = Image.fromarray(dizi(im)[:, :im.width()].copy())
         t = io.BytesIO()
         if yol.lower().endswith(".png"):
             r.save(t, "PNG", icc_profile=dosya.SRGB.tobytes())
@@ -3897,6 +3936,38 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         k.im, k.yazi, k.vektor = birlestir([d], self.s.w, self.s.h), None, None
         k.x, k.y, k.olcek, k.aci, k.pers = self.s.w / 2, self.s.h / 2, 1.0, 0.0, None
         self.adim()
+
+    def yuzeye_uydur(self):
+        """Seçili katmanın, alttakilerin kırışığını ve gölgesini taşıyan resmini üstüne koyar; aslı gizlenir."""
+        from mockup import Yuzey
+        s, k = self.s, self.s.katman()
+        alt = [x for x in s.katmanlar[:s.aktif] if x.gorunuyor()]
+        if k.ayar or not alt or not k.gorunuyor():
+            self.statusBar().showMessage("Ayar katmanı uydurulmaz." if k.ayar else "Önce katmanı görünür yap." if not k.gorunuyor() else "Altında uyacağı bir fotoğraf yok.", 6000)
+            return
+        self._bekleyeni_yaz()
+        d = k.kopya()
+        d.opaklik, d.karisim, d.stil, d.klasor, d.kirp = 1.0, "Normal", None, None, False
+        yuzey = []
+        if not self._dene("Uydurulamadı", lambda: yuzey.append(Yuzey(dizi(birlestir([d], s.w, s.h))[:, :s.w], dizi(birlestir(alt, s.w, s.h))[:, :s.w]))):
+            return
+        y, x = yuzey[0].yer
+        yeni = k.kopya()
+        yeni.ad, yeni.yazi, yeni.vektor, yeni.maske, yeni.bagli, yeni.pers, yeni.olcek, yeni.aci = f"{k.ad} (uydurulmuş)", None, None, None, None, None, 1.0, 0.0
+        yeni.gorunur = True
+
+        def dene(im):
+            yeni.im, yeni.x, yeni.y = im, x.start + im.width() / 2, y.start + im.height() / 2
+            yeni.degisti()
+            s.update()
+        eski, sira = s.katmanlar, s.aktif
+        s.katmanlar = [*eski[:sira + 1], yeni, *eski[sira + 1:]]
+        s.aktif, k.gorunur = sira + 1, False
+        if YuzeyPenceresi(self, yuzey[0], dene).exec_() == QDialog.Accepted:
+            self.adim()
+        else:
+            s.katmanlar, s.aktif, k.gorunur = eski, sira, True
+            self._yenile()
 
     def ayna(self, yatay):
         k = self.s.katman()
