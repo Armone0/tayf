@@ -68,6 +68,32 @@ class VideoAktar(QDialog):
         self.bilgi.setText(f"MP4, H.264, saniyede {self.p['fps']:g} kare. Yaklaşık {max(1, round(mb))} MB.")
 
 
+def bolum(d, baslik, acik=True):
+    """Başlığına tıklayınca açılıp kapanan kart. İçinin düzenini döndürür; kartın kendisi .kart'tadır."""
+    ok, ic = QToolButton(autoRaise=True), QWidget(objectName="bosluk")
+    ok.setFixedSize(24, 20)
+    ok.setIconSize(QSize(14, 14))
+    ok.setStyleSheet("padding: 0px")
+    ok.setAccessibleName(f"{baslik}: aç ya da kapat")
+    k = kart(d, baslik, ok)
+    k.addWidget(ic)
+    s = QVBoxLayout(ic)
+    s.setContentsMargins(0, 0, 0, 0)
+    s.setSpacing(5)
+    s.kart = k.parentWidget()
+
+    def cevir(_=None):
+        ic.setVisible(ic.isHidden())
+        ok.setIcon(tema.simge("kapali" if ic.isHidden() else "acik", tema.YAZI2))
+    ok.clicked.connect(cevir)
+    s.kart.baslik.mousePressEvent = cevir
+    s.kart.baslik.setCursor(Qt.PointingHandCursor)
+    ic.setVisible(not acik)
+    ic.setVisible(False) if acik else None
+    cevir()
+    return s
+
+
 class ElmasDugmesi(QToolButton):
     """Ayarın anahtar düğmesi: dolu, çubuğun durduğu karede anahtar var; içi boş renkli, ayar zamanla değişiyor."""
 
@@ -334,13 +360,13 @@ class VideoPenceresi(AnaPencere):
             self.klip_kutulari[ad] = o
             return o
 
-        def kaydir(ad, yazi):
-            o = self.klip_kaydiricilari[ad] = Kaydirici(yazi, -100, 100)
+        def kaydir(ad, yazi, az=-100):
+            o = self.klip_kaydiricilari[ad] = Kaydirici(yazi, az, 100)
             o.degisti.connect(lambda v: self._klip_yaz(**{ad: int(v)}))
             return o
         self.klip_kutulari, self.klip_kaydiricilari, self.klip_kartlari, self.yer_kaydiricilari, self.perde_kaydiricilari = {}, {}, [], {}, {}
-        k = kart(d, "Üst katman")
-        self.ust_kart = k.parentWidget()
+        k = bolum(d, "Üst katman")
+        self.ust_kart = k.kart
         self.mod_k = QComboBox()
         self.mod_k.setAccessibleName("Alttaki görüntüyle karışımı")
         for a, metin in videoefekt.KARISIMLAR.items():
@@ -354,8 +380,8 @@ class VideoPenceresi(AnaPencere):
         self.kaybol_k.degisti.connect(lambda v: self._klip_yaz(kaybol=v / 10))
         k.addWidget(self.belir_k)
         k.addWidget(self.kaybol_k)
-        k = kart(d, "Yeşil perde")
-        self.perde_kart = k.parentWidget()
+        k = bolum(d, "Yeşil perde")
+        self.perde_kart = k.kart
         self.perde_k = QCheckBox("Düz renkli zemini sil")
         self.perde_k.setToolTip("Yeşil ya da mavi perde önünde çekilen videoda zemin kalkar, alttaki görüntü görünür")
         self.perde_k.clicked.connect(self._perde_ac)
@@ -375,8 +401,8 @@ class VideoPenceresi(AnaPencere):
             o.degisti.connect(lambda v, a=ad: self._klip_yaz(**{a: int(v)}))
             s.addWidget(o)
         k.addWidget(self.perde_ayar)
-        k = kart(d, "Geçiş")
-        self.gecis_kart = k.parentWidget()
+        k = bolum(d, "Geçiş")
+        self.gecis_kart = k.kart
         self.klip_kartlari.append(self.gecis_kart)
         self.gecis_ipucu = QLabel(objectName="ipucu")
         self.gecis_ipucu.setWordWrap(True)
@@ -386,8 +412,8 @@ class VideoPenceresi(AnaPencere):
         self.gecis_hepsi.clicked.connect(self._gecis_hepsine)
         for o in (kutu(videoefekt.GECISLER, "gecis", "Geçiş"), self.gecis_k, self.gecis_hepsi, self.gecis_ipucu):
             k.addWidget(o)
-        k = kart(d, "Görüntü")
-        self.klip_kartlari.append(k.parentWidget())
+        k = bolum(d, "Görüntü")
+        self.klip_kartlari.append(k.kart)
         self.gorunum_satirlari = QWidget(objectName="bosluk")
         f = QFormLayout(self.gorunum_satirlari)
         f.setContentsMargins(0, 0, 0, 0)
@@ -404,26 +430,40 @@ class VideoPenceresi(AnaPencere):
         s.addWidget(b)
         s.addWidget(self.ayna_k)
         k.addLayout(s)
-        k = kart(d, "Yer ve boyut")
-        self.klip_kartlari.append(k.parentWidget())
+        k = bolum(d, "Yer ve boyut")
+        self.klip_kartlari.append(k.kart)
         for ad, yazi, az, cok, sifir, adlar in (("x", "Yatay", -150, 150, 0, ("x", "y")), ("y", "Dikey", -150, 150, 0, ()), ("boyut", "Boyut", 5, 400, 100, ("boyut",)), ("aci", "Döndürme", -360, 360, 0, ("aci",)), ("opak", "Saydamlık", 0, 100, 0, ("opak",))):
             o = self.yer_kaydiricilari[ad] = Kaydirici(yazi, az, cok, 1, sifir, birim="°" if ad == "aci" else "%")
             o.degisti.connect(lambda v, a=ad: self._klip_yaz(**{a: YER[a][1](v)}))
             k.addWidget(self._elmasli(o, "Yer" if ad == "x" else yazi, adlar))
-        self.k_anahtarlar = Anahtarlar(self, tuple(video.KLIP_ANAHTAR))
+        self.k_anahtarlar = Anahtarlar(self, video.YER)
         self.yer_ipucu = QLabel("Klibi görüntünün üstünde sürükleyip de taşıyabilirsin.", objectName="ipucu")
         self.yer_ipucu.setWordWrap(True)
         k.addWidget(self.k_anahtarlar)
         k.addWidget(self.yer_ipucu)
-        k = kart(d, "Renk")
-        self.klip_kartlari.append(k.parentWidget())
+        k = bolum(d, "Renk")
+        self.klip_kartlari.append(k.kart)
         self.gorunum_k = QComboBox()
         self.gorunum_k.addItem("Hazır görünüm seç...")
         self.gorunum_k.addItems(list(videoefekt.GORUNUMLER))
         self.gorunum_k.activated[str].connect(lambda ad: self._klip_yaz(True, **dict(zip(videoefekt.RENKLER, videoefekt.GORUNUMLER[ad]))) if ad in videoefekt.GORUNUMLER else None)
         k.addWidget(self.gorunum_k)
         for ad, yazi in zip(videoefekt.RENKLER, ("Işık", "Kontrast", "Sıcaklık", "Doygunluk")):
-            k.addWidget(kaydir(ad, yazi))
+            k.addWidget(self._elmasli(kaydir(ad, yazi), yazi, (ad,)))
+        self.renk_anahtarlar = Anahtarlar(self, videoefekt.RENKLER)
+        k.addWidget(self.renk_anahtarlar)
+        k = bolum(d, "Efektler", False)
+        self.klip_kartlari.append(k.kart)
+        self.efekt_k = QComboBox()
+        self.efekt_k.setAccessibleName("Hazır efekt")
+        self.efekt_k.addItem("Hazır efekt seç...")
+        self.efekt_k.addItems(list(videoefekt.EFEKT_HAZIR))
+        self.efekt_k.activated[str].connect(self._hazir_efekt)
+        k.addWidget(self.efekt_k)
+        for ad, yazi in videoefekt.EFEKTLER.items():
+            k.addWidget(self._elmasli(kaydir(ad, yazi, 0), yazi, (ad,)))
+        self.efekt_anahtarlar = Anahtarlar(self, tuple(videoefekt.EFEKTLER))
+        k.addWidget(self.efekt_anahtarlar)
 
     def _elmasli(self, kaydirici, ad, adlar):
         """Kaydırıcı ve önünde anahtar düğmesi; adlar: düğmenin birlikte tuttuğu ayarlar, boşsa yalnız yeri ayrılır."""
@@ -508,7 +548,9 @@ class VideoPenceresi(AnaPencere):
             for ad, o in self.yer_kaydiricilari.items():
                 o.yaz(YER[ad][0](d[ad]))
             self.ses_k.yaz(d["ses"] * 100)
-            serit = self.k_anahtarlar, self.ses_anahtarlar
+            for ad, o in self.klip_kaydiricilari.items():
+                o.yaz(d[ad])
+            serit = self.k_anahtarlar, self.ses_anahtarlar, self.renk_anahtarlar, self.efekt_anahtarlar
         elif self.yazi():
             self.y_boy.yaz(d["boy"] * 100)
             serit = self.y_anahtarlar,
@@ -528,6 +570,13 @@ class VideoPenceresi(AnaPencere):
             self._bagli_goster(k)
             if bitti:
                 self.adim()
+
+    def _hazir_efekt(self, ad):
+        k = self.klip()
+        if ad in videoefekt.EFEKT_HAZIR:
+            k["anahtar"] = {a: L for a, L in k["anahtar"].items() if a not in videoefekt.EFEKTLER}
+            self._klip_yaz(True, **{**dict.fromkeys(videoefekt.EFEKTLER, 0), **videoefekt.EFEKT_HAZIR[ad]})
+        self.efekt_k.setCurrentIndex(0)
 
     def _perde_ac(self, v):
         """Açılınca silinecek rengi klibin kenarlarından kendisi bulur."""
@@ -927,8 +976,6 @@ class VideoPenceresi(AnaPencere):
             self.gecis_k.yaz(k["gecis_sure"] * 10)
             for ad, o in self.klip_kutulari.items():
                 o.setCurrentIndex(o.findData(k[ad]))
-            for ad, o in self.klip_kaydiricilari.items():
-                o.yaz(k[ad])
             self.ayna_k.setChecked(k["ayna"])
             self.gorunum_k.setCurrentIndex(0)
             ilk = p["klipler"] and k is p["klipler"][0]

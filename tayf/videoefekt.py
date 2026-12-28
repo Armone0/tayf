@@ -128,6 +128,66 @@ def donustur(im, en, boy, sigdirma, kay, *yer):
     return t
 
 
+EFEKTLER = {"bulanik": "Bulanıklık", "keskin": "Keskinlik", "mozaik": "Mozaik", "parlama": "Parlama", "kose": "Köşe karartma", "gren": "Film greni", "kayma": "Renk kayması"}  # hepsi 0 ile 100 arası
+EFEKT_HAZIR = {"Efektsiz": {}, "Düş": {"parlama": 65, "bulanik": 6, "kose": 20}, "Eski film": {"gren": 55, "kose": 60, "bulanik": 5}, "Video kaset": {"kayma": 45, "gren": 30, "bulanik": 8}, "Net": {"keskin": 45}, "Gizle": {"mozaik": 55}}
+
+
+def _bulaniklastir(im, s):
+    """Gauss bulanıklığı; büyüğü küçültülmüş karede yapılır."""
+    if s < 0.3:
+        return im
+    if s <= 4:
+        return cv2.GaussianBlur(im, (0, 0), s, borderType=cv2.BORDER_REPLICATE)
+    h, w = im.shape[:2]
+    b = 2 ** int(math.log2(s / 2))
+    k = cv2.resize(im, (max(1, round(w / b)), max(1, round(h / b))), interpolation=cv2.INTER_AREA)
+    return cv2.resize(cv2.GaussianBlur(k, (0, 0), s / b, borderType=cv2.BORDER_REPLICATE), (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+@lru_cache(2)
+def _kose_maskesi(w, h, guc):
+    y, x = np.ogrid[-1:1:h * 1j, -1:1:w * 1j]
+    o = np.clip((x * x + y * y - 0.35) / 1.65, 0, 1).astype(np.float32)
+    m = ((1 - guc * o ** 0.8) * 255 + 0.5).astype(np.uint8)
+    return cv2.merge((m, m, m, np.full_like(m, 255)))
+
+
+@lru_cache(1)
+def _gren_deseni():
+    return np.clip(np.random.default_rng(7).normal(128, 34, (800, 1300)), 0, 255).astype(np.uint8)
+
+
+def efekt(im, d, a):
+    """Klibin efektleri; d: ayarları, a: kaçıncı karesi (gren her karede başkadır). Boylar karenin kısa kenarına göredir: önizleme ve MP4 aynı görünür."""
+    h, w = im.shape[:2]
+    kisa, g = min(h, w), {ad: d[ad] / 100 for ad in EFEKTLER}
+    if g["bulanik"]:
+        im = _bulaniklastir(im, g["bulanik"] ** 1.5 * 0.07 * kisa)
+    if g["keskin"]:
+        k = 2.5 * g["keskin"]
+        im = cv2.addWeighted(im, 1 + k, cv2.GaussianBlur(im, (0, 0), max(0.6, kisa * 0.0016)), -k, 0)
+    if g["mozaik"]:
+        b = max(1.0, g["mozaik"] ** 1.4 * 0.15 * kisa)
+        im = cv2.resize(cv2.resize(im, (max(1, round(w / b)), max(1, round(h / b))), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_NEAREST)
+    if g["kayma"]:
+        n = max(1, round(g["kayma"] * 0.02 * w))
+        b, y, r, x = cv2.split(im)
+        r = cv2.copyMakeBorder(r[:, :-n], 0, 0, n, 0, cv2.BORDER_REPLICATE) if n < w else r
+        b = cv2.copyMakeBorder(b[:, n:], 0, 0, 0, n, cv2.BORDER_REPLICATE) if n < w else b
+        im = cv2.merge((b, y, r, x))
+    if g["parlama"]:
+        im = cv2.addWeighted(im, 1, _bulaniklastir(cv2.subtract(im, (110, 110, 110, 255)), 0.03 * kisa), 2 * g["parlama"], 0)
+    if g["kose"]:
+        im = cv2.multiply(im, _kose_maskesi(w, h, round(g["kose"], 2)), scale=1 / 255)
+    if g["gren"]:
+        o = 540 / kisa
+        H, W = min(800, max(1, round(h * o))), min(1300, max(1, round(w * o)))
+        y, x = (np.random.default_rng(a).random(2) * (801 - H, 1301 - W)).astype(int)
+        n = cv2.resize(_gren_deseni()[y:y + H, x:x + W], (w, h), interpolation=cv2.INTER_LINEAR)
+        im = cv2.addWeighted(im, 1, cv2.merge((n, n, n, np.full_like(n, 128))), g["gren"] * 0.8, -128 * g["gren"] * 0.8)
+    return im
+
+
 @lru_cache(8)
 def _perde_tablosu(renk, guc, yumusak):
     """Her (Cr, Cb) ikilisinin ne kadar görüneceği. Parlaklığa bakılmaz: perdenin gölgesi de silinir."""

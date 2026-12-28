@@ -26,7 +26,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 7
+SURUM = 8
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -152,9 +152,10 @@ def okuyucu_ac(yol, b, en, boy):
 # Klibin videodan bağımsız ayarları. gecis: bu klibe girilirken; ilk klipte siyahtan açılır. kay: dolduran görüntünün hangi yanı görünür.
 KLIP = {"ses": 1.0, "hiz": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
-        "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}}
+        "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER}}
 # Anahtar kareyle değişebilen ayarlar ve sınırları. x, y: ortasının çerçevedeki yeri, oranla; boyut: 1 yerleşimin verdiği boy.
-KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1)}
+KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}}
+YER = "x", "y", "boyut", "aci", "opak"
 SES_ANAHTAR = {"ses": (0, 2)}
 YAZI_ANAHTAR = {"x": (-0.5, 1.5), "y": (-0.5, 1.5), "boy": (0.01, 1)}
 ORANLAR = {"ilk": ("İlk klipten", None), "yatay": ("Yatay 16:9", (1920, 1080)), "dikey": ("Dikey 9:16", (1080, 1920)), "kare": ("Kare 1:1", (1080, 1080)), "gonderi": ("Gönderi 4:5", (1080, 1350))}
@@ -567,12 +568,11 @@ class Cizer:
         im = self._klip_karesi(p, k, an(p, k, a))
         if im is None:
             return
-        im, a_ = videoefekt.don(im, k["don"], k["ayna"]), None
+        im, a_, d, fps = videoefekt.don(im, k["don"], k["ayna"]), None, anahtar.coz(k, a), p["fps"]
         if k["perde"]:
             a_, im = videoefekt.perde(im, k["perde_renk"], k["perde_guc"], k["perde_yumusak"])
-        x = videoefekt.renk(im, *(k[r] for r in videoefekt.RENKLER))
+        x = videoefekt.renk(im, *(d[r] for r in videoefekt.RENKLER))
         im = x.copy() if x is im else x  # okuyucunun karesi değişmesin
-        d, fps = anahtar.coz(k, a), p["fps"]
         guc = d["opak"] * min(1, (a + 1) / max(1, k["belir"] * fps), (k["kare"] - a) / max(1, k["kaybol"] * fps))
         if p["medya"][k["yol"]].get("resim"):
             im[..., :3] = cv2.min(im[..., :3], cv2.cvtColor(im[..., 3], cv2.COLOR_GRAY2BGR))  # renk ayarı saydam yeri aydınlatmasın
@@ -580,7 +580,11 @@ class Cizer:
             im[..., 3] = 255
         if a_ is not None:
             im = cv2.multiply(im, cv2.merge((a_, a_, a_, a_)), scale=1 / 255)
-        x = videoefekt.katman(im, self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in KLIP_ANAHTAR if ad != "opak"), guc)
+        x = videoefekt.efekt(im, d, a)
+        if x is not im:
+            im = x
+            im[..., :3] = cv2.min(im[..., :3], cv2.cvtColor(im[..., 3], cv2.COLOR_GRAY2BGR))
+        x = videoefekt.katman(im, self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in YER[:-1]), guc)
         if x:
             videoefekt.karis(alt, *x, k["mod"])
 
@@ -589,12 +593,12 @@ class Cizer:
         im = self._klip_karesi(p, k, an(p, k, a))
         if im is None:
             return np.zeros((self.boy, self.en, 4), np.uint8)
-        im = videoefekt.renk(videoefekt.don(im, k["don"], k["ayna"]), *(k[r] for r in videoefekt.RENKLER))
         d = anahtar.coz(k, a)
+        im = videoefekt.efekt(videoefekt.renk(videoefekt.don(im, k["don"], k["ayna"]), *(d[r] for r in videoefekt.RENKLER)), d, a)
         if (d["x"], d["y"], d["boyut"], d["aci"] % 360, d["opak"]) == (0.5, 0.5, 1, 0, 1):
             im = videoefekt.yerlestir(im, self.en, self.boy, k["sigdirma"], k["kay"])
         else:
-            im = videoefekt.donustur(im, self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in KLIP_ANAHTAR))
+            im = videoefekt.donustur(im, self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in YER))
         return videoefekt.suzul(im, k["hareket"], a / max(1, k["kare"] - 1))
 
     def _klip_karesi(self, p, k, t):
@@ -897,7 +901,7 @@ def _klip_oku(p, k, yol):
     for a, L in (("gecis", videoefekt.GECISLER), ("sigdirma", videoefekt.SIGDIRMALAR), ("hareket", videoefekt.HAREKETLER)):
         x[a] = _secim(x[a], L, KLIP[a])
     for a, (az, cok) in KLIP_ANAHTAR.items():
-        x[a] = min(cok, max(az, x[a]))
+        x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
     x["anahtar"] = anahtar.dosyadan(x["anahtar"], {**KLIP_ANAHTAR, **SES_ANAHTAR})
     return x
 
