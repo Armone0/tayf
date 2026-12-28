@@ -13,7 +13,7 @@ import gecis
 import menuisik
 import tema
 from kisayol import AYARLAR, KOMUT_ARA
-from moduller import DALLAR, MODULLER
+from moduller import DALLAR, MODULLER, PENCERELER
 from parcalar import YerliMenu
 
 IPUCU = "Fotoğrafı ya da projeyi bu pencereye sürükleyebilirsin; doğru modülde açılır."
@@ -53,18 +53,18 @@ def _kart_ici(c, r, simge, ad, tur, boy, renk, tur_renk, tur_kalin):
 
 
 class Kart(QAbstractButton):
-    """Bir modülün kartı. is_: açık iş varsa {"ad", "durum", "uyari"}, yoksa None."""
+    """Bir modülün ya da PENCERELER'deki bir pencerenin kartı. is_: açık iş varsa {"ad", "durum", "uyari"}, yoksa None."""
 
     def __init__(self, ebeveyn, sira):
         super().__init__(ebeveyn)
-        self.ad, simge, self.tur, self.acik, koken = MODULLER[sira]
+        self.ad, simge, self.tur, self.acik, koken = PENCERELER[sira] if sira in PENCERELER else MODULLER[sira]
         self.dal, self.is_ = next(i for i, (_, k) in enumerate(DALLAR) if sira in k), None
         self.vurgu, self.giris = 0.0, 1.0  # 0 sönük, 1 seçili; açılışta 0'dan 1'e belirir. Arası AnaMenu._yumusat ile geçilir
         self.durum = self.resim = None
         self.yer = QRect()  # menüdeki asıl yeri; geometry() kalkınca ve gelirken ondan ayrılır
         self.ust = any(k[0] == sira for _, k in DALLAR)  # ışık kolu bu karta iner
         self.simge = simge
-        self.ipucu = f"{self.acik}\n{koken}"
+        self.ipucu = f"{self.acik}\n{koken}".strip()
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.StrongFocus)
         self.yaz(None)
@@ -156,6 +156,7 @@ class Kart(QAbstractButton):
 
 class AnaMenu(QWidget):
     secildi = pyqtSignal(int)        # modül
+    mockup_istendi = pyqtSignal()
     dosya_istendi = pyqtSignal()
     birakildi = pyqtSignal(object)   # sürüklenen dosyanın yolu
     ayar_istendi = pyqtSignal()
@@ -183,10 +184,12 @@ class AnaMenu(QWidget):
         self.adimla = QTimer(self, interval=15, timeout=self._yumusat)
         self.birak = QTimer(self, singleShot=True, interval=180, timeout=self._vurguyu_birak)  # kartlar arasındaki boşlukta sönmesin
         self.setFocusPolicy(Qt.StrongFocus)  # açılınca hiçbir kart seçili görünmesin; Sekme tuşu ilk karta geçer
-        self.kartlar = [Kart(self, i) for i in range(len(MODULLER))]
-        for i, k in enumerate(self.kartlar):
-            k.clicked.connect(lambda _, i=i: self.secildi.emit(i))
-        sirayla = [self.kartlar[x] for _, dal in DALLAR for x in dal if isinstance(x, int)]
+        self.kart = {k: Kart(self, k) for k in (*range(len(MODULLER)), *PENCERELER)}  # DALLAR'daki karşılığı: kart; yapılmamışların kartı yok
+        self.kartlar = list(self.kart.values())  # önce modüller, sırasıyla
+        for i in range(len(MODULLER)):
+            self.kart[i].clicked.connect(lambda _, i=i: self.secildi.emit(i))
+        self.kart["Mockup"].clicked.connect(lambda: self.mockup_istendi.emit())
+        sirayla = [self.kart[x] for _, dal in DALLAR for x in dal if x in self.kart]
         for a, b in zip(sirayla, sirayla[1:]):
             self.setTabOrder(a, b)
         self.alt = QWidget(self, objectName="bosluk")
@@ -269,9 +272,9 @@ class AnaMenu(QWidget):
         self.girdi = ms
         for i, (_, dal) in enumerate(DALLAR):
             for j, k in enumerate(dal):
-                if isinstance(k, int):
-                    self.kartlar[k].giris = self._giris(i, j)
-                    self.kartlar[k].yerles()
+                if k in self.kart:
+                    self.kart[k].giris = self._giris(i, j)
+                    self.kart[k].yerles()
         self.update()
 
     def _giris(self, i, j):
@@ -314,6 +317,7 @@ class AnaMenu(QWidget):
         """Kartlara açık işleri yazar; sıra MODULLER'deki gibidir."""
         for k, is_ in zip(self.kartlar, liste):
             k.yaz(is_)
+        for k in self.kartlar:
             k.vurgu = 0.0
         self.setFocus()
         self.vurgulu, self.parlak, self.akan = None, [1.0] * len(DALLAR), {}
@@ -391,8 +395,8 @@ class AnaMenu(QWidget):
                        for i, (_, dal) in enumerate(DALLAR)]
         for (_, dal), yerler in zip(DALLAR, self.yerler):
             for k, r in zip(dal, yerler):
-                if isinstance(k, int):
-                    self.kartlar[k].yerles(r)
+                if k in self.kart:
+                    self.kart[k].yerles(r)
         # kısa kol sert döner; dönüşün yarıçapından kalın olursa ucu kırılır
         uzak = max(abs(QRectF(y[0]).center().x() - W / 2 - (i - (n - 1) / 2) * 34) for i, y in enumerate(self.yerler))
         self.kol_en = min(KOL, round(0.72 * (self.kol + 8) ** 2 / uzak))
@@ -476,17 +480,17 @@ class AnaMenu(QWidget):
             for j, (k, r) in enumerate(zip(dal, map(QRectF, yerler))):
                 c.setOpacity(self._giris(i, j))
                 r.translate(0, KAYMA * (1 - self._giris(i, j)))
-                if not tema.KOYU and isinstance(k, int):  # açık zeminde kartı ayıran yumuşak gölge
+                if not tema.KOYU and k in self.kart:  # açık zeminde kartı ayıran yumuşak gölge
                     c.setPen(Qt.NoPen)
                     c.setBrush(QColor(40, 35, 25, 3))
                     for e in range(0, 11, 2):
                         c.drawRoundedRect(r.adjusted(-e, 4 - e, e, 4 + e), KOSE + e, KOSE + e)
                 if j:
                     ara = QRectF(orta - 3, r.y() - SATIR_ARA, 6, SATIR_ARA)
-                    if isinstance(k, int):  # üstteki kart kalkınca arada boşluk kalmasın
+                    if k in self.kart:  # üstteki kart kalkınca arada boşluk kalmasın
                         ara.setTop(ara.y() - KALKIS)
-                    c.fillRect(ara, son) if isinstance(k, int) else c.fillRect(ara.adjusted(0, 4, 0, -4), _karis(menuisik.zemin(), son, 0.5))  # yapılmamışa kesik iner
-                if isinstance(k, int):
+                    c.fillRect(ara, son) if k in self.kart else c.fillRect(ara.adjusted(0, 4, 0, -4), _karis(menuisik.zemin(), son, 0.5))  # yapılmamışa kesik iner
+                if k in self.kart:
                     continue
                 c.setBrush(QColor(tema.PANEL))
                 c.setPen(QPen(QColor(tema.CIZGI), 1, Qt.DashLine))

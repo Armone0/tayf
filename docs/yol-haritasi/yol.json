@@ -144,11 +144,10 @@
   {"id": "hiz", "ad": "Hızlandırma", "m": "ortak", "d": "bitti", "ilgili": ["videohiz"], "not": "Büyük ekranda yavaş kalan tuvaller: Ülgen, Tulpar, Ulukayın, Umay, Akana, Mergen.", "pr": 221},
   {"id": "menuisik", "ad": "Ana menüde akan ışık ve animasyonlar", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "hiz"], "not": "Logonun renklerinde ışık; sırayla gelen, kalkan kartlar. Ayarlar'dan kapanır.", "pr": 229},
   {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
-  {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
+  {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231},
+  {"id": "mockupkart", "ad": "Ana menüden Mockup", "m": "mockup", "d": "bitti", "ilgili": ["2.2", "anamenu"], "not": "Kart pencereyi menünün üstünde açar."}
 ]},
-{"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
-  {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
-  {"id": "lensprofil", "ad": "Hazır lens profilleri", "m": "ayzit", "d": "ertelendi", "ilgili": ["kalibrasyon"], "onay": "profil verisi ve lisansı"},
+{"id":"karar","no":"Karar","ad":"Karar bekleyenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
   {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
 ]},
@@ -240,7 +239,7 @@
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[
   {"id": "6.1", "ad": "Başka fotoğrafın renklerini aktarma", "m": "ayzit", "d": "bitti", "pr": 131},
   {"id": "6.2", "ad": "Tilt-shift ve minyatür", "m": "ayzit", "d": "bitti", "pr": 133},
-  {"id": "6.5", "ad": "Gökyüzü değiştirme", "m": "ayzit", "d": "bitti", "ilgili": ["yzmaske"], "not": "Kendi fotoğrafındaki gökyüzüyle; hazır görsel eklenmedi.", "pr": 138},
+  {"id": "6.5", "ad": "Gökyüzü değiştirme", "m": "ayzit", "d": "bitti", "ilgili": ["yzmaske"], "not": "Kendi fotoğrafındaki gökyüzüyle.", "pr": 138},
   {"id": "6.6", "ad": "Akıllı kırpma önerisi", "m": "ayzit", "d": "bitti", "ilgili": ["egiklik"], "pr": 134},
   {"id": "6.7", "ad": "Hareket izi, uzun pozlama, yıldız izi", "m": "ayzit", "d": "bitti", "ilgili": ["hdr"], "pr": 132},
   {"id": "6.9", "ad": "Telif bilgisi yazma, konumu silme", "m": "ayzit", "d": "bitti", "pr": 135},
@@ -263,7 +262,7 @@
   {"id": "8.2", "ad": "Derinlik: bulanık arka plan, ışık", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "ilgili": ["kisi"], "onay": "model"},
   {"id": "8.3", "ad": "Portre ve eski fotoğraf onarma", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
   {"id": "8.4", "ad": "Siyah beyazı renklendirme", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
-  {"id": "8.5", "ad": "Kenarlardan genişletme, yansıma silme", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
+  {"id": "8.5", "ad": "Kenarlardan genişletme", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
   {"id": "8.6", "ad": "İçerikle arama", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "ilgili": ["kutuphane"], "onay": "model"},
   {"id": "8.7", "ad": "Taranmış yazıyı metne çevirme", "m": "ulukayin", "d": "plan", "bekler": ["4.3"], "onay": "model"},
   {"id": "8.8", "ad": "Yapay zekâ nesneyi noktayla seçer", "m": "ortak", "d": "plan", "bekler": ["nesne"], "ilgili": ["mcp"], "not": "Bir tasarımın farklı hâllerini de üretecek."}
