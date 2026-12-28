@@ -15,7 +15,7 @@ import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import cv2
 import numpy as np
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
-from PyQt5.QtGui import QColor, QMouseEvent
+from PyQt5.QtGui import QColor, QKeyEvent, QMouseEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
@@ -751,6 +751,15 @@ def test_pencere(d):
         p.grab().save(str(cikti / "video-yan.png"))
     p.e_yan.trigger()
     assert not p.ekran.yan
+    p.e_ikinci.trigger()  # duran görüntü ikinci pencerede büyük hazırlanır
+    e = p.ekran.ikinci
+    bekle(lambda: e.resim.width() > V.sigdir(p.p["en"], p.p["boy"], 960, 540)[0])
+    assert e.isVisible() and p.e_ikinci.isChecked()
+    e.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Right, Qt.NoModifier))
+    assert p.kare == 71
+    e.close()
+    assert p.ekran.ikinci is None and not p.e_ikinci.isChecked()
+    p.git(70)
     p.e_geri.trigger()
     p.e_geri.trigger()
     assert not p.p["klipler"][0]["isik"] and not p.p["klipler"][1]["isik"]
@@ -973,6 +982,12 @@ def test_pencere(d):
         w_.grab().save(str(cikti / "yukseklik.png"))
         w_.close()
     p.duzeye_getir(None)
+    assert p.karisim_k["muzik"].isVisibleTo(p.panel)
+    p.karisim_k["muzik"].degisti.emit(40.0)
+    assert p.calinan.p["karisim"]["muzik"] == 0.4 and p.p["karisim"]["video"] == 1
+    p.adim()
+    p.e_geri.trigger()
+    assert p.p["karisim"]["muzik"] == 1 and p.karisim_k["muzik"].deger() == 100
     p.sec(p.p["sesler"][0]["no"])
     assert p.m_uydur.isVisibleTo(p.muzik_kart)
     p.muzik_uydur()  # kısacık müzik olduğu gibi kalır
@@ -2251,6 +2266,38 @@ def test_uydur():
     assert M.uydur(s[:2 * HIZ], 30) == [(0, 2 * HIZ)] and M.uydur(s, 30, dur=lambda: True) is None
 
 
+def test_karisim(d):
+    """Videoların, müziğin ve seslendirmenin ayrı düzeyi; seslendirme de müziği kısar; dosyada ve grupta korunur."""
+    import videodizi
+    import videogrup
+    p = V.bos()
+    p["medya"] = {y: {"en": 640, "boy": 360, "fps": 30.0, "sure": 10.0, "ses": True, "donus": 0, **({"muzik": True} if y != "a" else {})} for y in "ams"}
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 180, **V.KLIP}]
+    sabit = lambda v: np.full((10 * HIZ, 2), v, np.int16)
+    sesler = {"a": sabit(3277), "m": sabit(6554), "s": sabit(1638)}  # 0,1  0,2  0,05
+    V.ses_ekle(p, 0, "m")
+    s = V.ses_ekle(p, 90, "s", soz=True)
+    duy = lambda t, q=p: float(V.karistir(q, sesler, int(t * HIZ), 64)[0].mean())
+    assert abs(duy(1) - 0.3) < 1e-3 and abs(duy(4) - 0.35) < 1e-3
+    p["karisim"].update(video=0.5, muzik=2.0, soz=0.0)
+    assert abs(duy(1) - 0.45) < 1e-3 and abs(duy(4) - 0.45) < 1e-3
+    p["karisim"].update(video=0.0, muzik=1.0, soz=1.0)
+    p["sesler"][0]["kis"] = True
+    assert abs(duy(1) - 0.2) < 1e-3 and duy(4.5) < 0.11, "video sessizken müziği yalnız seslendirme kısar"
+    assert "<value>0.5000</value>" in videodizi.xml({**p, "karisim": {"video": 0.5, "muzik": 1.0, "soz": 1.0}}, "x")
+
+    p["karisim"].update(video=0.5, muzik=0.8, soz=1.0)
+    p["sesler"][0]["kis"] = False
+    once = duy(4)
+    q = json.loads(json.dumps(p))
+    k = videogrup.grupla(q, {1, *(x["no"] for x in q["sesler"])})
+    ic = videogrup.ac(q["medya"], k["yol"])
+    assert not q["sesler"] and abs(duy(4, ic) * 0.5 - once) < 1e-3, "gruba girince duyulan ses değişmez"
+
+    x = V._icerik_oku({**p, "karisim": {"video": 9, "muzik": 0.8}, "sesler": [{**s, "yol": "C:/k/Seslendirme (2).wav"}, *p["sesler"][:1]]}, p["medya"], lambda ad: "s" if "Ses" in ad else ad)
+    assert x["karisim"] == {"video": 2.0, "muzik": 0.8, "soz": 1.0} and x["sesler"][0]["soz"] and "soz" not in x["sesler"][1]
+
+
 def test_yukseklik(d):
     """Ses yüksekliği ölçümü ve düzeye getirme: sınırlayıcı parçadan bağımsızdır, tepe tavanı aşmaz."""
     import videoses
@@ -2349,6 +2396,7 @@ def test_muzik(d):
 
 def test_calinan():
     p = V.bos()
+    p["medya"] = {y: {"en": 640, "boy": 360, "fps": 30.0, "sure": 5.0, "ses": True, "donus": 0} for y in "ab"}
     p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 30, **V.KLIP, "ses": 0.5}, {"no": 2, "yol": "b", "bas": 1.0, "kare": 30, **V.KLIP}]
     sesler = {"a": np.full((HIZ, 2), 16384, np.int16), "b": np.r_[np.zeros((HIZ, 2), np.int16), np.full((HIZ // 2, 2), -16384, np.int16)]}
     x = V.karistir(p, sesler, HIZ - 10, 20)

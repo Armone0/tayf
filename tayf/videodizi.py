@@ -162,8 +162,9 @@ class _Xml:
         s += self.sira({**video.bos(), **b["dizi"], "medya": p["medya"]}, b["ad"]) if b.get("dizi") else self.dosya(k["yol"], b, fps)
         if kanal:
             s += f"<sourcetrack><mediatype>audio</mediatype><trackindex>{kanal}</trackindex></sourcetrack>"
-            if k["ses"] != 1:
-                s += f"<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><valuemin>0</valuemin><valuemax>3.98109</valuemax><value>{k['ses']:.4f}</value></parameter></effect></filter>"
+            guc = k["ses"] * p["karisim"][video.ses_kanali(p, k)]
+            if guc != 1:
+                s += f"<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory><effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter><parameterid>level</parameterid><name>Level</name><valuemin>0</valuemin><valuemax>3.98109</valuemax><value>{guc:.4f}</value></parameter></effect></filter>"
         if hiz != 1 or k.get("ters"):
             s += f"<filter><effect><name>Time Remap</name><effectid>timeremap</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>{tur}</mediatype><parameter><parameterid>variablespeed</parameterid><name>variablespeed</name><valuemin>0</valuemin><valuemax>1</valuemax><value>0</value></parameter><parameter><parameterid>speed</parameterid><name>speed</name><valuemin>-100000</valuemin><valuemax>100000</valuemax><value>{hiz * 100:.2f}</value></parameter><parameter><parameterid>reverse</parameterid><name>reverse</name><value>{'TRUE' if k.get('ters') else 'FALSE'}</value></parameter></effect></filter>"
         return s + "</clipitem>"

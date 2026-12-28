@@ -34,7 +34,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 24
+SURUM = 25
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
@@ -225,8 +225,11 @@ def adi(medya, yol):
     return medya.get(yol, {}).get("ad") or Path(yol).name
 
 
+KARISIM = {"video": 1.0, "muzik": 1.0, "soz": 1.0}  # videoların, müziğin ve seslendirmenin ayrı ayrı ses düzeyi
+
+
 def bos():
-    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "duzey": 0.0, "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": [], "aralik": None, "kameralar": []}
+    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "duzey": 0.0, "karisim": dict(KARISIM), "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": [], "aralik": None, "kameralar": []}
 
 
 def fps_yuvarla(fps):
@@ -731,10 +734,15 @@ def sesli(o):
     return not o.get("gizli") and bool(o["anahtar"].get("ses") or o["ses"])
 
 
+def ses_kanali(p, o):
+    """Öğenin sesinin KARISIM'daki adı. Klipten ayrılan ses de videonundur."""
+    return "soz" if o.get("soz") else "muzik" if p["medya"][o["yol"]].get("muzik") else "video"
+
+
 def ses_gucu(p, o, t):
     """Ses düzeyi; t: öğenin başından sayılan örnekler (dizi) ya da örnek."""
-    L = o["anahtar"].get("ses")
-    return anahtar.deger(L, t * p["fps"] / HIZ) if L else o["ses"]
+    L, g = o["anahtar"].get("ses"), p["karisim"][ses_kanali(p, o)]
+    return (anahtar.deger(L, t * p["fps"] / HIZ) if L else o["ses"]) * g
 
 
 def ses_yollari(p):
@@ -1333,7 +1341,7 @@ def _muzik(p, L, sesler, x, bas, n):
             guc = guc * np.clip(t / (m["ses_gir"] * HIZ), 0, 1)
         if m["ses_cik"]:
             guc = guc * np.clip((b - a - t) / (m["ses_cik"] * HIZ), 0, 1)
-        if m["kis"]:
+        if m["kis"] and not m.get("soz"):
             kisma = _kisma(p, L, sesler, bas, n) if kisma is None else kisma
             guc = guc * kisma[ilk - bas:ilk - bas + len(t)]
         x[:, ilk - bas:ilk - bas + parca.shape[1]] += (parca * guc).astype(np.float32)
@@ -1343,7 +1351,7 @@ KISMA_ADIM, KISMA_YAN, KISMA_ESIK, KISMA_GUC = HIZ // 50, 25, 0.02, 0.22  # örn
 
 
 def _kisma(p, L, sesler, bas, n):
-    """Kliplerde ses varken müziğin gücü. Yalnız zamana bağlıdır: önizleme ve MP4 parçaları başka boyda istese de aynı eğri çıkar."""
+    """Kliplerde ya da seslendirmede ses varken müziğin gücü. Yalnız zamana bağlıdır: önizleme ve MP4 parçaları başka boyda istese de aynı eğri çıkar."""
     i0 = bas // KISMA_ADIM - KISMA_YAN
     i = np.arange(i0, (bas + n) // KISMA_ADIM + KISMA_YAN + 3)
     var = np.zeros(len(i), np.float32)
@@ -1358,6 +1366,16 @@ def _kisma(p, L, sesler, bas, n):
             y = max(0, round(an(p, k, (t[j] - z) * p["fps"] / HIZ) * HIZ) - (KISMA_ADIM if k["ters"] else 0))
             parca = np.asarray(s[y:y + KISMA_ADIM:8], np.float32)
             if len(parca) and np.sqrt((parca ** 2).mean()) * ses_gucu(p, k, t[j] - z) / 32768 > KISMA_ESIK:
+                var[j] = 1
+    for m in p["sesler"]:
+        s = sesler.get(m["yol"])
+        if s is None or not m.get("soz") or not sesli(m):
+            continue
+        t = i * KISMA_ADIM - kare_ornek(p, m["yer"])
+        for j in np.flatnonzero((t >= 0) & (t < kare_ornek(p, m["kare"]))):
+            y = round(m["bas"] * HIZ) + t[j]
+            parca = np.asarray(s[y:y + KISMA_ADIM:8], np.float32)
+            if len(parca) and np.sqrt((parca ** 2).mean()) * ses_gucu(p, m, t[j]) / 32768 > KISMA_ESIK:
                 var[j] = 1
     pencere = np.hanning(2 * KISMA_YAN + 1)
     g = np.convolve(var, pencere / pencere.sum(), "valid")
@@ -1617,6 +1635,7 @@ def _icerik_oku(d, medya, yeni):
     """Projenin ya da grubun kendisi, medya listesi dışında; bozuk değerler sınırına çekilir. yeni(ad): dosyanın şimdiki yolu."""
     p = {**bos(), "medya": medya}
     p.update(oran=_secim(d.get("oran"), ORANLAR, "ilk"), karart=bool(d.get("karart")), duzey=min(40.0, max(-40.0, float(d.get("duzey", 0)))), en=min(8192, max(2, int(d["en"]))), boy=min(8192, max(2, int(d["boy"]))), fps=min(240.0, max(1.0, float(d["fps"]))))
+    p["karisim"] = {a: min(2.0, max(0.0, float(d.get("karisim", {}).get(a, 1)))) for a in KARISIM}
     for k in d["klipler"]:
         p["klipler"].append(_klip_oku(p, k, yeni(k["yol"])))
     for k in d.get("ustler", []):
@@ -1627,7 +1646,8 @@ def _icerik_oku(d, medya, yeni):
         p["yazilar"].append(_yazi_oku(p, y))
     for s in d.get("sesler", []):
         p["sesler"].append({"no": yeni_no(p), "yol": yeni(s["yol"]), "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
-                            **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR), **hal_oku(s)})
+                            **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR), **hal_oku(s),
+                            **({"soz": True} if s.get("soz", str(s["yol"]).replace("\\", "/").split("/")[-1].startswith("Seslendirme")) else {})})  # eski projede seslendirme adından tanınır
     p["isaretler"] = [{"kare": n, "ad": ad} for n, ad in sorted({max(0, int(x["kare"])): str(x["ad"])[:100] for x in d.get("isaretler", [])}.items())]
     p["kameralar"] = [{"no": int(t["no"]), "L": [{"yol": yeni(x["yol"]), "kay": float(x["kay"]), "ince": min(30, max(-30, int(x["ince"])))} for x in t["L"]]} for t in d.get("kameralar", [])]
     if d.get("aralik"):

@@ -39,6 +39,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, gizleme ve kilitleme:** seçili klip, yazı, katman ya da müzik *Klip > Gizle* (Ctrl+Shift+H) ile silinmeden kapatılır, *Kilitle* (Ctrl+L) ile yanlışlıkla değişmesi, taşınması ve silinmesi önlenir. Bütün yazılar, altyazılar, üst katmanlar ya da müzikler birlikte de gizlenir.
 - **Tepegöz, izleyen kadraj:** yatay çekilmiş videoyu dikey yaparken *Kadraj bir şeyi izlesin* deyip kişiye ya da nesneye tıklarsın; kadraj klip boyunca onu ortada tutar, kenarda boşluk bırakmaz. Sonuç anahtar kareler olarak yazılır, elle de düzeltilir.
 - **Tepegöz, resim dizisi ve başka programlar:** *Ekle > Resim dizisi ekle* numaralı resimleri (kare_001, kare_002) tek video yapar, saydamlıkları kalır. Dışa aktarmada *Resim dizisi, PNG* her kareyi ayrı resim yazar. *Başka programa aktar* zaman çizgisini XML ya da EDL olarak kaydeder: kesmeler, sıra, geçişler, hız ve ses düzeyi gider; renk, efekt ve yazılar gitmez.
+- **Tepegöz, ikinci ekran ve ses düğmeleri:** *Görünüm > İkinci ekranda göster* videoyu öbür ekrana yayar, tek ekran varsa ayrı pencerede açar. Bir şey seçili değilken sağda *Videoların sesi*, *Müziğin sesi* ve *Seslendirmenin sesi* ayrı ayrı ayarlanır. *Konuşma varken kısılsın* artık seslendirmeyi de dinler.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27
