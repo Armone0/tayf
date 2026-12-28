@@ -1,0 +1,802 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Tepegöz: video penceresi. Hesabı video.py'dedir."""
+import json
+import math
+from pathlib import Path
+
+from PyQt5.QtCore import QElapsedTimer, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QIcon, QImage, QPixmap
+from PyQt5.QtWidgets import (QComboBox, QDialog, QDockWidget, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
+                             QScrollBar, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget)
+
+import dosya
+import tema
+import video
+from katman import Studyo
+from motor import Calar
+from parcalar import AnaPencere, Isci, Kaydirici, kart
+from ses import HIZ
+from videocizgi import Cizgi, Ekran, KareIsci, kucukler, qresim, sure_yazi, tepeler
+
+GECMIS_COK = 200
+ONIZLEME = 960, 540  # önizleme en çok bu kutuya sığan boyda hazırlanır; akıcı kalması için
+
+
+class VideoAktar(QDialog):
+    """Dışa aktarılan videonun boyu."""
+
+    def __init__(self, ebeveyn, p):
+        super().__init__(ebeveyn)
+        self.p = p
+        self.setWindowTitle("Video olarak kaydet")
+        self.setMinimumWidth(360)
+        d, f = QVBoxLayout(self), QFormLayout()
+        self.boy = QComboBox()
+        for ad, kisa in video.BOYLAR.items():
+            if kisa is None or kisa < min(p["en"], p["boy"]):
+                self.boy.addItem("{} ({} × {})".format(ad, *video.cikti_boyu(p, kisa)), kisa)
+        self.bilgi = QLabel(objectName="ipucu")
+        f.addRow("Boy", self.boy)
+        d.addLayout(f)
+        d.addWidget(self.bilgi)
+        s, tamam, vazgec = QHBoxLayout(), QPushButton("Yer seç...", objectName="ana"), QPushButton("Vazgeç")
+        tamam.setDefault(True)
+        vazgec.setAutoDefault(False)
+        tamam.clicked.connect(self.accept)
+        vazgec.clicked.connect(self.reject)
+        s.addStretch(1)
+        s.addWidget(vazgec)
+        s.addWidget(tamam)
+        d.addLayout(s)
+        self.boy.currentIndexChanged.connect(self._goster)
+        self._goster()
+
+    def _goster(self):
+        sure = video.toplam(self.p) / self.p["fps"]
+        mb = (video.bit_hizi(*video.cikti_boyu(self.p, self.boy.currentData()), self.p["fps"]) + 192_000) * sure / 8e6
+        self.bilgi.setText(f"MP4, H.264, saniyede {self.p['fps']:g} kare. Yaklaşık {max(1, round(mb))} MB.")
+
+
+class VideoPenceresi(AnaPencere):
+    AD, BOLUM = "Tepegöz", 9
+    VERI = kurtarma = uygulamayi_kapat = None
+    bolume_git = pyqtSignal(int)
+    resim_gonderildi = pyqtSignal(str, QImage, str)
+    ilerledi = pyqtSignal(float)
+    GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe, yeni katman olarak", "katman", "yeni"),
+              ("Umay'daki tasarıma", "tasarim", "tasarim"), ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Akana'daki tahtaya", "tahta", "tahta"))
+    _dene, closeEvent, belgeyi_kapat, kurtarma_sil = Studyo._dene, Studyo.closeEvent, Studyo.belgeyi_kapat, Studyo.kurtarma_sil
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(self.AD)
+        self.setMinimumSize(900, 600)
+        self.resize(1280, 820)
+        self.setAcceptDrops(True)
+        self.p, self.ad, self.proje = video.bos(), "Yeni video", None
+        self.gecmis, self.sira, self.kayitli, self.kurtarilan = [json.dumps(self.p)], 0, None, None
+        self.kayitli = self.gecmis[0]
+        self.kucukler, self.tepeler, self.bozuk = {}, {}, {}  # yol -> ...
+        self.kare, self.caliyor, self.secili, self.aktar_dur, self.yaziliyor, self.bekleyen = 0, False, None, False, False, 0
+        self.e_gonderler, self.kurtar_isci = {}, None
+        if self.kurtarma:
+            self.kurtar_isci = Isci(self, True)
+            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
+            self._kurtarma_saati()
+        self.depo, self.calinan, self.calar = video.SesDeposu(), video.Calinan(), None
+        self.calinan.sesler = self.depo.sesler
+        self.kare_isci = KareIsci(self)
+        self.kare_isci.hazir.connect(self._kare_geldi)
+        self.isci, self.ses_isci, self.aktar_isci = Isci(self, False), Isci(self, False), Isci(self, False)  # açma ve küçük resimler, ses çözme, MP4
+        self.isci.bitti.connect(self._is_bitti)
+        self.isci.hata.connect(self._is_olmadi)
+        self.ses_isci.bitti.connect(self._ses_geldi)
+        self.ses_isci.hata.connect(lambda yol, m: self.statusBar().showMessage(f"{Path(yol).name}: sesi okunamadı. {m}", 10000))
+        self.aktar_isci.bitti.connect(self._aktarildi)
+        self.aktar_isci.hata.connect(self._aktarilamadi)
+        self.ilerledi.connect(self._ilerleme)
+        self.acilamayan = []
+        self.saat = QElapsedTimer()  # ses hiç açılamazsa görüntü bununla ilerler
+        self.ekran_t = QTimer(self, interval=8, timeout=self._yurut)
+        self.ekran_t.setTimerType(Qt.PreciseTimer)
+        self.ses_t = QTimer(self, singleShot=True, interval=500, timeout=self.adim)  # kaydırıcı çekilirken geçmiş dolmasın
+        self._orta_kur()
+        self._sol_kur()
+        self._sag_kur()
+        self._menu_kur()
+        self.durum = QLabel()
+        self.durum.setContentsMargins(8, 2, 8, 4)
+        self.statusBar().setSizeGripEnabled(False)
+        self.statusBar().addWidget(self.durum)
+        self._goster()
+
+    # ================= kurulum =================
+
+    def _orta_kur(self):
+        orta = QWidget()
+        d = QVBoxLayout(orta)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(0)
+        self.ekran, self.cizgi = Ekran(), Cizgi(self)
+        self.bos_ekran = self._bos_ekran(self.ekran, "Videolarını buraya sürükle", "Art arda dizilir, tek video olarak kaydedersin.", (("Video ekle", "yeni", self.ekle_sor), ("Proje aç", "klasor", self.ac_sor)))
+        d.addWidget(self.ekran, 1)
+        self.cal_serit = QWidget()
+        s = QHBoxLayout(self.cal_serit)
+        s.setContentsMargins(10, 6, 10, 6)
+        s.setSpacing(4)
+        self.zaman = QLabel(objectName="lcd")
+        self.zaman.setMinimumWidth(110)
+        self.zaman.setFixedHeight(26)
+        self.zaman.setAlignment(Qt.AlignCenter)
+        self.zaman.setToolTip("Dakika : saniye : kare")
+        self.sure = QLabel(objectName="altbaslik")
+        s.addWidget(self.zaman)
+        s.addWidget(self.sure)
+        s.addStretch(1)
+        self.cal_yeri = QHBoxLayout()
+        self.cal_yeri.setSpacing(4)
+        s.addLayout(self.cal_yeri)
+        s.addStretch(1)
+        self.yakin_yeri = QHBoxLayout()
+        self.yakin_yeri.setSpacing(4)
+        s.addLayout(self.yakin_yeri)
+        d.addWidget(self.cal_serit)
+        d.addWidget(self.cizgi)
+        self.kay = QScrollBar(Qt.Horizontal)
+        self.kay.valueChanged.connect(lambda v: self.cizgi.kaydir(v / 10) if abs(v / 10 - self.cizgi.sol) > 0.06 else None)
+        d.addWidget(self.kay)
+        self.setCentralWidget(orta)
+        self.cizgi.git.connect(self.git)
+        self.cizgi.secildi.connect(self.sec)
+        self.cizgi.tasindi.connect(self.klip_tasi)
+        self.cizgi.kaydi.connect(self._kaydirma_goster)
+        self.cizgi.menu_istendi.connect(lambda yer: self.klip_menu.exec_(yer))
+
+    def _sol_kur(self):
+        kap = QWidget()
+        d = QVBoxLayout(kap)
+        d.setContentsMargins(8, 8, 8, 8)
+        self.liste = QListWidget()
+        self.liste.setIconSize(QSize(72, 44))
+        self.liste.setToolTip("Çift tıkla: zaman çizgisinin sonuna ekle")
+        self.liste.setAccessibleName("Videoların")
+        self.liste.itemDoubleClicked.connect(lambda o: self.klip_koy(o.data(Qt.UserRole)))
+        self.ekle_d = QPushButton(tema.simge("yeni"), " Video ekle")
+        self.ekle_d.clicked.connect(self.ekle_sor)
+        k = kart(d, "Videoların")
+        k.addWidget(self.liste, 1)
+        k.addWidget(self.ekle_d)
+        dok = QDockWidget("Videolar", self)
+        dok.setTitleBarWidget(QWidget())
+        dok.setFeatures(QDockWidget.NoDockWidgetFeatures)
+        kap.setMinimumWidth(230)
+        dok.setWidget(kap)
+        self.addDockWidget(Qt.LeftDockWidgetArea, dok)
+
+    def _sag_kur(self):
+        self.panel = QWidget()
+        d = QVBoxLayout(self.panel)
+        d.setContentsMargins(8, 8, 8, 8)
+        d.setSpacing(8)
+        k = kart(d, "Klip")
+        self.klip_kart = k.parentWidget()
+        self.klip_ad, self.klip_bilgi = QLabel(), QLabel(objectName="ipucu")
+        self.klip_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.klip_bilgi.setWordWrap(True)
+        self.ses_k = Kaydirici("Ses", 0, 200, 1, 100, arac=True, birim="%")
+        self.ses_k.degisti.connect(self._ses_yaz)
+        for o in (self.klip_ad, self.klip_bilgi, self.ses_k):
+            k.addWidget(o)
+        k = kart(d, "Video")
+        self.proje_bilgi = QLabel(objectName="ipucu")
+        self.proje_bilgi.setWordWrap(True)
+        k.addWidget(self.proje_bilgi)
+        d.addStretch(1)
+        self.panel.setMinimumWidth(300)
+        dok = QDockWidget("Özellikler", self)
+        dok.setTitleBarWidget(QWidget())
+        dok.setFeatures(QDockWidget.NoDockWidgetFeatures)
+        dok.setWidget(self.panel)
+        self.addDockWidget(Qt.RightDockWidgetArea, dok)
+
+    def _menu_kur(self):
+        E, cubuk = self._eylem, self.menuBar()
+        m = cubuk.addMenu("&Dosya")
+        yeni = E(m, "Yeni proje", self.yeni, "Ctrl+N", foto=False)
+        ac = E(m, "Proje aç...", self.ac_sor, "Ctrl+O", foto=False)
+        ekle = E(m, "Video ekle...", self.ekle_sor, "Ctrl+I", foto=False)
+        m.addSeparator()
+        kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
+        E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
+        m.addSeparator()
+        aktar = E(m, "Video olarak kaydet...", self.disa_aktar, "Ctrl+E")
+        E(m, "Bu kareyi resim olarak kaydet...", self.kare_kaydet, "Ctrl+Shift+E")
+        g = self._gonder_menusu(m)
+        g.setTitle("Bu kareyi gönder")
+        for ad, hedef, r in self.GONDER:
+            self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
+            self.e_gonderler[hedef].setIcon(tema.simge(r))
+        m.addSeparator()
+        E(m, "Projeyi kapat", self.belgeyi_kapat, "Ctrl+W")
+        E(m, "Çıkış", self.close, foto=False)
+        m = cubuk.addMenu("Dü&zen")
+        self.e_geri, self.e_ileri = E(m, "Geri al", lambda: self.gecmise_git(-1), "Ctrl+Z", foto=False), E(m, "İleri al", lambda: self.gecmise_git(1), "Ctrl+Y", foto=False)
+        m = self.klip_menu = cubuk.addMenu("&Klip")
+        self.klip_isleri = [E(m, "Öne al", lambda: self.klip_kaydir(-1), "Ctrl+Left", foto=False), E(m, "Arkaya al", lambda: self.klip_kaydir(1), "Ctrl+Right", foto=False)]
+        m.addSeparator()
+        self.klip_isleri += [E(m, "Çoğalt", self.klip_cogalt, "Ctrl+B", foto=False), E(m, "Sil", self.klip_sil, "Del", foto=False)]
+        for e, r in zip(self.klip_isleri, ("sola_ok", "saga_ok", "kopyala", "sil")):
+            e.setIcon(tema.simge(r))
+        m = cubuk.addMenu("&Oynatma")
+        basa = E(m, "Başa dön", lambda: self.git(0), "Home")
+        geri = E(m, "Bir kare geri", lambda: self.git(self.kare - 1), "Left")
+        self.e_cal = E(m, "Oynat ya da duraklat", self.cal, "Space")
+        self.e_cal.setAutoRepeat(False)
+        ileri = E(m, "Bir kare ileri", lambda: self.git(self.kare + 1), "Right")
+        sona = E(m, "Sona git", lambda: self.git(video.toplam(self.p) - 1), "End")
+        m.addSeparator()
+        E(m, "Bir saniye geri", lambda: self.git(self.kare - round(self.p["fps"])), "Shift+Left")
+        E(m, "Bir saniye ileri", lambda: self.git(self.kare + round(self.p["fps"])), "Shift+Right")
+        E(m, "Önceki klibin başı", lambda: self._klibe(-1), "Up")
+        E(m, "Sonraki klibin başı", lambda: self._klibe(1), "Down")
+        m = gorunum = cubuk.addMenu("&Görünüm")
+        uzak, yakin = E(m, "Zaman çizgisini uzaklaştır", lambda: self.cizgi.yakinlas(1 / 1.4), "Ctrl+-"), E(m, "Zaman çizgisini yakınlaştır", lambda: self.cizgi.yakinlas(1.4), "Ctrl++")
+        sigdir = E(m, "Tamamını sığdır", lambda: self.cizgi.yakinlas(0), "Ctrl+0")
+        self.arac_menu = m = cubuk.addMenu("&Yardım")
+        E(m, "Video eğitimi", self.egitim, "F1", foto=False)
+
+        for yer, L in ((self.cal_yeri, ((basa, "basa"), (geri, "sola_ok"), (self.e_cal, "cal"), (ileri, "saga_ok"), (sona, "sona"))), (self.yakin_yeri, ((uzak, "uzaklas"), (yakin, "yakinlas"), (sigdir, "sigdir")))):
+            for e, r in L:
+                e.setIcon(tema.simge(r))
+                e.setToolTip(f"{e.text()} ({e.shortcut().toString()})")
+                b = QToolButton(autoRaise=True)
+                b.setDefaultAction(e)
+                b.setIconSize(QSize(18, 18))
+                b.setFocusPolicy(Qt.TabFocus)
+                yer.addWidget(b)
+        aktar = self._ust_aktar(aktar)
+        t = self.addToolBar("Hızlı düğmeler")
+        t.setMovable(False)
+        t.setIconSize(QSize(16, 16))
+        t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        t.setContextMenuPolicy(Qt.PreventContextMenu)
+        self.menu_dugmesi(t, self.bolume_git.emit)
+        for e, ad, r in ((yeni, "Yeni", "yeni"), (ac, "Aç", "klasor"), (kaydet, "Kaydet", "kaydet"), (None, "", ""), (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), (None, "", ""), (ekle, "Video ekle", "video")):
+            if e is None:
+                t.addSeparator()
+                continue
+            e.setIcon(tema.simge(r))
+            e.setIconText(f" {ad}")
+            e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString()})")
+            t.addAction(e)
+        b = QWidget(objectName="bosluk")
+        b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        t.addWidget(b)
+        self._gonder_dugmesi(t)
+        t.addAction(aktar)
+        self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
+        self.ust_ana.setObjectName("ana")
+        self._panel_dugmeleri(gorunum, t)
+
+    # ================= proje ve geçmiş =================
+
+    def _belge(self, p, ad, proje=None):
+        self.dur()
+        self.p, self.ad, self.proje, self.kare, self.secili = p, ad, proje, 0, None
+        self.gecmis, self.sira = [json.dumps(p)], 0
+        self.kayitli, self.kurtarilan = self.gecmis[0], None
+        self.bozuk.clear()
+        for yol, b in p["medya"].items():
+            self._hazirla(yol, b)
+        self._goster()
+        self.cizgi.yakinlas(0)
+
+    def yeni(self):
+        if self.birakilabilir():
+            self._belge(video.bos(), "Yeni video")
+
+    def ac_sor(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Proje aç", str(Path(self.proje).parent) if self.proje else "", f"Video projesi (*{video.UZANTI})")
+        if yol:
+            self.proje_yukle(yol)
+
+    def proje_yukle(self, yol):
+        """Projeyi açar; dosya video ise yeni projeye koyar."""
+        if not self.birakilabilir():
+            return
+        yol = Path(yol)
+        if yol.suffix.lower() in video.UZANTILAR:
+            self._belge(video.bos(), "Yeni video")
+            self.ekle([yol])
+            return
+
+        def ac():
+            p, eksik = video.proje_oku(yol)
+            self._belge(p, yol.name, str(yol))
+            if eksik:
+                QTimer.singleShot(0, lambda: QMessageBox.warning(self, "Bazı videolar bulunamadı", "Taşınmış, silinmiş ya da adı değişmiş:\n\n" + "\n".join(eksik[:10]) + "\n\nProje dosyasının yanına koyup projeyi yeniden aç."))
+        self._dene("Açılamadı", ac)
+
+    def kaydet(self, farkli=False):
+        self.adim()
+        yol = self.proje
+        if farkli or not yol:
+            yol, _ = QFileDialog.getSaveFileName(self, "Projeyi kaydet", yol or str(self._klasor() / f"{Path(self.ad).stem}{video.UZANTI}"), f"Video projesi (*{video.UZANTI})")
+            if not yol:
+                return False
+            yol = yol if yol.lower().endswith(video.UZANTI) else yol + video.UZANTI
+        if not self._dene("Kaydedilemedi", lambda: video.proje_yaz(yol, self.p)):
+            return False
+        self.proje, self.ad, self.kayitli = yol, Path(yol).name, self.gecmis[self.sira]
+        self.kurtarma_sil()
+        self._baslik()
+        self.statusBar().showMessage("Kaydedildi. Proje dosyası videoların yerini tutar, onları silme.", 6000)
+        return True
+
+    def _klasor(self):
+        """Kaydetme pencerelerinin açıldığı yer: projenin ya da ilk videonun klasörü."""
+        yol = self.proje or next(iter(self.p["medya"]), None)
+        return Path(yol).parent if yol and Path(yol).parent.is_dir() else Path.home()
+
+    def adim(self):
+        """Değişikliği geçmişe yazar ve ekranı yeniler."""
+        self.ses_t.stop()
+        m = json.dumps(self.p)
+        if m != self.gecmis[self.sira]:
+            self.gecmis = [*self.gecmis[:self.sira + 1], m][-GECMIS_COK:]
+            self.sira = len(self.gecmis) - 1
+            self._goster()
+
+    def gecmise_git(self, yon):
+        self.adim()
+        if 0 <= self.sira + yon < len(self.gecmis):
+            self.sira += yon
+            self.p = json.loads(self.gecmis[self.sira])
+            self._goster()
+
+    def _goster(self):
+        """Projeyi bütün ekrana ve çalan sese geçirir."""
+        p = self.anlik = json.loads(json.dumps(self.p))  # iş parçacıkları değişmeyen kopyayı okur
+        dolu, n = bool(p["klipler"]), video.toplam(p)
+        if self.secili not in [k["no"] for k in p["klipler"]]:
+            self.secili = None
+        self.calinan.p = p
+        self.kare = max(0, min(self.kare, n - 1))
+        if self.caliyor:
+            self.dur()
+        self.cizgi.secili = self.secili
+        self.cizgi.yaz(p)
+        self.cizgi.kareyi_yaz(self.kare)
+        self._kaydirma_goster()
+        for e in self.foto_araclari:
+            e.setEnabled(dolu)
+        self.e_geri.setEnabled(self.sira > 0)
+        self.e_ileri.setEnabled(self.sira < len(self.gecmis) - 1)
+        self.bos_ekran.setVisible(not dolu)
+        self.sure.setText(f"/ {sure_yazi(n, p['fps'])}")
+        self._liste_goster()
+        self._panel_goster()
+        self._zaman_goster()
+        if dolu:
+            self._kare_iste()
+        else:
+            self.ekran.goster(None)
+        self._baslik()
+
+    def _baslik(self):
+        self.setWindowTitle(f"{'• ' if self.kaydedilmemis_mi() else ''}{self.ad} - {self.AD}" if self.p["klipler"] or self.proje else self.AD)
+
+    def _liste_goster(self):
+        if [self.liste.item(i).data(Qt.UserRole) for i in range(self.liste.count())] != list(self.p["medya"]):
+            self.liste.clear()
+            for yol in self.p["medya"]:
+                o = QListWidgetItem(Path(yol).name)
+                o.setData(Qt.UserRole, yol)
+                o.setToolTip(yol)
+                self.liste.addItem(o)
+                self._simge_koy(o)
+
+    def _simge_koy(self, o):
+        kucuk = self.kucukler.get(o.data(Qt.UserRole))
+        o.setIcon(QIcon(QPixmap.fromImage(kucuk[1][0])) if kucuk and kucuk[1] else tema.simge("video", tema.YAZI2))
+
+    def _panel_goster(self):
+        k, p = self.klip(), self.p
+        self.klip_kart.setVisible(bool(k))
+        for e in self.klip_isleri:
+            e.setEnabled(bool(k))
+        if k:
+            b, yol = p["medya"][k["yol"]], Path(k["yol"])
+            self.klip_ad.setText(self.klip_ad.fontMetrics().elidedText(yol.name, Qt.ElideMiddle, 250))
+            self.klip_ad.setToolTip(k["yol"])
+            ses = "" if b["ses"] else "\nSesi yok"
+            self.klip_bilgi.setText(f"{sure_yazi(k['kare'], p['fps'])}   {b['en']} × {b['boy']}   {b['fps']:.4g} kare{ses}" + (f"\n{self.bozuk[k['yol']]}" if k["yol"] in self.bozuk else ""))
+            self.ses_k.setEnabled(b["ses"])
+            self.ses_k.yaz(k["ses"] * 100)
+        self.proje_bilgi.setText(f"{p['en']} × {p['boy']}, saniyede {p['fps']:g} kare\nBoyu ve hızı ilk klipten gelir." if p["klipler"] else "Boyu ve hızı ekleyeceğin ilk videodan gelir.")
+
+    def _kaydirma_goster(self):
+        c, k = self.cizgi, self.kay
+        k.blockSignals(True)
+        k.setRange(0, max(0, round((video.toplam(self.p) + 60 / c.olcek - c.sigan()) * 10)))
+        k.setPageStep(round(c.sigan() * 10))
+        k.setSingleStep(max(1, round(c.sigan())))
+        k.setValue(round(c.sol * 10))
+        k.blockSignals(False)
+
+    # ================= videoları alma =================
+
+    def ekle_sor(self):
+        yollar, _ = QFileDialog.getOpenFileNames(self, "Video ekle", str(self._klasor()) if self.p["medya"] else "", f"Videolar ({' '.join('*' + u for u in video.UZANTILAR)})")
+        self.ekle(yollar)
+
+    def ekle(self, yollar):
+        """Videoları sırayla açar; her biri açılınca zaman çizgisinin sonuna gelir."""
+        for yol in yollar:
+            yol = str(yol)
+            self.bekleyen += 1
+            self.isci.ekle(("bilgi", yol), lambda y=yol: video.bilgi(y))
+        if yollar:
+            self.statusBar().showMessage("Açılıyor...")
+
+    def _is_bitti(self, etiket, x):
+        tur, yol = etiket
+        if tur == "bilgi":
+            ilk = not self.p["klipler"]
+            self.secili = video.klip_ekle(self.p, yol, x)["no"]
+            self.bozuk.pop(yol, None)
+            self._hazirla(yol, x)
+            self.adim()
+            if ilk or video.toplam(self.p) * self.cizgi.olcek > self.cizgi.width():
+                self.cizgi.yakinlas(0)
+            self._biri_acildi()
+        elif tur == "kucuk":
+            self.kucukler[yol] = x
+            for i in range(self.liste.count()):
+                if self.liste.item(i).data(Qt.UserRole) == yol:
+                    self._simge_koy(self.liste.item(i))
+            self.cizgi.tazele()
+
+    def _is_olmadi(self, etiket, m):
+        tur, yol = etiket
+        if tur == "bilgi":
+            self.acilamayan.append(f"{Path(yol).name}: {m}")
+            self._biri_acildi()
+        else:
+            self.bozuk[yol] = m
+            self.cizgi.tazele()
+            self._panel_goster()
+
+    def _biri_acildi(self):
+        self.bekleyen -= 1
+        if self.bekleyen:
+            return
+        self.statusBar().clearMessage()
+        L, self.acilamayan = self.acilamayan, []
+        if L:
+            QMessageBox.warning(self, "Açılamayan videolar", "\n\n".join(L[:8]))
+
+    def _hazirla(self, yol, b):
+        """Küçük resimleri ve sesi arka planda hazırlar."""
+        if yol not in self.kucukler:
+            self.kucukler[yol] = None
+            self.isci.ekle(("kucuk", yol), lambda: kucukler(yol, b))
+        if b["ses"] and yol not in self.tepeler:
+            self.tepeler[yol] = None
+            self.ses_isci.ekle(yol, lambda: tepeler(self.depo.coz(yol)))
+
+    def _ses_geldi(self, yol, t):
+        self.tepeler[yol] = t
+        self.cizgi.tazele()
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*video.UZANTILAR, video.UZANTI) for u in e.mimeData().urls()):
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        yollar = [Path(u.toLocalFile()) for u in e.mimeData().urls()]
+        proje = next((y for y in yollar if y.suffix.lower() == video.UZANTI), None)
+        self.proje_yukle(proje) if proje else self.ekle(yollar)
+
+    # ================= klipler =================
+
+    def klip(self):
+        return next((k for k in self.p["klipler"] if k["no"] == self.secili), None)
+
+    def sec(self, no):
+        self.secili = self.cizgi.secili = no
+        self.cizgi.tazele()
+        self._panel_goster()
+
+    def klip_koy(self, yol):
+        """Listedeki videoyu bir kez daha sona ekler."""
+        self.secili = video.klip_ekle(self.p, yol, self.p["medya"][yol])["no"]
+        self.adim()
+
+    def klip_tasi(self, no, yer):
+        L = self.p["klipler"]
+        k = next(k for k in L if k["no"] == no)
+        L.remove(k)
+        L.insert(max(0, yer), k)
+        self.kare = next(n for x, n in video.baslangiclar(self.p) if x is k)
+        self.adim()
+
+    def klip_kaydir(self, yon):
+        yer = self.p["klipler"].index(self.klip()) + yon
+        if 0 <= yer < len(self.p["klipler"]):
+            self.klip_tasi(self.secili, yer)
+
+    def klip_cogalt(self):
+        k = self.klip()
+        yeni = {**k, "no": video.yeni_no(self.p)}
+        self.p["klipler"].insert(self.p["klipler"].index(k) + 1, yeni)
+        self.secili = yeni["no"]
+        self.adim()
+
+    def klip_sil(self):
+        L = self.p["klipler"]
+        i = L.index(self.klip())
+        del L[i]
+        self.secili = L[min(i, len(L) - 1)]["no"] if L else None
+        self.adim()
+
+    def _ses_yaz(self, v):
+        self.klip()["ses"] = v / 100
+        p = json.loads(json.dumps(self.p))
+        self.calinan.p = self.anlik = p  # çalarken hemen duyulsun
+        self.cizgi.yaz(p)
+        self.ses_t.start()
+
+    # ================= oynatma =================
+
+    def _boyut(self):
+        return video.sigdir(self.p["en"], self.p["boy"], *(ONIZLEME if self.p["en"] >= self.p["boy"] else ONIZLEME[::-1]))
+
+    def _kare_iste(self, caliyor=False):
+        self.kare_isci.iste(self.anlik, self._boyut(), self.kare, caliyor)
+
+    def _kare_geldi(self, i, im):
+        if self.p["klipler"] and (i == self.kare or self.caliyor):
+            self.ekran.goster(im)
+
+    def _zaman_goster(self):
+        self.zaman.setText(sure_yazi(self.kare, self.p["fps"]))
+
+    def git(self, i):
+        """Oynatma çubuğunu i. kareye götürür; oynuyorsa oradan sürer."""
+        n = video.toplam(self.p)
+        if not n:
+            return
+        self.kare = max(0, min(i, n - 1))
+        if self.caliyor:
+            self._sesi_baslat()
+        self._kare_iste(self.caliyor)
+        self.cizgi.kareyi_yaz(self.kare, True)
+        self._zaman_goster()
+
+    def _klibe(self, yon):
+        L = [n for _, n in video.baslangiclar(self.p)]
+        self.git(max((n for n in L if n < self.kare), default=0) if yon < 0 else min((n for n in L if n > self.kare), default=video.toplam(self.p) - 1))
+
+    def cal(self):
+        if self.caliyor:
+            self.dur()
+            return
+        n = video.toplam(self.p)
+        if not n:
+            return
+        self.adim()
+        if self.kare >= n - 1:
+            self.kare = 0
+        if self.calar is None:
+            self.calar = Calar(self.calinan, self)
+            self.calar.aygit_yok.connect(lambda m: self.statusBar().showMessage(m, 8000))
+            self.calar.hata.connect(lambda m: self.statusBar().showMessage(f"Ses çalınamadı: {m}", 8000))
+            self.calar.start()
+        self.caliyor = True
+        self._kare_iste(True)
+        self._sesi_baslat()
+        self.e_cal.setIcon(tema.simge("duraklat"))
+        self.ekran_t.start()
+
+    def _sesi_baslat(self):
+        self.bas_tik = video.kare_ornek(self.anlik, self.kare)
+        self.saat.start()
+        self.calinan.git(self.bas_tik, True)
+
+    def dur(self):
+        if not self.caliyor:
+            return
+        self.caliyor = False
+        self.ekran_t.stop()
+        self.calinan.git(0, False)
+        self.e_cal.setIcon(tema.simge("cal"))
+        self._kare_iste()
+
+    def _yurut(self):
+        """Görüntü, kulağa gelen sesi izler."""
+        tik, no = self.calar.duyulan()
+        if self.calar.isFinished():
+            tik, no = self.bas_tik + self.saat.elapsed() * HIZ // 1000, self.calinan.no
+        if no != self.calinan.no:
+            return  # yeni yerin sesi daha duyulmadı
+        i, n = int(tik * self.p["fps"] / HIZ + 1e-6), video.toplam(self.p)
+        if i >= n:
+            self.kare = n - 1
+            self.dur()
+        elif i != self.kare:
+            self.kare = i
+        else:
+            return
+        im = self.kare_isci.al(self.kare) if self.caliyor else None
+        if im:
+            self.ekran.goster(im)
+        self.cizgi.kareyi_yaz(self.kare, True)
+        self._zaman_goster()
+
+    def sesi_kapat(self):
+        self.dur()
+        if self.calar:
+            self.calar.kapat()
+            self.calar = None
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.sesi_kapat()  # başka modüle geçilince ses aygıtı boşta kalsın
+
+    # ================= dışa aktarma =================
+
+    def disa_aktar(self):
+        self.adim()
+        d = VideoAktar(self, self.p)
+        if not d.exec_():
+            return
+        yol, _ = QFileDialog.getSaveFileName(self, "Video olarak kaydet", str(dosya.bos_ad(self._klasor() / f"{Path(self.ad).stem}.mp4")), "Video (*.mp4)")
+        if not yol:
+            return
+        yol = yol if yol.lower().endswith(".mp4") else yol + ".mp4"
+        if any(Path(yol) == Path(m) for m in self.p["medya"]):
+            QMessageBox.warning(self, "Kaydedilemedi", "Bu, projede kullandığın videonun kendisi. Başka bir ad seç.")
+            return
+        self.mp4_yaz(yol, d.boy.currentData())
+
+    def mp4_yaz(self, yol, kisa=None):
+        """Arka planda yazar; bu sırada düzenleme sürebilir."""
+        self.dur()
+        self.aktar_dur, self.yaziliyor, p = False, True, json.loads(json.dumps(self.p))
+
+        def ilerle(i, n):
+            if i % 10 == 0:
+                self.ilerledi.emit(i / n)
+            return not self.aktar_dur
+
+        def is_():
+            for y in dict.fromkeys(k["yol"] for k in p["klipler"]):
+                if p["medya"][y]["ses"]:
+                    self.depo.coz(y)
+            return video.yaz(yol, p, self.depo.sesler, kisa, ilerle)
+        self._ilerleme(0)
+        self.aktar_isci.ekle(("mp4", str(yol)), is_)
+
+    def _ilerleme(self, o):
+        if not self.aktar_dur:
+            self.bildir(f"Video yazılıyor: %{o * 100:.0f}", dugme=("Durdur", self._aktarmayi_durdur))
+            self.bildirim_sure.stop()
+
+    def _aktarmayi_durdur(self):
+        self.aktar_dur = True
+
+    def _aktarildi(self, etiket, x):
+        tur, y = etiket
+        if tur == "kare":
+            y(x)
+            return
+        self.yaziliyor = False
+        if x:
+            self.aktar_dur = True  # sırada kalan ilerleme bildirimi görünmesin
+            self.bildir(f"✓ {Path(y).name}", y)
+        else:
+            self.bildirim.hide()
+            self.statusBar().showMessage("Video yazma durduruldu.", 6000)
+
+    def _aktarilamadi(self, etiket, m):
+        if etiket[0] == "mp4":
+            self.yaziliyor = False
+        self.aktar_dur = True
+        self.bildirim.hide()
+        QMessageBox.warning(self, "Kaydedilemedi", m)
+
+    def _tam_kare(self, islev):
+        """Görünen kareyi tam boyda hazırlayıp islev(QImage) çağırır."""
+        self.dur()
+        p, i = self.anlik, self.kare
+
+        def is_():
+            c = video.Cizer(p["en"], p["boy"])
+            try:
+                im = c.kare(p, i)
+                if c.bozuk:
+                    raise OSError(next(iter(c.bozuk.values())))
+                return qresim(im)
+            finally:
+                c.kapat()
+        self.aktar_isci.ekle(("kare", islev), is_)
+
+    def _kare_adi(self):
+        return f"{Path(self.ad).stem} {sure_yazi(self.kare, self.p['fps']).replace(':', '-')}"
+
+    def kare_kaydet(self):
+        yol, _ = QFileDialog.getSaveFileName(self, "Bu kareyi kaydet", str(dosya.bos_ad(self._klasor() / f"{self._kare_adi()}.png")), "Resim (*.png *.jpg)")
+        if yol:
+            yol = yol if yol.lower().endswith((".png", ".jpg", ".jpeg")) else yol + ".png"
+            self._tam_kare(lambda im: self._dene("Kaydedilemedi", lambda: self.resim_yaz(yol, im)) and self.bildir(f"✓ {Path(yol).name}", yol))
+
+    def resim_yaz(self, yol, im):
+        if not im.save(str(yol), quality=95):
+            raise OSError("Resim yazılamadı.")
+
+    def gonder(self, hedef):
+        ad = self._kare_adi()
+        self._tam_kare(lambda im: self.resim_gonderildi.emit(hedef, im, ad))
+
+    # ================= pencere, ara kayıt =================
+
+    def kaydedilmemis_mi(self):
+        return self.gecmis[self.sira] != self.kayitli
+
+    def kaydedilmemis(self):
+        self.adim()
+        return self.kaydedilmemis_mi()
+
+    def ozet(self):
+        if not self.p["klipler"]:
+            return None
+        d = self.kaydedilmemis()
+        return {"ad": self.ad, "uyari": d, "durum": "Kaydedilmedi" if d else "Kaydedildi" if self.proje else "Değişiklik yok"}
+
+    def birakilabilir(self):
+        """Kaydedilmemiş değişiklik varsa sorar; devam edilebilirse True."""
+        if not self.kaydedilmemis():
+            return True
+        k = QMessageBox(QMessageBox.Question, self.AD, "Videodaki değişiklikler kaydedilmedi.", parent=self)
+        kaydet = k.addButton("Projeyi kaydet", QMessageBox.AcceptRole)
+        at = k.addButton("Kaydetme", QMessageBox.DestructiveRole)
+        k.addButton("Vazgeç", QMessageBox.RejectRole)
+        k.exec_()
+        return self.kaydet() if k.clickedButton() is kaydet else k.clickedButton() is at
+
+    def belge_birak(self):
+        self._belge(video.bos(), "Yeni video")
+
+    def kurtarma_yaz(self):
+        """Kaydedilmemiş işi arka planda ayrı dosyaya yazar; program çökerse açılışta geri gelir."""
+        if self.kurtar_isci and self.kaydedilmemis() and self.gecmis[self.sira] is not self.kurtarilan:
+            self.kurtarilan = m = self.gecmis[self.sira]
+            self.kurtar_isci.ekle("", lambda: video.proje_yaz(self.kurtarma, json.loads(m)))
+
+    def kurtar(self):
+        """Ara kaydı kaydedilmemiş iş olarak açar."""
+        self._belge(video.proje_oku(self.kurtarma)[0], "Kurtarılan video")
+        self.kayitli = None
+        self._baslik()
+        self.kurtarma_yaz()
+
+    def bitir(self):
+        """Tayf kapanıyor: süren işler ve ses durur, geçici sesler silinir."""
+        self.aktar_dur = self.depo.dur = True
+        self.sesi_kapat()
+        self.kare_isci.kapat()
+        for i in (self.isci, self.ses_isci, self.aktar_isci):
+            i.bosalt()
+            i.kapat()
+        self.tepeler.clear()
+        self.depo.kapat()
+
+    def tema_degisti(self):
+        self.cizgi.tazele()
+        self.ekran.update()
+
+    def egitim(self):
+        from egitim import video_egitimi
+        video_egitimi(self)

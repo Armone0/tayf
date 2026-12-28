@@ -11,8 +11,13 @@ import time
 from pathlib import Path
 
 import numpy as np
+from PyQt5.QtCore import QEvent, QPoint, Qt
+from PyQt5.QtGui import QMouseEvent
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import uygulama
 import video as V
 from ses import BLOK, HIZ
 
@@ -213,6 +218,107 @@ def test_hiz(d):
     print(f"1080p yazma: kare başına {(time.perf_counter() - t) / 90 * 1000:.1f} ms, {(d / 'c.mp4').stat().st_size // 1024} KB")
 
 
+def bekle(kosul, sure=20):
+    bas = time.time()
+    while not kosul():
+        assert time.time() - bas < sure, "süre doldu"
+        QTest.qWait(20)
+
+
+def qdizi(im):
+    return np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), -1, 4)[:, :im.width()]
+
+
+def test_pencere(d):
+    """Ana menüden açılır; videolar eklenir, sıralanır, oynar, kaydedilir, kare gönderilir, Tayf kapanınca geçici ses kalmaz."""
+    uyarilar = []
+    QMessageBox.warning = lambda *a: uyarilar.append(a[2])
+    a, b = video_uret(d / "a.mp4", hz=440), video_uret(d / "b.mp4", 360, 640, 25, 50, 880, (40, 60, 210))
+    w = uygulama.Pencere()
+    w.menu_goster()
+    w.bolume_git(9)
+    p = w.video
+    p.resize(1300, 820)
+    assert p.isVisible() and p.bos_ekran.isVisible() and not p.ust_ana.isEnabled() and p.ozet() is None
+    (d / "bozuk.mp4").write_bytes(b"video degil" * 100)
+    p.ekle([a, d / "bozuk.mp4", b])
+    bekle(lambda: not p.bekleyen)
+    assert len(uyarilar) == 1 and "bozuk.mp4" in uyarilar.pop() and [Path(k["yol"]).name for k in p.p["klipler"]] == ["a.mp4", "b.mp4"]
+    bekle(lambda: all(p.kucukler.get(str(y)) for y in (a, b)))
+    if WIN:
+        bekle(lambda: all(p.tepeler.get(str(y)) is not None for y in (a, b)))
+        assert 0.4 < p.tepeler[str(a)][20:80].mean() < 0.6
+    p.git(20)
+    bekle(lambda: p.ekran.resim and sayi(qdizi(p.ekran.resim)) == 20)
+    if cikti:
+        p.grab().save(str(cikti / "video.png"))
+
+    p.git(40)
+    gorulen = []
+    p.ekran.goster = lambda im, f=p.ekran.goster: (f(im), gorulen.append(p.kare))
+    t = time.time()
+    p.e_cal.trigger()
+    bekle(lambda: p.kare >= 85)
+    gecen = time.time() - t
+    print("oynatma: 45 kare", round(gecen, 2), "sn, gösterilen", len(set(gorulen)), "aygıt:", p.calar.aygit or "yok")
+    assert 1.2 < gecen < 4 and len(set(gorulen)) > 10 and gorulen == sorted(gorulen)
+    p.git(110)
+    bekle(lambda: not p.caliyor)
+    assert p.kare == 119 and p.e_cal.isEnabled()
+
+    c = p.cizgi  # ikinci klibi öne sürükle
+    yer = lambda kare: QPoint(int(c.x(kare)), 60)
+    QTest.mousePress(c, Qt.LeftButton, pos=yer(90))
+    for x in (70, 5):
+        c.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, yer(x), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    QTest.mouseRelease(c, Qt.LeftButton, pos=yer(5))
+    assert [Path(k["yol"]).name for k in p.p["klipler"]] == ["b.mp4", "a.mp4"] and p.klip()["yol"] == str(b)
+    p.klip_isleri[1].trigger()
+    assert [Path(k["yol"]).name for k in p.p["klipler"]] == ["a.mp4", "b.mp4"]
+    p.klip_isleri[2].trigger()
+    p.klip_isleri[3].trigger()
+    assert len(p.p["klipler"]) == 2
+    for _ in range(4):
+        p.e_geri.trigger()
+    assert [Path(k["yol"]).name for k in p.p["klipler"]] == ["a.mp4", "b.mp4"] and p.kaydedilmemis()
+    p.sec(p.p["klipler"][0]["no"])
+    if WIN:
+        p.ses_k.degisti.emit(50.0)
+        p.adim()
+        assert p.p["klipler"][0]["ses"] == 0.5
+
+    p.proje = str(d / "is.tvd")
+    assert p.kaydet() and not p.kaydedilmemis() and p.ozet()["durum"] == "Kaydedildi"
+    p.mp4_yaz(d / "son.mp4")
+    bekle(lambda: not p.yaziliyor, 60)
+    assert abs(V.bilgi(d / "son.mp4")["sure"] - 4) < 0.1 and not uyarilar
+    p.mp4_yaz(d / "yarim.mp4")
+    p._aktarmayi_durdur()
+    bekle(lambda: not p.yaziliyor, 60)
+    assert not (d / "yarim.mp4").exists()
+
+    p.git(33)
+    p.gonder("tuval")
+    bekle(lambda: w.studyo and w.studyo.s.w)
+    im = qdizi(w.studyo.s.katmanlar[0].im)
+    assert w.studyo.isVisible() and (w.studyo.s.w, w.studyo.s.h) == (640, 360) and sayi(im) == 33
+    w.studyo.belge_birak()
+
+    w.son_ac(str(d / "is.tvd"), 9)
+    assert p.isVisible() and len(p.p["klipler"]) == 2
+    p.sec(p.p["klipler"][0]["no"])
+    p.klip_sil()
+    p.kurtarma = d / "ara.tvd"
+    V.proje_yaz(p.kurtarma, p.p)
+    p.kurtar()
+    assert len(p.p["klipler"]) == 1 and p.kaydedilmemis()
+    p.egitim()
+    p.acik_egitim.kapat()
+    klasor = p.depo.klasor
+    p.kayitli = p.gecmis[p.sira]
+    assert w.close() and not (klasor and klasor.exists())
+
+
 def test_calinan():
     p = V.bos()
     p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 30, "ses": 0.5}, {"no": 2, "yol": "b", "bas": 1.0, "kare": 30, "ses": 1.0}]
@@ -230,6 +336,8 @@ if __name__ == "__main__":
     faulthandler.dump_traceback_later(600, exit=True)  # takılırsa yeri görünsün
     sys.excepthook = lambda *a: (sys.__excepthook__(*a), os._exit(1))
     gecici = Path(tempfile.mkdtemp())
+    uygulama.VERI = gecici / "veri"  # kullanıcının gerçek ayarlarına dokunma
+    a = uygulama.uygulama()
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if cikti:
         cikti.mkdir(parents=True, exist_ok=True)
