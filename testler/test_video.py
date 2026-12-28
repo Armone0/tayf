@@ -98,9 +98,6 @@ def test_oku_yaz(d):
     for i in (45, 3, 59, 0, 31):  # sarma
         assert sayi(o.kare(i / 30)) == i, (i, sayi(o.kare(i / 30)))
     assert sayi(o.kare(9)) == 59, "sonundan ötesinde son kare durur"
-    im = o.kare(1.0)
-    print("renk", im[180, 320, :3], "köşe", im[-20, 20, :3])
-    assert abs(im[180, 320, :3].astype(int) - RENK).max() <= 6 and abs(im[-20, 20, :3].astype(int) - (0, 200, 0)).max() <= 6
     o.kapat()
     o = V.Okuyucu(yol, b, 320, 180)
     t = time.perf_counter()
@@ -330,6 +327,23 @@ def test_calinan():
     c.p, c.sesler = p, sesler
     c.git(HIZ - BLOK, True)
     assert c.uret().max() == 0.25 and c.uret().min() == -0.5 and c.tik == HIZ + BLOK
+
+
+def test_renk(d):
+    """Renkler her boyda aynı döner."""
+    kotu = []
+    for en, boy in ((640, 360), (360, 640), (1280, 720), (720, 1280), (1920, 1080)):
+        yol = video_uret(d / f"{en}.mp4", en, boy, n=5, hz=0)
+        for k in (1, 2):
+            o = V.Okuyucu(yol, V.bilgi(yol), en // k, boy // k)
+            im = o.kare(0.1)
+            o.kapat()
+            h, w = im.shape[:2]
+            fark = max(abs(im[h // 2, w // 2, :3].astype(int) - RENK).max(), abs(im[-20, 20, :3].astype(int) - (0, 200, 0)).max())
+            print("renk", en, boy, "/", k, im[h // 2, w // 2, :3], im[-20, 20, :3])
+            if fark > 6:
+                kotu.append((en, boy, k, fark))
+    assert not kotu, kotu
 
 
 if __name__ == "__main__":

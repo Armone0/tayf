@@ -2,13 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Tepegöz: video penceresi. Hesabı video.py'dedir."""
 import json
-import math
 from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon, QImage, QPixmap
-from PyQt5.QtWidgets import (QComboBox, QDialog, QDockWidget, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
-                             QScrollBar, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QComboBox, QDialog, QDockWidget, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+                             QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 import dosya
 import tema
