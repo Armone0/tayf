@@ -9,6 +9,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Yeni modül, Tepegöz: video.** Ana menüde Korkut'un altında. Videolarını art arda koyar, sesiyle birlikte izler, tek MP4 olarak kaydedersin (özgün boy, 1080p, 720p ya da 480p). Klibi sürükleyip sırasını değiştirir, sesini kısarsın; beğendiğin kareyi resim olarak kaydeder ya da Ayzıt'a, Ülgen'e, Umay'a, Ulukayın'a ve Akana'ya gönderirsin. Proje dosyası `.tvd`. Ek paket yok: Windows'un kendi video çözücüsü ve kodlayıcısı kullanılır.
 - **Tepegöz, kesme:** S çubuğun durduğu yerden böler, Q klibin başını, W sonunu atar. Klibin kenarından çekince kısalır ya da videonun elverdiği kadar geri uzar; çekerken yeni ilk ya da son kare görünür, kenar çubuğa yapışır.
 - **Tepegöz, yazı ve altyazı:** T yazı, Shift+T altyazı ekler. Yazıyı görüntünün üstünde sürükleyip yerleştirir; yazı tipini, boyunu, rengini, zeminini ve hareketini (belirme, kayma, büyüme, harf harf yazılma) seçersin. Altyazıların biçimi birlikte değişir, SRT ve VTT dosyası açılır, SRT kaydedilir. Klibi kesince ya da taşıyınca üstündeki yazı da onunla gider.
+- **Tepegöz, geçiş ve hız:** altı geçiş (erime, siyahtan, beyazdan, kayma, silinme, yakınlaşma); klip dörtte bir hızdan dört kata kadar, sesin perdesi bozulmadan yavaşlar ya da hızlanır. F bulunduğun kareyi iki saniye dondurur. Ses klibin başında açılır, sonunda kısılır; video siyahtan açılıp kararabilir.
+- **Tepegöz, görüntü ve renk:** yatay, dikey, kare ve 4:5 video; dolduran ya da kenarları bulanık yerleşim, döndürme, ayna, yavaş yakınlaşma ve süzülme; ışık, kontrast, sıcaklık, doygunluk ve altı hazır görünüm. Fotoğraf da klip olarak eklenir.
 
 ## [2.27] - 2026-12-27
 

@@ -71,7 +71,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `besteci.py` | Piyano araçları: akor, arpej, ezgi... Nota listesi alır, yenisini döndürür |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |
-| `videociz.py`, `videocizgi.py`, `video.py`, `videoyazi.py`, `videomf.py` | Tepegöz: video penceresi; önizleme ve zaman çizgisi; projenin karelerinin ve sesinin hesabı, MP4; yazılar, hareketleri ve SRT; Windows'un video parçalarıyla (Media Foundation) okuma ve yazma |
+| `videociz.py`, `videocizgi.py`, `video.py`, `videoyazi.py`, `videoefekt.py`, `videomf.py` | Tepegöz: video penceresi; önizleme ve zaman çizgisi; projenin karelerinin ve sesinin hesabı, MP4; yazılar, hareketleri ve SRT; klibin rengi, yerleşimi ve geçişler; Windows'un video parçalarıyla (Media Foundation) okuma ve yazma |
 | `klip.py`, `muzikses.py` | Ses kliplerinin hesabı (hız, perde, vuruş ve tempo bulma); klip paneli, dalga düzenleyici, mikrofon, Sesler sekmesi |
 | `olcum.py`, `muzikolcum.py` | Ses ölçümleri (LUFS, gerçek tepe); Ölçerler sekmesi |
 | `derin.py`, `muzikderin.py` | Dalga tablosu, toplamalı, dörtlü FM, tanecikli ve yaylı çalgılar; üstünde sürüklenen resimleri |
@@ -113,7 +113,7 @@ python exe_yap.py
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
 - `islem.py`, `coklu.py`, `dosya.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
-- `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py`, `tasarimsablon.py`, `video.py` ve `videomf.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
+- `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py`, `tasarimsablon.py`, `video.py`, `videoefekt.py` ve `videomf.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.
 - Uzun işler `Isci` ile arka planda yürür, arayüz donmaz.

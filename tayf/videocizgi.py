@@ -25,6 +25,8 @@ ADIMLAR = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600)
 
 
 def qresim(im):
+    im = im.copy()
+    im[..., 3] = 255  # geçiş ve bulanık zemin dördüncü kanalı da değiştirir; 255 olmayan yer ekranda saydam çizilir
     return QImage(im.data, im.shape[1], im.shape[0], im.strides[0], QImage.Format_RGB32).copy()
 
 
@@ -180,10 +182,10 @@ class Ekran(QWidget):
 def kucukler(yol, b):
     """(aralık saniye, [QImage]): zaman çizgisinde klibin içinde görünen küçük resimler."""
     aralik = max(0.5, b["sure"] / 60)
-    o = video.Okuyucu(yol, b, *video.sigdir(b["en"], b["boy"], KUCUK_BOY * 4, KUCUK_BOY * 2))
+    o = video.okuyucu_ac(yol, b, *video.sigdir(b["en"], b["boy"], KUCUK_BOY * 4, KUCUK_BOY * 2))
     try:
         L = []
-        for i in range(max(1, int(b["sure"] / aralik))):
+        for i in range(1 if b.get("resim") else max(1, int(b["sure"] / aralik))):
             im = o.kare(i * aralik)
             if im is not None:
                 L.append(qresim(im).scaledToHeight(KUCUK_BOY, Qt.SmoothTransformation))
@@ -336,6 +338,19 @@ class Cizgi(QWidget):
             if r.right() > 0 and r.left() < self.width():
                 (self._klip_ciz if y.tur == "klip" else self._yazi_ciz)(c, y.oge, r)
 
+        c.setClipping(False)
+        L = [y for y in self.yerler if y.tur == "klip"]
+        for a, b in zip([None, *L], L):  # geçişler: iki klibin üst üste bindiği yer
+            if b.oge["gecis"] != "yok":
+                x0 = self.x(b.bas)
+                en = (a.bas + a.kare - b.bas if a else min(b.kare, b.oge["gecis_sure"] * fps)) * self.olcek
+                r = QRectF(x0, b.ust, max(3, en), SERIT)
+                c.setPen(QPen(QColor(tema.VURGU), 1.5))
+                c.setBrush(QColor(0, 0, 0, 70))
+                c.drawRoundedRect(r, 4, 4)
+                if en > 10:
+                    c.drawLine(r.bottomLeft(), r.topRight())
+
     def _yazi_ciz(self, c, y, r):
         r, secili = r.adjusted(0.5, 0, -0.5, 0), y["no"] == self.secili
         c.setPen(QPen(QColor(tema.VURGU), 2) if secili else Qt.NoPen)
@@ -361,22 +376,22 @@ class Cizgi(QWidget):
             en = L[0].width()
             x = r.left() + int((gor0 - r.left()) / en) * en
             while x < gor1:
-                t = k["bas"] + (x - r.left()) / sn
-                c.drawImage(QPointF(x, r.top()), L[min(len(L) - 1, int(t / aralik))])
+                t = k["bas"] + (x - r.left()) / sn * k["hiz"]
+                c.drawImage(QPointF(x, r.top()), L[min(len(L) - 1, max(0, int(t / aralik)))])
                 x += en
         tepe = self.P.tepeler.get(k["yol"])
         alt = r.bottom()
-        if tepe is not None and len(tepe):
+        if tepe is not None and len(tepe) and k["hiz"]:
             xs = np.arange(int(gor0), int(gor1) + 1)
-            a = ((k["bas"] + (xs - r.left()) / sn) * TEPE_HIZI).astype(int).clip(0)
-            b = np.maximum(a + 1, a + int(np.ceil(TEPE_HIZI / sn)))
+            a = ((k["bas"] + (xs - r.left()) / sn * k["hiz"]) * TEPE_HIZI).astype(int).clip(0)
+            b = np.maximum(a + 1, a + int(np.ceil(TEPE_HIZI / sn * k["hiz"])))
             v = [float(tepe[i:j].max()) if i < len(tepe) else 0.0 for i, j in zip(a, b)]
             ust = [QPointF(x, alt - 1 - min(1.0, y * k["ses"]) * (DALGA - 5)) for x, y in zip(xs, v)]
             c.setPen(Qt.NoPen)
             c.setBrush(QColor(tema.LOGO[3]))
             c.drawPolygon(QPolygonF([QPointF(xs[0], alt), *ust, QPointF(xs[-1], alt)]))
         if r.width() > 60:
-            ad = c.fontMetrics().elidedText(Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18)))
+            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18)))
             en = c.fontMetrics().horizontalAdvance(ad)
             if ad:
                 c.setPen(Qt.NoPen)

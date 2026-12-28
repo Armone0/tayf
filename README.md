@@ -205,6 +205,8 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - Videolarını sürükle, art arda dizilsin; sesiyle birlikte izle, klibi tutup sırasını değiştir
 - **Kesme:** çubuğun yerinden böl (S), klibi kenarından çekerek kısalt, istemediğin yeri at; arkası kendiliğinden kapanır
 - **Yazı ve altyazı:** hazır biçimler, gölge ya da kutu, giriş hareketleri; SRT dosyası aç ve kaydet. Klibi kesince üstündeki yazı görüntüsünü izler
+- **Geçiş, hız, renk:** erime, silinme, kayma gibi altı geçiş; yavaşlatma ve hızlandırma (sesin perdesi bozulmaz), kareyi dondurma; hazır görünümler ve renk ayarı
+- **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
 - Sesli MP4 (H.264): özgün boy, 1080p, 720p ya da 480p
@@ -293,7 +295,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Gökyüzü değiştirme bu tanımaya dayanır. Kafes kule ve sık dal arasındaki gökyüzü eski hâliyle kalabilir, gökyüzünün önündeki açık renkli ince nesne silinebilir; sudaki yansıma değişmez.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
-- Tepegöz videoları sıra sıra tek görüntü katmanında dizer; geçiş daha yok. Hangi videonun açılacağı Windows'un çözücülerine bağlıdır; bazı bilgisayarlarda HEVC için Microsoft Store'daki uzantı gerekir. Önizleme küçültülmüş boyda oynar.
+- Tepegöz videoları tek görüntü katmanında art arda dizer; görüntü üstüne görüntü yok. Hangi videonun açılacağı Windows'un çözücülerine bağlıdır; bazı bilgisayarlarda HEVC için Microsoft Store'daki uzantı gerekir. Önizleme küçültülmüş boyda oynar.
 - Korkut'ta çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig'de karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur.

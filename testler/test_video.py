@@ -10,13 +10,14 @@ import tempfile
 import time
 from pathlib import Path
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
 from PyQt5.QtCore import QEvent, QPoint, Qt
 from PyQt5.QtGui import QMouseEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
-import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import uygulama
 import video as V
 from ses import BLOK, HIZ
@@ -343,6 +344,25 @@ def test_pencere(d):
         if kareler() == [60, 60] and not p.p["yazilar"]:
             break
 
+    p.sec(p.p["klipler"][1]["no"])  # geçiş, hız, renk, oran
+    p.klip_kutulari["gecis"].setCurrentIndex(1)
+    p.klip_kutulari["gecis"].activated.emit(1)
+    assert V.toplam(p.p) == 105 and p.gecis_k.isEnabled()
+    p.klip_kaydiricilari["isik"].degisti.emit(40.0)
+    p.hiz_k.degisti.emit(150.0)
+    p.hiz_k.degisti.emit(200.0)
+    p.adim()
+    assert (p.klip()["isik"], p.klip()["kare"], p.klip()["hiz"]) == (40, 30, 2.0)
+    p._oran_yaz("dikey")
+    assert (p.p["en"], p.p["boy"]) == (1080, 1920)
+    p.git(20)
+    p.e_dondur.trigger()
+    assert not p.klip()["hiz"] and not p.hiz_k.isVisibleTo(p.klip_kart) and len(kareler()) == 4
+    bekle(lambda: p.ekran.resim.height() == 960)
+    for _ in range(4):
+        p.e_geri.trigger()
+    assert kareler() == [60, 60] and p.p["en"] == 640 and V.toplam(p.p) == 120, (kareler(), p.p)
+
     c = p.cizgi  # ikinci klibi öne sürükle
     yer = lambda kare: QPoint(int(c.x(kare)), 60)
     QTest.mousePress(c, Qt.LeftButton, pos=yer(90))
@@ -399,9 +419,9 @@ def test_pencere(d):
 def test_bol():
     p = V.bos()
     p["medya"]["a"] = {"sure": 10.0}
-    p["klipler"] = [{"no": 1, "yol": "a", "bas": 2.0, "kare": 90, "ses": 1.0}]
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 2.0, "kare": 90, **V.KLIP}]
     assert V.bol(p, 0) is None and V.bol(p, 90) is None
-    assert V.bol(p, 30) == {"no": 2, "yol": "a", "bas": 3.0, "kare": 60, "ses": 1.0} and p["klipler"][0]["kare"] == 30
+    assert V.bol(p, 30) == {"no": 2, "yol": "a", "bas": 3.0, "kare": 60, **V.KLIP} and p["klipler"][0]["kare"] == 30
     assert V.kisalt(p, 2, -1, -500) == -90 and p["klipler"][1]["bas"] == 0 and p["klipler"][1]["kare"] == 150, "başı videonun başına dek geri uzar"
     assert V.kisalt(p, 2, 1, 999) == 150 and V.kisalt(p, 2, 1, -999) == -299 and V.kisalt(p, 1, -1, 99) == 29
     assert [k["kare"] for k in p["klipler"]] == [1, 1]
@@ -412,7 +432,7 @@ def test_yazi(d):
     import videoyazi as Y
     p = V.bos()
     p["medya"]["a"] = {"en": 640, "boy": 360, "fps": 30, "sure": 10.0, "ses": False, "donus": 0}
-    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 100, "ses": 1.0}, {"no": 2, "yol": "a", "bas": 5.0, "kare": 100, "ses": 1.0}]
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 100, **V.KLIP}, {"no": 2, "yol": "a", "bas": 5.0, "kare": 100, **V.KLIP}]
     y = V.yazi_ekle(p, 10, "Selam\nDünya", kare=60, renk="#ff0000", zemin="yok", boy=0.2)
     yaz, siyah = Y.Yazici(640, 360), np.zeros((360, 640, 4), np.uint8)
     for hareket in Y.HAREKETLER:
@@ -466,9 +486,129 @@ def test_yazi(d):
     assert V.proje_oku(d / "y.tvd")[0]["yazilar"] == p["yazilar"]
 
 
+def test_gecis(d):
+    """Geçişte klipler üst üste biner; hız, donuk kare, fotoğraf, renk ve yerleşim kareye ve sese doğru geçer."""
+    import videoefekt as F
+    a, b = video_uret(d / "a.mp4", hz=440), video_uret(d / "b.mp4", 640, 360, 30, 60, 880, (40, 60, 210))
+    p = V.bos()
+    for y in (a, b):
+        V.klip_ekle(p, y, V.bilgi(y))
+    k1, k2 = p["klipler"]
+    c = V.Cizer(640, 360)
+    orta = lambda i: c.kare(p, i)[180, 320, :3].astype(int)
+    ilk, son = orta(0), orta(119)
+    k2.update(gecis="erime", gecis_sure=0.5)
+    assert V.toplam(p) == 105 and [n for _, n in V.baslangiclar(p)] == [0, 45] and V.bul(p, 50)[0] is k2
+    assert abs(orta(44) - ilk).max() < 5 and abs(orta(60) - son).max() < 5 and abs(orta(52) - (ilk + son) / 2).max() < 14
+    for tur in F.GECISLER:
+        k2["gecis"] = tur
+        for i in (45, 52, 59):
+            assert c.kare(p, i).shape == (360, 640, 4)
+    k2["gecis"] = "siyah"
+    assert orta(52).max() < 40
+    k2["gecis"] = "sil"
+    im = c.kare(p, 52)
+    assert abs(im[180, 10, :3].astype(int) - son).max() < 5 and abs(im[180, -10, :3].astype(int) - ilk).max() < 5
+    assert V.bol(p, 46) is None and V.bol(p, 50) is None and V.bol(p, 35) is None and V.toplam(p) == 105, "geçişin dibinden bölünmez"
+    assert V.bol(p, 25) and V.toplam(p) == 105
+    del p["klipler"][1]
+    k1["kare"] = 60
+    k2["kare"] = 10
+    assert V.ortusme(p, k1, k2) == 5
+    k2.update(kare=60, gecis="yok")
+
+    k1["gecis"], p["karart"] = "erime", True
+    assert orta(0).max() < ilk.max() * 0.2 and orta(119).max() < 5 and abs(orta(60) - son).max() < 5
+    k1["gecis"], p["karart"] = "yok", False
+
+    V.hizlandir(p, k1, 2.0, 2.0)
+    assert k1["kare"] == 30 and [sayi(c.kare(p, i)) for i in (0, 10, 29)] == [0, 20, 58]
+    y = V.yazi_ekle(p, 45, "b'nin yarısı", kare=10)
+    eski = json.loads(json.dumps(p))
+    V.hizlandir(p, k2, 0.5, 2.0)
+    assert V.esle(eski, p) == 0 and (p["yazilar"][0]["yer"], p["yazilar"][0]["kare"]) == (60, 20), p["yazilar"]
+    V.hizlandir(p, k2, 1.0, 2.0)
+    q = V.bol(p, 10)
+    assert abs(q["bas"] - 20 / 30) < 1e-9 and V.kisalt(p, q["no"], -1, -99) == -10 and q["bas"] < 1e-9
+    del p["klipler"][1]
+    k1["kare"] = 30
+    don = V.dondur(p, 10)
+    assert [k["kare"] for k in p["klipler"]] == [10, 60, 20, 60] and [sayi(c.kare(p, i)) for i in (9, 10, 40, 69, 70)] == [18, 20, 20, 20, 20]
+    assert V.kisalt(p, don["no"], 1, 500) == 500 and V.kisalt(p, don["no"], -1, 550) == 550
+
+    r = np.zeros((300, 200, 3), np.uint8)
+    r[:150] = 255
+    import cv2
+    cv2.imwrite(str(d / "foto.png"), r)
+    foto = V.klip_ekle(p, d / "foto.png", V.bilgi(d / "foto.png"))
+    n = V.klip_bul(p, foto["no"])[1]
+    assert foto["kare"] == 150 and V.kisalt(p, foto["no"], 1, 999) == 999
+    im = c.kare(p, n + 100)
+    assert im[20, 320, 0] == 255 and im[-20, 320, 0] == 0 and not im[:, 100].any()
+    foto["don"] = 90
+    im = c.kare(p, n)
+    assert im[180, 560, 0] == 255 and im[180, 80, 0] == 0
+    foto["ayna"] = True
+    assert c.kare(p, n)[180, 80, 0] == 255
+    foto.update(don=0, ayna=False, sigdirma="doldur", kay=-100)
+    assert c.kare(p, n)[..., 0].min() == 255
+    foto["kay"] = 100
+    assert not c.kare(p, n)[..., :3].any()
+    foto.update(sigdirma="bulanik", kay=0)
+    im = c.kare(p, n)
+    assert im[10, 20, 0] > 100 and im[10, 320, 0] == 255
+    for h in F.HAREKETLER:
+        foto["hareket"] = h
+        assert c.kare(p, n + 40).shape == (360, 640, 4)
+    c.kapat()
+
+    x = np.full((8, 8, 4), (60, 120, 180, 255), np.uint8)
+    assert (F.renk(x, 0, 0, 0, 0) == x).all() and len(set(F.renk(x, 0, 0, 0, -100)[0, 0, :3])) == 1
+    assert F.renk(x, 50, 0, 0, 0)[0, 0, 1] > 140 and F.renk(x, 0, 0, 80, 0)[0, 0, 2] > 190 > 60 > F.renk(x, 0, 0, 80, 0)[0, 0, 0]
+    x = np.zeros((1, 256, 4), np.uint8)
+    x[0, :, :3] = np.arange(256)[:, None]
+    for g in (*F.GORUNUMLER.values(), (0, 100, 0, 0), (0, -100, 0, 0)):
+        assert (np.diff(F.renk(x, *g)[0, :, 1].astype(int)) >= 0).all(), g
+    p["oran"] = "dikey"
+    V.boyutla(p)
+    assert (p["en"], p["boy"]) == (1080, 1920)
+    foto.update(isik=30, gecis="kay")
+    V.proje_yaz(d / "g.tvd", p)
+    q, eksik = V.proje_oku(d / "g.tvd")
+    for y, z in zip(p["klipler"] + p["yazilar"], q["klipler"] + q["yazilar"]):
+        z["no"] = y["no"]  # numaralar yeniden verilir
+    assert q == p and not eksik
+
+
+def test_gecis_sesi(d):
+    p = V.bos()
+    p["medya"] = {y: {"sure": 4.0} for y in "ab"}
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 60, **V.KLIP}, {"no": 2, "yol": "b", "bas": 0.0, "kare": 60, **V.KLIP, "gecis": "erime", "gecis_sure": 1.0}]
+    sesler = {"a": np.full((4 * HIZ, 2), 16384, np.int16), "b": np.zeros((4 * HIZ, 2), np.int16)}
+    x = V.karistir(p, sesler, 0, 3 * HIZ)[0]
+    assert abs(x[HIZ // 2] - 0.5) < 1e-3 and abs(x[HIZ * 3 // 2] - 0.5 * 0.707) < 0.01 and x[2 * HIZ:].max() < 1e-3, "çapraz geçiş"
+    p["klipler"][0].update(ses_gir=0.5, ses_cik=0.0)
+    x = V.karistir(p, sesler, 0, HIZ)[0]
+    assert x[0] == 0 and abs(x[HIZ // 4] - 0.25) < 0.01
+    parca = np.concatenate([V.karistir(p, sesler, i, 700)[0] for i in range(0, HIZ - 700, 700)])
+    assert np.allclose(parca, x[:len(parca)]), "parça parça da aynı"
+    sesler = {"a": ton(440, 4 * HIZ)}
+    p["klipler"] = p["klipler"][:1]
+    p["klipler"][0].update(ses_gir=0.0, hiz=2.0, kare=60)
+    x = V.karistir(p, sesler, 0, 2 * HIZ)[0]
+    assert abs(baskin(x[HIZ // 2:HIZ]) - 880) < 5, "hazır olana dek perde değişir"
+    depo = V.SesDeposu()
+    depo.klasor, depo.sesler["a"] = d, sesler["a"]
+    depo.hizli("a", 2.0)
+    x = V.karistir(p, depo.sesler, 0, 2 * HIZ)[0]
+    print("hızlı sesin perdesi", baskin(x[HIZ // 2:HIZ]))
+    assert abs(baskin(x[HIZ // 2:HIZ]) - 440) < 8 and abs(x[HIZ:HIZ * 3 // 2]).max() > 0.3
+    depo.sesler.clear()
+
+
 def test_calinan():
     p = V.bos()
-    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 30, "ses": 0.5}, {"no": 2, "yol": "b", "bas": 1.0, "kare": 30, "ses": 1.0}]
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 30, **V.KLIP, "ses": 0.5}, {"no": 2, "yol": "b", "bas": 1.0, "kare": 30, **V.KLIP}]
     sesler = {"a": np.full((HIZ, 2), 16384, np.int16), "b": np.r_[np.zeros((HIZ, 2), np.int16), np.full((HIZ // 2, 2), -16384, np.int16)]}
     x = V.karistir(p, sesler, HIZ - 10, 20)
     assert np.allclose(x[:, :10], 0.25) and np.allclose(x[:, 10:], -0.5)
