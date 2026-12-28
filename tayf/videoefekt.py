@@ -128,6 +128,42 @@ def donustur(im, en, boy, sigdirma, kay, *yer):
     return t
 
 
+@lru_cache(8)
+def _perde_tablosu(renk, guc, yumusak):
+    """Her (Cr, Cb) ikilisinin ne kadar görüneceği. Parlaklığa bakılmaz: perdenin gölgesi de silinir."""
+    b = np.array([[[int(renk[i:i + 2], 16) for i in (5, 3, 1)]]], np.uint8)
+    _, cr, cb = (int(x) for x in cv2.cvtColor(b, cv2.COLOR_BGR2YCrCb)[0, 0])
+    y, x = np.mgrid[0:256, 0:256]
+    ic = 4 + guc * 0.9
+    return (np.clip((np.hypot(y - cr, x - cb) - ic) / (1 + yumusak * 0.9), 0, 1) * 255 + 0.5).astype(np.uint8).ravel()
+
+
+def perde(im, renk, guc, yumusak):
+    """(görünürlük, perdenin yansıyan rengi alınmış kare)"""
+    y = cv2.cvtColor(im, cv2.COLOR_BGR2YCrCb)
+    a = _perde_tablosu(renk, guc, yumusak)[y[..., 1].astype(np.uint16) << 8 | y[..., 2]]
+    b, g, r, x = cv2.split(im)
+    R, G, B = (int(renk[i:i + 2], 16) for i in (1, 3, 5))
+    if G > max(R, B):
+        g = cv2.min(g, cv2.max(r, b))
+    elif B > max(R, G):
+        b = cv2.min(b, cv2.max(r, g))
+    return a, cv2.merge((b, g, r, x))
+
+
+def perde_bul(im):
+    """Karenin kenarlarında yaygın olan canlı renk (#rrggbb) ya da None."""
+    h, w = im.shape[:2]
+    p = max(1, h // 12), max(1, w // 12)
+    L = np.concatenate([x.reshape(-1, im.shape[2])[:, :3] for x in (im[:p[0]], im[:, :p[1]], im[:, -p[1]:])])
+    c = cv2.cvtColor(L[None], cv2.COLOR_BGR2YCrCb)[0].astype(int)
+    canli = np.hypot(c[:, 1] - 128, c[:, 2] - 128) > 24
+    if canli.mean() < 0.4:
+        return None
+    b, g, r = np.median(L[canli], 0).astype(int)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
 KARISIMLAR = {"normal": "Normal", "carp": "Koyulaştır (çarpma)", "ekran": "Aydınlat (ekran)", "ortus": "Kontrast (örtüşme)", "topla": "Işık ekle", "koyu": "Koyu olan", "acik": "Açık olan", "fark": "Fark"}
 
 

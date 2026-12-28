@@ -6,6 +6,7 @@ Klipler art arda, boşluksuz durur; süreleri projenin karesiyle sayılır. Öni
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -25,7 +26,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 6
+SURUM = 7
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -160,7 +161,7 @@ ORANLAR = {"ilk": ("İlk klipten", None), "yatay": ("Yatay 16:9", (1920, 1080)),
 
 
 # Üst katmanda duran klibin fazladan ayarları; belir, kaybol: saniye. Listede sonra gelen üsttedir.
-UST = {"mod": "normal", "belir": 0.0, "kaybol": 0.0}
+UST = {"mod": "normal", "belir": 0.0, "kaybol": 0.0, "perde": False, "perde_renk": "#00c000", "perde_guc": 35, "perde_yumusak": 20}
 
 
 def bos():
@@ -566,21 +567,22 @@ class Cizer:
         im = self._klip_karesi(p, k, an(p, k, a))
         if im is None:
             return
-        im = self._renkli(im, k)
+        im, a_ = videoefekt.don(im, k["don"], k["ayna"]), None
+        if k["perde"]:
+            a_, im = videoefekt.perde(im, k["perde_renk"], k["perde_guc"], k["perde_yumusak"])
+        x = videoefekt.renk(im, *(k[r] for r in videoefekt.RENKLER))
+        im = x.copy() if x is im else x  # okuyucunun karesi değişmesin
         d, fps = anahtar.coz(k, a), p["fps"]
         guc = d["opak"] * min(1, (a + 1) / max(1, k["belir"] * fps), (k["kare"] - a) / max(1, k["kaybol"] * fps))
         if p["medya"][k["yol"]].get("resim"):
             im[..., :3] = cv2.min(im[..., :3], cv2.cvtColor(im[..., 3], cv2.COLOR_GRAY2BGR))  # renk ayarı saydam yeri aydınlatmasın
         else:
             im[..., 3] = 255
+        if a_ is not None:
+            im = cv2.multiply(im, cv2.merge((a_, a_, a_, a_)), scale=1 / 255)
         x = videoefekt.katman(im, self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in KLIP_ANAHTAR if ad != "opak"), guc)
         if x:
             videoefekt.karis(alt, *x, k["mod"])
-
-    @staticmethod
-    def _renkli(im, k):
-        y = videoefekt.renk(videoefekt.don(im, k["don"], k["ayna"]), *(k[r] for r in videoefekt.RENKLER))
-        return y.copy() if y is im else y
 
     def _klip(self, p, k, a):
         """Klibin a. karesi, ayarları uygulanmış ve çerçeveye oturmuş."""
@@ -936,7 +938,8 @@ def proje_oku(yol):
             p["klipler"].append(_klip_oku(p, k, yeni[k["yol"]]))
         for k in d.get("ustler", []):
             x = {**_klip_oku(p, k, yeni[k["yol"]]), "gecis": "yok", "yer": max(0, int(k["yer"])), "mod": _secim(k.get("mod"), videoefekt.KARISIMLAR, "normal")}
-            p["ustler"].append({**x, **{a: min(30.0, max(0.0, float(k.get(a, 0)))) for a in ("belir", "kaybol")}})
+            p["ustler"].append({**x, **{a: min(30.0, max(0.0, float(k.get(a, 0)))) for a in ("belir", "kaybol")}, "perde": bool(k.get("perde")), "perde_renk": str(k["perde_renk"]) if re.fullmatch("#[0-9a-f]{6}", str(k.get("perde_renk"))) else UST["perde_renk"],
+                                **{a: min(100, max(0, int(k.get(a, UST[a])))) for a in ("perde_guc", "perde_yumusak")}})
         for y in d.get("yazilar", []):
             p["yazilar"].append(_yazi_oku(p, y))
         for s in d.get("sesler", []):
