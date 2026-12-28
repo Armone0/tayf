@@ -111,7 +111,7 @@ def gec(p, i, j):
 
 def _birlestir(p, a, b):
     """Aynı kameranın kesintisiz süren iki klibini tek klip yapar; ayarları ayrıysa dokunmaz."""
-    ayni = all(a[x] == b[x] for x in ("yol", "kamera", "ses", "ses_fx", "sabit", *video.GORUNUS)) and not a["anahtar"] and not b["anahtar"] and b["gecis"] == "yok"
+    ayni = all(a[x] == b[x] for x in ("yol", "kamera", "ses", "ses_fx", "sabit", "akis", *video.GORUNUS)) and not a["anahtar"] and not b["anahtar"] and b["gecis"] == "yok"
     if not ayni or abs(video.an(p, a, a["kare"]) - b["bas"]) > 0.5 / p["fps"]:
         return False
     a["kare"], a["ses_cik"] = a["kare"] + b["kare"], b["ses_cik"]

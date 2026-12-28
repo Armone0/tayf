@@ -226,6 +226,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Sahnelere bölme:** tek parça bir videoyu görüntünün değiştiği yerlerden kendisi böler.
 - **Tek renk:** yalnız maviyi koyulaştır, yeşili canlandır ya da tek rengi bırakıp kalanı siyah beyaz yap.
 - **Renk eşitleme:** iki klibi yan yana koy, birinin ışığını ve rengini öbürüne benzet.
+- **Akıcı ağır çekim:** yavaşlatılan klibin ara karelerini Tepegöz çizer.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
