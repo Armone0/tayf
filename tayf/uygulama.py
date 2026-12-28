@@ -1926,20 +1926,9 @@ class Pencere(AnaPencere):
 
     def _lut_al(self, yol):
         try:
-            self._lut_yaz(self._lut_sakla(Path(yol).stem, Path(yol).read_text(encoding="utf-8", errors="replace")))
+            self._lut_yaz(dosya.lut_sakla(Path(yol).stem, Path(yol).read_text(encoding="utf-8", errors="replace")))
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "LUT açılamadı", str(e))
-
-    @staticmethod
-    def _lut_sakla(ad, metin):
-        """Kopyasını uygulamanın klasörüne koyar: asıl dosya taşınsa da fotoğraf aynı görünür."""
-        islem.lut_oku(metin)
-        ad = "".join(h for h in ad if h.isalnum() or h in " -_")[:60].strip() or "lut"
-        ad = f"{ad}-{hashlib.sha256(metin.encode()).hexdigest()[:8]}.cube"
-        islem.LUT_KLASOR.mkdir(parents=True, exist_ok=True)
-        if not (islem.LUT_KLASOR / ad).exists():
-            dosya.bayt_yaz(islem.LUT_KLASOR / ad, metin.encode("utf-8"))
-        return ad
 
     def _lut_yaz(self, ad):
         self.p["lut"], self.p["lut_guc"] = ad, 100.0 if ad else 0.0
@@ -1985,7 +1974,7 @@ class Pencere(AnaPencere):
             if not isinstance(d, dict) or not isinstance(d.get("ayar"), dict):
                 raise ValueError("Bu dosya bir Tayf tarifi değil")
             p = islem.temizle({k: v for k, v in d["ayar"].items() if k not in islem.YEREL})
-            p["lut"] = self._lut_sakla(p["lut"][:-14] if p["lut"] else "lut", d["lut"]) if isinstance(d.get("lut"), str) else None
+            p["lut"] = dosya.lut_sakla(p["lut"][:-14] if p["lut"] else "lut", d["lut"]) if isinstance(d.get("lut"), str) else None
             kok = ad = str(d.get("ad") or yol.stem).strip()[:40] or "Tarif"
             n = 2
             while ad in self.hazirlar or ad in HAZIR:

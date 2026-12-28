@@ -368,6 +368,21 @@ def test_pencere(d):
     p.efekt_k.activated[str].emit("Eski film")
     assert p.klip()["gren"] == 55 and p.klip_kaydiricilari["gren"].deger() == 55
     p.e_geri.trigger()
+    p.gosterge_kart.kart.baslik.mousePressEvent(None)
+    p.tekerler["golge"].degisti.emit(200.0, 60.0)
+    p.denge_isik["parlak"].degisti.emit(10.0)
+    p.egri.ayarla([[0.0, 0.0], [0.5, 0.8], [1.0, 1.0]], "rgb")
+    p.egri.degisti.emit()
+    p.adim()
+    assert p.klip()["denge"] == {"golge": [200.0, 60.0, 0.0], "parlak": [0.0, 0.0, 10.0]} and p.klip()["egri"] == {"rgb": [[0, 0], [0.5, 0.8], [1, 1]]}
+    bekle(lambda: p.dalga.pixmap() is not None)
+    if cikti:
+        p.grab().save(str(cikti / "video-renk.png"))
+    p.e_ayar.trigger()
+    assert p.ust()["yol"] == V.AYAR and p.liste.count() == 2 and not p.goruntu_kart.isVisibleTo(p.panel) and not p.e_uste.isEnabled()
+    p.e_geri.trigger()
+    p.e_geri.trigger()
+    p.sec(p.p["klipler"][0]["no"])
     p.git(10)
     elmas = {adlar: b for b, adlar in p.elmaslar}
     elmas["boyut",].click()
@@ -794,6 +809,57 @@ def test_anahtar(d):
     V.proje_yaz(d / "a.tvd", p)
     q, _ = V.proje_oku(d / "a.tvd")
     assert q["klipler"][0]["anahtar"] == k["anahtar"] and q["yazilar"][0]["anahtar"] == y["anahtar"] != {}
+
+
+def test_renklendir(d):
+    """Eğri, renk dengesi, LUT; ayar katmanı altındaki her şeye uygulanır."""
+    import cv2
+    import dosya
+    import islem
+    import videoefekt as F
+    x = np.zeros((4, 256, 4), np.uint8)
+    x[..., :3] = np.arange(256)[None, :, None]
+    x[..., 3] = 255
+    k = {**V.KLIP}
+    assert (F.renklendir(x, k) == x).all()
+    y = F.renklendir(x, {**k, "egri": {"rgb": [[0.0, 0.0], [0.5, 0.7], [1.0, 1.0]], "b": [[0.0, 0.2], [1.0, 1.0]]}})[0]
+    assert abs(int(y[128, 2]) - 179) <= 2 and y[0, 0] > 60 and y[0, 2] == 0 and (np.diff(y[:, 2].astype(int)) >= 0).all() and (y[..., 3] == 255).all()
+    y = F.renklendir(x, {**k, "denge": {"golge": [0.0, 100.0, 0.0]}})[0].astype(int)  # gölgeler kırmızıya
+    assert y[40, 2] > 60 and y[40, 0] < 40 and abs(y[250, :3] - 250).max() <= 2
+    y = F.renklendir(x, {**k, "denge": {"parlak": [240.0, 0.0, -60.0]}})[0].astype(int)
+    assert y[250, 1] < 225 and abs(y[20, 1] - 20) <= 1
+    islem.LUT_KLASOR = d / "lut"
+    g = np.linspace(0, 1, 9)
+    metin = "LUT_3D_SIZE 9\n" + "\n".join(f"{r ** 1.5:.6f} {q:.6f} {1 - b:.6f}" for b in g for q in g for r in g)  # maviyi ters çevirir
+    ad = dosya.lut_sakla("deneme", metin)
+    im = np.random.default_rng(1).integers(0, 256, (90, 160, 4), np.uint8)
+    y = F.renklendir(im, {**k, "lut": ad})
+    z = islem.lut_uygula(im[..., 2::-1].astype(np.float32) / 255, islem.lut_tablosu(ad)) * 255
+    assert abs(y[..., 2::-1] - z).max() < 1.6 and (y[..., 3] == im[..., 3]).all()
+    assert abs(F.renklendir(im, {**k, "lut": ad, "lut_guc": 50})[..., 0].astype(int) - 127).max() <= 2 and (F.renklendir(im, {**k, "lut": "yok.cube"}) == im).all()
+    assert F.dalga(im).shape == (128, 256, 4)
+
+    cv2.imwrite(str(d / "a.png"), np.full((360, 640, 3), 100, np.uint8))
+    p = V.bos()
+    V.klip_ekle(p, d / "a.png", V.bilgi(d / "a.png"))
+    p.update(en=640, boy=360)
+    u = V.ust_ekle(p, 0, d / "a.png", p["medya"][str(d / "a.png")])
+    u["isik"] = 50
+    a = V.ayar_ekle(p, 30)
+    a.update(doygunluk=-100, lut=ad, denge={"orta": [10.0, 20.0, 5.0]}, egri={"g": [[0.0, 0.0], [1.0, 0.5]]})
+    c = V.Cizer(640, 360)
+    once, sonra = c.kare(p, 29), c.kare(p, 31)
+    assert once[180, 30, 0] == 100 != once[90, 480, 0]
+    for y, q in ((180, 30), (90, 480)):
+        assert abs(int(sonra[y, q, 0]) - int(F.renklendir(once[y:y + 1, q:q + 1], a)[0, 0, 0])) <= 1, "alttaki katmana da işler"
+    a["opak"] = 0.0
+    assert (c.kare(p, 31) == once).all()
+    c.kapat()
+    V.proje_yaz(d / "r.tvd", p)
+    q, eksik = V.proje_oku(d / "r.tvd")
+    for y, z in zip(p["klipler"] + p["ustler"], q["klipler"] + q["ustler"]):
+        z["no"] = y["no"]
+    assert q == p and not eksik
 
 
 def test_ust(d):

@@ -7,6 +7,8 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
+import islem
+
 GECISLER = {"yok": "Yok", "erime": "Erime", "siyah": "Siyahtan geçiş", "beyaz": "Beyazdan geçiş", "kay": "Kayma", "sil": "Silinme", "yakin": "Yakınlaşma"}
 SIGDIRMALAR = {"sigdir": "Tamamı görünsün", "doldur": "Çerçeveyi doldursun", "bulanik": "Kenarlar bulanık dolsun"}
 HAREKETLER = {"yok": "Yok", "yakinlas": "Yavaşça yakınlaş", "uzaklas": "Yavaşça uzaklaş", "saga": "Sağa süzül", "sola": "Sola süzül"}
@@ -37,6 +39,64 @@ def renk(im, isik, kontrast, sicaklik, doygunluk):
         m[3, 3] = 1
         im = cv2.transform(im, m)
     return im
+
+
+KANALLAR = {"rgb": "Bütün renkler", "r": "Kırmızı", "g": "Yeşil", "b": "Mavi"}
+BOLGELER = {"golge": "Gölgeler", "orta": "Orta tonlar", "parlak": "Parlaklar"}
+
+
+@lru_cache(32)
+def _ince_tablo(egri, denge):
+    """Eğrilerin ve renk dengesinin birlikte 256 değerlik tablosu, BGRX. egri, denge: _anahtari()'nın verdiği."""
+    x = np.arange(256) / 255
+    t = np.repeat(x[:, None], 3, 1)
+    for bolge, ton, miktar, isik in denge:
+        r = math.radians(ton)
+        v = np.array([math.cos(r - a * 2 * math.pi / 3) for a in (2, 1, 0)]) * miktar * 0.002 + isik * 0.002  # mavi, yeşil, kırmızı
+        agirlik = {"golge": (1 - t) ** 2, "orta": 4 * t * (1 - t), "parlak": t ** 2}[bolge]
+        t = np.clip(t + v * agirlik, 0, 1)
+    e = dict(egri)
+    for i, ad in enumerate("bgr"):
+        for n in (e.get(ad), e.get("rgb")):
+            if n:
+                t[:, i] = np.clip(islem.egri_deger(n, t[:, i]), 0, 1)
+    return (np.column_stack([t, x]) * 255 + 0.5).astype(np.uint8).reshape(256, 1, 4)
+
+
+def _anahtari(d):
+    return tuple((ad, tuple(map(tuple, n))) for ad, n in d["egri"].items()), tuple((b, *x) for b, x in d["denge"].items() if any(x[1:]))
+
+
+def renklendir(im, d):
+    """Klibin bütün renk ayarları: ışık ve doygunluk, eğriler ve renk dengesi, renk tablosu (LUT). d: ayarları."""
+    im = renk(im, *(d[r] for r in RENKLER))
+    egri, denge = _anahtari(d)
+    if egri or denge:
+        im = cv2.LUT(im, _ince_tablo(egri, denge))
+    if d["lut"] and d["lut_guc"] and islem.lut_tablosu(d["lut"]) is not None:
+        y = _lut(im, d["lut"])
+        im = cv2.addWeighted(im, 1 - d["lut_guc"] / 100, y, d["lut_guc"] / 100, 0) if d["lut_guc"] < 100 else y
+    return im
+
+
+@lru_cache(2)
+def _lut_farki(ad):
+    """LUT'un her rengi ne kadar değiştirdiği: kanal başına 128 adım, BGRX int16."""
+    x = (np.arange(128, dtype=np.float32) * 2 + 0.5) / 255
+    g, r = np.meshgrid(x, x, indexing="ij")
+    L = []
+    for b in x:  # satır yeşil, sütun kırmızı
+        rgb = np.dstack([r, g, np.full_like(r, b)])
+        f = np.clip(islem.lut_uygula(rgb, islem.lut_tablosu(ad)), 0, 1) - rgb
+        L.append(np.dstack([f[..., ::-1] * 255, np.zeros_like(r)]))
+    return np.round(np.stack(L)).astype(np.int16).view(np.uint64).ravel()
+
+
+def _lut(im, ad):
+    """islem.lut_uygula'nın hızlısı: renge değil, tablonun yaptığı farka bakılır; fark yavaş değiştiği için basamak görünmez."""
+    x = np.ascontiguousarray(im).view(np.uint32)[..., 0]
+    f = _lut_farki(ad)[(x & 0xFE) << 13 | (x >> 9 & 0x7F) << 7 | x >> 17 & 0x7F]
+    return cv2.add(im, f[..., None].view(np.int16), dtype=cv2.CV_8U)
 
 
 def don(im, derece, ayna):
@@ -264,6 +324,20 @@ def suzul(im, tur, o):
     x = {"saga": 1 - o, "sola": o}.get(tur, 0.5)  # görünen parçanın yeri
     m = np.array([[b, 0, -(b - 1) * w * x], [0, b, -(b - 1) * h * 0.5]], np.float32)
     return cv2.warpAffine(im, m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+def dalga(im, en=256, boy=128):
+    """Dalga göstergesi (BGRX): soldan sağa karenin sütunları, aşağıdan yukarı o sütundaki renklerin değeri."""
+    im = cv2.resize(im, (en, min(im.shape[0], 270)), interpolation=cv2.INTER_NEAREST)
+    x = np.zeros((boy, en, 4), np.float32)
+    sutun = np.broadcast_to(np.arange(en), im.shape[:2]).ravel()
+    for i in range(3):
+        satir = boy - 1 - (im[..., i].ravel().astype(int) * boy >> 8)
+        x[..., i] = np.bincount(satir * en + sutun, minlength=en * boy).reshape(boy, en)
+    x = np.minimum(255, 255 * (x / im.shape[0] * 14) ** 0.6).astype(np.uint8)
+    for j in (0, boy // 4, boy // 2, 3 * boy // 4, boy - 1):
+        x[j] = np.maximum(x[j], 60)
+    return x
 
 
 def karart(im, guc):

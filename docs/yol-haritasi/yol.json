@@ -207,7 +207,8 @@
   {"id": "videoust", "ad": "Video: üst görüntü katmanı ve karışım biçimleri", "m": "video", "d": "bitti", "bekler": ["videoseskare"], "not": "Video üstüne video, fotoğraf ya da logo.", "pr": 192},
   {"id": "videoperde", "ad": "Video: yeşil perde", "m": "video", "d": "bitti", "bekler": ["videoust"], "not": "Rengi kendisi bulur; gölgeli zemini de siler.", "pr": 193},
   {"id": "videoefekt", "ad": "Video: görüntü efektleri", "m": "video", "d": "bitti", "bekler": ["videoperde"], "not": "Bulanıklık, keskinlik, mozaik, parlama, köşe karartma, film greni, renk kayması.", "pr": 194},
-  {"id": "videoileri", "ad": "Video: gelişmiş renk, maske, kesme ve ses araçları", "m": "video", "d": "simdi", "bekler": ["videoefekt"], "not": "Her biri ayrı eklenir."},
+  {"id": "videorenk", "ad": "Video: gelişmiş renk", "m": "video", "d": "bitti", "bekler": ["videoefekt"], "not": "Eğriler, gölge/orta/parlak dengesi, LUT, ayar katmanı, renk göstergeleri.", "pr": 195},
+  {"id": "videoileri", "ad": "Video: maske, kesme ve ses araçları", "m": "video", "d": "simdi", "bekler": ["videorenk"], "not": "Her biri ayrı eklenir."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[

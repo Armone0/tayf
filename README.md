@@ -211,6 +211,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Üst katman:** videonun üstüne video, fotoğraf ya da logo; sekiz karışım biçimi
 - **Yeşil perde:** düz renkli zemin tek tıkla silinir
 - **Efektler:** bulanıklık, mozaik, parlama, film greni ve öbürleri; hepsi zamanla değişebilir
+- **Gelişmiş renk:** eğriler, gölge/orta/parlak tekerlekleri, LUT, bütün klipleri birden renklendiren ayar katmanı ve renk göstergeleri.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
