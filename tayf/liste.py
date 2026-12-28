@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import akis
+import barkod
 import qr
 from arsiv import duz
 from sayfa import EN_COK, NUMARA
@@ -46,11 +47,11 @@ def tablo(sutunlar, satirlar):
 
 def _metni(k):
     """Akan yazıda bütün metin: alan iki kutuya bölünmüş olabilir."""
-    return k.yazi.get("akis", {}).get("tam", k.yazi["metin"]) if k.yazi else (k.vektor or {}).get("qr", "")
+    return k.yazi.get("akis", {}).get("tam", k.yazi["metin"]) if k.yazi else (v := k.vektor or {}).get("qr") or v.get("barkod", {}).get("metin", "")
 
 
 def alanlar(katmanlar):
-    """Yazılarda ve QR kodlarda geçen {ad}'lar; sayfa numarası sayılmaz."""
+    """Yazılarda, QR kodlarda ve barkodlarda geçen {ad}'lar; sayfa numarası sayılmaz."""
     return list(dict.fromkeys(a for k in katmanlar for a in ALAN.findall(_metni(k)) if f"{{{a}}}" != NUMARA))
 
 
@@ -79,8 +80,13 @@ def _doldur(k, satir, no=0):
     elif k.yazi:
         k.yazi["metin"] = yeni
         k.degisti()
-    else:
+    elif k.vektor.get("qr"):
         qr.yaz(k, yeni)
+    else:
+        try:
+            barkod.yaz(k, {**k.vektor["barkod"], "metin": yeni})
+        except ValueError as h:
+            raise ValueError(f"Listenin {no + 1}. satırındaki barkod “{yeni}” çizilemedi. {h}") from h
     return k
 
 

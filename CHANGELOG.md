@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Barkod:** *Katman > Barkod* (Tulpar, Ulukayın ve Umay) ürün (EAN-13, EAN-8, UPC-A), koli (ITF-14) ve harf rakam (Code 128, Code 39) barkodu çizer. Eksik denetim rakamını hesaplar, yanlış numarayı söyler. Vektördür, baskıda standart boyda gelir; *Listeden üret* ile her sayfanınki ayrı olur.
+
 ### Değiştirildi
 
 - **Ana menünün kartları ışıklandı:** kolun ışığı karta dalının renginde yukarıdan dökülür, kenar çizgisi aşağı doğru söner; üstüne gelince ışık güçlenir. *Yakında* kartları sönük kalır.

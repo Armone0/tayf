@@ -175,7 +175,7 @@
   {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "ulukayin", "d": "plan", "bekler": ["2.1"]},
   {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "plan"},
   {"id": "4.5", "ad": "Sayfadan sayfaya akan metin", "m": "ulukayin", "d": "bitti", "pr": 160},
-  {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "plan", "ilgili": ["qr"]},
+  {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "bitti", "ilgili": ["qr"], "not": "Ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar."},
   {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "plan"},
   {"id": "4.8", "ad": "Matbaa için CMYK PDF", "m": "ulukayin", "d": "bitti", "pr": 160},
   {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]},

@@ -17,7 +17,7 @@ from PIL import Image
 from PyQt5.QtCore import QEvent, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QMouseEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QFileDialog, QMessageBox
+from PyQt5.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import katman as K
@@ -263,6 +263,65 @@ def test_metin(cek):
     finally:
         K.YaziPenceresi.exec_ = eski
     assert s.katman().yazi["metin"] == "kısa" and s.katman().kutulu()
+    kapat(p)
+
+
+def test_barkod(d, cek):
+    """Barkodlar ölçünlerine uyar; pencereden ve listeden değişir, dosyada kalır, zemini okuyucunun istediği boşluğu korur."""
+    import barkod
+    import liste
+    assert barkod.duzelt("ean13", "400638133393") == "4006381333931" and barkod.duzelt("upca", "0-36000-29145-2") == "036000291452"
+    for tur, kotu in (("ean13", "4006381333932"), ("ean13", "12"), ("ean8", "x"), ("code128", "ş"), ("code39", "a*"), ("code128", " "), ("itf14", "1" * 15), ("code128", "a" * 81)):
+        try:
+            barkod.duzelt(tur, kotu)
+            raise AssertionError((tur, kotu))
+        except ValueError:
+            pass
+    assert len(set(barkod._128)) == 107 and all(sum(map(int, x)) == 11 for x in barkod._128[:-1]) and len(set(barkod._39.values())) == 44
+    assert barkod.cizgiler("code128", "PJJ123C") == "".join(barkod._enler(barkod._128[k]) for k in (104, 48, 42, 42, 17, 18, 19, 35, 55, 106))
+    assert barkod.cizgiler("code128", "1234") == "".join(barkod._enler(barkod._128[k]) for k in (105, 12, 34, 82, 106)), "rakamlar ikişer ikişer"
+
+    def kod(L, w=600, h=800):
+        a = K.dizi(K.birlestir(L, w, h))[:, :w, :3].copy()
+        return cv2.barcode.BarcodeDetector().detectAndDecodeWithType(cv2.resize(a, None, fx=2, fy=2))[1]
+    p = pencere({**KUCUK, "dpi": 300, "kenar": 3.0})
+    s = p.s
+    eski, uyari = barkod.BarkodPenceresi.exec_, QMessageBox.warning
+    try:
+        def doldur(x, tur, metin):
+            x.tur.setCurrentIndex(x.tur.findData(tur))
+            x.metin.setText("123")
+            assert not x.tamam.isEnabled() and "rakam" in x.durum.text()
+            x.metin.setText(metin)
+            assert x.tamam.isEnabled() and not x.gorunus.pixmap().isNull()
+            cek(x, "47_barkod")
+            return QDialog.Accepted
+        barkod.BarkodPenceresi.exec_ = lambda x: doldur(x, "ean13", "400638133393")
+        p.barkod_sec()
+        z, k = s.katmanlar
+        assert z.grup == k.grup > 0 and "4006381333931" in kod(s.katmanlar)
+        s.aktif, yer = 1, (k.x, k.y)
+        barkod.BarkodPenceresi.exec_ = lambda x: doldur(x, "ean8", "{Kod}")
+        p.barkod_sec()
+        z, k = s.katmanlar
+        assert (k.x, k.y) == yer and k.vektor["barkod"]["metin"] == "{Kod}" and z.vektor["w"] > k.vektor["w"], "zemin yeni ene uyar"
+    finally:
+        barkod.BarkodPenceresi.exec_, QMessageBox.warning = eski, uyari
+    belge = p._belge()
+    S.belge_yaz(d / "b.tsf", belge)
+    belge = S.belge_oku(d / "b.tsf")
+    assert belge["sayfalar"][0][1].vektor["barkod"]["tur"] == "ean8" and liste.alanlar(belge["sayfalar"][0]) == ["Kod"]
+    b = liste.uret(belge, [{"kod": "8690000"}, {"kod": "12345670"}])
+    assert "86900003" in kod(b["sayfalar"][0]) and "12345670" in kod(b["sayfalar"][1])
+    try:
+        liste.uret(belge, [{"kod": "8690000"}, {"kod": "1"}])
+        raise AssertionError
+    except ValueError as h:
+        assert "2. satır" in str(h)
+    uzun = barkod.katmanlar({"tur": "code128", "metin": "A", "yazili": True}, 0, 0, 2)[1]
+    en = uzun.vektor["w"]
+    barkod.yaz(uzun, {"tur": "code128", "metin": "Uzun bir icerik", "yazili": True})
+    assert abs(uzun.vektor["w"] - en) < 1, "listeden gelen uzun içerik zemine sığar"
     kapat(p)
 
 
@@ -793,7 +852,7 @@ if __name__ == "__main__":
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
         for ad, f in (("sayfalar", test_sayfalar), ("fare", lambda: test_fare(cek)), ("ana sayfa", lambda: test_ana_sayfa(cek)),
-                      ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
+                      ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("barkod", lambda: test_barkod(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
                       ("aktar", lambda: test_aktar(Path(d), cek)), ("pencere", test_pencere), ("bolum", lambda: test_bolum(cek)),
                       ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("gorunus", lambda: test_gorunus(cek))):
             f()
