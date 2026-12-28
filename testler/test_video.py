@@ -934,6 +934,11 @@ def test_pencere(d):
         w_.grab().save(str(cikti / "yukseklik.png"))
         w_.close()
     p.duzeye_getir(None)
+    p.sec(p.p["sesler"][0]["no"])
+    assert p.m_uydur.isVisibleTo(p.muzik_kart)
+    p.muzik_uydur()  # kısacık müzik olduğu gibi kalır
+    bekle(lambda: not p.uzun)
+    assert p.muzik()["yol"] == str(d / "m.wav")
     assert not p.p["duzey"]
     assert p.muzik_kart.isVisible() and (p.muzik()["yer"], p.muzik()["kare"]) == (15, 90) and p.liste.count() == 3 and not p.bekleyen
     p.m_kis.click()
@@ -1210,6 +1215,22 @@ def test_pencere_dosya(d):
     p.e_sahne.trigger()
     bekle(lambda: not p.uzun)
     assert [x["kare"] for x in p.p["klipler"]] == [30, 20] and p.uzun_d.isHidden() and len(p.secilenler()) == 2
+
+    import ses  # müziği videonun süresine uydurma
+    cv2.imwrite(str(d / "f.png"), np.full((360, 640, 3), 90, np.uint8))
+    ses.yaz(d / "sarki.wav", sarki(40).T / 32768, "WAV, 16 bit")
+    p.ekle([d / "f.png"])
+    bekle(lambda: not p.bekleyen)
+    p.p["klipler"][-1]["kare"] = 1000
+    p.adim()
+    p.git(0)
+    p.ekle([d / "sarki.wav"])
+    bekle(lambda: p.p["sesler"])
+    p.sec(p.p["sesler"][0]["no"])
+    p.m_uydur.click()
+    bekle(lambda: not p.uzun)
+    m = p.muzik()
+    assert "(0.35).wav" in m["yol"] and Path(m["yol"]).is_file() and 900 < m["kare"] <= 1050 and m["bas"] == 0, m
     L = list(d.glob("* paketi/*.tvd"))
     assert len(L) == 1 and not V.proje_oku(L[0])[1] and len(list(L[0].parent.glob("Dosyalar/*.mp4"))) == 2
     p.kayitli = p.gecmis[p.sira]
@@ -2024,6 +2045,39 @@ def test_gecis_sesi(d):
     print("hızlı sesin perdesi", baskin(x[HIZ // 2:HIZ]))
     assert abs(baskin(x[HIZ // 2:HIZ]) - 440) < 8 and abs(x[HIZ:HIZ * 3 // 2]).max() > 0.3
     depo.sesler.clear()
+
+
+def sarki(olcu):
+    """120 vuruşluk, sekiz saniyede bir yinelenen, açılarak başlayıp kısılarak biten yapay şarkı; (n, 2) int16."""
+    r, x = np.random.default_rng(1), np.zeros(olcu * 2 * HIZ + HIZ)
+    t = np.arange(int(0.9 * HIZ)) / HIZ
+    for v in range(olcu * 4):
+        i = v * HIZ // 2
+        for f in ((220, 261.6, 329.6), (174.6, 220, 261.6), (261.6, 329.6, 392), (196, 246.9, 293.7))[v // 4 % 4]:
+            x[i:i + len(t)] += 0.12 * np.sin(2 * np.pi * f * (2 if v % 4 == 3 else 1) * t) * np.exp(-2 * t)
+        x[i:i + 2000] += r.normal(0, 0.15, 2000) * np.exp(-np.arange(2000) / 300)
+    x[:4 * HIZ] *= np.linspace(0.1, 1, 4 * HIZ)
+    x[-4 * HIZ:] *= np.linspace(1, 0, 4 * HIZ)
+    return (np.stack([x, x], 1) * 20000).clip(-32767, 32767).astype(np.int16)
+
+
+def test_uydur():
+    """Müzik vuruşu ve akor sırası bozulmadan kısalır, uzar; başı ve sonu kendisinindir."""
+    import videomuzik as M
+    s = sarki(40)  # 81 saniye
+    for hedef in (33, 57, 130):
+        t = time.perf_counter()
+        L = M.uydur(s, hedef)
+        y = M.birlestir(s, L)
+        print(f"müzik {hedef} sn -> {y.shape[1] / HIZ:.1f}, {len(L)} parça, {time.perf_counter() - t:.1f} sn sürdü")
+        assert len(L) > 1 and abs(y.shape[1] / HIZ - hedef) < 4.5 and L[0][0] == 0 and L[-1][1] == len(s)
+        for (_, a), (b, _) in zip(L, L[1:]):
+            assert abs((b - a) / HIZ * 2 - round((b - a) / HIZ * 2)) < 0.02, "vuruş kaymaz"
+        i = L[0][1]  # ek yerinde ne boşluk ne patlama
+        yuk = [float(np.sqrt((y[:, j:j + HIZ // 2] ** 2).mean())) for j in range(i - HIZ, i + HIZ, HIZ // 2)]
+        assert max(yuk) < 1.6 * min(yuk), yuk
+        assert np.abs(y[0, :HIZ] - s[:HIZ, 0] / 32768).max() < 1e-4 and np.abs(y[0, -HIZ:] - s[-HIZ:, 0] / 32768).max() < 1e-4
+    assert M.uydur(s[:2 * HIZ], 30) == [(0, 2 * HIZ)] and M.uydur(s, 30, dur=lambda: True) is None
 
 
 def test_yukseklik(d):

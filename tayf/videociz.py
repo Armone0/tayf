@@ -28,6 +28,7 @@ import videohafif
 import videokamera
 import videokaynak
 import videomaske
+import videomuzik
 import videopencere
 import videosabit
 import videosahne
@@ -489,9 +490,50 @@ class VideoPenceresi(AnaPencere):
         self.m_cik.degisti.connect(lambda v: self._muzik_yaz(ses_cik=v / 10))
         self.m_kis = QCheckBox("Videoda konuşma varken kısılsın")
         self.m_kis.clicked.connect(lambda v: self._muzik_yaz(kis=v))
+        self.m_uydur = QPushButton("Videonun süresine uydur")
+        self.m_uydur.setToolTip("Şarkının benzer yerleri arasından atlayarak ya da geri dönerek onu kısaltır ya da uzatır; şarkı kendi sonuyla biter. Sonuç yeni bir ses dosyasıdır, asıl şarkı değişmez.")
+        self.m_uydur.clicked.connect(self.muzik_uydur)
         self.m_anahtarlar = Anahtarlar(self, ("ses",))
-        for o in (self.m_ad, self.m_bilgi, self._elmasli(self.m_ses, "Ses", ("ses",)), self.m_anahtarlar, self.m_gir, self.m_cik, self.m_kis):
+        for o in (self.m_ad, self.m_bilgi, self._elmasli(self.m_ses, "Ses", ("ses",)), self.m_anahtarlar, self.m_gir, self.m_cik, self.m_kis, self.m_uydur):
             k.addWidget(o)
+
+    def muzik_uydur(self):
+        """Seçili müziği başladığı yerden videonun sonuna dek sürecek hâle getirir."""
+        self.dur()
+        self.adim()
+        m, fps = self.muzik(), self.p["fps"]
+        no, yol, bas, hedef = m["no"], m["yol"], m["bas"], (video.toplam(self.p) - m["yer"]) / fps
+        if hedef < 5:
+            self.statusBar().showMessage("Müziğin başladığı yerden sonra en az 5 saniye video olmalı.", 6000)
+            return
+        yeni = dosya.bos_ad(self._klasor() / f"{Path(yol).stem} ({round(hedef) // 60}.{round(hedef) % 60:02d}).wav")
+
+        def is_(dur, ilerle):
+            s = self.depo.coz(yol)[int(bas * HIZ):]
+            L = videomuzik.uydur(s, hedef, dur, ilerle)
+            if L is None:
+                return None
+            if len(L) > 1:
+                ses.yaz(yeni, videomuzik.birlestir(s, L), "WAV, 16 bit")
+            return L
+
+        def bitince(L):
+            x = video.oge_bul(self.p, no)
+            if not x or x[1]["yol"] != yol:
+                return
+            if len(L) < 2:
+                self.statusBar().showMessage("Bu müzik zaten uyuyor ya da içinde birleştirilebilecek benzer yerler yok.", 8000)
+                return
+            self.p["medya"][str(yeni)] = b = self.depo.bilgi(yeni)
+            self._hazirla(str(yeni), b)
+            m, kalan = x[1], video.toplam(self.p) - x[1]["yer"]
+            m.update(yol=str(yeni), bas=0.0, kare=max(1, min(kalan, int(b["sure"] * fps))))
+            if b["sure"] * fps > kalan + 2:
+                m["ses_cik"] = max(1.0, m["ses_cik"])
+            self.adim()
+            fark = kalan / fps - b["sure"]
+            self.statusBar().showMessage(f"Müzik {sure_yazi(m['kare'], fps)} oldu" + (f", videodan {fark:.0f} saniye önce bitiyor" if fark >= 1 else "") + f". {yeni.name} olarak {yeni.parent} klasörüne yazıldı.", 12000)
+        self._uzun_is("Müzik uyduruluyor", is_, bitince)
 
     def _ses_karti(self, d):
         """Seçili klibin ya da müziğin ses ayarları."""
