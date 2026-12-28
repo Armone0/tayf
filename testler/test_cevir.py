@@ -10,13 +10,15 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import calisma  # noqa: F401  PyQt5'ten önce kalmalı
+
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
-import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import cevir as C
 import cevirpencere as P
 import pdf
