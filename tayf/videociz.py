@@ -29,6 +29,7 @@ import videokaynak
 import videomaske
 import videopencere
 import videosabit
+import videosahne
 import videoses
 import videoyazi
 from katman import Studyo
@@ -213,6 +214,7 @@ class VideoPenceresi(AnaPencere):
     bolume_git = pyqtSignal(int)
     resim_gonderildi = pyqtSignal(str, QImage, str)
     ilerledi = pyqtSignal(float)
+    uzun_ilerledi = pyqtSignal(str, float)
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe, yeni katman olarak", "katman", "yeni"),
               ("Umay'daki tasarıma", "tasarim", "tasarim"), ("Ulukayın'daki sayfaya", "sayfa", "sayfa"), ("Akana'daki tahtaya", "tahta", "tahta"))
     _dene, closeEvent, belgeyi_kapat, kurtarma_sil = Studyo._dene, Studyo.closeEvent, Studyo.belgeyi_kapat, Studyo.kurtarma_sil
@@ -270,6 +272,11 @@ class VideoPenceresi(AnaPencere):
         self.durum.setContentsMargins(8, 2, 8, 4)
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().addWidget(self.durum)
+        self.uzun, self.uzun_d = None, QPushButton("Durdur")  # süren uzun işi durduran
+        self.uzun_d.clicked.connect(lambda: self.uzun and self.uzun.set())
+        self.uzun_d.hide()
+        self.statusBar().addPermanentWidget(self.uzun_d)
+        self.uzun_ilerledi.connect(lambda ad, o: self.uzun and self.statusBar().showMessage(f"{ad}: %{o * 100:.0f}"))
         self._goster()
 
     # ================= kurulum =================
@@ -831,6 +838,21 @@ class VideoPenceresi(AnaPencere):
         bitti = t + len(L) >= q["kare"] - 1
         self.statusBar().showMessage("Maske klibin sonuna kadar izledi." if bitti else f"Maske {sure_yazi(len(L), self.p['fps'])} boyunca izledi, sonrasında durdu.", 10000)
 
+    def _uzun_is(self, ad, is_, bitince):
+        """Durdurulabilen uzun iş: is_(dur, ilerle) arka planda çalışır, sonucu None değilse bitince(sonuç) çağrılır. Aynı anda bir tane."""
+        if self.uzun:
+            self.statusBar().showMessage("Önceki iş sürüyor. Bitmesini bekle ya da durdur.", 5000)
+            return
+        self.uzun = d = threading.Event()
+        self.uzun_d.show()
+        self.statusBar().showMessage(f"{ad}...")
+        self.isci.ekle(("uzun", bitince), lambda: is_(lambda: d.is_set() or self.kapaniyor.is_set(), lambda o: self.uzun_ilerledi.emit(ad, o)))
+
+    def _uzun_bitti(self):
+        self.uzun = None
+        self.uzun_d.hide()
+        self.statusBar().clearMessage()
+
     def _izleme_bitti(self):
         self.izlenen = None
         self.izle_d.setText("Görüntüyü izle")
@@ -1181,6 +1203,8 @@ class VideoPenceresi(AnaPencere):
         self.e_bol = E(m, "Buradan böl", self.klip_bol, "S")
         self.e_bas_kirp = E(m, "Başını buraya kadar at", lambda: self._buradan_kirp(-1), "Q")
         self.e_son_kirp = E(m, "Sonunu buradan at", lambda: self._buradan_kirp(1), "W")
+        self.e_sahne = E(m, "Sahnelere böl", self.sahnelere_bol)
+        self.e_sahne.setToolTip("Tek parça videoda görüntünün bir anda değiştiği yerleri bulup klibi oralardan böler")
         self.e_dondur = E(m, "Bu kareyi dondur", self.kare_dondur, "F")
         for e, r in ((self.e_bol, "makas"), (self.e_dondur, "duraklat"), (self.e_bas_kirp, "bas_at"), (self.e_son_kirp, "son_at")):
             e.setIcon(tema.simge(r))
@@ -1855,6 +1879,11 @@ class VideoPenceresi(AnaPencere):
         if tur == "izle":
             self._maske_izlendi(*yol, x)
             return
+        if tur == "uzun":
+            self._uzun_bitti()
+            if x is not None:
+                yol(x)
+            return
         if tur == "titreme":
             self._titreme_olculdu()
             return
@@ -1896,6 +1925,9 @@ class VideoPenceresi(AnaPencere):
         if tur == "izle":
             self._izleme_bitti()
             self.statusBar().showMessage(f"Maske izleyemedi: {m}", 10000)
+        elif tur == "uzun":
+            self._uzun_bitti()
+            self.statusBar().showMessage(f"Olmadı: {m}", 10000)
         elif tur == "titreme":
             self._titreme_olculdu(False)
             self.statusBar().showMessage(f"Titreme ölçülemedi: {m}", 10000)
@@ -2178,6 +2210,29 @@ class VideoPenceresi(AnaPencere):
             self.adim()
         else:
             self.statusBar().showMessage("Burası klibin başı ya da bir geçişe çok yakın. Çubuğu böleceğin yere götür.", 5000)
+
+    def sahnelere_bol(self):
+        """Seçili ya da çubuğun altındaki klibi, görüntünün bir anda değiştiği yerlerden böler."""
+        self.dur()
+        self.adim()
+        k = self.klip() if self.klip() and not self.ust() else (video.bul(self.p, self.kare) or (None,))[0]
+        if not k or video.sinirsiz(self.p, k):
+            self.statusBar().showMessage("Sahnelere bölmek için bir video klibi seç.", 5000)
+            return
+        no, yol, medya, yer = k["no"], k["yol"], dict(self.p["medya"]), video.gorunen_yer(self.p, k)
+
+        def bitince(L):
+            x = video.klip_bul(self.p, no)
+            if not x or x[0]["yol"] != yol:
+                return
+            parcalar = videosahne.bol(self.p, no, L)
+            if len(parcalar) > 1:
+                self._birlikte_sec(no, parcalar)
+                self.adim()
+                self.statusBar().showMessage(f"Klip {len(parcalar)} sahneye bölündü. Beğenmezsen Geri al.", 8000)
+            else:
+                self.statusBar().showMessage("Bu klipte sahne kesimi bulunamadı.", 8000)
+        self._uzun_is("Sahneler aranıyor", lambda dur, ilerle: videosahne.kesimler(yol, medya[yol], *yer, medya, dur, ilerle), bitince)
 
     def kare_dondur(self):
         """Çubuğun durduğu kare iki saniye bekler, sonra video sürer."""

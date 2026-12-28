@@ -12,6 +12,7 @@ from pathlib import Path
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import calisma  # noqa: F401  PyQt5'ten önce kalmalı
+import cv2
 import numpy as np
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt5.QtGui import QColor, QMouseEvent
@@ -23,6 +24,7 @@ import video as V
 import videociz
 import videodosya as D
 import videopencere
+import videosahne
 from ses import BLOK, HIZ
 
 WIN = sys.platform == "win32"
@@ -205,6 +207,42 @@ def test_proje(d):
     except OSError as e:
         assert "yok.mp4" in str(e)
     assert not [f for f in d.iterdir() if "yaziliyor" in f.name]
+
+
+def test_sahne(d):
+    """Kesimler karesi karesine bulunur; kayan kamera, flaş ve yavaş kararma kesim sayılmaz."""
+    if WIN:
+        from videomf import Yazici
+    else:
+        Yazici = V._CvYazici
+    r = np.random.default_rng(3)
+    zemin = [cv2.GaussianBlur(cv2.resize(r.integers(0, 255, (9, 20, 3), np.uint8), (1600, 360), interpolation=cv2.INTER_CUBIC), (0, 0), 3) for _ in range(3)]
+    zemin[2] = zemin[2] // 3 + np.uint8([90, 20, 5])
+    y = Yazici(d / "s.mp4", 640, 360, 30, False, 4_000_000)
+    for i in range(150):
+        im = np.full((360, 640, 4), 255, np.uint8)
+        k = 0 if i < 40 else 1 if i < 97 else 2
+        im[..., :3] = zemin[k][:, 6 * i:][:, :640]  # hızla kayan kamera
+        if i == 70:
+            im[:] = 250
+        if i > 120:
+            im[..., :3] = im[..., :3] * ((150 - i) / 30)
+        y.kare(im)
+    y.bitir()
+    b = V.bilgi(d / "s.mp4")
+    L = videosahne.kesimler(d / "s.mp4", b, 0, b["sure"])
+    assert [round(t * 30) for t in L] == [40, 97], L
+    assert videosahne.kesimler(d / "s.mp4", b, 0, 5, dur=lambda: True) is None
+    p = V.bos()
+    V.klip_ekle(p, d / "s.mp4", b)
+    k = p["klipler"][0]
+    assert videosahne.bol(p, k["no"], L) == [1, 3, 2] and [x["kare"] for x in p["klipler"]] == [40, 57, 53]
+    p["klipler"] = [{**k, "kare": 150, "bas": 0.0, "ters": True}]
+    videosahne.bol(p, k["no"], L)
+    assert [x["kare"] for x in p["klipler"]] == [53, 57, 40] and abs(p["klipler"][0]["bas"] * 30 - 97) < 0.5
+    p["klipler"] = [{**k, "kare": 75, "bas": 0.0, "hiz": 2.0, "ters": False}]
+    videosahne.bol(p, k["no"], L)
+    assert [x["kare"] for x in p["klipler"]] in ([20, 29, 26], [20, 28, 27]), [x["kare"] for x in p["klipler"]]
 
 
 def test_araya(d):
@@ -1117,6 +1155,19 @@ def test_pencere_dosya(d):
     p.suz.setCurrentIndex(p.suz.findData("dizi"))
     assert [p.liste.item(i).isHidden() for i in range(p.liste.count())].count(False) == 1
     p.suz.setCurrentIndex(0)
+
+    y = video_uret(d / "iki.mp4", n=20, hz=0, renk=(20, 20, 220))  # sahnelere bölme
+    q = V.bos()
+    for x in (a.parent / "yeni" / a.name, y):
+        V.klip_ekle(q, x, V.bilgi(x))
+    V.yaz(d / "tek.mp4", q, {})
+    p.kayitli = p.gecmis[p.sira]
+    p._belge(V.bos(), "x")
+    p.ekle([d / "tek.mp4"])
+    bekle(lambda: not p.bekleyen)
+    p.e_sahne.trigger()
+    bekle(lambda: not p.uzun)
+    assert [x["kare"] for x in p.p["klipler"]] == [30, 20] and p.uzun_d.isHidden() and len(p.secilenler()) == 2
     L = list(d.glob("* paketi/*.tvd"))
     assert len(L) == 1 and not V.proje_oku(L[0])[1] and len(list(L[0].parent.glob("Dosyalar/*.mp4"))) == 2
     p.kayitli = p.gecmis[p.sira]
