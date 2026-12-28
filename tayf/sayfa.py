@@ -12,7 +12,7 @@ import cv2
 from PyQt5.QtCore import QBuffer, QLineF, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt, pyqtSignal
 from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF,
                          QTextLayout, QTextOption, QTransform)
-from PyQt5.QtWidgets import (QAction, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
+from PyQt5.QtWidgets import (QAction, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
                              QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSpinBox,
                              QVBoxLayout, QWidget)
 
@@ -31,7 +31,8 @@ BOYUTLAR = {"A4 (210 x 297 mm)": ("mm", 210, 297, 300), "A5 (148 x 210 mm)": ("m
             "Kare (1080 x 1080)": ("px", 1080, 1080, 96), "Dikey gönderi (1080 x 1350)": ("px", 1080, 1350, 96),
             "Hikâye (1080 x 1920)": ("px", 1080, 1920, 96)}
 SINIR = {"w": (1, 30000), "h": (1, 30000), "dpi": (30, 1200), "kenar": (0, 500), "sutun": (1, 12), "aralik": (0, 200), "tasma": (0, 50)}
-EK_SINIR = {"sure": (0.5, 60), "gecis": (0, 2), "ustte": (0, 1)}  # Umay'ın hareketli tasarımı: sayfanın saniyesi, sayfa geçişi (hareket.GECISLER); olmayabilir
+EK_SINIR = {"sure": (0.5, 60), "gecis": (0, 2), "ustte": (0, 1),  # Umay'ın hareketli tasarımı: sayfanın saniyesi, sayfa geçişi (hareket.GECISLER)
+            "izgara": (0, 200), "kitap": (0, 1), "cilt": (0, 100)}  # taban çizgilerinin arası (punto, 0: yok), karşılıklı sayfalar, iç kenarın payı (mm); hepsi olmayabilir
 BILGI = {"w": 2480, "h": 3508, "dpi": 300, "kenar": 15.0, "sutun": 1, "aralik": 5.0, "tasma": 3.0}  # kenar, aralik, tasma: mm
 EN_COK = 500  # belgedeki sayfa
 EN_COK_ANA = 40
@@ -46,11 +47,23 @@ def px(bilgi, mm):
     return mm / 25.4 * bilgi["dpi"]
 
 
-def sutunlar(bilgi):
-    """Sütunların (sol, sağ) kenarları, piksel. Kenar boşluğu sayfaya sığmıyorsa boş."""
+def solda(bilgi, yer):
+    """Kitap düzeninde i. sayfa sol sayfa mı? İlk sayfa (kapak) sağdadır; ana sayfa da sağ sayfa gibi düzenlenir."""
+    return bool(bilgi.get("kitap")) and yer > 0 and yer % 2 == 1
+
+
+def sutunlar(bilgi, yer=0):
+    """yer. sayfadaki sütunların (sol, sağ) kenarları, piksel. Kenar boşluğu sayfaya sığmıyorsa boş."""
     kenar, ara, n = px(bilgi, bilgi["kenar"]), px(bilgi, bilgi["aralik"]), bilgi["sutun"]
-    en = (bilgi["w"] - 2 * kenar - ara * (n - 1)) / n
-    return [(kenar + i * (en + ara), kenar + i * (en + ara) + en) for i in range(n)] if en > 0 else []
+    cilt = px(bilgi, bilgi.get("cilt", 0)) if bilgi.get("kitap") else 0
+    en, bas = (bilgi["w"] - 2 * kenar - cilt - ara * (n - 1)) / n, kenar + (0 if solda(bilgi, yer) else cilt)
+    return [(bas + i * (en + ara), bas + i * (en + ara) + en) for i in range(n)] if en > 0 else []
+
+
+def izgara(bilgi):
+    """Taban çizgisi ızgarası: (çizgilerin arası, ilk çizgi), piksel; yoksa None."""
+    adim = bilgi.get("izgara", 0) / 72 * bilgi["dpi"]
+    return (adim, px(bilgi, bilgi["kenar"])) if adim >= 1 else None
 
 
 class Metin(Katman):
@@ -65,11 +78,20 @@ class Metin(Katman):
     def kutulu(self):
         return bool(self.yazi and self.yazi.get("en") and not self.yazi.get("kavis"))
 
+    def _izgara_bak(self):
+        """Izgaraya oturan kutunun satırları sayfadaki yerine bağlıdır: kutu taşındıysa eski dizilişi bırakır."""
+        faz = (self.y, self.olcek, self.aci, self.pers) if self.yazi and self.yazi.get("izgara") else None
+        if self._kucuk.get("faz") != faz:
+            self._kucuk.clear()
+            self._kucuk["faz"] = faz
+
     def duzen(self):
         """(sığan satırlar, bütün metnin yüksekliği, taştı mı)"""
+        self._izgara_bak()
         if "duzen" not in self._kucuk:
             y, f = self.yazi, self._font()
-            olcu, ust, satirlar, duzenler = QFontMetricsF(f), 0.0, [], []
+            olcu, satirlar, duzenler = QFontMetricsF(f), [], []
+            ust, inis = akis.satir_yeri(self, olcu.height(), olcu.ascent())
             secenek = QTextOption(HIZA[y["hiza"]][0])
             secenek.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
             parcalar, a = y["metin"].split("\n"), y.get("akis")
@@ -86,7 +108,7 @@ class Metin(Katman):
                         break
                     s.setPosition(QPointF(0, ust))
                     satirlar.append((s, ust + olcu.height()))
-                    ust += olcu.height() * y["aralik"] / 100
+                    ust += inis
                 d.endLayout()
                 duzenler.append(d)  # satırlar düzen yaşadıkça geçerli
             sigan = [s for s, alt in satirlar if alt <= y["yuk"] + 0.5]
@@ -124,6 +146,7 @@ class Metin(Katman):
         return [r.translated(self._pay(), self._pay()) for s in self.duzen()[0] if (r := s.naturalTextRect()).width() > 0]
 
     def ciz(self, c, ekran_orani=1.0):
+        self._izgara_bak()
         y, kutulu = self.yazi, self.kutulu()
         ozel = y and (self._pay() or y.get("kavis"))  # tuvalde görüntü olarak çizilir
         # PDF'te kenarlı ve kavisli yazı da vektör kalır; gölge bulanık, yarı saydam kenar ise üst üste bindiği için resim olur
@@ -159,12 +182,18 @@ def ana_sayfasi(belge, i):
     return belge["ana"] if n == 0 else analar[n - 1][1] if 0 < n <= len(analar) else _BOS
 
 
-def sayfa_katmanlari(ana, sayfa, no):
-    """Sayfada görünenler: önce ana sayfa (numarası yazılmış), üstünde sayfanın kendisi."""
+def sayfa_katmanlari(ana, sayfa, no, ayna=0):
+    """Sayfada görünenler: önce ana sayfa (numarası yazılmış), üstünde sayfanın kendisi. ayna: sol sayfanın eni; öğeler karşı kenara geçer."""
     alt = []
     for k in ana:
-        if k.yazi and NUMARA in k.yazi["metin"]:
+        if ayna:
             k = k.kopya()
+            k.x, k.aci = ayna - k.x, -k.aci % 360
+            if k.yazi and k.yazi.get("hiza") in ("sol", "sag"):
+                k.yazi["hiza"] = "sag" if k.yazi["hiza"] == "sol" else "sol"
+                k.degisti()
+        if k.yazi and NUMARA in k.yazi["metin"]:
+            k = k if ayna else k.kopya()
             k.yazi["metin"] = k.yazi["metin"].replace(NUMARA, str(no))
             k.degisti()
         alt.append(k)
@@ -174,8 +203,13 @@ def sayfa_katmanlari(ana, sayfa, no):
 def sayfada(belge, i, sayfa=None):
     """i. sayfada görünen bütün katmanlar. sayfa: açık sayfanın canlı katmanları. bilgi["ustte"]: ana sayfa öğeleri üstte durur (Umay)."""
     sayfa = belge["sayfalar"][i] if sayfa is None else sayfa
-    ana = sayfa_katmanlari(ana_sayfasi(belge, i), [], i + 1)
+    ana = sayfa_anasi(belge, i)
     return sayfa + ana if belge["bilgi"].get("ustte") else ana + sayfa
+
+
+def sayfa_anasi(belge, i):
+    """i. sayfaya ana sayfasından gelenler."""
+    return sayfa_katmanlari(ana_sayfasi(belge, i), [], i + 1, belge["bilgi"]["w"] if solda(belge["bilgi"], i) else 0)
 
 
 # ---------- belge dosyası (.tsf) ----------
@@ -208,7 +242,7 @@ def belge_oku(yol):
             for a, (az, cok) in EK_SINIR.items():
                 v = d["bilgi"].get(a)
                 if type(v) in (int, float) and az <= v <= cok:
-                    bilgi[a] = int(v) if a == "gecis" else float(v)
+                    bilgi[a] = int(v) if a in ("gecis", "kitap") else float(v)
             dolu = d["sayfalar"]
             if not isinstance(dolu, list) or not 1 <= len(dolu) <= EN_COK:
                 raise ValueError("sayfa sayısı geçersiz")
@@ -320,15 +354,39 @@ def fotograf_degistir(L, i, im):
 
 class SayfaTuvali(DuzenTuvali):
     en_az = 0
+    komsu_tiklandi = pyqtSignal()
 
     def __init__(self):
         super().__init__()
         self.kareli = QBrush(Qt.white)  # kâğıt
         self.altlik, self.ustluk, self.bilgi, self.karsi, self.akis_no = [], [], BILGI, None, {}  # akis_no: id(katman) -> zincirdeki sırası
+        self.yer, self.komsu, self.komsu_resmi = 0, None, None  # komsu: kitap düzeninde karşı sayfa (yönü, sırası); resmi: boyalı hâli
 
     def alan(self):
         t = px(self.bilgi, self.bilgi["tasma"])
         return QRectF(-t, -t, self.w + 2 * t, self.h + 2 * t)
+
+    def sigdir_orani(self):
+        return min(max(self.width() - 40, 1) / (2 * self.w), super().sigdir_orani()) if self.komsu else super().sigdir_orani()
+
+    def sigdir_merkezi(self):
+        return QPointF(self.w * (1 + self.komsu[0]) / 2, self.h / 2) if self.komsu else super().sigdir_merkezi()
+
+    def _komsu_yeri(self):
+        return QRectF(self.w * self.komsu[0], 0, self.w, self.h)
+
+    def yan_ciz(self, c, T):
+        """Karşı sayfa soluk görünür; tıklanınca açılır."""
+        if self.komsu and self.komsu_resmi:
+            r = T.mapRect(self._komsu_yeri())
+            c.fillRect(r, Qt.white)
+            c.setRenderHint(QPainter.SmoothPixmapTransform)
+            c.setOpacity(0.55)
+            c.drawPixmap(r, self.komsu_resmi, QRectF(self.komsu_resmi.rect()))
+            c.setOpacity(1)
+            x = r.left() if self.komsu[0] > 0 else r.right()
+            c.setPen(QPen(QColor(0, 0, 0, 90), 1))  # cilt yeri
+            c.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
 
     def cizilecek(self):
         return self.altlik + self.katmanlar + self.ustluk
@@ -340,6 +398,10 @@ class SayfaTuvali(DuzenTuvali):
             im.fill(Qt.white)
             katmanlari_ciz(im, self.cizilecek(), QTransform().translate(-math.floor(q.x()), -math.floor(q.y())))
             self.renk_alindi.emit(im.pixelColor(0, 0))
+            return
+        if q and self.komsu and self.arac == "tasi" and e.button() == Qt.LeftButton and self._komsu_yeri().contains(q) \
+                and self._tutulan_yer(e.localPos()) == "tasi" and self._altindaki(q) is None:
+            self.komsu_tiklandi.emit()
             return
         super().mousePressEvent(e)
         k = self.tutulan
@@ -380,8 +442,14 @@ class SayfaTuvali(DuzenTuvali):
             c.drawRect(T.mapRect(self.alan()))
             c.setPen(QPen(QColor("#5a5a5a"), 1))
             c.drawRect(T.mapRect(QRectF(0, 0, self.w, self.h)))
+        kutular, g = sutunlar(b, self.yer), izgara(b)
+        if g and kutular and g[0] * T.m11() >= 4:  # uzaktan bakınca çizgiler birbirine girmesin
+            c.setPen(QPen(QColor(74, 144, 217, 90), 1))
+            for i in range(int(max(0, self.h - 2 * kenar) / g[0] + 1e-6) + 1):
+                a = T.map(QPointF(kutular[0][0], g[1] + i * g[0]))
+                c.drawLine(a, QPointF(T.map(QPointF(kutular[-1][1], 0)).x(), a.y()))
         c.setPen(QPen(QColor("#4a90d9"), 1, Qt.DashLine))
-        for sol, sag in sutunlar(b):
+        for sol, sag in kutular:
             if self.h > 2 * kenar:
                 c.drawRect(T.mapRect(QRectF(sol, kenar, sag - sol, self.h - 2 * kenar)))
 
@@ -413,6 +481,7 @@ class BelgePenceresi(QDialog):
     def __init__(self, ebeveyn, baslik, bilgi):
         super().__init__(ebeveyn)
         self.setWindowTitle(baslik)
+        self.eski = bilgi
         self.boyut, self.olcu = QComboBox(), QLabel()
         self.boyut.addItems([*BOYUTLAR, "Özel"])
         self.k, f = {}, QFormLayout(self)
@@ -425,6 +494,23 @@ class BelgePenceresi(QDialog):
             f.addRow(ad, o)
             if a == "dpi":
                 f.addRow("Basılı boyut", self.olcu)
+        self.k["izgara"] = o = QDoubleSpinBox()
+        o.setRange(*EK_SINIR["izgara"])
+        o.setSpecialValueText("Yok")
+        o.setValue(bilgi.get("izgara", 0))
+        o.setToolTip("Yan yana sütunların satırları aynı hizada dursun diye sayfaya çizilen çizgiler. Yazının satır aralığı kadar ver, örneğin 14.")
+        f.addRow("Taban çizgisi ızgarası (punto)", o)
+        self.kitap = QCheckBox("Kitap düzeni: sayfalar karşılıklı")
+        self.kitap.setToolTip("İlk sayfa kapaktır, sonrakiler ikişer ikişer yan yana görünür. Ana sayfadaki öğeler sol sayfada karşı kenara geçer.")
+        self.kitap.setChecked(bool(bilgi.get("kitap")))
+        f.addRow(self.kitap)
+        self.k["cilt"] = o = QDoubleSpinBox()
+        o.setRange(*EK_SINIR["cilt"])
+        o.setValue(bilgi.get("cilt", 0))
+        o.setEnabled(self.kitap.isChecked())
+        o.setToolTip("Cildin yuttuğu yer: iki sayfanın birleştiği kenara eklenen boşluk")
+        self.kitap.toggled.connect(o.setEnabled)
+        f.addRow("Cilt payı (mm)", o)
         self.k["w"].setMinimum(50)
         self.k["h"].setMinimum(50)
         self.k["tasma"].setToolTip("Kâğıt kesilirken kenarda beyaz kalmasın diye sayfanın dışına taşan pay. Baskıda çoğunlukla 3 mm.")
@@ -455,7 +541,8 @@ class BelgePenceresi(QDialog):
         self.olcu.setText(" x ".join(f"{self.k[a].value() / dpi * 25.4:.0f}" for a in "wh") + " mm")
 
     def deger(self):
-        return {a: o.value() for a, o in self.k.items()}
+        d = {**{a: o.value() for a, o in self.k.items()}, "kitap": int(self.kitap.isChecked())}
+        return {a: v for a, v in d.items() if v or a in BILGI or a in self.eski}  # kullanılmayan yeni ayar belgeye yazılmaz
 
 
 # ---------- pencere ----------
@@ -482,6 +569,8 @@ class Sayfa(DuzenStudyo):
     def _panel_kur(self):
         self.sayfalar, self.ana, self.yer, self.bilgi = [], [], 0, BILGI  # yer: açık sayfa, -1 ana sayfa, -2 ve altı öbür ana sayfalar
         self.analar, self.hangi = [], []  # öbür ana sayfalar (ad, katmanlar); her sayfanın ana sayfası (ana_sayfasi)
+        self._komsu_eski = None
+        self.s.komsu_tiklandi.connect(self._komsuya_git)
         self.belgeler, self._resimler = {}, {}  # geçmiş adımı -> belgenin o anki hâli; sayfa sırası -> küçük resim
         super()._panel_kur()
         f = kart(self.secili_ic, "Metin kutusu")
@@ -524,6 +613,12 @@ class Sayfa(DuzenStudyo):
         f.addWidget(self.kutu_uydur)
         f.addWidget(self.kutu_tasti)
         d = self.secili_ic
+        self.kutu_izgara = QCheckBox("Taban çizgisine oturt")
+        self.kutu_izgara.setToolTip("Satırlar sayfadaki ızgaraya oturur, yan yana sütunlar aynı hizada durur")
+        self.kutu_izgara.clicked.connect(self.izgaraya_oturt)
+        f.insertWidget(f.indexOf(self.kutu_aralik) + 1, self.kutu_izgara)
+        if self.BOLUM != 3:
+            self.kutu_izgara.hide()
         d.insertWidget(d.indexOf(self.vektor_panel), self.kutu_panel)
         self._sayfa_paneli()
 
@@ -619,6 +714,8 @@ class Sayfa(DuzenStudyo):
         if self.BOLUM == 3:
             a = self.akis_menu = m.addMenu("Akan yazı")
             self._akis_eylemleri(a)
+            E(m, "Yazıyı taban çizgisine oturt", lambda: self.izgaraya_oturt())
+            E(m, "Kitap düzeni", lambda: self.s.w and self.belge_ayarla({**self.bilgi, "kitap": 1 - self.bilgi.get("kitap", 0)})).setToolTip("Sayfalar karşılıklı görünür")
             m.addSeparator()
         E(m, "Listeden üret...", self.listeden_uret)
         E(m, "Belge ayarları...", self.belge_ayarlari)
@@ -678,9 +775,45 @@ class Sayfa(DuzenStudyo):
             self.ana, self.sayfalar = self._uydur(self.ana, w, h, w2, h2), [self._uydur(s, w, h, w2, h2) for s in self.sayfalar]
             self.analar = [(ad, self._uydur(L, w, h, w2, h2)) for ad, L in self.analar]
             self.s.w, self.s.h, self.s.oran = w2, h2, None
+        if izgara(bilgi) != izgara(self.bilgi):
+            self.ana, self.sayfalar = self._izgarala(self.ana, bilgi), [self._izgarala(s, bilgi) for s in self.sayfalar]
+            self.analar = [(ad, self._izgarala(L, bilgi)) for ad, L in self.analar]
         self.bilgi = bilgi
         self._yukle(self.yer)
         self.adim()
+
+    @staticmethod
+    def _izgarala(L, bilgi):
+        """Izgaraya oturan kutular belgenin yeni ızgarasına geçer. Geçmişle paylaşılan katman kopyalanır."""
+        g, yeni = izgara(bilgi), []
+        for k in L:
+            if k.yazi and k.yazi.get("izgara"):
+                k = k.kopya()
+                k.yazi = {a: v for a, v in k.yazi.items() if a != "izgara"} | ({"izgara": g} if g else {})
+                k.degisti()
+            yeni.append(k)
+        return yeni
+
+    def _komsuya_git(self):
+        s, (yon, yer) = self.s, self.s.komsu
+        if s.oran:  # yakından bakarken görünen yer kaymasın
+            s.merkez = s.merkez - QPointF(yon * s.w, 0)
+        self.sayfaya_git(yer)
+
+    def _komsu_kur(self):
+        """Kitap düzeninde karşı sayfayı bulur; resmi yalnız değiştiyse yeniden çizilir."""
+        i, s = self.yer, self.s
+        j = (i + 1 if i % 2 else i - 1) if self.bilgi.get("kitap") and i > 0 else -1
+        s.komsu = (1 if j > i else -1, j) if 0 < j < len(self.sayfalar) else None
+        if not s.komsu:
+            s.komsu_resmi = self._komsu_eski = None
+            return
+        anahtar = self.sayfalar[j], ana_sayfasi(self._belge(), j), self.bilgi, j
+        if not self._komsu_eski or any(a is not b for a, b in zip(anahtar, self._komsu_eski)):
+            self._komsu_eski, o = anahtar, min(1, 1400 / max(s.w, s.h))
+            im = bos(max(1, round(s.w * o)), max(1, round(s.h * o)))
+            katmanlari_ciz(im, sayfada(self._belge(), j), QTransform.fromScale(o, o), None, lambda k: o)
+            s.komsu_resmi = QPixmap.fromImage(im)
 
     @staticmethod
     def _uydur(katmanlar, w, h, w2, h2):
@@ -1150,12 +1283,14 @@ class Sayfa(DuzenStudyo):
             s.aktif = -1
         b = s.bilgi = self.bilgi
         s.birim = (1.0, "px", 20) if b["dpi"] == 96 else (b["dpi"] / 25.4, "mm", 5)  # 96 dpi: ekran için tasarım
-        ana = [] if self.yer < 0 else sayfa_katmanlari(ana_sayfasi(self._belge(), self.yer), [], self.yer + 1)
+        ana = [] if self.yer < 0 else sayfa_anasi(self._belge(), self.yer)
+        s.yer = self.yer
+        self._komsu_kur()
         s.altlik, s.ustluk = (self.sayfalar[0] if self.yer < 0 and self.sayfalar else [], ana) if b.get("ustte") else (ana, [])
         s.akis_no = {id(k): n for L in akis.zincirler([s.katmanlar if i == self.yer else L for i, L in enumerate(self.sayfalar)])[0].values()
                      for n, (i, _, k) in enumerate(L, 1) if i == self.yer} if self.yer >= 0 else {}
         kenar, t = px(b, b["kenar"]), px(b, b["tasma"])
-        s.ek_kilavuz = {"x": [-t, b["w"] + t, *(x for i in sutunlar(b) for x in i)], "y": [-t, b["h"] + t, kenar, b["h"] - kenar]}
+        s.ek_kilavuz = {"x": [-t, b["w"] + t, *(x for i in sutunlar(b, self.yer) for x in i)], "y": [-t, b["h"] + t, kenar, b["h"] - kenar]}
         super()._yenile()
         self.sayfa_kap.setEnabled(bool(s.w))
         self._sayfa_listesi()
@@ -1214,7 +1349,8 @@ class Sayfa(DuzenStudyo):
                 o.blockSignals(False)
             self.kutu_hiza.setCurrentIndex(HIZALAR.index(y["hiza"]))
             self.kutu_aralik.yaz(y["aralik"])
-            for o in (self.kutu_yuk, self.kutu_hiza, self.kutu_aralik, self.kutu_uydur):
+            self.kutu_izgara.setChecked(bool(y.get("izgara")))
+            for o in (self.kutu_izgara, self.kutu_yuk, self.kutu_hiza, self.kutu_aralik, self.kutu_uydur):
                 o.setEnabled(kutulu)
             self.kutu_en.setEnabled(not y.get("kavis"))
             self.kutu_tasti.setVisible(k.tasti())
@@ -1231,12 +1367,29 @@ class Sayfa(DuzenStudyo):
         self.bekle.start()
         self._katman_goster()
 
+    def izgaraya_oturt(self, *_):
+        """Seçili metin kutusunu ızgaraya oturtur ya da ızgaradan çıkarır; belgede ızgara yoksa 14 puntoluk açılır."""
+        k = self.s.katman()
+        if not k or not k.yazi or not k.kutulu() or k.kilit:
+            self.statusBar().showMessage("Önce kilitsiz bir metin kutusu seç.", 6000)
+            self._katman_goster()
+            return
+        if k.yazi.get("izgara"):
+            self._kutu_yaz(izgara=None)
+            return
+        if not izgara(self.bilgi):
+            self._bitir()
+            self.bilgi = self.s.bilgi = {**self.bilgi, "izgara": 14.0}
+        self._kutu_yaz(izgara=izgara(self.bilgi))
+
     @staticmethod
     def _kutu_uygula(k, d):
         once = k.matris().map(QPointF(k._pay(), k._pay()))
         k.yazi = {**KUTU, **k.yazi, **d}
         k.degisti()
         if k.kutulu() and not k.yazi["yuk"]:
+            if k.yazi.get("izgara"):
+                k.y = once.y()  # satırların yeri sayfadaki üst kenara bağlı
             k.yazi["yuk"] = min(math.ceil(k.duzen()[1]), 30000)
             k.degisti()
         fark = once - k.matris().map(QPointF(k._pay(), k._pay()))
@@ -1274,7 +1427,7 @@ class Sayfa(DuzenStudyo):
     def yazi_ekle(self, y, q):
         """Tıklanan sütunun genişliğinde kutu açar; uzun metnin kutusu alt kenar boşluğunda biter."""
         kenar = px(self.bilgi, self.bilgi["kenar"])
-        sol, sag = next(((a, b) for a, b in sutunlar(self.bilgi) if a <= q.x() <= b), (q.x(), q.x() + self.s.w / 2))
+        sol, sag = next(((a, b) for a, b in sutunlar(self.bilgi, self.yer) if a <= q.x() <= b), (q.x(), q.x() + self.s.w / 2))
         k = Metin(y["metin"].split("\n")[0][:24], 0, 0, yazi={**KUTU, "en": sag - sol, **y})
         if k.kutulu():
             k.yazi["yuk"] = math.ceil(max(min(k.duzen()[1], self.s.h - kenar - q.y()), y["boy"] * 1.5))

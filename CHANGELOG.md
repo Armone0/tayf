@@ -9,6 +9,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Barkod:** *Katman > Barkod* (Tulpar, Ulukayın ve Umay) ürün (EAN-13, EAN-8, UPC-A), koli (ITF-14) ve harf rakam (Code 128, Code 39) barkodu çizer. Eksik denetim rakamını hesaplar, yanlış numarayı söyler. Vektördür, baskıda standart boyda gelir; *Listeden üret* ile her sayfanınki ayrı olur.
 - **Yazdırma:** Ctrl+P, Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Mergen, Akana ve Bitig'de. Kâğıdı basmadan görürsün; kâğıda sığdırır, doldurur, gerçek boyunda ya da verdiğin ende basar. Bir yüze 2, 4 ya da 9 sayfa koyar, ortadan katlanan kitapçık dizer, çift taraflı basar. Ayzıt'ta şeritte seçili fotoğrafların hepsini basar.
 - **Bitig, belge tarama:** *Dosya > Belge tara* (Ctrl+Shift+T) kâğıdın telefonla çekilmiş fotoğraflarını PDF yapar. Kâğıdın köşelerini kendisi bulur, eğik çekileni düzeltir, gölgeyi siler, kâğıdı beyazlatır. Köşeleri sürükleyip düzeltirsin; renkli, gri ya da siyah beyaz yazı seçilir. Birkaç fotoğraf birlikte taranır.
+- **Ulukayın'da taban çizgisi ızgarası**: *Metin kutusu > Taban çizgisine oturt* deyince satırlar sayfadaki çizgilere oturur, yan yana sütunlar aynı hizada durur. Çizgilerin arası *Sayfa > Belge ayarları*'nda.
+- **Ulukayın'da kitap düzeni**: *Sayfa > Kitap düzeni* sayfaları karşılıklı gösterir. İlk sayfa kapaktır; karşı sayfa soluk görünür, tıklayınca açılır. Ana sayfadaki öğeler sol sayfada karşı kenara geçer, cilt payı iç kenara eklenir.
 
 ### Değiştirildi
 

@@ -174,7 +174,7 @@
   {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "pdf", "d": "bitti", "bekler": ["4.1"], "pr": 53},
   {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "pdf", "d": "bitti", "bekler": ["2.1"], "not": "Kâğıdın fotoğrafından: köşeleri bulur, düzeltir, gölgeyi siler. PDF modülünde."},
   {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "plan"},
-  {"id": "4.5", "ad": "Sayfadan sayfaya akan metin", "m": "ulukayin", "d": "bitti", "pr": 160},
+  {"id": "4.5", "ad": "Akan metin, taban çizgisi ve kitap düzeni", "m": "ulukayin", "d": "bitti", "pr": 160, "not": "Satırlar taban çizgisine oturur, sayfalar kitap gibi karşılıklı durur."},
   {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "bitti", "ilgili": ["qr"], "not": "Ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar."},
   {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "bitti", "not": "Ctrl+P: kâğıda sığdırma, gerçek boy, bir yüze birkaç sayfa, kitapçık."},
   {"id": "4.8", "ad": "Matbaa için CMYK PDF", "m": "ulukayin", "d": "bitti", "pr": 160},

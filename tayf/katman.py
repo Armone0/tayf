@@ -1241,7 +1241,13 @@ def metin_kutusu(y):
     en, yuk, aralik = float(y["en"]), float(y["yuk"]), float(y["aralik"])
     if not (0 < en <= 30000 and 0 < yuk <= 30000 and 10 <= aralik <= 1000 and y["hiza"] in HIZALAR):
         raise ValueError("metin kutusu geçersiz")
-    return {"en": en, "yuk": yuk, "aralik": aralik, "hiza": y["hiza"]}
+    d, g = {"en": en, "yuk": yuk, "aralik": aralik, "hiza": y["hiza"]}, y.get("izgara")
+    if g is not None:  # taban çizgisi ızgarası: (çizgilerin arası, ilk çizgi), sayfanın pikseli
+        adim, bas = map(float, g)
+        if not (1 <= adim <= 30000 and 0 <= bas <= 30000):
+            raise ValueError("taban çizgisi ızgarası geçersiz")
+        d["izgara"] = adim, bas
+    return d
 
 
 def aci_oturt(aci, tuslar):
@@ -1505,12 +1511,15 @@ class Sahne(QWidget):
     def sigdir_orani(self):
         return min(max(self.width() - 40, 1) / self.w, max(self.height() - 40, 1) / self.h)
 
+    def sigdir_merkezi(self):
+        return QPointF(self.w / 2, self.h / 2)
+
     def olcek(self):
         return self.oran or self.sigdir_orani()
 
     def gorunus(self):
         """Tuval pikseli -> ekran."""
-        m = self.merkez if self.oran else QPointF(self.w / 2, self.h / 2)
+        m = self.merkez if self.oran else self.sigdir_merkezi()
         s = self.olcek()
         return QTransform().translate(self.width() / 2, self.height() / 2).scale(s, s).translate(-m.x(), -m.y())
 
@@ -1908,7 +1917,7 @@ class Sahne(QWidget):
         self.son_ekran = pos
         if e.button() == Qt.MiddleButton:
             if not self.oran:
-                self.oran, self.merkez = self.sigdir_orani(), QPointF(self.w / 2, self.h / 2)
+                self.oran, self.merkez = self.sigdir_orani(), self.sigdir_merkezi()
             self.tut = "el"
             return
         if e.button() == Qt.RightButton and not self.tut:
@@ -2113,6 +2122,9 @@ class Sahne(QWidget):
         c.setPen(QPen(QColor(255, 70, 70, 130), max(1, self.boy * self.olcek()), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         c.drawPolyline(n) if n.size() > 1 else c.drawPoint(n[0])
 
+    def yan_ciz(self, c, T):
+        """Tuvalin yanına, seçim çerçevesinin altına çizilecekler (Ulukayın'da karşı sayfa)."""
+
     def paintEvent(self, _):
         c, zemin = QPainter(self), QColor(tema.FOTO_ZEMIN if self.foto else tema.TUVAL)
         if not self.w:
@@ -2124,6 +2136,7 @@ class Sahne(QWidget):
         boy = math.ceil(self.width() * o), math.ceil(self.height() * o)
         c.drawImage(QPointF(0, 0), self.birlesim.al(self.cizilecek(), T, alan, boy, o, self.olcek() * o, zemin, self.kareli, boyanan, self.kirli))
         self.kirli = QRectF() if boyanan else None
+        self.yan_ciz(c, T)
         c.setRenderHint(QPainter.Antialiasing)
         if self.secim is not None:
             self._karincalar(c, self._secim_cizgisi(T))
