@@ -198,7 +198,7 @@ def test_belge(d):
     m = [k.harfler(i)[0] for i in range(n)]
     hepsi = " ".join(" ".join(m).split())
     assert n >= 3 and k.boyutlar[-1][0] > k.boyutlar[-1][1] and k.boyutlar[0][0] < k.boyutlar[0][1] and "Yatay bölüm" in m[-1]
-    assert all(f"Akan{i} " in hepsi for i in range(60)) and hepsi.count("sürüyor") == 60 * 14, "hiçbir satır kaybolmaz"
+    assert all(f"Akan{i} " in hepsi for i in range(60)) and hepsi.count("sürüyor") == 60 * 14, ("hiçbir satır kaybolmaz, yinelenmez", hepsi.count("sürüyor"), [(x[:300], x[-200:]) for x in m])
     for x in ("Işıklı Başlık", "Kalın çığ ve kırmızı bağlantı", "görünen", "1. Birinci", "a) Alt", "2. İkinci", "Dipnot yazısı", "Sayfa 1"):
         assert x in hepsi, x
     assert "Silinmiş" not in hepsi and "Sayfa 2" in m[1] and "Dipnot" in notlar
