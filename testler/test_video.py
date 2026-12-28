@@ -181,6 +181,11 @@ def test_proje(d):
     if WIN:
         x = depo.coz(hedef)
         assert abs(baskin(x[HIZ // 4:HIZ * 3 // 4, 0]) - 440) < 5 and abs(baskin(x[HIZ * 5 // 4:HIZ * 2, 0]) - 880) < 5
+        kaynak = V.karistir(p, depo.sesler, 0, 3 * HIZ)[0]
+        kesim = lambda y: next(i for i in range(HIZ // 2, 2 * HIZ, 32) if abs(baskin(y[i:i + 2048]) - 880) < 40)  # ses 440'tan 880'e nerede geçiyor
+        kayma = (kesim(x[:, 0]) - kesim(kaynak)) / HIZ
+        print("sesin görüntüye göre kayması", round(kayma * 1000, 1), "ms")
+        assert abs(kayma) < 0.03
         del x
     depo.kapat()
     assert V.yaz(hedef, p, {}, 240) and V.bilgi(hedef)["boy"] == 240

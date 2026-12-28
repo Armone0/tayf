@@ -123,7 +123,8 @@ def klip_ekle(p, yol, b, yer=None):
     if not p["klipler"]:
         p["en"], p["boy"], p["fps"] = b["en"] // 2 * 2, b["boy"] // 2 * 2, fps_yuvarla(b["fps"])
     p["medya"][str(yol)] = b
-    k = {"no": yeni_no(p), "yol": str(yol), "bas": 0.0, "kare": max(1, round(b["sure"] * p["fps"])), "ses": 1.0}
+    # aşağı yuvarlanır: ses görüntüden birkaç milisaniye uzun yazılır, klibin sonunda son kare iki kez durmasın
+    k = {"no": yeni_no(p), "yol": str(yol), "bas": 0.0, "kare": max(1, int(b["sure"] * p["fps"] + 0.05)), "ses": 1.0}
     p["klipler"].insert(len(p["klipler"]) if yer is None else yer, k)
     return k
 
