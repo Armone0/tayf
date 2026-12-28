@@ -2809,11 +2809,15 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         """Başka modüle giden resim; gönderilemiyorsa None."""
         return birlestir(self.s.katmanlar, self.s.w, self.s.h)
 
+    def _butun_resim(self):
+        """Mockup'a giden resim."""
+        return self._tek_resim()
+
     def _resim_gonder(self, hedef):
         self._bekleyeni_yaz()
         self.s.kalem_birak()
         im = []
-        if self._dene("Gönderilemedi", lambda: im.append(self._tek_resim())) and im[0]:
+        if self._dene("Gönderilemedi", lambda: im.append(self._butun_resim() if hedef == "mockup" else self._tek_resim())) and im[0]:
             self.resim_gonderildi.emit(hedef, im[0], Path(self.ad).stem)
 
     def mockup(self, im=None, ad=None):

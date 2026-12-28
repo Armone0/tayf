@@ -24,7 +24,7 @@ RENKLER = (("#16141c", "Siyah"), ("#ffffff", "Beyaz"), ("#8c8a92", "Gri"), ("#d6
 class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
-    GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"),)  # öbürlerine şekiller resme dönmeden, katman olarak gider
+    GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
     EK_UZANTI = (".svg", ".svgz")
     gonderildi = pyqtSignal(int, int, list)
     sayfaya_gonderildi = pyqtSignal(int, int, list)
@@ -187,6 +187,10 @@ class Cizim(DuzenStudyo):
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
             return None
         return birlestir(L, self.s.w, self.s.h).copy(r)
+
+    def _butun_resim(self):
+        """Mockup'a çizimin bütünü gider, kâğıdıyla: telefonun ekranı boş kalmasın. Kupa ve tişörtte kâğıdın beyazını Mockup gizler."""
+        return birlestir(self.s.katmanlar, self.s.w, self.s.h)
 
     def ornek_sekil(self):
         w, h = self.s.w, self.s.h

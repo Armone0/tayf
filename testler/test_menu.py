@@ -26,6 +26,7 @@ import tema
 import tepsi
 import uygulama
 from menu import DALLAR, MODULLER
+from mockuppencere import MockupPenceresi
 from test_uygulama import bekle
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -356,6 +357,16 @@ def gonder(d, yol, im):
         w.bolume_git(p.BOLUM)
         eylem(p, "Akana").trigger()
         assert w.tahta.isVisible() and gorunen(w) == [] and len(w.tahta.b.ogeler) == i and all(o.tur == "resim" for o in w.tahta.b.ogeler), p.AD
+    # Tulpar ve Ulukayın'dan Mockup'a: pencere Ülgen'in üstünde, işin bütünüyle açılır; Ülgen'deki iş yerinde kalır
+    gelen, sakla = [], MockupPenceresi.exec_
+    MockupPenceresi.exec_ = lambda m: gelen.append((m.tasarim, m.ad)) or m.reject()
+    for p in (c, s):
+        w.bolume_git(p.BOLUM)
+        eylem(p, "Mockup").trigger()
+        t, ad = gelen.pop()
+        assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 1 and ad == Path(p.ad).stem and not gelen, p.AD
+        assert abs(t.shape[1] / t.shape[0] - p.s.w / p.s.h) < 0.01 and (t[2, 2] == 255).all(), "kâğıdıyla, bütün sayfa"
+    MockupPenceresi.exec_ = sakla
     w.tahta.kayitli = w.tahta.b
     for p in (st, c, s):
         p.kayitli = p.sira

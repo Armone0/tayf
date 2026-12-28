@@ -445,7 +445,7 @@ class Sayfa(DuzenStudyo):
     ana_sec = None  # ana sayfa listesi; Umay'da yok
     CIKTI = ("pdf", "png", "jpg")  # dışa aktarma türleri, ilki önerilen
     GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"),
-              ("Akana'daki tahtaya", "tahta", "tahta"))
+              ("Akana'daki tahtaya", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))
 
     def __init__(self):
         super().__init__()
