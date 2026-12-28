@@ -5,13 +5,14 @@ import json
 import time
 from pathlib import Path
 
-from PyQt5.QtCore import QElapsedTimer, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QFont, QIcon, QImage, QPixmap
+from PyQt5.QtCore import QElapsedTimer, QPointF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                              QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 import numpy as np
 
+import anahtar
 import dosya
 import ses
 import tema
@@ -24,9 +25,11 @@ from parcalar import AnaPencere, Isci, Kaydirici, kart
 from pencereler import RenkDugmesi
 from muzikses import Mikrofon
 from ses import HIZ
-from videocizgi import Cizgi, Ekran, KareIsci, kucukler, qresim, sure_yazi, tepeler
+from videocizgi import Cizgi, Ekran, KareIsci, elmas, kucukler, qresim, sure_yazi, tepeler
 
 GECMIS_COK = 200
+YER = {"x": (lambda v: (v - 0.5) * 100, lambda v: v / 100 + 0.5), "boyut": (lambda v: v * 100, lambda v: v / 100), "aci": (lambda v: v, float), "opak": (lambda v: 100 - v * 100, lambda v: 1 - v / 100)}  # ayardan kaydırıcıya ve geri
+YER["y"] = YER["x"]
 ONIZLEME = 960, 540  # önizleme en çok bu kutuya sığan boyda hazırlanır; akıcı kalması için
 
 
@@ -65,6 +68,68 @@ class VideoAktar(QDialog):
         self.bilgi.setText(f"MP4, H.264, saniyede {self.p['fps']:g} kare. Yaklaşık {max(1, round(mb))} MB.")
 
 
+class ElmasDugmesi(QToolButton):
+    """Ayarın anahtar düğmesi: dolu, çubuğun durduğu karede anahtar var; içi boş renkli, ayar zamanla değişiyor."""
+
+    def __init__(self, ad):
+        super().__init__()
+        self.hal = 0  # 0 yok, 1 başka karede var, 2 burada var
+        self.setFixedSize(20, 22)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setAccessibleName(f"{ad}: anahtar kare")
+
+    def goster(self, hal):
+        self.hal = hal
+        self.setToolTip(("Bu karedeki değeri tutan bir anahtar koy. İki anahtar arasında değer kendiliğinden değişir.", "Buraya da anahtar koy", "Buradaki anahtarı kaldır")[hal])
+        self.update()
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.setRenderHint(QPainter.Antialiasing)
+        elmas(c, 10, 11, 5.5, self.hal == 2)
+        if self.hal == 1 or self.underMouse() or self.hasFocus():
+            c.setPen(QPen(QColor(tema.VURGU), 1.6))
+            c.setBrush(Qt.NoBrush)
+            c.drawPolygon(QPolygonF([QPointF(10, 5.5), QPointF(15.5, 11), QPointF(10, 16.5), QPointF(4.5, 11)]))
+
+
+class Anahtarlar(QWidget):
+    """Seçili öğenin anahtarları arasında gezme, geçiş biçimi ve hepsini silme. Anahtar yokken görünmez."""
+
+    def __init__(self, P):
+        super().__init__()
+        self.P = P
+        d = QHBoxLayout(self)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(4)
+        self.once, self.sonra, self.sil = (QToolButton(autoRaise=True) for _ in range(3))
+        self.gecis = QComboBox()
+        self.gecis.setAccessibleName("Anahtardan sonraki değişim")
+        self.gecis.setToolTip("Buradaki anahtardan sonrakine nasıl geçilsin")
+        for a, ad in anahtar.GECISLER.items():
+            self.gecis.addItem(ad, a)
+        for o, r, ad, f in ((self.once, "sola_ok", "Önceki anahtar", lambda: P.anahtara(-1)), (self.sonra, "saga_ok", "Sonraki anahtar", lambda: P.anahtara(1)), (self.sil, "sil", "Bütün anahtarları kaldır", P.anahtarlari_sil)):
+            o.setIcon(tema.simge(r))
+            o.setToolTip(ad)
+            o.setAccessibleName(ad)
+            o.clicked.connect(f)
+        self.gecis.activated.connect(lambda _: P.anahtar_gecisi(self.gecis.currentData()))
+        for o in (self.once, self.sonra):
+            d.addWidget(o)
+        d.addWidget(self.gecis, 1)
+        d.addWidget(self.sil)
+
+    def goster(self, o, t):
+        L = anahtar.anlar(o)
+        self.setVisible(bool(o["anahtar"]))
+        self.once.setEnabled(any(n < t for n in L))
+        self.sonra.setEnabled(any(n > t for n in L))
+        burada = [a[2] for x in o["anahtar"].values() for a in x if round(a[0]) == t]
+        self.gecis.setEnabled(bool(burada))
+        if burada:
+            self.gecis.setCurrentIndex(self.gecis.findData(burada[0]))
+
+
 class VideoPenceresi(AnaPencere):
     AD, BOLUM = "Tepegöz", 9
     VERI = kurtarma = uygulamayi_kapat = None
@@ -87,6 +152,7 @@ class VideoPenceresi(AnaPencere):
         self.kucukler, self.tepeler, self.bozuk, self.hizlananlar = {}, {}, {}, set()
         self.mikrofon, self.kaydeden, self.k_calma = Mikrofon, None, None  # denemede sahtesi konur  # yol -> ...
         self.kare, self.caliyor, self.secili, self.aktar_dur, self.yaziliyor, self.bekleyen = 0, False, None, False, False, 0
+        self.elmaslar = []  # (düğme, ayarları)
         self.e_gonderler, self.kurtar_isci, self.tutulan = {}, None, None
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
@@ -168,6 +234,7 @@ class VideoPenceresi(AnaPencere):
         self.cizgi.tasindi.connect(self._tasindi)
         self.cizgi.kirpiliyor.connect(self._kirpiliyor)
         self.cizgi.kirpildi.connect(self.klip_kisalt)
+        self.cizgi.anahtar_tasindi.connect(self._anahtar_tasindi)
         self.cizgi.kaydi.connect(self._kaydirma_goster)
         self.cizgi.menu_istendi.connect(lambda yer: self.klip_menu.exec_(yer))
 
@@ -269,7 +336,7 @@ class VideoPenceresi(AnaPencere):
             o = self.klip_kaydiricilari[ad] = Kaydirici(yazi, -100, 100)
             o.degisti.connect(lambda v: self._klip_yaz(**{ad: int(v)}))
             return o
-        self.klip_kutulari, self.klip_kaydiricilari, self.klip_kartlari = {}, {}, []
+        self.klip_kutulari, self.klip_kaydiricilari, self.klip_kartlari, self.yer_kaydiricilari = {}, {}, [], {}
         k = kart(d, "Geçiş")
         self.klip_kartlari.append(k.parentWidget())
         self.gecis_ipucu = QLabel(objectName="ipucu")
@@ -296,6 +363,17 @@ class VideoPenceresi(AnaPencere):
         s.addWidget(b)
         s.addWidget(self.ayna_k)
         k.addLayout(s)
+        k = kart(d, "Yer ve boyut")
+        self.klip_kartlari.append(k.parentWidget())
+        for ad, yazi, az, cok, sifir, adlar in (("x", "Yatay", -150, 150, 0, ("x", "y")), ("y", "Dikey", -150, 150, 0, ()), ("boyut", "Boyut", 5, 400, 100, ("boyut",)), ("aci", "Döndürme", -360, 360, 0, ("aci",)), ("opak", "Saydamlık", 0, 100, 0, ("opak",))):
+            o = self.yer_kaydiricilari[ad] = Kaydirici(yazi, az, cok, 1, sifir, birim="°" if ad == "aci" else "%")
+            o.degisti.connect(lambda v, a=ad: self._klip_yaz(**{a: YER[a][1](v)}))
+            k.addWidget(self._elmasli(o, "Yer" if ad == "x" else yazi, adlar))
+        self.k_anahtarlar = Anahtarlar(self)
+        self.yer_ipucu = QLabel("Klibi görüntünün üstünde sürükleyip de taşıyabilirsin.", objectName="ipucu")
+        self.yer_ipucu.setWordWrap(True)
+        k.addWidget(self.k_anahtarlar)
+        k.addWidget(self.yer_ipucu)
         k = kart(d, "Renk")
         self.klip_kartlari.append(k.parentWidget())
         self.gorunum_k = QComboBox()
@@ -306,11 +384,98 @@ class VideoPenceresi(AnaPencere):
         for ad, yazi in zip(videoefekt.RENKLER, ("Işık", "Kontrast", "Sıcaklık", "Doygunluk")):
             k.addWidget(kaydir(ad, yazi))
 
+    def _elmasli(self, kaydirici, ad, adlar):
+        """Kaydırıcı ve önünde anahtar düğmesi; adlar: düğmenin birlikte tuttuğu ayarlar, boşsa yalnız yeri ayrılır."""
+        kap = QWidget(objectName="bosluk")
+        s = QHBoxLayout(kap)
+        s.setContentsMargins(0, 0, 0, 0)
+        s.setSpacing(2)
+        kaydirici.ad.setFixedWidth(82)
+        if adlar:
+            b = ElmasDugmesi(ad)
+            b.clicked.connect(lambda: self.anahtar_degis(adlar))
+            self.elmaslar.append((b, adlar))
+            s.addWidget(b)
+        else:
+            s.addSpacing(22)
+        s.addWidget(kaydirici, 1)
+        return kap
+
+    def _oge(self):
+        return self.klip() or self.yazi() or self.muzik()
+
+    def _oge_ani(self, k):
+        """Çubuğun yeri, öğenin başından sayılan kareyle; öğenin dışındaysa en yakın ucu."""
+        return max(0, min(k["kare"] - 1, self.kare - video.oge_bul(self.p, k["no"])[2]))
+
+    def _deger_yaz(self, k, d):
+        """Zamanla değişen ayarı çubuğun durduğu kareye anahtar olarak, öbürlerini doğrudan yazar."""
+        for ad, v in d.items():
+            if ad in k["anahtar"]:
+                anahtar.yaz(k, ad, self._oge_ani(k), v)
+            else:
+                k[ad] = v
+
+    def anahtar_degis(self, adlar):
+        """Çubuğun durduğu karedeki anahtarı koyar ya da kaldırır."""
+        k = self._oge()
+        self.dur()
+        t = self._oge_ani(k)
+        if any(anahtar.bul(k, ad, t) for ad in adlar):
+            for ad in adlar:
+                anahtar.sil(k, ad, t)
+        else:
+            for ad in adlar:
+                anahtar.yaz(k, ad, t, anahtar.oku(k, ad, t))
+        self.kare = video.oge_bul(self.p, k["no"])[2] + t
+        self.adim()
+
+    def anahtara(self, yon):
+        k = self._oge()
+        n, t = video.oge_bul(self.p, k["no"])[2], self._oge_ani(k)
+        L = [i for i in anahtar.anlar(k) if (i - t) * yon > 0]
+        if L:
+            self.git(n + (min(L) if yon > 0 else max(L)))
+
+    def anahtar_gecisi(self, tur):
+        k = self._oge()
+        anahtar.gecis_yaz(k, self._oge_ani(k), tur)
+        self.adim()
+
+    def anahtarlari_sil(self):
+        k = self._oge()
+        anahtar.sabitle(k, self._oge_ani(k))
+        self.adim()
+
+    def _anahtar_tasindi(self, no, eski, yeni):
+        k, n = video.oge_bul(self.p, no)[1:]
+        anahtar.tasi(k, eski, yeni)
+        self.kare = n + yeni
+        self.adim()
+
+    def _anahtar_goster(self):
+        """Anahtar düğmeleri ve zamanla değişen ayarlar çubuğun durduğu kareyi gösterir."""
+        k = self.klip() or self.yazi()
+        if not k:
+            return
+        t, klip_mi = self._oge_ani(k), k is self.klip()
+        d = anahtar.coz(k, t)
+        for b, adlar in self.elmaslar:
+            if all(ad in k for ad in adlar):
+                b.goster(2 if any(anahtar.bul(k, ad, t) for ad in adlar) else int(any(ad in k["anahtar"] for ad in adlar)))
+        if klip_mi:
+            for ad, o in self.yer_kaydiricilari.items():
+                o.yaz(YER[ad][0](d[ad]))
+        else:
+            self.y_boy.yaz(d["boy"] * 100)
+        (self.k_anahtarlar if klip_mi else self.y_anahtarlar).goster(k, t)
+
     def _klip_yaz(self, bitti=False, **d):
         k = self.klip()
         if k:
-            k.update(d)
+            self._deger_yaz(k, d)
             self._canli(True)
+            self._anahtar_goster()
             self._bagli_goster(k)
             if bitti:
                 self.adim()
@@ -358,8 +523,8 @@ class VideoPenceresi(AnaPencere):
         self.y_font.setMinimumWidth(80)
         self.y_font.currentFontChanged.connect(lambda f: self._yazi_yaz(font=f.family()))
         for kutu, L, ad in ((self.y_zemin, videoyazi.ZEMINLER, "zemin"), (self.y_hareket, videoyazi.HAREKETLER, "hareket")):
-            for anahtar, yazi in L.items():
-                kutu.addItem(yazi, anahtar)
+            for a, yazi in L.items():
+                kutu.addItem(yazi, a)
             kutu.activated.connect(lambda _, o=kutu, a=ad: self._yazi_yaz(**{a: o.currentData()}))
         self.y_boy = Kaydirici("Boy", 2, 40, 0.5, 9, arac=True)
         self.y_boy.degisti.connect(lambda v: self._yazi_yaz(boy=v / 100))
@@ -372,7 +537,19 @@ class VideoPenceresi(AnaPencere):
         k.addWidget(self.y_metin)
         k.addWidget(self.y_hazir)
         k.addWidget(self.y_font)
-        k.addWidget(self.y_boy)
+        k.addWidget(self._elmasli(self.y_boy, "Boy", ("boy",)))
+        self.y_yer = QWidget(objectName="bosluk")
+        s = QHBoxLayout(self.y_yer)
+        s.setContentsMargins(0, 0, 0, 0)
+        s.setSpacing(2)
+        b = ElmasDugmesi("Yer")
+        b.clicked.connect(lambda: self.anahtar_degis(("x", "y")))
+        self.elmaslar.append((b, ("x", "y")))
+        s.addWidget(b)
+        s.addWidget(QLabel("Yeri zamanla değişsin"), 1)
+        k.addWidget(self.y_yer)
+        self.y_anahtarlar = Anahtarlar(self)
+        k.addWidget(self.y_anahtarlar)
         s = QHBoxLayout()
         s.addWidget(self.y_renk)
         s.addWidget(self.y_kalin)
@@ -633,6 +810,7 @@ class VideoPenceresi(AnaPencere):
         if y:
             self._yazi_goster(y)
         self._cerceve_goster()
+        self._anahtar_goster()
         if k:
             b, yol = p["medya"][k["yol"]], Path(k["yol"])
             self.klip_ad.setText(self.klip_ad.fontMetrics().elidedText(yol.name, Qt.ElideMiddle, 250))
@@ -999,7 +1177,10 @@ class VideoPenceresi(AnaPencere):
         self.y_kalin.setChecked(y["kalin"])
         for o in L:
             o.blockSignals(False)
-        self.y_boy.yaz(y["boy"] * 100)
+        for b, adlar in self.elmaslar:
+            if adlar == ("boy",):
+                b.setEnabled(not y["altyazi"])
+        self.y_yer.setVisible(not y["altyazi"])
         self.y_renk.ayarla(y["renk"])
         self.y_zemin_renk.ayarla(y["zemin_renk"])
         self.y_zemin_renk.setEnabled(y["zemin"] != "yok")
@@ -1015,38 +1196,48 @@ class VideoPenceresi(AnaPencere):
             return
         for x in self.p["yazilar"] if y["altyazi"] and "yazi" not in d else [y]:
             if x is y or x["altyazi"]:
-                x.update(d)
+                self._deger_yaz(x, d)
         self.y_zemin_renk.setEnabled(y["zemin"] != "yok")
         self._cerceve_goster()
         self._canli(True)
+        self._anahtar_goster()
 
     def _hazir_bicim(self, ad):
         if ad in videoyazi.HAZIR:
+            self.yazi()["anahtar"] = {}
             self._yazi_yaz(**{**videoyazi.BICIM, **videoyazi.HAZIR[ad]})
             self.adim()
 
     def _gorunen_yazilar(self):
         return [y for y in self.p["yazilar"] if y["yer"] <= self.kare < y["yer"] + y["kare"]]
 
+    def _an(self, y):
+        """Yazının çubuğun durduğu karedeki hâli."""
+        return anahtar.coz(y, self._oge_ani(y))
+
     def _cerceve_goster(self):
         """Seçili yazının önizlemedeki kesik çizgili çerçevesi."""
         y = self.yazi()
-        self.ekran.cerceve = videoyazi.kutu(y, *self._boyut()) if y and not self.caliyor and y in self._gorunen_yazilar() else None
+        self.ekran.cerceve = videoyazi.kutu(self._an(y), *self._boyut()) if y and not self.caliyor and y in self._gorunen_yazilar() else None
         self.ekran.update()
 
     def _ekrana_basildi(self, yer):
         if self.caliyor:
             return
-        L = [y for y in sorted(self._gorunen_yazilar(), key=lambda y: y["altyazi"]) if videoyazi.kutu(y, *self._boyut()).contains(yer)]
-        self.sec(L[-1]["no"] if L else None)
-        self.tutulan = L and (L[-1]["x"], L[-1]["y"])
+        L = [y for y in sorted(self._gorunen_yazilar(), key=lambda y: y["altyazi"]) if videoyazi.kutu(self._an(y), *self._boyut()).contains(yer)]
+        x = None if L else video.bul(self.p, self.kare)
+        o = L[-1] if L else x and x[0]
+        tut = o and (L or o["no"] == self.secili)  # klip önce seçilir, sonra sürüklenir
+        self.sec(o and o["no"])
+        self.tutulan = tuple(self._an(o)[a] for a in "xy") if tut else None
 
     def _ekranda_surukle(self, fark):
-        if self.yazi() and self.tutulan:
+        if self.tutulan and (self.yazi() or self.klip()):
             x, y = self.tutulan[0] + fark.x(), self.tutulan[1] + fark.y()
             orta = abs(x - 0.5) < 0.012, abs(y - 0.5) < 0.02  # ortaya yapışır
             self.ekran.kilavuz = orta
-            self._yazi_yaz(x=0.5 if orta[0] else max(0.0, min(1.0, x)), y=0.5 if orta[1] else max(0.0, min(1.0, y)))
+            az, cok, yaz = (0.0, 1.0, self._yazi_yaz) if self.yazi() else (-1.0, 2.0, self._klip_yaz)
+            yaz(x=0.5 if orta[0] else max(az, min(cok, x)), y=0.5 if orta[1] else max(az, min(cok, y)))
 
     def srt_ac(self):
         yol, _ = QFileDialog.getOpenFileName(self, "Altyazı aç", str(self._klasor()), "Altyazı (*.srt *.vtt)")
@@ -1097,6 +1288,7 @@ class VideoPenceresi(AnaPencere):
         self.cizgi.kareyi_yaz(self.kare, True)
         self._zaman_goster()
         self._cerceve_goster()
+        self._anahtar_goster()
 
     def _klibe(self, yon):
         L = [n for _, n in video.baslangiclar(self.p)]
@@ -1138,6 +1330,7 @@ class VideoPenceresi(AnaPencere):
         self.e_cal.setIcon(tema.simge("cal"))
         self._kare_iste()
         self._cerceve_goster()
+        self._anahtar_goster()
 
     def _yurut(self):
         """Görüntü, kulağa gelen sesi izler."""

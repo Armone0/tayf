@@ -423,6 +423,7 @@ def video_egitimi(p):
         ("Yazı ve altyazı", "<b>T</b> çubuğun durduğu yere yazı, <b>Shift + T</b> altyazı koyar. Yazıyı görüntünün üstünde sürükle; zaman çizgisindeki kutusunun kenarından çekince süresi değişir.",
          lambda: [p.ust_cubuk.widgetForAction(p.e_yazi), p.ust_cubuk.widgetForAction(p.e_altyazi)], None, None),
         ("Klibin ayarları", "Tıkladığın klibin sesi sağdan açılıp kısılır. <b>Geçiş</b>, hız, yerleşim ve renk de orada. Videonun yatay, dikey ya da kare olacağını en alttaki <b>Video</b> bölümünden seçersin.", lambda: [p.panel], None, None),
+        ("Hareket ettir", "Ayarın yanındaki küçük elmas, o andaki değeri tutar. Çubuğu ileri götürüp değeri değiştir: arada kendiliğinden hareket eder. Elmasları klibin üstünde sürükleyip zamanını değiştirirsin.", lambda: [p.panel], None, None),
         ("Müzik", "<b>Müzik</b> düğmesi çubuğun durduğu yere müzik koyar, kliplerin altında durur. Korkut'ta yaptığın şarkıyı onun Dosya menüsünden buraya gönderebilirsin.",
          lambda: [p.ust_cubuk.widgetForAction(p.e_muzik)], None, None),
         ("MP4 kaydet", "<b>Dışa aktar</b> hepsini sesiyle tek video yapar. Beğendiğin bir kareyi de <b>Gönder</b> ile Ayzıt'a ya da Ülgen'e yollarsın.", lambda: [p.ust_ana], None, None),

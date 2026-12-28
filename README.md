@@ -207,6 +207,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Yazı ve altyazı:** hazır biçimler, gölge ya da kutu, giriş hareketleri; SRT dosyası aç ve kaydet. Klibi kesince üstündeki yazı görüntüsünü izler
 - **Geçiş, hız, renk:** erime, silinme, kayma gibi altı geçiş; yavaşlatma ve hızlandırma (sesin perdesi bozulmaz), kareyi dondurma; hazır görünümler ve renk ayarı
 - **Müzik ve seslendirme:** MP3, WAV, FLAC, OGG, M4A ekle ya da şarkını Korkut'tan gönder; konuşma varken kendiliğinden kısılır. Mikrofondan seslendirme kaydet, klibin sesini ayır
+- **Anahtar kareler (keyframe):** klip, fotoğraf ve yazı istediğin anda yer ve boy değiştirir; klip döner, saydamlaşır
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma

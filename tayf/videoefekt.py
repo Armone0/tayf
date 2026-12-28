@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Tepegöz'ün kare hesapları: rengi değiştirme, görüntüyü çerçeveye yerleştirme, yavaş yakınlaşma ve klipler arası geçişler. Kareler BGRX uint8."""
+import math
 from functools import lru_cache
 
 import cv2
@@ -56,18 +57,52 @@ def yerlestir(im, en, boy, sigdirma, kay):
         if im.shape[:2] != (boy, en):
             im = cv2.resize(im, (en, boy), interpolation=cv2.INTER_LINEAR)
         return np.ascontiguousarray(im)
-    if sigdirma == "bulanik":
-        o = max(en / w, boy / h)
-        a, b = max(4, round(en / 24)), max(4, round(boy / 24))
-        kucuk = cv2.resize(im, (max(a, round(w * o / 24)), max(b, round(h * o / 24))), interpolation=cv2.INTER_AREA)
-        y, x = (kucuk.shape[0] - b) // 2, (kucuk.shape[1] - a) // 2
-        kucuk = cv2.GaussianBlur(kucuk[y:y + b, x:x + a], (0, 0), max(1.0, min(a, b) / 14))
-        t = cv2.resize(cv2.convertScaleAbs(kucuk, alpha=0.7), (en, boy), interpolation=cv2.INTER_CUBIC)
-    else:
-        t = np.zeros((boy, en, 4), np.uint8)
+    t = zemin(im, en, boy, sigdirma)
     y, x = (boy - h) // 2, (en - w) // 2
     t[y:y + h, x:x + w] = im
     return t
+
+
+def zemin(im, en, boy, sigdirma):
+    """Klibin doldurmadığı yer: siyah ya da kendisinin bulanığı."""
+    if sigdirma != "bulanik":
+        return np.zeros((boy, en, 4), np.uint8)
+    h, w = im.shape[:2]
+    o = max(en / w, boy / h)
+    a, b = max(4, round(en / 24)), max(4, round(boy / 24))
+    kucuk = cv2.resize(im, (max(a, round(w * o / 24)), max(b, round(h * o / 24))), interpolation=cv2.INTER_AREA)
+    y, x = (kucuk.shape[0] - b) // 2, (kucuk.shape[1] - a) // 2
+    kucuk = cv2.GaussianBlur(kucuk[y:y + b, x:x + a], (0, 0), max(1.0, min(a, b) / 14))
+    return cv2.resize(cv2.convertScaleAbs(kucuk, alpha=0.7), (en, boy), interpolation=cv2.INTER_CUBIC)
+
+
+def donustur(im, en, boy, sigdirma, kay, x, y, boyut, aci, opak):
+    """Kareyi zemininin üstüne istenen yerde, boyda, açıda ve saydamlıkta koyar. aci saat yönünde derecedir."""
+    t = zemin(im, en, boy, sigdirma)
+    h, w = im.shape[:2]
+    if opak <= 0:
+        return t
+    # görüntünün noktası -> çerçevede yerleştiği yer (ortaya göre) -> büyütme ve dönme -> taşınan yer
+    ox, oy = ((e - b) * (0.5 + kay / 200) if sigdirma == "doldur" else (e - b) / 2 for e, b in ((en, w), (boy, h)))
+    r = math.radians(aci)
+    c, s = math.cos(r) * boyut, math.sin(r) * boyut
+    dx, dy = ox - en / 2, oy - boy / 2
+    m = np.array([[c, -s, c * dx - s * dy + x * en], [s, c, s * dx + c * dy + y * boy]], np.float64)
+    m[:, 2] += m[:, :2] @ (0.5, 0.5) - 0.5  # OpenCV noktanın ortasını tam sayı sayar
+    if im[0, 0, 3] != 255 or im[-1, -1, 3] != 255:
+        im = im.copy()
+    im[..., 3] = 255
+    if boyut < 0.5:  # çok küçülünce titremesin
+        o = max(boyut, 1 / min(h, w))
+        yeni = max(1, round(w * o)), max(1, round(h * o))
+        im = cv2.resize(im, yeni, interpolation=cv2.INTER_AREA)
+        m = m @ np.array([[w / yeni[0], 0, (w / yeni[0] - 1) / 2], [0, h / yeni[1], (h / yeni[1] - 1) / 2], [0, 0, 1]])
+    ust = cv2.warpAffine(im, m, (en, boy), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    if opak < 1:
+        ust = cv2.convertScaleAbs(ust, alpha=opak)
+    if sigdirma != "bulanik":
+        return ust  # siyahın üstünde: önceden çarpılmış renk olduğu gibi kalır
+    return cv2.add(cv2.multiply(t, cv2.cvtColor(255 - ust[..., 3], cv2.COLOR_GRAY2BGRA), scale=1 / 255), ust)
 
 
 def suzul(im, tur, o):

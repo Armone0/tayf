@@ -363,6 +363,37 @@ def test_pencere(d):
         p.e_geri.trigger()
     assert kareler() == [60, 60] and p.p["en"] == 640 and V.toplam(p.p) == 120, (kareler(), p.p)
 
+    p.sec(p.p["klipler"][0]["no"])  # anahtar kareler
+    p.git(10)
+    elmas = {adlar: b for b, adlar in p.elmaslar}
+    elmas["boyut",].click()
+    p.git(50)
+    p.yer_kaydiricilari["boyut"].degisti.emit(50.0)
+    p.adim()
+    assert p.klip()["anahtar"] == {"boyut": [[10, 1.0, "yumusak"], [50, 0.5, "yumusak"]]} and p.k_anahtarlar.isVisibleTo(p.panel)
+    p.git(30)
+    assert p.yer_kaydiricilari["boyut"].deger() == 75 and elmas["boyut",].hal == 1
+    x, y = c._elmaslar()[1]
+    cek(QPoint(round(x), y), QPoint(yer(45).x(), y), QPoint(yer(40).x(), y))
+    assert [a[0] for a in p.klip()["anahtar"]["boyut"]] == [10, 40] and p.kare == 40 and elmas["boyut",].hal == 2
+    p.anahtara(-1)
+    assert p.kare == 10
+    p.anahtar_gecisi("duz")
+    r = p.ekran.kare_yeri()
+    basla = r.center().toPoint()
+    for bit in (basla, basla + QPoint(int(r.width() * 0.25), 0)):  # seçili klip önizlemede sürüklenir
+        QTest.mousePress(p.ekran, Qt.LeftButton, pos=basla)
+        p.ekran.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, bit, Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+        QTest.mouseRelease(p.ekran, Qt.LeftButton, pos=bit)
+    assert abs(p.klip()["x"] - 0.75) < 0.01 and p.klip()["y"] == 0.5
+    if cikti:
+        p.grab().save(str(cikti / "video-anahtar.png"))
+    p.anahtarlari_sil()
+    assert not p.klip()["anahtar"] and p.klip()["boyut"] == 1
+    for _ in range(6):
+        p.e_geri.trigger()
+    assert not p.klip()["anahtar"] and p.klip()["x"] == 0.5
+
     import ses  # müzik ve seslendirme
     ses.yaz(d / "m.wav", np.full((2, 3 * HIZ), 0.25, np.float32), "WAV, 16 bit")
     p.git(15)
@@ -630,6 +661,76 @@ def test_gecis(d):
     for y, z in zip(p["klipler"] + p["yazilar"], q["klipler"] + q["yazilar"]):
         z["no"] = y["no"]  # numaralar yeniden verilir
     assert q == p and not eksik
+
+
+def test_anahtar(d):
+    """Anahtar kareler: ara değerler, bölme ve kısaltmada yerinde kalma, görüntüye ve yazıya işlenme, dosyaya yazılma."""
+    import anahtar as A
+    o = {"kare": 100, "v": 5.0, "anahtar": {}}
+    assert A.oku(o, "v", 3) == 5 and A.coz(o, 3) is o
+    A.yaz(o, "v", 10, 0.0)
+    A.yaz(o, "v", 30, 10.0)
+    A.yaz(o, "v", 50, 20.0)
+    A.gecis_yaz(o, 10, "duz")
+    A.gecis_yaz(o, 30, "dur")
+    assert [A.oku(o, "v", t) for t in (0, 10, 15, 30, 49, 50, 90)] == [0, 0, 2.5, 10, 10, 20, 20]
+    t = np.arange(-5, 70) + 0.25
+    A.gecis_yaz(o, 10, "yumusak")
+    assert np.allclose(A.deger(o["anahtar"]["v"], t), [A.oku(o, "v", x) for x in t])
+    kopya = dict(o)
+    A.tasi(o, 50, 30)
+    assert [a[:2] for a in o["anahtar"]["v"]] == [[10, 0], [30, 20]] and len(kopya["anahtar"]["v"]) == 3, "kopyası değişmez"
+    A.sil(o, "v", 10)
+    A.sil(o, "v", 30)
+    assert o["v"] == 20 and not o["anahtar"]
+
+    p = V.bos()
+    import cv2
+    cv2.imwrite(str(d / "f.png"), np.full((360, 640, 3), 255, np.uint8))
+    k = V.klip_ekle(p, d / "f.png", V.bilgi(d / "f.png"))
+    p.update(en=640, boy=360)
+    c = V.Cizer(640, 360)
+
+    def kutu(i):
+        y, x = np.nonzero(c.kare(p, i)[..., 0] > 128)
+        return x.min(), y.min(), x.max() + 1, y.max() + 1
+    k["boyut"] = 0.5
+    assert kutu(0) == (160, 90, 480, 270)
+    A.yaz(k, "x", 0, 0.25)
+    A.yaz(k, "x", 60, 0.75)
+    assert kutu(0) == (0, 90, 320, 270) and kutu(30) == (160, 90, 480, 270) and kutu(149) == (320, 90, 640, 270)
+    yeni = V.bol(p, 30)
+    assert kutu(29)[0] < kutu(30)[0] == 160 < kutu(45)[0] and kutu(60)[0] == 320 and A.anlar(yeni) == [30]
+    assert V.kisalt(p, yeni["no"], -1, 10) == 10 and A.anlar(yeni) == [20] and V.kisalt(p, yeni["no"], -1, -10) == -10
+    del p["klipler"][1]
+    don = V.dondur(p, 15)
+    assert not don["anahtar"] and kutu(15) == kutu(40) and 0 < kutu(15)[0] < 160
+    p["klipler"] = [k]
+    k.update(anahtar={}, kare=60, x=0.5, aci=90, boyut=0.25)
+    assert kutu(0) == (320 - 45, 180 - 80, 320 + 45, 180 + 80)
+    k.update(aci=0, boyut=1.0, opak=0.5)
+    assert abs(int(c.kare(p, 0)[180, 320, 0]) - 128) <= 1
+    k.update(sigdirma="bulanik", boyut=0.5, opak=1.0)
+    im = c.kare(p, 0)
+    assert im[180, 320, 0] == 255 and 150 < im[20, 20, 0] < 200, "zemini yerinde kalır"
+    k.update(sigdirma="sigdir", boyut=0.05)
+    y = V.yazi_ekle(p, 10, "O", kare=40, boy=0.1, zemin="yok", hareket="yok")
+    A.yaz(y, "x", 0, 0.2)
+    A.yaz(y, "x", 30, 0.8)
+    A.yaz(y, "boy", 0, 0.1)
+    A.yaz(y, "boy", 30, 0.4)
+    k["opak"] = 0.0
+    a, b = kutu(10), kutu(45)
+    assert abs((a[0] + a[2]) / 2 - 128) < 4 and abs((b[0] + b[2]) / 2 - 512) < 4 and b[3] - b[1] > 3 * (a[3] - a[1])
+    eski = json.loads(json.dumps(p))
+    V.kisalt(p, k["no"], -1, 20)
+    V.esle(eski, p)
+    y = p["yazilar"][0]
+    assert y["yer"] in (0, 10), y
+    c.kapat()
+    V.proje_yaz(d / "a.tvd", p)
+    q, _ = V.proje_oku(d / "a.tvd")
+    assert q["klipler"][0]["anahtar"] == k["anahtar"] and q["yazilar"][0]["anahtar"] == y["anahtar"] != {}
 
 
 def test_gecis_sesi(d):
