@@ -8,6 +8,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Ayzıt dersleri:** Yardım menüsünde (Shift+F1) ve ana menüdeki Eğitim düğmesinde. Yedi kurs, 27 ders: Başlangıç, Işık, Renk, Çerçeve ve onarım, Maskeler, Detay, İş akışı. Her derste yazı, gerçek fotoğraflarla karşılaştırmalar ve Ayzıt'ın üstünde adım adım yapılan bir uygulama var. Biten dersler işaretlenir.
 
+## [2.30.1] - 2026-12-28
+
+### Düzeltildi
+
+- Windows'un ekran ölçeği %100 değilken (%125, %150 gibi) ana menünün ışığı ilk karede donup kalıyor, tema değişince de eski temanın koyu zemini kalıyordu. Artık her ölçekte akar ve temayla değişir.
+
 ## [2.30] - 2026-12-28
 
 ### Eklendi
@@ -29,7 +35,6 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Düzeltildi
 
-- Windows'un ekran ölçeği %100 değilken (%125, %150 gibi) ana menünün ışığı ilk karede donup kalıyor, tema değişince de eski temanın koyu zemini kalıyordu. Artık her ölçekte akar ve temayla değişir.
 - **Araç çubuklarında kaybolan simgeler:** fare üstünden geçtikten sonra düğme düz, koyu bir dikdörtgene dönüyor ve öyle kalıyordu. Bütün modüllerde düzeltildi.
 - Yan panel açılıp kapanırken çalışma alanının üstünde kısa süre boydan boya ince bir çizgi kalıyordu; panelin kenarı artık panelle birlikte kayar.
 
