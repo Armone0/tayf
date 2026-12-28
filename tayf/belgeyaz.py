@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Açılmış belgeyi (belgeoku.Belge) sayfaya dizip PDF yapar; HTML, Markdown, düz yazı ve Word (DOCX) olarak yazar."""
 import base64
+import ctypes
 import io
 import json
 import math
@@ -9,6 +10,9 @@ import re
 import zipfile
 from xml.sax.saxutils import escape
 
+import numpy as np
+import pypdfium2 as pdfium
+import pypdfium2.raw as ham
 from PyQt5.QtCore import QBuffer, QIODevice, QMarginsF, QPointF, QRectF, QSizeF, Qt, QUrl
 from PyQt5.QtGui import (QAbstractTextDocumentLayout, QColor, QFont, QFontInfo, QImage, QPageLayout, QPageSize, QPainter, QPalette, QPdfWriter, QPen, QTextCharFormat, QTextCursor,
                          QTextDocument, QTextFormat, QTextListFormat, QTextTable)
@@ -229,7 +233,56 @@ def pdf_bayt(belge, baslik="", ilerle=lambda o: None):
             c.restore()
     finally:
         c.end()
-    return bytes(t.data())  # bağlantıları Qt kendisi tıklanır yapar
+    return _gizlileri_at(bytes(t.data()))  # bağlantıları Qt kendisi tıklanır yapar
+
+
+def _kirpma(o):
+    """Nesnenin göründüğü dikey aralık (alt, üst), PDF ölçüsüyle; kırpılmıyorsa None."""
+    k, x, y, son = ham.FPDFPageObj_GetClipPath(o), ctypes.c_float(), ctypes.c_float(), None
+    for i in range(max(0, ham.FPDFClipPath_CountPaths(k))):
+        Y = []
+        for j in range(ham.FPDFClipPath_CountPathSegments(k, i)):
+            ham.FPDFPathSegment_GetPoint(ham.FPDFClipPath_GetPathSegment(k, i, j), x, y)
+            Y.append(y.value)
+        if Y:
+            son = (min(Y), max(Y)) if son is None else (max(son[0], min(Y)), min(son[1], max(Y)))
+    return son
+
+
+def _gizlileri_at(veri):
+    """Qt, bölünen paragrafın komşu sayfadaki satırını da kırpıp yazar: görünmez ama kopyalayınca iki kez çıkar. Tamamı kırpılmış yazılar atılır."""
+    with pdf.KILIT:
+        d = pdfium.PdfDocument(veri)
+        try:
+            degisti = False
+            for i in range(len(d)):
+                s, L = d[i], []
+                for n in range(ham.FPDFPage_CountObjects(s)):
+                    o = ham.FPDFPage_GetObject(s, n)
+                    if ham.FPDFPageObj_GetType(o) == ham.FPDF_PAGEOBJ_TEXT and (k := _kirpma(o)):
+                        l, a, r, u = (ctypes.c_float() for _ in range(4))
+                        ham.FPDFPageObj_GetBounds(o, l, a, r, u)
+                        if a.value >= k[1] - 0.5 or u.value <= k[0] + 0.5:
+                            L.append(o)
+                if L:
+                    once = s.render(scale=1).to_numpy().copy()
+                    for o in L:
+                        ham.FPDFPage_RemoveObject(s, o)
+                        ham.FPDFPageObj_Destroy(o)
+                    ham.FPDFPage_GenerateContent(s)
+                    s.close()
+                    s = d[i]
+                    if np.abs(once.astype(np.int16) - s.render(scale=1).to_numpy()).max() > 8:
+                        return veri  # görünüş korunmadı: iki kez çıkan satır daha zararsız
+                    degisti = True
+                s.close()
+            if not degisti:
+                return veri
+            t = io.BytesIO()
+            d.save(t)
+            return t.getvalue()
+        finally:
+            d.close()
 
 
 # ---------- yazı biçimleri ----------
