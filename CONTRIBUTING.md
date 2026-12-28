@@ -68,7 +68,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `akis.py`, `matbaa.py` | Ulukayın: kutudan kutuya akan yazının bölünmesi; PDF'in CMYK'ye çevrilmesi |
 | `pikselciz.py`, `pikselkare.py`, `pikseltablo.py`, `pikselyazi.py`, `pikselfoto.py`, `pikseldonus.py`, `pikselkaro.py`, `pikselfilm.py`, `pikselcesit.py`, `pikselhazir.py`, `pikselarac.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; sprite tablosu; piksel yazı tipleri; fotoğrafı piksele çevirme; tuvalde döndürme, çokgen ve eğri; karo seti ve harita; çizim videosu; renk çeşitleri; hazır hareketler; büyük araçların hesabı; araçların ve karelerin hesabı, paletler ve dosyası |
-| `cevir.py`, `cevirpencere.py` | Alaz: dosya çevirmenin kendisi ve penceresi |
+| `cevir.py`, `cevirpencere.py`, `cevirresim.py` | Alaz: dosya çevirmenin kendisi, raflı penceresi ve küçük resimler |
 | `belgeoku.py`, `belgeyaz.py` | DOCX, HTML, Markdown, düz yazı ve PDF'i belge olarak açma; belgeyi PDF, DOCX, HTML, Markdown, düz yazı yazma |
 | `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
