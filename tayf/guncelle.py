@@ -287,7 +287,11 @@ def hazirla(s, k, ilerle, dur):
         indir(s, z, lambda o: ilerle("İndiriliyor", o), dur)
         _cikar(z, y, lambda o: ilerle("Dosyalar çıkarılıyor", o), dur)
         z.unlink()
-        if not (y / "Tayf" / "Tayf.exe").exists() or surum(y / "Tayf" / "_internal") != s.no:
+        try:
+            tam = (y / "Tayf" / "Tayf.exe").exists() and surum(y / "Tayf" / "_internal") == s.no
+        except (OSError, StopIteration):  # değişiklik listesi yok ya da içinde sürüm yazmıyor
+            tam = False
+        if not tam:
             raise Hata("Paketin içi beklendiği gibi değil. Hiçbir şey kurulmadı.")
         ilerle("Yeni sürüm deneniyor", None)
         _dene(y / "Tayf", k, dur)

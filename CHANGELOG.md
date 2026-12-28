@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Düzeltildi
+
+- Güncelleme penceresinde yeniliklerdeki bağlantı koyu temalarda okunmuyordu; indirilen paket eksikse ham hata yerine anlaşılır bir yazı çıkıyor.
+
 ## [2.33] - 2026-12-28
 
 ### Eklendi
