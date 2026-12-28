@@ -150,8 +150,8 @@
   {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
 ]},
 {"id":"faz2","no":"Faz 2","ad":"Mockup ve toplu iş","tarih":"","ozet":"Tasarımı telefona, kupaya, tişörte oturtma ve çok fotoğrafı tek seferde işleme.","isler":[
-  {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "plan", "ilgili": ["katman"]},
-  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "plan", "bekler": ["2.1"], "onay": "mockup görselleri"},
+  {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "bitti", "ilgili": ["katman"], "pr": 222},
+  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "simdi", "bekler": ["2.1"], "onay": "mockup görselleri"},
   {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "plan", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Ulukayın'dan da gönderilecek."},
   {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "bitti", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara. Adımlar adla saklanır, başlamadan denenir."}
 ]},

@@ -43,6 +43,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, ikinci ekran ve ses düğmeleri:** *Görünüm > İkinci ekranda göster* videoyu öbür ekrana yayar, tek ekran varsa ayrı pencerede açar. Bir şey seçili değilken sağda *Videoların sesi*, *Müziğin sesi* ve *Seslendirmenin sesi* ayrı ayrı ayarlanır. *Konuşma varken kısılsın* artık seslendirmeyi de dinler.
 - **Tepegöz daha hızlı:** dışa aktarırken bir kare kodlanırken sıradakiler hazırlanır. Doygunluk, tek renk ayarı, yeşil perde ve üst katmanlar işlemcinin çekirdeklerine bölünür; görüntü aynı kalır. Uzun projelerde geri alma geçmişi belleği doldurmaz.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
+- **Ülgen, köşelerinden çekme (perspektif):** *Katman > Köşelerinden çek* (Ctrl+T) açıkken katmanın dört köşesi tek tek sürüklenir; resim, yazı ya da şekil ekrana, tabelaya, kutunun yüzüne perspektifiyle oturur. Kipi açmadan da Ctrl basılıyken köşe çekilir. Katman bozulmaz: *Perspektifi sıfırla* düz hâline döndürür, yazı yazı olarak kalır.
 - **Ülgen, Tulpar, Ulukayın ve Umay'da tuval daha hızlı:** fırçayla gezinirken tuval baştan çizilmez, boyarken yalnız fırçanın değdiği yer, bir katmanı taşırken yalnız o ve üstündekiler çizilir. Ayar katmanı işlemcinin çekirdeklerine bölünür. Görüntü aynı kalır.
 - Akana: kalabalık tahtada kaydırma, yakınlaştırma ve tek öğeyi değiştirme hızlandı; yakınlaşırken görüntü durunca netleşir.
 - Mergen: büyük pencerede ve ızgara açıkken çizim, gezinme ve kalemi bırakma hızlandı.
