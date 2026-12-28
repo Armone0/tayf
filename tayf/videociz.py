@@ -459,6 +459,10 @@ class VideoPenceresi(AnaPencere):
         self.karart_k.clicked.connect(self._karart_yaz)
         k.addWidget(self.oran_k)
         k.addWidget(self.karart_k)
+        self.duzey_d = QPushButton("Ses yüksekliğini ölç...")
+        self.duzey_d.setToolTip("Bütün videonun sesini ölçer; istersen yayınlanacağı yerin düzeyine getirir")
+        self.duzey_d.clicked.connect(self.ses_olc)
+        k.addWidget(self.duzey_d)
         k.addWidget(self.proje_bilgi)
         d.addStretch(1)
         self.panel.setMinimumWidth(290)
@@ -1197,6 +1201,39 @@ class VideoPenceresi(AnaPencere):
         video.boyutla(self.p)
         self.adim()
 
+    def ses_olc(self):
+        self.dur()
+        self.adim()
+        p = json.loads(json.dumps(self.p))
+
+        def olc(dur, ilerle):
+            if not self.depo.hepsini_coz(p, dur):
+                return None
+            return videoses.olc(lambda a, n: video.karistir(p, self.depo.sesler, a, n), video.kare_ornek(p, video.toplam(p)), dur, ilerle)
+        self._uzun_is("Ses ölçülüyor", olc, self._ses_olculdu)
+
+    def _ses_olculdu(self, x):
+        if x[0] is None:
+            self.statusBar().showMessage("Bu videoda ölçülecek ses yok.", 6000)
+            return
+        d = videopencere.SesYuksekligi(self, *x, self.p["duzey"])
+        if d.exec_() == QDialog.Accepted:
+            self.duzeye_getir(d.hedef)
+
+    def duzeye_getir(self, hedef):
+        """Bütün sesi hedef yüksekliğe (LUFS) getirir; None: ayarı kaldırır."""
+        if hedef is None:
+            self.p["duzey"] = 0.0
+            self.adim()
+            return
+        p = json.loads(json.dumps(self.p))
+
+        def bitince(x):
+            self.p["duzey"] = x[0]
+            self.adim()
+            self.statusBar().showMessage(f"Sesin yüksekliği artık {x[1]:.1f} LUFS." + (" Daha çok yükseltmek sesi bozardı." if x[1] < hedef - 1 else ""), 10000)
+        self._uzun_is("Ses ayarlanıyor", lambda dur, ilerle: videoses.duzey_bul(p, self.depo.sesler, hedef, dur, ilerle), bitince)
+
     def _karart_yaz(self, v):
         self.p["karart"] = v
         self.adim()
@@ -1920,6 +1957,7 @@ class VideoPenceresi(AnaPencere):
                 o.yaz(u[ad])
         self.oran_k.setCurrentIndex(self.oran_k.findData(p["oran"]))
         self.karart_k.setChecked(p["karart"])
+        self.duzey_d.setText(f"Ses yüksekliği ({p['duzey']:+.1f} dB)..." if p["duzey"] else "Ses yüksekliğini ölç...")
         self.yazi_kart.setVisible(bool(y))
         for i, e in enumerate(self.klip_isleri):
             e.setEnabled(bool(k or (y or s) and i > 1))

@@ -3,6 +3,7 @@
 """Tepegöz'de klibin ve müziğin ses ayarları: gürültü azaltma, ton, sıkıştırma, oda, yankı ve ses yüksekliğini eşitleme.
 
 Ses dosyasının tamamı arka planda bir kez işlenip saklanır; çalarken ve yazarken hazır hâli okunur. Efektler Korkut'unkilerdir."""
+import cv2
 import numpy as np
 
 from ses import BLOK, HIZ
@@ -106,6 +107,52 @@ class _Yukseklik:
             g = (c[n:] - c[:-n]) / n
         g = g[g > 10 ** ((-70 + 0.691) / 10)]
         return -0.691 + 10 * np.log10(g[g > g.mean() * 0.1].mean()) if len(g) else None
+
+
+TAVAN = 10 ** (-1 / 20)
+PENCERE = HIZ // 100  # sınırlayıcının kısmaya önceden başladığı ve bıraktığı örnek
+YAN = 2 * PENCERE
+
+
+def sinirla(x):
+    """x'in iki yanından YAN'ı atılmış, tepeleri tavanı aşmayan hâli. Belleği yoktur: her örnek yalnız çevresine bakar."""
+    tepe = np.abs(x).max(0)
+    if tepe.max(initial=0) <= TAVAN:
+        return x[:, YAN:-YAN]
+    g = np.minimum(1, TAVAN / np.maximum(tepe, 1e-9)).astype(np.float32)
+    w = 2 * (PENCERE // 2) + 1  # en küçüğü alıp aynı pencereyle ortalayınca hiçbir tepe tavanı aşmaz
+    g = cv2.blur(cv2.erode(g[None], np.ones((1, w), np.uint8), borderType=cv2.BORDER_REPLICATE), (w, 1), borderType=cv2.BORDER_REPLICATE)[0]
+    return (x * g)[:, YAN:-YAN]
+
+
+HEDEFLER = {-14: "İnternet videosu (-14 LUFS)", -16: "Konuşma, podcast (-16 LUFS)", -23: "Televizyon (-23 LUFS)"}
+
+
+def olc(al, n, dur=lambda: False, ilerle=lambda o: None):
+    """(yükseklik LUFS ya da sessizse None, en yüksek tepe dB). al(a, n): sesin a'dan başlayan n örneği. Durdurulursa None."""
+    y, tepe = _Yukseklik(), 0.0
+    for a in range(0, n, PARCA):
+        if dur():
+            return None
+        x = al(a, PARCA)
+        tepe = max(tepe, float(np.abs(x).max()))
+        for i in range(0, min(PARCA, n - a), BLOK):
+            y.ekle(x[:, i:i + BLOK])
+        ilerle(min(1.0, (a + PARCA) / n))
+    return y.sonuc(), 20 * np.log10(max(tepe, 1e-6))
+
+
+def duzey_bul(p, sesler, hedef, dur=lambda: False, ilerle=lambda o: None):
+    """Projenin sesini hedef yüksekliğe getiren kazanç (dB) ve sonunda ölçülen; durdurulursa None. Sınırlayıcı sesi biraz kısar, o yüzden sonuç yeniden ölçülür."""
+    import video
+    kazanc, n = 0.0, video.kare_ornek(p, video.toplam(p))
+    for tur in range(3):
+        x = olc(lambda a, k: video.karistir({**p, "duzey": kazanc}, sesler, a, k), n, dur, lambda o: ilerle((tur + o) / 3))
+        if x is None or x[0] is None:
+            return x and (0.0, *x)
+        if tur == 2 or abs(hedef - x[0]) < 0.2:
+            return round(kazanc, 2), *x
+        kazanc = float(np.clip(kazanc + hedef - x[0], -40, 40))
 
 
 def isle(s, fx, yol, dur=lambda: False):

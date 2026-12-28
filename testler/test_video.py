@@ -920,6 +920,21 @@ def test_pencere(d):
     p.git(15)
     w._muzik_videoya(str(d / "m.wav"))
     bekle(lambda: p.muzik() and p.tepeler.get(str(d / "m.wav")) is not None)
+    olculen = []
+    p._ses_olculdu = lambda x, f=p._ses_olculdu: olculen.append(x)
+    p.duzey_d.click()
+    bekle(lambda: olculen)
+    assert olculen[0][0] > -60, olculen
+    p.duzeye_getir(-23)
+    bekle(lambda: not p.uzun)
+    assert p.p["duzey"] and "dB" in p.duzey_d.text(), p.p["duzey"]
+    if cikti:
+        w_ = videopencere.SesYuksekligi(p, *olculen[0], p.p["duzey"])
+        w_.show()
+        w_.grab().save(str(cikti / "yukseklik.png"))
+        w_.close()
+    p.duzeye_getir(None)
+    assert not p.p["duzey"]
     assert p.muzik_kart.isVisible() and (p.muzik()["yer"], p.muzik()["kare"]) == (15, 90) and p.liste.count() == 3 and not p.bekleyen
     p.m_kis.click()
     p.m_ses.degisti.emit(50.0)
@@ -2009,6 +2024,30 @@ def test_gecis_sesi(d):
     print("hızlı sesin perdesi", baskin(x[HIZ // 2:HIZ]))
     assert abs(baskin(x[HIZ // 2:HIZ]) - 440) < 8 and abs(x[HIZ:HIZ * 3 // 2]).max() > 0.3
     depo.sesler.clear()
+
+
+def test_yukseklik(d):
+    """Ses yüksekliği ölçümü ve düzeye getirme: sınırlayıcı parçadan bağımsızdır, tepe tavanı aşmaz."""
+    import videoses
+    p = V.bos()
+    p["medya"] = {"a": {"sure": 20.0, "ses": True}}
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 600, **V.KLIP}]
+    n = 20 * HIZ
+    s = {"a": (np.repeat(np.sin(2 * np.pi * 997 * np.arange(n) / HIZ)[:, None], 2, 1) * 3277).astype(np.int16)}
+    y, tepe = videoses.olc(lambda a, k: V.karistir(p, s, a, k), n)
+    assert abs(y + 20) < 0.3 and abs(tepe + 20) < 0.1, (y, tepe)  # iki kanalda -20 dBFS sinüs -20 LUFS'tur
+    r = np.random.default_rng(1)
+    x = np.clip(r.normal(0, 0.12, n) * np.repeat(r.random(40) ** 3, HIZ // 2) * 2, -1, 1)
+    s = {"a": (np.stack([x, x], 1) * 32767).astype(np.int16)}
+    for hedef in (-14, -23):
+        p["duzey"], y, tepe = videoses.duzey_bul(p, s, hedef)
+        assert abs(y - hedef) < 0.5 and tepe < -0.95, (hedef, y, tepe)
+    p["duzey"] = 15.0
+    x = V.karistir(p, s, 0, 3 * HIZ)
+    y = np.concatenate([V.karistir(p, s, i, 700) for i in range(0, 3 * HIZ - 700, 700)], 1)
+    assert np.allclose(x[:, :y.shape[1]], y, atol=1e-6) and abs(x).max() <= videoses.TAVAN + 1e-4 < 0.9
+    s["a"][:] = 0
+    assert videoses.duzey_bul(p, s, -14)[1] is None and videoses.olc(lambda a, k: V.karistir(p, s, a, k), n, dur=lambda: True) is None
 
 
 def test_muzik(d):
