@@ -427,9 +427,10 @@ class AnaMenu(QWidget):
         """Işık akarken yalnız arka değişir; önündekiler kıpırdamıyorsa hazır resimleri basılır."""
         c, o = QPainter(self), self.devicePixelRatioF()
         if menuisik.ACIK:
-            resim = self.isik.guncel(*self._noktalar())
-            resim.setDevicePixelRatio(o)
-            c.drawImage(0, 0, resim)
+            c.save()
+            c.scale(1 / o, 1 / o)  # oran resme yazılırsa Qt onu kopyalar, ışığın sonraki kareleri ekrana gelmez
+            c.drawImage(0, 0, self.isik.guncel(*self._noktalar()))
+            c.restore()
         else:
             c.fillRect(self.rect(), QColor(menuisik.zemin()))
         if self.adimla.isActive() or self.girdi is not None:
