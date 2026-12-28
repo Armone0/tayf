@@ -43,6 +43,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz daha hızlı:** dışa aktarırken bir kare kodlanırken sıradakiler hazırlanır. Doygunluk, tek renk ayarı, yeşil perde ve üst katmanlar işlemcinin çekirdeklerine bölünür; görüntü aynı kalır. Uzun projelerde geri alma geçmişi belleği doldurmaz.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 - **Ülgen, Tulpar, Ulukayın ve Umay'da tuval daha hızlı:** fırçayla gezinirken tuval baştan çizilmez, boyarken yalnız fırçanın değdiği yer, bir katmanı taşırken yalnız o ve üstündekiler çizilir. Ayar katmanı işlemcinin çekirdeklerine bölünür. Görüntü aynı kalır.
+- Akana: kalabalık tahtada kaydırma, yakınlaştırma ve tek öğeyi değiştirme hızlandı; yakınlaşırken görüntü durunca netleşir.
 
 ## [2.27] - 2026-12-27
 
