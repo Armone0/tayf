@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Düzeltildi
+
+- Yan panel açılıp kapanırken çalışma alanının üstünde kısa süre boydan boya ince bir çizgi kalıyordu; panelin kenarı artık panelle birlikte kayar.
+
 ## [2.29] - 2026-12-28
 
 ### Eklendi

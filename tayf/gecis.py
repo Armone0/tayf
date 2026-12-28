@@ -503,6 +503,9 @@ def paneli_kaydir(p, paneller, sag, degistir):
         for o in paneller:
             if o.isVisible():
                 r = r.united(QRect(o.mapTo(p, QPoint(0, 0)), o.size()))
+        orta = p.centralWidget()
+        if r.isValid() and orta and orta.isVisible():  # aradaki ayraç da panelle kayar; yerinde sönerse tahtada iz görünür
+            r.setLeft(orta.geometry().right() + 1) if sag else r.setRight(orta.geometry().left() - 1)
         return r
     once, r = p.grab(), yer()
     degistir()
