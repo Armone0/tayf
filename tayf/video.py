@@ -31,6 +31,8 @@ class _CvKareler:
 
     def __init__(self, yol, b, en, boy):
         self.v, self.boyut = cv2.VideoCapture(str(yol)), (en, boy)
+        if not self.v.isOpened():
+            raise OSError("Dosya bulunamadı.")
 
     def ileri(self):
         t = self.v.get(cv2.CAP_PROP_POS_FRAMES) / (self.v.get(cv2.CAP_PROP_FPS) or 30)
