@@ -15,8 +15,8 @@ from sayfa import EN_COK, NUMARA
 ALAN = re.compile(r"\{([^{}\n]{1,60})\}")
 
 
-def oku(yol):
-    """CSV -> (sütun adları, satırlar). Excel'in Türkçe kaydettiği (noktalı virgüllü, cp1254) dosyalar da açılır."""
+def satirlar(yol):
+    """CSV -> dolu satırlar. Excel'in Türkçe kaydettiği (noktalı virgüllü, cp1254) dosyalar da açılır."""
     b = Path(yol).read_bytes()
     if b[:2] == b"PK":
         raise ValueError("Bu bir Excel dosyası. Excel'de Farklı Kaydet > CSV UTF-8 ile kaydedip onu seç.")
@@ -29,13 +29,20 @@ def oku(yol):
             t = b.decode("cp1254", "replace")
     ilk = t.lstrip().split("\n")[0]
     try:
-        satirlar = [[h.strip() for h in s] for s in csv.reader(io.StringIO(t, newline=""), delimiter=max(";\t,", key=ilk.count))]
+        sonuc = [[h.strip() for h in s] for s in csv.reader(io.StringIO(t, newline=""), delimiter=max(";\t,", key=ilk.count))]
     except csv.Error as e:
         raise ValueError(f"Liste okunamadı: {e}") from e
-    satirlar = [s for s in satirlar if any(s)]
-    if len(satirlar) < 2:
+    if not (sonuc := [s for s in sonuc if any(s)]):
+        raise ValueError("Listede yazı yok.")
+    return sonuc
+
+
+def oku(yol):
+    """CSV -> (sütun adları, satırlar)."""
+    L = satirlar(yol)
+    if len(L) < 2:
         raise ValueError("Listede ilk satır sütun adları, altında en az bir satır olmalı.")
-    return tablo(satirlar[0], satirlar[1:])
+    return tablo(L[0], L[1:])
 
 
 def tablo(sutunlar, satirlar):

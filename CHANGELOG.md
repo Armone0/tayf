@@ -12,6 +12,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ulukayın'da taban çizgisi ızgarası**: *Metin kutusu > Taban çizgisine oturt* deyince satırlar sayfadaki çizgilere oturur, yan yana sütunlar aynı hizada durur. Çizgilerin arası *Sayfa > Belge ayarları*'nda.
 - **Ulukayın'da kitap düzeni**: *Sayfa > Kitap düzeni* sayfaları karşılıklı gösterir. İlk sayfa kapaktır; karşı sayfa soluk görünür, tıklayınca açılır. Ana sayfadaki öğeler sol sayfada karşı kenara geçer, cilt payı iç kenara eklenir.
 - **Ulukayın'da baskı rengi önizlemesi**: *Önizle* penceresindeki *Baskı rengi* düğmesi sayfayı matbaanın renk profiliyle kâğıtta görüneceği gibi gösterir, sayfanın ne kadarının belirgin değişeceğini yazar.
+- **Tablo ve grafik**: *Katman > Tablo ve grafik* (Tulpar, Ulukayın ve Umay). Hücrelere yaz, Excel'den yapıştır ya da CSV dosyasından al; tablo, sütun, yatay çubuk, çizgi ve pasta grafiği çizer. Vektördür. Çift tıklayınca verisini değiştirirsin; yeri, boyu ve elle verdiğin renkler kalır.
 
 ### Değiştirildi
 

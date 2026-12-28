@@ -1304,6 +1304,11 @@ def _barkod_oku(b):
     return (d := barkod.oku(b)) and {**d, "ince": min(max(_sayi_oku(b.get("ince", 4)), 0.01), 1000)}
 
 
+def _cizelge_oku(c):
+    import cizelge  # cizelge bu modülü kullanıyor
+    return cizelge.oku(c)
+
+
 def _vektor_oku(v, derin=0):
     sayi, renk = _sayi_oku, _renk_oku
     yollar = [{"kapali": bool(y["kapali"]), "n": [[sayi(x) for x in n] for n in y["n"]]} for y in v["yollar"]]
@@ -1317,6 +1322,7 @@ def _vektor_oku(v, derin=0):
             **({"kural": "sar"} if v.get("kural") == "sar" else {}),
             **({"qr": str(v["qr"])[:2000]} if v.get("qr") else {}),
             **({"barkod": b} if v.get("barkod") and (b := _barkod_oku(v["barkod"])) else {}),
+            **({"cizelge": c} if v.get("cizelge") and (c := _cizelge_oku(v["cizelge"])) else {}),
             **({"parcalar": [_parca_oku(d, derin + 1) for d in v["parcalar"]], "yer": [sayi(x) for x in v["yer"]][:4]}
                if derin < 20 and v.get("parcalar") and len(v.get("yer") or ()) == 4 else {})}
 
