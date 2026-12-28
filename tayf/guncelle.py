@@ -243,7 +243,7 @@ def _ortam(k):
     return {a: os.pathsep.join(x for x in v.split(os.pathsep) if x.lower() != ic and not x.lower().startswith(ic + os.sep)) if a.upper() == "PATH" else v for a, v in d.items()}
 
 
-def _baslat(komut, k):
+def _baslat(komut, k, cikti=subprocess.DEVNULL):
     """Ayrı ve penceresiz işlem. Paketin kitaplık klasörü alt işlemlere geçmesin: geçerse eski klasörün dosyaları açık kalır."""
     if sys.platform != "win32":
         return subprocess.Popen(komut, env=_ortam(k), cwd=k.parent)
@@ -252,7 +252,7 @@ def _baslat(komut, k):
     f(None)
     try:
         return subprocess.Popen(komut, env=_ortam(k), cwd=k.parent, creationflags=subprocess.CREATE_NO_WINDOW, close_fds=True,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                stdin=subprocess.DEVNULL, stdout=cikti, stderr=cikti)
     finally:
         if getattr(sys, "frozen", False):
             f(sys._MEIPASS)
@@ -367,7 +367,7 @@ try {
     }
 }
 catch {
-    $yer = $Hedef
+    $yer = $Hedef; $ayrinti = $_
     try {
         if ($y -and -not $y.HasExited) { & "$env:SystemRoot\System32\taskkill.exe" /PID $y.Id /T /F 2>&1 | Out-Null }
     } catch { }
@@ -377,7 +377,7 @@ catch {
             Tasi $eski $Hedef
         } catch { $yer = $eski }  # yerine donemedi ama calisir durumda
     }
-    try { Yaz 'hata' $neden } catch { }
+    try { Yaz 'hata' "${neden}: $ayrinti" } catch { }
     Ac $yer "--guncellenemedi $neden" | Out-Null
     exit
 }
@@ -392,8 +392,9 @@ def betigi_baslat(k, no=None, sure=180):
         (y / ad).unlink(missing_ok=True)
     (y / "kur.ps1").write_text(BETIK, encoding="ascii")
     p = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-    return _baslat([str(p), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(y / "kur.ps1"),
-                    "-No", str(no or os.getpid()), "-Hedef", str(k), "-Sure", str(sure)], k)
+    with open(y / "gunluk.txt", "w") as g:  # betiğin kendi hatası; yolunda giderse klasörle birlikte silinir
+        return _baslat([str(p), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(y / "kur.ps1"),
+                        "-No", str(no or os.getpid()), "-Hedef", str(k), "-Sure", str(sure)], k, g)
 
 
 def betik_durumu(k):

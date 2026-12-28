@@ -295,7 +295,14 @@ def betik_testi(d):
                 p.kill()
                 p.wait()
         gunluk = k.with_name(k.name + ".gunluk")
-        bekle(lambda: gunluk.exists() or ilk != "tamam" or not kur_, 30)
+        try:
+            bekle(lambda: gunluk.exists() or ilk != "tamam" or not kur_, 30)
+        except AssertionError:
+            print(sorted(str(f.relative_to(d)) for f in d.rglob("*")))
+            for f in G.yeni_yeri(k).glob("*"):
+                if f.name in ("gunluk.txt", "hata"):
+                    print(f.name, f.read_text(errors="replace"))
+            raise
         return k, ilk, gunluk.read_text().splitlines() if gunluk.exists() else []
 
     k, _, g = dene("olur", "acilir")
