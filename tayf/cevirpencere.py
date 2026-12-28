@@ -19,6 +19,7 @@ EN_COK = 2000  # listeye alınan dosya
 BEKLIYOR, SURUYOR, HAZIR, OLMADI = "Bekliyor", "Çevriliyor", "Hazır", "Olmadı"
 KALITELER = (("En iyi", 95), ("İyi", 90), ("Orta, daha küçük dosya", 80), ("Düşük, en küçük dosya", 60))
 BOYLAR = (("Değişmesin", 0), ("4096 piksel", 4096), ("2560 piksel", 2560), ("1920 piksel", 1920), ("1280 piksel", 1280), ("800 piksel", 800))
+VIDEO_BOYLARI = (("Değişmesin", 0), ("1080p", 1080), ("720p", 720), ("480p", 480))
 DPILER = (("300 dpi, baskı", 300), ("200 dpi", 200), ("150 dpi, ekran", 150), ("96 dpi, en küçük", 96))
 
 
@@ -91,7 +92,7 @@ class CevirPenceresi(AnaPencere):
         L.itemSelectionChanged.connect(self._eylemler)
         d.addWidget(L)
         self.setCentralWidget(self.s)
-        self.bos = self._bos_ekran(self.s, "Dosyalarını buraya bırak", "Görsel ve PDF karışık olabilir. Asılları değişmez.",
+        self.bos = self._bos_ekran(self.s, "Dosyalarını buraya bırak", "Görsel, PDF, Word, ses, video karışık olabilir.",
                                    (("Dosya ekle...", "yeni", self.ekle_sor), ("Klasör ekle...", "klasor", self.klasor_ekle)))
 
     def _panel_kur(self):
@@ -130,7 +131,8 @@ class CevirPenceresi(AnaPencere):
         k.addWidget(secim("kalite", "Kalite", KALITELER))
         k.addWidget(secim("uzun", "Görselin uzun kenarı", BOYLAR, "Büyük görseller buna iner, küçükler büyütülmez"))
         k.addWidget(secim("sayfa", "Görselin PDF sayfası", cevir.SAYFALAR))
-        k.addWidget(secim("dpi", "PDF'in ayrıntısı", DPILER, "Sayfalar resim olurken ve PDF küçültülürken kullanılır"))
+        k.addWidget(secim("dpi", "Sayfaların ayrıntısı", DPILER, "Sayfalar resim olurken ve PDF küçültülürken kullanılır"))
+        k.addWidget(secim("video_boy", "Videonun boyu", VIDEO_BOYLARI, "Büyük videolar buna iner, küçükler büyütülmez"))
         self.birlestir = QCheckBox("Hepsi tek PDF olsun")
         self.birlestir.setToolTip("PDF olacak dosyalar listedeki sırayla tek belgeye girer. Sırayı Alt+Yukarı ve Alt+Aşağı ile değiştirirsin.")
         self.birlestir.clicked.connect(lambda v: self._ayarla("birlestir", v))
@@ -323,14 +325,15 @@ class CevirPenceresi(AnaPencere):
 
     def _yenile(self):
         var, bekleyen, tekler = {i.tur for i in self.isler}, self._bekleyenler(), self._tekler()
-        hedefler = {t: self.a["hedef"][t] for t in var}
+        etkili = set().union(*(cevir.etkiler("x" + cevir.TURLER[t][1][0], self.a) for t in var))
         for t, w in self.kartlar.items():
             w.setVisible(t in var)
             w.baslik.setText(f"{cevir.TURLER[t][0].replace('i', 'İ').upper()}  ·  {sum(i.tur == t for i in self.isler)}")
         pdf_sayisi = sum(self.a["hedef"][i.tur] == ".pdf" for i in self.isler)
-        for k, v in (("kalite", any(h in (".jpg", ".webp", ".pdf") for h in hedefler.values())), ("uzun", "gorsel" in var), ("sayfa", hedefler.get("gorsel") == ".pdf"),
-                     ("dpi", hedefler.get("pdf", ".txt") != ".txt" and not (hedefler.get("pdf") == ".pdf" and tekler))):
-            self.satirlar[k].setVisible(v)
+        if tekler and self.a["hedef"]["pdf"] == ".pdf" and self.a["hedef"]["belge"] not in (".jpg", ".png"):
+            etkili.discard("dpi")  # tek belgeye giren PDF küçültülmez
+        for k in self.secimler:
+            self.satirlar[k].setVisible(k in etkili)
         self.birlestir.setVisible(pdf_sayisi > 1)
         self.birlestir.setChecked(self.a["birlestir"])
         self.ayar_kart.setVisible(bool(var) and any(not o.isHidden() for o in (*(self.satirlar[k] for k in self.secimler), self.birlestir)))

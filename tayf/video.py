@@ -1455,10 +1455,10 @@ class _CvYazici:
 
 
 class _SesYazici:
-    """Sesi parça parça dosyaya yazar; uzun video belleğe sığmak zorunda kalmaz. bicim: SES_BICIMLERI'ndeki ad."""
+    """Sesi parça parça dosyaya yazar; uzun video belleğe sığmak zorunda kalmaz. bicim: ses.KAYIT'taki ad."""
 
     def __init__(self, yol, bicim):
-        uz, kalite = SES_BICIMLERI[bicim]
+        uz, kalite = ses.KAYIT[bicim]
         if uz == ".wav":
             self.f = wave.open(str(yol), "wb")
             self.f.setnchannels(2)
@@ -1466,7 +1466,7 @@ class _SesYazici:
             self.f.setframerate(HIZ)
             self.ver = lambda x: self.f.writeframes((x.T * 32767).astype("<i2").tobytes())
         else:
-            self.f = ses._ses_dosyasi()(str(yol), "w", HIZ, 2, **({"quality": kalite} if kalite else {"bit_depth": 24}))
+            self.f = ses._ses_dosyasi()(str(yol), "w", HIZ, 2, **({"quality": kalite} if kalite else {"bit_depth": 24} if uz == ".flac" else {}))
             self.ver = lambda x: self.f.write(x.astype(np.float32))
 
     def kapat(self):

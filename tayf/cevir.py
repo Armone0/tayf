@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Dosya çevirme: görsel ve PDF. Pencereyi bilmez, asıl dosyaya hiç yazmaz.
+"""Dosya çevirme: görsel, PDF, belge, ses ve video. Pencereyi bilmez, asıl dosyaya hiç yazmaz.
 
 cevir() yazdığı dosyaların yanında notlar döndürür: birebir çevrilemeyen her şey orada yazar ki eksik gizli kalmasın."""
 import gzip
@@ -18,21 +18,29 @@ from PyQt5.QtCore import QBuffer, QIODevice, QMarginsF, QRectF, QSizeF, Qt
 from PyQt5.QtGui import QImage, QPageSize, QPainter, QPdfWriter
 from PyQt5.QtSvg import QSvgRenderer
 
+import belgeoku
+import belgeyaz
 import dosya
 import islem
 import pdf
+import video
 
 SVG = (".svg", ".svgz")
 # tür -> (ad, uzantılar, (hedefin adı, hedef))
 TURLER = {
     "gorsel": ("Görsel", (*sorted(dosya.UZANTILAR), ".gif", ".ico", *SVG),
                (("JPEG", ".jpg"), ("PNG", ".png"), ("WebP", ".webp"), ("TIFF", ".tif"), ("BMP", ".bmp"), ("ICO, simge", ".ico"), ("PDF", ".pdf"))),
-    "pdf": ("PDF", (".pdf",), (("JPEG, her sayfa ayrı", ".jpg"), ("PNG, her sayfa ayrı", ".png"), ("Düz yazı (TXT)", ".txt"), ("Küçültülmüş PDF", ".pdf")))}
+    "pdf": ("PDF", (".pdf",), (("JPEG, her sayfa ayrı", ".jpg"), ("PNG, her sayfa ayrı", ".png"), ("Word (DOCX)", ".docx"), ("Düz yazı (TXT)", ".txt"), ("Küçültülmüş PDF", ".pdf"))),
+    "belge": ("Belge", belgeoku.UZANTILAR, (("PDF", ".pdf"), ("Word (DOCX)", ".docx"), ("HTML", ".html"), ("Markdown", ".md"), ("Düz yazı (TXT)", ".txt"),
+                                            ("JPEG, her sayfa ayrı", ".jpg"), ("PNG, her sayfa ayrı", ".png"))),
+    "ses": ("Ses", video.SESLER, (("MP3", ".mp3"), ("WAV", ".wav"), ("FLAC, kayıpsız", ".flac"), ("OGG", ".ogg"))),
+    "video": ("Video", video.UZANTILAR, (("MP4", ".mp4"), ("GIF, sessiz", ".gif"), ("MP3, yalnız ses", ".mp3"), ("WAV, yalnız ses", ".wav")))}
 UZANTILAR = {u: t for t, (_, uz, _) in TURLER.items() for u in uz}
+AYNI = {".htm": ".html", ".markdown": ".md"}  # aynı biçimin öbür uzantısı
 KLASOR = "Çevrilen"  # yer seçilmediyse dosyanın yanında açılan klasör
 SAYFALAR = (("A4'e sığsın", "a4"), ("Resmin boyunda", "resim"))
-AYAR = {"hedef": {t: h[0][1] for t, (_, _, h) in TURLER.items()}, "kalite": 90, "uzun": 0, "sayfa": "a4", "dpi": 200, "birlestir": False, "klasor": ""}
-SINIR = {"kalite": (40, 100), "uzun": (0, 16000), "dpi": (72, 600)}
+AYAR = {"hedef": {t: h[0][1] for t, (_, _, h) in TURLER.items()}, "kalite": 90, "uzun": 0, "sayfa": "a4", "dpi": 200, "video_boy": 0, "birlestir": False, "klasor": ""}
+SINIR = {"kalite": (40, 100), "uzun": (0, 16000), "dpi": (72, 600), "video_boy": (0, 2160)}
 SVG_BOY = 2048  # küçük çizilmiş SVG'nin resminin uzun kenarı
 EN_COK_PIKSEL = 120e6
 EN_COK_SVG = 60 << 20
@@ -67,9 +75,11 @@ def etkiler(yol, a):
         d["uzun"] = a["uzun"]
     if t == "gorsel" and h == ".pdf":
         d["sayfa"] = a["sayfa"]
-    if t == "pdf" and h != ".txt":
+    if h in (".jpg", ".png") and t != "gorsel" or t == "pdf" and h == ".pdf":
         d["dpi"] = a["dpi"]
-    if h in (".jpg", ".webp", ".pdf"):
+    if t == "video" and h in (".mp4", ".gif"):
+        d["video_boy"] = a["video_boy"]
+    if h in (".jpg", ".webp", ".mp3") or h == ".pdf" and t != "belge":
         d["kalite"] = a["kalite"]
     return d
 
@@ -282,7 +292,69 @@ def birlestir(parcalar):
             d.close()
 
 
+# ---------- ses ve video ----------
+
+SES_BICIMI = {".wav": "WAV, 16 bit", ".flac": "FLAC, kayıpsız", ".ogg": "OGG"}
+GIF_BOY, GIF_FPS = 480, 15  # boy seçilmediyse GIF'in kısa kenarı
+
+
+def _ses_video(yol, hedef, a, ilerle):
+    """Notları döndürür. Çözme ve yazma video modülünündür: Windows'un açtığı her dosya açılır."""
+    uz, notlar, depo = hedef.suffix, [], video.SesDeposu()
+    bicim = SES_BICIMI.get(uz) or ("MP3, 320 kbit/sn" if a["kalite"] >= 90 else "MP3, 192 kbit/sn")
+
+    def suruyor(i, n):
+        ilerle(0.1 + 0.9 * i / n)
+        return True
+    try:
+        ilerle(0.02)
+        if turu(yol) == "ses":
+            depo.bilgi(yol)
+            x, y, gecici = depo.coz(yol), None, hedef.with_name(f".{hedef.stem}.yaziliyor{uz}")
+            try:
+                y = video._SesYazici(gecici, bicim)
+                for i in range(0, len(x), video.HIZ):
+                    suruyor(i, len(x))
+                    y.ver(np.asarray(x[i:i + video.HIZ], np.float32).T / 32768)
+                y.kapat()
+                gecici.replace(hedef)
+            finally:
+                if y:
+                    y.kapat()
+                gecici.unlink(missing_ok=True)
+            return notlar
+        p, b = video.bos(), video.bilgi(yol)
+        video.klip_ekle(p, yol, b)
+        if uz != ".gif" and b["ses"]:
+            depo.coz(yol)
+        tur, kisa = {".mp4": "mp4", ".gif": "gif"}.get(uz, "ses"), a["video_boy"] or None
+        if tur == "gif":
+            fps = min(GIF_FPS, p["fps"])
+            if b["sure"] * fps > video.GIF_EN_COK:
+                raise ValueError(f"GIF en çok {video.GIF_EN_COK / fps:.0f} saniye olur. Tepegöz'de kısa bir parçasını seçip oradan kaydedebilirsin.")
+            if not kisa and min(b["en"], b["boy"]) > GIF_BOY:
+                kisa = GIF_BOY
+                notlar.append(f"GIF çok büyümesin diye {GIF_BOY}p yapıldı")
+        elif tur == "mp4" and not b["ses"]:
+            notlar.append("Videoda ses yok")
+        video.yaz(hedef, p, depo.sesler, kisa, suruyor, tur, fps=GIF_FPS, bicim=bicim)
+        return notlar
+    finally:
+        depo.kapat()
+
+
 # ---------- çevirme ----------
+
+def _belge_yaz(b, uz, ad):
+    """Açılmış belge -> dosyanın baytları."""
+    if uz == ".docx":
+        return belgeyaz.docx(b)
+    if uz == ".html":
+        return belgeyaz.html(b, ad)
+    if n := sum(p.charFormat().isImageFormat() for s in b.bolumler for p in belgeoku.parcalar(s.doc)):
+        b.not_al("Görsel alınmadı, bu biçim yalnız yazı tutar", n)
+    return belgeyaz.markdown(b).encode() if uz == ".md" else belgeyaz.metin(b).encode("utf-8-sig")
+
 
 def pdf_yap(yol, a, ilerle=lambda o: None):
     """Dosyanın PDF hâli: (baytlar, notlar)."""
@@ -297,6 +369,10 @@ def pdf_yap(yol, a, ilerle=lambda o: None):
                 d = r.info.get("dpi", (96, 96))[0]
                 dpi = float(d) if 50 <= d <= 2400 else 96
         return _resim_pdf(im, dpi, a["sayfa"], a["kalite"]), notlar
+    if turu(yol) == "belge":
+        b = belgeoku.ac(yol)
+        ilerle(0.3)
+        return belgeyaz.pdf_bayt(b, yol.stem, lambda o: ilerle(0.3 + 0.7 * o)), b.notlar()
     k = _pdf_ac(yol)
     b = pdf.yaz(k.sayfalar(), a["dpi"], a["kalite"])
     if len(b) >= len(k.bayt):
@@ -313,18 +389,32 @@ def cevir(yol, a, ilerle=lambda o: None):
     yol = Path(yol)
     t, yer = turu(yol), _yer(yol, a)
     uz = a["hedef"][t]
+    if t in ("belge", "ses") and AYNI.get(yol.suffix.lower(), yol.suffix.lower()) == uz:
+        raise ValueError("Dosya zaten bu biçimde.")
     yer.mkdir(parents=True, exist_ok=True)
     hedef = dosya.bos_ad(yer / f"{yol.stem}{uz}")
     if uz == ".pdf":
         b, notlar = pdf_yap(yol, a, ilerle)
         dosya.bayt_yaz(hedef, b)
         return [hedef], notlar
+    if t in ("ses", "video"):
+        return [hedef], _ses_video(yol, hedef, a, ilerle)
     if t == "gorsel":
         im, exif, notlar = resim_ac(yol, a["uzun"])
         ilerle(0.5)
         _resim_yaz(hedef, im, a["kalite"], exif)
         return [hedef], notlar
-    k = _pdf_ac(yol)
+    notlar = []
+    if t == "belge" and uz in (".jpg", ".png"):
+        b, notlar = pdf_yap(yol, a, lambda o: ilerle(o / 2))
+        k = pdf.Kaynak(b)
+    elif t == "belge" or uz == ".docx":
+        b = belgeoku.ac(yol, False) if t == "belge" else belgeoku.pdften(_pdf_ac(yol), ilerle)
+        ilerle(0.6)
+        dosya.bayt_yaz(hedef, _belge_yaz(b, uz, yol.stem))
+        return [hedef], b.notlar()
+    else:
+        k = _pdf_ac(yol)
     if uz == ".txt":
         L = pdf_metni(k, ilerle)
         if not any(L):
@@ -335,7 +425,7 @@ def cevir(yol, a, ilerle=lambda o: None):
     n = len(k.boyutlar)
     if n == 1:
         _resim_yaz(hedef, _sayfa_resmi(k, 0, a["dpi"]), a["kalite"])
-        return [hedef], []
+        return [hedef], notlar
     # sayfalar kendi klasöründe; klasör ancak hepsi yazılınca yerine konur
     gecici = Path(tempfile.mkdtemp(prefix=".tayf-", dir=yer))
     try:
@@ -345,7 +435,7 @@ def cevir(yol, a, ilerle=lambda o: None):
             _resim_yaz(gecici / ad, _sayfa_resmi(k, i, a["dpi"]), a["kalite"])
         kap = dosya.bos_ad(yer / yol.stem)
         gecici.rename(kap)
-        return [kap / ad for ad in adlar], []
+        return [kap / ad for ad in adlar], notlar
     except BaseException:
         shutil.rmtree(gecici, ignore_errors=True)
         raise
