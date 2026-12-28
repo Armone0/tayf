@@ -15,14 +15,16 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import ses
 import videoefekt
 from ses import BLOK, HIZ
 
 UZANTILAR = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm", ".3gp", ".mts", ".m2ts")
 RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
+SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 3
+SURUM = 4
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 4
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -152,7 +154,7 @@ ORANLAR = {"ilk": ("İlk klipten", None), "yatay": ("Yatay 16:9", (1920, 1080)),
 
 
 def bos():
-    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "medya": {}, "klipler": [], "yazilar": []}
+    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "medya": {}, "klipler": [], "yazilar": [], "sesler": []}
 
 
 def fps_yuvarla(fps):
@@ -161,7 +163,7 @@ def fps_yuvarla(fps):
 
 
 def yeni_no(p):
-    return max((k["no"] for k in p["klipler"] + p["yazilar"]), default=0) + 1
+    return max((k["no"] for k in p["klipler"] + p["yazilar"] + p["sesler"]), default=0) + 1
 
 
 def klip_ekle(p, yol, b, yer=None):
@@ -231,11 +233,11 @@ def _gorunen(p, i):
 
 
 def oge_bul(p, no):
-    """("klip" ya da "yazi", öğe, zaman çizgisindeki ilk karesi)"""
+    """("klip", "yazi" ya da "ses", öğe, zaman çizgisindeki ilk karesi)"""
     for k, n in baslangiclar(p):
         if k["no"] == no:
             return "klip", k, n
-    return next((("yazi", y, y["yer"]) for y in p["yazilar"] if y["no"] == no), None)
+    return next(((tur, y, y["yer"]) for tur, L in (("yazi", p["yazilar"]), ("ses", p["sesler"])) for y in L if y["no"] == no), None)
 
 
 def klip_bul(p, no):
@@ -261,12 +263,17 @@ def bol(p, i):
 def kisalt(p, no, kenar, fark):
     """Klibin ya da yazının başını (kenar -1) ya da sonunu (1) fark kare kaydırır; klip videonun elverdiği kadar uzar. Olan farkı döndürür."""
     (tur, k, _), fps = oge_bul(p, no), p["fps"]
-    if tur == "yazi":
+    if tur != "klip":
         if kenar < 0:
             fark = max(-k["yer"], min(fark, k["kare"] - 1))
+            if tur == "ses":
+                fark = max(fark, -int(k["bas"] * fps + 0.05))
+                k["bas"] = max(0.0, k["bas"] + fark / fps)
             k["yer"] += fark
             k["kare"] -= fark
         else:
+            if tur == "ses":
+                fark = min(fark, max(0, int((p["medya"][k["yol"]]["sure"] - k["bas"]) * fps + 0.05) - k["kare"]))
             fark = max(1, k["kare"] + fark) - k["kare"]
             k["kare"] += fark
     elif sinirsiz(p, k):
@@ -281,6 +288,40 @@ def kisalt(p, no, kenar, fark):
         fark = max(1, min(k["kare"] + fark, en_cok)) - k["kare"]
         k["kare"] += fark
     return fark
+
+
+def oge_bol(p, no, i):
+    """Yazıyı ya da sesi i. kareden ikiye böler; ikinci parça ya da i üstünde değilse None."""
+    tur, k, n = oge_bul(p, no)
+    if not n < i < n + k["kare"]:
+        return None
+    yeni = {**k, "no": yeni_no(p), "yer": i, "kare": n + k["kare"] - i}
+    k["kare"] = i - n
+    if tur == "ses":
+        yeni.update(bas=k["bas"] + (i - n) / p["fps"], ses_gir=0.0)
+        k["ses_cik"] = 0.0
+    p["yazilar" if tur == "yazi" else "sesler"].append(yeni)
+    return yeni
+
+
+def ses_ekle(p, i, yol, bas=0.0, kare=None, **ayar):
+    """i. kareden başlayan müzik ya da ses; videonun sonunu aşmaz."""
+    s = {"no": yeni_no(p), "yol": str(yol), "yer": i, "bas": bas, "ses": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "kis": False, **ayar}
+    s["kare"] = kare or max(1, min(int((p["medya"][s["yol"]]["sure"] - bas) * p["fps"] + 0.05), max(1, toplam(p) - i)))
+    p["sesler"].append(s)
+    return s
+
+
+def sesi_ayir(p, k):
+    """Klibin sesini müzik gibi ayrı bir öğe yapar, klibi susturur."""
+    s = ses_ekle(p, klip_bul(p, k["no"])[1], k["yol"], k["bas"], k["kare"], **{a: k[a] for a in ("ses", "ses_gir", "ses_cik")})
+    k["ses"] = 0.0
+    return s
+
+
+def ses_yollari(p):
+    """Sesi çözülmesi gereken dosyalar."""
+    return list(dict.fromkeys(k["yol"] for k in p["klipler"] + p["sesler"] if p["medya"][k["yol"]]["ses"]))
 
 
 def dondur(p, i, sure=2.0):
@@ -486,13 +527,34 @@ class SesDeposu:
             if self.klasor is None:
                 self.klasor = Path(tempfile.mkdtemp(prefix="tayf-ses-"))
             dosya = self.klasor / f"{len(self.sesler)}.pcm"
-            import videomf
-            with open(dosya, "wb") as f:
-                if not videomf.ses_coz(yol, f, lambda: self.dur):
-                    raise OSError("Durduruldu.")
+            if not (Path(yol).suffix.lower() in SESLER and self._ses_dosyasi(yol, dosya)):
+                import videomf
+                with open(dosya, "wb") as f:
+                    if not videomf.ses_coz(yol, f, lambda: self.dur):
+                        raise OSError("Durduruldu.")
             bos_ = dosya.stat().st_size < 4
             self.sesler[yol] = np.zeros((0, 2), np.int16) if bos_ else np.memmap(dosya, np.int16, "r").reshape(-1, 2)
             return self.sesler[yol]
+
+    @staticmethod
+    def _ses_dosyasi(yol, dosya):
+        """Korkut'un okuduğu biçimler onun yolundan geçer; olmazsa False, Windows dener."""
+        try:
+            x = ses.oku(yol)
+        except (ValueError, OSError, RuntimeError):
+            return False
+        (np.clip(x, -1, 1).T * 32767).astype("<i2").tofile(dosya)
+        return True
+
+    def bilgi(self, yol):
+        """Ses dosyasının medya kaydı; süresi çözülünce belli olur."""
+        try:
+            n = len(self.coz(yol))
+        except (ImportError, AttributeError) as e:  # Windows dışında yedek çözücü yok
+            raise OSError("Bu ses dosyası açılamıyor.") from e
+        if not n:
+            raise OSError("Dosyada ses yok.")
+        return {"en": 0, "boy": 0, "fps": 30, "sure": n / HIZ, "ses": True, "donus": 0, "muzik": True}
 
     def hizli(self, yol, hiz):
         """Sesin perdesi bozulmadan hızlanmış ya da yavaşlamış hâli; (yol, hız) adıyla saklanır."""
@@ -539,9 +601,57 @@ def karistir(p, sesler, bas, n):
             parca = np.stack([np.interp(t - y0, np.arange(y.shape[1]), c, right=0) for c in y]) if y.shape[1] else np.zeros((2, 0), np.float32)
         guc = k["ses"] / 32768 * _zarf(p, L, j, np.arange(ilk - a, ilk - a + parca.shape[1]), b - a)
         x[:, ilk - bas:ilk - bas + parca.shape[1]] += parca * guc
+    _muzik(p, L, sesler, x, bas, n)
     if p["klipler"] and (p["karart"] or p["klipler"][0]["gecis"] != "yok"):
         x *= acilma(p, (bas + np.arange(n)) * p["fps"] / HIZ).astype(np.float32)
     return x
+
+
+def _muzik(p, L, sesler, x, bas, n):
+    """Müzikleri ve ayrı sesleri x'e ekler. Videonun sonunda kesilen ses de istenen sürede kısılarak biter."""
+    son_kare, kisma = toplam(p), None
+    for m in p["sesler"]:
+        a, b, s = kare_ornek(p, m["yer"]), kare_ornek(p, min(m["yer"] + m["kare"], son_kare)), sesler.get(m["yol"])
+        ilk, son = max(a, bas), min(b, bas + n)
+        if ilk >= son or s is None or not m["ses"]:
+            continue
+        kaynak = round(m["bas"] * HIZ) + ilk - a
+        parca = np.asarray(s[kaynak:kaynak + son - ilk], np.float32).T
+        t = np.arange(ilk - a, ilk - a + parca.shape[1])
+        guc = np.float32(m["ses"] / 32768)
+        if m["ses_gir"]:
+            guc = guc * np.clip(t / (m["ses_gir"] * HIZ), 0, 1)
+        if m["ses_cik"]:
+            guc = guc * np.clip((b - a - t) / (m["ses_cik"] * HIZ), 0, 1)
+        if m["kis"]:
+            kisma = _kisma(p, L, sesler, bas, n) if kisma is None else kisma
+            guc = guc * kisma[ilk - bas:ilk - bas + len(t)]
+        x[:, ilk - bas:ilk - bas + parca.shape[1]] += (parca * guc).astype(np.float32)
+
+
+KISMA_ADIM, KISMA_YAN, KISMA_ESIK, KISMA_GUC = HIZ // 50, 25, 0.02, 0.22  # örnek; iki yana bakılan adım (yarım saniye); konuşma sayılan güç; kısılınca kalan ses
+
+
+def _kisma(p, L, sesler, bas, n):
+    """Kliplerde ses varken müziğin gücü. Yalnız zamana bağlıdır: önizleme ve MP4 parçaları başka boyda istese de aynı eğri çıkar."""
+    i0 = bas // KISMA_ADIM - KISMA_YAN
+    i = np.arange(i0, (bas + n) // KISMA_ADIM + KISMA_YAN + 3)
+    var = np.zeros(len(i), np.float32)
+    for k, ilk in L:
+        s = sesler.get(k["yol"])
+        if s is None or not k["ses"] or not k["hiz"]:
+            continue
+        a, b = kare_ornek(p, ilk), kare_ornek(p, ilk + k["kare"])
+        t = i * KISMA_ADIM
+        for j in np.flatnonzero((t >= a) & (t < b)):
+            y = round(k["bas"] * HIZ + (t[j] - a) * k["hiz"])
+            parca = np.asarray(s[y:y + KISMA_ADIM:8], np.float32)
+            if len(parca) and np.sqrt((parca ** 2).mean()) * k["ses"] / 32768 > KISMA_ESIK:
+                var[j] = 1
+    pencere = np.hanning(2 * KISMA_YAN + 1)
+    g = np.convolve(var, pencere / pencere.sum(), "valid")
+    g = 1 - (1 - KISMA_GUC) * np.clip(g * 2.5, 0, 1)
+    return np.interp(np.arange(bas, bas + n), (i[KISMA_YAN:-KISMA_YAN]) * KISMA_ADIM, g).astype(np.float32)
 
 
 def _zarf(p, L, j, t, n):
@@ -564,7 +674,7 @@ class Calinan:
 
     def __init__(self):
         self.p, self.sesler, self.caliyor, self.tik, self.no = bos(), {}, False, 0, 0
-        self.yuk, self.gecikme, self.mesgul, self.istek = 0.0, 0, False, self
+        self.yuk, self.gecikme, self.mesgul, self.istek, self.sessiz = 0.0, 0, False, self, False
         self.geldi, self.kilit = threading.Event(), threading.Lock()
 
     def canli(self):
@@ -578,7 +688,7 @@ class Calinan:
     def uret(self):
         with self.kilit:
             t, self.tik = self.tik, self.tik + BLOK
-        return karistir(self.p, self.sesler, t, BLOK)
+        return np.zeros((2, BLOK), np.float32) if self.sessiz else karistir(self.p, self.sesler, t, BLOK)
 
 
 # ---------- MP4 ----------
@@ -620,7 +730,7 @@ def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True):
         Yazici = _CvYazici
     en, boy = cikti_boyu(p, kisa)
     n, gecici = toplam(p), Path(yol).with_name(f".{Path(yol).stem}.yaziliyor.mp4")
-    sesli = any(len(sesler.get(k["yol"], ())) for k in p["klipler"])
+    sesli = any(len(sesler.get(k["yol"], ())) for k in p["klipler"] + p["sesler"])
     c = Cizer(en, boy)
     y = None
     try:
@@ -706,11 +816,14 @@ def proje_oku(yol):
             if not f.is_file():
                 eksik.append(f.name)
             yeni[ad] = str(f)
-            p["medya"][str(f)] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **({"resim": True} if b.get("resim") else {})}
+            p["medya"][str(f)] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}}
         for k in d["klipler"]:
             p["klipler"].append(_klip_oku(p, k, yeni[k["yol"]]))
         for y in d.get("yazilar", []):
             p["yazilar"].append(_yazi_oku(p, y))
+        for s in d.get("sesler", []):
+            p["sesler"].append({"no": yeni_no(p), "yol": yeni[s["yol"]], "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
+                                **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "kare": max(1, int(s["kare"]))})
         return p, eksik
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise ValueError("Bu dosya bir Tayf video projesi değil ya da bozulmuş.") from e

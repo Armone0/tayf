@@ -19,7 +19,7 @@ ONDEN = 8  # çalarken önceden hazırlanan kare
 KUCUK_BOY = 46
 TEPE_HIZI = 50  # saniyede kaç ses tepesi saklanır
 CETVEL, SERIT, DALGA = 26, KUCUK_BOY, 34
-YAZI_BOY, EN_COK_SIRA = 22, 4
+YAZI_BOY, SES_BOY, EN_COK_SIRA = 22, 34, 4
 KENAR_PAYI = 8  # klibin ucundan tutulan genişlik
 ADIMLAR = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600)
 
@@ -209,18 +209,23 @@ Yer = namedtuple("Yer", "tur no oge bas kare ust boy")
 
 
 def yerlestir(p):
-    """Zaman çizgisindeki öğelerin yerleri: üstte yazılar (üst üste binenler ayrı sırada), altında klipler."""
+    """Zaman çizgisindeki öğelerin yerleri: üstte yazılar (üst üste binenler ayrı sırada), altında klipler, en altta müzikler."""
     L, ust = [], CETVEL + 6
-    siralar = []
-    for y in sorted(p["yazilar"], key=lambda y: (y["altyazi"], y["yer"])):
-        i = next((i for i, son in enumerate(siralar) if son <= y["yer"]), None)
-        if i is None:
-            i = min(len(siralar), EN_COK_SIRA - 1)
-            siralar[i:] = [0]
-        siralar[i] = max(siralar[i], y["yer"] + y["kare"])
-        L.append(Yer("yazi", y["no"], y, y["yer"], y["kare"], ust + i * (YAZI_BOY + 3), YAZI_BOY))
-    ust += len(siralar) * (YAZI_BOY + 3)
-    return L + [Yer("klip", k["no"], k, n, k["kare"], ust, SERIT + DALGA) for k, n in video.baslangiclar(p)]
+
+    def sirala(tur, ogeler, ust, boy):
+        siralar = []
+        for y in ogeler:
+            i = next((i for i, son in enumerate(siralar) if son <= y["yer"]), None)
+            if i is None:
+                i = min(len(siralar), EN_COK_SIRA - 1)
+                siralar[i:] = [0]
+            siralar[i] = max(siralar[i], y["yer"] + y["kare"])
+            L.append(Yer(tur, y["no"], y, y["yer"], y["kare"], ust + i * (boy + 3), boy))
+        return ust + len(siralar) * (boy + 3)
+    ust = sirala("yazi", sorted(p["yazilar"], key=lambda y: (y["altyazi"], y["yer"])), ust, YAZI_BOY)
+    L += [Yer("klip", k["no"], k, n, k["kare"], ust, SERIT + DALGA) for k, n in video.baslangiclar(p)]
+    sirala("ses", sorted(p["sesler"], key=lambda s: s["yer"]), ust + SERIT + DALGA + 4, SES_BOY)
+    return L
 
 
 class Cizgi(QWidget):
@@ -245,8 +250,8 @@ class Cizgi(QWidget):
 
     def yaz(self, p, sol=None):
         self.p, self.yerler, self.sol = p, yerlestir(p), self.sol if sol is None else sol
-        self.klip_ust = max((y.ust for y in self.yerler), default=CETVEL + 6)
-        self.setFixedHeight(self.klip_ust + SERIT + DALGA + 8)
+        self.klip_ust = next((y.ust for y in self.yerler if y.tur == "klip"), CETVEL + 6)
+        self.setFixedHeight(max([self.klip_ust + SERIT + DALGA, *(y.ust + y.boy for y in self.yerler)]) + 8)
         self.tazele()
 
     def tazele(self):
@@ -336,7 +341,7 @@ class Cizgi(QWidget):
         for y in self.yerler:
             r = QRectF(self.x(y.bas), y.ust, y.kare * self.olcek, y.boy)
             if r.right() > 0 and r.left() < self.width():
-                (self._klip_ciz if y.tur == "klip" else self._yazi_ciz)(c, y.oge, r)
+                {"klip": self._klip_ciz, "yazi": self._yazi_ciz, "ses": self._ses_ciz}[y.tur](c, y.oge, r)
 
         c.setClipping(False)
         L = [y for y in self.yerler if y.tur == "klip"]
@@ -350,6 +355,39 @@ class Cizgi(QWidget):
                 c.drawRoundedRect(r, 4, 4)
                 if en > 10:
                     c.drawLine(r.bottomLeft(), r.topRight())
+
+    def _dalga(self, c, k, r, boy, hiz=1.0):
+        """Öğenin sesinin dalgası, r'nin tabanında."""
+        tepe = self.P.tepeler.get(k["yol"])
+        if tepe is None or not len(tepe) or not hiz:
+            return
+        sn, alt = self.olcek * self.p["fps"], r.bottom()
+        xs = np.arange(int(max(r.left(), 0)), int(min(r.right(), self.width())) + 1)
+        a = ((k["bas"] + (xs - r.left()) / sn * hiz) * TEPE_HIZI).astype(int).clip(0)
+        b = np.maximum(a + 1, a + int(np.ceil(TEPE_HIZI / sn * hiz)))
+        v = [float(tepe[i:j].max()) if i < len(tepe) else 0.0 for i, j in zip(a, b)]
+        ust = [QPointF(x, alt - 1 - min(1.0, y * k["ses"]) * boy) for x, y in zip(xs, v)]
+        c.setPen(Qt.NoPen)
+        c.setBrush(QColor(tema.LOGO[3]))
+        c.drawPolygon(QPolygonF([QPointF(xs[0], alt), *ust, QPointF(xs[-1], alt)]))
+
+    def _ses_ciz(self, c, s, r):
+        ic = r.adjusted(0.5, 0, -0.5, 0)
+        yol = QPainterPath()
+        yol.addRoundedRect(ic, 5, 5)
+        c.save()
+        c.setClipPath(yol)
+        c.fillRect(ic, QColor(tema.KART))
+        self._dalga(c, s, r, SES_BOY - 4)
+        bas = max(r.left(), 0) + 7
+        ad = c.fontMetrics().elidedText(Path(s["yol"]).name, Qt.ElideMiddle, int(min(r.right(), self.width()) - bas - 5))
+        c.setPen(QColor(tema.YAZI))
+        c.drawText(QPointF(bas, r.top() + 13), ad)
+        c.restore()
+        c.setBrush(Qt.NoBrush)
+        secili, bozuk = s["no"] == self.secili, s["yol"] in self.P.bozuk
+        c.setPen(QPen(QColor(tema.HATA if bozuk else tema.VURGU if secili else tema.KENAR), 2 if secili or bozuk else 1))
+        c.drawRoundedRect(ic.adjusted(1, 1, -1, -1), 5, 5)
 
     def _yazi_ciz(self, c, y, r):
         r, secili = r.adjusted(0.5, 0, -0.5, 0), y["no"] == self.secili
@@ -379,17 +417,7 @@ class Cizgi(QWidget):
                 t = k["bas"] + (x - r.left()) / sn * k["hiz"]
                 c.drawImage(QPointF(x, r.top()), L[min(len(L) - 1, max(0, int(t / aralik)))])
                 x += en
-        tepe = self.P.tepeler.get(k["yol"])
-        alt = r.bottom()
-        if tepe is not None and len(tepe) and k["hiz"]:
-            xs = np.arange(int(gor0), int(gor1) + 1)
-            a = ((k["bas"] + (xs - r.left()) / sn * k["hiz"]) * TEPE_HIZI).astype(int).clip(0)
-            b = np.maximum(a + 1, a + int(np.ceil(TEPE_HIZI / sn * k["hiz"])))
-            v = [float(tepe[i:j].max()) if i < len(tepe) else 0.0 for i, j in zip(a, b)]
-            ust = [QPointF(x, alt - 1 - min(1.0, y * k["ses"]) * (DALGA - 5)) for x, y in zip(xs, v)]
-            c.setPen(Qt.NoPen)
-            c.setBrush(QColor(tema.LOGO[3]))
-            c.drawPolygon(QPolygonF([QPointF(xs[0], alt), *ust, QPointF(xs[-1], alt)]))
+        self._dalga(c, k, r, DALGA - 5, k["hiz"])
         if r.width() > 60:
             ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18)))
             en = c.fontMetrics().horizontalAdvance(ad)

@@ -2855,6 +2855,7 @@ class Pencere(AnaPencere):
                 p._kisayol_kur()
             self._ayarlar_ekle(p, i)
             if i == 4:  # görsel alıp vermez
+                p.videoya_gonderildi.connect(self._muzik_videoya)
                 self._yapay_ekle(p)
                 return p
             if i == 2:
@@ -3098,6 +3099,11 @@ class Pencere(AnaPencere):
 
     def _video_goster(self):
         self._goster(self._modul(9))  # boşken kendi başlangıç düğmeleri var
+
+    def _muzik_videoya(self, yol):
+        """Korkut'un şarkısı Tepegöz'deki videonun müziği olur."""
+        self._video_goster()
+        self.video.ekle([yol])
 
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""

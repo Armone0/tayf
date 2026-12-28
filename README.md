@@ -32,7 +32,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
 | **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
-| **Tepegöz** | Video: birleştirme, sesli MP4 | Dede Korkut'un tek gözlü devi: kamera gibi |
+| **Tepegöz** | Video: kesme, geçiş, yazı, müzik, sesli MP4 | Dede Korkut'un tek gözlü devi: kamera gibi |
 
 ### Ayzıt: fotoğraf
 
@@ -206,6 +206,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Kesme:** çubuğun yerinden böl (S), klibi kenarından çekerek kısalt, istemediğin yeri at; arkası kendiliğinden kapanır
 - **Yazı ve altyazı:** hazır biçimler, gölge ya da kutu, giriş hareketleri; SRT dosyası aç ve kaydet. Klibi kesince üstündeki yazı görüntüsünü izler
 - **Geçiş, hız, renk:** erime, silinme, kayma gibi altı geçiş; yavaşlatma ve hızlandırma (sesin perdesi bozulmaz), kareyi dondurma; hazır görünümler ve renk ayarı
+- **Müzik ve seslendirme:** MP3, WAV, FLAC, OGG, M4A ekle ya da şarkını Korkut'tan gönder; konuşma varken kendiliğinden kısılır. Mikrofondan seslendirme kaydet, klibin sesini ayır
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
