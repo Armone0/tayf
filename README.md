@@ -188,6 +188,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **İşaretleme:** vurgu, altını ve üstünü çizme, kalem, ok, şekil, yazı ve görsel ekleme
 - **İmza:** fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını ver, zemini kendisi temizler; sakla, sonra tek tıkla koy
 - **Karartma:** gizli bilgi yalnız örtülmez, dosyadan silinir
+- **Belge tarama:** kâğıdın telefonla çekilmiş fotoğrafını düzeltir, gölgesini siler, beyazlatır ve sayfa yapar
 - **Sayfalar:** PDF ve resimleri birleştir, sırala, döndür, çoğalt, sil; sayfa numarası ve filigran ekle
 - **Arama:** bulduklarını tek tıkla vurgula, karart ya da başka yazıyla değiştir
 - **Form:** doldurulabilir PDF'in alanlarına tıkla ve yaz
@@ -336,6 +337,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig'de karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur.
 - Yazdırırken renkler yazıcının kendi ayarıyla basılır, renk profili uygulanmaz. Çift tarafı kendisi basmayan yazıcıda önce ön yüzler, kâğıdı çevirince arka yüzler basılır.
+- Belge tarama köşeleri, kâğıt masayla aynı renkteyse ya da bir köşesi fotoğrafın dışındaysa bulamayabilir; noktaları elle sürükle. Kıvrık sayfayı düzleştirmez, taranan yazı resim olarak kalır.
 - Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.

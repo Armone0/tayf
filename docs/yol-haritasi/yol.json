@@ -172,7 +172,7 @@
 {"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"PDF modülünün kendisi açıldı; buradaki işler onun ve Ulukayın'ın devamı.","isler":[
   {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "pdf", "d": "bitti", "bekler": ["pdfmodul"], "pr": 53},
   {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "pdf", "d": "bitti", "bekler": ["4.1"], "pr": 53},
-  {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "ulukayin", "d": "plan", "bekler": ["2.1"]},
+  {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "pdf", "d": "bitti", "bekler": ["2.1"], "not": "Kâğıdın fotoğrafından: köşeleri bulur, düzeltir, gölgeyi siler. PDF modülünde."},
   {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "plan"},
   {"id": "4.5", "ad": "Sayfadan sayfaya akan metin", "m": "ulukayin", "d": "bitti", "pr": 160},
   {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "bitti", "ilgili": ["qr"], "not": "Ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar."},

@@ -156,6 +156,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "sigdir": "M3 7V3h4 M13 3h4v4 M17 13v4h-4 M7 17H3v-4",
     "oncesi": "M3 4h14v12H3z M10 2v16",
     "aktar": "M10 12.5V3 M6.5 6.5L10 3l3.5 3.5 M4 11.5V17h12v-5.5",
+    "tara": "M3 7V3h4 M13 3h4v4 M17 13v4h-4 M7 17H3v-4 M6 10h8 M7 7h6 M7 13h6",
     "yazici": "M6 7V3h8v4 M6 14H3.5V7h13v7H14 M6 11.5h8V17H6z M14 9.300h.01",
     "acik": "M5 7.5l5 5 5-5",
     "ust": "M5 12.5l5-5 5 5",

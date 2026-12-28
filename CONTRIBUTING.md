@@ -26,7 +26,7 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py`, `test_yazdir.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tarama.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py`, `test_yazdir.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
@@ -67,6 +67,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py`, `pdfparola.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor; açılış parolası |
+| `tarama.py`, `taramapencere.py` | Bitig'in belge taraması: köşe bulma, düzeltme ve gölge temizlemenin hesabı; penceresi |
 | `tahtaciz.py`, `tahta.py`, `tahtasekil.py`, `tahtakatman.py`, `tahtasvg.py`, `tahtatani.py`, `tahtasunum.py`, `tahtaharita.py` | Akana: beyaz tahta penceresi, hazır şekiller, elle çizilen şekli tanıma, sunum, küçük harita, Tulpar ve Ulukayın katmanına çevirme, SVG açma; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
 | `muzikoto.py`, `otomasyon.py` | Otomasyon ve Denetçiler sekmeleri; eğrilerin, denetçilerin ve formülün hesabı |

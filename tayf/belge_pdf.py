@@ -1188,7 +1188,7 @@ class PdfPenceresi(AnaPencere):
     # --- kuruluş ---
 
     def _bos_kur(self):
-        """Belge yokken ortada duran üç başlangıç yolu."""
+        """Belge yokken ortada duran başlangıç yolu."""
         self.bos = QWidget(self.s, objectName="bos")
         d = QVBoxLayout(self.bos)
         d.setContentsMargins(40, 30, 40, 30)
@@ -1196,7 +1196,7 @@ class PdfPenceresi(AnaPencere):
         d.addWidget(QLabel("Bir PDF aç", objectName="bosbaslik", alignment=Qt.AlignCenter))
         d.addWidget(QLabel("Dosyayı buraya sürükleyebilirsin. Açtığın dosya değişmez, kaydedince yenisi oluşur.", objectName="ipucu", alignment=Qt.AlignCenter))
         s = QHBoxLayout()
-        for ad, r, f, ana in (("PDF aç...", "klasor", self.ac_sor, True), ("Resimlerden PDF yap...", "yeni", self.dosya_ekle, False),
+        for ad, r, f, ana in (("PDF aç...", "klasor", self.ac_sor, True), ("Resimlerden PDF yap...", "yeni", self.dosya_ekle, False), ("Belge tara...", "tara", self.tara, False),
                               ("Boş sayfayla başla", "sayfa", self.bos_belge, False)):
             b = QPushButton(tema.simge(r, tema.VURGU_YAZI if ana else tema.YAZI), f" {ad}", objectName="ana" if ana else "")
             b.clicked.connect(lambda _, f=f: f())
@@ -1235,6 +1235,7 @@ class PdfPenceresi(AnaPencere):
             else:
                 m = YerliMenu(b, "ust")
                 m.addAction("PDF ya da resim ekle...", self.dosya_ekle)
+                m.addAction("Belge tara...", lambda: self.tara())
                 m.addAction("Boş sayfa ekle", self.bos_sayfa)
                 b.setStyleSheet("QPushButton::menu-indicator { image: none; }")
                 tema.menu_tak(b, m)
@@ -1429,6 +1430,7 @@ class PdfPenceresi(AnaPencere):
         ac = E(m, "PDF aç...", self.ac_sor, "Ctrl+O", foto=False)
         E(m, "Boş belge", self.bos_belge, "Ctrl+N", foto=False)
         ekle = E(m, "PDF ya da resim ekle...", self.dosya_ekle, "Ctrl+Shift+O")
+        E(m, "Belge tara: kâğıdın fotoğrafından...", self.tara, "Ctrl+Shift+T", foto=False).setIcon(tema.simge("tara"))
         m.addSeparator()
         kaydet = E(m, "PDF olarak kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
@@ -2044,6 +2046,18 @@ class PdfPenceresi(AnaPencere):
             self.kaynak_yollar += acilan
             self._araya(yeni)
             self.bildir(f"{len(yeni)} sayfa eklendi.")
+            self.bildirim_sure.start()
+
+    def tara(self, yollar=None):
+        """Kâğıdın fotoğraflarını düzeltip temizler, her birini sayfa yapar."""
+        from taramapencere import TaramaPenceresi
+        yollar = yollar or QFileDialog.getOpenFileNames(self, "Belgenin fotoğraflarını seç", "", f"Resimler ({RESIM_TURU})")[0]
+        if not yollar:
+            return
+        d = TaramaPenceresi(self, yollar)
+        if d.exec_() == QDialog.Accepted:
+            self._araya([pdf.resimden_sayfa(im, max(im.width(), im.height()) * 72 / max(pdf.A4)) for im in d.sayfalar])
+            self.bildir(f"✓ {len(d.sayfalar)} sayfa tarandı")
             self.bildirim_sure.start()
 
     def resim_al(self, im, ad):
