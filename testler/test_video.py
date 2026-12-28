@@ -26,6 +26,7 @@ import videodosya as D
 import videopencere
 import videodizi
 import videodosya
+import videoefekt
 import videoesit
 import videosahne
 from ses import BLOK, HIZ
@@ -570,6 +571,46 @@ def test_aktarma(d):
     assert not Path(yol).exists()
     del depo.sesler[str(a)]
     depo.kapat()
+
+
+def test_aktarma_hizi(d):
+    """Şeritlere bölünen işler tek parçayla aynı sonucu verir; kareler önden hazırlanırken sıra bozulmaz. Süreler yalnız yazılır."""
+    r = np.random.default_rng(1)
+    im, ust = r.integers(0, 255, (2, 1080, 1920, 4), np.uint8)
+    b = next(iter(videoefekt.BANTLAR))
+    isler = {"doygunluk": lambda x: videoefekt.renk(x, 0, 0, 0, 30), "tek renk": lambda x: videoefekt.bantla(x, ((b, (20, 20, 20)),)), "yeşil perde": lambda x: np.dstack(videoefekt.perde(x, "#00c800", 40, 20))}
+    for ad, f in isler.items():
+        parca = np.concatenate([f(im[i:i + 120]) for i in range(0, 1080, 120)])  # 120 satır bölünmeyecek kadar küçük
+        t = time.perf_counter()
+        tam = f(im)
+        print(f"{ad} {(time.perf_counter() - t) * 1000:.1f} ms")
+        assert (tam == parca).all(), ad
+    for tur in videoefekt.KARISIMLAR:
+        x, y = im.copy(), im.copy()
+        videoefekt.karis(x, ust[:1001, :1500], 7, 30, tur)
+        for i in range(0, 1001, 100):
+            videoefekt.karis(y, ust[i:min(i + 100, 1001), :1500], 7, 30 + i, tur)
+        assert (x == y).all(), tur
+
+    a = video_uret(d / "a.mp4", 1920, 1080, n=60)
+    p = V.bos()
+    V.klip_ekle(p, a, V.bilgi(a))["doygunluk"] = 20
+    V.ust_ekle(p, 0, a, V.bilgi(a)).update(boyut=0.3, x=0.8, y=0.7, perde=True)
+    if WIN:
+        from videomf import Yazici
+    else:
+        Yazici = V._CvYazici
+    t0, c, y = time.perf_counter(), V.Cizer(1920, 1080), Yazici(d / "sirayla.mp4", 1920, 1080, 30, False, 8000000)
+    for i in range(60):
+        y.kare(c.kare(p, i))
+    y.bitir()
+    c.kapat()
+    t1 = time.perf_counter()
+    assert V.yaz(d / "b.mp4", p, {})
+    print(f"1080p dışa aktarma: önce {(t1 - t0) / 60 * 1000:.1f}, şimdi {(time.perf_counter() - t1) / 60 * 1000:.1f} ms/kare")
+    o = V.Okuyucu(str(d / "b.mp4"), V.bilgi(d / "b.mp4"), 1920, 1080)
+    L = [sayi(o.kare(i / 30)) for i in range(0, 60, 7)]
+    assert L == list(range(0, 60, 7)), L
 
 
 def test_hiz(d):

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Tepegöz'ün kare hesapları: rengi değiştirme, görüntüyü çerçeveye yerleştirme, yavaş yakınlaşma ve klipler arası geçişler. Kareler BGRX uint8."""
 import math
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 import cv2
@@ -30,6 +31,26 @@ def _tablo(isik, kontrast, sicaklik):
     return (np.clip(t, 0, 1) * 255 + 0.5).astype(np.uint8)[:, None].reshape(256, 1, 4)
 
 
+SERIT = ThreadPoolExecutor(4, "video-serit")
+
+
+def seritle(f, im, maske=False):
+    """Noktaları birbirinden bağımsız işlenen kareyi yatay şeritlere bölüp aynı anda işler; sonuç f(im) ile aynıdır. maske: f, (tek kanal, kare) verir."""
+    h, n = im.shape[0], 8
+    if im.size < 1 << 20:
+        return f(im)
+    y, a = np.empty_like(im), np.empty(im.shape[:2], np.uint8) if maske else None
+
+    def serit(i):
+        r = slice(i * h // n, (i + 1) * h // n)
+        if maske:
+            a[r], y[r] = f(im[r])
+        else:
+            y[r] = f(im[r])
+    list(SERIT.map(serit, range(n)))
+    return (a, y) if maske else y
+
+
 def renk(im, isik, kontrast, sicaklik, doygunluk):
     if isik or kontrast or sicaklik:
         im = cv2.LUT(im, _tablo(isik, kontrast, sicaklik))
@@ -38,7 +59,7 @@ def renk(im, isik, kontrast, sicaklik, doygunluk):
         m = np.zeros((4, 4), np.float32)
         m[:3, :3] = np.eye(3) * d + (1 - d) * np.array([0.0722, 0.7152, 0.2126])
         m[3, 3] = 1
-        im = cv2.transform(im, m)
+        im = seritle(lambda x: cv2.transform(x, m), im)
     return im
 
 
@@ -96,9 +117,13 @@ def _bant_tablosu(bant):
 
 def bantla(im, bant):
     """Yalnız seçilen renklerin tonunu, doygunluğunu ve parlaklığını değiştirir. bant: ((renk, (ton, doygunluk, parlaklık)), ...)"""
-    y = cv2.cvtColor(im, cv2.COLOR_BGR2YCrCb)
-    f = _bant_tablosu(bant)[y[..., 1].astype(np.uint16) << 8 | y[..., 2]]
-    return cv2.add(im, f[..., None].view(np.int16), dtype=cv2.CV_8U)
+    tablo = _bant_tablosu(bant)
+
+    def isle(im):
+        y = cv2.cvtColor(im, cv2.COLOR_BGR2YCrCb)
+        f = tablo[y[..., 1].astype(np.uint16) << 8 | y[..., 2]]
+        return cv2.add(im, f[..., None].view(np.int16), dtype=cv2.CV_8U)
+    return seritle(isle, im)
 
 
 def bant_bul(im):
@@ -308,15 +333,18 @@ def _perde_tablosu(renk, guc, yumusak):
 
 def perde(im, renk, guc, yumusak):
     """(görünürlük, perdenin yansıyan rengi alınmış kare)"""
-    y = cv2.cvtColor(im, cv2.COLOR_BGR2YCrCb)
-    a = _perde_tablosu(renk, guc, yumusak)[y[..., 1].astype(np.uint16) << 8 | y[..., 2]]
-    b, g, r, x = cv2.split(im)
+    tablo = _perde_tablosu(renk, guc, yumusak)
     R, G, B = (int(renk[i:i + 2], 16) for i in (1, 3, 5))
-    if G > max(R, B):
-        g = cv2.min(g, cv2.max(r, b))
-    elif B > max(R, G):
-        b = cv2.min(b, cv2.max(r, g))
-    return a, cv2.merge((b, g, r, x))
+
+    def isle(im):
+        y = cv2.cvtColor(im, cv2.COLOR_BGR2YCrCb)
+        b, g, r, x = cv2.split(im)
+        if G > max(R, B):
+            g = cv2.min(g, cv2.max(r, b))
+        elif B > max(R, G):
+            b = cv2.min(b, cv2.max(r, g))
+        return tablo[y[..., 1].astype(np.uint16) << 8 | y[..., 2]], cv2.merge((b, g, r, x))
+    return seritle(isle, im, True)
 
 
 def perde_bul(im):
@@ -338,7 +366,13 @@ KARISIMLAR = {"normal": "Normal", "carp": "Koyulaştır (çarpma)", "ekran": "Ay
 def karis(alt, ust, x, y, tur="normal"):
     """Önceden çarpılmış üst resmi alt'ın üstüne işler; x, y ve boyu alt'ın içindedir."""
     h, w = ust.shape[:2]
-    yer = alt[y:y + h, x:x + w]
+    if ust.size > 1 << 20:  # büyük katman şerit şerit, aynı anda
+        list(SERIT.map(lambda i: _karis(alt[y + i * h // 8:y + (i + 1) * h // 8, x:x + w], ust[i * h // 8:(i + 1) * h // 8], tur), range(8)))
+    else:
+        _karis(alt[y:y + h, x:x + w], ust, tur)
+
+
+def _karis(yer, ust, tur):
     a = cv2.cvtColor(ust[..., 3], cv2.COLOR_GRAY2BGRA)
     a[..., 3] = ust[..., 3]
     kalan = cv2.multiply(yer, 255 - a, scale=1 / 255)
