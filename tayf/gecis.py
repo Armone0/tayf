@@ -596,7 +596,6 @@ class Gecis(QWidget):
 
     def __init__(self, p, eski, kart=None, renk=None, acilis=True):
         super().__init__(p)
-        _yasat(self)
         self.eski, self.yeni, self.kart, self.renk, self.acilis, self.t = eski, None, kart, renk, acilis, 0.0
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WA_OpaquePaintEvent)  # alttaki pencere her karede yeniden çizilmesin
