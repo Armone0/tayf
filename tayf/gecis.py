@@ -229,6 +229,17 @@ def animasyon_acik():
     return bool(v.value)
 
 
+_yasayan = {}
+
+
+def _yasat(o):
+    """o'yu Qt silene kadar Python'da tutar. Araç çubuğunun düğmesi gibi Qt'nin kurduğu parçaya eklenen geçişin başka sahibi yoktur;
+    bırakılırsa Python yanı hemen silinir, ekranda boyanmayan ve kalkmayan boş bir parça kalır."""
+    k = id(o)
+    _yasayan[k] = o
+    o.destroyed.connect(lambda *_: _yasayan.pop(k, None))
+
+
 class Akici(QObject):
     """Tekerleğin adımlarını zamana yayar: uygula(adım, yer) her karede kalanın bir parçasını alır, toplamı hep çevrilen kadardır.
     Animasyonlar kapalıysa ya da dokunmatik yüzey zaten küçük adımlar gönderiyorsa bekletmeden uygular."""
@@ -285,6 +296,7 @@ class _Kaydirma(Akici):
 
     def __init__(self, cubuk):
         super().__init__(cubuk, self._kay, 0.5)
+        _yasat(self)
         self.konum = self.son = cubuk.value()
 
     def ekle(self, adim, yer=None, kucuk=False):
@@ -391,6 +403,7 @@ class Belirme(QVariantAnimation):
 
     def __init__(self, m):
         super().__init__(m, startValue=0.0, endValue=1.0, duration=110, easingCurve=QEasingCurve.OutCubic)
+        _yasat(self)
         self.valueChanged.connect(m.setWindowOpacity)
         m.installEventFilter(self)
 
@@ -414,6 +427,7 @@ class _Ortu(QWidget):
 
     def __init__(self, p, sure):
         super().__init__(p)
+        _yasat(self)
         self.t = 0.0
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.setGeometry(p.rect())
