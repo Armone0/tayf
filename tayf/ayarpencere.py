@@ -403,7 +403,7 @@ class AyarPenceresi(QDialog):
         boyut.setCurrentIndex(boyut.findData(simdiki))
         boyut.activated.connect(lambda _: (self.ayar.setValue("arayuz_boyutu", boyut.currentData()), self._yeniden_goster("Arayüz boyutu Tayf yeniden açılınca değişir.")))
         self._satir(k, "Arayüz boyutu", "Yazılar ve düğmeler. Windows'un ekran ölçeğine eklenir.", boyut, ara="ölçek yazı büyük küçük")
-        self._satir(k, "Geçiş animasyonları", "", self._secim("animasyon", (("Windows'a uy", ""), ("Açık", "acik"), ("Kapalı", "kapali")), ""), ara="hareket")
+        self._satir(k, "Geçiş animasyonları", "Pencere, panel, menü ve düğme geçişleri; yumuşak yakınlaştırma ve kaydırma.", self._secim("animasyon", (("Windows'a uy", ""), ("Açık", "acik"), ("Kapalı", "kapali")), ""), ara="hareket")
         self._satir(k, self._onay("menu_isigi", "Ana menüde akan ışık", True), "Yalnız ana menü ekrandayken çalışır. Geçiş animasyonları kapalıysa kıpırdamadan durur.", ara="shader hareket arka plan")
 
     def _tema_sec(self, ad):

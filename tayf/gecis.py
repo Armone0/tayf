@@ -8,8 +8,8 @@ import sys
 from contextlib import contextmanager
 
 from PyQt5.QtCore import QEasingCurve, QElapsedTimer, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
-from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import QAbstractButton, QApplication, QComboBox, QListView, QMenu, QMenuBar, QScrollBar, QStyle, QStyledItemDelegate, QWidget
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QRegion
+from PyQt5.QtWidgets import QAbstractButton, QAbstractScrollArea, QApplication, QCheckBox, QComboBox, QListView, QMenu, QMenuBar, QPushButton, QRadioButton, QScrollBar, QStyle, QStyledItemDelegate, QToolButton, QWidget
 
 import kutucek
 import tema
@@ -102,6 +102,7 @@ class ListeZemini(QObject):
     def eventFilter(self, o, e):
         if e.type() == QEvent.Show:
             _listeyi_yerlestir(o, self.kutu)
+            belir(o)
         if e.type() != QEvent.Paint:
             return False
         c = QPainter(o)
@@ -147,11 +148,14 @@ class Bicimci(QObject):
                 yumusat(o)
             elif isinstance(o, QComboBox):
                 _listeyi_bicimle(o)
+        elif t in (QEvent.Enter, QEvent.Leave, QEvent.MouseButtonRelease) and isinstance(o, (QPushButton, QToolButton, QCheckBox, QRadioButton)):
+            soldur(o)
         elif t == QEvent.Wheel and isinstance(o, QScrollBar):
             return cubugu_kaydir(o, e)
         elif t == QEvent.Show and isinstance(o, QWidget):
             if isinstance(o, QMenu):
                 menuyu_sigdir(o)
+                belir(o)
             elif _windows() and o.windowType() in (Qt.Window, Qt.Dialog, Qt.Tool):
                 basligi_boya(o)
         return kutucek.olay(o, e)
@@ -380,6 +384,193 @@ class OlcekGecisi(QWidget):
         c.translate(QPointF(*((a - b * o) / d for a, b in zip(k, k0))))
         c.scale(o, o)
         c.drawPixmap(0, 0, self.resim)
+
+
+class Belirme(QVariantAnimation):
+    """Menü ve açılır liste belirerek açılır. Pencereler Windows'un kendi açılışını kullanır."""
+
+    def __init__(self, m):
+        super().__init__(m, startValue=0.0, endValue=1.0, duration=110, easingCurve=QEasingCurve.OutCubic)
+        self.valueChanged.connect(m.setWindowOpacity)
+        m.installEventFilter(self)
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Hide and self.state() == self.Running:
+            self.stop()
+            o.setWindowOpacity(1)
+        return False
+
+
+def belir(m):
+    if animasyon_acik():
+        b = m.findChild(Belirme) or Belirme(m)
+        b.stop()
+        m.setWindowOpacity(0)
+        b.start()
+
+
+class _Ortu(QWidget):
+    """Bir parçanın üstünde kısa süre durup eski hâlinden yenisine geçen resim. Tıklamalar alttakine gider."""
+
+    def __init__(self, p, sure):
+        super().__init__(p)
+        self.t = 0.0
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setGeometry(p.rect())
+        self.akis = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=sure, easingCurve=QEasingCurve.OutCubic)
+        self.akis.valueChanged.connect(self._ilerle)
+        self.akis.finished.connect(self.bitir)
+        p.installEventFilter(self)
+
+    def _ilerle(self, t):
+        self.t = t
+        self.update()
+
+    def basla(self):
+        self.show()
+        self.raise_()
+        self.akis.start()
+
+    def bitir(self):
+        self.akis.stop()
+        self.hide()
+        self.setParent(None)
+        self.deleteLater()
+
+    def eventFilter(self, o, e):
+        if e.type() in (QEvent.Resize, QEvent.Hide) and o is self.parent():
+            self.bitir()
+        return False
+
+
+class Soluk(_Ortu):
+    """Düğmenin önceki görünüşü, yenisinin üstünde söner."""
+
+    def __init__(self, b):
+        p = b.window()  # arkasıyla birlikte: yoksa yeni rengin zemini alttan hemen görünür
+        self.resim = p.grab(QRect(b.mapTo(p, QPoint(0, 0)), b.size()))
+        super().__init__(b, 130)
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.setOpacity(1 - self.t)
+        c.drawPixmap(0, 0, self.resim)
+
+
+def soldur(b):
+    """Düğmenin rengi birden değil, yumuşakça değişir. Olay düğmeye ulaşmadan çağrılır."""
+    if not b.isEnabled() or not b.isVisible() or b.width() * b.height() > 60000 or not animasyon_acik():
+        return
+    s = Soluk(b)
+    for eski in b.findChildren(Soluk):
+        if eski is not s:
+            eski.bitir()
+    s.basla()
+
+
+class Kayma(_Ortu):
+    """Yan panel kenardan kayarak gelir, gider; ortadaki iş eski yerinden yenisine karışarak geçer."""
+
+    def __init__(self, p, acik, once, sonra, panel, sag):
+        super().__init__(p, 190)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+        self.acik, self.panelli, self.panelsiz = acik, sonra if acik else once, once if acik else sonra
+        self.panel, self.sag = panel, sag
+
+    def paintEvent(self, _):
+        c, a, r = QPainter(self), self.t if self.acik else 1 - self.t, self.panel
+        c.drawPixmap(0, 0, self.panelsiz)
+        c.setClipRegion(QRegion(self.rect()) - QRegion(r))
+        c.setOpacity(a)
+        c.drawPixmap(0, 0, self.panelli)
+        c.setOpacity(1)
+        c.setClipRect(r)
+        c.translate(round(r.width() * (1 - a)) * (1 if self.sag else -1), 0)
+        o = self.panelli.devicePixelRatioF()
+        c.drawPixmap(r.topLeft(), self.panelli, QRect(r.topLeft() * o, r.size() * o))
+
+
+def paneli_kaydir(p, paneller, sag, degistir):
+    """degistir() kenardaki panelleri açar ya da gizler; yerleşim hemen değişir, üstünde kayması oynar."""
+    if not p.isVisible() or not animasyon_acik():
+        degistir()
+        return
+    for k in p.findChildren(Kayma):
+        k.bitir()
+
+    def yer():
+        r = QRect()
+        for o in paneller:
+            if o.isVisible():
+                r = r.united(QRect(o.mapTo(p, QPoint(0, 0)), o.size()))
+        return r
+    once, r = p.grab(), yer()
+    degistir()
+    p.layout().activate()
+    acik = r.isEmpty()
+    r = yer() if acik else r
+    if r.isEmpty():
+        return
+    r.setRight(p.width() - 1) if sag else r.setLeft(0)
+    Kayma(p, acik, once, p.grab(), r, sag).basla()
+
+
+class Acilma(_Ortu):
+    """Açılır bölüm: içi başlığının altından açılır, altındakiler yumuşakça aşağı iner; kapanırken tersi.
+    p: bölümün içinde kaydığı alan. Bölüm değişmeden hemen önce kurulur; yeni hâli olay döngüsüne dönünce çekilir."""
+
+    def __init__(self, p, baslik, ic):
+        for a in p.findChildren(Acilma):
+            a.bitir()
+        self.once, self.sonra = p.grab(), None
+        self.baslik, self.ic, self.boy = baslik, ic, ic.height()
+        super().__init__(p, 170)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+        self.y0 = self._alt()
+        self.show()
+        self.raise_()
+        self.bekle = QTimer(self, singleShot=True, interval=0, timeout=self._cek)
+        self.bekle.start()
+
+    def _alt(self):
+        return self.baslik.mapTo(self.parent(), QPoint(0, self.baslik.height())).y()
+
+    def _cek(self):
+        self.acik = not self.ic.isHidden()
+        if self.acik:
+            self.boy = self.ic.height()
+        self.hide()
+        self.sonra = self.parent().grab()
+        self.kaydi = self._alt() != self.y0  # sondaki bölüm kapanınca panel de kayar; o zaman yalnız karışır
+        self.basla()
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        if not self.sonra or self.kaydi:
+            c.drawPixmap(0, 0, self.once)
+            if self.sonra:
+                c.setOpacity(self.t)
+                c.drawPixmap(0, 0, self.sonra)
+            return
+        a, w, h = self.t if self.acik else 1 - self.t, self.width(), self.height()
+        dolu, bos = (self.sonra, self.once) if self.acik else (self.once, self.sonra)
+        c.drawPixmap(0, 0, self.sonra)
+        y = self.y0 + round(self.boy * a)
+        c.setClipRect(0, self.y0, w, y - self.y0)
+        c.drawPixmap(0, 0, dolu)
+        c.setClipRect(0, max(y, self.y0), w, h)
+        c.translate(0, y - self.y0)
+        c.drawPixmap(0, 0, bos)
+
+
+def bolumu_ac(b, ic, acik):
+    """Panel bölümünü açar ya da kapatır; panel ekrandaysa yumuşakça."""
+    p = ic.parentWidget()
+    while p and not isinstance(p, QAbstractScrollArea):
+        p = p.parentWidget()
+    if p and b.isVisible() and ic.isHidden() == acik and animasyon_acik():
+        Acilma(p.viewport(), b, ic)
+    ic.setVisible(acik)
 
 
 class Gecis(QWidget):
