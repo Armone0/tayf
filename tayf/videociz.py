@@ -22,6 +22,7 @@ import tema
 import video
 import videodosya
 import videoefekt
+import videoesit
 import videogrup
 import videohafif
 import videokamera
@@ -634,6 +635,10 @@ class VideoPenceresi(AnaPencere):
             k.addWidget(self._elmasli(kaydir(ad, yazi), yazi, (ad,)))
         self.renk_anahtarlar = Anahtarlar(self, videoefekt.RENKLER)
         k.addWidget(self.renk_anahtarlar)
+        self.esit_d = QPushButton("Yandaki kareye eşitle")
+        self.esit_d.setToolTip("Klibin ışığını ve rengini yanda tuttuğun kareninkine benzetir. Sonuç yukarıdaki ayarlara yazılır, elle de değiştirebilirsin.")
+        self.esit_d.clicked.connect(self.renk_esitle)
+        k.addWidget(self.esit_d)
         s = QHBoxLayout()
         self.lut_d = QPushButton("LUT seç...")
         self.lut_d.setToolTip("Hazır renk tablosu: internetten indirdiğin .cube dosyası")
@@ -1016,6 +1021,48 @@ class VideoPenceresi(AnaPencere):
         if yol:
             self._dene("LUT açılamadı", lambda: self._klip_yaz(True, lut=dosya.lut_sakla(Path(yol).stem, Path(yol).read_text(encoding="utf-8", errors="replace"))))
 
+    def yan_tut(self, v=True):
+        """Görünen kareyi önizlemenin yanında örnek olarak tutar; kapanınca kaldırır."""
+        im = self.ekran.resim if v and self.p["klipler"] else None
+        self.ekran.yan = (im.copy(), sure_yazi(self.kare, self.p["fps"])) if im is not None else None
+        self.e_yan.setChecked(bool(self.ekran.yan))
+        self.ekran.update()
+        if im is not None:
+            self.statusBar().showMessage("Bu kare yanda duruyor. Başka bir klibe geç, istersen Renk bölümünden ona eşitle.", 8000)
+
+    def renk_esitle(self):
+        if not self.ekran.yan:
+            self.statusBar().showMessage("Önce rengini beğendiğin kareye gel ve Görünüm menüsünden \"Bu kareyi yanda tut\" de. Sonra bu klibi seçip yeniden bas.", 10000)
+            return
+        self.dur()
+        self.adim()
+        k = self.klip()
+        if k["yol"] == video.AYAR:
+            self.statusBar().showMessage("Ayar katmanının kendi görüntüsü yok. Eşitlemek için bir klip seç.", 6000)
+            return
+        k, medya, t = json.loads(json.dumps(k)), dict(self.p["medya"]), video.kare_ani(self.p, k, self._oge_ani(k))
+        im = self.ekran.yan[0].convertToFormat(QImage.Format_RGB32)
+        ornek = np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4)
+
+        def bul(dur, ilerle):
+            b = medya[k["yol"]]
+            o = video.okuyucu_ac(k["yol"], b, *video.sigdir(b["en"], b["boy"], 256, 256), medya=medya)
+            try:
+                x = o.kare(t)
+            finally:
+                o.kapat()
+            return None if x is None else videoesit.esitle(ornek, x, k)
+
+        def bitince(d):
+            x = video.oge_bul(self.p, k["no"])
+            if not x or x[1]["yol"] != k["yol"]:
+                return
+            x[1]["anahtar"] = {a: L for a, L in x[1]["anahtar"].items() if a not in videoefekt.RENKLER}
+            x[1].update(d)
+            self.adim()
+            self.statusBar().showMessage("Renk eşitlendi. İnce ayarını Renk bölümünden yapabilirsin.", 8000)
+        self._uzun_is("Renk eşitleniyor", bul, bitince)
+
     def _denge_yaz(self, bolge, **d):
         """Tek bölgenin tonu, miktarı ya da ışığı."""
         k = self.klip()
@@ -1332,6 +1379,9 @@ class VideoPenceresi(AnaPencere):
         uzak, yakin = E(m, "Zaman çizgisini uzaklaştır", lambda: self.cizgi.yakinlas(1 / 1.4), "Ctrl+-"), E(m, "Zaman çizgisini yakınlaştır", lambda: self.cizgi.yakinlas(1.4), "Ctrl++")
         sigdir = E(m, "Tamamını sığdır", lambda: self.cizgi.yakinlas(0), "Ctrl+0")
         m.addSeparator()
+        self.e_yan = E(m, "Bu kareyi yanda tut", self.yan_tut, "Y", secmeli=True)
+        self.e_yan.setToolTip("Görünen kare önizlemenin yanında durur; başka klipleri onunla yan yana karşılaştırırsın")
+        m.addSeparator()
         self.e_hafif = E(m, "Ağır videolarda hafif kopya kullan", self.hafif_degistir, foto=False)
         self.e_hafif.setCheckable(True)
         self.e_hafif.setToolTip("4K gibi ağır videoların küçük bir kopyası arka planda hazırlanır; önizleme akıcı olur. Dışa aktarma özgün videoyu kullanır.")
@@ -1381,6 +1431,7 @@ class VideoPenceresi(AnaPencere):
         if self.kaynak:
             self.kaynak.close()
         self.p, self.ad, self.proje, self.kare, self.secili = p, ad, proje, 0, None
+        self.yan_tut(False)
         self.kok, self.grup_yolu, self.grup_adi = p, [], None
         self.gecmis, self.sira = [json.dumps(p)], 0
         self.kayitli, self.kurtarilan = self.gecmis[0], None

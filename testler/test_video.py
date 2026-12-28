@@ -24,6 +24,7 @@ import video as V
 import videociz
 import videodosya as D
 import videopencere
+import videoesit
 import videosahne
 from ses import BLOK, HIZ
 
@@ -733,8 +734,28 @@ def test_pencere(d):
     assert p.klip()["gren"] == 55 and p.klip_kaydiricilari["gren"].deger() == 55
     p.e_geri.trigger()
     p.gosterge_kart.kart.baslik.mousePressEvent(None)
-    p.bant_sec.click()  # görüntüdeki yeşil kutunun rengi
     bekle(lambda: p.ekran.resim.width() > p.ekran.resim.height())
+    gelen = []
+    p.kare_isci.hazir.connect(lambda *_: gelen.append(1))
+    p._klip_yaz(True, sicaklik=70, isik=20)  # öbür klibin rengini buna eşitleme
+    bekle(lambda: gelen)
+    p.e_yan.trigger()
+    p.git(70)
+    p.sec(p.p["klipler"][1]["no"])
+    p.esit_d.click()
+    bekle(lambda: not p.uzun)
+    assert p.klip()["isik"] > 20 and p.ekran.yan, p.klip()
+    if cikti:
+        p.grab().save(str(cikti / "video-yan.png"))
+    p.e_yan.trigger()
+    assert not p.ekran.yan
+    p.e_geri.trigger()
+    p.e_geri.trigger()
+    assert not p.p["klipler"][0]["isik"] and not p.p["klipler"][1]["isik"]
+    p.git(20)
+    p.sec(p.p["klipler"][0]["no"])
+    p.bant_sec.click()  # görüntüdeki yeşil kutunun rengi
+    bekle(lambda: p.ekran.resim.pixelColor(40, p.ekran.resim.height() - 40).green() > 150)
     p._ekrana_basildi(QPointF(0.1, 0.9))
     assert p.bant_k.currentData() == "yesil" and not p.bant_sec.isChecked()
     p.bant_ayar[1].degisti.emit(-50.0)
@@ -1451,6 +1472,11 @@ def test_renklendir(d):
     assert np.ptp(y[1, :3]) < 12 and abs(y[[0, 2, 3, 4]] - renkler[0, [0, 2, 3, 4]]).max() <= 4, y
     y = F.renklendir(renkler, {**k, "bant": {"kirmizi": [100.0, 0.0, 0.0], "mavi": [0.0, 0.0, 60.0]}})[0].astype(int)
     assert y[0, 1] > 70 > 45 > y[0, 0] and y[2, :3].sum() > 380 and abs(y[[1, 3]] - renkler[0, [1, 3]]).max() <= 4, y
+    im = cv2.resize(np.random.default_rng(3).integers(20, 235, (6, 10, 4), np.uint8), (640, 360), interpolation=cv2.INTER_CUBIC)
+    for ay in ({"isik": 30, "kontrast": -20, "sicaklik": 40, "doygunluk": -30}, {"denge": {"golge": [200.0, 40.0, 0.0]}}):  # rengi örneğe eşitleme
+        ornek = F.renklendir(im, {**k, **ay})
+        y = F.renklendir(im, {**k, **videoesit.esitle(cv2.copyMakeBorder(ornek, 80, 80, 0, 0, cv2.BORDER_CONSTANT), im, k)})
+        assert abs(y.astype(int) - ornek).mean() < 1.2 < abs(im.astype(int) - ornek).mean()
     islem.LUT_KLASOR = d / "lut"
     g = np.linspace(0, 1, 9)
     metin = "LUT_3D_SIZE 9\n" + "\n".join(f"{r ** 1.5:.6f} {q:.6f} {1 - b:.6f}" for b in g for q in g for r in g)  # maviyi ters çevirir
