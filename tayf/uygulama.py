@@ -3169,6 +3169,9 @@ class Pencere(AnaPencere):
             self._piksele_koy(im, ad)
         elif hedef in ("sayfa", "cizim"):
             self._resmi_koy(hedef, im, ad)
+        elif hedef == "mockup":
+            self._goster(self._modul(1))
+            self.studyo.mockup(im, ad)  # Ülgen'deki iş, "Ülgen'de aç"a basılana kadar yerinde kalır
         else:
             self._goster(self._modul(1))
             if hedef == "katman" and self._ulgen_dolu():

@@ -327,7 +327,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     VARSAYILAN, CIKTI = T.bilgi(1080, 1350), ("png", "jpg", "pdf")
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"),
               ("Ülgen'deki işe katman olarak", "katman", "yeni"), ("Mergen'e, piksel çizim olarak", "piksel", "pikseller"),
-              ("Akana'daki tahtaya", "tahta", "tahta"), ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
+              ("Akana'daki tahtaya", "tahta", "tahta"), ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"),
+              ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))
     BOS_LISTE = "Henüz öğe yok."
     BOLUMLER = (("sablon", "Şablon", "sablon"), ("oge", "Öğe", "ogeler"), ("yazi", "Yazı", "yazi"), ("foto", "Fotoğraf", "ac"),
                 ("zemin", "Zemin", "zemin"), ("renk", "Renk", "palet"),
