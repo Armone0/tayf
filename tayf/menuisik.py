@@ -14,7 +14,7 @@ GUC = 0.45
 ACIK = True  # Ayarlar'daki seçim
 KUCUK, YARIM = 8, 2  # ışık ekranın sekizde birinde hesaplanır, yarısında kumlanıp ikiye katlanır
 KAT = KUCUK // YARIM
-PARCA = 62_000  # nokta; cv2 daha büyüğünü bütün çekirdeklere dağıtır, bu küçük işte dağıtmak hesabın kendisinden pahalıdır
+PARCA = 62_000  # nokta; bir kerede işlenen parça, işlemcinin önbelleğinde kalır
 ANAHTAR = 0.2  # s; ışık yavaş aktığı için ağır hesap bu aralıkla yapılır, aradaki kareler iki hesabın arasıdır
 _rast = np.random.default_rng(1)
 _KAFES = _rast.random((256, 256), np.float32)
@@ -123,11 +123,16 @@ class Isik:
         cv2.addWeighted(isik0, 1 - p, isik1, p, 0, self.o)
         self.renk *= fare
         self.o += self.renk
-        self._buyut(self.o)
+        cekirdek = cv2.getNumThreads()
+        cv2.setNumThreads(1)  # cv2 bu küçük işi bütün çekirdeklere dağıtınca işlemci iki kat yoruluyor
+        try:
+            self._buyut(self.o)
+        finally:
+            cv2.setNumThreads(cekirdek)
         return self.resim
 
     def _buyut(self, o):
-        """Küçük ızgarayı yumuşakça yarı boya, kumlayıp iki katına çıkarır; parça parça, tek çekirdekte."""
+        """Küçük ızgarayı yumuşakça yarı boya, kumlayıp iki katına çıkarır; parça parça."""
         h, w = o.shape[:2]
         for r in range(0, h, self.adim):
             ilk = max(0, r - 1)  # parçaların eki görünmesin diye komşu satırla büyütülür

@@ -177,9 +177,6 @@ def akis(m, boy):
 def tani(m):  # geçici ölçüm
     I = m.isik
     I.ciz(1920, 1040)
-    (a, ra), (b, rb) = I.anahtar[0][1], I.anahtar[1][1]
-    q, k = I.ara[:I.adim2], I.kumlu[:I.adim2]
-    h = I.nokta[:2 * len(q)]
 
     def ol(ad, f, n):
         time.sleep(0.2)
@@ -195,10 +192,7 @@ def tani(m):  # geçici ölçüm
         cv2.setNumThreads(kat)
         ol("ciz", lambda: I.ciz(1920, 1040), 200)
         ol("hesapla", lambda: I._hesapla(3.0), 200)
-        ol("agirlik", lambda: cv2.addWeighted(a, 0.4, b, 0.6, 0, I.o), 5000)
-        ol("buyut", lambda: cv2.resize(I.o[:I.adim + 2], (I.ara.shape[1], len(I.ara)), I.ara), 5000)
-        ol("kum", lambda: cv2.add(q, I.kum[:len(q)], k, dtype=cv2.CV_8U), 8000)
-        ol("katla", lambda: cv2.resize(k, h.shape[1::-1], h, interpolation=cv2.INTER_NEAREST), 8000)
+        ol("ayar", lambda: (cv2.setNumThreads(1), cv2.setNumThreads(kat)), 5000)
         ol("repaint", m.repaint, 200)
         print("tani", kat, *akis(m, (1920, 1040)))
 
