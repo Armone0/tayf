@@ -33,7 +33,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 16
+SURUM = 17
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -174,7 +174,11 @@ class TersOkuyucu(Okuyucu):
         return next((im for a, im in reversed(self.L) if a <= t), self.L[0][1])
 
 
-def okuyucu_ac(yol, b, en, boy, ters=False):
+def okuyucu_ac(yol, b, en, boy, ters=False, medya=None, hafif=None):
+    """medya: grubun içindeki dosyaların kayıtları; hafif: Cizer.hafif."""
+    if b.get("dizi"):
+        import videogrup
+        return videogrup.Okuyucu(yol, medya, en, boy, hafif or {})
     return _Resim(yol, en, boy) if b.get("resim") else (TersOkuyucu if ters else Okuyucu)(yol, b, en, boy)
 
 
@@ -196,6 +200,11 @@ ORANLAR = {"ilk": ("İlk klipten", None), "yatay": ("Yatay 16:9", (1920, 1080)),
 
 # Üst katmanda duran klibin fazladan ayarları; belir, kaybol: saniye. Listede sonra gelen üsttedir.
 UST = {"mod": "normal", "belir": 0.0, "kaybol": 0.0, "perde": False, "perde_renk": "#00c000", "perde_guc": 35, "perde_yumusak": 20}
+
+
+def adi(medya, yol):
+    """Dosyanın ya da grubun kullanıcıya görünen adı."""
+    return medya.get(yol, {}).get("ad") or Path(yol).name
 
 
 def bos():
@@ -313,9 +322,15 @@ def gorunen_yer(p, k):
     return k["bas"], k["bas"] + mesafe(k, k["kare"]) / p["fps"]
 
 
+def duran(b):
+    """Kamera titremesi ölçülemeyen: fotoğraf ya da grup."""
+    return bool(b.get("resim") or b.get("dizi"))
+
+
 def titreme_parcalari(p):
     """Titremesi giderilecek kliplerin ölçülmemiş parçaları: (video, parça)."""
-    L = [(k["yol"], i) for k in p["klipler"] + p["ustler"] if k["sabit"] and not p["medya"][k["yol"]].get("resim") for i in videosabit.parcalar(*gorunen_yer(p, k), p["medya"][k["yol"]]["sure"])]
+    L = [x for y in dict.fromkeys(k["yol"] for k in p["klipler"] + p["ustler"]) if (d := p["medya"][y].get("dizi")) for x in titreme_parcalari({**d, "medya": p["medya"]})]
+    L += [(k["yol"], i) for k in p["klipler"] + p["ustler"] if k["sabit"] and not duran(p["medya"][k["yol"]]) for i in videosabit.parcalar(*gorunen_yer(p, k), p["medya"][k["yol"]]["sure"])]
     return [x for x in dict.fromkeys(L) if x[1] not in videosabit.OLCULEN.get(x[0], ())]
 
 
@@ -637,7 +652,8 @@ def kopyala(p, nolar):
     """Panoya konacak kopya: öğeler, birbirlerine göre yerleri ve dosyaları."""
     L = sorted(([tur, json.loads(json.dumps(k)), n] for tur, k, n in (oge_bul(p, no) for no in nolar)), key=lambda x: x[2])
     ilk = min([n for tur, _, n in L if tur == "klip"] or [n for *_, n in L])
-    yollar = {k["yol"] for _, k, _ in L if "yol" in k}
+    import videogrup
+    yollar = videogrup.hepsi(p["medya"], [k["yol"] for _, k, _ in L if "yol" in k])
     return {"ogeler": [[tur, k, n - ilk] for tur, k, n in L], "medya": {y: dict(b) for y, b in p["medya"].items() if y in yollar}}
 
 
@@ -797,7 +813,7 @@ class Cizer:
         ad = self._ad(k)
         o = self.acik.pop(ad, None)
         if o is None:
-            o = okuyucu_ac(*self.hafif.get(k["yol"], (k["yol"], p["medya"][k["yol"]])), *boyutu(p, k, self.en, self.boy), k["ters"])
+            o = okuyucu_ac(*self.hafif.get(k["yol"], (k["yol"], p["medya"][k["yol"]])), *boyutu(p, k, self.en, self.boy), k["ters"], p["medya"], self.hafif)
             while len(self.acik) >= OKUYUCU_COK:
                 self.acik.pop(next(iter(self.acik))).kapat()
         self.acik[ad] = o  # en son kullanılan sonda
@@ -903,7 +919,7 @@ class Cizer:
             return None
         try:
             im = self._okuyucu(p, k).kare(t)
-            if k["sabit"] and im is not None and not (b := p["medya"][k["yol"]]).get("resim"):
+            if k["sabit"] and im is not None and not duran(b := p["medya"][k["yol"]]):
                 im = videosabit.duzelt(im, k["yol"], t, *gorunen_yer(p, k), b["sure"], k["sabit"])
             return im
         except OSError as e:
@@ -932,6 +948,7 @@ class SesDeposu:
 
     def __init__(self):
         self.klasor, self.sesler, self.kilit, self.dur, self.eskiler = None, {}, threading.Lock(), False, []
+        self.medya = {}  # grupların sesi karıştırılırken bakılan kayıtlar; projede olanlar buraya eklenir
 
     def ac(self):
         """Geçici klasör; ilk istenişte açılır."""
@@ -942,6 +959,8 @@ class SesDeposu:
     def coz(self, yol):
         """Sesi çözüp saklar; (n, 2) int16. Uzun sürer, arka planda çağrılır."""
         yol = str(yol)
+        if self.medya.get(yol, {}).get("dizi"):
+            return self._grubu_coz(yol)
         with self.kilit:
             if yol in self.sesler:
                 return self.sesler[yol]
@@ -953,6 +972,38 @@ class SesDeposu:
                         raise OSError("Durduruldu.")
             bos_ = dosya.stat().st_size < 4
             self.sesler[yol] = np.zeros((0, 2), np.int16) if bos_ else np.memmap(dosya, np.int16, "r").reshape(-1, 2)
+            return self.sesler[yol]
+
+    def hepsini_coz(self, p, dur=lambda: False):
+        """Projenin bütün seslerini, hızlanmış ve işlenmiş hâlleriyle hazırlar; dur() doğru olunca bırakır ve False döner."""
+        L = [k for k in p["klipler"] + p["ustler"] + p["sesler"] if p["medya"][k["yol"]]["ses"]]
+        for y in ses_yollari(p):
+            if dur():
+                return False
+            self.coz(y)
+            for hiz in {k.get("hiz", 1) for k in L if k["yol"] == y} - {0, 1}:
+                self.hizli(y, hiz)
+        for ad in {islenmis_ses(k) for k in L} - {None}:
+            self.efektli(*ad)
+        return True
+
+    def _grubu_coz(self, yol):
+        """Grubun sesi, içindekilerin karışımıdır."""
+        if yol in self.sesler:
+            return self.sesler[yol]
+        p = {**self.medya[yol]["dizi"], "medya": self.medya}
+        if not self.hepsini_coz(p, lambda: self.dur):
+            raise OSError("Durduruldu.")
+        with self.kilit:
+            if yol not in self.sesler:
+                tutamac, dosya = tempfile.mkstemp(".pcm", dir=self.ac())
+                son = kare_ornek(p, toplam(p))
+                with os.fdopen(tutamac, "wb") as f:
+                    for i in range(0, son, 10 * HIZ):
+                        if self.dur:
+                            raise OSError("Durduruldu.")
+                        f.write((np.clip(karistir(p, self.sesler, i, min(son - i, 10 * HIZ)), -1, 1).T * 32767).astype("<i2").tobytes())
+                self.sesler[yol] = np.memmap(dosya, np.int16, "r").reshape(-1, 2) if son else np.zeros((0, 2), np.int16)
             return self.sesler[yol]
 
     @staticmethod
@@ -1000,10 +1051,18 @@ class SesDeposu:
                     self.sesler[ad] = np.memmap(dosya, np.int16, "r").reshape(-1, 2)
 
     def birak(self, kullanilan):
-        """Artık kullanılmayan ses ayarlarının dosyalarını siler: her deneme diskte yer tutar."""
+        """Artık kullanılmayan ses ayarlarının ve değişen grupların dosyalarını siler: her deneme diskte yer tutar. Silinenlerin adlarını döndürür."""
+        atilan = set()
+
+        def atilir(a):
+            if isinstance(a, tuple) and len(a) == 3:
+                return a not in kullanilan
+            yol = a if isinstance(a, str) else a[0]
+            return yol.startswith("dizi:") and yol not in kullanilan
         if self.kilit.acquire(blocking=False):  # bir ses hazırlanıyorsa sonraki değişiklikte
             try:
-                for ad in [a for a in self.sesler if isinstance(a, tuple) and len(a) == 3 and a not in kullanilan]:
+                for ad in [a for a in self.sesler if atilir(a) and hasattr(self.sesler[a], "filename")]:
+                    atilan.add(ad)
                     self.eskiler.append(self.sesler.pop(ad).filename)
                 for d in list(self.eskiler):
                     try:
@@ -1013,6 +1072,7 @@ class SesDeposu:
                         pass  # tam bu anda çalınıyor
             finally:
                 self.kilit.release()
+        return atilan
 
     def kapat(self):
         self.dur = True
@@ -1251,7 +1311,8 @@ def _gif_yaz(yol, c, p, a, b, fps, ilerle):
 
 def _bozuk_mu(c):
     if c.bozuk:
-        raise OSError("{}: {}".format(Path(next(iter(c.bozuk))).name, next(iter(c.bozuk.values()))))
+        ad, hata = next(iter(c.bozuk.items()))
+        raise OSError(hata if ad.startswith("dizi:") else f"{Path(ad).name}: {hata}")  # grubun hatasında dosyanın adı zaten yazar
 
 
 def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True, tur="mp4", ara=None, fps=15, bicim=None):
@@ -1365,6 +1426,29 @@ def _yazi_oku(p, y):
     return x
 
 
+def _icerik_oku(d, medya, yeni):
+    """Projenin ya da grubun kendisi, medya listesi dışında; bozuk değerler sınırına çekilir. yeni(ad): dosyanın şimdiki yolu."""
+    p = {**bos(), "medya": medya}
+    p.update(oran=_secim(d.get("oran"), ORANLAR, "ilk"), karart=bool(d.get("karart")), en=min(8192, max(2, int(d["en"]))), boy=min(8192, max(2, int(d["boy"]))), fps=min(240.0, max(1.0, float(d["fps"]))))
+    for k in d["klipler"]:
+        p["klipler"].append(_klip_oku(p, k, yeni(k["yol"])))
+    for k in d.get("ustler", []):
+        x = {**_klip_oku(p, k, yeni(k["yol"])), "gecis": "yok", "yer": max(0, int(k["yer"])), "mod": _secim(k.get("mod"), videoefekt.KARISIMLAR, "normal")}
+        p["ustler"].append({**x, **{a: min(30.0, max(0.0, float(k.get(a, 0)))) for a in ("belir", "kaybol")}, "perde": bool(k.get("perde")), "perde_renk": str(k["perde_renk"]) if re.fullmatch("#[0-9a-f]{6}", str(k.get("perde_renk"))) else UST["perde_renk"],
+                            **{a: min(100, max(0, int(k.get(a, UST[a])))) for a in ("perde_guc", "perde_yumusak")}})
+    for y in d.get("yazilar", []):
+        p["yazilar"].append(_yazi_oku(p, y))
+    for s in d.get("sesler", []):
+        p["sesler"].append({"no": yeni_no(p), "yol": yeni(s["yol"]), "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
+                            **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
+    p["isaretler"] = [{"kare": n, "ad": ad} for n, ad in sorted({max(0, int(x["kare"])): str(x["ad"])[:100] for x in d.get("isaretler", [])}.items())]
+    if d.get("aralik"):
+        a, b = d["aralik"]
+        a, b = max(0, int(a)), b and int(b)
+        p["aralik"] = [a, b] if b is None or b > a else None
+    return p
+
+
 def proje_oku(yol):
     """(proje, bulunamayan dosyaların adları). Bozuk dosyada ValueError."""
     yol = Path(yol)
@@ -1374,13 +1458,13 @@ def proje_oku(yol):
             raise ValueError
         if d["surum"] > SURUM:
             raise ValueError("Bu proje Tayf'ın daha yeni bir sürümüyle kaydedilmiş.")
-        p = bos()
-        p.update(oran=_secim(d.get("oran"), ORANLAR, "ilk"), karart=bool(d.get("karart")), en=min(8192, max(2, int(d["en"]))), boy=min(8192, max(2, int(d["boy"]))), fps=min(240.0, max(1.0, float(d["fps"]))))
-        yeni, eksik = {}, []
+        yeni, eksik, medya = {}, [], {}
         for ad, b in d["medya"].items():
+            if b.get("dizi"):
+                continue
             if b.get("ayar"):
                 yeni[ad] = AYAR
-                p["medya"][AYAR] = {"en": p["en"], "boy": p["boy"], "fps": 30, "sure": RESIM_SURESI, "ses": False, "donus": 0, "resim": True, "ayar": True}
+                medya[AYAR] = {"en": int(d["en"]), "boy": int(d["boy"]), "fps": 30, "sure": RESIM_SURESI, "ses": False, "donus": 0, "resim": True, "ayar": True}
                 continue
             f = Path(ad)
             if not f.is_file():
@@ -1389,23 +1473,22 @@ def proje_oku(yol):
             if not f.is_file():
                 eksik.append(f.name)
             yeni[ad] = str(f)
-            p["medya"][str(f)] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}}
-        for k in d["klipler"]:
-            p["klipler"].append(_klip_oku(p, k, yeni[k["yol"]]))
-        for k in d.get("ustler", []):
-            x = {**_klip_oku(p, k, yeni[k["yol"]]), "gecis": "yok", "yer": max(0, int(k["yer"])), "mod": _secim(k.get("mod"), videoefekt.KARISIMLAR, "normal")}
-            p["ustler"].append({**x, **{a: min(30.0, max(0.0, float(k.get(a, 0)))) for a in ("belir", "kaybol")}, "perde": bool(k.get("perde")), "perde_renk": str(k["perde_renk"]) if re.fullmatch("#[0-9a-f]{6}", str(k.get("perde_renk"))) else UST["perde_renk"],
-                                **{a: min(100, max(0, int(k.get(a, UST[a])))) for a in ("perde_guc", "perde_yumusak")}})
-        for y in d.get("yazilar", []):
-            p["yazilar"].append(_yazi_oku(p, y))
-        for s in d.get("sesler", []):
-            p["sesler"].append({"no": yeni_no(p), "yol": yeni[s["yol"]], "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
-                                **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
-        p["isaretler"] = [{"kare": n, "ad": ad} for n, ad in sorted({max(0, int(x["kare"])): str(x["ad"])[:100] for x in d.get("isaretler", [])}.items())]
-        if d.get("aralik"):
-            a, b = d["aralik"]
-            a, b = max(0, int(a)), b and int(b)
-            p["aralik"] = [a, b] if b is None or b > a else None
+            medya[str(f)] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}}
+
+        def yolu(ad, icinde=()):
+            """Dosyanın bulunduğu yer; grupsa önce içi okunur."""
+            if ad not in yeni:
+                if ad in icinde:
+                    raise ValueError
+                import videogrup
+                b = d["medya"][ad]
+                y, kayit = videogrup.kayit(medya, videogrup.icerik(_icerik_oku(b["dizi"], medya, lambda a: yolu(a, (*icinde, ad)))), str(b["ad"])[:100])
+                medya[y], yeni[ad] = kayit, y
+            return yeni[ad]
+        for ad in d["medya"]:
+            yolu(ad)
+        medya = {yeni[ad]: medya[yeni[ad]] for ad in d["medya"]}
+        p = _icerik_oku(d, medya, yolu)
         return p, eksik
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise ValueError("Bu dosya bir Tayf video projesi değil ya da bozulmuş.") from e

@@ -205,6 +205,79 @@ def test_proje(d):
     assert not [f for f in d.iterdir() if "yaziliyor" in f.name]
 
 
+def test_grup(d):
+    """Gruplama görüntüyü ve sesi değiştirmez; içini değiştirme, dağıtma, kaydetme, iç içe gruplar."""
+    import videogrup as G
+    p = V.bos()
+    for i, ad in enumerate("abc"):
+        y = video_uret(d / f"{ad}.mp4", 640, 360, 30, 60, i * 60)
+        V.klip_ekle(p, y, {**V.bilgi(y), "ses": True})
+    p["klipler"][1].update(gecis="erime", gecis_sure=0.4)
+    p["klipler"][2].update(gecis="kay", gecis_sure=0.4)
+    p["klipler"][1]["isik"] = 30
+    ic = V.yazi_ekle(p, 70, "İçeride", kare=20, zemin="yok")
+    dis = V.yazi_ekle(p, 0, "Dışarıda", kare=170)
+    depo = V.SesDeposu()
+    for k, f in zip(p["klipler"], (300, 500, 900)):
+        depo.sesler[k["yol"]] = np.repeat((np.sin(np.arange(2 * HIZ) * 2 * np.pi * f / HIZ) * 9000).astype(np.int16)[:, None], 2, 1)
+    kopya = lambda q: json.loads(json.dumps(q))
+    c = V.Cizer(640, 360)
+    kareler = lambda q: [c.kare(q, i)[..., :3].astype(int).copy() for i in (5, 55, 80, 108, 115, 160)]
+    once, ilk, n = kareler(p), kopya(p), V.toplam(p)
+    sesi = V.karistir(p, depo.sesler, 0, n * HIZ // 30)
+
+    k = G.grupla(p, {p["klipler"][1]["no"], p["klipler"][2]["no"], ic["no"], dis["no"]})
+    assert V.toplam(p) == n and [x["no"] for x in p["yazilar"]] == [dis["no"]] and len(p["klipler"]) == 2 and k["gecis"] == "erime"
+    b = p["medya"][k["yol"]]
+    assert b["ad"] == "Grup 1" and len(b["dizi"]["klipler"]) == 2 and b["dizi"]["yazilar"][0]["yer"] == 70 - 48 and V.adi(p["medya"], k["yol"]) == "Grup 1"
+    assert max(abs(x - y).max() for x, y in zip(once, kareler(p))) <= 2
+    depo.medya.update(p["medya"])
+    assert depo.hepsini_coz(p)
+    x = V.karistir(p, depo.sesler, 0, n * HIZ // 30)
+    fark = abs(x - sesi).max()
+    print("grubun sesinin farkı", round(float(fark), 5))
+    assert fark < 0.02 and abs(baskin(x[0][5 * HIZ:5 * HIZ + 8192]) - 900) < 10
+
+    V.proje_yaz(d / "g.tvd", p)
+    q = V.proje_oku(d / "g.tvd")[0]
+    assert max(abs(x - y).max() for x, y in zip(once, kareler(q))) <= 2 and list(q["medya"])[-1].startswith(G.ON)
+    r = G.coz(q, q["klipler"][1]["no"])
+    assert len(r) == 3 and len(q["klipler"]) == 3 and V.toplam(q) == n and max(abs(x - y).max() for x, y in zip(once, kareler(q))) <= 2
+
+    m = G.grupla(p, {x["no"] for x in p["klipler"]})  # grup içinde grup
+    assert p["medya"][m["yol"]]["ad"] == "Grup 2" and max(abs(x - y).max() for x, y in zip(once, kareler(p))) <= 2
+    pano = V.kopyala(p, [m["no"]])
+    assert len(pano["medya"]) == 5
+    yeni = V.bos()
+    V.yapistir(yeni, pano, 0)
+    assert max(abs(x - y).max() for x, y in zip(once[:4], kareler(yeni)[:4])) > 0 and V.toplam(yeni) == n
+    m2 = V.yapistir(p, V.kopyala(p, [m["no"]]), n)
+    assert V.toplam(p) == 2 * n and len(m2) == 1
+    eski, q = k["yol"], G.ac(p["medya"], k["yol"])
+    q["klipler"][1]["isik"] = -60
+    V.kisalt(q, q["klipler"][1]["no"], 1, -20)
+    sira = list(p["medya"])
+    ad = G.degistir(p, eski, G.icerik(q))
+    assert ad != eski and ad in p["medya"] and eski not in p["medya"] and len(p["medya"]) == len(sira) and len({x["yol"] for x in p["klipler"]}) == 1
+    assert V.toplam(p) == 2 * (n - 20) and [i for i, y in enumerate(p["medya"]) if y == ad] == [sira.index(eski)], (V.toplam(p), n)
+    y = kareler(p)
+    assert abs(y[0] - once[0]).max() <= 2 and y[4].mean() < once[4].mean() - 5
+    p["medya"][ad]["dizi"]["klipler"][0]["yol"] = "yok.mp4"
+    p["medya"]["yok.mp4"] = {**b, "dizi": None}
+    try:
+        V.yaz(d / "h.mp4", p, {})
+        raise AssertionError
+    except OSError as e:
+        assert "yok.mp4" in str(e)
+    c.kapat()
+    for a in list(depo.sesler):
+        if not hasattr(depo.sesler[a], "filename"):
+            del depo.sesler[a]
+    assert depo.birak(set()) and not depo.sesler
+    del x
+    depo.kapat()
+
+
 def test_aktarma(d):
     """Yalnız işaretli bölüm, GIF, yalnız ses, HEVC; ağır videonun hafif kopyası."""
     import videohafif as H
@@ -686,6 +759,36 @@ def test_pencere(d):
         p.ses_k.degisti.emit(50.0)
         p.adim()
         assert p.p["klipler"][0]["ses"] == 0.5
+
+    m, n = V.toplam(p.p), len(p.p["klipler"])
+    p.hepsini_sec()
+    p.grupla()
+    assert len(p.p["klipler"]) == 1 and V.toplam(p.p) == m and p.e_gir.isEnabled() and not p.grup_serit.isVisible()
+    grup = p.p["klipler"][0]["yol"]
+    bekle(lambda: p.kucukler.get(grup) and (not WIN or p.tepeler.get(grup) is not None))
+    p.git(20)
+    p.gruba_gir(p.secili)
+    assert len(p.p["klipler"]) == n and p.kare == 20 and p.grup_serit.isVisible() and len(p.kok["klipler"]) == 1
+    p.sec(p.p["klipler"][0]["no"])
+    p._klip_yaz(True, ayna=True)
+    p.klip_kisalt(p.p["klipler"][-1]["no"], 1, -10)
+    assert p.kok["klipler"][0]["yol"] != grup and p.kok["klipler"][0]["kare"] == m - 10
+    p.e_geri.trigger()
+    assert len(p.grup_yolu) == 1 and V.toplam(p.p) == m and p.p["klipler"][0]["ayna"]
+    p.gruptan_cik()
+    assert len(p.p["klipler"]) == 1 and p.kare == 20 and p.p["klipler"][0]["kare"] == m
+    p.gruba_gir(p.p["klipler"][0]["no"])
+    p.e_geri.trigger()
+    p.e_geri.trigger()
+    assert not p.grup_yolu and len(p.p["klipler"]) == n and p.p is p._butun()
+    p.e_ileri.trigger()
+    p.sec(p.p["klipler"][0]["no"])
+    p.grubu_coz()
+    assert len(p.p["klipler"]) == n and V.toplam(p.p) == m
+    for _ in range(2):
+        p.e_geri.trigger()
+    assert len(p.p["klipler"]) == n
+    p.sec(p.p["klipler"][0]["no"])
 
     n = len(p.p["yazilar"])
     p.git(0)
