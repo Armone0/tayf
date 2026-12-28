@@ -1,0 +1,110 @@
+# Copyright (c) 2026 Armone0
+# SPDX-License-Identifier: GPL-3.0-only
+"""Tepegöz'ün kare hesapları: rengi değiştirme, görüntüyü çerçeveye yerleştirme, yavaş yakınlaşma ve klipler arası geçişler. Kareler BGRX uint8."""
+from functools import lru_cache
+
+import cv2
+import numpy as np
+
+GECISLER = {"yok": "Yok", "erime": "Erime", "siyah": "Siyahtan geçiş", "beyaz": "Beyazdan geçiş", "kay": "Kayma", "sil": "Silinme", "yakin": "Yakınlaşma"}
+SIGDIRMALAR = {"sigdir": "Tamamı görünsün", "doldur": "Çerçeveyi doldursun", "bulanik": "Kenarlar bulanık dolsun"}
+HAREKETLER = {"yok": "Yok", "yakinlas": "Yavaşça yakınlaş", "uzaklas": "Yavaşça uzaklaş", "saga": "Sağa süzül", "sola": "Sola süzül"}
+RENKLER = ("isik", "kontrast", "sicaklik", "doygunluk")
+GORUNUMLER = {"Özgün": (0, 0, 0, 0), "Canlı": (5, 15, 0, 35), "Sıcak": (5, 5, 35, 10), "Soğuk": (0, 8, -35, -5), "Sinema": (-8, 28, 12, -18), "Soluk": (15, -30, 8, -25), "Siyah beyaz": (0, 20, 0, -100)}
+YAKIN = 0.18  # yavaş hareketin büyütmesi
+
+
+@lru_cache(32)
+def _tablo(isik, kontrast, sicaklik):
+    """Kanal kanal 256 değerlik tablo, BGRX."""
+    x = np.arange(256) / 255
+    y = x ** (2 ** (-isik / 100))
+    k = kontrast / 100
+    y = np.where(k >= 0, y + k * (y - 0.5) * 4 * y * (1 - y) * 1.2, 0.5 + (y - 0.5) * (1 + k * 0.6))  # artarken S eğrisi: uçlar kırpılmaz
+    s = sicaklik / 100 * 0.22
+    t = np.stack([y * (1 - s), y, y * (1 + s), x], 1)
+    return (np.clip(t, 0, 1) * 255 + 0.5).astype(np.uint8)[:, None].reshape(256, 1, 4)
+
+
+def renk(im, isik, kontrast, sicaklik, doygunluk):
+    if isik or kontrast or sicaklik:
+        im = cv2.LUT(im, _tablo(isik, kontrast, sicaklik))
+    if doygunluk:
+        d = 1 + doygunluk / 100
+        m = np.zeros((4, 4), np.float32)
+        m[:3, :3] = np.eye(3) * d + (1 - d) * np.array([0.0722, 0.7152, 0.2126])
+        m[3, 3] = 1
+        im = cv2.transform(im, m)
+    return im
+
+
+def don(im, derece, ayna):
+    if derece:
+        im = cv2.rotate(im, {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}[derece])
+    return cv2.flip(im, 1) if ayna else im
+
+
+def yerlestir(im, en, boy, sigdirma, kay):
+    """Kareyi en×boy çerçeveye koyar. kay (-100, 100): dolduran görüntünün hangi yanı görünsün."""
+    h, w = im.shape[:2]
+    if (h, w) == (boy, en):
+        return im
+    if sigdirma == "doldur":
+        x, y = (round((a - b) * (0.5 + kay / 200)) for a, b in ((w, en), (h, boy)))
+        x, y = max(0, min(w - en, x)), max(0, min(h - boy, y))
+        im = im[y:y + boy, x:x + en]
+        if im.shape[:2] != (boy, en):
+            im = cv2.resize(im, (en, boy), interpolation=cv2.INTER_LINEAR)
+        return np.ascontiguousarray(im)
+    if sigdirma == "bulanik":
+        o = max(en / w, boy / h)
+        a, b = max(4, round(en / 24)), max(4, round(boy / 24))
+        kucuk = cv2.resize(im, (max(a, round(w * o / 24)), max(b, round(h * o / 24))), interpolation=cv2.INTER_AREA)
+        y, x = (kucuk.shape[0] - b) // 2, (kucuk.shape[1] - a) // 2
+        kucuk = cv2.GaussianBlur(kucuk[y:y + b, x:x + a], (0, 0), max(1.0, min(a, b) / 14))
+        t = cv2.resize(cv2.convertScaleAbs(kucuk, alpha=0.7), (en, boy), interpolation=cv2.INTER_CUBIC)
+    else:
+        t = np.zeros((boy, en, 4), np.uint8)
+    y, x = (boy - h) // 2, (en - w) // 2
+    t[y:y + h, x:x + w] = im
+    return t
+
+
+def suzul(im, tur, o):
+    """Klip boyunca (o: 0'dan 1'e) yavaş yakınlaşma ya da kayma."""
+    if tur == "yok":
+        return im
+    h, w = im.shape[:2]
+    b = 1 + YAKIN * {"yakinlas": o, "uzaklas": 1 - o}.get(tur, 1)
+    x = {"saga": 1 - o, "sola": o}.get(tur, 0.5)  # görünen parçanın yeri
+    m = np.array([[b, 0, -(b - 1) * w * x], [0, b, -(b - 1) * h * 0.5]], np.float32)
+    return cv2.warpAffine(im, m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+def karart(im, guc):
+    return im if guc >= 1 else cv2.convertScaleAbs(im, alpha=max(0.0, guc))
+
+
+def gecis(a, b, tur, o):
+    """a'dan b'ye geçişin o (0 ile 1 arası) anı."""
+    if tur in ("siyah", "beyaz"):
+        im, g = (a, 1 - 2 * o) if o < 0.5 else (b, 2 * o - 1)
+        return cv2.convertScaleAbs(im, alpha=g, beta=0 if tur == "siyah" else 255 * (1 - g))
+    h, w = a.shape[:2]
+    y = o * o * (3 - 2 * o)  # yumuşak başlar ve durur
+    if tur == "kay":
+        x = round(w * y)
+        return np.concatenate([a[:, x:], b[:, :x]], 1)
+    if tur == "sil":
+        pay = max(2, w // 12)  # yumuşak kenar
+        g = np.clip((y * (w + pay) - np.arange(w)) / pay, 0, 1).astype(np.float32)
+        x0, x1 = int(np.count_nonzero(g == 1)), int(np.count_nonzero(g > 0))
+        im = np.concatenate([b[:, :x0], a[:, x0:]], 1)
+        if x1 > x0:
+            p = g[x0:x1][None, :, None]
+            im[:, x0:x1] = (b[:, x0:x1] * p + a[:, x0:x1] * (1 - p) + 0.5).astype(np.uint8)
+        return im
+    if tur == "yakin":
+        k = 1 + 0.6 * y
+        a = cv2.warpAffine(a, np.array([[k, 0, (1 - k) * w / 2], [0, k, (1 - k) * h / 2]], np.float32), (w, h), borderMode=cv2.BORDER_REPLICATE)
+    return cv2.addWeighted(a, 1 - y, b, y, 0)

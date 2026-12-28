@@ -139,6 +139,7 @@
   {"id": "pikselhazir", "ad": "Hazır hareketler", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Tek kareden zıplama, sallanma ve yanıp sönme animasyonu.", "pr": 178},
   {"id": "videomodul", "ad": "Yeni modül: video", "m": "video", "d": "bitti", "ilgili": ["sesmodul", "anadal"], "not": "Geçici adı Tepegöz. Videoları art arda koyma, sesli önizleme, sesli MP4; ek paket yok.", "pr": 185},
   {"id": "videokurgu", "ad": "Video: bölme ve kısaltma", "m": "video", "d": "bitti", "bekler": ["videomodul"], "pr": 186},
+  {"id": "videogecis", "ad": "Video: geçiş, hız, renk, dikey video, fotoğraf", "m": "video", "d": "bitti", "bekler": ["videoyazi"], "not": "Kareyi dondurma ve hazır görünümler de var.", "pr": 188},
   {"id": "videoyazi", "ad": "Video: yazı ve altyazı", "m": "video", "d": "bitti", "bekler": ["videokurgu"], "pr": 187, "not": "Hazır biçimler, hareketli yazı, SRT dosyası."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
@@ -200,7 +201,7 @@
   {"id": "tahtabag", "ad": "Tahtada bağlantı", "m": "tahta", "d": "bitti", "ilgili": ["tahtacerceve"], "not": "İnternet adresi, dosya ya da tahtada başka bir yer.", "pr": 180},
   {"id": "tahtaharita", "ad": "Tahtada küçük harita", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 181},
   {"id": "tahtakement", "ad": "Tahtada serbest seçim", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 182},
-  {"id": "videodevam", "ad": "Video: geçişler, altyazı, hız, renk ve müzik", "m": "video", "d": "plan", "bekler": ["videoyazi"], "ilgili": ["sesmodul"], "not": "Fazlar sürerken parça parça eklenir."},
+  {"id": "videodevam", "ad": "Video: müzik ekleme", "m": "video", "d": "plan", "bekler": ["videogecis"], "ilgili": ["sesmodul"], "not": "Bilgisayardan ya da Korkut'tan."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[

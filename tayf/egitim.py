@@ -414,7 +414,7 @@ def video_egitimi(p):
     """Kendi videosuyla yapılır; yalnız klip eklenir ve seçilir."""
     Egitim(p, [
         ("Tepegöz: video", "Burada videolarını art arda koyar, tek bir MP4 olarak kaydedersin. Videolarının kendisi değişmez.", lambda: [], None, None),
-        ("Video ekle", "<b>Video ekle</b> düğmesine bas ya da dosyayı buraya sürükle. Birkaçını birden seçebilirsin, sırayla dizilirler.",
+        ("Video ekle", "<b>Video ekle</b> düğmesine bas ya da dosyayı buraya sürükle; fotoğraf da olur. Birkaçını birden seçebilirsin, sırayla dizilirler.",
          lambda: [p.ekle_d], None, lambda: bool(p.p["klipler"])),
         ("Zaman çizgisi", "Her kutu bir klip, altındaki dalga sesi. <b>Cetvelde</b> sürükle: o ana git. Klibi tutup sürüklersen sırası değişir, <b>kenarından</b> çekersen kısalır. Ctrl + tekerlek yakınlaştırır.",
          lambda: [p.cizgi], None, None),
@@ -422,7 +422,7 @@ def video_egitimi(p):
         ("Böl ve at", "<b>S</b> çubuğun durduğu yerden böler; istemediğin parçaya tıklayıp <b>Delete</b> ile sil, arkası kendiliğinden kapanır. <b>Q</b> klibin başını, <b>W</b> sonunu atar.", lambda: [p.cal_serit], None, None),
         ("Yazı ve altyazı", "<b>T</b> çubuğun durduğu yere yazı, <b>Shift + T</b> altyazı koyar. Yazıyı görüntünün üstünde sürükle; zaman çizgisindeki kutusunun kenarından çekince süresi değişir.",
          lambda: [p.ust_cubuk.widgetForAction(p.e_yazi), p.ust_cubuk.widgetForAction(p.e_altyazi)], None, None),
-        ("Klibin ayarları", "Tıkladığın klibin sesi sağdan açılıp kısılır. Klip menüsünde öne alma, çoğaltma ve silme var.", lambda: [p.panel], None, None),
+        ("Klibin ayarları", "Tıkladığın klibin sesi sağdan açılıp kısılır. <b>Geçiş</b>, hız, yerleşim ve renk de orada. Videonun yatay, dikey ya da kare olacağını en alttaki <b>Video</b> bölümünden seçersin.", lambda: [p.panel], None, None),
         ("MP4 kaydet", "<b>Dışa aktar</b> hepsini sesiyle tek video yapar. Beğendiğin bir kareyi de <b>Gönder</b> ile Ayzıt'a ya da Ülgen'e yollarsın.", lambda: [p.ust_ana], None, None),
     ])
 
