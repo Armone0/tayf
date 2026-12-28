@@ -9,12 +9,13 @@ from pathlib import Path
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QCursor, QFont, QPixmap
-from PyQt5.QtWidgets import QColorDialog, QComboBox, QFontComboBox, QHBoxLayout, QInputDialog, QLabel, QMenu, QMessageBox, QPushButton
+from PyQt5.QtWidgets import QColorDialog, QComboBox, QFontComboBox, QHBoxLayout, QInputDialog, QMenu, QMessageBox, QPushButton
 
 import dosya
 import tasarim as T
 import tema
 from katman import resim_oku
+from parcalar import kart
 from tasarimparca import Izgara, Kutucuk, ciz
 
 EN_COK = 60  # marka, renk, logo ya da stil
@@ -82,7 +83,9 @@ class MarkaBolumu:
 
     def _marka_bolumu(self, d):
         self._baslik(d, "Marka", "Renklerini, yazı tiplerini ve logonu bir kez kaydet, her tasarımda tek tıkla kullan.")
-        s = QHBoxLayout()
+        sayfa, s = d, QHBoxLayout()
+        d = kart(sayfa, "Markan")
+        self.m_kart = [d.parentWidget()]
         s.setSpacing(4)
         self.m_sec = QComboBox()
         self.m_sec.setAccessibleName("Marka seç")
@@ -99,33 +102,33 @@ class MarkaBolumu:
         d.addLayout(s)
 
         def dugme(yazi, f, simge=None, ipucu=None):
-            b = QPushButton(tema.simge(simge), f" {yazi}") if simge else QPushButton(yazi)
+            b = QPushButton(tema.simge(simge, tema.VURGU_YAZI if simge == "palet" else tema.YAZI), f" {yazi}") if simge else QPushButton(yazi)
             b.setToolTip(ipucu or "")
             b.clicked.connect(lambda _: f())
             d.addWidget(b)
             return b
-        dugme("Yeni marka...", self.marka_ekle, "yeni")
         self.m_uygula = dugme("Bu tasarıma uygula", self.marka_uygula, "palet", "Bütün sayfaların renkleri ve yazı tipleri markanınkine döner")
         self.m_uygula.setObjectName("ana")
-        d.addSpacing(6)
-        self.m_renk = Izgara("Renkler", 6, aralik=5)
+        d = sayfa
+        self.m_yeni = dugme("Yeni marka...", self.marka_ekle, "yeni")
+        d = kart(sayfa, "Renkler")
+        self.m_kart.append(d.parentWidget())
+        self.m_renk = Izgara(None, 6, aralik=8)
         d.addWidget(self.m_renk)
         self.m_renk_ekle = dugme("Renk ekle...", self.marka_renk_ekle)
         self.m_renk_al = dugme("Bu tasarımın renklerini al", self.marka_renk_al)
-        d.addSpacing(6)
-        d.addWidget(QLabel("Yazı tipleri", objectName="grup"))
+        d = kart(sayfa, "Yazı tipleri")
+        self.m_kart.append(d.parentWidget())
         self.m_font = {}
         for a, ad in (("baslik", "Başlık"), ("govde", "Metin")):
-            s = QHBoxLayout()
-            s.addWidget(QLabel(ad, objectName="ad"))
             f = self.m_font[a] = QFontComboBox()
             f.setAccessibleName(f"{ad} yazı tipi")
             f.setMinimumWidth(40)
             f.currentFontChanged.connect(lambda y, a=a: self._marka_font(a, y.family()))
-            s.addWidget(f, 1)
-            d.addLayout(s)
-        d.addSpacing(6)
-        self.m_logo = Izgara("Logolar", 3)
+            self._satir(d, ad, f)
+        d = kart(sayfa, "Logolar")
+        self.m_kart.append(d.parentWidget())
+        self.m_logo = Izgara(None, 3, aralik=8)
         d.addWidget(self.m_logo)
         self.m_logo_ekle = dugme("Logo ekle...", self.marka_logo_sec)
         self._marka_goster()
@@ -139,6 +142,12 @@ class MarkaBolumu:
         self.m_sec.setCurrentIndex(self.depo["secili"])
         for o in (self.m_sec, self.m_diger, self.m_uygula, self.m_renk_ekle, self.m_renk_al, self.m_logo_ekle, *self.m_font.values()):
             o.setEnabled(bool(m))
+        for o in self.m_kart:  # marka yokken yalnız "Yeni marka" görünür
+            o.setVisible(bool(m))
+        self.m_yeni.setIcon(tema.simge("yeni", tema.YAZI if m else tema.VURGU_YAZI))
+        self.m_yeni.setObjectName("" if m else "ana")
+        self.m_yeni.style().unpolish(self.m_yeni)
+        self.m_yeni.style().polish(self.m_yeni)
         for a, f in self.m_font.items():
             f.blockSignals(True)
             f.setCurrentFont(QFont(m[a] if m else "Montserrat"))
@@ -149,10 +158,10 @@ class MarkaBolumu:
             p.fill(QColor(r))
             p.setDevicePixelRatio(2)
             return p
-        self.m_renk.doldur([self._silinen(Kutucuk(r, lambda r=r: resim(r), lambda _, r=r: self.renk_ver(r), 39, 39, pay=0, birak=False), "Seçili öğeye uygula",
+        self.m_renk.doldur([self._silinen(Kutucuk(r, lambda r=r: resim(r), lambda _, r=r: self.renk_ver(r), 37, 37, pay=0, birak=False), "Seçili öğeye uygula",
                                           lambda i=i: self._marka_cikar("renkler", i)) for i, r in enumerate(m["renkler"] if m else [])])
         yollar = [(i, self._logo_klasoru() / x) for i, x in enumerate(m["logolar"])] if m and self.VERI else []
-        self.m_logo.doldur([self._silinen(Kutucuk(y.stem, lambda y=y: self._kucuk_foto(str(y), 150), lambda q, y=y: self.kendi_oge(y, q), 84, 84), y.stem,
+        self.m_logo.doldur([self._silinen(Kutucuk(y.stem, lambda y=y: self._kucuk_foto(str(y), 146), lambda q, y=y: self.kendi_oge(y, q), 82, 82), y.stem,
                                           lambda i=i: self._marka_cikar("logolar", i)) for i, y in yollar if y.is_file()])
 
     def _silinen(self, k, ipucu, sil):
@@ -296,12 +305,13 @@ class MarkaBolumu:
         b.setToolTip("Yazı tipi, boyu, rengi, aralığı, kavisi ve efekti saklanır")
         b.clicked.connect(self.stil_sakla)
         d.addWidget(b)
-        d.addSpacing(8)
         self._stilleri_goster()
 
         def es(a, b):
-            return ciz([T.yazi(a, 0, 6, 500, 74, tema.YAZI, a), T.yazi(f"{b} ile", 0, 112, 500, 40, tema.YAZI2, b)], 500, 176, 116, 41)
-        d.addWidget(Izgara("Yakışan yazı tipleri", 2, [Kutucuk(f"{a} ve {b}", lambda a=a, b=b: es(a, b), lambda _, a=a, b=b: self.esi_uygula(a, b), 128, 52, birak=False)
+            ust, alt = T.yazi(a, 0, 0, 500, 54 if len(a) > 12 else 74, tema.YAZI, a), T.yazi(f"{b} ile", 0, 0, 500, 40, tema.YAZI2, b)
+            ust.y, alt.y = 72, 170  # satır yüksekliği yazı tipine göre değişir, ortaları aynı çizgide durur
+            return ciz([ust, alt], 500, 224, 116, 52)
+        d.addWidget(Izgara("Yakışan yazı tipleri", 2, [Kutucuk(f"{a} ve {b}", lambda a=a, b=b: es(a, b), lambda _, a=a, b=b: self.esi_uygula(a, b), 128, 62, birak=False)
                                                       for a, b in T.ESLER]))
 
     def _stilleri_goster(self):

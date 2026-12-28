@@ -2,6 +2,16 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değiştirildi
+
+- **Umay'ın yan panelleri** yeniden düzenlendi. Soldaki sekiz bölüm kart kart ayrılır; kutular, renkler ve düğmeler aynı çizgide başlayıp biter, Hareket'teki kaydırıcılar boydan boya uzanır. Sağda yazı ayarları en üstte durur, kartların sağ kenarı artık kesilmez, aşağıda daha varsa kenar yumuşakça solar. Marka yokken yalnız *Yeni marka* görünür.
+
+### Düzeltildi
+
+- Umay'daki *Yakışan yazı tipleri*nde "Playfair Display" iki satıra bölünüp altındaki yazının üstüne biniyordu.
+
 ## [2.31] - 2026-12-28
 
 ### Eklendi

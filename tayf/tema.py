@@ -539,7 +539,7 @@ QToolButton#sifirla {{ padding: 0; }}
 QToolButton#baslik {{ font-weight: 600; text-align: left; background: {CUBUK}; border: 1px solid {CUBUK};
     border-top-color: {CIZGI}; border-radius: 0; padding: 4px 8px; }}
 QToolButton#baslik:hover {{ background: {UZERI}; }} QToolButton#baslik:focus {{ border-color: {VURGU}; }}
-QLabel#altbaslik {{ font-size: 12px; font-weight: 600; }} QLabel#grup {{ font-size: 11px; font-weight: 600; color: {YAZI2}; }}
+QLabel#altbaslik {{ font-size: 12px; font-weight: 600; }} QLabel#bolumbaslik {{ font-size: 15px; font-weight: 600; }} QLabel#grup {{ font-size: 11px; font-weight: 600; color: {YAZI2}; }}
 QLabel#ad {{ color: {YAZI2}; }} QLabel#ad[degisti="true"] {{ color: {YAZI}; }} QLabel#aciklama {{ color: {YAZI3}; }}
 QDoubleSpinBox#deger {{ background: transparent; border: 1px solid transparent; color: {YAZI3}; padding: 0 2px; border-radius: 3px; }}
 QDoubleSpinBox#deger[degisti="true"] {{ color: {VURGU}; }}
