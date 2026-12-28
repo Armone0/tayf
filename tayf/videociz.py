@@ -846,7 +846,8 @@ class VideoPenceresi(AnaPencere):
                 o.yaz(MASKE[ad][0](d[ad]))
             serit = self.hiz_anahtarlar, self.k_anahtarlar, self.ses_anahtarlar, self.renk_anahtarlar, self.efekt_anahtarlar, self.maske_anahtarlar
         elif self.yazi():
-            self.y_boy.yaz(d["boy"] * 100)
+            for o, v in ((self.y_boy, d["boy"] * 100), (self.y_yuk, d["boy"] * 100), (self.y_en, d["en"] * 100), (self.y_aci, d["aci"]), (self.y_opak, 100 - d["opak"] * 100)):
+                o.yaz(v)
             serit = self.y_anahtarlar,
         else:
             self.m_ses.yaz(d["ses"] * 100)
@@ -982,18 +983,39 @@ class VideoPenceresi(AnaPencere):
             for a, yazi in L.items():
                 kutu.addItem(yazi, a)
             kutu.activated.connect(lambda _, o=kutu, a=ad: self._yazi_yaz(**{a: o.currentData()}))
+        self.y_cikis, self.y_hiza, self.y_sekil = QComboBox(), QComboBox(), QComboBox()
+        for kutu, L, ad in ((self.y_cikis, {"ayni": "Gelişi gibi", **videoyazi.HAREKETLER}, "cikis"), (self.y_hiza, videoyazi.HIZALAR, "hiza"), (self.y_sekil, videoyazi.SEKILLER, "sekil")):
+            for a, yazi in L.items():
+                kutu.addItem(yazi, a)
+            kutu.activated.connect(lambda _, o=kutu, a=ad: self._yazi_yaz(**{a: o.currentData()}))
+        self.y_cikis.setAccessibleName("Gidişi")
+        self.y_hiza.setAccessibleName("Satırların hizası")
+        self.y_sekil.setAccessibleName("Şekil")
+        self.y_en = Kaydirici("Genişlik", 0.5, 200, 0.5, 30, arac=True)
+        self.y_en.degisti.connect(lambda v: self._yazi_yaz(en=v / 100))
+        self.y_yuk = Kaydirici("Yükseklik", 0.5, 200, 0.5, 30, arac=True)
+        self.y_yuk.degisti.connect(lambda v: self._yazi_yaz(boy=v / 100))
+        self.y_aci = Kaydirici("Döndürme", -180, 180, 1, 0, birim="°")
+        self.y_aci.degisti.connect(lambda v: self._yazi_yaz(aci=float(v)))
+        self.y_opak = Kaydirici("Saydamlık", 0, 100, 1, 0, birim="%")
+        self.y_opak.degisti.connect(lambda v: self._yazi_yaz(opak=1 - v / 100))
+        self.y_aralik = Kaydirici("Harf aralığı", -20, 100, 1, 0, birim="%")
+        self.y_aralik.degisti.connect(lambda v: self._yazi_yaz(aralik=int(v)))
         self.y_boy = Kaydirici("Boy", 2, 40, 0.5, 9, arac=True)
         self.y_boy.degisti.connect(lambda v: self._yazi_yaz(boy=v / 100))
         self.y_kalin = QCheckBox("Kalın")
         self.y_kalin.toggled.connect(lambda v: self._yazi_yaz(kalin=v))
-        self.y_renk = RenkDugmesi("Yazı rengi", "#ffffff", lambda: self._yazi_yaz(renk=self.y_renk.renk))
+        self.y_renk = RenkDugmesi("Renk", "#ffffff", lambda: self._yazi_yaz(renk=self.y_renk.renk))
         self.y_zemin_renk = RenkDugmesi("Zemin rengi", "#000000", lambda: self._yazi_yaz(zemin_renk=self.y_zemin_renk.renk))
         self.y_ipucu = QLabel(objectName="ipucu")
         self.y_ipucu.setWordWrap(True)
         k.addWidget(self.y_metin)
         k.addWidget(self.y_hazir)
         k.addWidget(self.y_font)
-        k.addWidget(self._elmasli(self.y_boy, "Boy", ("boy",)))
+        self.y_boy_kap, self.y_en_kap, self.y_yuk_kap = self._elmasli(self.y_boy, "Boy", ("boy",)), self._elmasli(self.y_en, "Şeklin eni", ("en",)), self._elmasli(self.y_yuk, "Şeklin yüksekliği", ("boy",))
+        self.y_ek_kaplar = [self._elmasli(self.y_aci, "Yazının açısı", ("aci",)), self._elmasli(self.y_opak, "Yazının saydamlığı", ("opak",))]
+        for o in (self.y_sekil, self.y_boy_kap, self.y_en_kap, self.y_yuk_kap, *self.y_ek_kaplar, self.y_aralik):
+            k.addWidget(o)
         self.y_yer = QWidget(objectName="bosluk")
         s = QHBoxLayout(self.y_yer)
         s.setContentsMargins(0, 0, 0, 0)
@@ -1010,10 +1032,12 @@ class VideoPenceresi(AnaPencere):
         s.addWidget(self.y_renk)
         s.addWidget(self.y_kalin)
         k.addLayout(s)
-        f = QFormLayout()
+        f = self.y_form = QFormLayout()
+        f.addRow("Hiza", self.y_hiza)
         f.addRow("Zemin", self.y_zemin)
         f.addRow("", self.y_zemin_renk)
-        f.addRow("Hareket", self.y_hareket)
+        f.addRow("Gelişi", self.y_hareket)
+        f.addRow("Gidişi", self.y_cikis)
         k.addLayout(f)
         k.addWidget(self.y_ipucu)
 
@@ -1075,6 +1099,12 @@ class VideoPenceresi(AnaPencere):
             e.setIcon(tema.simge(r))
         m = cubuk.addMenu("Ya&zı")
         self.e_yazi = E(m, "Yazı ekle", self.yazi_ekle, "T")
+        g = m.addMenu(tema.simge("yazi"), "Hazır başlık")
+        for ad in videoyazi.BASLIKLAR:
+            E(g, ad, lambda a=ad: self.baslik_ekle(a))
+        g = m.addMenu(tema.simge("sekil"), "Şekil ekle")
+        for a, ad in videoyazi.SEKILLER.items():
+            E(g, ad, lambda a=a: self.sekil_ekle(a))
         self.e_altyazi = E(m, "Altyazı ekle", lambda: self.yazi_ekle(True), "Shift+T")
         m.addSeparator()
         E(m, "Altyazı dosyası aç (SRT)...", self.srt_ac)
@@ -1224,6 +1254,8 @@ class VideoPenceresi(AnaPencere):
         self.kare = max(0, min(self.kare, n - 1))
         if self.caliyor:
             self.dur()
+        if self.secili != self.cizgi.secili:  # yeni eklenen tek başına seçilir
+            self.cizgi.grup = set()
         self.cizgi.secili = self.secili
         self.cizgi.grup = {no for no in self.cizgi.grup if no != self.secili and video.oge_bul(p, no)}
         self.cizgi.yaz(p)
@@ -1548,6 +1580,11 @@ class VideoPenceresi(AnaPencere):
         g.discard(yeni)
         self.sec(yeni, True)
 
+    def _birlikte_sec(self, ilk, L):
+        """Yeni konan öğeler birlikte seçilir; ilk'in ayarları panelde görünür."""
+        self.secili = self.cizgi.secili = ilk
+        self.cizgi.grup = set(L) - {ilk}
+
     def hepsini_sec(self):
         L = [y.no for y in self.cizgi.yerler]
         if L:
@@ -1572,7 +1609,7 @@ class VideoPenceresi(AnaPencere):
             L = video.yapistir(self.p, self.pano, self.kare)
             for yol in self.pano["medya"]:
                 self._hazirla(yol, self.p["medya"][yol])
-            self.secili, self.cizgi.grup = L[0], set(L[1:])
+            self._birlikte_sec(L[0], L)
             self.adim(False)
 
     def gorunus_yapistir(self):
@@ -1700,7 +1737,7 @@ class VideoPenceresi(AnaPencere):
         if self.cizgi.grup:  # hepsinin kopyası, birbirlerine göre aynı yerde, seçimin ardına
             L = [video.oge_bul(self.p, no) for no in self.secilenler()]
             yeni = video.yapistir(self.p, video.kopyala(self.p, self.secilenler()), max(n + k["kare"] for _, k, n in L))
-            self.secili, self.cizgi.grup = yeni[0], set(yeni[1:])
+            self._birlikte_sec(yeni[0], yeni)
             self.adim(False)
             return
         k = self.yazi() or self.muzik() or self.ust()
@@ -1853,6 +1890,23 @@ class VideoPenceresi(AnaPencere):
         self.y_metin.setFocus()
         self.y_metin.selectAll()
 
+    def baslik_ekle(self, ad):
+        """Yazı ve şekillerden oluşan hazır başlığı çubuğun durduğu kareye koyar; parçaları birlikte seçili gelir."""
+        self.dur()
+        self.adim()
+        L = video.baslik_ekle(self.p, self.kare, ad)
+        ilk = next(no for no in L if video.oge_bul(self.p, no)[1]["yazi"])
+        self._birlikte_sec(ilk, L)
+        self.adim()
+        self.statusBar().showMessage("Başlığın her yazısını tıklayıp değiştirebilirsin. Parçalar birlikte seçili, sürükleyince birlikte gider.", 8000)
+
+    def sekil_ekle(self, tur):
+        self.dur()
+        self.adim()
+        kare = min(round(3 * self.p["fps"]), max(round(self.p["fps"] / 2), video.toplam(self.p) - self.kare))
+        self.secili = video.yazi_ekle(self.p, self.kare, "", kare=kare, sekil=tur, boy=0.3, en=0.5 if tur in ("ok", "balon", "yuvarlak", "dikdortgen") else 0.3, renk="#ffd34d", zemin="yok", hareket="buyu")["no"]
+        self.adim()
+
     def _yazi_goster(self, y):
         L = self.y_metin, self.y_font, self.y_kalin
         for o in L:
@@ -1866,6 +1920,18 @@ class VideoPenceresi(AnaPencere):
         for b, adlar in self.elmaslar:
             if adlar == ("boy",):
                 b.setEnabled(not y["altyazi"])
+        sekil = bool(y["sekil"])
+        for o in (self.y_metin, self.y_font, self.y_kalin, self.y_boy_kap, self.y_aralik, self.y_hiza, self.y_form.labelForField(self.y_hiza)):
+            o.setVisible(not sekil)
+        for o in (self.y_sekil, self.y_en_kap, self.y_yuk_kap):
+            o.setVisible(sekil)
+        for o in self.y_ek_kaplar:
+            o.setVisible(not y["altyazi"])
+        self.yazi_kart.baslik.setText("ŞEKİL" if sekil else "YAZI")
+        self.y_sekil.setCurrentIndex(self.y_sekil.findData(y["sekil"]))
+        self.y_cikis.setCurrentIndex(self.y_cikis.findData(y["cikis"]))
+        self.y_hiza.setCurrentIndex(self.y_hiza.findData(y["hiza"]))
+        self.y_aralik.yaz(y["aralik"])
         self.y_yer.setVisible(not y["altyazi"])
         self.y_renk.ayarla(y["renk"])
         self.y_zemin_renk.ayarla(y["zemin_renk"])
@@ -1873,8 +1939,8 @@ class VideoPenceresi(AnaPencere):
         self.y_zemin.setCurrentIndex(self.y_zemin.findData(y["zemin"]))
         self.y_hareket.setCurrentIndex(self.y_hareket.findData(y["hareket"]))
         self.y_hazir.setCurrentIndex(0)
-        self.y_hazir.setVisible(not y["altyazi"])
-        self.y_ipucu.setText("Biçimi ve yeri bütün altyazılarda birlikte değişir." if y["altyazi"] else "Yazıyı görüntünün üstünde sürükleyip yerini değiştir.")
+        self.y_hazir.setVisible(not y["altyazi"] and not sekil)
+        self.y_ipucu.setText("Biçimi ve yeri bütün altyazılarda birlikte değişir." if y["altyazi"] else "Şekli görüntünün üstünde sürükleyip yerini değiştir." if sekil else "Yazıyı görüntünün üstünde sürükleyip yerini değiştir.")
 
     def _yazi_yaz(self, **d):
         y = self.yazi()
@@ -1909,8 +1975,7 @@ class VideoPenceresi(AnaPencere):
             n = video.oge_bul(self.p, k["no"])[2]
             if n <= self.kare < n + k["kare"]:
                 if k is self.yazi():
-                    r = videoyazi.kutu(self._an(k), *self._boyut())
-                    self.ekran.cerceve = [(r.left(), r.top()), (r.right(), r.top()), (r.right(), r.bottom()), (r.left(), r.bottom())]
+                    self.ekran.cerceve = videoyazi.koseler(self._an(k), *self._boyut())
                 elif self._maske_acik():
                     if self.cizilen is None:
                         self.ekran.cerceve, self.ekran.tutamaclar = self._maske_yeri(), self._maske_yeri(videomaske.KOSELER)
@@ -1939,7 +2004,7 @@ class VideoPenceresi(AnaPencere):
             self._perde_sec(yer)
             self.tutulan = None
             return
-        L = [y for y in sorted(self._gorunen_yazilar(), key=lambda y: y["altyazi"]) if videoyazi.kutu(self._an(y), *self._boyut()).contains(yer)]
+        L = [y for y in sorted(self._gorunen_yazilar(), key=lambda y: y["altyazi"]) if QPolygonF([QPointF(*k) for k in videoyazi.koseler(self._an(y), *self._boyut())]).containsPoint(yer, Qt.OddEvenFill)]
         if not L:
             L = [u for u in self.p["ustler"] if u["yol"] != video.AYAR and u["yer"] <= self.kare < u["yer"] + u["kare"] and QPolygonF([QPointF(*k) for k in self._koseler(u)]).containsPoint(yer, Qt.OddEvenFill)]
         x = None if L else video.bul(self.p, self.kare)

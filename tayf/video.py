@@ -31,7 +31,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 14
+SURUM = 15
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -184,7 +184,7 @@ KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 
 YER = "x", "y", "boyut", "aci", "opak"
 SES_ANAHTAR = {"ses": (0, 2)}
 HIZ_ANAHTAR = {"hiz": (0.1, 8)}  # değişince klibin süresi de değişir: hizi_koru
-YAZI_ANAHTAR = {"x": (-0.5, 1.5), "y": (-0.5, 1.5), "boy": (0.01, 1)}
+YAZI_ANAHTAR = {"x": (-0.5, 1.5), "y": (-0.5, 1.5), "boy": (0.002, 3), "en": (0.002, 4), "aci": (-3600, 3600), "opak": (0, 1)}
 ORANLAR = {"ilk": ("İlk klipten", None), "yatay": ("Yatay 16:9", (1920, 1080)), "dikey": ("Dikey 9:16", (1080, 1920)), "kare": ("Kare 1:1", (1080, 1080)), "gonderi": ("Gönderi 4:5", (1080, 1350))}
 
 
@@ -665,6 +665,20 @@ def yazi_ekle(p, i, yazi, altyazi=False, kare=None, **bicim):
                 y["kare"] = min(y["kare"], x["yer"] - i)
     p["yazilar"].append(y)
     return y
+
+
+def baslik_ekle(p, i, ad):
+    """Hazır başlığın yazılarını ve şekillerini i. kareden başlatır; hepsi birlikte biter. Numaralarını döndürür."""
+    from videoyazi import BASLIKLAR, sola_daya
+    son, L = i + round(4 * p["fps"]), []
+    son = max(min(son, toplam(p)), i + round(1.5 * p["fps"]))
+    for yazi, b, gec in BASLIKLAR[ad]:
+        yer = i + round(gec * p["fps"])
+        y = yazi_ekle(p, yer, yazi, kare=max(1, son - yer), **{a: v for a, v in b.items() if a != "_sol"})
+        if "_sol" in b:
+            y["x"] = sola_daya(y, b["_sol"], p["en"], p["boy"])
+        L.append(y["no"])
+    return L
 
 
 def dizilis(p):
@@ -1244,10 +1258,14 @@ def _klip_oku(p, k, yol):
 
 
 def _yazi_oku(p, y):
-    from videoyazi import BICIM, HAREKETLER, ZEMINLER
+    from videoyazi import BICIM, HAREKETLER, HIZALAR, SEKILLER, ZEMINLER
     x = {"no": yeni_no(p), "altyazi": bool(y["altyazi"]), "yazi": str(y["yazi"])[:2000], "yer": max(0, int(y["yer"])), "kare": max(1, int(y["kare"]))}
     x.update({a: type(v)(y.get(a, v)) for a, v in BICIM.items()})
-    x.update(boy=min(1.0, max(0.01, x["boy"])), x=min(1.5, max(-0.5, x["x"])), y=min(1.5, max(-0.5, x["y"])))
+    x.update({a: min(cok, max(az, x[a])) for a, (az, cok) in YAZI_ANAHTAR.items()}, aralik=min(200, max(-50, x["aralik"])))
+    x["sekil"], x["hiza"] = _secim(x["sekil"], SEKILLER, ""), _secim(x["hiza"], HIZALAR, "orta")
+    if not x["sekil"]:
+        x["boy"] = min(1.0, max(0.01, x["boy"]))
+    x["cikis"] = x["cikis"] if x["cikis"] in HAREKETLER else "ayni"
     x["zemin"] = x["zemin"] if x["zemin"] in ZEMINLER else "yok"
     x["hareket"] = x["hareket"] if x["hareket"] in HAREKETLER else "yok"
     x["anahtar"] = {} if x["altyazi"] else anahtar.dosyadan(y.get("anahtar", {}), YAZI_ANAHTAR)

@@ -217,6 +217,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Kesme araçları:** sınır ve içerik kaydırma (Alt), birlikte seçme (Ctrl), kopyala yapıştır, görünüş yapıştırma, işaretler (M), sesin görüntüden önce başlaması ya da sonra bitmesi.
 - **Ses ayarları:** gürültü azaltma, ton, sıkıştırma, oda, yankı, ses yüksekliğini eşitleme ve hazır ayarlar.
 - **Titreme giderme:** elde çekilmiş videonun kamera hareketini yumuşatır.
+- **Hazır başlık ve şekiller:** Yazı menüsünden bir başlık ya da şekil seç; her parçasını sonra değiştirebilirsin.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
