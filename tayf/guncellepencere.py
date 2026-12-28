@@ -4,7 +4,7 @@
 import time
 
 from PyQt5.QtCore import Qt, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices, QTextDocument
+from PyQt5.QtGui import QColor, QDesktopServices, QPalette, QTextDocument
 from PyQt5.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QTextBrowser, QVBoxLayout
 
 import guncelle
@@ -108,6 +108,9 @@ class GuncellePenceresi(QDialog):
         if not guncelle.yeni_mi(s.no, simdiki):
             self._yaz(DURDU, "Tayf güncel", f"Kullandığın sürüm: {simdiki}")
             return
+        r = self.notlar.palette()
+        r.setColor(QPalette.Link, QColor(tema.VURGU))
+        self.notlar.setPalette(r)
         self.notlar.document().setMarkdown(s.notlar, QTextDocument.MarkdownFeatures(QTextDocument.MarkdownNoHTML | QTextDocument.MarkdownDialectGitHub))
         QTimer.singleShot(0, lambda: self.notlar.verticalScrollBar().setValue(0))
         baslik = f"Tayf {s.no} çıktı"

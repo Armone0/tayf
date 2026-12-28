@@ -147,6 +147,7 @@
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
 ]},
 {"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Mockup kartı ve Faz 4'teki dosya çevirici bitti, daha yayınlanmadı.","isler":[
+  {"id": "guncelle", "ad": "Uygulama içinden güncelleme", "m": "ortak", "d": "bitti", "pr": 253, "not": "Yardım menüsünden; indirir, dener, kurar. Olmazsa eski sürüme döner."},
   {"id": "mockupkart", "ad": "Ana menüden Mockup", "m": "mockup", "d": "bitti", "ilgili": ["2.2", "anamenu"], "not": "Kart pencereyi menünün üstünde açar.", "pr": 247}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
@@ -273,7 +274,6 @@
   {"id": "9.1", "ad": "Komut arama", "m": "ortak", "d": "bitti", "not": "Ctrl+K ile her modülde.", "pr": 161},
   {"id": "9.2", "ad": "Kısayolları değiştirme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Ayarlar penceresinde, bütün modüllerin menü komutları için.", "pr": 148},
   {"id": "9.3", "ad": "Geçmiş ve proje sürümleri", "m": "ortak", "d": "plan", "bekler": ["9.2"], "ilgili": ["kopyalar"], "not": "Geçmiş paneli Ayzıt'ta var, öbür modüllere de gelecek."},
-  {"id": "guncelle", "ad": "Uygulama içinden güncelleme", "m": "ortak", "d": "bitti", "not": "Yardım menüsünden; indirir, dener, kurar. Olmazsa eski sürüme döner."},
   {"id": "9.4", "ad": "Eklenti izinleri ve paylaşım paketi", "m": "ortak", "d": "plan", "ilgili": ["eklenti"]},
   {"id": "9.5", "ad": "Linux ve macOS sürümü", "m": "ortak", "d": "plan", "bekler": ["9.3"], "not": "Denemek için o sistemler gerekir."},
   {"id": "ayzitders", "ad": "Ayzıt dersleri: yedi kurs, 27 ders", "m": "ayzit", "d": "bitti", "ilgili": ["egitim"], "not": "Işıktan maskelere; okur, gerçek bir fotoğrafın üstünde adım adım yaparsın.", "pr": 174},
