@@ -4,7 +4,7 @@
 import time
 
 from PyQt5.QtCore import Qt, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QColor, QDesktopServices, QPalette, QTextDocument
+from PyQt5.QtGui import QColor, QDesktopServices, QTextCharFormat, QTextCursor, QTextDocument
 from PyQt5.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QTextBrowser, QVBoxLayout
 
 import guncelle
@@ -18,6 +18,18 @@ def sayfayi_ac(url=guncelle.SAYFA):
     u = QUrl(url)
     if u.scheme() == "https":  # sürüm notundaki bağlantı program ya da dosya açamasın
         QDesktopServices.openUrl(u)
+
+
+def baglantilar(belge):
+    """Belgedeki bağlantıların yazı parçaları."""
+    b = belge.begin()
+    while b.isValid():
+        i = b.begin()
+        while not i.atEnd():
+            if i.fragment().charFormat().isAnchor():
+                yield i.fragment()
+            i += 1
+        b = b.next()
 
 
 class GuncellePenceresi(QDialog):
@@ -60,6 +72,7 @@ class GuncellePenceresi(QDialog):
         self.isci.bitti.connect(self._bitti)
         self.isci.hata.connect(self._olmadi)
         self.ilerledi.connect(self._ilerledi)
+        self.tema_degisti()
         self.saat = QTimer(self, interval=100, timeout=self._betik_bekle)
 
     def _yaz(self, durum, baslik, yazi="", ana="", birak="Kapat", sayfa=False, notlar=False, cubuk=False):
@@ -72,12 +85,22 @@ class GuncellePenceresi(QDialog):
         for w, v in ((self.ana_d, ana), (self.birak_d, birak), (self.sayfa_d, sayfa), (self.notlar, notlar), (self.cubuk, cubuk)):
             w.setVisible(bool(v))
         self.cubuk.setRange(0, 0)
-        self.cubuk.setStyleSheet(f"QProgressBar {{ background: {tema.DUGME}; border: none; border-radius: 4px; max-height: 8px; }} "
-                                 f"QProgressBar::chunk {{ background: {tema.VURGU}; border-radius: 4px; }}")
         if ana:
             self.ana_d.setDefault(True)
             self.ana_d.setFocus()
         self.resize(self.width(), max(self.minimumSizeHint().height(), 560 if notlar else 200))
+
+    def tema_degisti(self):
+        """setMarkdown bağlantılara Qt'nin koyu mavisini yazar ve paleti dinlemez; vurgu rengiyle değiştirilir."""
+        f = QTextCharFormat()
+        f.setForeground(QColor(tema.VURGU))
+        for p in list(baglantilar(self.notlar.document())):
+            c = QTextCursor(self.notlar.document())
+            c.setPosition(p.position())
+            c.setPosition(p.position() + p.length(), QTextCursor.KeepAnchor)
+            c.mergeCharFormat(f)
+        self.cubuk.setStyleSheet(f"QProgressBar {{ background: {tema.DUGME}; border: none; border-radius: 4px; max-height: 8px; }} "
+                                 f"QProgressBar::chunk {{ background: {tema.VURGU}; border-radius: 4px; }}")
 
     def _one(self):
         self.show()
@@ -108,10 +131,8 @@ class GuncellePenceresi(QDialog):
         if not guncelle.yeni_mi(s.no, simdiki):
             self._yaz(DURDU, "Tayf güncel", f"Kullandığın sürüm: {simdiki}")
             return
-        r = self.notlar.palette()
-        r.setColor(QPalette.Link, QColor(tema.VURGU))
-        self.notlar.setPalette(r)
         self.notlar.document().setMarkdown(s.notlar, QTextDocument.MarkdownFeatures(QTextDocument.MarkdownNoHTML | QTextDocument.MarkdownDialectGitHub))
+        self.tema_degisti()
         QTimer.singleShot(0, lambda: self.notlar.verticalScrollBar().setValue(0))
         baslik = f"Tayf {s.no} çıktı"
         if engel or not s.url:

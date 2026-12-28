@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import QApplication
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import guncelle as G
 import guncellepencere as GP
+import tema
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -84,7 +85,7 @@ class Sunucu:
 
 
 def surum_yap(veri, no="9.9"):
-    return G.Surum(no, "### Yeni\n\n- **Güncelleme** uygulamanın içinde", f"{G.INDIRME}v{no}/Tayf-{no}-windows.zip", len(veri), hashlib.sha256(veri).hexdigest())
+    return G.Surum(no, "### Yeni\n\n- **Güncelleme** uygulamanın içinde, [liste](https://github.com/a) burada", f"{G.INDIRME}v{no}/Tayf-{no}-windows.zip", len(veri), hashlib.sha256(veri).hexdigest())
 
 
 def indirme_testi(d):
@@ -106,11 +107,12 @@ def indirme_testi(d):
     hata(indir, Sunucu(veri), s, lambda: True, tur=G.Durduruldu)
 
 
-def paket(no="9.9", mod="acilir", exe=b"exe", ek=()):
+def paket(no="9.9", mod="acilir", exe=b"exe", ek=(), degisiklik=True):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         for ad, v in (("Tayf/Tayf.exe", exe), ("Tayf/mod.txt", mod), ("Tayf/_internal/CHANGELOG.md", f"# D\n\n## [Yayınlanmadı]\n\n## [{no}] - 2027-01-01\n"), *ek):
-            z.writestr(ad, v)
+            if degisiklik or "CHANGELOG" not in ad:
+                z.writestr(ad, v)
     return b.getvalue()
 
 
@@ -143,8 +145,9 @@ def hazirlama_testi(d):
     hazirla(paket())
     assert denenen == [y / "Tayf"] and (y / "Tayf" / "Tayf.exe").read_bytes() == b"exe" and not (y / "tayf.zip").exists()
     assert (k / "Tayf.exe").read_bytes() == b"eski", "hazırlarken kurulu sürüme dokunulmaz"
-    for veri in (paket("9.8"), paket(ek=[("disari.txt", "a")]), paket(ek=[("Tayf/../../kacak.txt", "a")]), b"zip degil"):
-        assert "Hiçbir şey" in (m := hata(hazirla, veri)) or "hazırlanamadı" in m
+    for veri in (paket("9.8"), paket("yok"), paket(degisiklik=False), paket(ek=[("disari.txt", "a")]), paket(ek=[("Tayf/../../kacak.txt", "a")]), b"zip degil"):
+        m = hata(hazirla, veri)
+        assert "beklendiği gibi değil" in m if veri != b"zip degil" else "hazırlanamadı" in m, m
         assert not y.exists(), "olmayınca iz kalmaz"
     assert not (d.parent / "kacak.txt").exists()
     v = paket()
@@ -184,6 +187,8 @@ def pencere_testi(d):
     w.denetle()
     bekle(lambda: w.durum == GP.VAR)
     assert w.isVisible() and "9.9" in w.baslik.text() and "2.32" in w.yazi.text() and "Güncelleme" in w.notlar.toPlainText()
+    renk = {x.charFormat().foreground().color().name() for x in GP.baglantilar(w.notlar.document())}
+    assert renk == {tema.VURGU.lower()}, renk
     cek("guncelle-1-yeni")
     G._baglan = Sunucu(veri, [0] * 3)  # bağlantı gidip gelirken iptal
     w.ana_d.click()
@@ -330,7 +335,6 @@ def main():
     G.BEKLEME = 0.05
     gercek = {a: getattr(G, a) for a in ("_baglan", "_dene", "surum", "son_surum", "betigi_baslat", "betik_durumu")}
     if CIKTI:
-        import tema
         tema.yazi_tiplerini_yukle(CIKTI)
         tema.uygula("obsidyen", "amber")
         app.setStyle("Fusion")
