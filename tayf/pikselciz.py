@@ -1252,6 +1252,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Ha
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         D(m, "Sprite tablosu olarak dışa aktar...", self.tablo_sor, "Ctrl+Shift+T")
         E(m, "Karo haritası olarak dışa aktar...", self.harita_sor)
         D(m, "Çizim videosu...", self.video_sor)
@@ -2303,7 +2304,10 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Ha
         return qresim(P.birlestir(self.b).repeat(kat, 0).repeat(kat, 1)).convertToFormat(BICIM)
 
     def onizle(self):
-        Onizleme(self, self.ad, lambda _: self.buyuk()).exec_()
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _onizlenen(self):
+        return self.ad, lambda _: self.buyuk()
 
     def gonder(self, hedef):
         self.s.bitir()

@@ -26,7 +26,7 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py`, `test_yazdir.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
@@ -47,6 +47,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
 | `menu.py` | Ana menü: modül seçme ve açık işlerin kartları |
 | `menuisik.py` | Ana menünün arkasında akan ışığın hesabı |
+| `yazdir.py` | Yazdırma penceresi ve kâğıda yerleşimin hesabı; sayfaları önizlemeyle aynı `_onizlenen()` yolundan alır |
 | `moduller.py` | Modüllerin adları, dalları ve yerel kanalın adı; hafif kalmalı |
 | `simgehalka.py` | Masaüstü simgesinde Ctrl + sağ tıkla açılan modül halkası: ayrı, az bellekli işlem |
 | `gecis.py` | Pencere geçişi ve animasyonu, yumuşak tekerlek, panel, menü ve düğme geçişleri, koyu başlık çubuğu |
