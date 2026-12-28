@@ -9,7 +9,6 @@ from PyQt5.QtCore import QByteArray, QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QIconEngine, QPainter, QPainterPath, QPen, QPixmap, QPixmapCache, QPolygonF
 from PyQt5.QtSvg import QSvgRenderer
 
-import dosya
 
 YAZI_TIPI = Path(__file__).parent / "yazi_tipi"
 HAZIR_YAZI = ("Bebas Neue", "Caveat", "Lora", "Montserrat", "Oswald", "Pacifico", "Playfair Display", "Poppins")  # YAZI_TIPI'nde duranlar
@@ -33,33 +32,39 @@ def karis(a, b, o):
     return QColor(*(round(x + (y - x) * o) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3]))).name()
 
 
-# KART: panellerdeki yuvarlak bölümler. CUKUR: tuş takımı, dalga resmi gibi gömük yüzeyler. LOGO: dört dal, soldan sağa.
+# KART: panellerdeki yuvarlak bölümler. CUKUR: tuş takımı, dalga resmi gibi gömük yüzeyler. LOGO: dört dal, soldan sağa; yazıda da okunur.
+# DAL: aynı dalların ana menüdeki kolu ve ışığı; açık temada LOGO yazı için koyulaştığından burada canlısı durur. KART_ISIK: menü kartına dökülen ışık, üstüne gelince.
 TEMALAR = {
     "obsidyen": {
         "ad": "Obsidyen", "koyu": True, "TUVAL": "#1c1c1c", "PANEL": "#232323", "CUBUK": "#2a2a2a", "GIRDI": "#161616", "CIZGI": "#383838", "KENAR": "#4d4d4d",
         "RAY": "#525252", "SIFIR": "#737373", "UZERI": "#333333", "SECILI": "#3d3d3d", "DUGME": "#343434", "DUGME_UZERI": "#404040",
         "KART": "#2b2b2b", "KART_KENAR": "#383838", "CUKUR": "#181818", "YAZI": "#ebebeb", "YAZI2": "#b8b8b8", "YAZI3": "#9c9c9c", "KAPALI": "#787878",
-        "TUTAMAC": "#dcdcdc", "HATA": "#ff7b7b", "LOGO": ("#e8a33d", "#35a66f", "#9ba3a1", "#3a9fa8")},
+        "TUTAMAC": "#dcdcdc", "HATA": "#ff7b7b", "LOGO": ("#e8a33d", "#35a66f", "#9ba3a1", "#3a9fa8"),
+        "DAL": ("#f0a23a", "#35a66f", "#9ba3a1", "#3a9fa8"), "KART_ISIK": (0.36, 0.54)},
     "gece": {
         "ad": "Gece Kayası", "koyu": True, "TUVAL": "#181b20", "PANEL": "#1f232a", "CUBUK": "#262b34", "GIRDI": "#14171c", "CIZGI": "#343b47", "KENAR": "#495262", "RAY": "#4f596b",
         "SIFIR": "#727e93", "UZERI": "#2e3440", "SECILI": "#38404f", "DUGME": "#2f3542", "DUGME_UZERI": "#3b4353", "KART": "#262b33", "KART_KENAR": "#343b47", "CUKUR": "#15181d",
         "YAZI": "#e8ecf2", "YAZI2": "#b3bcc9", "YAZI3": "#97a2b3", "KAPALI": "#768194", "TUTAMAC": "#d8dee9", "HATA": "#ff7b7b",
-        "LOGO": ("#e8a33d", "#3ab077", "#9ba7b8", "#3da6b0")},
+        "LOGO": ("#e8a33d", "#3ab077", "#9ba7b8", "#3da6b0"),
+        "DAL": ("#f0a23a", "#3ab077", "#91a5c4", "#3da6b0"), "KART_ISIK": (0.34, 0.52)},
     "kagit": {
         "ad": "Sıcak Kâğıt", "koyu": False, "TUVAL": "#e8e3d9", "PANEL": "#f4f0e8", "CUBUK": "#ebe6dc", "GIRDI": "#fbf9f4", "CIZGI": "#d5cec0", "KENAR": "#b8afa0", "RAY": "#b0a797",
         "SIFIR": "#7d7567", "UZERI": "#e2dcd0", "SECILI": "#d8d0c1", "DUGME": "#e5dfd3", "DUGME_UZERI": "#dad2c3", "KART": "#faf7f0", "KART_KENAR": "#ddd6c8", "CUKUR": "#e4ded2",
         "YAZI": "#24211c", "YAZI2": "#4f4940", "YAZI3": "#615a4f", "KAPALI": "#827a6d", "TUTAMAC": "#3b362e", "HATA": "#b3261e",
-        "LOGO": ("#8f5406", "#167046", "#545d5c", "#146870")},
+        "LOGO": ("#8f5406", "#167046", "#545d5c", "#146870"),
+        "DAL": ("#e9a03c", "#4bae7c", "#9aa3a8", "#45a5ae"), "KART_ISIK": (0.22, 0.36)},
     "studyo": {
         "ad": "Saf Stüdyo", "amber": ("#945600", "#7d4800", "#663a00", "#ffffff"), "koyu": False, "TUVAL": "#e6e7ea", "PANEL": "#f5f6f8", "CUBUK": "#eceef1", "GIRDI": "#ffffff", "CIZGI": "#d4d7dd", "KENAR": "#b5bac4", "RAY": "#aeb4bf",
         "SIFIR": "#767c87", "UZERI": "#e2e5ea", "SECILI": "#d7dbe3", "DUGME": "#e7e9ee", "DUGME_UZERI": "#dce0e7", "KART": "#fcfcfd", "KART_KENAR": "#dcdfe5", "CUKUR": "#e1e4e9",
         "YAZI": "#1b1d21", "YAZI2": "#4a4e57", "YAZI3": "#5c616c", "KAPALI": "#7c828e", "TUTAMAC": "#343840", "HATA": "#b3261e",
-        "LOGO": ("#945600", "#167046", "#4c5666", "#146870")},
+        "LOGO": ("#945600", "#167046", "#4c5666", "#146870"),
+        "DAL": ("#f0a136", "#3fb27c", "#8f9db5", "#3aa6b3"), "KART_ISIK": (0.2, 0.34)},
     "kontrast": {
         "ad": "Yüksek Kontrast", "amber": ("#ffbe42", "#ffd070", "#e5a224", "#000000"), "koyu": True, "TUVAL": "#080808", "PANEL": "#101010", "CUBUK": "#181818", "GIRDI": "#050505", "CIZGI": "#6e6e6e", "KENAR": "#969696", "RAY": "#8a8a8a",
         "SIFIR": "#b5b5b5", "UZERI": "#242424", "SECILI": "#303030", "DUGME": "#1f1f1f", "DUGME_UZERI": "#2e2e2e", "KART": "#161616", "KART_KENAR": "#6e6e6e", "CUKUR": "#000000",
         "YAZI": "#ffffff", "YAZI2": "#dcdcdc", "YAZI3": "#c4c4c4", "KAPALI": "#969696", "TUTAMAC": "#ffffff", "HATA": "#ff8f8f",
-        "LOGO": ("#ffbe42", "#4ce095", "#cbd4d2", "#52d4e0")}}
+        "LOGO": ("#ffbe42", "#4ce095", "#cbd4d2", "#52d4e0"),
+        "DAL": ("#ffbe42", "#4ce095", "#cbd4d2", "#52d4e0"), "KART_ISIK": (0.26, 0.46)}}
 VURGULAR = {  # vurgu, üzerinde, basılı, üstündeki yazı
     "amber": {"ad": "Amber", "koyu": ("#e8a33d", "#f2b65c", "#cc8c2c", "#181818"), "acik": ("#8f5406", "#784604", "#613803", "#fdfbf7")},
     "zumrut": {"ad": "Zümrüt", "koyu": ("#35a66f", "#48bc84", "#2c9260", "#08120d"), "acik": ("#167046", "#115c39", "#0c472b", "#ffffff")},
@@ -151,6 +156,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "sigdir": "M3 7V3h4 M13 3h4v4 M17 13v4h-4 M7 17H3v-4",
     "oncesi": "M3 4h14v12H3z M10 2v16",
     "aktar": "M10 12.5V3 M6.5 6.5L10 3l3.5 3.5 M4 11.5V17h12v-5.5",
+    "tara": "M3 7V3h4 M13 3h4v4 M17 13v4h-4 M7 17H3v-4 M6 10h8 M7 7h6 M7 13h6",
+    "yazici": "M6 7V3h8v4 M6 14H3.5V7h13v7H14 M6 11.5h8V17H6z M14 9.300h.01",
     "acik": "M5 7.5l5 5 5-5",
     "ust": "M5 12.5l5-5 5 5",
     "kapali": "M7.5 5l5 5-5 5",
@@ -172,7 +179,10 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "kopyala": "M7 7h10v10H7z M13 7V3H3v10h4",
     "yukari": "M10 16V4 M5 9l5-5 5 5",
     "asagi": "M10 4v12 M5 11l5 5 5-5",
+    "one": "M3 3h9v9H3z M4.500 4.500h6v6h-6z M6 6h3v3H6z M7.500 7v1 M15 8h2v9H8v-2",
+    "arkaya": "M12 5.500V3H3v9h2.500 M3.500 4.500h7 M3.500 6h2.500 M4.500 4v7 M8 8h9v9H8z",
     "ok_asagi": "M4 7l6 6 6-6",
+    "ok_yukari": "M4 13l6-6 6 6",
     "ok_sag": "M7 4l6 6-6 6",
     "sil": "M3.5 5.5h13 M8 5.5v-2h4v2 M5 5.5l1 11.5h8l1-11.5 M8.5 8.5v5.5 M11.5 8.5v5.5",
     "dikdortgen": "M3 6V3h3 M9 3h2 M14 3h3v3 M17 9v2 M17 14v3h-3 M11 17H9 M6 17H3v-3 M3 11V9",
@@ -181,6 +191,9 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "degnek": "M3 17L11.5 8.5 M14 2.500v4 M12 4.500h4 M17 8.500v3 M15.500 10h3 M8.500 2.500v2.500 M7.250 3.750h2.500",
     "hizli": "M16.500 3.500l-6 6 M9 10.500c-2 0-2.500 1.500-2.500 2.700 0 .8-.8 1.500-1.500 1.800 2.300.5 5.500 0 5.500-3z M3 9.500V8 M3 5V3h2 M8 3h2 M13 17h2 M17 15v-2 M17 10V8.500",
     "cerceve": "M6 2.500v15 M14 2.500v15 M2.500 6h15 M2.500 14h15",
+    "makas": "M5.500 3a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M5.500 12.400a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M7.400 6.700L17 14.500 M7.400 13.300L17 5.500",
+    "bas_at": "M8 3v14 M10.500 5.500H17v9h-6.500 M3 7.500l3 5 M6 7.500l-3 5",
+    "son_at": "M12 3v14 M9.500 5.500H3v9h6.500 M14 7.500l3 5 M17 7.500l-3 5",
     "kirpma": "M6 3v9h8 M11 9l3 3-3 3",
     "karsilastir": "M3 4h14v12H3z M10 2v16 M6.8 8L4.8 10l2 2 M13.200 8l2 2-2 2",
     "uyari": "M10 3l7.5 13.5h-15z M10 8v4 M10 14.200h.01",
@@ -203,6 +216,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "menu": "M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z",
     "metin_duzenle": "M2.500 5V3h10v2 M7.500 3v9.500 M5.500 12.500h4 M11 17.500l.7-2.900 4.800-4.800 2.200 2.200-4.800 4.800z",
     "metin_sec": "M7 3c1.800 0 3 .6 3 1.800v10.400c0 1.200-1.200 1.800-3 1.800 M13 3c-1.800 0-3 .6-3 1.800 M13 17c-1.800 0-3-.6-3-1.800 M8 10h4",
+    "not": "M3.500 3.500h13v8.500l-4.500 4.500h-8.500z M16.500 12h-4.500v4.500",
+    "baglanti": "M8.500 11.500l3-3 M9 6.500l1.800-1.800a3.100 3.100 0 0 1 4.500 4.500l-1.800 1.800 M11 13.500l-1.800 1.800a3.100 3.100 0 0 1-4.500-4.500l1.800-1.800",
     "vurgu": "M3 17h14 M5.500 13.500l1.300-4.300 6-6.200 3.600 3.500-6.200 6z M6.800 9.200l3.400 3.300",
     "alti": "M6 3v5.500a4 4 0 0 0 8 0V3 M4 16.500h12",
     "ustu": "M14 6c-.5-1.800-2-3-4-3-2.300 0-4 1.300-4 3.200 0 4.300 8.300 2.700 8.300 7.300 0 2-1.900 3.500-4.300 3.500-2.200 0-3.900-1.200-4.400-3.200 M2.500 10h15",
@@ -215,6 +230,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "daire": "M10 4c4.200 0 7.500 2.700 7.500 6s-3.300 6-7.500 6-7.500-2.700-7.500-6 3.300-6 7.500-6z",
     "imlec": "M5 3l11 6.500-5 1.200-2.600 4.600z",
     "ara": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17",
+    "yakinlas": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17 M6 8.500h5 M8.500 6v5",
+    "uzaklas": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17 M6 8.500h5",
     "huni": "M3 4h14l-5.500 6.500V16l-3-1.800v-3.700z",
     "kova": "M8.500 3.500L15.500 10.500 9.500 16.500 3 10z M8.500 3.500L6.500 1.700 M3.500 10.300h11.800 M17 13c1 1.500 1.300 2.200 1.300 2.800a1.300 1.300 0 0 1-2.600 0c0-.6.3-1.300 1.300-2.800z",
     "pikseller": "M3 3h4.700v4.700H3z M7.700 7.700h4.700v4.700H7.700z M12.300 3H17v4.700h-4.700z M3 12.300h4.700V17H3z M12.300 12.300H17V17h-4.700z",
@@ -227,6 +244,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "ayna_x": "M10 2.500v15 M7 6.500L3.500 10 7 13.500 M13 6.500L16.500 10 13 13.500",
     "ayna_y": "M2.500 10h15 M6.500 7L10 3.500 13.500 7 M6.500 13L10 16.500 13.500 13",
     "baklava": "M10 2.500l7.500 7.500-7.500 7.500-7.500-7.500z",
+    "mockup": "M6.5 2.500h7a1.500 1.500 0 0 1 1.500 1.500v12a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 5 16V4a1.500 1.500 0 0 1 1.500-1.500z M8.500 4.800h3 M7.500 13l2-3 1.500 1.800 1-1.300 1.500 2.500z",
     "tahta": "M2.500 4h15v10h-15z M7 17l1.500-3 M13 17l-1.500-3 M5.500 10.500c1.500-3.500 3-3.500 3.500-1.500s2 1.500 2.500-.5 1.500-1.500 3-1",
     "kilitacik": "M4.500 9h11v8h-11z M7 9V5.500a3 3 0 0 1 5.800-1",
     "kilit": "M4.500 9h11v8h-11z M7 9V6.500a3 3 0 0 1 6 0V9",
@@ -249,6 +267,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "cal": "M5.500 3.500l11 6.500-11 6.500z",
     "duraklat": "M7 4v12 M13 4v12",
     "basa": "M5 4v12 M15.500 4.500L8 10l7.500 5.500z",
+    "sona": "M15 4v12 M4.500 4.500L12 10l-7.500 5.500z",
+    "video": "M4 5.500h7.500a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H4a1.500 1.500 0 0 1-1.500-1.500V7a1.500 1.500 0 0 1 1.500-1.500z M13 9l4.500-2.500v7L13 11z M7.750 8.250a1.750 1.750 0 1 0 0 3.500a1.750 1.750 0 1 0 0-3.500z",
     "kayit": "M10 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
     "makas": "M5.500 11.500a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M5.500 3.900a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M7.400 7.500L17 14.500 M7.400 12.500L17 5.500",
     "bayrak": "M5 17.500V3 M5 3.500h10.500l-2.500 3.500 2.500 3.500H5",
@@ -331,8 +351,8 @@ def simge(ad, renk=YAZI, secili=VURGU):
     return QIcon(_Simge(ad, renk, secili))
 
 
-def renk_simgesi(renk):
-    """Düğmedeki renk karesi: koyu renk zeminde kaybolmaz, saydamlık damalı görünür. renk None ise boş kare ("renk yok")."""
+def renk_simgesi(renk, halka=False):
+    """halka: çizgi rengi için ortası boş yuvarlak. Düğmedeki renk karesi: koyu renk zeminde kaybolmaz, saydamlık damalı görünür. renk None ise boş kare ("renk yok")."""
     s = QIcon()
     for oran in (1, 2):
         p = QPixmap(16 * oran, 16 * oran)
@@ -342,6 +362,8 @@ def renk_simgesi(renk):
         c.scale(oran, oran)
         yol, r = QPainterPath(), QColor(renk or "#00000000")
         yol.addEllipse(QRectF(1.5, 1.5, 13, 13))  # yuvarlak: kare olanı onay kutusuna benziyordu
+        if halka:
+            yol.addEllipse(QRectF(5, 5, 6, 6))
         c.setClipPath(yol)
         if r.alpha() < 255:
             for i in range(16):
@@ -517,7 +539,7 @@ QToolButton#sifirla {{ padding: 0; }}
 QToolButton#baslik {{ font-weight: 600; text-align: left; background: {CUBUK}; border: 1px solid {CUBUK};
     border-top-color: {CIZGI}; border-radius: 0; padding: 4px 8px; }}
 QToolButton#baslik:hover {{ background: {UZERI}; }} QToolButton#baslik:focus {{ border-color: {VURGU}; }}
-QLabel#altbaslik {{ font-size: 12px; font-weight: 600; }} QLabel#grup {{ font-size: 11px; font-weight: 600; color: {YAZI2}; }}
+QLabel#altbaslik {{ font-size: 12px; font-weight: 600; }} QLabel#bolumbaslik {{ font-size: 15px; font-weight: 600; }} QLabel#grup {{ font-size: 11px; font-weight: 600; color: {YAZI2}; }}
 QLabel#ad {{ color: {YAZI2}; }} QLabel#ad[degisti="true"] {{ color: {YAZI}; }} QLabel#aciklama {{ color: {YAZI3}; }}
 QDoubleSpinBox#deger {{ background: transparent; border: 1px solid transparent; color: {YAZI3}; padding: 0 2px; border-radius: 3px; }}
 QDoubleSpinBox#deger[degisti="true"] {{ color: {VURGU}; }}
@@ -591,13 +613,19 @@ QWidget#satir[bulundu="true"] {{ background: {MASKE_SECILI}; border-radius: 6px;
 QFrame#serithaber {{ background: {MASKE_SECILI}; border: none; border-radius: 8px; }}
 QWidget#bos {{ background: {TUVAL if KOYU else PANEL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
 QLabel#bosbaslik {{ font-size: 18px; font-weight: 600; }} QLabel#ipucu {{ font-size: 11px; color: {YAZI3}; }}
-QFrame#yuzen {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 9px; }}
+QFrame#yuzen {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
+QToolButton#hazirtahta {{ background: {DUGME}; border: 1px solid {KENAR}; border-radius: 8px; padding: 5px 2px; font-size: 11px; }}
+QToolButton#hazirtahta:hover {{ background: {DUGME_UZERI}; }} QToolButton#ucnokta {{ padding: 1px 4px; }}
+QFrame#yuzen QToolButton::menu-indicator, QToolButton#ucnokta::menu-indicator {{ image: none; width: 0; }} QFrame#yuzenayrac {{ background: {KENAR}; border: none; }}
 QFrame#komutara {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
 QListWidget#komutliste {{ background: transparent; border: none; }} QListWidget#komutliste::item {{ border: none; background: transparent; }}
 QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 8px; }}
 QLabel#sayac {{ color: {VURGU}; font-size: 13px; font-weight: 600; }} QLabel#ebaslik {{ font-size: 19px; font-weight: 600; }}
 QLabel#emetin {{ color: {YAZI}; font-size: 14px; }} QFrame#egitim QPushButton {{ font-size: 14px; padding: 7px 16px; }}
 QLabel#oldu {{ color: {VURGU}; font-size: 14px; font-weight: 600; }}
+QLabel#dersbaslik {{ font-size: 24px; font-weight: 600; }} QLabel#dersozet {{ color: {YAZI2}; font-size: 15px; }}
+QLabel#dersara {{ font-size: 16px; font-weight: 600; margin-top: 8px; }} QLabel#dersyazi {{ font-size: 14px; }}
+QLabel#dersipucu {{ background: {KART}; border-left: 3px solid {VURGU}; border-radius: 4px; font-size: 14px; padding: 10px 12px; }}
 """
 
 
@@ -614,6 +642,7 @@ def yazi_tiplerini_yukle(veri):
 
 def yazi_tipi_ekle(yol, veri):
     """Yazı tipini tanıtır, sonraki açılışlar için kopyalar; ailesinin adını döndürür."""
+    import dosya  # görüntü kitaplıklarını da yükler, masaüstü halkası onlarsız açılır
     b = Path(yol).read_bytes()
     no = QFontDatabase.addApplicationFontFromData(b)
     if no < 0:

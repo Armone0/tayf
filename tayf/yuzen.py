@@ -39,7 +39,8 @@ class YuzenCubuk(QFrame):
         super().__init__(tuval, objectName="yuzen")
         self.setAttribute(Qt.WA_NoMousePropagation)  # boşluğuna tıklamak tuvaldeki seçimi bırakmasın
         self.setCursor(Qt.ArrowCursor)
-        self.tuval, self.yer, self.duzenle, self.d, self.suruyor = tuval, yer, duzenle, {}, False
+        self.tuval, self.yer, self.duzenle, self.suruyor = tuval, yer, duzenle, False
+        self.d, self.e, self.renk, self.halkalar = {}, {}, {}, set()  # düğmeler, üç noktanın satırları, gösterilen renkler, çizgi rengini gösterenler
         self.ic = QHBoxLayout(self)
         self.ic.setContentsMargins(4, 4, 4, 4)
         self.ic.setSpacing(2)
@@ -51,15 +52,43 @@ class YuzenCubuk(QFrame):
         b = self.d[ad] = QToolButton(autoRaise=True, toolTip=ipucu, focusPolicy=Qt.NoFocus)
         b.setAccessibleName(ipucu)
         b.setIcon(tema.simge(simge))
-        b.setIconSize(QSize(16, 16))
-        b.setFixedSize(30, 28)
+        b.setIconSize(QSize(18, 18))
+        b.setFixedSize(32, 32)
         if islev:
             b.clicked.connect(lambda _: islev())
         self.ic.addWidget(b)
         return b
 
-    def renk_ekle(self, ad, ipucu, parca):
-        """parca(menü): açılan küçük pencerenin içi; her açılışta yeniden kurulur."""
+    def ayrac(self):
+        a = QFrame(objectName="yuzenayrac")
+        a.setFixedSize(1, 18)
+        self.ic.addSpacing(3)
+        self.ic.addWidget(a)
+        self.ic.addSpacing(3)
+
+    def diger_ekle(self, satirlar):
+        """Üç nokta: az kullanılan işler adıyla yazar. satır: (ad, simge, yazı, kısayol, işlev) ya da None (çizgi)."""
+        b = self.ekle("diger", "diger", "Diğer işler")
+        m = QMenu(b)
+        for s in satirlar:
+            if s is None:
+                m.addSeparator()
+                continue
+            ad, simge, yazi, kisayol, islev = s
+            # kısayol yalnız yazılır: iki kez tanımlanırsa Qt ikisini de çalıştırmaz
+            self.e[ad] = m.addAction(tema.simge(simge), f"{yazi}\t{kisayol}", islev)
+        b.setMenu(m)
+        b.setPopupMode(QToolButton.InstantPopup)
+
+    def kilit_goster(self, kilit, gizli=()):
+        """Kilitli seçimde yalnız kilidi açan düğme kalır. gizli: seçimde işe yaramayan düğmeler."""
+        for ad, b in self.d.items():
+            b.setVisible((ad == "kilit") == kilit and ad not in gizli)
+        for a in self.findChildren(QFrame, "yuzenayrac"):
+            a.setVisible(not kilit)
+
+    def renk_ekle(self, ad, ipucu, parca, halka=False):
+        """halka: çizgi rengi, dolgudan ayrılsın diye ortası boş yuvarlakla gösterilir. parca(menü): açılan küçük pencerenin içi; her açılışta yeniden kurulur."""
         b = self.ekle(ad, "damla", ipucu)
         m = QMenu(b)
 
@@ -71,11 +100,17 @@ class YuzenCubuk(QFrame):
         m.aboutToShow.connect(doldur)
         b.setMenu(m)
         b.setPopupMode(QToolButton.InstantPopup)
-        b.setFixedWidth(38)
+        b.setIconSize(QSize(16, 16))
+        if halka:
+            self.halkalar.add(ad)
         return b
 
     def renk_yaz(self, ad, renk):
-        self.d[ad].setIcon(tema.renk_simgesi(QColor(renk).name() if renk else None))
+        yeni = renk, tema.YAZI3
+        if self.renk.get(ad) == yeni:
+            return  # simge her çizimde yenilenirse tuval durmadan yeniden çizilir
+        self.renk[ad] = yeni
+        self.d[ad].setIcon(tema.renk_simgesi(QColor(renk).name() if renk else None, ad in self.halkalar))
 
     def eventFilter(self, _, e):
         t = e.type()

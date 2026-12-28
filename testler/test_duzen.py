@@ -15,12 +15,15 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QAction, QApplication
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import dosya
 import duzen as D
+import halka
 import ikon
 import katman as K
 import sayfa as S
 import svgal as V
 import uygulama
+import yaziefekt as E
 from cizim import Cizim
 from test_sayfa import ekran, kapat, pencere
 from test_uygulama import bekle, suruk
@@ -766,6 +769,50 @@ def test_svg_ac(d, cek):
     kapat(c)
 
 
+def test_kalem_halkasi():
+    """Tulpar'da sağ tık halkayı açar; kalemde noktanın üstünde nokta siler. Ulukayın'da açılmaz."""
+    c = kur(kare("a", 100, 100), sinif=Cizim)
+    s = c.s
+
+    def acik():
+        return [h for h in s.findChildren(halka.Halka) if not h.kapaniyor]
+
+    def ac(x, y, tus=Qt.NoModifier):
+        QTest.mousePress(s, Qt.RightButton, tus, ekran(c, x, y))
+        h, = acik()
+        QTest.qWait(350)
+        return h, {d.ad: no for no, d, *_ in h._dilimler()}
+    h, no = ac(600, 600)
+    assert len(no) == 8 + 12 + 4
+    h.sec(no["Kırmızı"])  # Taşı'da seçili şekle de uygulanır
+    assert s.katman().vektor["dolgu"] == "#d64541" == s.renk.name() and h.dilim(no["Kırmızı"]).secili and not h.kapaniyor
+    h.sec(no["Ok"])
+    QTest.qWait(200)
+    assert s.arac == "sekil" and s.sekil_tur == "ok" and not acik()
+    h, no = ac(600, 600)
+    h.sec(no["Mavi"])
+    h.sec(no["Kalın"])
+    assert s.katman().vektor["dolgu"] == "#d64541" and s.renk.name() == "#3f6fd8" and s.kalinlik == 8, "başka araçta yalnız yeni çizilecek"
+    h.sec(no["Kalem"])
+    QTest.qWait(200)
+    for x, y in ((300, 500), (500, 500), (500, 700)):
+        bas(c, x, y)
+        QTest.qWait(450)  # çift tıklama sayılmasın
+    n = s.katman().vektor["yollar"][0]["n"]
+    assert len(n) == 3 and s.katman().vektor["cizgi"] == "#3f6fd8"
+    QTest.mouseClick(s, Qt.RightButton, Qt.NoModifier, ekran(c, 500, 500))
+    assert len(n) == 2 and not acik(), "nokta silme bozulmadı"
+    h, _ = ac(300, 500, Qt.ControlModifier)
+    assert len(n) == 2
+    h.kapat(True)
+    h, _ = ac(800, 200)
+    h.kapat(True)
+    kapat(c)
+    p = kur(kare("a", 100, 100))
+    QTest.mouseClick(p.s, Qt.RightButton, Qt.NoModifier, ekran(p, 600, 600))
+    assert not p.s.findChildren(halka.Halka)
+
+
 def test_kutu_cek():
     """Sayı kutusu basılı tutulup çekilince değer akar; bütün çekiş tek geri alma adımıdır."""
     c = kur(kare("a", 100, 100), sinif=Cizim)
@@ -818,6 +865,153 @@ def test_harf(d):
     assert K.proje_oku(d / "h.fdk", S.Metin)[2][0].yazi["harf"] == 50
 
 
+def test_yazi_gorunusu(d, cek):
+    """Ülgen, Tulpar ve Ulukayın'da yazıya geçiş, gölge ve dış çizgi panelden verilir; yazı yerinden oynamaz, PDF ve SVG'de vektör kalır."""
+    yazi = {"metin": "HHHHHH", "font": "Montserrat", "boy": 160, "renk": "#ff0000", "kalin": True, "italik": False}
+    for ad, sinif, tur in (("ulgen", K.Studyo, K.Katman), ("tulpar", Cizim, K.Katman), ("ulukayin", S.Sayfa, S.Metin)):
+        if sinif is S.Sayfa:
+            p = pencere()
+        else:
+            p = kur(sinif=Cizim) if sinif is Cizim else K.Studyo()
+            if sinif is K.Studyo:
+                p.setAttribute(Qt.WA_DontShowOnScreen)
+                p.resize(1280, 800)
+                p.show()
+                p.belge_ac(1000, 800, [K.Katman("zemin", 500, 400, foto(1000, 800))], "x")
+        assert p.yazi_gor_panel.isHidden(), ad
+        k = tur("y", p.s.w / 2, p.s.h / 2, yazi={**(S.KUTU if tur is S.Metin else {}), **yazi})
+        p.katman_ekle(k)
+        orta = k.x, k.y
+        assert not p.yazi_gor_panel.isHidden() and not p.yazi_golge.isHidden() and p.yazi_kenar_renk.isHidden()
+        p.efekt_tur.setCurrentIndex(p.efekt_tur.findData("gecis"))
+        p.efekt_tur.activated.emit(p.efekt_tur.currentIndex())
+        p._efekt_ayarla("renk", "#0000ff")
+        im, r = K.birlestir([k], p.s.w, p.s.h), k.matris().map(k._yazi_yolu()).boundingRect()
+        renkler = [im.pixelColor(x, y) for y in (round(r.center().y() + r.height() * 0.3),) for x in range(round(r.left()), round(r.right())) if im.pixelColor(x, y).alpha() == 255]
+        assert renkler[3].red() > 230 and renkler[-3].blue() > 230 and 90 < renkler[len(renkler) // 2].red() < 165, ad
+        p.yazi_kenar._yeni(6)
+        p.yazi_golge.click()
+        assert k.yazi["kenar"] == 6 and type(k.yazi["kenar"]) is int and k.yazi["golge"] and not p.yazi_kenar_renk.isHidden()
+        assert abs(k.x - orta[0]) < 0.01 and abs(k.y - orta[1]) < 0.01, ad
+        im = K.birlestir([k], p.s.w, p.s.h)
+        assert im.pixelColor(round(r.right() + 4), round(r.center().y())).name() == "#000000", "dış çizgi"
+        assert 0 < im.pixelColor(round(r.right() + 13), round(r.bottom() + 10)).alpha() < 255, "geçişli yazının gölgesi de olur"
+        p.adim()
+        cek(p, f"77_yazi_{ad}")
+        p.git(-1)
+        assert not p.s.katman().yazi.get("golge"), ad
+        p.git(1)
+        k = p.s.katman()
+        assert k.yazi["golge"] and k.yazi["efekt"]["tur"] == "gecis"
+        K.proje_yaz(d / "yg.fdk", p.s.w, p.s.h, [k])
+        assert K.proje_oku(d / "yg.fdk", tur)[2][0].yazi["efekt"] == k.yazi["efekt"]
+        p.yazi_golge.click()
+        s = K.svg([k], p.s.w, p.s.h)
+        assert "<linearGradient" in s and "<image" not in s and s.count("url(#r0)") == 1, ad
+        a, b = K.birlestir([k], p.s.w, p.s.h), K.bos(p.s.w, p.s.h)
+        c = QPainter(b)
+        QSvgRenderer(s.encode()).render(c)
+        c.end()
+        y = round(r.center().y())
+        for x in range(round(r.left()) + 12, round(r.right()), 60):
+            assert abs(a.pixelColor(x, y).red() - b.pixelColor(x, y).red()) < 12, (ad, x)
+        if sinif is S.Sayfa:
+            p.adim()
+            S.pdf_yaz(d / "yg.pdf", p._belge())
+            S.pdf_yaz(d / "ygc.pdf", p._belge(), cmyk=True)
+            assert b"/Subtype /Image" not in (d / "yg.pdf").read_bytes() and b"DeviceRGB" not in (d / "ygc.pdf").read_bytes()
+        p.efekt_tur.setCurrentIndex(p.efekt_tur.findData("bos"))
+        p.efekt_tur.activated.emit(p.efekt_tur.currentIndex())
+        assert p.yazi_kenar.isHidden() and p.yazi_golge.isHidden() and set(p.efekt_kutu) == {"kalin"}
+        p.efekt_sec(None)
+        assert p.efekt_panel.isHidden() and not k.yazi["efekt"]
+        k.kilit = True
+        p._katman_goster()
+        assert not p.yazi_gor_panel.isEnabled()
+        p._bekleyeni_yaz()
+        kapat(p)
+
+
+def test_yazidan_sekil(cek):
+    """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
+    yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
+    p = kur(sinif=Cizim)
+    zemin = p.s.katmanlar[0]
+
+    def fark(a, b):
+        x, y = (K.dizi(K.birlestir([zemin, *L], 1000, 800)).astype(int) for L in (a, b))
+        return np.abs(x - y)[..., :3].max(2)
+    for ek, n in (({}, 1), ({"kenar": 8}, 2), ({"kavis": 45}, 1), ({"kavis": -60, "kenar": 5}, 2), ({"harf": -14}, 1),  # sıkışan harfler üst üste biner
+                  *(({"efekt": E.yeni(t, yazi["renk"])}, m) for t, m in (("gecis", 1), ("bos", 1), ("kayik", 2), ("yanki", 3), ("cift", 3), ("zemin", 2))),
+                  ({"kavis": 50, "efekt": E.yeni("zemin", "#c03028")}, 2)):
+        k = K.Katman("y", 500, 400, yazi={**yazi, **ek})
+        k.aci, k.olcek, k.opaklik = 12, 0.9, 0.8 if n == 1 else 1
+        p.katman_ekle(k)
+        p.yaziyi_cevir()
+        yeni = p.s.katmanlar[1:]
+        assert len(yeni) == n and all(x.vektor and not x.yazi for x in yeni) and p.s.katman() is yeni[-1], ek
+        assert len({x.grup for x in yeni}) == 1 and bool(yeni[0].grup) == (n > 1) and len(p.s.secililer()) == n, ek
+        f = fark([k], yeni)
+        assert (f > 60).mean() < 0.0012 and f.mean() < 0.5, (ek, (f > 60).mean(), f.mean())
+        nokta_ = sum(len(y["n"]) for y in yeni[-1].vektor["yollar"])
+        assert 60 < nokta_ < 700, (ek, nokta_)
+        p.git(-1)
+        assert p.s.katman().yazi["metin"] == yazi["metin"], ek
+        p.sil()
+    # bulanık gölge: Tulpar'da söylenir, Ülgen'de katman efekti olur
+    k = K.Katman("y", 500, 400, yazi={**yazi, "golge": True})
+    p.katman_ekle(k)
+    mesaj = []
+    p.s.mesaj.connect(mesaj.append)
+    p.yaziyi_cevir()
+    assert "gölge" in mesaj[-1] and not p.s.katman().stil
+    p._arac("kalem")
+    cek(p, "78_sekle_cevrilen")
+    p.yaziyi_cevir()
+    assert mesaj[-1] == "Önce bir yazı seç."
+    kapat(p)
+    u = K.Studyo()
+    u.setAttribute(Qt.WA_DontShowOnScreen)
+    u.show()
+    u.belge_ac(1000, 800, [zemin.kopya()], "x")
+    for ek in ({"golge": True, "kenar": 6}, {"efekt": E.yeni("golge", "#c03028")}, {"efekt": E.yeni("kalkik", "#c03028")}, {"efekt": E.yeni("neon", "#ff2bd6")}):
+        k = K.Katman("y", 500, 400, yazi={**yazi, **ek})
+        u.katman_ekle(k)
+        ust = K.sekil_katmani("kırpılı", "dikdortgen", QPointF(0, 0), QPointF(500, 800), 1, True, QColor("#00aa00"))
+        ust.kirp = True
+        u.katman_ekle(ust)
+        u.s.aktif -= 1
+        u.yaziyi_cevir()
+        yeni = u.s.katmanlar[1:]
+        assert yeni[-1].kirp and yeni[-2] is u.s.katman() and yeni[0].stil, ek
+        if ek.get("efekt", {}).get("tur") != "neon":  # parıltının yayılışı benzer, aynı değil; öbürlerinde fark yarım piksellik kenardır
+            assert fark([k], yeni[:-1]).mean() < 1, (ek, fark([k], yeni[:-1]).mean())
+        u.git(-1)
+        u.s.aktif = 2
+        u.sil()
+        u.sil()
+    u._bekleyeni_yaz()
+    kapat(u)
+    # Ulukayın: kutulu yazı; akan, taşan, kilitli yazı ve sayfa numarası çevrilmez
+    s = pencere()
+    s.yazi_ekle({**yazi, "metin": "Birkaç satıra bölünen uzun yazı"}, QPointF(400, 400))
+    k, mesaj = s.s.katman(), []
+    once = K.birlestir([k], s.s.w, s.s.h)
+    s.s.mesaj.connect(mesaj.append)
+    for boz, soz in ((lambda: setattr(k, "kilit", True), "kilitli"), (lambda: (setattr(k, "kilit", False), s._kutu_yaz(yuk=160)), "sığmıyor")):
+        boz()
+        s.yaziyi_cevir()
+        assert soz in mesaj[-1] and s.s.katman().yazi, soz
+    s._kutu_yaz(yuk=0)
+    s.yaziyi_cevir()
+    assert s.s.katman().vektor and np.abs(K.dizi(once).astype(int) - K.dizi(K.birlestir(s.s.katmanlar, s.s.w, s.s.h)))[..., 3].mean() < 0.3
+    s.numara_ekle()
+    s.yaziyi_cevir()
+    assert "numarası" in mesaj[-1] and s.s.katman().yazi
+    s._bekleyeni_yaz()
+    kapat(s)
+
+
 def test_ikon(cek):
     c = kur(sinif=Cizim)
     for ad in ikon.IKONLAR:
@@ -839,7 +1033,7 @@ def test_ikon(cek):
 
 
 def test_gonder(d):
-    """Fotoğraf bölümünden Sayfa'ya: seçili şeklin içine, yoksa ortaya; dosya yolu belgeye girmez."""
+    """Fotoğraf bölümünden Sayfa'ya: seçili şeklin içine, yoksa ortaya. Ayzıt'ta ayarı değişen fotoğraf bütün sayfalarda yenilenir."""
     w = uygulama.Pencere()
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.show()
@@ -850,7 +1044,7 @@ def test_gonder(d):
     bekle(lambda: w.sayfa and len(w.sayfa.s.katmanlar) == 1)
     p = w.sayfa
     p.setAttribute(Qt.WA_DontShowOnScreen)
-    assert p.s.katman().ad == "kaynak" and p.s.katman().bagli is None and not p.s.katman().kirp
+    assert p.s.katman().ad == "kaynak" and p.s.katman().bagli["yol"] == str(d / "kaynak.png") and not p.s.katman().kirp
     p.katman_ekle(kare("çerçeve", 100, 100, 500, 500))
     w.sayfaya_gonder()
     bekle(lambda: len(p.s.katmanlar) == 3)
@@ -865,6 +1059,59 @@ def test_gonder(d):
     w.studyoya_gonder()
     bekle(lambda: w.studyo and w.studyo.s.w)
     assert len(p.s.katmanlar) == 3
+    # başka fotoğraf açıkken de eski kopyaların hepsi, bütün sayfalarda, tek adımda yenilenir
+    foto(300, 300).save(str(d / "öbür.png"))
+    p.sayfa_cogalt()
+    p.kopyala()
+    assert K.proje_oku(io.BytesIO(bytes(QApplication.clipboard().mimeData().data(D.PANO))))[2][0].bagli is None, "dosya yolu panoya çıkmaz"
+    p.sayfaya_git(0)
+    p.kayitli, adim, eski = p.sira, p.sira, [[k.kopya() for k in L] for L in p.sayfalar]
+    w.bolume_git(0)
+    w.p["pozlama"] = 1.5
+    w.p["kirp"]["kutu"] = [0.25, 0.0, 0.75, 1.0]
+    w._durdu()
+    w.konum_ac(d / "öbür.png")
+    bekle(lambda: w.foto and w.yol.name == "öbür.png")
+    w.bolume_git(3)
+    bekle(lambda: p.sira == adim + 1)
+    assert p.kayitli == p.sira and len(p.bagli_fotograflar()) == 1
+    for L, E_ in zip([p.s.katmanlar, p.sayfalar[1]], eski):
+        for i in (0, 2):
+            k, e = L[i], E_[i]
+            assert (k.im.width(), k.im.height()) == (300, 400) and (k.x, k.y, k.aci) == (e.x, e.y, e.aci) and k.bagli["ayar"]["pozlama"] == 1.5
+        a, b = L[0], E_[0]
+        assert abs(a.olcek ** 2 * 300 * 400 / (b.olcek ** 2 * 600 * 400) - 1) < 1e-6, "kapladığı alan aynı"
+        c, k = L[1], L[2]  # çerçeve yine dolu
+        assert 300 * k.olcek > 0.99 * c.boyut()[0] * c.olcek and 400 * k.olcek > 0.99 * c.boyut()[1] * c.olcek
+    w.bolume_git(0)
+    w.bolume_git(3)
+    QTest.qWait(300)
+    assert p.sira == adim + 1, "değişmeyen fotoğraf yeniden işlenmez"
+    p.git(-1)
+    assert p.s.katmanlar[0].im.width() == 600 and p.sayfalar[1][0].im.width() == 600
+    p.git(1)
+    # adı değişen fotoğraf izlenir; kaydedilip yeniden açılan belge de yenilenir
+    (d / "kaynak.png").rename(d / "yeni ad.png")
+    dosya.ayar_yolu(d / "kaynak.png").rename(dosya.ayar_yolu(d / "yeni ad.png"))
+    w._adlandirildi({d / "kaynak.png": d / "yeni ad.png"})
+    assert list(p.bagli_fotograflar()) == [str(d / "yeni ad.png")]
+    S.belge_yaz(d / "bag.tsf", p._belge())
+    a = dosya.ayar_oku(d / "yeni ad.png")[0]
+    a["kirp"]["kutu"] = None
+    dosya.json_yaz(dosya.ayar_yolu(d / "yeni ad.png"), a)
+    p._projeyi_ac(d / "bag.tsf", "bag")
+    bekle(lambda: p.s.katmanlar[0].im.width() == 600)
+    k = p.s.katmanlar[0]
+    k.pers = 0.9, 0.05, 0.0004, -0.1, 1.1, 0.0002
+    once = k.koseler()
+    S.fotograf_degistir(p.s.katmanlar, 0, foto(300, 500))
+    assert all((x - y).manhattanLength() < 0.01 for x, y in zip(once, k.koseler())), "perspektifli fotoğraf aynı köşelere oturur"
+    # dosyası bulunmayan ya da ağdaki fotoğraf olduğu gibi kalır
+    for yol in (str(d / "yok.png"), r"\\sunucu\a.png"):
+        p.s.katmanlar[0].bagli = {"yol": yol, "ayar": {}}
+        w._sayfayi_tazele()
+    QTest.qWait(200)
+    assert p.sira == 1 and p.s.katmanlar[0].bagli["ayar"] == {}
     p.kayitli = p.sira
     w.close()
 
@@ -884,8 +1131,8 @@ if __name__ == "__main__":
         for ad, f in (("secim", lambda: test_secim(cek)), ("toplu", test_toplu_donusum), ("dondurme", test_dondurme), ("tasan", test_tasan), ("toplu_ayar", test_toplu_ayar), ("geri_ayir", lambda: test_geri_ayir(Path(d))), ("grup", lambda: test_grup_kilit(Path(d), cek)),
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
-                      ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("ikon", lambda: test_ikon(cek)),
+                      ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

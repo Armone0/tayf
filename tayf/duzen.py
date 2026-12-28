@@ -70,6 +70,7 @@ def adim_bul(en_az):
 
 
 class DuzenTuvali(Sahne):
+    cizelge_istendi = pyqtSignal()  # tabloya ya da grafiğe çift tıklandı
     tiklandi = pyqtSignal(int)   # Taşı aracıyla tıklanan katmanın sırası
     secildi = pyqtSignal()       # ek değişti
     kaydirildi = pyqtSignal()    # ok tuşuyla taşındı
@@ -249,6 +250,10 @@ class DuzenTuvali(Sahne):
         i = self._altindaki(q) if q and self.arac == "tasi" and e.button() == Qt.LeftButton else None
         if i is not None and self.katmanlar[i].yazi:
             self.yazi_istendi.emit(q)
+        elif i is not None and self.katmanlar[i].vektor and self.katmanlar[i].vektor.get("cizelge"):
+            self._sec([], i)
+            self.secildi.emit()
+            self.cizelge_istendi.emit()
         elif i is not None and self.katmanlar[i].kirp and self.katmanlar[i].im:
             self._sec([], i)
             self.tek = self.katmanlar[i]
@@ -352,6 +357,7 @@ class DuzenStudyo(Studyo):
         super().__init__()
         self.s.tiklandi.connect(lambda i: self.liste.setCurrentRow(len(self.s.katmanlar) - 1 - i))
         self.s.secildi.connect(self._secim_goster)
+        self.s.cizelge_istendi.connect(self.cizelge_sec)
         self.s.kaydirildi.connect(self.bekle.start)
         self.s.kaydirildi.connect(self._yer_goster)
         if self.VERI:
@@ -552,6 +558,8 @@ class DuzenStudyo(Studyo):
         ek.addSeparator()
         E(ek, "İkon ekle...", self.ikon_sec, "Ctrl+Shift+I")
         E(ek, "QR kod...", self.qr_sec, "Ctrl+Shift+Q")
+        E(ek, "Barkod...", self.barkod_sec)
+        E(ek, "Tablo ve grafik...", self.cizelge_sec)
         E(ek, "Şekle fotoğraf koy...", self.sekle_foto, "Ctrl+Shift+F")
         ek.addSeparator()
         m.insertActions(ilk, ek.actions())
@@ -563,10 +571,12 @@ class DuzenStudyo(Studyo):
 
     def _yuzen_kur(self, m):
         c = self.yuzen = yuzen.YuzenCubuk(self.s, self._yuzen_yeri, self._yuzen_duzenle)
-        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+J)", self.cogalt), ("yukari", "yukari", "Bir üste taşı (Ctrl+])", lambda: self.sirala(1)),
-                  ("asagi", "asagi", "Bir alta taşı (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
-                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
-            c.ekle(*x)
+        c.ekle("kopyala", "kopyala", "Çoğalt (Ctrl+J)", self.cogalt)
+        c.ekle("sil", "sil", "Sil (Delete)", self.sil)
+        c.ekle("kilit", "kilit", "Kilidi aç (Ctrl+Alt+L)", self.kilitle)
+        c.ayrac()
+        c.diger_ekle((("yukari", "one", "Bir üste taşı", "Ctrl+]", lambda: self.sirala(1)), ("asagi", "arkaya", "Bir alta taşı", "Ctrl+[", lambda: self.sirala(-1)), None,
+                      ("grup", "grup", "Grupla", "Ctrl+G", self.grupla), ("kilit", "kilitacik", "Kilitle", "Ctrl+Alt+L", self.kilitle)))
         yuzen.menuye_ekle(self, m, c)
 
     def _yuzen_yeri(self):
@@ -580,12 +590,8 @@ class DuzenStudyo(Studyo):
         return s.gorunus().mapRect(kutusu(s.secililer())) if s.secililer() else None
 
     def _yuzen_duzenle(self, c):
-        s = self.s.secililer()
-        kilit = all(k.kilit for k in s)
-        for ad, b in c.d.items():
-            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(self.s.birimler()) > 1))
-        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
-        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
+        c.kilit_goster(all(k.kilit for k in self.s.secililer()))
+        c.e["grup"].setVisible(len(self.s.birimler()) > 1)
 
     def _ayar_dosyasi(self):
         return QSettings(str(self.VERI / "ayarlar.ini"), QSettings.IniFormat)
@@ -861,7 +867,7 @@ class DuzenStudyo(Studyo):
             for k in katmanlar:
                 k.x, k.y = k.x + self.s.w * 0.02, k.y + self.s.w * 0.02
         for k in katmanlar:
-            k.grup, k.kilit, k.bagli = en_cok + 1 + eski.index(k.grup) if k.grup else 0, False, None
+            k.grup, k.kilit = en_cok + 1 + eski.index(k.grup) if k.grup else 0, False
         katmanlar[0].kirp = False
         i = grup_sonu(L, next(i for i, x in enumerate(L) if x is secili[-1])) if secili else len(L)
         L[i:i] = katmanlar
@@ -911,6 +917,8 @@ class DuzenStudyo(Studyo):
 
     def _pano_ekle(self, bayt):
         _, _, katmanlar = proje_oku(io.BytesIO(bayt), self.METIN)
+        for k in katmanlar:
+            k.bagli = None
         orta = kutusu(katmanlar).center()
         if not QRectF(0, 0, self.s.w, self.s.h).contains(orta):  # daha büyük bir sayfadan geldi
             for k in katmanlar:
@@ -934,9 +942,10 @@ class DuzenStudyo(Studyo):
             k = L[i]
         return k if k and not k.kilit and cerceve_olur(k) else None
 
-    def foto_koy(self, im, ad, cerceve=None):
-        """Fotoğrafı çerçeveyi dolduracak boyda içine koyar; çerçevede fotoğraf varsa yerine geçer. Çerçevesiz: ortaya ekler."""
+    def foto_koy(self, im, ad, cerceve=None, bagli=None):
+        """Fotoğrafı çerçeveyi dolduracak boyda içine koyar; çerçevede fotoğraf varsa yerine geçer. Çerçevesiz: ortaya ekler. bagli: Katman.bagli"""
         k, L = Katman(ad, self.s.w / 2, self.s.h / 2, im), self.s.katmanlar
+        k.bagli = bagli
         if not cerceve:
             k.olcek = min(1, self.s.w * 0.8 / im.width(), self.s.h * 0.8 / im.height())
             self._ekle([k])
@@ -991,6 +1000,58 @@ class DuzenStudyo(Studyo):
     def qr_ekle(self, metin):
         boy = min(self.s.w, self.s.h) / 4
         self._ekle(qr.katmanlar(metin, (self.s.w - boy) / 2, (self.s.h - boy) / 2, boy))
+
+    def barkod_sec(self):
+        """Seçili katman barkodsa onu değiştirir, değilse yenisini ekler."""
+        import barkod
+        self.s.kalem_birak()
+        k = self.s.katman()
+        eski = k.vektor.get("barkod") if k and k.vektor and not k.kilit else None
+        d = barkod.BarkodPenceresi(self, eski)
+        if d.exec_() != QDialog.Accepted:
+            return
+        if eski:
+            self._bekleyeni_yaz()
+            barkod.yaz(k, d.deger(), next((z for z in self.s.katmanlar if k.grup and z.grup == k.grup and z.vektor and z.ad.startswith("Barkod zemini")), None))
+            self.adim()
+        else:
+            self.barkod_ekle(d.deger())
+
+    def barkod_ekle(self, b):
+        """Baskı belgesinde standart boyda, ekran tasarımında tuvalin üçte biri eninde."""
+        import barkod
+        dpi = getattr(self, "bilgi", {}).get("dpi", 96)
+        ince = barkod.TURLER[b["tur"]][2] / 25.4 * dpi if dpi != 96 else self.s.w / 3 / 110
+        z = barkod.katmanlar(b, 0, 0, ince)[0]
+        ince *= min(1, 0.9 * self.s.w / z.vektor["w"], 0.9 * self.s.h / z.vektor["h"])
+        self._ekle(barkod.katmanlar(b, self.s.w / 2, self.s.h / 2, ince))
+
+    def cizelge_sec(self):
+        """Seçili katman bir tablonun ya da grafiğin parçasıysa onu değiştirir, değilse yenisini ekler."""
+        import cizelge
+        self.s.kalem_birak()
+        self._bekleyeni_yaz()
+        L, k = self.s.katmanlar, self.s.katman()
+        parca = bool(k and k.vektor and k.vektor.get("cizelge")) and len(self.s.birimler()) < 2
+        eski = cizelge.tasiyan(L, k) if parca else None
+        if parca and (k.kilit or not eski or not eski.grup):
+            self.statusBar().showMessage("Öğe kilitli." if k.kilit else "Grubu çözülmüş. Verisini değiştirmek için bütün parçalarını seçip Ctrl+G ile grupla.", 8000)
+            return
+        w, dpi = self.s.w, getattr(self, "bilgi", {}).get("dpi", 96)
+        c = eski.vektor["cizelge"] if eski else {"tur": "tablo", "veri": cizelge.ORNEK["tablo"], "ad": "", "baslik": True, "deger": True, "renk": cizelge.RENKLER[0],
+                                                 "en": w * 0.7, "yuk": w * 0.42, "boy": 10 / 72 * dpi if dpi != 96 else max(4, w / 45)}
+        d = cizelge.CizelgePenceresi(self, c)
+        if d.exec_() != QDialog.Accepted:
+            return
+        if not eski:
+            self._ekle(cizelge.katmanlar(d.deger(), w / 2, self.s.h / 2))
+            return
+        eskiler = [eski, *(z for z in L if z is not eski and z.grup == eski.grup and z.vektor and z.vektor.get("cizelge"))]
+        yeni = cizelge.yenile(eskiler, d.deger())
+        i = next(i for i, z in enumerate(L) if any(z is e for e in eskiler))
+        self.s.katmanlar = [z for z in L[:i]] + yeni + [z for z in L[i:] if not any(z is e for e in eskiler)]
+        self.s.aktif, self.s.ek = i + len(yeni) - 1, yeni
+        self.adim()
 
     METIN = Katman  # yazı katmanının sınıfı
 

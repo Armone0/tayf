@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Umay'ın sol panelinin parçaları: tıklanan ya da tuvale sürüklenen kutucuk ve kutucuk ızgarası."""
-from PyQt5.QtCore import QMimeData, QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QDrag, QPainter, QPainterPath, QPen, QPixmap, QTransform
+"""Umay'ın yan panellerinin parçaları: tıklanan ya da tuvale sürüklenen kutucuk, kutucuk ızgarası, kayan alanın solan kenarı."""
+from PyQt5.QtCore import QEvent, QMimeData, QPointF, QRectF, Qt
+from PyQt5.QtGui import QColor, QDrag, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PyQt5.QtWidgets import QAbstractButton, QApplication, QGridLayout, QLabel, QVBoxLayout, QWidget
 
 import tema
 from katman import bos, katmanlari_ciz
-from parcalar import VURGU
+from parcalar import VURGU, kart
 
 TASI = "application/x-tayf-malzeme"  # soldan tuvale sürüklenen; ne olduğu Kutucuk.tasinan'da
 
@@ -102,15 +102,18 @@ class Kutucuk(QAbstractButton):
 
 
 class Izgara(QWidget):
-    """Başlığı ve sütunlu kutucukları olan bölüm; suz() adı uymayanları gizler ve kalanları toplar."""
+    """Sütunlu kutucuklar; başlığı varsa kendi kartında durur (kartli=False: yalnız başlık). suz() adı uymayanları gizler ve kalanları toplar."""
 
-    def __init__(self, baslik, sutun, kutucuklar=(), aralik=6):
-        super().__init__()
-        d = QVBoxLayout(self)
-        d.setContentsMargins(0, 0, 0, 10)
+    def __init__(self, baslik, sutun, kutucuklar=(), aralik=6, kartli=True):
+        super().__init__(objectName="bosluk")
+        self.ic = d = QVBoxLayout(self)
+        d.setContentsMargins(0, 0, 0, 0)
         d.setSpacing(6)
         self.sutun, self.kutucuklar = sutun, []
-        if baslik:
+        if baslik and kartli:
+            self.ic = d = kart(d, baslik)
+            d.setSpacing(8)
+        elif baslik:
             d.addWidget(QLabel(baslik, objectName="grup"))
         self.g = QGridLayout()
         self.g.setSpacing(aralik)
@@ -136,3 +139,36 @@ class Izgara(QWidget):
         if self.parent() or not kalan:  # düzene girmeden gösterilen parça ayrı pencere olarak açılır
             self.setVisible(bool(kalan))
         return len(kalan)
+
+
+class Solma(QWidget):
+    """Kayan alanın alt kenarı: aşağıda daha varsa içerik keskin kesilmez, zemine doğru solar."""
+    BOY = 22
+
+    def __init__(self, alan):
+        super().__init__(alan)
+        self.alan = alan
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        alan.installEventFilter(self)
+        c = alan.verticalScrollBar()
+        c.valueChanged.connect(self._yer)
+        c.rangeChanged.connect(self._yer)
+        self._yer()
+
+    def _yer(self, *_):
+        c, v = self.alan.verticalScrollBar(), self.alan.viewport().geometry()
+        self.setGeometry(v.x(), v.bottom() + 1 - self.BOY, v.width(), self.BOY)
+        self.setVisible(c.value() < c.maximum())
+        self.raise_()
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Resize:
+            self._yer()
+        return False
+
+    def paintEvent(self, _):
+        c, g, r = QPainter(self), QLinearGradient(0, 0, 0, self.BOY), QColor(tema.PANEL)
+        g.setColorAt(1, r)
+        r.setAlpha(0)
+        g.setColorAt(0, r)
+        c.fillRect(self.rect(), g)

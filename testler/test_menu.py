@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Ana menü: modül seçme, tek pencere, açık işlerin kartları, dosyayla açılış, kapanış. Çalıştır: python testler/test_menu.py [görüntü klasörü]"""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QEvent, QObject, QPointF, Qt
+from PyQt5.QtCore import QEvent, QEventLoop, QObject, QPointF, Qt, QTimer
 from PyQt5.QtGui import QColor
 from PyQt5.QtNetwork import QLocalSocket
 from PyQt5.QtTest import QTest
@@ -26,6 +27,7 @@ import tema
 import tepsi
 import uygulama
 from menu import DALLAR, MODULLER
+from mockuppencere import MockupPenceresi
 from test_uygulama import bekle
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -59,6 +61,7 @@ def main(d):
     assert not m.findChildren(gecis.Gecis), "açılışta animasyon yok"
     assert gorunen(w) == ["menu"] and w.studyo is w.cizim is w.sayfa is None, "seçilmeyen modül açılmaz"
     assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
+    isik(w, m)
     for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
         m.resize(en, boy)
         for isler in ([None] * len(MODULLER), [{"ad": "uzun bir dosya adı " * 5, "durum": "Kaydedilmedi", "uyari": True}] * len(MODULLER)):
@@ -148,6 +151,104 @@ def main(d):
     ekran(d)
     print("tamam ekran")
     del uyg
+
+
+def akis(m, boy):
+    """Işık bu boydaki pencerede iki saniye kendi hâline bırakılır: saniyedeki kare, bir karenin süresi, işlemci payı."""
+    eski, sayi = m.size(), []
+    m.resize(*boy)
+    dongu = QEventLoop()
+    QTimer.singleShot(300, dongu.quit)
+    dongu.exec_()
+    m.isik.ciz, asil = lambda *a: sayi.append(0) or asil(*a), m.isik.ciz
+    bas, islem = time.perf_counter(), time.process_time()
+    QTimer.singleShot(2000, dongu.quit)
+    dongu.exec_()
+    sn, islem = time.perf_counter() - bas, time.process_time() - islem
+    del m.isik.ciz
+    s = [time.perf_counter()]
+    for _ in range(30):
+        m._isik_ilerle()
+        s.append(time.perf_counter())
+    boy = m.width(), m.height()
+    m.resize(eski)
+    return boy, f"kare/sn {len(sayi) / sn:.0f}", f"kare (ms) {sorted(b - a for a, b in zip(s, s[1:]))[15] * 1000:.1f}", f"işlemci %{100 * islem / sn:.0f}"
+
+
+OLCEK = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np
+from PyQt5.QtGui import QImage
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication
+import gecis, menu, menuisik, tema
+uyg = QApplication([])
+gecis.animasyon_acik = lambda: False  # kareleri test ilerletir
+m = menu.AnaMenu(lambda: True)
+m.resize(1100, 700)
+m.show()
+QTest.qWait(50)
+m.girdi = None
+def bak():
+    r = m.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    a = np.frombuffer(r.constBits().asstring(r.sizeInBytes()), np.uint8).reshape(r.height(), -1, 4)
+    n = a.shape[1] * 2 // 3  # üstte sağdaki düğmelere kadar yalnız ışık vardır
+    return a[:20, :n].copy(), m.isik.nokta[:20, :n].copy()
+ilk, _ = bak()
+for _ in range(20):
+    m.isik.ilerle(0.1)
+    m.isik.ciz(*m._noktalar())
+son, isik = bak()
+print(m.devicePixelRatioF(), bool((ilk != son).any()), bool((son[..., :3] == isik[..., :3]).all()))
+for ad in tema.TEMALAR:  # tema değişince zemin de değişir, eski temanınki kalmaz
+    tema.uygula(ad)
+    m.update()
+    son, isik = bak()
+    z = tema.QColor(menuisik.zemin()).getRgb()[2::-1]
+    print(bool((son[..., :3] == isik[..., :3]).all() and abs(np.median(son[..., :3], (0, 1)) - z).max() < 60))
+"""
+
+
+def olcek():
+    """Windows'un ölçeği ne olursa olsun ışığın yeni karesi ekrana gelir, noktası noktasına aynıdır ve temayla değişir."""
+    for o in ("1", "1.25", "1.5", "2"):
+        r = subprocess.run([sys.executable, "-c", OLCEK, str(ortam.KOK / "tayf")], env={**os.environ, "QT_SCALE_FACTOR": o}, capture_output=True, text=True, timeout=60)
+        assert r.stdout.split() == [str(float(o)), "True", "True"] + ["True"] * len(tema.TEMALAR), (o, r.stdout, r.stderr)
+
+
+def isik(w, m):
+    """Açılışta kartlar sırayla gelir; ışık yalnız menü ekrandayken akar, ayarı ya da animasyonlar kapanınca durur."""
+    bekle(lambda: m.girdi is None, 5)
+    assert all(k.geometry() == k.yer and k.giris == 1 for k in m.kartlar)
+    k = m.kartlar[2]  # üstüne gelinen kart kalkar, alt kenarı yerinde kalır
+    m.vurgula(k)
+    assert k.dal in m.akan
+    bekle(lambda: not m.adimla.isActive(), 5)
+    assert k.geometry().top() < k.yer.top() and k.geometry().bottom() == k.yer.bottom() and not m.akan
+    m._gec(None)
+    bekle(lambda: not m.adimla.isActive(), 5)
+    assert k.geometry() == k.yer
+    t = m.isik.t
+    bekle(lambda: m.isik.t > t, 5)
+    print("ışık", *akis(m, (1920, 1040)))
+    olcek()
+    w.bolume_git(8)
+    assert not m.isik_adim.isActive(), "modüldeyken çalışmaz"
+    w.menu_goster()
+    assert m.isik_adim.isActive()
+    bekle(lambda: not m.findChildren(gecis.Gecis), 5)
+    w.ayar.setValue("menu_isigi", False)
+    w.ayarlari_uygula()
+    zemin = QColor(m.grab().toImage().pixel(3, 3)).name()
+    assert not m.isik_adim.isActive() and zemin == tema.TUVAL
+    w.ayar.remove("menu_isigi")
+    acik, gecis.animasyon_acik = gecis.animasyon_acik, lambda: False
+    w.ayarlari_uygula()
+    assert not m.isik_adim.isActive(), "animasyonlar kapalıyken kıpırdamaz"
+    gecis.animasyon_acik = acik
+    w.ayarlari_uygula()
+    assert m.isik_adim.isActive()
 
 
 def carpi(p):
@@ -356,6 +457,16 @@ def gonder(d, yol, im):
         w.bolume_git(p.BOLUM)
         eylem(p, "Akana").trigger()
         assert w.tahta.isVisible() and gorunen(w) == [] and len(w.tahta.b.ogeler) == i and all(o.tur == "resim" for o in w.tahta.b.ogeler), p.AD
+    # Tulpar ve Ulukayın'dan Mockup'a: pencere Ülgen'in üstünde, işin bütünüyle açılır; Ülgen'deki iş yerinde kalır
+    gelen, sakla = [], MockupPenceresi.exec_
+    MockupPenceresi.exec_ = lambda m: gelen.append((m.tasarim, m.ad)) or m.reject()
+    for p in (c, s):
+        w.bolume_git(p.BOLUM)
+        eylem(p, "Mockup").trigger()
+        t, ad = gelen.pop()
+        assert gorunen(w) == ["ulgen"] and len(st.s.katmanlar) == 1 and ad == Path(p.ad).stem and not gelen, p.AD
+        assert abs(t.shape[1] / t.shape[0] - p.s.w / p.s.h) < 0.01 and (t[2, 2] == 255).all(), "kâğıdıyla, bütün sayfa"
+    MockupPenceresi.exec_ = sakla
     w.tahta.kayitli = w.tahta.b
     for p in (st, c, s):
         p.kayitli = p.sira
@@ -366,7 +477,7 @@ def paneller(d):
     """Korkut dışında her modülün sol ve sağ paneli ayrı ayrı gizlenir; iş ortada kalır, eğitim panelleri geri açar."""
     w = uygulama.Pencere()
     w.menu_goster()
-    for i in (0, 1, 2, 3, 5, 7, 8, 6):
+    for i in (0, 1, 2, 3, 5, 7, 8, 9, 6):
         w.bolume_git(i)
         p = w.ekrandaki()
         p.setWindowState(Qt.WindowNoState)

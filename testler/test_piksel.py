@@ -7,21 +7,26 @@ import json
 import os
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
-from PyQt5.QtGui import QImage, QMouseEvent, QWheelEvent
+from PyQt5.QtGui import QImage, QMouseEvent, QRegion, QWheelEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import halka
 import piksel as P
 import pikselarac as A
+import pikselcesit as Z
 import pikselciz as C
+import pikselfilm as V
 import pikselfoto as F
+import pikselhazir as H
 import pikselkare as K
 import pikselkaro as R
 import pikseltablo as T
@@ -622,6 +627,144 @@ def test_palete_uydurma():
         assert np.array_equal(F.renklere_indir(tam, p, t), tam), "palette olan renk değişmez"
 
 
+def test_hazir_hareketler():
+    a = np.zeros((24, 16, 4), np.uint8)
+    a[14:22, 5:10] = P.renk(KIRMIZI)
+    a[14, 5:10] = P.renk(YESIL)
+    kilitli = dolu(16, 24, "#0000ff").copy()
+    kilitli[:, 3:] = 0
+    b = P.Belge(16, 24, (P.Kat(P.ZEMIN, dolu(16, 24, "#ffffff")), P.Kat("kilitli", P.dondur(kilitli), kilit=True), P.Kat("k", P.dondur(a))), ())
+    b = P.kareye(P.kare_ekle(b, 0, 0), 0)
+    s = H.hareket(b, "zipla", 8, 8, 80)
+    L = P.tum(s, s.katmanlar[2])
+    assert len(s.kareler) == 9 and s.kareler == (80,) * 8 + (100,) and s.kare == 0 and s.etiketler == (P.Etiket("Zıplama", 0, 7),)
+    k = [P.kutusu(x[..., 3] > 0) for x in L]
+    assert L[0] is b.katmanlar[2].im and L[8] is b.katmanlar[2].imler[1] and k[4] == (5, 6, 10, 14), "tepede biçim aynı, 8 piksel yukarıda"
+    assert k[1][3] == k[7][3] == 22 and k[1][1] > 14 and k[1][2] - k[1][0] > 5 and all(x[0] + x[2] == 15 for x in k), "çömelirken ayak ve orta yerinde"
+    renkler = {P.onalti(x) for im in L for x in im[im[..., 3] > 0]}
+    assert renkler == {KIRMIZI, YESIL}
+    assert all(x is b.katmanlar[i].im for i in (0, 1) for x in P.tum(s, s.katmanlar[i])), "zemin ve kilitli katman oynamaz"
+    s = H.hareket(b, "salla", 3, 8, 120)
+    L = P.tum(s, s.katmanlar[2])
+    assert P.kutusu(L[2][14:15, :, 3] > 0)[::2] == (8, 13) and P.kutusu(L[6][14:15, :, 3] > 0)[::2] == (2, 7) and all(np.array_equal(x[21], a[21]) for x in L)
+    s = H.hareket(b, "yanip", 1, 4, 250)
+    assert [bool(x.any()) for x in P.tum(s, s.katmanlar[2])] == [True, False, True, False, True]
+    # seçim varsa yalnız o parça oynar
+    secim = np.zeros((24, 16), bool)
+    secim[14:16] = True
+    s = H.hareket(b._replace(secim=P.dondur(secim)), "yanip", 1, 2, 250)
+    assert P.kutusu(P.tum(s, s.katmanlar[2])[1][..., 3] > 0) == (5, 16, 10, 22)
+    hata_mi(lambda: H.hareket(b, "zipla", 8, 8, 80, 1))
+    hata_mi(lambda: H.hareket(b._replace(katmanlar=b.katmanlar[:2]), "salla", 8, 8, 80))
+    p = pencere(16, 24)
+    p.adim(b)
+    pen = H.HareketPenceresi(p, p.b, 2, p.s.zemin)
+    assert len(pen.v) == 8 and pen.tamam.isEnabled() and pen.deger()["guc"] == 3
+    pen.guc.setValue(20)
+    assert "kesilir" in pen.bilgi.text()
+    pen.tur.setCurrentIndex(2)
+    assert len(pen.v) == 2 and not pen.guc.isEnabled() and pen.ms.value() == 250
+    pen.saat.stop()
+    n = p.sira
+    p.hareket_ekle(**pen.deger())
+    assert p.sira == n + 1 and len(p.b.kareler) == 3 and p.kare_secim == (0, 1) and p.aralik.count() == 2
+    p.kayitli = p.b
+    p.close()
+
+
+def test_renk_cesitleri(d):
+    r = P.PALETLER["Tayf 32"]
+    a = np.zeros((4, 8, 4), np.uint8)
+    for x, k in enumerate(("#86303a", "#c4483f", "#e57a4e", "#35a66f", "#16141c", "#cfcad3", "#c4483f")):
+        a[:, x] = P.renk(k)
+    b = P.kare_ekle(P.Belge(8, 4, (P.Kat("kilitli", P.dondur(a.copy()), kilit=True), P.Kat("k", P.dondur(a))), r), 0, 0)
+    renkler, n = Z.renkleri_say(b)
+    i = Z.aile(renkler, n)
+    assert {P.onalti(x) for x in renkler[i]} == {"#86303a", "#c4483f", "#e57a4e"}, "yeşil, siyah ve gri ayrı"
+    L0 = A.lab(A.rgbler(["#86303a", "#c4483f"]))[:, 0]
+    for k, (_, ton) in Z.CESITLER.items():
+        s = Z.cesitle(b, renkler[i], n[i], k)
+        im = s.katmanlar[1].im
+        assert np.array_equal(im[:, 3:6], a[:, 3:6]) and np.array_equal(im[..., 3], a[..., 3]) and s.katmanlar[0].im is b.katmanlar[0].im
+        assert s.katmanlar[1].imler[0] is im, "kareler ortak kalır"
+        assert np.abs(A.lab(im[0, :2, :3])[:, 0] - L0).max() < 3, "koyuluk aynı"
+        assert P.onalti(im[0, 1]) in s.palet and "#c4483f" not in s.palet
+        h, c = Z._ton(im[0, 1:2, :3])[2][0], Z._ton(im[0, 1:2, :3])[1][0]
+        assert c < 2 if ton is None else abs((h - ton + 180) % 360 - 180) < 25, k
+    # aile 0 derecenin iki yanındaysa da tektir
+    r2 = A.rgbler(["#c04070", "#c04050", "#3050c0"])
+    assert len(Z.aile(r2, np.array([5, 5, 1]))) == 2 and not len(Z.aile(A.rgbler(["#808080"]), np.array([1])))
+    p = pencere(8, 4)
+    p.adim(b._replace(kareler=b.kareler))
+    pen = Z.CesitPenceresi(p, p.b, p.s.zemin)
+    assert pen.secilen() == ["kirmizi", "yesil", "mavi"] and pen.tamam.isEnabled() and not pen.dugmeler["mor"].icon().isNull()
+    pen.nereye.setCurrentIndex(pen.nereye.findData("cizim"))
+    assert not pen.tamam.isEnabled()
+    yesil = next(q for q, x in enumerate(pen.renkler.r) if P.onalti(x) == "#35a66f")
+    QTest.mouseClick(pen.renkler, Qt.LeftButton, pos=QPoint(yesil * 26 + 13, 13))
+    assert P.onalti(pen.cesit("mor").katmanlar[1].im[0, 3]) != "#35a66f"
+    belgeler = {k: pen.cesit(k) for k in pen.secilen()}
+    for tur in (".png", ".gif", ".tpx"):
+        p.cesit_aktar(d / f"kahraman{tur}", belgeler, tur)
+        assert all((d / f"kahraman-{k}{tur}").exists() for k in belgeler)
+    assert np.array_equal(P.oku(d / "kahraman-mavi.tpx").katmanlar[1].im, belgeler["mavi"].katmanlar[1].im)
+    p.cesit_aktar(d / "yan.png", belgeler, "yan")
+    assert Image.open(d / "yan.png").size == (26, 4)
+    p.kayitli = p.b
+    p.close()
+
+
+def test_film(d):
+    b = belge(dolu(8, 6, KIRMIZI), P.bos(8, 6))
+    beklenen, f = [], V.Film()
+    for i in range(7):
+        b = b.kat(1, im=P.boya(b.katmanlar[1].im, np.eye(6, 8, i, bool), P.renk(YESIL)), opaklik=1 if i < 5 else 0.5)
+        f.ekle(b)
+        f.ekle(b._replace(palet=("#000000",)))  # görünmeyen değişiklik adım değildir
+        beklenen.append(P.birlestir(b))
+    assert len(f.L) == 7 and all(np.array_equal(x, y) for x, y in zip(f.resimler(), beklenen))
+    assert len(V.Film(f.veri()[:-3]).L) == 6 and len(list(V.Film(f.veri()).resimler())) == 7
+    bozuk = V.Film(f.veri())
+    bozuk.L[3] = bozuk.L[3][:V.BAS.size] + b"x" * 9
+    assert len(list(bozuk.resimler())) == 3
+    buyuk = P.tuval_boyu(b, 12, 6, 2, 0)
+    f.ekle(buyuk)
+    v = V.video(f, 5)
+    assert (v.en, v.boy) == (12, 6) and len(v.kareler) == 8 and sum(v.kareler) == 5000 - v.kareler[0] + V.SON_BEKLE and not P.tum(v, v.katmanlar[0])[0][:, :2].any()
+    eski, V.ADIM_COK = V.ADIM_COK, 8
+    f.ekle(b)
+    V.ADIM_COK = eski
+    assert len(f.L) == 4 and np.array_equal(list(f.resimler())[-1], beklenen[-1])  # 9 adımdan 5; aradaki çıkınca son ikisi aynı kaldı
+    # pencerede: kaydedip açınca adımlar sürer, geri alınan girmez
+    p = pencere()
+    s = p.s
+    for i in range(4):
+        surukle(s, (3 * i, 3))
+    p.git(-1)
+    assert len(p._film_isi()().L) == 4
+    p.proje = str(d / "film.tpx")
+    assert p.kaydet()
+    p.proje_yukle(d / "film.tpx")
+    surukle(s, (10, 10))
+    f = p._film_isi()()
+    assert len(f.L) == 5 and np.array_equal(f.son, P.birlestir(p.b))
+    pen = V.VideoPenceresi(p, f, s.zemin, True)
+    assert pen.kat.currentText() == "512 x 512" and len(pen.v.kareler) == 5
+    pen.saat.stop()
+    p.video_aktar(d / "video.gif", pen.v, 2)
+    with Image.open(d / "video.gif") as im:
+        assert im.n_frames == 5 and im.size == (32, 32)
+    # geçmişten düşen adım filmde kalır
+    eski, C.GECMIS_BELLEK = C.GECMIS_BELLEK, 5000
+    for i in range(8):
+        surukle(s, (2 * i, 12))
+    C.GECMIS_BELLEK = eski
+    assert len(p.gecmis) < 6 and len(p._film_isi()().L) == 13
+    p.film_sakla = False
+    assert p.kaydet() and V.film_oku(p.proje)[1] is False and "film.bin" not in zipfile.ZipFile(p.proje).namelist()
+    p.close()
+
+
 def test_sikisik_satir_ve_birlestirme():
     for tip in (0, 1):
         a, b = Y.yazi_maskesi("AB\nCD", tip), Y.yazi_maskesi("AB\nCD", tip, satir=-3)
@@ -743,6 +886,120 @@ def test_cizme():
     assert p.sira == n and p.statusBar().currentMessage()
     p.kayitli = p.b
     p.close()
+
+
+def test_parca_yenileme():
+    """Çizerken ve gezinirken yalnız değişen yer yenilenir; ekranda kalan görüntü baştan çizilmişle aynıdır."""
+    p = pencere(128, 128)
+    p.kat_ekle()
+    QApplication.processEvents()
+    s = p.s
+    s.underMouse = lambda: True  # testte gerçek fare yok, fırça izi yine de çizilsin
+    oran = s.devicePixelRatioF()
+    ekran = QImage(s.size() * oran, QImage.Format_RGB32)
+    ekran.setDevicePixelRatio(oran)
+    kirli = [QRegion(s.rect())]
+    s.update = lambda *r: kirli.append(QRegion(r[0]) if r else QRegion(s.rect()))
+    alanlar = []
+
+    def bak(ad):
+        bolge = QRegion()
+        for r in kirli:
+            bolge |= r
+        kirli.clear()
+        bolge &= s.rect()
+        if not bolge.isEmpty():
+            s.render(ekran, bolge.boundingRect().topLeft(), bolge)
+        alanlar.append(sum(r.width() * r.height() for r in bolge.rects()) / (s.width() * s.height()))
+        tam = QImage(ekran.size(), QImage.Format_RGB32)
+        tam.setDevicePixelRatio(oran)
+        s.render(tam)
+        a, b = (np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4)[..., :3].astype(int) for im in (ekran, tam))
+        fark = np.abs(a - b).max(2)
+        assert fark.max() <= 3, (ad, fark.max(), np.argwhere(fark > 3)[:4])
+
+    bak("ilk")
+    for boy, ayna, n in ((1, False, s.n), (5, True, s.n), (3, False, 9), (4, True, 2)):
+        s.ayar.update(boy=boy, ayna_x=ayna)
+        s.n = n
+        s.update()
+        for arac in ("kalem", "silgi", "cizgi", "dikdortgen", "elips", "sprey", "golge", "secim"):
+            p._arac(arac)
+            bak(arac)
+            for q in ((40, 40), (50, 44), (70, 60)):
+                fare(s, QEvent.MouseMove, q, Qt.NoButton)
+                bak((arac, "gezinme", q))
+            fare(s, QEvent.MouseButtonPress, (40, 40))
+            bak((arac, "basma"))
+            for q in ((60, 50), (90, 70), (45, 48)):
+                fare(s, QEvent.MouseMove, q)
+                bak((arac, q))
+            fare(s, QEvent.MouseButtonRelease, (45, 48))
+            bak((arac, "bırakma"))
+        s._sec(None)
+    assert sorted(alanlar)[len(alanlar) // 3] < 0.2, sorted(alanlar)[::20]
+    del s.update, s.underMouse
+
+    def olc(f):
+        L = []
+        for i in range(5):
+            f(i)
+            t = time.perf_counter()
+            QApplication.processEvents()
+            L.append((time.perf_counter() - t) * 1000)
+        return sorted(L)[2]
+
+    p._arac("kalem")
+    p.showNormal()
+    p.resize(1900, 1000)
+    p.yeni(512, 512)
+    QApplication.processEvents()
+    s.n, s.kay = 4, (0, 0)  # ızgara görünsün
+    s.update()
+    QApplication.processEvents()
+    tam = olc(lambda i: s.update())
+    gezinme = olc(lambda i: fare(s, QEvent.MouseMove, (100 + 9 * i, 90), Qt.NoButton))
+    fare(s, QEvent.MouseButtonPress, (100, 100))
+    kalem = olc(lambda i: fare(s, QEvent.MouseMove, (110 + 9 * i, 110)))
+    fare(s, QEvent.MouseButtonRelease, (140, 110))
+    print(f"   piksel tuvali (ms): baştan {tam:.1f}, gezinirken {gezinme:.1f}, çizerken {kalem:.1f}")
+    p.kayitli = p.b
+    p.close()
+
+
+def test_kalem_halkasi():
+    """Ctrl + sağ tık halkayı açar; düz sağ tık ikinci renkle çizmeye devam eder."""
+    p = pencere()
+    s = p.s
+    p.palet_yaz(P.PALETLER["Tayf 32"])
+
+    def ac():
+        fare(s, QEvent.MouseButtonPress, (8, 8), Qt.RightButton, Qt.ControlModifier)
+        h = [h for h in s.findChildren(halka.Halka) if not h.kapaniyor]
+        assert len(h) == 1 and h[0].basili and s.is_ is None
+        QTest.qWait(350)
+        return h[0], {d.ad: no for no, d, *_ in h[0]._dilimler()}
+    h, no = ac()
+    assert len(no) == len(C.HALKA_ARACLARI) + 32 + 1 + 4 and p.sira == 1, "çizime dokunmadı"
+    for ad, k in no.items():  # sıkışık iki sırada da imlecin altındaki dilim doğru
+        assert h.bul(h.yeri(k)) == k, ad
+    h.sec(no["#c4483f"])
+    h.sec(no["4 piksel"])
+    assert s.renkler == ["#c4483f", YESIL] and s.ayar["boy"] == 4 and not h.kapaniyor and h.dilim(no["#c4483f"]).secili
+    h.sec("orta")
+    assert s.renkler == [YESIL, "#c4483f"] and not h.kapaniyor
+    h.sec(no["Doldur"])
+    QTest.qWait(200)
+    assert s.arac == "doldur" and p.e_arac["doldur"].isChecked()
+    for palet, sayi in (("Dört yeşil", 4), (tuple(f"#{i:06x}" for i in range(100)), C.HALKA_RENK[1])):
+        p.palet_yaz(P.PALETLER.get(palet, palet) if isinstance(palet, str) else palet)
+        h, no = ac()
+        assert len(no) == len(C.HALKA_ARACLARI) + sayi + 5
+        h.kapat(True)
+    p._arac("kalem")
+    p._boy(1)
+    surukle(s, (2, 2), (5, 2), dugme=Qt.RightButton)
+    assert len(dolular(p, "#c4483f")) == 4 and not [h for h in s.findChildren(halka.Halka) if not h.kapaniyor]
 
 
 def test_ayna_ve_secenekler():

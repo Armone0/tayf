@@ -405,7 +405,12 @@ def birlestir(b, kutu=None, yerine=None):
         if sonuc is None and k.opaklik >= 1:
             sonuc = ust.copy()
         else:
-            sonuc = ust_uste(np.zeros_like(ust) if sonuc is None else sonuc, ust, k.opaklik, k.karisim)
+            sonuc = np.zeros_like(ust) if sonuc is None else sonuc
+            dolu = kutusu(ust[..., 3] > 0)  # boş yerler hesaba girmez
+            if dolu:
+                a, c, d, e = dolu
+                sonuc[c:e, a:d] = ust_uste(sonuc[c:e, a:d], ust[c:e, a:d], k.opaklik, k.karisim)
+            sonuc[sonuc[..., 3] == 0] = 0
     return np.zeros((y1 - y0, x1 - x0, 4), np.uint8) if sonuc is None else sonuc
 
 
@@ -835,8 +840,9 @@ def _boyu_denetle(en, boy):
         raise ValueError(f"Resim {en} x {boy} piksel. Piksel çizimi en çok {EN_COK} x {EN_COK} olabilir.")
 
 
-def yaz(b):
-    """Proje dosyasının (.tpx) baytları. Kareler arasında aynı kalan resim bir kez yazılır."""
+def yaz(b, film=b""):
+    """Proje dosyasının (.tpx) baytları. Kareler arasında aynı kalan resim bir kez yazılır.
+    film: çizim videosunun adımları (pikselfilm); None: saklanmasın."""
     t, adlar = io.BytesIO(), {}
     with zipfile.ZipFile(t, "w", zipfile.ZIP_DEFLATED) as z:
         katmanlar = []
@@ -848,6 +854,8 @@ def yaz(b):
                     z.writestr(f"{i}-{j}.png", png(im), zipfile.ZIP_STORED)
                 L.append(adlar[id(im)])
             katmanlar.append({"ad": k.ad, "gorunur": k.gorunur, "opaklik": k.opaklik, "kareler": L, "karisim": k.karisim, "grup": k.grup, "bag": k.bag, "karo": k.karo, "kilit": k.kilit})
+        if film or film is None:
+            z.writestr("film.yok" if film is None else "film.bin", film or b"", zipfile.ZIP_STORED)
         if b.karolar:
             z.writestr("karolar.png", png(np.concatenate(b.karolar)), zipfile.ZIP_STORED)
         if b.ornek:

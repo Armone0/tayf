@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Ana menü kapatılınca Tayf'ın saatin yanında beklemesi (Ayarlar > Genel, kapalı gelir) ve oradan dönmesi."""
+"""Ana menü kapatılınca Tayf'ın saatin yanında beklemesi (Ayarlar > Genel, kapalı gelir) ve oradan dönmesi; masaüstü halkasında seçilen modülün açık Tayf'a geçmesi."""
 import ctypes
 import sys
 from pathlib import Path
@@ -11,11 +11,11 @@ from PyQt5.QtNetwork import QLocalServer, QLocalSocket
 from PyQt5.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 import tema
-import yapay
+from moduller import MODULLER, kanal
 
 
 def _kanal(veri):
-    return yapay.kanal(veri) + "-uyandir"
+    return kanal(veri) + "-uyandir"
 
 
 def uyandir(veri, yol=""):
@@ -27,7 +27,8 @@ def uyandir(veri, yol=""):
     if sys.platform == "win32":
         ctypes.windll.user32.AllowSetForegroundWindow(-1)  # yoksa Windows bekleyeni öne getirmez, görev çubuğunda yanıp söner
     s.write(str(yol).encode() + b"\n")
-    return s.waitForBytesWritten(1000)
+    s.waitForDisconnected(2000)  # bekleyen okuyunca kapatır; Windows'ta erken kapanan kanalın yazısı kaybolabiliyor
+    return True
 
 
 class Tepsi(QObject):
@@ -47,7 +48,24 @@ class Tepsi(QObject):
         self.simge.messageClicked.connect(lambda: self.don())
         self.sunucu = QLocalServer(self)
         self.sunucu.setSocketOptions(QLocalServer.UserAccessOption)
-        self.sunucu.newConnection.connect(self._baglandi)
+        self.sunucu.newConnection.connect(lambda: self._baglandi(self.sunucu, self.don))
+        self.modul = QLocalServer(self)  # masaüstü halkası (simgehalka.py) seçilen modülü buraya yazar
+        self.modul.setSocketOptions(QLocalServer.UserAccessOption)
+        self.modul.newConnection.connect(lambda: self._baglandi(self.modul, self._modul_ac))
+
+    def dinle(self, veri):
+        self.modul.listen(kanal(veri) + "-modul")
+
+    def _modul_ac(self, metin):
+        if not metin.isdigit() or int(metin) >= len(MODULLER):
+            return
+        soru = QApplication.activeModalWidget()
+        if soru:  # önce ona cevap verilsin
+            soru.activateWindow()
+            return
+        if self.bekliyor:
+            self._birak()
+        self.P.bolume_git(int(metin))
 
     def gir(self):
         """Pencereleri gizleyip bekler. False: seçenek kapalı ya da saatin yanında yer yok."""
@@ -90,12 +108,14 @@ class Tepsi(QObject):
             elif not self.P.ekrandaki().isVisible():  # vazgeçildi
                 self.P.menu_goster()
 
-    def _baglandi(self):
-        s = self.sunucu.nextPendingConnection()
+    def _baglandi(self, sunucu, islev):
+        s = sunucu.nextPendingConnection()
         s.disconnected.connect(s.deleteLater)
 
         def oku():
             if s.canReadLine():
-                self.don(bytes(s.readLine(4096)).decode("utf-8", "replace").strip())
+                metin = bytes(s.readLine(4096)).decode("utf-8", "replace").strip()
+                s.disconnectFromServer()
+                islev(metin)
         s.readyRead.connect(oku)
         oku()

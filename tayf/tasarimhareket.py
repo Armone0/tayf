@@ -20,7 +20,7 @@ import hareket as H
 import tema
 from duzen import kutusu
 from katman import bos, dizi, katmanlari_ciz, taban
-from parcalar import Kaydirici
+from parcalar import Kaydirici, kart
 from sayfa import ana_sayfasi, sayfada
 
 GIF_FPS, GIF_UZUN = 12.5, 720
@@ -286,6 +286,7 @@ class HareketBolumu:
     def _hareket_bolumu(self, d):
         self._baslik(d, "Hareket", "Bir öğe seçiliyse ona, seçili değilse sayfadaki bütün öğelere sırayla uygulanır.")
         s = QHBoxLayout()
+        s.setSpacing(6)
         self.h_oynat = QPushButton(tema.simge("cal"), " Önizle")
         self.h_oynat.clicked.connect(self.hareket_onizle)
         s.addWidget(self.h_oynat, 1)
@@ -294,37 +295,32 @@ class HareketBolumu:
         b.clicked.connect(self.hareketli_aktar)
         s.addWidget(b, 1)
         d.addLayout(s)
+        sayfa, d = d, kart(d, "Öğenin hareketi")
         self.h_sec = {}
         for a, ad, adlar in (("giris", "Giriş", H.GIRISLER), ("cikis", "Çıkış", H.GIRISLER), ("surekli", "Sürekli", H.SUREKLILER)):
-            s = QHBoxLayout()
-            s.addWidget(QLabel(ad, objectName="ad"))
             o = self.h_sec[a] = QComboBox()
             o.setAccessibleName(f"{ad} hareketi")
             o.addItems(["Yok", *adlar])
             o.activated[str].connect(lambda x, a=a: self.hareket_ver(a, None if x == "Yok" else x))
-            s.addWidget(o, 1)
-            d.addLayout(s)
+            self._satir(d, ad, o)
         self.h_bas = Kaydirici("Başlama", 0, 100, 1, 0, arac=True, birim=" s", bolen=10)
         self.h_sure = Kaydirici("Süre", 1, 50, 1, 7, arac=True, birim=" s", bolen=10)
         for o, a in ((self.h_bas, "bas"), (self.h_sure, "sure")):
             o.degisti.connect(lambda v, a=a: self._hareket_alan(a, v / 10))
-            d.addWidget(o)
-        d.addSpacing(8)
-        d.addWidget(QLabel("Bütün sayfalar", objectName="grup"))
+            d.addWidget(o.yasla())
+        d = kart(sayfa, "Bütün sayfalar")
         self.h_sayfa = Kaydirici("Sayfa süresi", 10, 200, 1, round(H.SURE * 10), arac=True, birim=" s", bolen=10)
         self.h_sayfa.degisti.connect(lambda v: self._hareket_bilgi(sure=v / 10))
-        d.addWidget(self.h_sayfa)
-        s = QHBoxLayout()
-        s.addWidget(QLabel("Sayfa geçişi", objectName="ad"))
+        d.addWidget(self.h_sayfa.yasla())
         self.h_gecis = QComboBox()
         self.h_gecis.setAccessibleName("Sayfa geçişi")
         self.h_gecis.addItems(H.GECISLER)
         self.h_gecis.activated.connect(lambda i: self._hareket_bilgi(gecis=i))
-        s.addWidget(self.h_gecis, 1)
-        d.addLayout(s)
+        self._satir(d, "Sayfa geçişi", self.h_gecis)
         b = QPushButton("Bütün hareketleri kaldır")
         b.clicked.connect(self.hareket_kaldir)
         d.addWidget(b)
+        self._sunum_bolumu(kart(sayfa, "Sunum"))
         self._hareket_goster()
 
     def _hareket_goster(self):
@@ -339,6 +335,7 @@ class HareketBolumu:
             o.yaz(round(h.get(a, ilk) * 10))
         self.h_sayfa.yaz(round(self.bilgi.get("sure", H.SURE) * 10))
         self.h_gecis.setCurrentIndex(self.bilgi.get("gecis", 0))
+        self._not_goster()
 
     def _hareket_hedefi(self):
         """Seçilenler, içlerindeki fotoğraflarla birlikte."""

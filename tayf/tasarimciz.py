@@ -24,10 +24,12 @@ from parcalar import VURGU, Kaydirici, kart
 from sayfa import EN_COK, KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
-from tasarimparca import TASI, Izgara, Kutucuk, ciz
+from tasarimparca import TASI, Izgara, Kutucuk, Solma, ciz
 from tasarimsablon import SABLONLAR
 
-PANEL_EN = 292
+PANEL_EN = 300
+SAG_EN = 326
+AD_EN = 86  # yan panellerde adların genişliği; yanlarındaki kutular aynı çizgide başlar
 EN_COK_FOTO = 40
 
 
@@ -327,7 +329,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     VARSAYILAN, CIKTI = T.bilgi(1080, 1350), ("png", "jpg", "pdf")
     GONDER = (("Ayzıt'a, yeni fotoğraf olarak", "foto", "ac"), ("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"),
               ("Ülgen'deki işe katman olarak", "katman", "yeni"), ("Mergen'e, piksel çizim olarak", "piksel", "pikseller"),
-              ("Akana'daki tahtaya", "tahta", "tahta"), ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
+              ("Akana'daki tahtaya", "tahta", "tahta"), ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"),
+              ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))
     BOS_LISTE = "Henüz öğe yok."
     BOLUMLER = (("sablon", "Şablon", "sablon"), ("oge", "Öğe", "ogeler"), ("yazi", "Yazı", "yazi"), ("foto", "Fotoğraf", "ac"),
                 ("zemin", "Zemin", "zemin"), ("renk", "Renk", "palet"),
@@ -344,8 +347,27 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.kutu_panel.setParent(self.panel)  # Ulukayın'ın kutu ayarları burada görünmez, yerine yazi_panel
         self.kutu_panel.hide()
         self._yazi_paneli()
+        self._sag_duzeni()
         self.yigin = QStackedWidget()
         self.yigin.setFixedWidth(PANEL_EN)
+
+    def _sag_duzeni(self):
+        """Sağ panelin Umay'daki görünüşü: yazı ayarları üstte, adlar ve kutular aynı hizada, seçim yokken kısa açıklama."""
+        ic = self.secili_ic
+        ic.insertWidget(ic.indexOf(self.yer_panel), self.yazi_panel)
+        for o in self.ozellikler.findChildren(Kaydirici):
+            o.yasla(AD_EN)
+        self.karisim_satir.findChild(QLabel, "ad").setFixedWidth(AD_EN)
+        self.secimsiz = QLabel("Bir öğeye tıkla, ayarları burada açılsın.", objectName="ipucu", alignment=Qt.AlignCenter, wordWrap=True)
+        self.secimsiz.setContentsMargins(20, 28, 20, 28)
+        self.ozellikler.layout().insertWidget(0, self.secimsiz)
+        self.panel_alan.setMinimumWidth(SAG_EN)
+        self.panel.layout().setSpacing(8)
+        Solma(self.panel_alan)
+
+    def _ozet_goster(self):
+        super()._ozet_goster()
+        self.secimsiz.setVisible(bool(self.s.w) and not self.s.secililer())
 
     def _arac(self, ad):
         super()._arac(ad)
@@ -431,12 +453,10 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             k.yazi["efekt"] = yaziefekt.yeni(tur, k.yazi["renk"]) if tur else None
             k.degisti()
             return ciz([k], 200, 132, 62, 41, zemin="#15171c" if tur == "neon" else tema.DUGME if not tema.KOYU else "#4c4c56" if tur in ("golge", "kalkik") else "#2c2c31")
-        self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 64, 43, True, pay=0, birak=False), tur)
-                                                for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 4)
+        self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 66, 43, True, pay=0, birak=False), tur)
+                                                for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 6, kartli=False)
         f.addWidget(self.efekt_izgara)
-        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(objectName="bosluk"), None, {}
-        QVBoxLayout(self.efekt_panel).setContentsMargins(0, 0, 0, 0)
-        f.addWidget(self.efekt_panel)
+        f.addWidget(self.efekt_panel)  # öbür modüllerin Yazı görünüşü kartından
         self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel), self.yazi_panel)
 
     def _sayfa_paneli(self):
@@ -533,14 +553,16 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         if kod not in self.sayfa_i:
             ic = QWidget()
             d = QVBoxLayout(ic)
-            d.setContentsMargins(12, 12, 6, 12)
-            d.setSpacing(6)
+            ic.setFixedWidth(PANEL_EN - 7)  # kaydırma çubuğu çıkınca kartlar oynamasın
+            d.setContentsMargins(8, 10, 4, 10)
+            d.setSpacing(8)
             getattr(self, f"_{kod}_bolumu")(d)
             d.addStretch(1)
             alan = QScrollArea(widgetResizable=True)
             alan.setFrameShape(QScrollArea.NoFrame)
             alan.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
             alan.setWidget(ic)
+            Solma(alan)
             self.sayfa_i[kod] = self.yigin.addWidget(alan)
         self.acik_bolum = kod
         self.yigin.setCurrentIndex(self.sayfa_i[kod])
@@ -549,9 +571,23 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             self._renkleri_goster()
 
     def _baslik(self, d, metin, aciklama=None):
-        d.addWidget(QLabel(metin, objectName="altbaslik"))
+        s = QVBoxLayout()
+        s.setContentsMargins(4, 0, 4, 2)
+        s.setSpacing(3)
+        s.addWidget(QLabel(metin, objectName="bolumbaslik"))
         if aciklama:
-            d.addWidget(QLabel(aciklama, wordWrap=True, objectName="aciklama"))
+            s.addWidget(QLabel(aciklama, wordWrap=True, objectName="aciklama"))
+        d.addLayout(s)
+
+    @staticmethod
+    def _satir(d, ad, o):
+        """Kartta adı solda duran kutu."""
+        s, e = QHBoxLayout(), QLabel(ad, objectName="ad")
+        s.setSpacing(4)
+        e.setFixedWidth(AD_EN)
+        s.addWidget(e)
+        s.addWidget(o, 1)
+        d.addLayout(s)
 
     def _sablon_bolumu(self, d):
         self._baslik(d, "Hazır tasarımlar", "Birine tıkla, sonra yazısını ve fotoğrafını değiştir.")
@@ -559,6 +595,10 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         b.setToolTip("Canva'da yaptığın tasarımı da alır: orada Paylaş, İndir, PPTX")
         b.clicked.connect(lambda: self.ice_aktar())
         d.addWidget(b)
+        self.kendi_izgara = Izgara("Şablonlarım", 2)
+        d.addWidget(self.kendi_izgara)
+        d = kart(d, "Şablonlar")
+        d.setSpacing(8)
         self.tur = QComboBox()
         self.tur.setAccessibleName("Tasarım türü")
         self.tur.addItems(["Hepsi", *dict.fromkeys(t for _, t, _ in SABLONLAR)])
@@ -569,8 +609,6 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             return ciz(b["sayfalar"][0], b["bilgi"]["w"], b["bilgi"]["h"], 116, 140, zemin="#ffffff")
         self.sablon_izgara = Izgara(None, 2, [self._turlu(Kutucuk(ad, lambda f=uret: resim(f), lambda q, a=ad, f=uret: self.sablon_koy(f(), a), 128, 152, True, birak=False), tur)
                                               for ad, tur, uret in SABLONLAR])
-        self.kendi_izgara = Izgara("Şablonlarım", 2)
-        d.addWidget(self.kendi_izgara)
         d.addWidget(self.sablon_izgara)
         self.tur.currentTextChanged.connect(lambda t: self.sablon_izgara.suz(lambda k: t in ("Hepsi", k.tur)))
         self._sablonlarim()
@@ -704,12 +742,14 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     def _yazi_bolumu(self, d):
         self._baslik(d, "Yazı ekle", "Yazdıktan sonra sağdan tipini ve rengini değiştir.")
+        sayfa, d = d, kart(d, "Boş yazı")
+        d.setSpacing(6)
         for ad, boy, kalin in (("Başlık ekle", 20, True), ("Alt başlık ekle", 15, True), ("Metin ekle", 12, False)):
             b = QPushButton(ad)
             b.setStyleSheet(f"font-size: {boy}px; font-weight: {600 if kalin else 400}; padding: 10px; text-align: left")
             b.clicked.connect(lambda _, a=ad: self.hazir_yazi(a))
             d.addWidget(b)
-        d.addSpacing(8)
+        d = sayfa
         self._stil_bolumu(d)
         d.addWidget(Izgara("Hazır yazılar", 2, [Kutucuk(ad, lambda a=ad: ciz(T.kombin(a, 500, 325, 940, tema.YAZI, tema.VURGU), 1000, 650, 118, 78),
                                                         lambda q, a=ad: self.kombin_koy(a, q), 128, 88) for ad in T.KOMBINLER]))
@@ -720,9 +760,14 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         b.clicked.connect(self.foto_sec)
         d.addWidget(b)
         d.addWidget(self._cikar_dugmesi())
-        d.addSpacing(6)
-        self.foto_izgara = Izgara(None, 2)
+        self.foto_izgara = Izgara("Eklediklerin", 2)
         d.addWidget(self.foto_izgara)
+        self.foto_yok = QWidget(objectName="bos")
+        self.foto_yok.setAttribute(Qt.WA_StyledBackground)
+        s = QVBoxLayout(self.foto_yok)
+        s.setContentsMargins(20, 26, 20, 26)
+        s.addWidget(QLabel("Eklediğin fotoğraflar burada birikir, başka tasarımlarda da kullanırsın.", objectName="ipucu", alignment=Qt.AlignCenter, wordWrap=True))
+        d.addWidget(self.foto_yok)
         self._fotolari_oku()
         self._fotolari_goster()
 
@@ -752,6 +797,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     def _fotolari_goster(self):
         self.foto_izgara.doldur([Kutucuk(Path(y).name, lambda y=y: self._kucuk_foto(y), lambda q, y=y: self.foto_ekle(y, q), 128, 122, pay=5) for y in self.fotolar])
+        self.foto_yok.setVisible(not self.fotolar)
 
     def _zemin_bolumu(self, d):
         self._baslik(d, "Zemin")
@@ -767,16 +813,16 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
                 p.setDevicePixelRatio(2)
                 return p
             return resim
-        d.addWidget(Izgara("Düz renk", 6, [Kutucuk(r, renk(r), lambda _, r=r: self.zemin_koy(r), 39, 39, pay=0, birak=False) for r in T.DUZ_RENKLER], 5))
+        z = Izgara("Düz renk", 6, [Kutucuk(r, renk(r), lambda _, r=r: self.zemin_koy(r), 37, 37, pay=0, birak=False) for r in T.DUZ_RENKLER], 8)
+        d.addWidget(z)
         b = QPushButton("Başka renk...")
         b.clicked.connect(self._zemin_rengi)
-        d.addWidget(b)
-        d.addSpacing(8)
-        d.addWidget(Izgara("Renk geçişi", 6, [Kutucuk(f"{a}, {b}", renk(a, b), lambda _, a=a, b=b: self.zemin_koy(a, b), 39, 39, pay=0, birak=False) for a, b in T.GECISLER], 5))
-        d.addWidget(Izgara("Desen", 3, [Kutucuk(ad, lambda a=ad: ciz([T.zemin(600, 600, "#13517a"), T.desen(a, 600, 600, "#ffffff")], 600, 600, 76, 76),
-                                                lambda _, a=ad: self.desen_koy(a), 82, 76, True, birak=False) for ad in T.DESENLER]))
-        d.addWidget(Izgara("Doku", 3, [Kutucuk(ad, lambda a=ad: ciz([T.zemin(600, 600, "#7d8f8a"), T.doku(a, 600, 600)], 600, 600, 76, 76),
-                                               lambda _, a=ad: self.desen_koy(a), 82, 76, True, birak=False) for ad in T.DOKULAR]))
+        z.ic.addWidget(b)
+        d.addWidget(Izgara("Renk geçişi", 6, [Kutucuk(f"{a}, {b}", renk(a, b), lambda _, a=a, b=b: self.zemin_koy(a, b), 37, 37, pay=0, birak=False) for a, b in T.GECISLER], 8))
+        d.addWidget(Izgara("Desen", 3, [Kutucuk(ad, lambda a=ad: ciz([T.zemin(600, 600, "#13517a"), T.desen(a, 600, 600, "#ffffff")], 600, 600, 82, 82),
+                                                lambda _, a=ad: self.desen_koy(a), 82, 82, True, pay=0, birak=False) for ad in T.DESENLER], 8))
+        d.addWidget(Izgara("Doku", 3, [Kutucuk(ad, lambda a=ad: ciz([T.zemin(600, 600, "#7d8f8a"), T.doku(a, 600, 600)], 600, 600, 82, 82),
+                                               lambda _, a=ad: self.desen_koy(a), 82, 82, True, pay=0, birak=False) for ad in T.DOKULAR], 8))
         for ad, f in (("Deseni ya da dokuyu kaldır", lambda: self.desen_koy(None)), ("Fotoğrafı zemin yap...", self.zemin_foto), ("Bu zemini bütün sayfalara uygula", self.zemini_yay)):
             b = QPushButton(ad)
             b.clicked.connect(lambda _, f=f: f())
@@ -784,7 +830,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     def _renk_bolumu(self, d):
         self._baslik(d, "Renkler", "Bir renge tıkla, tasarımın her yerinde değişsin.")
-        self.renk_izgara = Izgara("Bu tasarımda", 6, aralik=5)
+        self.renk_izgara = Izgara("Bu tasarımda", 6, aralik=8)
         d.addWidget(self.renk_izgara)
         b = QPushButton(tema.simge("damlalik"), " Fotoğraftan palet çıkar...")
         b.setToolTip("Seçili fotoğraftan, fotoğraf seçili değilse soracağı dosyadan")
@@ -792,8 +838,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         d.addWidget(b)
         self.foto_palet = Izgara("Fotoğraftan", 1, aralik=4)
         d.addWidget(self.foto_palet)
-        d.addWidget(QLabel("Hazır paletler", objectName="grup"))
-        d.addWidget(Izgara(None, 1, [self._palet_kutucugu(ad, p) for ad, p in T.PALETLER.items()], 4))
+        d.addWidget(Izgara("Hazır paletler", 1, [self._palet_kutucugu(ad, p) for ad, p in T.PALETLER.items()], 4))
 
     def _renkleri_goster(self):
         def resim(r):
@@ -803,7 +848,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             return p
         var = T.renkler([*self.sayfalar, self.ana])[:24]
         if [k.ad for k in self.renk_izgara.kutucuklar] != var:
-            self.renk_izgara.doldur([Kutucuk(r, lambda r=r: resim(r), lambda _, r=r: self._renk_sor(r), 39, 39, pay=0, birak=False) for r in var])
+            self.renk_izgara.doldur([Kutucuk(r, lambda r=r: resim(r), lambda _, r=r: self._renk_sor(r), 37, 37, pay=0, birak=False) for r in var])
 
     # --- belge ---
 
@@ -895,7 +940,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             return
         (w, h), (w2, h2) = ((x["w"], x["h"]) for x in (b["bilgi"], self.bilgi))
         yeni = [T.uyarla(s, w, h, w2, h2) if (w, h) != (w2, h2) else [k.kopya() for k in s] for s in b["sayfalar"]]
-        self._sayfalari_yaz([*self.sayfalar[:self.yer], *yeni, *self.sayfalar[self.yer + 1:]], self.yer)
+        self._sayfalari_yaz([*self.sayfalar[:self.yer], *yeni, *self.sayfalar[self.yer + 1:]], self.yer,
+                             eski=[*range(self.yer + 1), *[None] * (len(yeni) - 1), *range(self.yer + 1, len(self.sayfalar))])
 
         yeri = self.gecmis[self.sira]
 
@@ -1010,52 +1056,20 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.bekle.start()
         self._katman_goster()
 
-    def _efekt_yaz(self, f):
-        """Seçili yazıların efektini f(yazı) ile değiştirir; yazı yerinden oynamaz."""
-        for x in self._hedefler():
-            if x.yazi:
-                self._kutu_uygula(x, {"efekt": f(x.yazi)})
-        self.s.update()
-        self.bekle.start()
-        self._katman_goster()
-
-    def efekt_sec(self, tur):
-        self._efekt_yaz(lambda y: tur and yaziefekt.yeni(tur, y["renk"]))
-
-    def _efekt_ayarla(self, alan, v):
-        """Kaydırıcı yalnız aynı efekti taşıyan yazılara işler."""
-        tur = self.efekt_kurulu
-        self._efekt_yaz(lambda y: {**y["efekt"], alan: v} if (y.get("efekt") or {}).get("tur") == tur else y.get("efekt"))
-
-    def _efekt_rengi(self, alan, ad):
-        r = QColorDialog.getColor(QColor(self.s.katman().yazi["efekt"][alan]), self, ad)
-        if r.isValid():
-            self._efekt_ayarla(alan, r.name())
+    def _yazi_gor_goster(self, k):
+        self.yazi_gor_panel.hide()  # yazının bütün ayarları yazi_panel'de
 
     def _efekt_goster(self, e):
-        tur = e and e["tur"]
+        eski = self.efekt_kurulu
+        super()._efekt_goster(e)
+        if self.efekt_kurulu != eski:
+            for o in self.efekt_kutu.values():
+                if isinstance(o, Kaydirici):
+                    o.yasla(AD_EN)
         for k in self.efekt_izgara.kutucuklar:
-            if k.secili != (k.tur == tur):
-                k.secili = k.tur == tur
+            if k.secili != (k.tur == self.efekt_kurulu):
+                k.secili = k.tur == self.efekt_kurulu
                 k.update()
-        if self.efekt_kurulu != tur:
-            d = self.efekt_panel.layout()
-            while d.count():
-                o = d.takeAt(0).widget()
-                o.hide()
-                o.deleteLater()
-            self.efekt_kurulu, self.efekt_kutu = tur, {}
-            for a, ad, _ in yaziefekt.TURLER[tur][1] if tur else ():
-                b = self.efekt_kutu[a] = QPushButton(f" {ad}")
-                b.clicked.connect(lambda _, a=a, ad=ad: self._efekt_rengi(a, ad))
-                d.addWidget(b)
-            for a, ad, az, cok, ilk in yaziefekt.TURLER[tur][2] if tur else ():
-                b = self.efekt_kutu[a] = Kaydirici(ad, az, cok, 1, ilk, arac=True)
-                b.degisti.connect(lambda v, a=a: self._efekt_ayarla(a, v))
-                d.addWidget(b)
-        self.efekt_panel.setVisible(bool(tur))
-        for a, b in self.efekt_kutu.items():
-            b.yaz(e[a]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(e[a]))
 
     @staticmethod
     def _genislet(k, d):
@@ -1186,16 +1200,16 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
     @staticmethod
     def _palet_resmi(p):
-        r, en = QPixmap(480, 60), 480 / len(p)
+        r, en = QPixmap(524, 64), 524 / len(p)
         c = QPainter(r)
         for i, x in enumerate(p):
-            c.fillRect(QRectF(i * en, 0, en + 1, 60), QColor(x))
+            c.fillRect(QRectF(i * en, 0, en + 1, 64), QColor(x))
         c.end()
         r.setDevicePixelRatio(2)
         return r
 
     def _palet_kutucugu(self, ad, p):
-        return Kutucuk(ad, lambda: self._palet_resmi(p), lambda _: self.palet_uygula(p), 262, 40, True, birak=False)
+        return Kutucuk(ad, lambda: self._palet_resmi(p), lambda _: self.palet_uygula(p), 262, 32, True, pay=0, birak=False)
 
     def _secili_ya_da_dosya(self, baslik):
         """Seçili fotoğraf ya da kullanıcının seçtiği dosya: (görüntü, ad); vazgeçilirse None."""

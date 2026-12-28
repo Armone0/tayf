@@ -1,9 +1,9 @@
-{"guncelleme":"2026-12-26","simdi":"menu","kollar":[
+{"guncelleme":"2026-12-28","simdi":"menu","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen, Akana", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Akana", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
-  {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "video": "Video", "hareket": "Hareket"}}
+  {"id": "ses", "ad": "Ses ve video", "alt": "Korkut, Tepegöz", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "video": "Tepegöz", "hareket": "Hareket"}}
 ],"fazlar":[
 {"id":"s1-0","no":"1.0","ad":"İlk sürüm","tarih":"22 Aralık 2026","ozet":"Tayf fotoğraf düzenleyerek başladı, yanında Katman Stüdyosu vardı.","isler":[
   {"id": "isik", "ad": "Işık, renk, maske ve kırpma", "m": "ayzit", "d": "bitti", "not": "Orijinal dosya hiç değişmez."},
@@ -82,7 +82,7 @@
   {"id": "pdfmodul", "ad": "Yeni modül: PDF", "m": "pdf", "d": "bitti", "bekler": ["anamenu"], "ilgili": ["sayfa"], "not": "Geçici adı Bitig. Ana menüde Ulukayın'ın altında. Yazı değiştirme, imza, karartma, birleştirme, bölme ve küçültme var.", "pr": 53},
   {"id": "yayin26", "ad": "2.6'yı yayınlama", "m": "ortak", "d": "bitti", "pr": 55}
 ]},
-{"id":"s2-8","no":"2.8.1","ad":"Piksel çizim ve tasarım modülleri","tarih":"25 Aralık 2026","ozet":"Tulpar'ın altında piksel çizim, Ayzıt'ın altında hazır tasarım modülü açıldı. GitHub'da yayında olan son sürüm.","isler":[
+{"id":"s2-8","no":"2.8.1","ad":"Piksel çizim ve tasarım modülleri","tarih":"25 Aralık 2026","ozet":"Tulpar'ın altında piksel çizim, Ayzıt'ın altında hazır tasarım modülü açıldı. GitHub'da yayınlandı.","isler":[
   {"id": "pikselmodul", "ad": "Yeni modül: piksel çizim", "m": "piksel", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Mergen. Ana menüde Tulpar'ın altında. İlk aşamada ızgaralı tuval, çizim araçları, seçme, paletler, katmanlar ve PNG var.", "pr": 56},
   {"id": "pikselanim", "ad": "Piksel çizimde animasyon", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"], "not": "Kare şeridi, oynatma, soğan zarı, etiketler; GIF açma ve kaydetme. Ekran düzeni de yenilendi.", "pr": 62},
   {"id": "tasarimmodul", "ad": "Yeni modül: hazır tasarımlar", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "anadal"], "not": "Geçici adı Umay. Ana menüde Ayzıt'ın altında. İlk aşamada şablonlar, öğeler, hazır yazılar, paletler, zeminler ve boyut değiştirme var.", "pr": 59},
@@ -91,7 +91,7 @@
   {"id": "panelgizle", "ad": "Yan panelleri gizleme", "m": "ortak", "d": "bitti", "not": "F8 sol paneli, F7 sağ paneli gizler.", "pr": 58},
   {"id": "yayin28", "ad": "2.8.1'i yayınlama", "m": "ortak", "d": "bitti", "pr": 63}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Müzik stüdyosu büyüyor","tarih":"","ozet":"Korkut'un on dört aşamasının hepsi bitti; GitHub'da henüz yayınlanmadı.","isler":[
+{"id":"s2-19","no":"2.19","ad":"Müzik stüdyosu ve eksik özellikler","tarih":"26 Aralık 2026","ozet":"Korkut'un on dört aşaması, beş tema ve modüllerin eksik özellikleri. GitHub'da yayında olan son sürüm.","isler":[
   {"id": "muzikhiz", "ad": "Müzik stüdyosunu hızlandırma", "m": "sesvideo", "d": "bitti", "ilgili": ["sesmodul"], "not": "Ses ayrı işlemde çalışır, ekranda yalnız değişen yer çizilir.", "pr": 65},
   {"id": "muzikpiyano", "ad": "Piyano araçları", "m": "sesvideo", "d": "bitti", "bekler": ["muzikhiz"], "not": "Akor, ezgi ve arpej üretme, nota kesme ve susturma, ince perde.", "pr": 66},
   {"id": "muzik3", "ad": "Adımlar ve ritim", "m": "sesvideo", "d": "bitti", "bekler": ["muzikpiyano"], "pr": 68},
@@ -112,17 +112,39 @@
   {"id": "tasarimcikar", "ad": "Görselden öğe çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Fotoğrafta tıklanan nesne, zemini saydam ayrı bir öğe olur ve Öğelerim'de saklanır.", "pr": 94},
   {"id": "pikseloyun", "ad": "Piksel çizimde oyun çıktısı ve yeni araçlar", "m": "piksel", "d": "bitti", "ilgili": ["pikselanim"], "not": "Sprite tablosu ve JSON, karo modu, Türkçe harfli piksel yazı, fotoğrafı piksel çizime çevirme.", "pr": 121},
   {"id": "pikselkalan", "ad": "Piksel çizimde ileri araçlar, karo seti ve harita", "m": "piksel", "d": "bitti", "ilgili": ["pikseloyun"], "not": "Eğri, çokgen, sprey, renk geçişi, gölge ve resimli fırça, serbest dönüştürme, palete uydurma, karışım modu, gruplar, bağlı kareler, örnek resim, karo haritası.", "pr": 144},
-  {"id": "temaayar", "ad": "Beş tema ve Ayarlar penceresi", "m": "ortak", "d": "bitti", "ilgili": ["9.2"], "not": "Beş tema, beş vurgu rengi, nötr fotoğraf tuvali, aranabilen Ayarlar ve yedekleme."},
-  {"id": "pdfform", "ad": "PDF'te form, parola, kayıtlı imza ve değiştirme", "m": "pdf", "d": "bitti", "ilgili": ["pdfmodul"], "not": "Form alanlarını doldurma, AES-256 parola, bul ve değiştir, saklanan imza, çökmeye karşı ara kayıt."},
-  {"id": "kutucek", "ad": "Sayı kutularını fareyle çekerek ayarlama", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Bütün modüllerde; Shift hızlandırır, Ctrl inceltir, bir çekiş tek geri alma."},
-  {"id": "kapatma", "ad": "Çarpı yalnız modülü kapatır, saatin yanında bekleme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Arkadaki açık işe ya da ana menüye döner. Bekleme Ayarlar'dan açılır."},
-  {"id": "kesikok", "ad": "Tulpar'da SVG açma, kesikli çizgi ve ok ucu", "m": "tulpar", "d": "bitti", "ilgili": ["5.1"], "not": "Şekil, yazı, geçiş ve gruplar düzenlenebilir gelir."},
-  {"id": "komutara", "ad": "Komut arama (Ctrl+K), son açılanlar, seçimin üstünde araç çubuğu", "m": "ortak", "d": "bitti"},
-  {"id": "suzserit", "ad": "Film şeridi süzgeci, TIFF'e çekim bilgisi", "m": "ayzit", "d": "bitti"},
-  {"id": "analar", "ad": "Birden çok ana sayfa, akan yazı ve CMYK PDF", "m": "ulukayin", "d": "bitti", "ilgili": ["4.5", "4.8"], "not": "Sığmayan yazı yeni sayfalara kendisi akar."},
-  {"id": "tahtapdf", "ad": "Akana'da PDF, SVG açma ve öğe listesi", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "not": "Her çerçeve PDF'te ayrı sayfa olabilir."},
-  {"id": "pikselkilit", "ad": "Mergen'de katman kilidi, hareketli WebP ve PNG", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"]},
-  {"id": "tasarimher", "ad": "Umay'da her sayfada duran ve hareket eden öğeler", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul", "5.8"]}
+  {"id": "temaayar", "ad": "Beş tema ve Ayarlar penceresi", "m": "ortak", "d": "bitti", "ilgili": ["9.2"], "not": "Beş tema, beş vurgu rengi, nötr fotoğraf tuvali, aranabilen Ayarlar ve yedekleme.", "pr": 148},
+  {"id": "pdfform", "ad": "PDF'te form, parola, kayıtlı imza ve değiştirme", "m": "pdf", "d": "bitti", "ilgili": ["pdfmodul"], "not": "Form alanlarını doldurma, AES-256 parola, bul ve değiştir, saklanan imza, çökmeye karşı ara kayıt.", "pr": 154},
+  {"id": "kutucek", "ad": "Sayı kutularını fareyle çekerek ayarlama", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Bütün modüllerde; Shift hızlandırır, Ctrl inceltir, bir çekiş tek geri alma.", "pr": 156},
+  {"id": "kapatma", "ad": "Çarpı yalnız modülü kapatır, saatin yanında bekleme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Arkadaki açık işe ya da ana menüye döner. Bekleme Ayarlar'dan açılır.", "pr": 159},
+  {"id": "kesikok", "ad": "Tulpar'da SVG açma, kesikli çizgi ve ok ucu", "m": "tulpar", "d": "bitti", "ilgili": ["5.1"], "not": "Şekil, yazı, geçiş ve gruplar düzenlenebilir gelir.", "pr": 158},
+  {"id": "komutara", "ad": "Komut arama (Ctrl+K), son açılanlar, seçimin üstünde araç çubuğu", "m": "ortak", "d": "bitti", "pr": 161},
+  {"id": "suzserit", "ad": "Film şeridi süzgeci, TIFF'e çekim bilgisi", "m": "ayzit", "d": "bitti", "pr": 161},
+  {"id": "analar", "ad": "Birden çok ana sayfa, akan yazı ve CMYK PDF", "m": "ulukayin", "d": "bitti", "ilgili": ["4.5", "4.8"], "not": "Sığmayan yazı yeni sayfalara kendisi akar.", "pr": 160},
+  {"id": "tahtapdf", "ad": "Akana'da PDF, SVG açma ve öğe listesi", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "not": "Her çerçeve PDF'te ayrı sayfa olabilir.", "pr": 161},
+  {"id": "pikselkilit", "ad": "Mergen'de katman kilidi, hareketli WebP ve PNG", "m": "piksel", "d": "bitti", "ilgili": ["pikselmodul"], "pr": 161},
+  {"id": "tasarimher", "ad": "Umay'da her sayfada duran ve hareket eden öğeler", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul", "5.8"], "pr": 161},
+  {"id": "tekrenk", "ad": "Tek renk ayarı", "m": "ayzit", "d": "bitti", "not": "Fotoğrafta tıklanan rengin tonu, doygunluğu ve parlaklığı değişir.", "pr": 130},
+  {"id": "manzara", "ad": "Manzara ve derinlik maskesi", "m": "ayzit", "d": "bitti", "ilgili": ["yzmaske"], "not": "Yeşillik, su, dağ, bina ve yol; yakın ya da uzak yerler.", "pr": 139},
+  {"id": "yenitasarim", "ad": "Kartlı paneller ve yeni görünüm", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "pr": 147},
+  {"id": "muzikkayit2", "ad": "Daha çok gerçek çalgı", "m": "sesvideo", "d": "bitti", "ilgili": ["muzikkayit"], "not": "Yaylılar, üflemeliler, org ve vurmalılar; ardından elektro gitarlar geldi.", "pr": 153},
+  {"id": "yayin219", "ad": "2.19'u yayınlama", "m": "ortak", "d": "bitti", "pr": 162}
+]},
+{"id":"menu","no":"Şimdi","ad":"2.20 - 2.31.1 hazır","tarih":"","ozet":"Bitti, GitHub'da henüz yayınlanmadı. Video modülüne eklemeler sürüyor.","isler":[
+  {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163},
+  {"id": "modulhalka", "ad": "Masaüstü simgesinde modül halkası", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "not": "Simgeye Ctrl + sağ tıklayınca modüller masaüstünde açılır, Tayf seçilenle başlar. Deneysel: açılışı ileride hızlandırılacak.", "pr": 169},
+  {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Sağ tık: renk, kalınlık, araçlar ve fosforlu kalem imlecin çevresinde.", "pr": 166},
+  {"id": "kalemhalka2", "ad": "Mergen ve Tulpar'da kalem halkası", "m": "ortak", "d": "bitti", "ilgili": ["kalemhalka"], "not": "Araçlar, palet, fırça boyu ve kalınlık sağ tıkla imlecin çevresinde.", "pr": 171},
+  {"id": "pikselvideo", "ad": "Çizim videosu", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Çizimin adım adım nasıl yapıldığı, hızlandırılmış GIF olarak.", "pr": 173},
+  {"id": "pikselcesit", "ad": "Renk çeşitleri", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Aynı karakterin kırmızı, mavi, yeşil hâlleri tek seferde; koyu ve açık tonlar yerinde kalır.", "pr": 177},
+  {"id": "pikselhazir", "ad": "Hazır hareketler", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Tek kareden zıplama, sallanma ve yanıp sönme animasyonu.", "pr": 178},
+  {"id": "videomodul", "ad": "Yeni modül: video", "m": "video", "d": "bitti", "ilgili": ["sesmodul", "anadal"], "not": "Geçici adı Tepegöz. Videoları art arda koyma, sesli önizleme, sesli MP4; ek paket yok.", "pr": 185},
+  {"id": "videokurgu", "ad": "Video: bölme ve kısaltma", "m": "video", "d": "bitti", "bekler": ["videomodul"], "pr": 186},
+  {"id": "videogecis", "ad": "Video: geçiş, hız, renk, dikey video, fotoğraf", "m": "video", "d": "bitti", "bekler": ["videoyazi"], "not": "Kareyi dondurma ve hazır görünümler de var.", "pr": 188},
+  {"id": "videoyazi", "ad": "Video: yazı ve altyazı", "m": "video", "d": "bitti", "bekler": ["videokurgu"], "pr": 187, "not": "Hazır biçimler, hareketli yazı, SRT dosyası."},
+  {"id": "hiz", "ad": "Hızlandırma", "m": "ortak", "d": "bitti", "ilgili": ["videohiz"], "not": "Büyük ekranda yavaş kalan tuvaller: Ülgen, Tulpar, Ulukayın, Umay, Akana, Mergen.", "pr": 221},
+  {"id": "menuisik", "ad": "Ana menüde akan ışık ve animasyonlar", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "hiz"], "not": "Logonun renklerinde ışık; sırayla gelen, kalkan kartlar. Ayarlar'dan kapanır.", "pr": 229},
+  {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
+  {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -131,35 +153,36 @@
   {"id": "yenimodul", "ad": "Yeni modül fikirleri", "m": "ortak", "d": "karar", "ilgili": ["anadal"], "not": "Yeni modül, ailesinin altına ve onun renginde eklenecek."}
 ]},
 {"id":"faz2","no":"Faz 2","ad":"Mockup ve toplu iş","tarih":"","ozet":"Tasarımı telefona, kupaya, tişörte oturtma ve çok fotoğrafı tek seferde işleme.","isler":[
-  {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "plan", "ilgili": ["katman"]},
-  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "plan", "bekler": ["2.1"], "onay": "mockup görselleri"},
-  {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "plan", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Ulukayın'dan da gönderilecek."},
-  {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "plan", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara."}
+  {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "bitti", "ilgili": ["katman"], "pr": 222},
+  {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "bitti", "bekler": ["2.1"], "not": "Ürün görsellerini kendimiz çizdik. Kendi fotoğrafındaki kumaşa ya da kâğıda da uydurulur.", "pr": 224},
+  {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "bitti", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Tulpar, Ulukayın ve Umay'ın Gönder menüsünde.", "pr": 225},
+  {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "bitti", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara. Adımlar adla saklanır, başlamadan denenir.", "pr": 223}
 ]},
-{"id":"faz3","no":"Faz 3","ad":"Tasarım ve şablonlar","tarih":"","ozet":"Marka, şablon ve yazı stilleri.","isler":[
+{"id":"faz3","no":"Faz 3","ad":"Tasarım ve şablonlar","tarih":"","ozet":"Marka, şablon, yazı stilleri, yazıyı şekle çevirme ve bağlı fotoğraf bitti; yayınlanmadı.","isler":[
   {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "tasarim", "d": "bitti", "not": "Birden çok marka saklanır, tasarıma tek tıkla uygulanır.", "pr": 142},
   {"id": "3.2", "ad": "Boyuta uyarlama", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Gönderiyi hikâyeye ya da kapağa çevirme.", "pr": 59},
   {"id": "3.3", "ad": "Daha çok şablon", "m": "tasarim", "d": "bitti", "ilgili": ["sablon", "tasarimmodul"], "not": "52 hazır tasarım: takvim, duvar kâğıdı, özgeçmiş, menü, belge ve kapaklar da var.", "pr": 142},
-  {"id": "3.4", "ad": "Renk geçişli yazı, gölge ve dış çizgi", "m": "tulpar", "d": "plan", "ilgili": ["ayarkatman"]},
+  {"id": "3.4", "ad": "Renk geçişli yazı, gölge ve dış çizgi", "m": "tulpar", "d": "bitti", "ilgili": ["ayarkatman"], "not": "Ülgen ve Ulukayın'da da var. Neon, içi boş, yankı gibi efektler de sağ panelde.", "pr": 226},
   {"id": "3.5", "ad": "Kayıtlı yazı stilleri", "m": "tasarim", "d": "bitti", "bekler": ["3.1"], "not": "Birbirine yakışan yazı tipi ikilileri de tek tıkla uygulanır.", "pr": 142},
-  {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "plan"},
+  {"id": "3.6", "ad": "Yazıyı şekle çevirme", "m": "tulpar", "d": "bitti", "ilgili": ["3.4"], "not": "Harfler noktalarından çekilir; dış çizgi, renk geçişi ve efektler de şekil olur.", "pr": 227},
   {"id": "3.7", "ad": "Öğe kütüphanesi", "m": "tasarim", "d": "bitti", "ilgili": ["ikon", "tasarimmodul"], "not": "160'tan çok şekil, çerçeve, renkli çıkartma, çizgi, süs ve ikon; 14 desen, 6 doku.", "pr": 142},
-  {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "plan", "ilgili": ["gonder"]},
+  {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "bitti", "ilgili": ["gonder"], "not": "Bütün sayfalardaki kopyalar birlikte yenilenir, çerçeveleri değişmez.", "pr": 228},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["3.1"], "pr": 142}
 ]},
-{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"PDF modülünün kendisi açıldı; buradaki işler onun ve Ulukayın'ın devamı.","isler":[
+{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"Tarama, tablo ve grafik, barkod, yazdırma, kitap düzeni, baskı rengi ve sunum bitti; yayınlanmadı.","isler":[
   {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "pdf", "d": "bitti", "bekler": ["pdfmodul"], "pr": 53},
   {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "pdf", "d": "bitti", "bekler": ["4.1"], "pr": 53},
-  {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "ulukayin", "d": "plan", "bekler": ["2.1"]},
-  {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "plan"},
-  {"id": "4.5", "ad": "Sayfadan sayfaya akan metin", "m": "ulukayin", "d": "bitti"},
-  {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "plan", "ilgili": ["qr"]},
-  {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "plan"},
-  {"id": "4.8", "ad": "Matbaa için CMYK PDF", "m": "ulukayin", "d": "bitti"},
-  {"id": "4.9", "ad": "Slayt geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "plan", "bekler": ["3.3"]}
+  {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "pdf", "d": "bitti", "pr": 238, "bekler": ["2.1"], "not": "Kâğıdın fotoğrafından: köşeleri bulur, düzeltir, gölgeyi siler. PDF modülünde."},
+  {"id": "4.4", "ad": "Tablo ve grafik", "m": "ulukayin", "d": "bitti", "pr": 241, "not": "Excel'den yapıştırılır, çift tıklayınca değişir."},
+  {"id": "4.5", "ad": "Akan metin, taban çizgisi ve kitap düzeni", "m": "ulukayin", "d": "bitti", "pr": 239, "not": "Satırlar taban çizgisine oturur, sayfalar kitap gibi karşılıklı durur."},
+  {"id": "4.6", "ad": "Barkod", "m": "ulukayin", "d": "bitti", "pr": 236, "ilgili": ["qr"], "not": "Ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar."},
+  {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "bitti", "pr": 237, "not": "Ctrl+P: kâğıda sığdırma, gerçek boy, bir yüze birkaç sayfa, kitapçık."},
+  {"id": "4.8", "ad": "Matbaa için CMYK PDF ve ekranda baskı rengi", "m": "ulukayin", "d": "bitti", "pr": 240, "not": "Baskı rengi önizlemede de görülür."},
+  {"id": "4.9", "ad": "Slayt notları, geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "bitti", "pr": 242, "bekler": ["3.3"], "not": "Notlar ikinci ekranda görünür, Umay'da da var."},
+  {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "pdf", "d": "plan", "ilgili": ["pdfmodul"], "not": "Görsel, PDF ve belgeleri topluca çevirir; ana menüde PDF modülünün altında olacak. Word belgesi için bilgisayarda Word ya da LibreOffice gerekir. Ses ve video sonra.", "onay": "başlama"}
 ]},
-{"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Çizimin eksikleri, GIF ve kısa video.","isler":[
-  {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"]},
+{"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Beyaz tahta, SVG açma ve GIF bitti; sırada çizimin eksikleri ve video var.","isler":[
+  {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "pr": 158},
   {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "plan"},
   {"id": "5.3", "ad": "Serbest yol üzerinde yazı", "m": "tulpar", "d": "plan"},
   {"id": "5.4", "ad": "Vektör fırça", "m": "tulpar", "d": "plan"},
@@ -175,29 +198,65 @@
   {"id": "tahtaal", "ad": "Öbür modüllerden tahtaya gönderme", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 127},
   {"id": "tahtaduzen", "ad": "Tahtada dolaşan ok, çok noktalı çizgi, hizalama, kilit ve biçim kopyalama", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul", "tahtadikok"], "pr": 141},
   {"id": "tahtacerceve", "ad": "Tahtada çerçeve, resim kırpma, yazı arama, tek tuşla bağlı şekil", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 143},
-  {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},
+  {"id": "tahtatani", "ad": "Tahtada elle çizilen şekli düzeltme", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "not": "Kutu, daire, eşkenar dörtgen, üçgen, çizgi ve ok.", "pr": 172},
+  {"id": "tahtasunum", "ad": "Tahtada sunum ve lazer kalem", "m": "tahta", "d": "bitti", "ilgili": ["tahtacerceve"], "not": "Çerçeveler slayt gibi tam ekran gösterilir.", "pr": 175},
+  {"id": "tahtahazir", "ad": "Hazır tahtalar", "m": "tahta", "d": "bitti", "ilgili": ["tahtakitap"], "not": "Zihin haritası, yapılacaklar panosu, haftalık plan.", "pr": 176},
+  {"id": "tahtanot", "ad": "Tahtada yapışkan not", "m": "tahta", "d": "bitti", "ilgili": ["tahtahazir"], "not": "Yazı uzadıkça büyür.", "pr": 179},
+  {"id": "tahtabag", "ad": "Tahtada bağlantı", "m": "tahta", "d": "bitti", "ilgili": ["tahtacerceve"], "not": "İnternet adresi, dosya ya da tahtada başka bir yer.", "pr": 180},
+  {"id": "tahtaharita", "ad": "Tahtada küçük harita", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 181},
+  {"id": "tahtakement", "ad": "Tahtada serbest seçim", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 182},
+  {"id": "videodevam", "ad": "Video: müzik ve seslendirme", "m": "video", "d": "bitti", "bekler": ["videogecis"], "ilgili": ["sesmodul"], "not": "Bilgisayardan ya da Korkut'tan; konuşma varken kısılır.", "pr": 189},
+  {"id": "videoanahtar", "ad": "Video: zamanla değişen yer, boyut, açı ve saydamlık", "m": "video", "d": "bitti", "bekler": ["videodevam"], "not": "Anahtar kareler zaman çizgisinde sürüklenir.", "pr": 190},
+  {"id": "videoseskare", "ad": "Video: zamanla değişen ses düzeyi", "m": "video", "d": "bitti", "bekler": ["videoanahtar"], "pr": 191},
+  {"id": "videoust", "ad": "Video: üst görüntü katmanı ve karışım biçimleri", "m": "video", "d": "bitti", "bekler": ["videoseskare"], "not": "Video üstüne video, fotoğraf ya da logo.", "pr": 192},
+  {"id": "videoperde", "ad": "Video: yeşil perde", "m": "video", "d": "bitti", "bekler": ["videoust"], "not": "Rengi kendisi bulur; gölgeli zemini de siler.", "pr": 193},
+  {"id": "videoefekt", "ad": "Video: görüntü efektleri", "m": "video", "d": "bitti", "bekler": ["videoperde"], "not": "Bulanıklık, keskinlik, mozaik, parlama, köşe karartma, film greni, renk kayması.", "pr": 194},
+  {"id": "videorenk", "ad": "Video: gelişmiş renk", "m": "video", "d": "bitti", "bekler": ["videoefekt"], "not": "Eğriler, gölge/orta/parlak dengesi, LUT, ayar katmanı, renk göstergeleri.", "pr": 195},
+  {"id": "videomaske", "ad": "Video: maske ve izleme", "m": "video", "d": "bitti", "bekler": ["videorenk"], "not": "Daire, kutu, kalem ya da kendisi bulunan kişi; maske içindeki şeyi izler.", "pr": 196},
+  {"id": "videohiz", "ad": "Video: geriye oynatma ve değişen hız", "m": "video", "d": "bitti", "bekler": ["videomaske"], "not": "Klip geriye oynar; hız anahtar karelerle klip içinde değişir.", "pr": 197},
+  {"id": "videokesme", "ad": "Video: kesme araçları", "m": "video", "d": "bitti", "bekler": ["videohiz"], "not": "Sınır ve içerik kaydırma, birlikte seçme, kopyala yapıştır, işaretler, sesin önce başlaması.", "pr": 198},
+  {"id": "videoses", "ad": "Video: ses araçları", "m": "video", "d": "bitti", "bekler": ["videokesme"], "not": "Gürültü azaltma, bas/orta/tiz, sıkıştırma, oda, yankı, ses yüksekliğini eşitleme.", "pr": 199},
+  {"id": "videotitreme", "ad": "Video: titreme giderme", "m": "video", "d": "bitti", "bekler": ["videoses"], "not": "Elde çekilmiş videonun kamera hareketini yumuşatır.", "pr": 200},
+  {"id": "videobaslik", "ad": "Video: Yeni geçişler, şekiller, hazır başlıklar", "m": "video", "d": "bitti", "bekler": ["videotitreme"], "pr": 201},
+  {"id": "videoaktar", "ad": "Video: Dışa aktarma seçenekleri, ağır videoda hafif kopya", "m": "video", "d": "bitti", "bekler": ["videobaslik"], "pr": 202},
+  {"id": "videogrup", "ad": "Video: İç içe zaman çizgisi", "m": "video", "d": "bitti", "bekler": ["videoaktar"], "pr": 203},
+  {"id": "videokamera", "ad": "Video: Çok kamera", "m": "video", "d": "bitti", "bekler": ["videogrup"], "pr": 204},
+  {"id": "videodosya", "ad": "Video: Taşınan dosyaları bulma, projeyi paketleme", "m": "video", "d": "bitti", "bekler": ["videokamera"], "pr": 205},
+  {"id": "videokaynak", "ad": "Video: Listede arama, parça seçip araya ekleme ya da üzerine yazma", "m": "video", "d": "bitti", "bekler": ["videodosya"], "pr": 206},
+  {"id": "videosahne", "ad": "Video: Tek parça videoda sahne kesimlerini bulma", "m": "video", "d": "bitti", "bekler": ["videokaynak"], "pr": 207},
+  {"id": "videotekrenk", "ad": "Video: Tek bir rengi ayrı ayarlama", "m": "video", "d": "bitti", "bekler": ["videosahne"], "pr": 208},
+  {"id": "videoesit", "ad": "Video: Klibin rengini örnek kareye eşitleme, yan yana bakma", "m": "video", "d": "bitti", "bekler": ["videotekrenk"], "pr": 209},
+  {"id": "videoakis", "ad": "Video: Ağır çekimde ara kare üretme", "m": "video", "d": "bitti", "bekler": ["videoesit"], "pr": 210},
+  {"id": "videolufs", "ad": "Video: Ses yüksekliğini ölçme, yayın düzeyine getirme", "m": "video", "d": "bitti", "bekler": ["videoakis"], "pr": 211},
+  {"id": "videomuzik", "ad": "Video: Müziği videonun süresine uydurma", "m": "video", "d": "bitti", "bekler": ["videolufs"], "pr": 212},
+  {"id": "videoham", "ad": "Video: Ham videoya verilen rengin bütün parçalara yansıması", "m": "video", "d": "bitti", "bekler": ["videomuzik"], "pr": 213},
+  {"id": "videokilit", "ad": "Video: Öğeleri gizleme, kilitleme", "m": "video", "d": "bitti", "bekler": ["videoham"], "pr": 214},
+  {"id": "videokadraj", "ad": "Video: Kadrajın seçilen şeyi izlemesi", "m": "video", "d": "bitti", "bekler": ["videokilit"], "pr": 215},
+  {"id": "videodizi", "ad": "Video: Resim dizisi ve başka programa aktarma", "m": "video", "d": "bitti", "bekler": ["videokadraj"], "not": "XML ve EDL kesmeleri, sırayı, hızı ve ses düzeyini taşır; renk, efekt ve yazılar taşınmaz", "pr": 216},
+  {"id": "videokarisim", "ad": "Video: İkinci ekranda önizleme, ayrı ses düğmeleri", "m": "video", "d": "bitti", "bekler": ["videodizi"], "pr": 217},
+  {"id": "videohiz", "ad": "Video: Hızlandırma", "m": "video", "d": "bitti", "bekler": ["videokarisim"], "not": "Ağır efektler ve dışa aktarma işlemcinin çekirdeklerine bölünür", "pr": 218},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
-{"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Bu fazın bir kısmı öne alındı; bayraklar, süzme ve kamera kalibrasyonu bitti.","isler":[
-  {"id": "6.1", "ad": "Başka fotoğrafın renklerini aktarma", "m": "ayzit", "d": "plan"},
-  {"id": "6.2", "ad": "Tilt-shift ve minyatür", "m": "ayzit", "d": "plan"},
-  {"id": "6.5", "ad": "Gökyüzü değiştirme", "m": "ayzit", "d": "plan", "ilgili": ["yzmaske"], "onay": "gökyüzü görselleri"},
-  {"id": "6.6", "ad": "Akıllı kırpma önerisi", "m": "ayzit", "d": "plan", "ilgili": ["egiklik"]},
-  {"id": "6.7", "ad": "Hareket izi, uzun pozlama, yıldız izi", "m": "ayzit", "d": "plan", "ilgili": ["hdr"]},
-  {"id": "6.9", "ad": "Telif bilgisi yazma, konumu silme", "m": "ayzit", "d": "plan"},
-  {"id": "6.10", "ad": "Kontakt baskı, moodboard, kayıp dosya", "m": "ayzit", "d": "plan", "ilgili": ["kutuphane"]},
-  {"id": "6.11", "ad": "360° görüntüleyici", "m": "ayzit", "d": "plan"},
+{"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[
+  {"id": "6.1", "ad": "Başka fotoğrafın renklerini aktarma", "m": "ayzit", "d": "bitti", "pr": 131},
+  {"id": "6.2", "ad": "Tilt-shift ve minyatür", "m": "ayzit", "d": "bitti", "pr": 133},
+  {"id": "6.5", "ad": "Gökyüzü değiştirme", "m": "ayzit", "d": "bitti", "ilgili": ["yzmaske"], "not": "Kendi fotoğrafındaki gökyüzüyle; hazır görsel eklenmedi.", "pr": 138},
+  {"id": "6.6", "ad": "Akıllı kırpma önerisi", "m": "ayzit", "d": "bitti", "ilgili": ["egiklik"], "pr": 134},
+  {"id": "6.7", "ad": "Hareket izi, uzun pozlama, yıldız izi", "m": "ayzit", "d": "bitti", "ilgili": ["hdr"], "pr": 132},
+  {"id": "6.9", "ad": "Telif bilgisi yazma, konumu silme", "m": "ayzit", "d": "bitti", "pr": 135},
+  {"id": "6.10", "ad": "Kontakt baskı, moodboard, kayıp dosya", "m": "ayzit", "d": "bitti", "ilgili": ["kutuphane"], "pr": 136},
+  {"id": "6.11", "ad": "360° görüntüleyici", "m": "ayzit", "d": "bitti", "pr": 137},
   {"id": "6.12", "ad": "RAW'ı daha çok gerçek dosyayla deneme", "m": "ayzit", "d": "plan", "ilgili": ["cekimisigi"], "not": "İlk örnek dosya geldi.", "onay": "örnek dosyalar"}
 ]},
-{"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"Katmanlarla rahat çalışma ve Photoshop dosyaları.","isler":[
-  {"id": "7.1", "ad": "Katman klasörleri", "m": "ulgen", "d": "bitti", "ilgili": ["pulgen"]},
+{"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"Klasörler, PSD açma ve kalem basıncı bitti; seçim ve efekt işleri kaldı.","isler":[
+  {"id": "7.1", "ad": "Katman klasörleri", "m": "ulgen", "d": "bitti", "ilgili": ["pulgen"], "pr": 161},
   {"id": "7.2", "ad": "Kabartma, iç parıltı, saten", "m": "ulgen", "d": "plan", "ilgili": ["ayarkatman"]},
   {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "plan"},
   {"id": "7.4", "ad": "Saç kenarı inceltme", "m": "ulgen", "d": "plan", "ilgili": ["arkaplan"]},
   {"id": "7.5", "ad": "Kukla bükme, perspektifli klon", "m": "ulgen", "d": "plan", "bekler": ["2.1"]},
   {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "plan"},
-  {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "bitti", "not": "Gerçek tabletle denenmedi."},
-  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "bitti", "ilgili": ["7.1"], "not": "Paket gerekmedi, okuyucusu kendimizin."}
+  {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "bitti", "not": "Gerçek tabletle denenmedi.", "pr": 161},
+  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "bitti", "ilgili": ["7.1"], "not": "Paket gerekmedi, okuyucusu kendimizin.", "pr": 161}
 ]},
 {"id":"faz8","no":"Faz 8","ad":"Yeni yapay zekâ modelleri","tarih":"","ozet":"Her model ayrı onay ister, yavaş ya da kötü olan eklenmez.","isler":[
   {"id": "8.1", "ad": "Ekran kartıyla hızlandırma", "m": "ortak", "d": "plan", "onay": "paket"},
@@ -209,11 +268,19 @@
   {"id": "8.7", "ad": "Taranmış yazıyı metne çevirme", "m": "ulukayin", "d": "plan", "bekler": ["4.3"], "onay": "model"},
   {"id": "8.8", "ad": "Yapay zekâ nesneyi noktayla seçer", "m": "ortak", "d": "plan", "bekler": ["nesne"], "ilgili": ["mcp"], "not": "Bir tasarımın farklı hâllerini de üretecek."}
 ]},
-{"id":"faz9","no":"Faz 9","ad":"Tayf 3.0: genel kullanım","tarih":"","ozet":"Bütün modülleri birleştiren rahatlıklar.","isler":[
-  {"id": "9.1", "ad": "Komut arama", "m": "ortak", "d": "plan"},
-  {"id": "9.2", "ad": "Kısayolları değiştirme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Ayarlar penceresinde, bütün modüllerin menü komutları için."},
+{"id":"faz9","no":"Faz 9","ad":"Tayf 3.0: genel kullanım","tarih":"","ozet":"Bütün modülleri birleştiren rahatlıklar, en sonda da dersler ve kurslar.","isler":[
+  {"id": "9.1", "ad": "Komut arama", "m": "ortak", "d": "bitti", "not": "Ctrl+K ile her modülde.", "pr": 161},
+  {"id": "9.2", "ad": "Kısayolları değiştirme", "m": "ortak", "d": "bitti", "ilgili": ["temaayar"], "not": "Ayarlar penceresinde, bütün modüllerin menü komutları için.", "pr": 148},
   {"id": "9.3", "ad": "Geçmiş ve proje sürümleri", "m": "ortak", "d": "plan", "bekler": ["9.2"], "ilgili": ["kopyalar"], "not": "Geçmiş paneli Ayzıt'ta var, öbür modüllere de gelecek."},
   {"id": "9.4", "ad": "Eklenti izinleri ve paylaşım paketi", "m": "ortak", "d": "plan", "ilgili": ["eklenti"]},
-  {"id": "9.5", "ad": "Linux ve macOS sürümü", "m": "ortak", "d": "plan", "bekler": ["9.3"], "not": "Denemek için o sistemler gerekir."}
+  {"id": "9.5", "ad": "Linux ve macOS sürümü", "m": "ortak", "d": "plan", "bekler": ["9.3"], "not": "Denemek için o sistemler gerekir."},
+  {"id": "ayzitders", "ad": "Ayzıt dersleri: yedi kurs, 27 ders", "m": "ayzit", "d": "bitti", "ilgili": ["egitim"], "not": "Işıktan maskelere; okur, gerçek bir fotoğrafın üstünde adım adım yaparsın.", "pr": 174},
+  {"id": "9.7", "ad": "Öbür modüllere uygulamalı dersler ve kurslar", "m": "ortak", "d": "plan", "bekler": ["9.1", "9.2", "9.3", "9.4", "9.5"], "ilgili": ["egitim", "ayzitders"], "not": "Ders uygulamanın içinde, modülü kullanarak yapılır. Ayrıntılı olacak; 3.0'ın son işi.", "onay": "başlama"}
+]},
+{"id":"faz10","no":"Faz 10","ad":"3.0'dan sonra: Tayf Mobil","tarih":"","ozet":"Ayrı ve küçük bir telefon uygulaması. Önce Android'de Ayzıt; bütün Tayf telefona taşınmayacak.","isler":[
+  {"id": "10.1", "ad": "Telefonda Ayzıt (Android)", "m": "ayzit", "d": "plan", "bekler": ["9.7"], "ilgili": ["isik"], "not": "Işık, renk, kırpma ve hazır ayarlar. Ekranlar dokunmaya göre baştan yazılacak.", "onay": "başlama"},
+  {"id": "10.2", "ad": "Telefonda başlayıp bilgisayarda sürdürme", "m": "ayzit", "d": "plan", "bekler": ["10.1"], "not": "Telefondaki düzenleme bilgisayarda Ayzıt'ta açılır."},
+  {"id": "10.3", "ad": "iPhone sürümü", "m": "ayzit", "d": "plan", "bekler": ["10.1"], "not": "Mac bilgisayar ve ücretli geliştirici hesabı gerekir.", "onay": "ücretli hesap"},
+  {"id": "10.4", "ad": "Telefona Umay ya da Akana", "m": "tasarim", "d": "karar", "bekler": ["10.1"], "ilgili": ["tasarimmodul", "tahtamodul"], "not": "İlk sürüm tutarsa. Korkut ve video bilgisayarda kalır."}
 ]}
 ]}

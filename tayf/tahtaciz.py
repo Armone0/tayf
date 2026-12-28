@@ -3,21 +3,28 @@
 """Akana: beyaz tahta penceresi. Hesabı tahta.py'dedir."""
 import base64
 import math
+import os
 import random
+import time
 from functools import lru_cache
 from pathlib import Path
 
 import cv2
-from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF, QTransform
+from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QDesktopServices, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF, QTransform
 from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout,
-                             QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QVBoxLayout, QWidget)
+                             QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import coklu
 import dosya
+import gecis
+import halka
 import kisayol
 import tahta as T
+import tahtaharita
 import tahtasekil
+import tahtasunum
+import tahtatani
 import tema
 import yuzen
 from duzen import DAGIT, HIZALA
@@ -26,6 +33,7 @@ from onizle import Onizleme
 from parcalar import AnaPencere, Isci, Kaydirici, bos_karti_gizle, kart
 
 ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt ile sürükleyince kopyası taşınır. Çift tıkla: içine yaz. Ctrl hizalamayı bırakır."),
+           ("kement", "Serbest seçim", "K", "Seçeceklerinin çevresini elle çiz; yarısından çoğu içeride kalan öğeler seçilir. Shift öncekilere ekler."),
            ("el", "Tahtayı kaydır", "H", "Orta tuş ya da boşluk tuşu da kaydırır. Tekerlek yakınlaştırır."),
            None,
            ("kutu", "Kutu", "R", "Sürükle; Shift kare yapar."),
@@ -33,8 +41,9 @@ ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt 
            ("elips", "Elips", "O", "Sürükle; Shift daire yapar."),
            ("ok", "Ok", "A", "Bir şekilden ötekine sürükle: ok ikisine bağlanır, şekli taşıyınca peşinden gelir. Tıklaya tıklaya da çizilir, Enter bitirir. Shift düzgün açılarda tutar."),
            ("cizgi", "Çizgi", "L", "Sürükle ya da tıklaya tıklaya çiz; şeklin kenarına yaklaşan uç oraya birleşir ve onunla taşınır. Enter bitirir, başladığın yere tıklarsan kapalı şekil olur. Shift düzgün açılarda tutar. Sonra ortasından bükebilirsin."),
-           ("kalem", "Kalem", "P", "Serbest çiz."),
+           ("kalem", "Kalem", "P", "Serbest çiz. Sağ tık: renk, kalınlık ve araçlar halka olarak açılır."),
            ("yazi", "Yazı", "T", "Tıkla ve yaz. Şeklin üstüne tıklarsan içine yazar."),
+           ("not", "Yapışkan not", "N", "Tıkla ve yaz; sürüklersen boyunu sen verirsin. Yazı uzadıkça büyür, seçiliyken Ctrl + ok tuşu yanına yenisini koyar."),
            ("cerceve", "Çerçeve", "F", "Öğelerin çevresine sürükle: içindekiler çerçeveyle birlikte taşınır, çerçeve seçiliyken yalnız o parça dışa aktarılır. Adına çift tıkla: değiştir."),
            None,
            ("silgi", "Silgi", "E", "Üstünden geçtiğin öğeleri siler.")]
@@ -43,21 +52,40 @@ ZEMINLER = ("#ffffff", "#faf6ec", "#eef3f1", "#22252b", "#182420")
 RESIMLER = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 DOSYALAR = (".tht", ".excalidraw", ".svg", ".svgz")
 SVG = (".svg", ".svgz")
-ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve"}
+ADLAR = {"kutu": "Kutu", "baklava": "Eşkenar dörtgen", "elips": "Elips", "ok": "Ok", "cizgi": "Çizgi", "kalem": "Kalem", "yazi": "Yazı", "resim": "Resim", "cerceve": "Çerçeve", "not": "Yapışkan not"}
+NOT_BOYU = 200.0
 LISTE_SINIRI = 2000  # öğe listesi bundan kalabalık tahtada yalnız üsttekileri gösterir
 KILAVUZ = "#e0447c"
 PANO = "application/x-tayf-tahta"
 EN_AZ, EN_COK = 0.05, 16.0
+# bağlanan dosyalardan yalnız belgeler açılır; tahta başkasından gelebilir, program çalıştırılmaz
+BELGELER = {f".{x}" for x in "pdf txt md csv rtf docx xlsx pptx odt ods odp jpg jpeg png gif webp bmp tif tiff heic mp4 mov mkv avi webm mp3 wav flac ogg m4a zip tht excalidraw".split()}
 YAPISMA = 14  # ok ve çizgi ucu şeklin kenarına bu kadar piksel kala yapışır
 # ayar -> hangi türlerde işe yarar
 ILGILI = {"cizgi": (*T.SEKILLER, *T.CIZGILER, "yazi"), "dolgu": T.SEKILLER, "doku": T.SEKILLER, "kalinlik": (*T.SEKILLER, *T.CIZGILER),
           "stil": (*T.SEKILLER, "cizgi", "ok"), "puruz": (*T.SEKILLER, "cizgi", "ok"), "yuvarlak": ("kutu", "baklava", "cizgi", "ok"), "dik": ("ok",), "uc_bas": ("ok",), "uc_son": ("ok",),
           "tip": ("yazi",), "boy": ("yazi",), "hiza": ("yazi",), "dikey": (), "opaklik": tuple(t for t in T.TURLER if t != "cerceve")}
+HALKA_ARACLARI = "kalem", "cizgi", "ok", "kutu", "elips", "yazi", "silgi", "sec"
+RENK_ADLARI = "Siyah", "Kırmızı", "Turuncu", "Yeşil", "Turkuaz", "Mavi", "Mor"
+FOSFORLAR = "#ffe100", "#5cf04a", "#ff5fa8", "#ff9a2e", "#3fd0ff", "#b98cff", "#ff5a4f"
+FOSFOR_ADLARI = "Sarı", "Yeşil", "Pembe", "Turuncu", "Mavi", "Mor", "Kırmızı"
+FOSFOR_KAT = 6  # fosforlu kalemin izi, aynı kalınlıktaki kalemin bu kadar katı
+KALINLIKLAR = (1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Çok kalın", 7)  # değer, ad, düğmedeki örneğin kalınlığı
 YAZILI = "tip", "boy", "hiza", "dikey"  # yazısı olan her öğede işe yarayanlar
+
+
+DIGER_AYARLAR = {"doku", "opaklik", "puruz", "yuvarlak", "uc_bas", "uc_son", "hiza", "dikey"}  # panelde "Diğer ayarlar"ın içinde
+NOT_AYARLARI = "dolgu", *YAZILI
+
+
+def adi(o):
+    return ADLAR["not" if o.kagit else o.tur]
 
 
 def ilgili(k, o):
     """Ayar bu öğede işe yarıyor mu."""
+    if o.kagit:
+        return k in NOT_AYARLARI or k in ("cizgi", "opaklik")
     return o.tur != "cerceve" and (o.tur in ILGILI[k] or k in ("dolgu", "doku") and T.kapali(o) or k in ("tip", "boy", "hiza") and bool(o.metin) or k == "dikey" and bool(o.metin) and not T.cizgi_mi(o) and o.tur not in ("yazi", "resim"))
 
 
@@ -219,6 +247,13 @@ def oge_ciz(c, o, yazisiz=False):
             c.translate(yazi[1].topLeft())
             c.fillPath(yazi[0], QColor(T.yazi_rengi(o)))
     c.restore()
+
+
+def _boyali(o):
+    """Öğenin ekranda boyayabileceği en geniş alan."""
+    x0, y0, x1, y1 = T.kutusu(o)
+    p = 30 + o.kalinlik + (260 if o.metin and T.cizgi_mi(o) else 0)
+    return QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p)
 
 
 KENAR = 24  # dışa aktarılan resimde çizimin çevresindeki boşluk
@@ -419,17 +454,26 @@ class Tahta(QWidget):
     degisti = pyqtSignal(object, str)  # yeni belge, geçmişte birleştirme anahtarı
     secildi = pyqtSignal()
     durum = pyqtSignal()
+    halka_istendi = pyqtSignal(QPointF, bool)  # yeri; fare tuşu basılı mı
+    secim_bitti = pyqtSignal()  # serbest seçim yapıldı, Seç aracına dönülür
+    baglanti = pyqtSignal(int)  # bağlantı simgesine tıklanan öğenin numarası
     arac_bitti = pyqtSignal()  # şekil çizildi, seçme aracına dönülebilir
 
     def __init__(self):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(1.2 ** adim, yer))
         self.b, self.secim, self.arac, self.n, self.kay = None, frozenset(), "sec", 1.0, QPointF(-200, -150)
         self.stil = {"cizgi": T.KOYU, "dolgu": "", "doku": "tarama", "kalinlik": 2.0, "stil": "duz", "puruz": 1, "yuvarlak": True, "dik": False, "opaklik": 1.0,
                      "uc_bas": "", "uc_son": "ok", "tip": "el", "boy": 28.0, "hiza": "orta", "dikey": "orta"}
+        self.fosfor, self.obur = False, {"cizgi": FOSFORLAR[0], "kalinlik": 2.0, "opaklik": 0.4}  # kalem fosforlu mu; elde olmayan kalemin ayarları
+        self.not_rengi = T.DOLGULAR[1]
+        self.duzelt = False  # kalemle çizilen iz düzgün şekle dönsün mü
         self.is_, self.yazan, self.hedef, self.bosluk, self.izgara = None, None, None, False, False  # süren iş; yazılan öğe; okun bağlanacağı öğe
         self.kilavuzlu, self.oturt, self.serbest, self.kilavuz = True, False, False, []  # hizalama açık mı; ızgaraya oturtma; Ctrl basılı; görünen kılavuzlar
         self.kirpma = None  # kırpılan resmin numarası
         self._arka = None, None  # duran öğelerin hazır resmi ve anahtarı
+        self._sure, self._kaba, self._istenen = 0, False, None  # baştan çizmenin süresi; yakınlaşırken eski resim büyütülüyor mu
+        self._netles = QTimer(self, singleShot=True, interval=120, timeout=self.update)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMinimumSize(300, 200)
@@ -455,13 +499,16 @@ class Tahta(QWidget):
 
     def yakinlas(self, kat, q=None):
         """kat: çarpan, 0 ise gerçek boy."""
+        self.tekerlek.kes()
         q = q or QPointF(self.width() / 2, self.height() / 2)
         p = self.tahtada(q)
         self.n = min(max(self.n * kat, EN_AZ), EN_COK) if kat else 1.0
         self.kay = QPointF(p[0] - q.x() / self.n, p[1] - q.y() / self.n)
         self._gorunum()
+        self._kaba = True
 
     def _gorunum(self):
+        self._kaba = False
         if self.yazan:
             self._kutuyu_yerlestir()
         self.durum.emit()
@@ -529,10 +576,18 @@ class Tahta(QWidget):
         self.cokluyu_bitir()
         self.vazgec()
         self.arac, self.hedef, self.kirpma = k, None, None
-        if k not in ("sec", "el") and self.secim:
+        self.fosfor_sec(False)
+        if k not in ("sec", "el", "kement") and self.secim:
             self.sec(())
         self._imlec()
         self.update()
+
+    def fosfor_sec(self, v):
+        """Kalemle fosforlu kalem arasında geçer; ikisi de kendi rengini, kalınlığını ve opaklığını hatırlar."""
+        if v != self.fosfor:
+            self.fosfor, eski = v, {k: self.stil[k] for k in self.obur}
+            self.stil.update(self.obur)
+            self.obur = eski
 
     def _imlec(self, tut=None):
         if self.bosluk or self.arac == "el" or self.is_ and self.is_["tur"] == "kay":
@@ -553,42 +608,123 @@ class Tahta(QWidget):
         duran = tuple(o for o in self.b.ogeler if eski.get(o.id) is o)
         return duran, tuple(o for o in self.b.ogeler if eski.get(o.id) is not o)
 
-    def _ogeleri_ciz(self, c, ogeler):
+    def _ogeleri_ciz(self, c, ogeler, alan=None):
+        """alan: ekranın yalnız bu parçasına değen öğeler çizilir."""
+        alan = alan or QRectF(self.rect())
         c.save()
         c.scale(self.n, self.n)
         c.translate(-self.kay)
-        g = QRectF(self.kay.x(), self.kay.y(), self.width() / self.n, self.height() / self.n)
+        g = QRectF(QPointF(*self.tahtada(alan.topLeft())), alan.size() / self.n)
         for o in ogeler:
-            x0, y0, x1, y1 = T.kutusu(o)
-            p = 30 + o.kalinlik + (260 if o.metin and T.cizgi_mi(o) else 0)
-            if g.intersects(QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p)):
+            if g.intersects(_boyali(o)):
                 oge_ciz(c, o, bool(self.yazan) and self.yazan["id"] == o.id)
         c.restore()
 
-    def _arka_resim(self, ogeler):
+    def _arka_ciz(self, c, ogeler):
+        """Zemini ve duran öğeleri çizer. Kaydırınca ya da birkaç öğe değişince hazır resmin yalnız eksik yerleri yenilenir."""
         dpr = self.devicePixelRatioF()
-        anahtar = ogeler, self.b.zemin, self.kay.x(), self.kay.y(), self.n, self.size(), dpr, self.izgara, self.yazan and self.yazan["id"]
-        if self._arka[1] != anahtar:
-            p = QPixmap(self.size() * dpr)
+        anahtar = ogeler, self.b.zemin, self.size(), dpr, self.izgara, self.yazan and self.yazan["id"], self.n, self.kay.x(), self.kay.y()
+        p, eski = self._arka
+        if eski != anahtar:
+            L = self._eksikler(p, eski, anahtar)
+            if L is None and self._kaba and self._sure > 0.08 and eski[:6] == anahtar[:6]:  # kalabalık tahtada tekerlek takılmasın: durunca netleşir
+                if self._istenen != anahtar:
+                    self._istenen = anahtar
+                    self._netles.start()
+                if self._netles.isActive():
+                    c.fillRect(self.rect(), QColor(self.b.zemin))
+                    c.setRenderHint(QPainter.SmoothPixmapTransform)
+                    c.drawPixmap(QRectF(self.ekranda(eski[7:]), QSizeF(self.size()) * (self.n / eski[6])), p, QRectF(p.rect()))
+                    return
+            t = time.perf_counter()
+            if L is None:
+                boy = self.size() * dpr
+                if p is None or p.size() != boy:
+                    p = QPixmap(boy)
+                self._parca_ciz(p, QPointF(), ogeler, dpr)
+            else:
+                p.setDevicePixelRatio(1)
+                k = QPainter(p)
+                for r in L:
+                    g = self._genis(r, ogeler, dpr) & p.rect()
+                    q = QPixmap(g.size())
+                    self._parca_ciz(q, QPointF(g.topLeft()), ogeler, dpr)
+                    q.setDevicePixelRatio(1)
+                    k.drawPixmap(r.topLeft(), q, r.translated(-g.topLeft()))
+                k.end()
             p.setDevicePixelRatio(dpr)
-            p.fill(QColor(self.b.zemin))
-            c = QPainter(p)
-            c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-            if self.izgara:
-                self._izgara_ciz(c)
-            self._ogeleri_ciz(c, ogeler)
-            c.end()
             self._arka = p, anahtar
-        return self._arka[0]
+            if L is None:
+                self._sure = time.perf_counter() - t
+        c.drawPixmap(0, 0, p)
 
-    def _izgara_ciz(self, c):
+    def _genis(self, r, ogeler, dpr):
+        """Qt, resmin kenarında kesilen çizgiyi içeride de biraz farklı çizer; bir pikselden ince taramada fark çizgi boyunca sürer.
+        Bu yüzden parça, değdiği ince çizgili öğeler kadar geniş çizilip ortası alınır."""
+        k = self.n * dpr
+        g, pay = QRectF(QPointF(*self.tahtada(QPointF(r.topLeft()) / dpr)), QSizeF(r.size()) / k), 8
+        for o in ogeler:
+            if min(o.kalinlik, max(1.2, o.kalinlik * 0.8) if o.dolgu and o.doku != "duz" else 99) * k <= 1 and max(o.w, o.h) * k > pay and g.intersects(_boyali(o)):
+                pay = max(o.w, o.h) * k + 8
+        pay = math.ceil(min(pay, 240))
+        return r.adjusted(-pay, -pay, pay, pay)
+
+    def _parca_ciz(self, p, yer, ogeler, dpr):
+        """yer: parçanın sol üstü, fiziksel pikselle."""
+        p.setDevicePixelRatio(1)
+        p.fill(QColor(self.b.zemin))
+        c = QPainter(p)
+        c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        c.translate(-yer)
+        c.scale(dpr, dpr)
+        alan = QRectF(yer / dpr, QSizeF(p.size()) / dpr)
+        if self.izgara:
+            self._izgara_ciz(c, alan)
+        self._ogeleri_ciz(c, ogeler, alan)
+        c.end()
+
+    def _eksikler(self, p, eski, yeni):
+        """Hazır resmi yeni yerine kaydırır; yeniden çizilecek parçalarını fiziksel pikselle verir. None: baştan çizilmeli."""
+        if not eski or eski[1:5] != yeni[1:5] or eski[6] != yeni[6]:
+            return None
+        k = self.n * yeni[3]
+        dx, dy = (eski[7] - yeni[7]) * k, (eski[8] - yeni[8]) * k
+        x, y, W, H = round(dx), round(dy), p.width(), p.height()
+        if abs(x - dx) > 1e-5 or abs(y - dy) > 1e-5 or abs(x) >= W or abs(y) >= H:  # pikselin arasına denk gelen kaydırma
+            return None
+        a, b = ({o.id: o for o in v[0]} for v in (eski, yeni))
+        fark = {i for i in a.keys() | b.keys() if a.get(i) is not b.get(i)} | ({eski[5], yeni[5]} if eski[5] != yeni[5] else set())
+        if [i for i in a if i not in fark] != [i for i in b if i not in fark]:  # sırası değişti
+            return None
+        L = [QRect(0 if x > 0 else W + x, 0, abs(x), H)] if x else []
+        L += [QRect(0, 0 if y > 0 else H + y, W, abs(y))] if y else []
+        L = [self._genis(r, yeni[0], yeni[3]) & p.rect() for r in L]  # eski kenarda kesilmiş çizgiler de yenilensin
+        D = []
+        for o in [v[i] for v in (a, b) for i in fark if i in v]:
+            r = _boyali(o)
+            r = QRectF((r.x() - yeni[7]) * k, (r.y() - yeni[8]) * k, r.width() * k, r.height() * k).toAlignedRect() & p.rect()
+            if not r.isEmpty():
+                D.append(r)
+        if len(D) > 6:
+            hepsi = QRect()
+            for r in D:
+                hepsi |= r
+            D = [hepsi]
+        L += [r for i, r in enumerate(D) if not any(q.contains(r) for q in D[:i])]
+        if sum(r.width() * r.height() for r in L) > 0.7 * W * H:
+            return None
+        if x or y:
+            p.scroll(x, y, p.rect())
+        return L
+
+    def _izgara_ciz(self, c, alan):
         ara = float(T.IZGARA)
         while ara * self.n < 14:
             ara *= 5
         c.setPen(QPen(QColor("#5a606b" if T.koyu_mu(self.b.zemin) else "#c3c8cf"), 2, Qt.SolidLine, Qt.RoundCap))
-        x0, y0 = math.floor(self.kay.x() / ara), math.floor(self.kay.y() / ara)
-        for i in range(int(self.width() / ara / self.n) + 2):
-            for j in range(int(self.height() / ara / self.n) + 2):
+        x0, y0 = (math.floor(v / ara) for v in self.tahtada(alan.topLeft()))
+        for i in range(int(alan.width() / ara / self.n) + 3):
+            for j in range(int(alan.height() / ara / self.n) + 3):
                 c.drawPoint(self.ekranda(((x0 + i) * ara, (y0 + j) * ara)))
 
     def paintEvent(self, _):
@@ -597,7 +733,7 @@ class Tahta(QWidget):
             c.fillRect(self.rect(), QColor(tema.PANEL))
             return
         duran, oynayan = self._duranlar()
-        c.drawPixmap(0, 0, self._arka_resim(duran))
+        self._arka_ciz(c, duran)
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         self._ogeleri_ciz(c, oynayan)
         if not self.b.ogeler and not self.yazan:
@@ -606,6 +742,13 @@ class Tahta(QWidget):
             c.setFont(f)
             c.drawText(self.rect(), int(Qt.AlignCenter), "Soldan bir araç seç ve çizmeye başla.\nBir şekle çift tıklarsan içine yazarsın.")
         mavi = QColor(tema.VURGU)
+        for _, m in self.rozetler():
+            c.setPen(QPen(mavi, 1.4))
+            c.setBrush(QColor("#ffffff"))
+            c.drawEllipse(m, 9, 9)
+            c.setPen(QPen(QColor(T.KOYU), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            c.drawLine(m + QPointF(-3, 3), m + QPointF(3, -3))
+            c.drawPolyline(QPolygonF([m + QPointF(-1.5, -3), m + QPointF(3, -3), m + QPointF(3, 1.5)]))
         c.setBrush(Qt.NoBrush)
         if self.hedef and (o := self.oge(self.hedef.id)):
             self._hedef_ciz(c, o)
@@ -641,11 +784,28 @@ class Tahta(QWidget):
                 else:
                     c.drawEllipse(q, 5, 5)
             c.setOpacity(1)
+        if self.is_ and self.is_["tur"] == "kement":
+            self._kement_ciz(c)
         if self.is_ and self.is_["tur"] == "alan":
             k = QColor(mavi)
             k.setAlpha(28)
             c.setBrush(k)
             c.drawRect(QRectF(self.ekranda(self.is_["ilk"]), self.ekranda(self.is_["son"])).normalized())
+
+    def rozetler(self):
+        """Bağlantısı olan öğelerin sağ üstündeki simge: [(öğe, ekrandaki ortası)]. Dışa aktarılan resme girmez."""
+        return [(o, self.ekranda(T.kutusu(o)[2:0:-1]) + QPointF(-9, -14)) for o in self.b.ogeler if o.adres] if self.b else []
+
+    def _rozet(self, q):
+        """İmlecin altındaki bağlantı simgesinin öğesi."""
+        return next((o for o, m in reversed(self.rozetler()) if math.hypot(q.x() - m.x(), q.y() - m.y()) <= 11), None) if self.arac in ("sec", "el") else None
+
+    def _kement_ciz(self, c):
+        r = QColor(tema.VURGU)
+        c.setPen(QPen(r, 1.6, Qt.DashLine, Qt.RoundCap, Qt.RoundJoin))
+        r.setAlpha(28)
+        c.setBrush(r)
+        c.drawPolygon(QPolygonF([self.ekranda(p) for p in self.is_["L"]]))
 
     def _hedef_ciz(self, c, o):
         """Ucun yapışacağı şeklin kenarı, kenar ortaları ve ucun geleceği nokta."""
@@ -731,17 +891,24 @@ class Tahta(QWidget):
         if self.is_ and self.is_["tur"] == "coklu" and e.button() == Qt.LeftButton:
             self._nokta_koy(e)
             return
+        if e.button() == Qt.RightButton:
+            self.cokluyu_bitir()  # tıklaya tıklaya çizilen çizgi yarım kalmasın
         if not self.b or self.is_:
             return
         q, p = e.localPos(), self.tahtada(e.localPos())
-        if e.button() == Qt.MiddleButton or e.button() == Qt.LeftButton and (self.bosluk or self.arac == "el"):
+        if e.button() == Qt.MiddleButton or e.button() == Qt.LeftButton and (self.bosluk or self.arac == "el" and not self._rozet(q)):
             self.is_ = {"tur": "kay", "q": q, "kay": QPointF(self.kay), "tus": e.button()}
             self._imlec()
             return
+        if e.button() == Qt.RightButton and (self.arac not in ("sec", "el") or e.modifiers() & Qt.ControlModifier or not T.bul(self.b, p, self._pay(), True)):
+            self.halka_istendi.emit(q, True)
         if e.button() != Qt.LeftButton:
             return
+        if o := self._rozet(q):
+            self.baglanti.emit(o.id)
+            return
         self.serbest = bool(e.modifiers() & Qt.ControlModifier)
-        if self.arac not in ("sec", "yazi", "silgi", "kalem") and self._oturuyor() and not self._bag(self.arac, self.b, p):
+        if self.arac not in ("sec", "yazi", "silgi", "kalem", "kement") and self._oturuyor() and not self._bag(self.arac, self.b, p):
             p = T.izgarada(p)
         shift, alt, b0 = e.modifiers() & Qt.ShiftModifier, e.modifiers() & Qt.AltModifier, self.b
         if self.arac == "sec":
@@ -778,8 +945,17 @@ class Tahta(QWidget):
             self._sil_gec(p)
         elif self.arac == "kalem":
             o = self._yeni_oge("kalem", x=p[0], y=p[1], noktalar=((0.0, 0.0),))
+            if self.fosfor:
+                o = o._replace(kalinlik=o.kalinlik * FOSFOR_KAT)
             self.is_ = {"tur": "kalem", "b0": b0, "o": o, "L": [p]}
             self.b = b0._replace(ogeler=b0.ogeler + (o,))
+        elif self.arac == "kement":
+            self.is_ = {"tur": "kement", "L": [p], "once": self.secim if shift else frozenset()}
+        elif self.arac == "not":
+            if (o := T.bul(self.b, p, self._pay())) and o.kagit:
+                return self.yazmaya_basla(o)
+            o = self._yeni_oge("kutu", x=p[0], y=p[1], dolgu=T.uyan(self.not_rengi, b0.zemin), doku="duz", stil="duz", kalinlik=1.0, puruz=0, yuvarlak=False, opaklik=1.0, kagit=True)
+            self.is_ = {"tur": "ciz", "b0": b0, "o": o, "ilk": p, "q": q}
         else:
             o = self._yeni_oge(self.arac, x=p[0], y=p[1])
             if self.arac == "cerceve":
@@ -800,8 +976,12 @@ class Tahta(QWidget):
         if not self.b:
             return
         if not s:
-            if self.arac == "sec":
-                self._imlec(self._tutulan(q))
+            r = self._rozet(q)
+            self.setToolTip(adres_adi(self.b, r.adres) if r else "")
+            if r:
+                self.setCursor(Qt.PointingHandCursor)
+            elif self.arac in ("sec", "el"):
+                self._imlec(self._tutulan(q) if self.arac == "sec" else None)
             elif self.arac in ("ok", "cizgi"):
                 self._hedef(self._bag(self.arac, self.b, p))
             return
@@ -838,8 +1018,13 @@ class Tahta(QWidget):
             self.update()
 
     def _kay(self, s, q, p, shift):
-        self.kay = s["kay"] - (q - s["q"]) / self.n
+        d, f = self.devicePixelRatioF(), q - s["q"]  # tam piksel kayınca hazır resim olduğu gibi kullanılır
+        self.kay = s["kay"] - QPointF(round(f.x() * d), round(f.y() * d)) / d / self.n
         self._gorunum()
+
+    def _kement(self, s, q, p, shift):
+        if math.dist(p, s["L"][-1]) * self.n >= 3:
+            s["L"].append(p)
 
     def _alan(self, s, q, p, shift):
         s["son"] = p
@@ -1042,6 +1227,10 @@ class Tahta(QWidget):
         if s["tur"] == "ciz" and s["o"].noktalar and "oynadi" not in s:
             self.is_ = {"tur": "coklu", "b0": s["b0"], "o": s["o"], "L": [s["ilk"]], "p": s["ilk"], "bitir": False}
             return
+        if s["tur"] == "ciz" and s["o"].kagit and "oynadi" not in s:  # tıklanan yere hazır boyda not
+            o = s["o"]
+            s["yeni"] = o.id
+            self.b = s["b0"]._replace(ogeler=s["b0"].ogeler + (o._replace(x=o.x - NOT_BOYU / 2, y=o.y - NOT_BOYU / 2, w=NOT_BOYU, h=NOT_BOYU),))
         if s["tur"] == "kalem" and len(s["L"]) > 1:
             self.b = s["b0"]._replace(ogeler=s["b0"].ogeler + (T.noktali(s["o"], s["L"]),))
         if s["tur"] in ("nokta", "ara") and "i" in s:  # komşusunun üstüne bırakılan nokta silinir
@@ -1054,13 +1243,20 @@ class Tahta(QWidget):
         if s["tur"] == "tasi" and "oynadi" not in s and s["tek"]:
             self.sec(s["tek"])
         self._imlec()
+        if s["tur"] == "kement":
+            self.sec(s["once"] | {o.id for o in T.cevrilenler(self.b, s["L"])})
+            self.secim_bitti.emit()
         if "b0" in s and self.b != s["b0"]:
             self.secim = frozenset(self.secim) & {o.id for o in self.b.ogeler}
             if "yeni" in s:
                 self.secim = frozenset({s["yeni"]})
             self.degisti.emit(self.b, "")
+            if s["tur"] == "kalem" and self.duzelt and not self.fosfor and (b := tahtatani.cevir(self.b, self.b.ogeler[-1].id, self._bag)):
+                self.degisti.emit(b, "")  # ayrı adım: geri alınca elle çizilen iz döner
             if "yeni" in s:
                 self.arac_bitti.emit()
+                if s["o"].kagit:
+                    self.yazmaya_basla(self.oge(s["yeni"]))
         self.durum.emit()
         self.update()
 
@@ -1080,7 +1276,7 @@ class Tahta(QWidget):
 
     def wheelEvent(self, e):
         if self.b and e.angleDelta().y():
-            self.yakinlas(1.2 ** (e.angleDelta().y() / 120), e.posF())
+            self.tekerlek.ekle(e.angleDelta().y() / 120, e.posF(), abs(e.angleDelta().y()) < 60)
 
     def leaveEvent(self, e):
         super().leaveEvent(e)
@@ -1108,7 +1304,7 @@ class Tahta(QWidget):
             o = self._yeni_oge("yazi", x=p[0], y=p[1] - h / 2, w=1.0, h=h, hiza="sol")
         self.sec(() if yeni else (o.id,))
         k = YaziKutusu(self, o)
-        self.yazan = {"id": o.id, "o": o, "yeni": yeni, "kutu": k}
+        self.yazan = {"id": o.id, "o": o, "yeni": yeni, "kutu": k, "b0": self.b, "b1": self.b}
         k.document().contentsChanged.connect(self._kutuyu_yerlestir)
         k.bitti.connect(self.yazmayi_bitir)
         hiza = {"sol": Qt.AlignLeft, "orta": Qt.AlignHCenter, "sag": Qt.AlignRight}[o.hiza if o.tur in ORAN else "sol"]
@@ -1122,6 +1318,10 @@ class Tahta(QWidget):
 
     def _kutuyu_yerlestir(self):
         o, k = self.yazan["o"], self.yazan["kutu"]
+        if o.kagit and self.b is self.yazan["b1"]:  # not, yazarken büyür
+            o = sigdir(o._replace(metin=k.toPlainText()))
+            self.b = self.yazan["b1"] = T.degistir(self.yazan["b0"], [o])
+            self.update()
         k.setFont(_font(o.tip, max(6, o.boy * self.n)))
         en = _satir_eni(o)
         _, w, h = yazi_yolu(k.toPlainText() or "A", o.tip, o.boy, o.hiza, en)
@@ -1145,7 +1345,8 @@ class Tahta(QWidget):
         y["kutu"].bitti.disconnect()
         y["kutu"].deleteLater()
         self.setFocus()
-        b, o = self.b, y["o"]
+        b = self.b = y["b0"] if self.b is y["b1"] else self.b
+        o = y["o"]
         if y["yeni"]:
             if metin:
                 o = sigdir(o._replace(metin=metin))
@@ -1191,6 +1392,8 @@ class Tahta(QWidget):
                         self.secim = frozenset({n})
                         self.degisti.emit(b, "")
                         self.goster(self.oge(n))
+                        if o.kagit:
+                            self.yazmaya_basla(self.oge(n))
                 return
             k = 10 if e.modifiers() & Qt.ShiftModifier else 1
             dx, dy = {Qt.Key_Left: (-k, 0), Qt.Key_Right: (k, 0), Qt.Key_Up: (0, -k), Qt.Key_Down: (0, k)}[t]
@@ -1279,6 +1482,18 @@ class Arama(QWidget):
 
 
 # ---------- panel parçaları ----------
+
+def tahta_simgesi(kur):
+    """Hazır tahtanın küçük resmi."""
+    im = resme(tahtasekil.tahta_kur(kur, "#ffffff"), "#ffffff", 0.5)
+    p = QPixmap(160, 104)
+    p.fill(Qt.white)
+    c = QPainter(p)
+    im = im.scaled(148, 92, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    c.drawImage((160 - im.width()) // 2, (104 - im.height()) // 2, im)
+    c.end()
+    return QIcon(p)
+
 
 def cizgi_simgesi(kalinlik=2.0, stil="duz", uc="", bas=False):
     """Ayar düğmesindeki örnek çizgi; uc: ok ucunun biçimi, bas: ucu solda."""
@@ -1482,6 +1697,78 @@ class OlcuPenceresi(QDialog):
         return [o._replace(x=o.x + fark("x"), y=o.y + fark("y")) for o in L]
 
 
+def adres_adi(b, adres):
+    """Bağlantının ekranda okunan hâli."""
+    if adres.startswith("dosya:"):
+        return adres[6:]
+    if adres.startswith("oge:"):
+        o = next((o for o in b.ogeler if o.id == int(adres[4:])), None)
+        return f"Tahtada: {yer_adi(o)}" if o else "Bağlandığı öğe silinmiş"
+    return adres
+
+
+def yer_adi(o):
+    return o.metin.strip().split("\n")[0][:40] or adi(o)
+
+
+class BaglantiPenceresi(QDialog):
+    """Öğeye internet adresi, dosya ya da tahtanın başka bir yerini bağlar."""
+
+    def __init__(self, ebeveyn, b, o, klasor=None):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Bağlantı")
+        self.setMinimumWidth(440)
+        self.klasor = klasor
+        self.yer = QComboBox()
+        self.yer.setMaxVisibleItems(16)
+        self.yer.addItem("Seç...", "")
+        for c in [*sirali_cerceveler(b), *(x for x in b.ogeler if x.tur != "cerceve" and x.metin.strip() and x.id != o.id)]:
+            if c.id != o.id:
+                self.yer.addItem(yer_adi(c) + (" (çerçeve)" if c.tur == "cerceve" else ""), f"oge:{c.id}")
+        self.adres = QLineEdit("" if o.adres.startswith("oge:") else o.adres[6:] if o.adres.startswith("dosya:") else o.adres)
+        self.adres.setPlaceholderText("ornek.com")
+        self.adres.setClearButtonEnabled(True)
+        self.dosya = o.adres[6:] if o.adres.startswith("dosya:") else None
+        self.yer.setCurrentIndex(max(self.yer.findData(o.adres), 0))
+        sec = QPushButton(tema.simge("klasor"), " Dosya seç...", autoDefault=False)
+        sec.clicked.connect(self._dosya_sec)
+        s = QHBoxLayout()
+        s.addWidget(self.adres, 1)
+        s.addWidget(sec)
+        self.uyari = QLabel("Simgeye tıklayınca açılır. Boş bırakırsan bağlantı kalkar.", objectName="ipucu")
+        self.uyari.setWordWrap(True)
+        f = QFormLayout(self)
+        f.addRow("Adres ya da dosya", s)
+        f.addRow("Tahtada bir yer", self.yer)
+        f.addRow(self.uyari)
+        f.addRow(_dugmeler(self))
+        self.adres.textEdited.connect(lambda: self.yer.setCurrentIndex(0))
+        self.yer.activated.connect(lambda i: i and self.adres.clear())
+
+    def _dosya_sec(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Bağlanacak dosya", self.klasor or "")
+        if yol:
+            self.dosya = os.path.normpath(yol)
+            self.adres.setText(self.dosya)
+            self.yer.setCurrentIndex(0)
+
+    def sonuc(self):
+        """Bağlantı; boşsa kaldırılır, anlaşılmadıysa None."""
+        x = self.adres.text().strip()
+        if not x:
+            return self.yer.currentData()
+        if x == self.dosya or os.path.isabs(x):
+            return T.adres_oku("dosya:" + x) or None
+        return T.adres_yazilan(x) or None
+
+    def accept(self):
+        if self.sonuc() is None:
+            self.uyari.setText("Bu adres anlaşılmadı. Örnek: ornek.com ya da C:\\Belgeler\\plan.pdf")
+            self.adres.setFocus()
+            return
+        super().accept()
+
+
 class SekilDugmesi(QPushButton):
     """Kitaplıktaki şeklin küçük resmi."""
 
@@ -1591,11 +1878,15 @@ class TahtaPenceresi(AnaPencere):
             self._kurtarma_saati()
         self.s = Tahta()
         self.arama = Arama(self.s)
+        self.harita = tahtaharita.Harita(self.s, oge_ciz)
         self.setCentralWidget(self.s)
         self.s.degisti.connect(self.adim)
         self.s.secildi.connect(self._panel_yenile)
         self.s.durum.connect(self._durum_yaz)
         self.s.arac_bitti.connect(self._arac_bitti)
+        self.s.halka_istendi.connect(self.kalem_halkasi)
+        self.s.secim_bitti.connect(self._secim_bitti)
+        self.s.baglanti.connect(self.baglantiya_git)
         self.s.setContextMenuPolicy(Qt.CustomContextMenu)
         self.s.customContextMenuRequested.connect(self._sag_tik)
         self.durum, self.ipucu = QLabel(), QLabel()
@@ -1624,7 +1915,7 @@ class TahtaPenceresi(AnaPencere):
             return [(u, ad, cizgi_simgesi(1.6, uc=u, bas=bas)) for u, ad in (("", "Yok"), ("ok", "Ok"), ("ucgen", "Üçgen"), ("daire", "Daire"), ("cubuk", "Çubuk"), ("baklava", "Eşkenar dörtgen"))]
         self.p = {"cizgi": Renkler("Çizgi rengi", T.KOYULAR), "dolgu": Renkler("Dolgu", ("", *T.DOLGULAR)),
                   "doku": Secenekler("Dolgunun dokusu", [("tarama", "Tarama", None), ("capraz", "Çapraz", None), ("duz", "Düz", None)]),
-                  "kalinlik": Secenekler("Kalınlık", [(v, ad, cizgi_simgesi(k)) for v, ad, k in ((1.0, "İnce", 1), (2.0, "Orta", 2), (4.0, "Kalın", 4), (8.0, "Çok kalın", 7))]),
+                  "kalinlik": Secenekler("Kalınlık", [(v, ad, cizgi_simgesi(k)) for v, ad, k in KALINLIKLAR]),
                   "stil": Secenekler("Çizgi", [(v, ad, cizgi_simgesi(2, v)) for v, ad in (("duz", "Düz"), ("kesik", "Kesik"), ("nokta", "Noktalı"))]),
                   "puruz": Secenekler("El titremesi", [(0, "Yok", None), (1, "Az", None), (2, "Çok", None)]),
                   "yuvarlak": Secenekler("Köşeler", [(False, "Keskin", None), (True, "Yumuşak", None)]),
@@ -1647,6 +1938,13 @@ class TahtaPenceresi(AnaPencere):
         o = self.p["opaklik"] = Kaydirici("Opaklık", 0, 100, 1, 100, arac=True, birim="%")
         o.degisti.connect(lambda v: self.ayarla("opaklik", v / 100))
         bolum["opaklik"].addWidget(o)
+        self.duzelt_ac = QCheckBox("Şekli düzelt")
+        self.duzelt_ac.setToolTip("Elle çizdiğin kutu, daire, üçgen, çizgi ve ok düzgün şekle döner (Shift+D)\nGeri alınca (Ctrl+Z) kendi çizgin geri gelir")
+        self.duzelt_ac.clicked.connect(lambda: self.e_duzelt.trigger())
+        bolum["kalinlik"].addWidget(self.duzelt_ac)
+        self.diger_d, self.diger_acik = QPushButton(), self._ini("tahta_diger") is True
+        self.diger_d.clicked.connect(self._diger_ac)
+        d.addWidget(self.diger_d)
         dis, d = d, kart(d, "Düzen")
         self.kartlar.append(d.parentWidget())
         self.isler, self.is_d = QWidget(objectName="bosluk"), {}
@@ -1683,46 +1981,41 @@ class TahtaPenceresi(AnaPencere):
         d.addWidget(self.hiza_isler)
         self.zemin = Renkler("Tahtanın rengi", ZEMINLER)
         self.zemin.secildi.connect(self._zemin_sec)
-        d = kart(dis, "Tahta özeti")
-        self.kartlar.append(d.parentWidget())
-        self.ozet_boyut = QLabel(objectName="ipucu")
-        d.addWidget(self.ozet_boyut)
-        d.addWidget(self.zemin)
-        self.tahta_isler = QWidget(objectName="bosluk")
-        s = QVBoxLayout(self.tahta_isler)
-        s.setContentsMargins(0, 0, 0, 0)
-        s.setSpacing(8)
-        self.nokta_ac = QCheckBox("Noktalı zemin")
-        self.nokta_ac.setChecked(True)
-        self.nokta_ac.clicked.connect(lambda: self.e_izgara.trigger())
-        s.addWidget(self.nokta_ac)
-        self.oturt_ac = QCheckBox("Izgaraya oturt")
-        self.oturt_ac.setToolTip("Taşıdığın ve çizdiğin öğeler noktalara oturur\nCtrl basılıyken serbest kalır")
-        self.oturt_ac.clicked.connect(lambda: self.e_oturt.trigger())
-        s.addWidget(self.oturt_ac)
-        b = QPushButton(tema.simge("sigdir"), " Hepsini sığdır")
-        b.setToolTip("Hepsini sığdır (Ctrl+0)")
-        b.clicked.connect(lambda: self.s.sigdir())
-        s.addWidget(b)
+        d = kart(dis, "Hazır tahtayla başla")
+        self.hazirlar = d.parentWidget()  # yalnız boş tahtada görünür
         h = QHBoxLayout()
-        h.setSpacing(4)
-        for ad, r, f, ipucu in (("Kutu", "kutu", lambda: self._arac("kutu"), "Kutu aracını seçer"), ("Yazı", "yazi", lambda: self._arac("yazi"), "Yazı aracını seçer"),
-                                ("Resim", "ac", self.resim_sor, "Diskten resim ekler")):
-            b = QPushButton(tema.simge(r), f" {ad}")
-            b.setToolTip(ipucu)
-            b.clicked.connect(lambda _, f=f: f())
+        h.setSpacing(6)
+        d.addLayout(h)
+        self.hazir_d = []
+        for ad, ipucu, kur in tahtasekil.TAHTALAR:
+            b = QToolButton(text=ad.removesuffix(" panosu"), toolTip=ipucu, toolButtonStyle=Qt.ToolButtonTextUnderIcon, objectName="hazirtahta")
+            b.setAccessibleName(ad)
+            b.setIconSize(QSize(80, 52))
+            b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            b.clicked.connect(lambda _, k=kur: self.hazir_tahta(k))
             h.addWidget(b, 1)
-        s.addLayout(h)
-        d.addWidget(self.tahta_isler)
+            self.hazir_d.append((b, kur))
+        b = self.tahta_diger = QToolButton(autoRaise=True, toolTip="Zemin ve görünüm", popupMode=QToolButton.InstantPopup, objectName="ucnokta")
+        b.setAccessibleName("Zemin ve görünüm")
+        b.setIcon(tema.simge("diger"))
+        d = kart(dis, "Tahtanın rengi", b)
+        self.kartlar.append(d.parentWidget())
+        self.zemin.baslik.hide()  # adını kartın başlığı söyler
+        self.ozet_boyut = QLabel(objectName="ipucu")
+        d.addWidget(self.zemin)
+        d.addWidget(self.ozet_boyut)
+        self.sunum_d = QPushButton(tema.simge("goz"), " Sunumu başlat")
+        self.sunum_d.setToolTip("Çerçeveler slayt gibi sırayla gösterilir (Shift+F5)")
+        self.sunum_d.clicked.connect(lambda: self.sunum())
+        d.addWidget(self.sunum_d)
         d = kart(dis, "Öğeler")
-        self.liste_kart, self._liste = d.parentWidget(), None
+        self.liste_kart, self._liste, self.liste_acik = d.parentWidget(), None, True
         self.liste = QListWidget(objectName="maskeler")
         self.liste.setAccessibleName("Öğeler, en üstteki başta")
         self.liste.setToolTip("Tıkla: seç ve göster. Sürükle: öne ya da arkaya al.")
         self.liste.setSelectionMode(QListWidget.ExtendedSelection)
         self.liste.setIconSize(QSize(16, 16))
         self.liste.setUniformItemSizes(True)
-        self.liste.setFixedHeight(230)
         self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.liste.itemSelectionChanged.connect(self._listeden_sec)
         self.liste.model().rowsMoved.connect(self._listede_tasindi)
@@ -1742,12 +2035,16 @@ class TahtaPenceresi(AnaPencere):
         E, cubuk = self._eylem, self.menuBar()
         m = cubuk.addMenu("&Dosya")
         yeni = E(m, "Yeni tahta", self.yeni_sor, "Ctrl+N", foto=False)
+        g = self.hazir_menu = m.addMenu("Hazır tahta ekle")
+        for ad, ipucu, kur in tahtasekil.TAHTALAR:
+            E(g, ad, lambda k=kur: self.hazir_tahta(k)).setToolTip(ipucu)
         ac = E(m, "Aç...", self.ac_sor, "Ctrl+O", foto=False)
         E(m, "Resim ekle...", self.resim_sor, "Ctrl+Shift+O")
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
@@ -1771,6 +2068,7 @@ class TahtaPenceresi(AnaPencere):
         k = self.sekil_menu = m.addMenu("Şekli değiştir")
         for t in T.SEKILLER:
             E(k, next(x[1] for x in ARACLAR if x and x[0] == t), lambda t=t: self.sekil_degistir(t)).setIcon(tema.simge(SIMGE.get(t, t)))
+        self.e_sekle = E(m, "Kalem izini şekle çevir", self.sekle_cevir, "Shift+S")
         k = self.hiza_menu = m.addMenu("Hizala ve dağıt")
         for r, ad, eksen, *oran in (*HIZALA, *DAGIT):
             E(k, ad, lambda e=eksen, o=oran: self.hizala(e, *o)).setIcon(tema.simge(r))
@@ -1778,6 +2076,8 @@ class TahtaPenceresi(AnaPencere):
         E(k, "Yatay çevir", lambda: self.cevir(0), "Shift+H").setIcon(tema.simge("ayna_x"))
         E(k, "Dikey çevir", lambda: self.cevir(1), "Shift+V").setIcon(tema.simge("ayna_y"))
         E(m, "Yer ve ölçü...", self.olcu_sor, "Ctrl+Alt+O")
+        self.e_baglanti = E(m, "Bağlantı...", self.baglanti_sor, "Ctrl+Shift+K")
+        self.e_baglanti_git = E(m, "Bağlantıyı aç", lambda: self.baglantiya_git(next(iter(self.s.secim))))
         self.e_kirp = E(m, "Resmi kırp", lambda: self.s.kirpmaya_basla(next(iter(self.s.secim))))
         self.e_kirpma = E(m, "Kırpmayı geri al", lambda: self.adim(T.degistir(self.b, [T.kirpmasiz(o) for o in self.s.secililer() if o.kirp])))
         m.addSeparator()
@@ -1810,6 +2110,8 @@ class TahtaPenceresi(AnaPencere):
             e.setIcon(tema.simge(SIMGE.get(k, k)))
             ray.addAction(e)
         m.addSeparator()
+        E(m, "Fosforlu kalem", lambda: self._arac("kalem", True), "Shift+P").setIcon(tema.simge("vurgu"))
+        self.e_duzelt = E(m, "Çizerken şekli düzelt", self._duzelt_ac, "Shift+D", True)
         e = self.e_sekiller = E(m, "Hazır şekiller...", self.sekilleri_ac, "S")
         e.setIcon(tema.simge("sekil"))
         e.setToolTip("Hazır şekiller (S)\nAkış şeması, ekran taslağı, simgeler ve kendi şekillerin")
@@ -1822,6 +2124,8 @@ class TahtaPenceresi(AnaPencere):
         ray.addAction(self.e_kilit)
         m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
+        self.e_sunum = E(m, "Sunumu başlat", self.sunum, "Shift+F5")
+        self.e_sunum.setToolTip("Sunumu başlat (Shift+F5)\nÇerçeveler sırayla tam ekran gösterilir; çerçeve yoksa tahtanın tamamı")
         self.e_izgara = E(m, "Noktalı zemin", self._izgara, "Ctrl+'", True)
         self.e_izgara.setChecked(True)
         self.s.izgara = True  # dışa aktarılan resme girmez
@@ -1830,8 +2134,13 @@ class TahtaPenceresi(AnaPencere):
         self.e_kilavuz.setChecked(True)
         self.e_liste = E(m, "Öğe listesi", self._liste_ac, None, True)
         self.e_liste.setChecked(True)
+        self.e_harita = E(m, "Küçük harita", self.harita.ac, "M", True)
+        self.e_harita.setChecked(True)
         self._yuzen_kur(m)
-        E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
+        e = E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
+        d = QMenu(self.tahta_diger)
+        d.addActions((self.e_izgara, self.e_oturt, d.addSeparator(), e))
+        self.tahta_diger.setMenu(d)
         E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
         E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
         E(m, "Yakınlaştır", lambda: self.s.yakinlas(1.25), "Ctrl++")
@@ -1884,12 +2193,15 @@ class TahtaPenceresi(AnaPencere):
                 r.secildi.connect(lambda v: (menu.close(), self.ayarla(k, v)))
                 return r
             return parca
-        c.renk_ekle("cizgi", "Çizgi ya da yazı rengi", renkler("cizgi", "Renk"))
+        c.renk_ekle("cizgi", "Çizgi ya da yazı rengi", renkler("cizgi", "Renk"), True)
         c.renk_ekle("dolgu", "Dolgu", renkler("dolgu", "Dolgu"))
-        for x in (("kopyala", "kopyala", "Çoğalt (Ctrl+D)", self.cogalt), ("yukari", "yukari", "Öne getir (Ctrl+])", lambda: self.sirala(1)),
-                  ("asagi", "asagi", "Arkaya gönder (Ctrl+[)", lambda: self.sirala(-1)), ("grup", "grup", "Grupla (Ctrl+G)", self.grupla),
-                  ("kilit", "kilitacik", "Kilitle (Ctrl+Alt+L)", self.kilitle), ("sil", "sil", "Sil (Delete)", self.sil)):
-            c.ekle(*x)
+        c.ayrac()
+        c.ekle("kopyala", "kopyala", "Çoğalt (Ctrl+D)", self.cogalt)
+        c.ekle("sil", "sil", "Sil (Delete)", self.sil)
+        c.ekle("kilit", "kilit", "Kilidi aç (Ctrl+Alt+L)", self.kilitle)
+        c.ayrac()
+        c.diger_ekle((("yukari", "one", "Öne getir", "Ctrl+]", lambda: self.sirala(1)), ("asagi", "arkaya", "Arkaya gönder", "Ctrl+[", lambda: self.sirala(-1)), None,
+                      ("grup", "grup", "Grupla", "Ctrl+G", self.grupla), ("baglanti", "baglanti", "Bağlantı...", "Ctrl+Shift+K", self.baglanti_sor), ("kilit", "kilitacik", "Kilitle", "Ctrl+Alt+L", self.kilitle)))
         yuzen.menuye_ekle(self, m, c)
 
     def _yuzen_yeri(self):
@@ -1903,16 +2215,16 @@ class TahtaPenceresi(AnaPencere):
 
     def _yuzen_duzenle(self, c):
         S = self.s.secililer()
-        kilit = any(o.kilitli for o in S)
-        for ad, b in c.d.items():
-            b.setVisible(ad == "kilit" or not kilit and (ad != "grup" or len(T.birimler(self.b, self.s.secim)) > 1) and (ad not in ("cizgi", "dolgu") or any(ilgili(ad, o) for o in S)))
+        c.kilit_goster(any(o.kilitli for o in S), [k for k in ("cizgi", "dolgu") if not any(ilgili(k, o) for o in S)])
+        c.e["grup"].setVisible(len(T.birimler(self.b, self.s.secim)) > 1)
+        c.e["baglanti"].setVisible(len(S) == 1)
         for k in ("cizgi", "dolgu"):
             c.renk_yaz(k, next((getattr(o, k) for o in S if ilgili(k, o)), None))
-        c.d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
-        c.d["kilit"].setToolTip(("Kilidi aç" if kilit else "Kilitle") + " (Ctrl+Alt+L)")
 
     def _sag_tik(self, yer):
         if not self.b or self.s.is_:
+            return
+        if self.s.findChild(halka.Halka):  # sağ tuşa basılınca açıldı
             return
         o = T.bul(self.b, self.s.tahtada(QPointF(yer)), self.s._pay(), True)
         if o and o.id not in self.s.secim:
@@ -1925,6 +2237,34 @@ class TahtaPenceresi(AnaPencere):
         if m.actions()[-1].isSeparator():
             m.removeAction(m.actions()[-1])
         m.popup(self.s.mapToGlobal(yer))
+
+    def kalem_halkasi(self, q, basili=False):
+        """Sağ tık (Seç ve el aracında öğenin üstündeyken Ctrl + sağ tık): içte araçlar, dışta renkler ve kalınlıklar. Renk ve kalınlık seçince halka açık kalır."""
+        if not self.b:
+            return
+        s, araclar = self.s, {x[0]: x for x in ARACLAR if x}
+        D = halka.Dilim
+
+        def kur():
+            koyu = T.koyu_mu(self.b.zemin)
+            renkler, adlar = (FOSFORLAR, FOSFOR_ADLARI) if s.fosfor else (T.ACIKLAR, ("Beyaz", *RENK_ADLARI[1:])) if koyu else (T.KOYULAR, RENK_ADLARI)
+            L = halka.renk_dilimleri(renkler, adlar, s.stil["cizgi"], lambda r: self.ayarla("cizgi", r), self._halka_rengi)
+            K = [D(ad, "", lambda v=v: self.ayarla("kalinlik", v), kalem=k, secili=v == s.stil["kalinlik"], kal=True) for v, ad, k in reversed(KALINLIKLAR)]
+            A = [D(araclar[a][1], araclar[a][2], lambda a=a: self._arac(a), SIMGE.get(a, a), secili=a == s.arac and not s.fosfor) for a in HALKA_ARACLARI]
+            A.insert(1, D("Fosforlu", "yarı saydam", lambda: self._arac("kalem", True), "vurgu", secili=s.fosfor))
+            return [halka.Kusak(46, 88, -180 / len(A), 360, A), halka.Kusak(96, 134, -120, 240, L), halka.Kusak(96, 134, 124, 112, K)]
+
+        def ornek(c, r, d):
+            """Ortada kalemin izi; üstüne gelinen renk ya da kalınlık denenmiş görünür."""
+            renk = d.dolu if d and d.dolu else s.stil["cizgi"]
+            kalin = next((v for v, ad, _ in KALINLIKLAR if d and d.kalem and ad == d.ad), s.stil["kalinlik"])
+            halka.iz_ciz(c, r, self.b.zemin, renk, kalin * (FOSFOR_KAT if s.fosfor else 1), s.stil["opaklik"], d.ad if d else "")
+        halka.Halka(s, QPointF(q), kur, orta_ciz=ornek, basili=basili)
+
+    def _halka_rengi(self):
+        r = QColorDialog.getColor(QColor(self.s.stil["cizgi"]), self, "Çizgi rengi")
+        if r.isValid():
+            self.ayarla("cizgi", r.name())
 
     # --- geçmiş ---
 
@@ -1976,26 +2316,41 @@ class TahtaPenceresi(AnaPencere):
         """Sağda yalnız seçili öğelerin ya da eldeki aracın ayarları görünür; ikisi de yoksa tahtanın rengi."""
         S = [] if self.s.arac == "el" else self.s.secililer()  # el aracında seçim durur ama görünmez
         koyu, kilit = bool(self.b) and T.koyu_mu(self.b.zemin), any(o.kilitli for o in S)
-        turler = {o.tur for o in S} or ({self.s.arac} & set(T.TURLER))
+        notlar = all(o.kagit for o in S) if S else self.s.arac == "not"
+        turler = {"not"} if notlar else {o.tur for o in S} or ({self.s.arac} & set(T.TURLER))
+        gorunen = []
         for k, w in self.p.items():
             uyan = [o for o in S if ilgili(k, o)]
             deger = (getattr(uyan[0], k) if uyan and len({getattr(o, k) for o in uyan}) == 1 else None) if S else self.s.stil[k]
-            goster = bool(uyan) if S else bool(turler & set(ILGILI[k]))
+            goster = bool(uyan) if S else k in NOT_AYARLARI if notlar else bool(turler & set(ILGILI[k]))
+            if k == "dolgu" and notlar and not S:
+                deger = T.uyan(self.s.not_rengi, self.b.zemin if self.b else "#ffffff")
             if k == "doku":
                 goster = goster and (any(o.dolgu for o in uyan) if S else bool(self.s.stil["dolgu"]))
-            w.setVisible(goster and not kilit)
+            gorunen += [k] * (goster and not kilit)
             if k == "yuvarlak":
                 w.baslik.setText("Dönüşler" if turler and turler <= {"ok", "cizgi"} else "Köşeler")
             if k == "opaklik":
                 w.yaz(round((1.0 if deger is None else deger) * 100))
             elif k == "cizgi":
-                w.adlandir("Yazı rengi" if turler == {"yazi"} else "Çizgi rengi")
-                w.yaz(deger, T.ACIKLAR if koyu else T.KOYULAR)
+                w.adlandir("Yazı rengi" if turler <= {"yazi", "not"} else "Çizgi rengi")
+                w.yaz(deger, FOSFORLAR if self.s.fosfor and not S else T.ACIKLAR if koyu else T.KOYULAR)
             elif k == "dolgu":
                 w.yaz(deger, ("", *(T.KOYU_DOLGULAR if koyu else T.DOLGULAR)))
             else:
                 w.yaz(deger)
-        self.isler.setVisible(bool(S))
+        gizli = [k for k in gorunen if k in DIGER_AYARLAR]
+        if len(gizli) < 2 or len(gizli) == len(gorunen):
+            gizli = []  # düğmenin kapladığı yere değmez
+        acik = self.diger_acik
+        self.diger_d.setVisible(bool(gizli))
+        self.diger_d.setText(" Daha az ayar" if acik else " Diğer ayarlar")
+        self.diger_d.setIcon(tema.simge("ok_yukari" if acik else "ok_asagi"))
+        for k, w in self.p.items():
+            w.setVisible(k in gorunen and (acik or k not in gizli))
+        self.duzelt_ac.setVisible(not S and self.s.arac == "kalem" and not self.s.fosfor)
+        self.e_sekle.setEnabled(any(o.tur == "kalem" for o in S) and not kilit)
+        self.isler.setVisible(bool(S) and not yuzen.YuzenCubuk.acik)  # aynı işler seçimin üstündeki çubukta
         for k, b in self.is_d.items():
             b.setEnabled((not kilit or k in ("kilit", "yukari", "asagi", "kopyala")) and (k != "grup" or len(S) > 1))
         self.is_d["kilit"].setIcon(tema.simge("kilit" if kilit else "kilitacik"))
@@ -2007,18 +2362,26 @@ class TahtaPenceresi(AnaPencere):
         for b in self.dagit_d:
             b.setEnabled(n > 2)
         self.sekil_menu.setEnabled(not kilit and any(o.tur in T.SEKILLER for o in S))
+        self.e_baglanti.setEnabled(len(S) == 1 and not kilit)
+        self.e_baglanti_git.setEnabled(len(S) == 1 and bool(S[0].adres))
         self.e_kirp.setEnabled(len(S) == 1 and S[0].tur == "resim" and not kilit)
         self.e_kirpma.setEnabled(any(o.kirp for o in S) and not kilit)
         self.e_bicim.setEnabled(bool(S and self.bicim) and not kilit)
         self.zemin.setVisible(not turler)
-        self.tahta_isler.setVisible(not turler)
-        self.ozet_boyut.setVisible(not turler)
-        if self.b and not turler:
-            r = T.kapsam(self.b.ogeler) if self.b.ogeler else None
-            self.ozet_boyut.setText(f"{len(self.b.ogeler)} öğe, {round(r[2] - r[0])} × {round(r[3] - r[1])} px" if r else "Tahta boş, sınırı yok")
+        self.tahta_diger.setVisible(not turler)
+        bos = bool(self.b) and not self.b.ogeler and not turler
+        self.hazirlar.setVisible(bos)
+        if bos and self.hazir_d[0][0].icon().isNull():
+            for b, kur in self.hazir_d:
+                b.setIcon(tahta_simgesi(kur))
+        self.sunum_d.setVisible(not turler and bool(self.b) and any(o.tur == "cerceve" for o in self.b.ogeler))
+        self.ozet_boyut.setVisible(not turler and bool(self.b and self.b.ogeler))
+        if self.b and self.b.ogeler and not turler:
+            r = T.kapsam(self.b.ogeler)
+            self.ozet_boyut.setText(f"{len(self.b.ogeler)} öğe, {round(r[2] - r[0])} × {round(r[3] - r[1])} px")
         bos_karti_gizle(*self.kartlar)
         self.zemin.yaz(self.b.zemin if self.b else None)
-        self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else ADLAR[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")
+        self.baslik.setText(f"{len(S)} öğe seçili" if len(S) > 1 else "Fosforlu kalem" if self.s.fosfor and not S else ADLAR[turler.pop()] + (" (kilitli)" if kilit else "") if turler else "Tahta")
         self._durum_yaz()
         self._liste_yenile()
 
@@ -2027,10 +2390,11 @@ class TahtaPenceresi(AnaPencere):
     def _liste_yenile(self):
         """Listede en üstteki öğe en başta durur; yalnız değişince yeniden kurulur."""
         L = self.liste
-        if not self.liste_kart.isVisibleTo(self.panel):
+        self.liste_kart.setVisible(self.liste_acik and bool(self.b and self.b.ogeler))
+        if self.liste_kart.isHidden():
             return
         ogeler = self.b.ogeler[:-LISTE_SINIRI - 1:-1] if self.b else ()
-        yeni = [(o.id, (o.metin.strip().split("\n")[0][:40] or ADLAR[o.tur]) + (" (kilitli)" if o.kilitli else ""), o.tur) for o in ogeler]
+        yeni = [(o.id, (o.metin.strip().split("\n")[0][:40] or adi(o)) + (" (kilitli)" if o.kilitli else ""), "not" if o.kagit else o.tur) for o in ogeler]
         L.blockSignals(True)
         if yeni != self._liste:
             self._liste = yeni
@@ -2040,6 +2404,7 @@ class TahtaPenceresi(AnaPencere):
                 w.setData(Qt.UserRole, no)
                 w.setToolTip(ADLAR[tur])
                 L.addItem(w)
+            L.setFixedHeight(min(230, L.sizeHintForRow(0) * len(yeni) + 4))
             L.setDragDropMode(QListWidget.InternalMove if self.b and len(self.b.ogeler) <= LISTE_SINIRI else QListWidget.NoDragDrop)
         secili = None
         for i, (no, _, _) in enumerate(yeni):
@@ -2069,8 +2434,13 @@ class TahtaPenceresi(AnaPencere):
             QTimer.singleShot(0, lambda: self.adim(b))  # liste sürüklemeyi bitirmeden yeniden kurulmasın
 
     def _liste_ac(self, v):
-        self.liste_kart.setVisible(v)
+        self.liste_acik = v
         self._liste_yenile()
+
+    def _diger_ac(self):
+        self.diger_acik = not self.diger_acik
+        self._ini("tahta_diger", self.diger_acik)
+        self._panel_yenile()
 
     def _durum_yaz(self):
         self.ipucu.setText(next(x[3] for x in ARACLAR if x and x[0] == self.s.arac) if self.b else "")
@@ -2078,8 +2448,9 @@ class TahtaPenceresi(AnaPencere):
 
     # --- araç ve ayar ---
 
-    def _arac(self, k):
-        self.s.arac_sec(k)  # süren yazı ya da çizgi biterken kısa süre Seç aracına dönebilir
+    def _arac(self, k, fosfor=False):
+        self.s.arac_sec(k)
+        self.s.fosfor_sec(fosfor)  # süren yazı ya da çizgi biterken kısa süre Seç aracına dönebilir
         self.e_arac[k].setChecked(True)
         self._panel_yenile()
 
@@ -2089,11 +2460,18 @@ class TahtaPenceresi(AnaPencere):
             self._arac("sec")
             self.s.sec(secim)
 
+    def _secim_bitti(self):
+        """Çevrilenler seçili kalır; hemen taşınabilsinler diye Seç aracına dönülür."""
+        if self.s.secim:
+            self._arac("sec")
+
     def _uygula(self, o, ayarlar):
         """İşine yarayan ayarları öğeye verir."""
         yeni = {k: v for k, v in ayarlar.items() if ilgili(k, o)}
         if yeni.get("dik", o.dik) != o.dik:  # düz oka dönünce dirsekler kalmasın
             o = T.noktali(o, [T.mutlak(o)[0], T.mutlak(o)[-1]])._replace(dirsek=0.0)
+        if o.kagit and not yeni.get("dolgu", True):  # renksiz not olmaz
+            del yeni["dolgu"]
         o = o._replace(**yeni)
         return sigdir(o) if any(k in yeni for k in ("tip", "boy", "hiza")) else o
 
@@ -2106,7 +2484,11 @@ class TahtaPenceresi(AnaPencere):
 
     def ayarla(self, k, v):
         """Seçili öğelere uygular; sonra çizilecekler de öyle olur."""
-        self.s.stil[k] = v
+        S = self.s.secililer()
+        if k == "dolgu" and (all(o.kagit for o in S) if S else self.s.arac == "not"):
+            self.s.not_rengi = v or self.s.not_rengi
+        else:
+            self.s.stil[k] = v
         L = [self._uygula(o, {k: v}) for o in self.s.secililer() if ilgili(k, o) and not o.kilitli]
         if L:
             self.adim(T.degistir(self.b, L), k if k == "opaklik" else "")
@@ -2134,7 +2516,23 @@ class TahtaPenceresi(AnaPencere):
 
     def sekil_degistir(self, tur):
         if self._oynar():
-            self.adim(T.degistir(self.b, [sigdir(o._replace(tur=tur)) for o in self.s.secililer() if o.tur in T.SEKILLER]))
+            self.adim(T.degistir(self.b, [sigdir(o._replace(tur=tur, kagit=False)) for o in self.s.secililer() if o.tur in T.SEKILLER]))
+
+    def _duzelt_ac(self, v):
+        self.s.duzelt = v
+        self.duzelt_ac.setChecked(v)
+
+    def sekle_cevir(self):
+        """Seçili kalem izlerini benzedikleri şekle çevirir."""
+        b, L = self.b, [o for o in self.s.secililer() if o.tur == "kalem"]
+        for o in L:
+            if any(x.id == o.id for x in b.ogeler):  # okun başına katılan çizgi artık yok
+                b = tahtatani.cevir(b, o.id, self.s._bag) or b
+        if b != self.b:
+            self.adim(b)
+        elif L:
+            self.bildir("Bu iz bir şekle benzemiyor.")
+            self.bildirim_sure.start()
 
     def hizala(self, eksen, oran=None):
         """oran verilmezse aralıkları eşitler."""
@@ -2167,8 +2565,43 @@ class TahtaPenceresi(AnaPencere):
         elif not self.s.secim:
             self.statusBar().showMessage("Önce bir öğe seç.", 6000)
 
+    def baglanti_sor(self):
+        if len(self.s.secim) != 1 or not self._oynar():
+            return
+        o = self.s.secililer()[0]
+        d = BaglantiPenceresi(self, self.b, o, self.klasor)
+        if d.exec_() == QDialog.Accepted and d.sonuc() != o.adres:
+            self.adim(T.degistir(self.b, [o._replace(adres=d.sonuc())]))
+
+    def baglantiya_git(self, no):
+        """Tahtadaki yere gider, internet adresini tarayıcıda açar. Dosyayı sorarak açar; belge olmayanın yalnız klasörünü gösterir."""
+        o = self.s.oge(no)
+        if not o or not o.adres:
+            return
+        if o.adres.startswith("oge:"):
+            if not (h := self.s.oge(int(o.adres[4:]))):
+                self.statusBar().showMessage("Bağlandığı öğe silinmiş.", 6000)
+                return
+            self.s.sec((h.id,))
+            self.s.sigdir([h]) if h.tur == "cerceve" else self.s.goster(h)
+            return
+        if not o.adres.startswith("dosya:"):
+            QDesktopServices.openUrl(QUrl(o.adres))
+            return
+        yol = o.adres[6:]
+        belge = Path(yol).suffix.lower() in BELGELER
+        soru = "Bu dosya açılsın mı?" if belge else "Bu dosya buradan açılmaz. Bulunduğu klasör gösterilsin mi?"
+        if QMessageBox.question(self, "Bağlantı", f"{soru}\n\n{yol}") != QMessageBox.Yes:
+            return
+        hedef = yol if belge else os.path.dirname(yol)
+        if not os.path.exists(hedef) or not belge and not os.path.isdir(hedef):
+            QMessageBox.warning(self, "Bağlantı", f"Bulunamadı: {hedef}")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(hedef))
+
     def _renkleri_uydur(self, zemin):
         self.s.stil.update({k: T.uyan(self.s.stil[k], zemin) for k in ("cizgi", "dolgu")})
+        self.s.obur["cizgi"] = T.uyan(self.s.obur["cizgi"], zemin)
 
     def _zemin_sec(self, r):
         self._renkleri_uydur(r)
@@ -2176,13 +2609,11 @@ class TahtaPenceresi(AnaPencere):
 
     def _izgara(self, v):
         self.s.izgara = v
-        self.nokta_ac.setChecked(v)
         self.s.update()
 
     def _oturt(self, v):
         """Noktalar görünmüyorsa oturtma anlaşılmaz: onları da açar."""
         self.s.oturt = v
-        self.oturt_ac.setChecked(v)
         if v and not self.e_izgara.isChecked():
             self.e_izgara.trigger()
 
@@ -2236,6 +2667,16 @@ class TahtaPenceresi(AnaPencere):
         alt = self.mapToGlobal(self.rect().bottomLeft()).y()
         p.move(yer.x() + 8, max(self.mapToGlobal(self.rect().topLeft()).y(), min(yer.y() - 200, alt - p.height() - 40)))
         p.show()
+
+    def hazir_tahta(self, kur):
+        """Hazır tahtayı koyar; tahta doluysa öbür öğelerin sağına. Tek geri alma adımıdır."""
+        self.s.yazmayi_bitir()
+        L = [sigdir(o) for o in tahtasekil.tahta_kur(kur, self.b.zemin)]
+        dolu, yeni = T.kapsam(self.b.ogeler) if self.b.ogeler else None, T.kapsam(L)
+        self._ekle(L, *((dolu[2] + 120 - yeni[0], dolu[1] - yeni[1]) if dolu else (0, 0)))
+        S = self.s.secililer()
+        self.s.sec(())
+        self.s.sigdir(S)
 
     def _sekil_koy(self, secilen):
         L, hazir = secilen
@@ -2496,8 +2937,24 @@ class TahtaPenceresi(AnaPencere):
         return resme(self.b.ogeler, self.b.zemin if zeminli else None, min(4.0, 2400 / max(r.width(), r.height())))
 
     def onizle(self):
+        if a := self._onizlenen():
+            Onizleme(self, *a).exec_()
+
+    def _onizlenen(self):
+        return (self.ad, lambda _: self.buyuk()) if self._dolu() else None
+
+    def _slaytlar(self):
+        """([(öğeler, zemin, alan)], başlanacak sıra): her çerçeve bir slayt, çerçeve yoksa tahtanın tamamı. Seçili çerçeveden başlar."""
+        C = sirali_cerceveler(self.b)
+        if not C:
+            return [(self.b.ogeler, self.b.zemin, _alan(self.b.ogeler))], 0
+        return ([(cerceve_ici(self.b, c), self.b.zemin, QRectF(c.x, c.y, c.w, c.h)) for c in C],
+                next((i for i, c in enumerate(C) if c.id in self.s.secim), 0))
+
+    def sunum(self):
         if self._dolu():
-            Onizleme(self, self.ad, lambda _: self.buyuk()).exec_()
+            L, no = self._slaytlar()
+            tahtasunum.Sunum(self, L, oge_ciz, no).exec_()
 
     def gonder(self, hedef):
         """Tulpar'a ve Ulukayın'a düzenlenebilir şekil, ötekilere resim olarak. Başka işin üstüne konacaksa arkası saydam gider; koyu tahta açık renkli çizgileri görünsün diye zeminiyle."""

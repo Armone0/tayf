@@ -5,18 +5,26 @@ from pathlib import Path
 
 from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
-from PyQt5.QtWidgets import QFileDialog
+from PyQt5.QtWidgets import QColorDialog, QFileDialog
 
 import dosya
+import halka
 import tema
 from duzen import DuzenStudyo, kutusu
-from katman import Katman, birlestir, bos, sekil_katmani, svg, taban
+from katman import IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban
+
+
+# Halkadaki araçlar: (araç, şekil türü, ad, simge)
+HALKA_ARACLARI = (("kalem", "", "Kalem", "kalem"), ("sekil", "cizgi", "Çizgi", "cizgi"), ("sekil", "ok", "Ok", "ok"), ("sekil", "dikdortgen", "Dikdörtgen", "kutu"),
+                  ("sekil", "elips", "Elips", "daire"), ("yazi", "", "Yazı", "yazi"), ("damlalik", "", "Damlalık", "damlalik"), ("tasi", "", "Taşı", "tasi"))
+RENKLER = (("#16141c", "Siyah"), ("#ffffff", "Beyaz"), ("#8c8a92", "Gri"), ("#d64541", "Kırmızı"), ("#e8a33d", "Turuncu"), ("#f6d25a", "Sarı"),
+           ("#35a66f", "Yeşil"), ("#2e8c94", "Turkuaz"), ("#3f6fd8", "Mavi"), ("#8a4aa8", "Mor"), ("#f06fa4", "Pembe"))
 
 
 class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
-    GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"),)  # öbürlerine şekiller resme dönmeden, katman olarak gider
+    GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
     EK_UZANTI = (".svg", ".svgz")
     gonderildi = pyqtSignal(int, int, list)
     sayfaya_gonderildi = pyqtSignal(int, int, list)
@@ -25,6 +33,64 @@ class Cizim(DuzenStudyo):
         super().__init__()
         self._renk_yaz(QColor(tema.VURGU))
         self._arac("tasi")
+        self.s.halka_istendi.connect(lambda q: self.kalem_halkasi(q, True))
+
+    def _arac(self, ad):
+        super()._arac(ad)
+        self.statusBar().showMessage(IPUCU[ad] + (" · Boş yere sağ tık: araçlar ve renkler" if ad == "kalem" else " · Sağ tık: araçlar ve renkler"))
+
+    # --- kalem halkası ---
+
+    def _halka_hedefi(self):
+        """Taşı aracında seçili şekil: halkadaki renk ve kalınlık ona da uygulanır."""
+        k = self.s.katman()
+        return k.vektor if self.s.arac == "tasi" and k and k.vektor and not k.kilit else None
+
+    def _halka_renk(self, r):
+        self._renk_yaz(QColor(r))
+        v = self._halka_hedefi()
+        if v:
+            self._vektor_yaz(**{"dolgu" if v["dolgu"] else "cizgi": r})
+
+    def _halka_rengi_sor(self):
+        r = QColorDialog.getColor(self.s.renk, self, self._renk_adi())
+        if r.isValid():
+            self._halka_renk(r.name())
+
+    def _halka_kalin(self, x):
+        self.kalinlik.yaz(x)
+        self._sekil_ayar()
+        v = self._halka_hedefi()
+        if v and v["cizgi"]:
+            self._vektor_yaz(kalinlik=x)
+
+    def _halka_arac(self, arac, tur):
+        if tur:
+            self.sekil_tur.setCurrentIndex(self.sekil_tur.findData(tur))
+        self._arac(arac)
+
+    def kalem_halkasi(self, q, basili=False):
+        """Sağ tık (kalemde noktanın üstündeyken Ctrl + sağ tık): içte araçlar, dışta renkler ve kalınlıklar."""
+        s, D = self.s, halka.Dilim
+        orta = max(2, round(max(s.w, s.h) / 250))  # yeni belgenin kalınlığıyla aynı ölçü
+        kalinliklar = [(max(1, round(orta * o)), ad, k) for o, ad, k in ((0.5, "İnce", 1), (1, "Orta", 2), (2, "Kalın", 4), (4, "Çok kalın", 7))]
+
+        def simdi():
+            v = self._halka_hedefi()
+            return (v["dolgu"] or v["cizgi"] or s.renk.name(), v["kalinlik"] if v["cizgi"] else s.kalinlik) if v else (s.renk.name(), s.kalinlik)
+
+        def kur():
+            renk, kalin = simdi()
+            A = [D(ad, "", lambda a=a, t=t: self._halka_arac(a, t), simge, secili=a == s.arac and t in ("", s.sekil_tur)) for a, t, ad, simge in HALKA_ARACLARI]
+            L = halka.renk_dilimleri(*zip(*RENKLER), renk, self._halka_renk, self._halka_rengi_sor)
+            K = [D(ad, "", lambda v=v: self._halka_kalin(v), kalem=k, secili=v == kalin, kal=True) for v, ad, k in reversed(kalinliklar)]
+            return [halka.Kusak(46, 88, -180 / len(A), 360, A), halka.Kusak(96, 134, -120, 240, L), halka.Kusak(96, 134, 124, 112, K)]
+
+        def ornek(c, r, d):
+            renk, kalin = simdi()
+            kalin = next((v for v, ad, _ in kalinliklar if d and d.kalem and ad == d.ad), kalin)
+            halka.iz_ciz(c, r, "#ffffff", d.dolu if d and d.dolu else renk, 2 * kalin / orta, ad=d.ad if d else "")
+        halka.Halka(s, q, kur, orta_ciz=ornek, basili=basili)
 
     def bos_sayfa(self, w=1920, h=1080):
         im = bos(w, h)
@@ -121,6 +187,10 @@ class Cizim(DuzenStudyo):
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
             return None
         return birlestir(L, self.s.w, self.s.h).copy(r)
+
+    def _butun_resim(self):
+        """Mockup'a çizimin bütünü gider, kâğıdıyla: telefonun ekranı boş kalmasın. Kupa ve tişörtte kâğıdın beyazını Mockup gizler."""
+        return birlestir(self.s.katmanlar, self.s.w, self.s.h)
 
     def ornek_sekil(self):
         w, h = self.s.w, self.s.h

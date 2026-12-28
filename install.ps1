@@ -13,7 +13,8 @@
     if ((Test-Path $hedef) -and (Get-ChildItem $hedef -Force) -and -not (Test-Path (Join-Path $hedef 'Tayf.exe'))) {
         throw "$hedef dolu ve Tayf'a ait görünmüyor. Hiçbir şey değiştirilmedi."
     }
-    $acik = Get-Process Tayf -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $hedef 'Tayf.exe') }
+    # --simge-halkasi: masaüstü halkasının arkada bekleyen parçası, aşağıda kendiliğinden kapanıp yeniden başlar
+    $acik = Get-CimInstance Win32_Process -Filter "Name='Tayf.exe'" | Where-Object { $_.ExecutablePath -eq (Join-Path $hedef 'Tayf.exe') -and $_.CommandLine -notlike '*--simge-halkasi*' }
     if ($acik) { throw 'Tayf açık. Kapatıp yeniden dene.' }
 
     New-Item -ItemType Directory $gecici | Out-Null
@@ -38,6 +39,7 @@
         New-Item -ItemType Directory (Split-Path $hedef) -Force | Out-Null
         $eski = "$hedef.eski"
         if (Test-Path $eski) { Remove-Item $eski -Recurse -Force }
+        $halka = (Start-Process (Join-Path $yeni 'Tayf.exe') '--simge-halkasi kapat' -Wait -PassThru).ExitCode -eq 0
         if (Test-Path $hedef) { Move-Item $hedef $eski }
         try { Move-Item $yeni $hedef }
         catch {
@@ -51,6 +53,7 @@
         $k.TargetPath = Join-Path $hedef 'Tayf.exe'
         $k.WorkingDirectory = $hedef
         $k.Save()
+        if ($halka) { Start-Process (Join-Path $hedef 'Tayf.exe') '--simge-halkasi' }
         Write-Host "$($surum.name) kuruldu: $hedef"
         Write-Host 'Başlat menüsünde Tayf yazarak açabilirsin.'
     }

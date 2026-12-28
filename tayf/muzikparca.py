@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import QInputDialog, QLabel, QMenu, QPushButton, QScrollBar
 import beste
 import besteci
 import calgi
+import gecis
 import makam
 import klip
 import tema
@@ -402,6 +403,7 @@ class KanalRafi(Resimli):
             v = g[1] + (g[0] - e.y()) * (1.5 if tur == "pan" else 1)
             k[tur] = round(max(az, min(cok, 0 if tur == "pan" and abs(v) < 5 else v)))
             QToolTip.showText(e.globalPos(), f"{'Yön' if tur == 'pan' else 'Düzey'} {k[tur]}")
+            self.P.oynandi(["kanal", k["id"], tur])
             self.P.degisti(notalar=False, sonra=True)
             self.P.kanal_goster()
 
@@ -414,6 +416,7 @@ class KanalRafi(Resimli):
         i, ad, _ = self._yer(e.pos())
         if ad in ("pan", "duzey"):
             self.kanallar()[i][ad] = {"pan": 0, "duzey": 78}[ad]
+            self.P.oynandi(["kanal", self.kanallar()[i]["id"], ad])
             self.P.degisti(notalar=False)
         else:
             self.mousePressEvent(e)
@@ -430,6 +433,7 @@ class KanalRafi(Resimli):
                     self.adim_yaz(x, self.adim_degeri(x) + (1 if self.deger == "Perde" else 5) * yon)
             else:
                 k[ad] = max(-100 if ad == "pan" else 0, min(100 if ad == "pan" else 125, k[ad] + 3 * yon))
+                self.P.oynandi(["kanal", k["id"], ad])
             self.P.degisti(notalar=ad == "adim", bekle=True)
             e.accept()
         elif e.modifiers() & Qt.ShiftModifier:
@@ -525,6 +529,7 @@ class ZamanIzgarasi(Resimli):
         self.son_uzun = ADIM
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
+        self.tekerlek = gecis.Akici(self, self._yakinlas)
         self.yatay, self.dikey = QScrollBar(Qt.Horizontal, self), QScrollBar(Qt.Vertical, self)
         for k in (self.yatay, self.dikey):
             k.valueChanged.connect(self.update)
@@ -763,14 +768,17 @@ class ZamanIzgarasi(Resimli):
     def wheelEvent(self, e):
         d = e.angleDelta().y() or e.angleDelta().x()
         if e.modifiers() & Qt.ControlModifier:
-            t, x = self.t(e.pos().x()), e.pos().x()
-            self.px = max(0.02, min(6, self.px * (1.2 if d > 0 else 1 / 1.2)))
-            self.olc()
-            self.yatay.setValue(round(t * self.px - x + self.SOL))
+            self.tekerlek.ekle(1 if d > 0 else -1, e.pos().x())
         elif e.modifiers() & Qt.ShiftModifier or e.angleDelta().x():
-            self.yatay.setValue(self.yatay.value() - d)
+            gecis.kaydir(self.yatay, -d, abs(d) < 60)
         else:
-            self.dikey.setValue(self.dikey.value() - d // 2)
+            gecis.kaydir(self.dikey, -d / 2, abs(d) < 60)
+
+    def _yakinlas(self, adim, x):
+        t = self.t(x)
+        self.px = max(0.02, min(6, self.px * 1.2 ** adim))
+        self.olc()
+        self.yatay.setValue(round(t * self.px - x + self.SOL))
         self.update()
 
     def keyPressEvent(self, e):
@@ -1464,6 +1472,7 @@ class MikserGorunumu(Resimli):
             v = max(-100, min(100, v + (y - e.y()) * 1.5 * ince))
             v = 0 if abs(v) < 5 and ince == 1 else v
         m[ad] = round(v, 1)
+        self.P.oynandi(["iz", next(i for i, x in enumerate(self.P.v["mikser"]) if x is m), ad])
         self.P.degisti(notalar=False, sonra=True)
 
     def mouseReleaseEvent(self, _):
@@ -1475,6 +1484,7 @@ class MikserGorunumu(Resimli):
         i, ad = self._bul(e.pos())
         if ad in ("kol", "pan"):
             self.P.v["mikser"][i]["duzey" if ad == "kol" else "pan"] = 80 if ad == "kol" else 0
+            self.P.oynandi(["iz", i, "duzey" if ad == "kol" else "pan"])
             self.P.degisti(notalar=False)
         elif i is not None and e.y() < 40:
             self.P.mikser_adlandir(i)

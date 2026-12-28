@@ -7,6 +7,7 @@ from PyQt5.QtGui import QColor, QImage, QPainter, QPen
 from PyQt5.QtWidgets import (QComboBox, QDialog, QDockWidget, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QScrollArea,
                              QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
+import gecis
 import piksel as P
 import tema
 from katman import _dugmeler
@@ -190,7 +191,8 @@ class _Alan(QScrollArea):
 
     def wheelEvent(self, e):
         c = self.horizontalScrollBar()
-        c.setValue(c.value() - (e.angleDelta().y() or e.angleDelta().x()))
+        d = e.angleDelta().y() or e.angleDelta().x()
+        gecis.kaydir(c, -d, abs(d) < 60)
 
 
 class EtiketPenceresi(QDialog):
@@ -324,6 +326,7 @@ class Kareler:
         self.e_kare_sil = E(m, "Seçili kareleri sil", self.kare_sil, "Alt+Delete")
         self.e_kare_ters = E(m, "Seçili karelerin sırasını ters çevir", self.kare_ters)
         E(m, "Kare süresi...", self.kare_sure_sor)
+        E(m, "Hazır hareketler...", self.hareket_sor)
         m.addSeparator()
         self.e_bagla = E(m, "Seçili kareleri bu katmanda bağla", self.kare_bagla)
         self.e_bagla.setToolTip("Hepsi açık karedeki resmi alır; sonra birine çizmek hepsini değiştirir")

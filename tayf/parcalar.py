@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Arayüz parçaları: arka plan işçisi, kaydırıcı, histogram, ton eğrisi, fotoğraf tuvali."""
 import math
+import re
 import subprocess
 
 import cv2
@@ -11,9 +12,11 @@ from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QLinearGradi
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
                              QSlider, QStyledItemDelegate, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
+import gecis
 import islem
 import tema
 from kisayol import Kisayollu
+from moduller import MODULLER
 
 VURGU = tema.VURGU_QT
 
@@ -40,6 +43,20 @@ def resim_simgesi(resim, renk=None, soluk=False):
 
 def klasorde_goster(yol):
     subprocess.Popen(f'explorer /select,"{yol}"')
+
+
+def aralik_oku(metin, n):
+    """ "1-3, 5" gibi sayfa listesi -> sıralar (0'dan)."""
+    L = []
+    for p in filter(None, (x.strip() for x in metin.split(","))):
+        m = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", p)
+        a, b = (int(m[1]), int(m[2] or m[1])) if m else (0, 0)
+        if not 1 <= a <= n or not 1 <= b <= n:
+            raise ValueError(f'"{p}" anlaşılamadı. 1 ile {n} arasında, örnek: 1-3, 5')
+        L += range(a - 1, b) if a <= b else range(a - 1, b - 2, -1)
+    if not L:
+        raise ValueError("Sayfa yazılmadı.")
+    return L
 
 
 SON_COK = 24  # "Son açılanlar"da saklanan dosya
@@ -82,7 +99,7 @@ class AnaPencere(Kisayollu, QMainWindow):
 
     def son_acilanlar(self):
         """[(yol, modül)], en yenisi önce."""
-        return [(y, i) for y, i in (o for o in self._ini("son_isler") or [] if isinstance(o, list) and len(o) == 2) if isinstance(y, str) and type(i) is int and 0 <= i < 9]
+        return [(y, i) for y, i in (o for o in self._ini("son_isler") or [] if isinstance(o, list) and len(o) == 2) if isinstance(y, str) and type(i) is int and 0 <= i < len(MODULLER)]
 
     def son_ekle(self, yol):
         yeni = [str(yol), self.BOLUM]
@@ -162,6 +179,15 @@ class AnaPencere(Kisayollu, QMainWindow):
         e.setIcon(tema.simge("aktar"))
         return a
 
+    def _basilacak(self):
+        """Yazdırılacak sayfalar: (ad, ciz, adet, açık sayfa, dpi); yazdırılacak bir şey yoksa None."""
+        return self._onizlenen()
+
+    def yazdir(self):
+        if (a := self._basilacak()) and not QApplication.activeModalWidget():
+            from yazdir import YazdirPenceresi  # yazıcı kitaplığı yalnız gerekince yüklenir
+            YazdirPenceresi(self, *a).exec_()
+
     def showEvent(self, e):
         super().showEvent(e)
         if not self._menuler_ferah:
@@ -235,7 +261,7 @@ class AnaPencere(Kisayollu, QMainWindow):
         self.e_panel = {}
         menu.addSeparator()
         for yan, ad, tus in (("sol", self.SOL_PANEL[0], "F8"), ("sag", "Sağ panel", "F7")):
-            e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self.panel_goster(y, any(o.isHidden() for o in self._yan(y))), tus, True, foto=False)
+            e = self.e_panel[yan] = self._eylem(menu, ad, lambda _, y=yan: self._panel_degistir(y), tus, True, foto=False)
             e.setIcon(tema.simge((f"panel_{yan}", f"panel_{yan}_acik"), tema.YAZI2, tema.YAZI2))
             e.setPriority(QAction.LowPriority)  # yalnız simge
             if yan == "sol":
@@ -250,6 +276,11 @@ class AnaPencere(Kisayollu, QMainWindow):
         dok, cubuk = (Qt.LeftDockWidgetArea, Qt.LeftToolBarArea) if yan == "sol" else (Qt.RightDockWidgetArea, Qt.RightToolBarArea)
         return ([o for o in self.findChildren(QDockWidget) if self.dockWidgetArea(o) == dok]
                 + [o for o in self.findChildren(QToolBar) if self.toolBarArea(o) == cubuk])
+
+    def _panel_degistir(self, yan):
+        L = self._yan(yan)
+        acik = any(o.isHidden() for o in L)
+        gecis.paneli_kaydir(self, L, yan == "sag", lambda: self.panel_goster(yan, acik))
 
     def panel_goster(self, yan, acik):
         """Kenardaki panelleri birlikte açar ya da gizler; çalışma alanı boşalan yere yayılır."""
@@ -598,6 +629,31 @@ class Kaydirici(QWidget):
         self.cubuk.sifirla.connect(lambda: self._yeni(self.sifir))
         self.sifirla.clicked.connect(self._sifirla)
 
+    def yasla(self, ad_en=None):
+        """Sayı sağ kenara yaslanır, sıfırlama oku onun solunda belirir. ad_en: adın genişliği; None ise ad ve sayı üstte, çubuk altta boydan boya."""
+        d = self.layout()
+        d.removeWidget(self.sifirla)
+        if ad_en:
+            self.ad.setFixedWidth(ad_en)
+            d.insertWidget(2, self.sifirla)
+            return self
+        for o in (self.ad, self.cubuk, self.kutu):
+            d.removeWidget(o)
+        self.ad.setMinimumWidth(0)
+        self.ad.setMaximumWidth(16777215)
+        ust = QHBoxLayout()
+        ust.setSpacing(4)
+        ust.addWidget(self.ad, 1)
+        ust.addWidget(self.sifirla)
+        ust.addWidget(self.kutu)
+        dikey = QVBoxLayout()
+        dikey.setSpacing(0)
+        dikey.addLayout(ust)
+        dikey.addWidget(self.cubuk)
+        d.addLayout(dikey)
+        self.setFixedHeight(42)
+        return self
+
     def _sifirla(self):
         self.cubuk.setFocus()  # düğme gizlenince odak başka yere kaçmasın
         self._yeni(self.sifir)
@@ -852,6 +908,7 @@ class Tuval(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self.simdiki_oran() * 1.25 ** adim, yer))
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -937,6 +994,7 @@ class Tuval(QWidget):
     def yakinlas(self, oran, pos=None):
         if not self.kaynak:
             return
+        self.tekerlek.kes()
         pos = pos or QPointF(self.width() / 2, self.height() / 2)
         u, v = self._uv(pos)
         W, H = self._donusum()[1]
@@ -953,7 +1011,7 @@ class Tuval(QWidget):
 
     def wheelEvent(self, e):
         if self.kaynak:
-            self.yakinlas(self.simdiki_oran() * 1.25 ** (e.angleDelta().y() / 120), QPointF(e.pos()))
+            self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.pos()), abs(e.angleDelta().y()) < 60)
 
     def resizeEvent(self, e):
         self.parca = None

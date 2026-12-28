@@ -5,6 +5,7 @@ import json
 
 import beste
 import klip
+import otomasyon
 
 SATIR, SUTUN = 8, 8
 BEKLE = ("Hemen", "Vuruş başında", "Ölçü başında", "2 ölçüde bir", "4 ölçüde bir")
@@ -121,8 +122,9 @@ def duzenden(v):
     return len(s["hucre"])
 
 
-def duzene(v, olaylar, son):
-    """Çalınanı yeni bir düzene yazar. olaylar: [(tik, satır, sütun ya da None)], son: durulan tik. Konan parça sayısını döndürür."""
+def duzene(v, olaylar, son, oto=()):
+    """Çalınanı yeni bir düzene yazar. olaylar: [(tik, satır, sütun ya da None)], son: durulan tik, oto: [(tik, hedef, 0-1)] çalarken oynatılan ayarlar.
+    Konan parça sayısını döndürür."""
     basla = min((t for t, _, j in olaylar if j is not None), default=0)
     acik, parcalar = {}, []
 
@@ -154,4 +156,22 @@ def duzene(v, olaylar, son):
     while len(v["izler"]) <= max(i for i, *_ in parcalar):
         v["izler"].append({**json.loads(json.dumps(v["izler"][0])), "ad": f"İz {len(v['izler']) + 1}"})
     v["parcalar"] = [{"id": beste.yeni_no(v), "iz": i, "bas": bas - int(basla), "uzun": uzun, "ofset": 0, **x} for i, bas, uzun, x in parcalar]
+    egriler = {}
+    for t, h, y in oto:
+        if not otomasyon.aralik(v, h):
+            continue
+        t, e = max(int(t - basla), 0), egriler.setdefault(tuple(h), {"hedef": list(h), "nokta": [], "son": None})
+        ayni = e["son"] is not None and 0 <= t - e["son"] < beste.PPQ
+        otomasyon.isle(e["nokta"], t, y, e["son"] if ayni else None)
+        e["son"] = t
+    if egriler:
+        iz = max(p["iz"] for p in v["parcalar"]) + 1
+        if iz == len(v["izler"]):
+            v["izler"].append({"ad": f"İz {iz + 1}", "sessiz": False})
+        boy, sinir = max(int(round(son - basla)), 1), beste.OLCU * 256
+        for bas in range(0, boy, sinir):  # desen en çok 256 ölçü; uzun çalış birkaç parça olur
+            d = beste.desen_ekle(v)
+            d.update(ad="Canlı otomasyon", uzun=max(min(boy - bas, sinir), beste.ADIM), oto=[
+                {"hedef": e["hedef"], "nokta": [[0, otomasyon.egri(e["nokta"], bas), 0]] + [[t - bas, y, b] for t, y, b in e["nokta"] if bas < t < bas + sinir]} for e in egriler.values()])
+            v["parcalar"].append({"id": beste.yeni_no(v), "iz": iz, "bas": bas, "uzun": d["uzun"], "ofset": 0, "desen": d["id"]})
     return len(parcalar)

@@ -187,6 +187,7 @@ class Sahneli:
 
     def _sahne_kur(self, serit, alan):
         self.sahnede, self.tus_bekleyen, self.son_calis = False, None, None  # sahne çalıyor, tuş atanacak kutu, son çalışta olanlar
+        self.sahne_oto = []  # kayıt açıkken oynatılan ayarlar: (tik, hedef, 0-1)
         self.sahneler = SahneGorunumu(self)
         self.sahneler.setToolTip("Tıkla: başlat ya da durdur · Shift ile sürükle: taşı · Ctrl ile sürükle: kopyala · Sağ tık: menü")
         self.s_bekle = QComboBox()
@@ -195,7 +196,7 @@ class Sahneli:
         self.s_bekle.activated.connect(lambda i: (sahne.yaz(self.v).update(bekle=i), self.degisti(notalar=False)))
         doldur, dur, self.s_yaz = QPushButton(tema.simge("zaman"), " Düzenden doldur"), QPushButton(tema.simge("sustur"), " Hepsini durdur"), QPushButton(tema.simge("aktar"), " Çalınanı düzene yaz")
         doldur.setToolTip("Sütunlara bölümleri, satırlara izleri koyar")
-        self.s_yaz.setToolTip("Son canlı çalışını yeni bir düzene dizer")
+        self.s_yaz.setToolTip("Son canlı çalışını yeni bir düzene dizer; kayıt açıkken oynattığın düğmeler de otomasyon olur")
         doldur.clicked.connect(self.sahneyi_doldur)
         dur.clicked.connect(self.sahne_durdur)
         self.s_yaz.clicked.connect(self.sahneyi_yaz)
@@ -216,8 +217,7 @@ class Sahneli:
             self.dur()
         if not self.motor.aygit:
             self.motor.aygiti_yenile()
-        self.sahnede, self.sarki, self.kayitta = True, False, False
-        self.e_kayit.setChecked(False)
+        self.sahnede, self.sarki, self.sahne_oto = True, False, []
         self.tik = 0.0
         self.motor.sahne, self.motor.siradaki, self.motor.sahne_olay = {}, {}, []
         self.yukle_t.stop()
@@ -232,7 +232,7 @@ class Sahneli:
         """Çalınanı saklar, desen kipine döner. Durduktan sonra çağrılır."""
         l = list(self.motor.sahne_olay)
         if any(j is not None for _, _, j in l):
-            self.son_calis = l, max(self.sahne_tik, l[-1][0])
+            self.son_calis = l, max(self.sahne_tik, l[-1][0]), self.sahne_oto
         self.sahnede = False
         self.yeni_nota = True
         self._motora_ver()
@@ -367,7 +367,6 @@ class Sahneli:
             self.haber("Önce sahnede bir şeyler çal.")
             return
         n = []
-        l, son = self.son_calis
-        self._duzen_isi(lambda: n.append(sahne.duzene(self.v, l, son)))
+        self._duzen_isi(lambda: n.append(sahne.duzene(self.v, *self.son_calis)))
         self._sahne_goster()
         self.haber(f"\"Canlı çalış\" düzenine {n[0]} parça yazıldı." if n[0] else "Çalınan kutular artık yok, yazılacak bir şey kalmadı.")

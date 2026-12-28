@@ -2,6 +2,191 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.31.1] - 2026-12-28
+
+### Değiştirildi
+
+- **Umay'ın yan panelleri** yeniden düzenlendi. Soldaki sekiz bölüm kart kart ayrılır; kutular, renkler ve düğmeler aynı çizgide başlayıp biter, Hareket'teki kaydırıcılar boydan boya uzanır. Sağda yazı ayarları en üstte durur, kartların sağ kenarı artık kesilmez, aşağıda daha varsa kenar yumuşakça solar. Marka yokken yalnız *Yeni marka* görünür.
+
+### Düzeltildi
+
+- Umay'daki *Yakışan yazı tipleri*nde "Playfair Display" iki satıra bölünüp altındaki yazının üstüne biniyordu.
+
+## [2.31] - 2026-12-28
+
+### Eklendi
+
+- **Ayzıt dersleri:** Yardım menüsünde (Shift+F1) ve ana menüdeki Eğitim düğmesinde. Yedi kurs, 27 ders: Başlangıç, Işık, Renk, Çerçeve ve onarım, Maskeler, Detay, İş akışı. Her derste yazı, gerçek fotoğraflarla karşılaştırmalar ve Ayzıt'ın üstünde adım adım yapılan bir uygulama var. Biten dersler işaretlenir.
+
+## [2.30.1] - 2026-12-28
+
+### Düzeltildi
+
+- Windows'un ekran ölçeği %100 değilken (%125, %150 gibi) ana menünün ışığı ilk karede donup kalıyor, tema değişince de eski temanın koyu zemini kalıyordu. Artık her ölçekte akar ve temayla değişir.
+
+## [2.30] - 2026-12-28
+
+### Eklendi
+
+- **Barkod:** *Katman > Barkod* (Tulpar, Ulukayın ve Umay) ürün (EAN-13, EAN-8, UPC-A), koli (ITF-14) ve harf rakam (Code 128, Code 39) barkodu çizer. Eksik denetim rakamını hesaplar, yanlış numarayı söyler. Vektördür, baskıda standart boyda gelir; *Listeden üret* ile her sayfanınki ayrı olur.
+- **Yazdırma:** Ctrl+P, Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Mergen, Akana ve Bitig'de. Kâğıdı basmadan görürsün; kâğıda sığdırır, doldurur, gerçek boyunda ya da verdiğin ende basar. Bir yüze 2, 4 ya da 9 sayfa koyar, ortadan katlanan kitapçık dizer, çift taraflı basar. Ayzıt'ta şeritte seçili fotoğrafların hepsini basar.
+- **Bitig, belge tarama:** *Dosya > Belge tara* (Ctrl+Shift+T) kâğıdın telefonla çekilmiş fotoğraflarını PDF yapar. Kâğıdın köşelerini kendisi bulur, eğik çekileni düzeltir, gölgeyi siler, kâğıdı beyazlatır. Köşeleri sürükleyip düzeltirsin; renkli, gri ya da siyah beyaz yazı seçilir. Birkaç fotoğraf birlikte taranır.
+- **Ulukayın'da taban çizgisi ızgarası**: *Metin kutusu > Taban çizgisine oturt* deyince satırlar sayfadaki çizgilere oturur, yan yana sütunlar aynı hizada durur. Çizgilerin arası *Sayfa > Belge ayarları*'nda.
+- **Ulukayın'da kitap düzeni**: *Sayfa > Kitap düzeni* sayfaları karşılıklı gösterir. İlk sayfa kapaktır; karşı sayfa soluk görünür, tıklayınca açılır. Ana sayfadaki öğeler sol sayfada karşı kenara geçer, cilt payı iç kenara eklenir.
+- **Ulukayın'da baskı rengi önizlemesi**: *Önizle* penceresindeki *Baskı rengi* düğmesi sayfayı matbaanın renk profiliyle kâğıtta görüneceği gibi gösterir, sayfanın ne kadarının belirgin değişeceğini yazar.
+- **Tablo ve grafik**: *Katman > Tablo ve grafik* (Tulpar, Ulukayın ve Umay). Hücrelere yaz, Excel'den yapıştır ya da CSV dosyasından al; tablo, sütun, yatay çubuk, çizgi ve pasta grafiği çizer. Vektördür. Çift tıklayınca verisini değiştirirsin; yeri, boyu ve elle verdiğin renkler kalır.
+- **Ulukayın ve Umay'da sunum** (Ctrl+F5): sayfalar tam ekran gösterilir, geçişler ve Umay'ın giriş hareketleri oynar, fare basılıyken lazer kalem olur. Her sayfaya not yazarsın; ikinci ekran varsa notlar, sıradaki sayfa ve süre kendi ekranında durur, tek ekranda N tuşu notu gösterir.
+
+### Değiştirildi
+
+- **Ana menünün kartları ışıklandı:** kolun ışığı karta dalının renginde yukarıdan dökülür, kenar çizgisi aşağı doğru söner; üstüne gelince ışık güçlenir. *Yakında* kartları sönük kalır.
+- **Ana menünün renkleri her temaya göre ayarlandı:** açık temalarda zemin daha açık, kartlar beyaz ve gölgeli, kollar ve ışık canlı renkte; koyu temalarda kartların ışığı üstte toplanır, gri ışık zemini bulandırmaz.
+- Ana menünün ışığı aynı işlemci payıyla yaklaşık iki kat sık çizilir, daha akıcı akar.
+
+### Düzeltildi
+
+- **Araç çubuklarında kaybolan simgeler:** fare üstünden geçtikten sonra düğme düz, koyu bir dikdörtgene dönüyor ve öyle kalıyordu. Bütün modüllerde düzeltildi.
+- Yan panel açılıp kapanırken çalışma alanının üstünde kısa süre boydan boya ince bir çizgi kalıyordu; panelin kenarı artık panelle birlikte kayar.
+
+## [2.29] - 2026-12-28
+
+### Eklendi
+
+- **Ana menüde akan ışık:** arkada logonun dört rengi beyaz çubuktan dallara doğru yavaşça süzülür ve fareni hafifçe izler. Yalnız ana menü ekrandayken çalışır; *Ayarlar > Görünüm ve Tema > Ana menüde akan ışık* ile kapanır. Ekran kartı gerekmez.
+- **Ana menü canlandı:** Tayf açılınca kollar iner, kartlar sırayla yukarı kayarak gelir. Üstüne geldiğin kart biraz kalkar, dalının kolundan karta bir parıltı iner. Geçiş animasyonları kapalıysa hiçbiri oynamaz.
+- **Yumuşak tekerlek:** yakınlaştırma ve kaydırma artık zıplamadan akar: Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Akana, Mergen, Bitig, Korkut ve Tepegöz'de; panellerde ve listelerde de. Vardığı yer eskisiyle aynıdır, tuvale basınca hemen durur. *Ayarlar > Geçiş animasyonları* kapalıysa eskisi gibi atlar.
+- **Yumuşak geçişler:** yan paneller (F7, F8) kenardan kayar, Ayzıt'ın panel bölümleri açılıp kapanırken akar, menüler ve açılır listeler belirerek gelir, düğmelerin rengi yumuşak değişir. Her biri 0,2 saniyeden kısadır ve tıklamayı bekletmez.
+
+### Düzeltildi
+
+- Ana menüde tema değişince kartların simgeleri eski temanın renginde kalıyordu.
+
+## [2.28] - 2026-12-28
+
+### Eklendi
+
+- **Ayzıt, toplu iş:** *Dosya > Toplu iş* (Ctrl+Shift+T) arka planı silme, zemin koyma, boyutlandırma, filigran ve kaydetme adımlarını bir kez sorar, şeritte seçili bütün fotoğraflara uygular. Konu ortalanıp aynı kenar boşluğuyla yerleşir; zemin düz renk, saydam, başka bir fotoğraf ya da fotoğrafın bulanık hâli olur. Başlamadan her fotoğrafta denenir, adımlar adla saklanır, dört hazır iş gelir. Fotoğrafların aslı değişmez.
+- **Yeni modül, Tepegöz: video.** Ana menüde Korkut'un altında. Videolarını art arda koyar, sesiyle birlikte izler, tek MP4 olarak kaydedersin (özgün boy, 1080p, 720p ya da 480p). Klibi sürükleyip sırasını değiştirir, sesini kısarsın; beğendiğin kareyi resim olarak kaydeder ya da Ayzıt'a, Ülgen'e, Umay'a, Ulukayın'a ve Akana'ya gönderirsin. Proje dosyası `.tvd`. Ek paket yok: Windows'un kendi video çözücüsü ve kodlayıcısı kullanılır.
+- **Tepegöz, kesme:** S çubuğun durduğu yerden böler, Q klibin başını, W sonunu atar. Klibin kenarından çekince kısalır ya da videonun elverdiği kadar geri uzar; çekerken yeni ilk ya da son kare görünür, kenar çubuğa yapışır.
+- **Tepegöz, yazı ve altyazı:** T yazı, Shift+T altyazı ekler. Yazıyı görüntünün üstünde sürükleyip yerleştirir; yazı tipini, boyunu, rengini, zeminini ve hareketini (belirme, kayma, büyüme, harf harf yazılma) seçersin. Altyazıların biçimi birlikte değişir, SRT ve VTT dosyası açılır, SRT kaydedilir. Klibi kesince ya da taşıyınca üstündeki yazı da onunla gider.
+- **Tepegöz, geçiş ve hız:** altı geçiş (erime, siyahtan, beyazdan, kayma, silinme, yakınlaşma); klip dörtte bir hızdan dört kata kadar, sesin perdesi bozulmadan yavaşlar ya da hızlanır. F bulunduğun kareyi iki saniye dondurur. Ses klibin başında açılır, sonunda kısılır; video siyahtan açılıp kararabilir.
+- **Tepegöz, görüntü ve renk:** yatay, dikey, kare ve 4:5 video; dolduran ya da kenarları bulanık yerleşim, döndürme, ayna, yavaş yakınlaşma ve süzülme; ışık, kontrast, sıcaklık, doygunluk ve altı hazır görünüm. Fotoğraf da klip olarak eklenir.
+- **Tepegöz, müzik:** müzik ve ses dosyaları kliplerin altında durur; taşınır, kısaltılır, bölünür, açılarak başlar, kısılarak biter. İstersen videoda konuşma varken kendiliğinden kısılır. Klibin sesi ayrılıp kendi başına düzenlenir. Ctrl+Shift+R mikrofondan seslendirme kaydeder.
+- **Tepegöz, anahtar kareler (keyframe):** klibin ve fotoğrafın yeri, boyutu, açısı ve saydamlığı, yazının yeri ve boyu zamanla değişir. Ayarın yanındaki elmasa basınca o karedeki değer tutulur; başka bir anda değiştirince arası kendiliğinden dolar (yumuşak, düz ya da birden). Elmaslar zaman çizgisinde sürüklenir. Klip görüntünün üstünde de sürüklenip taşınır.
+- **Tepegöz, zamanla değişen ses:** klibin ve müziğin sesi elmaslarla istediğin yerde yükselir, alçalır. Düzey dalganın üstünde çizgi olarak görünür.
+- **Tepegöz, üst katman:** videonun üstüne ikinci bir video, fotoğraf ya da saydam zeminli logo koyarsın (Ctrl+Shift+I); istediğin kadar katman olur. Görüntünün üstünde sürüklenir, boyu, açısı ve saydamlığı zamanla değişir, belirerek gelir. Sekiz karışım biçimi var. Sıradaki klip üst katmana taşınır, üstteki sıraya alınır.
+- **Tepegöz, yeşil perde:** üst katmandaki videonun düz renkli zeminini siler, alttaki görüntü görünür. Rengi klibin kenarlarından kendisi bulur; istersen görüntüden seçersin. Zeminin gölgesi de silinir, kişinin kenarında kalan yeşil yansıma alınır.
+- **Tepegöz, efektler:** bulanıklık, keskinlik, mozaik, parlama, köşe karartma, film greni ve renk kayması; Düş, Eski film, Video kaset gibi hazırları var. Efektler ve renk ayarları da zamanla değişebilir. Sağ paneldeki bölümler başlığına tıklayınca kapanır.
+- **Tepegöz, gelişmiş renk:** renk eğrileri (bütün renkler, kırmızı, yeşil, mavi), gölge, orta ton ve parlaklar için renk tekerlekleri, `.cube` renk tablosu (LUT) ve gücü. *Klip > Ayar katmanı ekle* altındaki bütün klipleri birden renklendirir. *Renk göstergesi* görünen karenin dalga, histogram ya da vektör grafiğini çizer.
+- **Tepegöz, maske:** daire, kutu, kalemle çizilen şekil ya da kendiliğinden bulunan kişi. Klibin yalnız o parçası görünür ya da renk ve efektler yalnız oraya uygulanır (örneğin bir yüzü mozaiklemek). Maske görüntünün üstünde sürüklenir, köşelerinden büyür; *Görüntüyü izle* içindeki şeyi klibin sonuna kadar izler. Kişi maskesi Tayf'ın kendi modeliyle çalışır, videoda önizlemeyi yavaşlatabilir.
+- **Tepegöz, hız:** *Geriye oynat* klibi sesiyle birlikte tersten oynatır. Hızın yanındaki elmasla klibin içinde hız değişir: önce olağan, sonra yavaş, sonra yeniden hızlı gibi. Klip videonun aynı yerini gösterir, süresi hıza göre uzar ya da kısalır. Hızı içinde değişen klibin sesi de incelir ve kalınlaşır.
+- **Tepegöz, kesme araçları:** Alt ile iki klibin sınırı birlikte kaydırılır ya da klibin içindeki görüntü kaydırılır, videonun kalanı yerinden oynamaz. Ctrl ile tıklayınca öğeler birlikte seçilir; kesilir, kopyalanır, başka projeye de yapıştırılır, yazı ve sesler birlikte sürüklenir. *Yalnız görünüşünü yapıştır* bir klibin rengini, efektlerini ve maskesini öbürlerine geçirir. *M* zaman çizgisine işaret koyar, *Page Up* ve *Page Down* işaretler arasında gezer, sürüklenen öğeler işarete yapışır. Klibin sesi görüntüsünden önce başlayabilir, sonra bitebilir.
+- **Tepegöz, ses ayarları:** seçili klipte ve müzikte gürültü azaltma, bas, orta, tiz, sıkıştırma, oda, yankı ve ses yüksekliğini eşitleme (bütün klipler aynı yükseklikte duyulur). *Net konuşma*, *Gürültülü ortam*, *Sıcak radyo sesi* gibi hazır ayarlar var. Ses arka planda hazırlanır, özgün dosya değişmez.
+- **Tepegöz, titreme giderme:** *Titremeyi gider* elde çekilmiş videonun kamera hareketini ölçüp yumuşatır; bilerek yapılan kayma sürer. Kenarlar görünmesin diye görüntü en çok %30 yakınlaşır. Ölçüm arka planda bir kez yapılır.
+- **Tepegöz, geçişler ve başlıklar:** dokuz yeni geçiş (yukarı itme, kapı, daire, saat, dönerek yaklaşma, bulanık, mozaik, ışık, parlaktan başlama); yazıya yeni hareketler, ayrı gidiş hareketi, döndürme, saydamlık, harf aralığı ve hizalama; yedi şekil; ad, bölüm, yer ve bitiş için hazır başlıklar.
+- **Tepegöz, dışa aktarma:** MP4'ün yanında daha küçük dosya için HEVC, hareketli GIF ve yalnız ses (MP3, WAV, FLAC); I ve O ile işaretlenen bölümü kaydetme; birden çok dosyayı sıraya koyma. 4K gibi ağır videoların hafif kopyası arka planda hazırlanır, önizleme akıcı olur. Tepegöz'de değiştirilen kısayollar artık program kapanınca unutulmuyor.
+- **Tepegöz, gruplar:** seçilen klipler, üstlerindeki yazı ve katmanlarla birlikte tek klip olur (Ctrl+G). Çift tıklayınca içi kendi zaman çizgisinde açılır; grup birkaç yerde kullanılmışsa değişiklik hepsinde görünür. Gruba tek klip gibi hız, renk, geçiş ve maske verilir.
+- **Tepegöz, çok kamera:** aynı anı çeken 2 ile 9 arası video seslerinden kendiliğinden eşleşir. Oynatırken 1, 2, 3... tuşlarıyla görünen kamera değişir; ses ilk videodan kesintisiz sürer, her kameranın renk ayarı kendinin kalır.
+- **Tepegöz, dosyalar:** yeri değişen videolar için *Dosya > Kayıp dosyaları bul* bir klasörü alt klasörleriyle arar, hepsini birden bağlar; adı değişeni kendin gösterirsin. *Projeyi dosyalarıyla paketle* projeyi kullandığı videolarla yeni bir klasöre kopyalar; başka bilgisayarda doğrudan açılır.
+- **Tepegöz, parça seçme:** listedeki videoyu *Parça seç* ile ayrı pencerede izler, I ve O ile istediğin yerini işaretler, zaman çizgisinde araya ekler ya da alttaki görüntünün üzerine yazarsın; üzerine yazınca videonun kalanı yerinden oynamaz. Yalnız görüntüsü ya da yalnız sesi de alınır. Listede ada ve etikete göre arama, türe göre süzme var; kullanılmayan dosya listeden çıkarılır.
+- **Tepegöz, sahnelere bölme:** *Klip > Sahnelere böl*, birleştirilmiş tek parça bir videoda görüntünün bir anda değiştiği yerleri bulup klibi oralardan böler. Hızlı kamera hareketi, flaş ve yavaş kararma kesim sayılmaz. Uzun iş sürerken durum çubuğunda ne kadarının bittiği yazar ve *Durdur* düğmesi çıkar.
+- **Tepegöz, tek renk:** klibin yalnız seçtiğin renginin tonunu, doygunluğunu ve parlaklığını değiştirirsin; rengi görüntüye tıklayarak da seçersin. *Yalnız bu kalsın* öbür renkleri siyah beyaz yapar. Ayar katmanında da çalışır.
+- **Tepegöz, renk eşitleme:** beğendiğin kareyi *Görünüm > Bu kareyi yanda tut* (Y) ile önizlemenin yanına koyup öbür klipleri onunla yan yana görürsün. *Renk > Yandaki kareye eşitle* klibin ışığını, sıcaklığını ve doygunluğunu o kareye benzetir; sonuç kaydırıcılara yazıldığı için elle de düzeltilir.
+- **Tepegöz, ağır çekimde ara kare:** yavaşlatılmış klipte *Ara kareleri üret* açılınca iki kare arasındaki hareket hesaplanıp yeni kareler çizilir, görüntü takılarak ilerlemez. Sahne değişiminde uydurma kare üretilmez.
+- **Tepegöz, ses yüksekliği:** bütün videonun sesi ölçülür (LUFS) ve istersen internet videosu, konuşma ya da televizyon düzeyine getirilir. Ani yüksek yerler bozulmadan bastırılır; önizlemede duyduğun ses kaydedilenle aynıdır.
+- **Tepegöz, müziği uydurma:** *Videonun süresine uydur* şarkıyı video kadar kısaltır ya da uzatır. Şarkı hızlanmaz: birbirine benzeyen yerleri bulunup aralarından atlanır, vuruş kaymaz, şarkı kendi sonuyla biter. Asıl dosya değişmez.
+- **Tepegöz, ham videonun rengi:** Renk bölümünde *Videonun bütün parçaları* seçilince renk ayarları kesilen parçaların hepsine birden işler; sonradan eklenen parçalar da o renkle gelir. Klibin kendi rengi onun üstüne biner.
+- **Tepegöz, gizleme ve kilitleme:** seçili klip, yazı, katman ya da müzik *Klip > Gizle* (Ctrl+Shift+H) ile silinmeden kapatılır, *Kilitle* (Ctrl+L) ile yanlışlıkla değişmesi, taşınması ve silinmesi önlenir. Bütün yazılar, altyazılar, üst katmanlar ya da müzikler birlikte de gizlenir.
+- **Tepegöz, izleyen kadraj:** yatay çekilmiş videoyu dikey yaparken *Kadraj bir şeyi izlesin* deyip kişiye ya da nesneye tıklarsın; kadraj klip boyunca onu ortada tutar, kenarda boşluk bırakmaz. Sonuç anahtar kareler olarak yazılır, elle de düzeltilir.
+- **Tepegöz, resim dizisi ve başka programlar:** *Ekle > Resim dizisi ekle* numaralı resimleri (kare_001, kare_002) tek video yapar, saydamlıkları kalır. Dışa aktarmada *Resim dizisi, PNG* her kareyi ayrı resim yazar. *Başka programa aktar* zaman çizgisini XML ya da EDL olarak kaydeder: kesmeler, sıra, geçişler, hız ve ses düzeyi gider; renk, efekt ve yazılar gitmez.
+- **Tepegöz, ikinci ekran ve ses düğmeleri:** *Görünüm > İkinci ekranda göster* videoyu öbür ekrana yayar, tek ekran varsa ayrı pencerede açar. Bir şey seçili değilken sağda *Videoların sesi*, *Müziğin sesi* ve *Seslendirmenin sesi* ayrı ayrı ayarlanır. *Konuşma varken kısılsın* artık seslendirmeyi de dinler.
+- **Tepegöz daha hızlı:** dışa aktarırken bir kare kodlanırken sıradakiler hazırlanır. Doygunluk, tek renk ayarı, yeşil perde ve üst katmanlar işlemcinin çekirdeklerine bölünür; görüntü aynı kalır. Uzun projelerde geri alma geçmişi belleği doldurmaz.
+- **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
+- **Ülgen, mockup:** *Dosya > Mockup: ürünün üstünde göster* tasarımını telefona, tabelaya, kupaya, tişörte ya da kutuya oturtur. Tasarım kumaşın kırışığıyla kıvrılır, kupanın çevresini sarar; gölge ve yansıma üstüne düşer. Önizlemede sürükleyip yerleştirir, ürünün ve arka planın rengini seçersin. Sonuç resim olarak kaydedilir ya da Ülgen'de iki katman olarak açılır.
+- **Mockup'a gönder:** Tulpar, Ulukayın ve Umay'ın *Gönder* menüsünden çizim, sayfa ya da gönderi doğrudan ürünün üstünde açılır. Ülgen'deki açık işin yerinde kalır.
+- **Yazı görünüşü:** Ülgen, Tulpar ve Ulukayın'da seçili yazıya sağ panelden renk geçişi, rengi ve uzaklığı ayarlanan gölge, neon, içi boş, yankı gibi dokuz efekt ve dış çizgi verilir; tuvalde anında görünür. Geçişli yazı PDF ve SVG'de vektör kalır. Akan yazıda bütün kutular birlikte değişir.
+- **Yazıyı şekle çevirme:** *Katman > Yazıyı şekle çevir* seçili yazıyı aynı görünüşte bir şekle çevirir; harflerin noktalarını Tulpar'da Kalem ile çekersin. Dış çizgi, renk geçişi, kavis ve efektler de şekil olur. Bulanık gölge ve ışık yalnız Ülgen'de kalır.
+- **Ulukayın, bağlı fotoğraf:** Ayzıt'tan gönderdiğin fotoğrafın ışığını, rengini ya da kırpmasını sonradan değiştirirsen Ulukayın'daki bütün kopyaları kendisi yenilenir; yeri ve çerçevesi değişmez. Bunun için fotoğrafın bilgisayarındaki yeri belge dosyasına yazılır, PDF'e yazılmaz.
+- **Ülgen, alttaki yüzeye uydurma:** kendi fotoğrafındaki tişörte, kâğıda ya da duvara koyduğun tasarım *Katman > Alttaki yüzeye uydur* ile oradaki kırışığa göre kıvrılır, gölgeyi ve ışığı alır. Katmanın aslı gizlenir, silinmez.
+- **Ülgen, köşelerinden çekme (perspektif):** *Katman > Köşelerinden çek* (Ctrl+T) açıkken katmanın dört köşesi tek tek sürüklenir; resim, yazı ya da şekil ekrana, tabelaya, kutunun yüzüne perspektifiyle oturur. Kipi açmadan da Ctrl basılıyken köşe çekilir. Katman bozulmaz: *Perspektifi sıfırla* düz hâline döndürür, yazı yazı olarak kalır.
+- **Ülgen, Tulpar, Ulukayın ve Umay'da tuval daha hızlı:** fırçayla gezinirken tuval baştan çizilmez, boyarken yalnız fırçanın değdiği yer, bir katmanı taşırken yalnız o ve üstündekiler çizilir. Ayar katmanı işlemcinin çekirdeklerine bölünür. Görüntü aynı kalır.
+- Akana: kalabalık tahtada kaydırma, yakınlaştırma ve tek öğeyi değiştirme hızlandı; yakınlaşırken görüntü durunca netleşir.
+- Mergen: büyük pencerede ve ızgara açıkken çizim, gezinme ve kalemi bırakma hızlandı.
+
+### Düzeltildi
+
+- **Ulukayın:** yapıştırılan yazıya ya da sayfa numarasına dış çizgi verilince PDF dışa aktarma hata veriyordu.
+
+## [2.27] - 2026-12-27
+
+### Değişti
+
+- **Seçimin üstündeki araç çubuğu sadeleşti** (Akana, Umay, Ulukayın, Tulpar): çoğalt ve sil görünür; öne getir, arkaya gönder, grupla, bağlantı ve kilitle üç noktanın içinde adıyla yazar. Akana'da çizgi rengi halka, dolgu rengi dolu yuvarlaktır.
+- **Akana'nın sağ paneli sadeleşti:** az kullanılan ayarlar "Diğer ayarlar"ın içinde, açık bırakırsan öyle kalır. Hazır tahtalar küçük resimli. Noktalı zemin, ızgaraya oturt ve hepsini sığdır, tahta renginin üç noktasında. Öğeler listesi içindekiler kadar yer kaplar.
+
+## [2.26] - 2026-12-27
+
+### Eklendi
+
+- **Akana, yapışkan not:** N, sonra tıkla ve yaz. Yazı uzadıkça büyür; seçiliyken Ctrl + ok tuşu yanına yenisini koyar. Yapılacaklar panosunun kartları da artık yapışkan not.
+- **Akana, bağlantı:** bir öğeye internet adresi, dosya ya da tahtanın başka bir yeri bağlanır (Ctrl+Shift+K). Sağ üstündeki simgeye tıklayınca gider. Dosya açılmadan önce sorulur, program dosyaları buradan açılmaz.
+- **Akana, küçük harita:** tahta ekrana sığmayınca sağ alt köşede tamamı görünür; tıkladığın yere gider. M tuşuyla kapanır.
+- **Akana, serbest seçim:** K, sonra seçeceklerinin çevresini elle çiz. Yarısından çoğu içeride kalan öğeler seçilir, Shift öncekilere ekler.
+
+## [2.25] - 2026-12-27
+
+### Eklendi
+
+- **Mergen, hazır hareketler:** Kareler menüsünde. Açık kareden zıplama, sallanma ya da yanıp sönme karelerini hazırlar; yüksekliğini, kare sayısını ve hızını oynarken ayarlarsın. Zemin ve kilitli katmanlar yerinde kalır, seçim varsa yalnız o parça oynar.
+- **Mergen, renk çeşitleri:** Düzen menüsünde. Karakterin baskın rengini bulur, kırmızıdan griye dokuz hâlini yan yana gösterir; seçtiklerini ayrı PNG, GIF ya da `.tpx` olarak ya da tek resimde kaydeder. Koyu ve açık tonlar yerinde kalır, değişecek renkleri tıklayarak seçebilirsin.
+- **Mergen, çizim videosu:** Dosya menüsünde. Çizimin adım adım nasıl yapıldığını 5 ile 30 saniyelik hızlandırılmış GIF olarak kaydeder. Adımlar `.tpx` dosyasında saklanır, çizimi başka gün sürdürsen de video bütündür; istersen kapatırsın.
+- **Akana, şekli düzeltme:** kalemdeyken Şekli düzelt açıksa (Shift+D) elle çizilen kutu, daire, eşkenar dörtgen, üçgen, çizgi ve ok düzgün şekle döner; ok, ucundaki şekle bağlanır. Geri alınca kendi çizgin gelir. Eski kalem izleri de seçilip çevrilir (Shift+S).
+- **Akana, sunum:** çerçeveler slayt gibi sırayla tam ekran gösterilir (Shift+F5). Tıklayınca ya da ok tuşuyla ilerler; basılı tutup çizince iz bırakıp kaybolan lazer kalem olur.
+- **Akana, hazır tahtalar:** zihin haritası, yapılacaklar panosu ve haftalık plan. Boş tahtada sağdan, her zaman Dosya > Hazır tahta ekle'den.
+
+## [2.24] - 2026-12-27
+
+### Eklendi
+
+- **Mergen, kalem halkası:** Ctrl + sağ tıklayınca araçlar, palet ve fırça boyları imlecin çevresinde açılır; ortasına tıklamak iki rengi değiştirir. Düz sağ tık eskisi gibi ikinci renkle çizer.
+- **Tulpar, kalem halkası:** sağ tıklayınca araçlar, şekiller, renkler ve kalınlıklar. Taşı aracında seçili şekle de uygulanır. Kalemde noktanın üstünde sağ tık eskisi gibi noktayı siler, Ctrl ile orada da halka açılır.
+
+### Değişti
+
+- Ayarlar'daki masaüstü halkası seçeneğinin adında artık "deneysel" yazıyor.
+
+## [2.23] - 2026-12-27
+
+### Eklendi
+
+- **Masaüstü simgesinde modül halkası:** masaüstündeki Tayf simgesine Ctrl + sağ tıklayınca modüller imlecin çevresinde açılır; Tayf seçilen modülle başlar, açıksa o modüle geçer. Ayarlar > Genel'den açılır, kapalı gelir. Açıkken Windows'la birlikte küçük bir parça başlar.
+
+## [2.22] - 2026-12-27
+
+### Eklendi
+
+- **Akana, fosforlu kalem:** kalem halkasında ya da Shift+P. Geniş ve yarı saydam iz bırakır; kendi renkleri, kalınlığı ve opaklığı kalemden ayrı hatırlanır.
+
+### Değişti
+
+- Uygulamanın içindeki modül halkası (Ctrl + sağ tık) kaldırıldı.
+- **Akana, kalem halkası:** artık Seç ve el aracında da boş yere sağ tıklayınca açılır; şekil çizdikten sonra geri gelmiyordu. Ctrl + sağ tık her yerde açar. Öğenin üstünde düz sağ tık o öğenin menüsüdür.
+
+## [2.21] - 2026-12-27
+
+### Eklendi
+
+- **Modül halkası:** her modülde ve ana menüde Ctrl + sağ tık, modülleri imlecin çevresinde halka olarak açar; ana menüye dönmeden geçersin. Açık işi olanlarda nokta vardır, ortası ana menüye döner. Düzen menüsünde de durur.
+- **Akana, kalem halkası:** çizim araçlarından biri elindeyken sağ tık renkleri, kalınlıkları ve araçları imlecin çevresinde açar. Renk ve kalınlık seçince halka açık kalır, uzaklaşınca kapanır.
+- İki halkada da sağ tuşu bırakmadan bir dilime sürükleyip orada bırakmak seçer.
+
+## [2.20] - 2026-12-26
+
+### Eklendi
+
+- **Korkut, çalarken otomasyon kaydı:** kayıt açıkken Şarkı kipinde oynattığın düğmeler düzene otomasyon olarak yazılır. Sahne kipinde de "Çalınanı düzene yaz" ile çalışına eklenir. Kanal ve mikser kaydırıcıları da artık kaydedilir.
+- **Korkut, yapay zekâ:** makam seçer ya da kurar (koma perdeleriyle), otomasyon eğrisi çizer, denetçi ekleyip bağlar, sahneyi doldurur ve düzene dizer.
+
 ## [2.19] - 2026-12-26
 
 ### Eklendi

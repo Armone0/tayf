@@ -28,6 +28,7 @@ import muzikkit
 import muzikmakam
 import muzikolcum
 import muziksahne
+import otomasyon
 import muzikses
 import muzikyardim
 import ses
@@ -546,6 +547,31 @@ def otomasyonlar(w):
     w.baglari_kaldir(h)
     assert w.v["midi"] == []
     w._kanal_yaz("duzey", 78)
+    # şarkı çalarken: düzene otomasyon parçası konur, önceki yer eski değerinde kalır, ikinci hareket aynı parçaya yazılır
+    w.adim()
+    n, dn = len(w.v["parcalar"]), len(w.v["desenler"])
+    w.git(2 * PPQ, True)
+    w.cal()
+    w.e_kayit.trigger()
+    assert w.sarki and w.kayitta and w.caliyor
+    for x in (30, 90, 40):
+        t = w.motor.tik
+        bekle(lambda t=t: w.motor.tik > t + 4, 5)
+        w._kanal_yaz("duzey", x)
+    bekle(lambda: tuple(h) in w.motor.oto, 5)
+    w.dur()
+    w.e_kayit.trigger()
+    p = w.v["parcalar"][-1]
+    d = beste.bul(w.v["desenler"], p["desen"])
+    e = d["oto"][0]
+    assert (len(w.v["parcalar"]), len(w.v["desenler"])) == (n + 1, dn + 1) and e["hedef"] == h and not any(z["iz"] == p["iz"] for z in w.v["parcalar"][:-1])
+    assert otomasyon.egri(e["nokta"], PPQ) == 78 / 125 and otomasyon.egri(e["nokta"], d["uzun"]) == 40 / 125 and len(e["nokta"]) == 5
+    beste.denetle(json.loads(json.dumps(w.v)))
+    w.gecmise_git(-1)
+    while len(w.v["parcalar"]) > n:
+        w.gecmise_git(-1)
+    w._kanal_yaz("duzey", 78)
+    w.kip(False)
 
 
 def mikser(w):
@@ -768,10 +794,13 @@ def klipler(w, d):
 
     # mikrofon: şarkının başladığı ana göre yerine oturur
     class Sahte:
-        hiz = 22050
+        hiz, gelen = 22050, 0
 
         def __init__(self, ad, veri):
-            self.t = QTimer(w, interval=20, timeout=lambda: veri(np.full((2, 441), 0.2, np.float32)))
+            def ver():
+                veri(np.full((2, 441), 0.2, np.float32))
+                Sahte.gelen += 441
+            self.t = QTimer(w, interval=20, timeout=ver)
             self.t.start()
 
         def kapat(self):
@@ -786,10 +815,12 @@ def klipler(w, d):
     w.git(float(OLCU), True)
     w.m_kaydet.click()
     assert w.m_kaydet.isChecked() and w.caliyor
-    QTest.qWait(1200)
+    bekle(lambda: Sahte.gelen >= Sahte.hiz, 20)  # yoğun makinede zamanlayıcı geç çalışır: süre değil, bir saniyelik ses beklenir
     w.m_kaydet.click()
     y = w.v["parcalar"][-1]
-    assert not w.caliyor and not w.m_kaydet.isChecked() and y["bas"] == OLCU and y["klip"]["ses"] == "Kayıt" and w.ornekler["Kayıt"].shape[1] > ses.HIZ // 2
+    assert not w.caliyor and not w.m_kaydet.isChecked()
+    assert y["klip"]["ses"] == "Kayıt" and y["bas"] == OLCU, y
+    assert w.ornekler["Kayıt"].shape[1] > ses.HIZ // 2, w.ornekler["Kayıt"].shape
     w.s_liste.setCurrentRow(0)
     n = len(w.v["kanallar"])
     w._kayit_isi("kanal")
@@ -990,11 +1021,18 @@ def sahneler(w):
     bekle(lambda: {j for j, _ in w.motor.sahne.values()} == {1} and len(w.motor.sahne) == 4, 15)
     QTest.qWait(400)
     cek(w, "14-sahne")
+    w.e_kayit.trigger()  # oynatılan düğme de düzene yazılır
+    assert w.sahnede and w.caliyor
+    k = w.kanal_no
+    w._kanal_yaz("duzey", 25)
+    w.e_kayit.trigger()
     tikla(0, 1)  # çalana tıklanınca durur
     bekle(lambda: 0 not in w.motor.sahne, 15)
     n = len(w.v.get("duzenler", ())) or 1
     w.sahneyi_yaz()
-    assert not w.sahnede and not w.caliyor and len(w.v["duzenler"]) == n + 1 and {p["iz"] for p in w.v["parcalar"]} == {0, 1, 2, 3}
+    assert not w.sahnede and not w.caliyor and len(w.v["duzenler"]) == n + 1 and {p["iz"] for p in w.v["parcalar"]} == {0, 1, 2, 3, 4}
+    e = next(d for d in w.v["desenler"] if d["ad"] == "Canlı otomasyon")["oto"][0]
+    assert e["hedef"] == ["kanal", k, "duzey"] and e["nokta"][0][1] > 0.3 and e["nokta"][-1][1] == 0.2
     beste.denetle(json.loads(json.dumps(w.v)))
     w.gecmise_git(-1)
     assert len(w.v.get("duzenler", ())) in (0, n)
