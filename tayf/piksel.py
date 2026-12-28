@@ -405,7 +405,12 @@ def birlestir(b, kutu=None, yerine=None):
         if sonuc is None and k.opaklik >= 1:
             sonuc = ust.copy()
         else:
-            sonuc = ust_uste(np.zeros_like(ust) if sonuc is None else sonuc, ust, k.opaklik, k.karisim)
+            sonuc = np.zeros_like(ust) if sonuc is None else sonuc
+            dolu = kutusu(ust[..., 3] > 0)  # boş yerler hesaba girmez
+            if dolu:
+                a, c, d, e = dolu
+                sonuc[c:e, a:d] = ust_uste(sonuc[c:e, a:d], ust[c:e, a:d], k.opaklik, k.karisim)
+            sonuc[sonuc[..., 3] == 0] = 0
     return np.zeros((y1 - y0, x1 - x0, 4), np.uint8) if sonuc is None else sonuc
 
 
