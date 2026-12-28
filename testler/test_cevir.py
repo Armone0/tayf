@@ -306,15 +306,21 @@ def test_pencere(d):
         p.grab().save(str(CIKTI / "cevir_bos.png"))
     p.ekle([d, d / "foto.jpg", d / "yok.xyz"])
     assert [i.yol.name for i in p.isler] == ["belge.pdf", "derin.tif", "foto.jpg", "logo.svg", "saydam.png"] and p.bos.isHidden(), "klasörün içi, ikinci kez alınmaz"
-    assert not p.kartlar["gorsel"].isHidden() and p.ozet()["durum"] == "Bekliyor"
+    assert not p.raflar["gorsel"].isHidden() and p.raflar["belge"].isHidden() and p.ozet()["durum"] == "Bekliyor"
 
     def sec(t, h):
-        o = p.hedefler[t]
-        o.setCurrentIndex(o.findData(h))
-        o.activated.emit(o.currentIndex())
+        r = p.raflar[t]
+        r.dugmeler[h].click()
+        assert [x for x, o in r.dugmeler.items() if o.isChecked()] == [h]
     sec("gorsel", ".webp")
     sec("pdf", ".txt")
-    assert p.satirlar["dpi"].isHidden() and p.satirlar["sayfa"].isHidden() and p.birlestir.isHidden()
+    assert p.raf_ayarlari("gorsel") == ["kalite", "uzun"] and not p.raf_ayarlari("pdf") and p.birlestir.isHidden()
+    p.raf_ayarla("gorsel", "uzun", 800)
+    assert C.temizle(p._ini("cevirici"))["raflar"] == {"gorsel": {"uzun": 800}}, "her rafın ayarı ayrı saklanır"
+    p.raflar["gorsel"]._menu_kur()
+    assert [e.text() for e in p.raflar["gorsel"].menu.actions()] == ["Kalite: İyi", "Uzun kenar: 800 piksel"] and "800 piksel" in p.raflar["gorsel"].ayar_d.text()
+    bekle(lambda: all(i.resim for i in p.isler if i.yol.suffix != ".xyz"))
+    assert p.isler[0].bilgi.endswith("sayfa")
     (d / "saydam.png").write_bytes(b"bozuk")
     p.baslat()
     assert p.kaydedilmemis() and not p.e_cikar.isEnabled()
@@ -329,11 +335,11 @@ def test_pencere(d):
     assert [i.durum for i in p.isler] == [P.BEKLIYOR] + [P.HAZIR] * 3 + [P.OLMADI]
     sec("gorsel", ".pdf")
     p.birlestir.click()
-    p.liste.clearSelection()
-    p.liste.topLevelItem(2).setSelected(True)
+    assert p.raflar["gorsel"].isHidden() and p.raflar["pdf"].isHidden() and p.raflar["tek"].isler == p.isler
+    p.sec([p.isler[2]])
     p.e_yukari.trigger()
     p.e_yukari.trigger()
-    assert [i.yol.name for i in p.isler][:3] == ["foto.jpg", "belge.pdf", "derin.tif"] and p.liste.topLevelItem(0).text(1) == "Tek PDF"
+    assert [i.yol.name for i in p.isler][:3] == ["foto.jpg", "belge.pdf", "derin.tif"] and p._secili() == p.isler[:1]
     p.baslat()
     bekle(lambda: not p.suren)
     assert [i.durum for i in p.isler] == [P.HAZIR] * 4 + [P.OLMADI] and len(pdf.Kaynak((d / C.KLASOR / "foto (birleşik).pdf").read_bytes()).boyutlar) == 5
@@ -341,12 +347,23 @@ def test_pencere(d):
         QTest.qWait(200)
         p.bildirim.hide()
         p.grab().save(str(CIKTI / "cevir_tek.png"))
-    p.liste.topLevelItem(4).setSelected(True)
-    p.liste.topLevelItem(0).setSelected(False)
+    p.sec([p.isler[4]])
     p.e_cikar.trigger()
     assert len(p.isler) == 4 and p.e_baslat.isEnabled(), "liste değişince tek PDF baştan kurulur"
+    r = p.raflar["tek"].liste
+    n = len(p.isler)
+    p.ekle([d / "logo.svg", d / "derin.tif", d / "saydam.png"])
+    ek = p.isler[-1]
+    k = r.visualItemRect(r.item(r.count() - 2))
+    assert len(p.isler) == n + 1 and r.item(r.count() - 1).data(Qt.UserRole) is None, "sonda ekleme karesi durur"
+    QTest.mouseClick(r.viewport(), Qt.LeftButton, Qt.NoModifier, r.itemDelegate()._carpi(k).center())
+    bekle(lambda: ek not in p.isler)
+    assert ek not in p.isler and len(p.isler) == n, "köşedeki çarpı listeden çıkarır"
     # süren çevirme kapatırken sorulur, durdurulunca kalanlar bekler
+    p.birlestir.click()
     sec("gorsel", ".png")
+    p.hepsini_sec()
+    assert len(p._secili()) == 4
     p.baslat()
     p.durdur()
     bekle(lambda: not p.suren)

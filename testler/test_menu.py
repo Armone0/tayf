@@ -527,10 +527,10 @@ def mockup_karti(d, yol):
 
 
 def paneller(d):
-    """Korkut dışında her modülün sol ve sağ paneli ayrı ayrı gizlenir; iş ortada kalır, eğitim panelleri geri açar."""
+    """Korkut ve Alaz dışında her modülün sol ve sağ paneli ayrı ayrı gizlenir; iş ortada kalır, eğitim panelleri geri açar."""
     w = uygulama.Pencere()
     w.menu_goster()
-    for i in (0, 1, 2, 3, 5, 7, 8, 9, 10, 6):
+    for i in (0, 1, 2, 3, 5, 7, 8, 9, 6):
         w.bolume_git(i)
         p = w.ekrandaki()
         p.setWindowState(Qt.WindowNoState)
@@ -583,6 +583,8 @@ def paneller(d):
     assert p.ara_kutu.isVisible(), "gizli panelde arama açılınca panel geri gelir"
     w.bolume_git(4)
     assert not w.muzik.e_panel
+    w.bolume_git(10)
+    assert not w.cevirici.e_panel
     p.kayitli = p.sira
     ayarlar(w, d)
     guncelleme(w)

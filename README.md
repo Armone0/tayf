@@ -215,13 +215,13 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 
 ### Alaz: dosya çevirici
 
-- Dosyaları ya da klasörü sürükle; türleri karışık olabilir. Asıl dosya hiç değişmez, yenisi ayrı klasöre yazılır
+- Dosyaları ya da klasörü sürükle; türüne göre raflara ayrılır, her rafta ne olacağını bir düğmeyle seçersin. Asıl dosya hiç değişmez, yenisi ayrı klasöre yazılır
 - **Görsel:** JPEG, PNG, WebP, TIFF, BMP, GIF, ICO, SVG ve RAW aç; JPEG, PNG, WebP, TIFF, BMP, ICO ya da PDF yap. Saydamlık ve çekim bilgisi korunur, uzun kenar küçültülebilir
-- **Belge:** Word (DOCX), HTML, Markdown ve düz yazıyı PDF, DOCX, HTML, Markdown, düz yazı ya da sayfa resmi yap. Word kurulu olması gerekmez; birebir çevrilemeyen yerler dosyanın satırında yazar
+- **Belge:** Word (DOCX), HTML, Markdown ve düz yazıyı PDF, DOCX, HTML, Markdown, düz yazı ya da sayfa resmi yap. Word kurulu olması gerekmez; birebir çevrilemeyen yerler rafın altında yazar
 - **PDF:** sayfaları resim, Word belgesi ya da düz yazı yap, PDF'i küçült
 - **Ses:** MP3, WAV, FLAC, OGG, M4A, AAC ve WMA aç; MP3, WAV, FLAC ya da OGG yap (44,1 kHz, stereo)
 - **Video:** MP4 yap, boyunu küçült, GIF'e çevir ya da yalnız sesini al
-- **Tek PDF:** görselleri, belgeleri ve PDF'leri listedeki sırayla tek belgede birleştir
+- **Tek PDF:** görselleri, belgeleri ve PDF'leri raftaki sırayla tek belgede birleştir
 
 ### Tepegöz: video
 

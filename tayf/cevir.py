@@ -39,8 +39,9 @@ UZANTILAR = {u: t for t, (_, uz, _) in TURLER.items() for u in uz}
 AYNI = {".htm": ".html", ".markdown": ".md"}  # aynı biçimin öbür uzantısı
 KLASOR = "Çevrilen"  # yer seçilmediyse dosyanın yanında açılan klasör
 SAYFALAR = (("A4'e sığsın", "a4"), ("Resmin boyunda", "resim"))
-AYAR = {"hedef": {t: h[0][1] for t, (_, _, h) in TURLER.items()}, "kalite": 90, "uzun": 0, "sayfa": "a4", "dpi": 200, "video_boy": 0, "birlestir": False, "klasor": ""}
+AYAR = {"hedef": {t: h[0][1] for t, (_, _, h) in TURLER.items()}, "kalite": 90, "uzun": 0, "sayfa": "a4", "dpi": 200, "video_boy": 0, "birlestir": False, "klasor": "", "raflar": {}}
 SINIR = {"kalite": (40, 100), "uzun": (0, 16000), "dpi": (72, 600), "video_boy": (0, 2160)}
+RAF_AYARI = ("kalite", "uzun", "sayfa", "dpi", "video_boy")  # her rafın kendi ayarı olabilir; raf dosyanın türü ya da "tek" (tek PDF)
 SVG_BOY = 2048  # küçük çizilmiş SVG'nin resminin uzun kenarı
 EN_COK_PIKSEL = 120e6
 EN_COK_SVG = 60 << 20
@@ -48,6 +49,11 @@ EN_COK_SVG = 60 << 20
 
 class Vazgecildi(Exception):
     pass
+
+
+def raf_ayari(a, raf):
+    """Ayarların o raftaki hâli."""
+    return {**a, **a["raflar"].get(raf, {})}
 
 
 def temizle(d):
@@ -59,6 +65,12 @@ def temizle(d):
         a[k] = min(max(a[k], az), cok)
     if a["sayfa"] not in [v for _, v in SAYFALAR]:
         a["sayfa"] = AYAR["sayfa"]
+    raflar = {}
+    for r in (*TURLER, "tek"):
+        if isinstance(x := a["raflar"].get(r), dict) and (x := {k: x[k] for k in RAF_AYARI if k in x}):
+            y = temizle(x)
+            raflar[r] = {k: y[k] for k in x}
+    a["raflar"] = raflar
     return a
 
 
