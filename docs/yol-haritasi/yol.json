@@ -146,7 +146,7 @@
   {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Mockup kartı bitti, daha yayınlanmadı. Faz 4'teki dosya çevirici yapılıyor.","isler":[
+{"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Mockup kartı ve Faz 4'teki dosya çevirici bitti, daha yayınlanmadı.","isler":[
   {"id": "mockupkart", "ad": "Ana menüden Mockup", "m": "mockup", "d": "bitti", "ilgili": ["2.2", "anamenu"], "not": "Kart pencereyi menünün üstünde açar.", "pr": 247}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
@@ -170,7 +170,7 @@
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "bitti", "ilgili": ["gonder"], "not": "Bütün sayfalardaki kopyalar birlikte yenilenir, çerçeveleri değişmez.", "pr": 228},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["3.1"], "pr": 142}
 ]},
-{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"Tarama, tablo ve grafik, barkod, yazdırma, kitap düzeni, baskı rengi ve sunum bitti, 2.31.1 ile yayınlandı; geriye dosya çevirici kaldı.","isler":[
+{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"Tarama, tablo ve grafik, barkod, yazdırma, kitap düzeni, baskı rengi ve sunum 2.31.1 ile yayınlandı. Dosya çevirici de bitti, sıradaki sürümde.","isler":[
   {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "pdf", "d": "bitti", "bekler": ["pdfmodul"], "pr": 53},
   {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "pdf", "d": "bitti", "bekler": ["4.1"], "pr": 53},
   {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "pdf", "d": "bitti", "pr": 238, "bekler": ["2.1"], "not": "Kâğıdın fotoğrafından: köşeleri bulur, düzeltir, gölgeyi siler. PDF modülünde."},
