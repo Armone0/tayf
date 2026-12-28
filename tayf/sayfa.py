@@ -8,7 +8,8 @@ import zipfile
 from functools import cmp_to_key
 from pathlib import Path
 
-from PyQt5.QtCore import QBuffer, QLineF, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt
+import cv2
+from PyQt5.QtCore import QBuffer, QLineF, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt, pyqtSignal
 from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF,
                          QTextLayout, QTextOption, QTransform)
 from PyQt5.QtWidgets import (QAction, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
@@ -21,7 +22,7 @@ import matbaa
 import tema
 import yaziefekt
 from duzen import DuzenStudyo, DuzenTuvali
-from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, katmanlari_ciz, kirpma_gizli, proje_bayt, proje_oku, yol_kirpmasi
+from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, dizi, katmanlari_ciz, kirpma_gizli, maske_resmi, proje_bayt, proje_oku, taban, yol_kirpmasi
 from onizle import Onizleme
 from parcalar import Kaydirici, KartCizer, ayrac, kart
 
@@ -293,6 +294,30 @@ def _isaret_ciz(c, b, pay):
 
 # ---------- tuval ----------
 
+def fotograf_degistir(L, i, im):
+    """L'deki i. katmanın fotoğrafı im olur: ortası ve kapladığı alan aynı kalır, çerçevesini dolduruyorsa yine doldurur. Kırpma değişmiş olabilir."""
+    k = L[i]
+    (w, h), (w2, h2) = k.boyut(), (im.width(), im.height())
+
+    def tasma():  # çerçevenin fotoğraftan taşma oranı; 1'den küçükse fotoğraf çerçeveyi dolduruyor
+        c, (gw, gh) = L[taban(L, i)], k.boyut()
+        n = [k.matris().inverted()[0].map(p) for p in c.koseler()]
+        return max(max(abs(p.x() / gw - 0.5), abs(p.y() / gh - 0.5)) * 2 for p in n)
+    cerceveli = k.kirp and not k.pers and taban(L, i) is not None
+    dolu = cerceveli and tasma() < 1.01
+    if k.maske and (w, h) != (w2, h2):
+        k.maske = maske_resmi(cv2.resize(dizi(k.maske)[:, :w], (w2, h2)))
+    if k.pers:  # aynı dört köşeye oturur
+        a, b, c, d, e, f = k.pers
+        k.pers = a * w / w2, b * w / w2, c * w / w2, d * h / h2, e * h / h2, f * h / h2
+    else:
+        k.olcek *= math.sqrt(w * h / (w2 * h2))
+    k.im = im
+    k.degisti()
+    if dolu:
+        k.olcek *= max(1, tasma())
+
+
 class SayfaTuvali(DuzenTuvali):
     en_az = 0
 
@@ -444,6 +469,7 @@ class Sayfa(DuzenStudyo):
     OZET = "Sayfa özeti"
     VARSAYILAN = BILGI  # yeni belgenin ayarları
     ana_sec = None  # ana sayfa listesi; Umay'da yok
+    belge_acildi = pyqtSignal()  # dosyadan
     CIKTI = ("pdf", "png", "jpg")  # dışa aktarma türleri, ilki önerilen
     GONDER = (("Ülgen'e, yeni tuval olarak", "tuval", "katmanlar"), ("Ülgen'deki işe katman olarak", "katman", "yeni"),
               ("Akana'daki tahtaya", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))
@@ -627,6 +653,7 @@ class Sayfa(DuzenStudyo):
 
     def _projeyi_ac(self, yol, ad, proje=None):
         self._hazir_ac(belge_oku(yol), ad, proje)
+        self.belge_acildi.emit()
 
     def _hazir_ac(self, b, ad, proje=None):
         self.belge_ac(b["bilgi"]["w"], b["bilgi"]["h"], [k.kopya() for k in b["sayfalar"][0]], ad, None, proje, b)
@@ -682,6 +709,61 @@ class Sayfa(DuzenStudyo):
         if yer != self.yer:
             self._yukle(yer)
         self._yenile()
+
+    # --- Ayzıt'a bağlı fotoğraflar ---
+
+    def _butun_listeler(self):
+        """Belgedeki bütün katman listeleri; açık olanın canlı hâli."""
+        return [self.s.katmanlar, *(L for i, L in enumerate(self.sayfalar) if i != self.yer), *([self.ana] if self.yer != -1 else []),
+                *(L for i, (_, L) in enumerate(self.analar) if -i - 2 != self.yer)]
+
+    def bagli_fotograflar(self):
+        """{fotoğrafın yolu: belgedeki kopyalarının ayarları}"""
+        d = {}
+        for k in (k for L in self._butun_listeler() for k in L if k.bagli):
+            d.setdefault(k.bagli["yol"], []).append(k.bagli["ayar"])
+        return d
+
+    def fotograflari_tazele(self, gelenler):
+        """gelenler: [(yol, ayar, resim)]. Bütün sayfalardaki eski kopyalar tek adımda yenilenir; yerleri ve çerçeveleri değişmez."""
+        yeni, sayi = {yol: (ayar, im) for yol, ayar, im in gelenler}, 0
+
+        def eski(k):
+            return bool(k.bagli) and k.bagli["yol"] in yeni and k.bagli["ayar"] != yeni[k.bagli["yol"]][0]
+
+        def tazele(L, canli=False):
+            nonlocal sayi
+            if not any(map(eski, L)):
+                return L
+            L = L if canli else [k.kopya() if eski(k) else k for k in L]  # geçmişteki sayfalar olduğu gibi kalır
+            for i, k in enumerate(L):
+                if eski(k):
+                    ayar, im = yeni[k.bagli["yol"]]
+                    fotograf_degistir(L, i, im)
+                    k.bagli = {"yol": k.bagli["yol"], "ayar": ayar}
+                    sayi += 1
+            return L
+        self._bekleyeni_yaz()
+        temiz = self.sira == self.kayitli
+        tazele(self.s.katmanlar, True)
+        self.sayfalar = [L if i == self.yer else tazele(L) for i, L in enumerate(self.sayfalar)]
+        self.ana = self.ana if self.yer == -1 else tazele(self.ana)
+        self.analar = [(ad, L if -i - 2 == self.yer else tazele(L)) for i, (ad, L) in enumerate(self.analar)]
+        if not sayi:
+            return
+        self.adim()
+        if temiz:  # dosya da açılınca kendisi yenilenir, kaydetmek zorunlu değil
+            self.kayitli = self.sira
+            self._yenile()
+        self.bildir("✓ Fotoğraf Ayzıt'taki yeni hâliyle güncellendi" if sayi == 1 else f"✓ {sayi} fotoğraf Ayzıt'taki yeni hâliyle güncellendi")
+        self.bildirim_sure.start()
+
+    def bagli_adlandir(self, yeni):
+        """Fotoğrafın dosya adı değişti: {eski yol: yeni yol}. Geri alma adımlarındaki kopyalar da izler."""
+        belgeler = [self._belge(), *(b for _, b in self.belgeler.values())]
+        for k in (k for L in (self.s.katmanlar, *(L for b in belgeler for L in (b["ana"], *b["sayfalar"], *(x for _, x in b["analar"])))) for k in L):
+            if k.bagli and k.bagli["yol"] in yeni:
+                k.bagli = {**k.bagli, "yol": yeni[k.bagli["yol"]]}
 
     def _sayfalari_yaz(self, sayfalar, yer, hangi=None):
         """hangi: sayfaların ana sayfaları; sayfa sayısı değişmediyse verilmez."""

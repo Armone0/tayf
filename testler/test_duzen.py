@@ -15,6 +15,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QAction, QApplication
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import dosya
 import duzen as D
 import halka
 import ikon
@@ -1032,7 +1033,7 @@ def test_ikon(cek):
 
 
 def test_gonder(d):
-    """Fotoğraf bölümünden Sayfa'ya: seçili şeklin içine, yoksa ortaya; dosya yolu belgeye girmez."""
+    """Fotoğraf bölümünden Sayfa'ya: seçili şeklin içine, yoksa ortaya. Ayzıt'ta ayarı değişen fotoğraf bütün sayfalarda yenilenir."""
     w = uygulama.Pencere()
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.show()
@@ -1043,7 +1044,7 @@ def test_gonder(d):
     bekle(lambda: w.sayfa and len(w.sayfa.s.katmanlar) == 1)
     p = w.sayfa
     p.setAttribute(Qt.WA_DontShowOnScreen)
-    assert p.s.katman().ad == "kaynak" and p.s.katman().bagli is None and not p.s.katman().kirp
+    assert p.s.katman().ad == "kaynak" and p.s.katman().bagli["yol"] == str(d / "kaynak.png") and not p.s.katman().kirp
     p.katman_ekle(kare("çerçeve", 100, 100, 500, 500))
     w.sayfaya_gonder()
     bekle(lambda: len(p.s.katmanlar) == 3)
@@ -1058,6 +1059,59 @@ def test_gonder(d):
     w.studyoya_gonder()
     bekle(lambda: w.studyo and w.studyo.s.w)
     assert len(p.s.katmanlar) == 3
+    # başka fotoğraf açıkken de eski kopyaların hepsi, bütün sayfalarda, tek adımda yenilenir
+    foto(300, 300).save(str(d / "öbür.png"))
+    p.sayfa_cogalt()
+    p.kopyala()
+    assert K.proje_oku(io.BytesIO(bytes(QApplication.clipboard().mimeData().data(D.PANO))))[2][0].bagli is None, "dosya yolu panoya çıkmaz"
+    p.sayfaya_git(0)
+    p.kayitli, adim, eski = p.sira, p.sira, [[k.kopya() for k in L] for L in p.sayfalar]
+    w.bolume_git(0)
+    w.p["pozlama"] = 1.5
+    w.p["kirp"]["kutu"] = [0.25, 0.0, 0.75, 1.0]
+    w._durdu()
+    w.konum_ac(d / "öbür.png")
+    bekle(lambda: w.foto and w.yol.name == "öbür.png")
+    w.bolume_git(3)
+    bekle(lambda: p.sira == adim + 1)
+    assert p.kayitli == p.sira and len(p.bagli_fotograflar()) == 1
+    for L, E_ in zip([p.s.katmanlar, p.sayfalar[1]], eski):
+        for i in (0, 2):
+            k, e = L[i], E_[i]
+            assert (k.im.width(), k.im.height()) == (300, 400) and (k.x, k.y, k.aci) == (e.x, e.y, e.aci) and k.bagli["ayar"]["pozlama"] == 1.5
+        a, b = L[0], E_[0]
+        assert abs(a.olcek ** 2 * 300 * 400 / (b.olcek ** 2 * 600 * 400) - 1) < 1e-6, "kapladığı alan aynı"
+        c, k = L[1], L[2]  # çerçeve yine dolu
+        assert 300 * k.olcek > 0.99 * c.boyut()[0] * c.olcek and 400 * k.olcek > 0.99 * c.boyut()[1] * c.olcek
+    w.bolume_git(0)
+    w.bolume_git(3)
+    QTest.qWait(300)
+    assert p.sira == adim + 1, "değişmeyen fotoğraf yeniden işlenmez"
+    p.git(-1)
+    assert p.s.katmanlar[0].im.width() == 600 and p.sayfalar[1][0].im.width() == 600
+    p.git(1)
+    # adı değişen fotoğraf izlenir; kaydedilip yeniden açılan belge de yenilenir
+    (d / "kaynak.png").rename(d / "yeni ad.png")
+    dosya.ayar_yolu(d / "kaynak.png").rename(dosya.ayar_yolu(d / "yeni ad.png"))
+    w._adlandirildi({d / "kaynak.png": d / "yeni ad.png"})
+    assert list(p.bagli_fotograflar()) == [str(d / "yeni ad.png")]
+    S.belge_yaz(d / "bag.tsf", p._belge())
+    a = dosya.ayar_oku(d / "yeni ad.png")[0]
+    a["kirp"]["kutu"] = None
+    dosya.json_yaz(dosya.ayar_yolu(d / "yeni ad.png"), a)
+    p._projeyi_ac(d / "bag.tsf", "bag")
+    bekle(lambda: p.s.katmanlar[0].im.width() == 600)
+    k = p.s.katmanlar[0]
+    k.pers = 0.9, 0.05, 0.0004, -0.1, 1.1, 0.0002
+    once = k.koseler()
+    S.fotograf_degistir(p.s.katmanlar, 0, foto(300, 500))
+    assert all((x - y).manhattanLength() < 0.01 for x, y in zip(once, k.koseler())), "perspektifli fotoğraf aynı köşelere oturur"
+    # dosyası bulunmayan ya da ağdaki fotoğraf olduğu gibi kalır
+    for yol in (str(d / "yok.png"), r"\\sunucu\a.png"):
+        p.s.katmanlar[0].bagli = {"yol": yol, "ayar": {}}
+        w._sayfayi_tazele()
+    QTest.qWait(200)
+    assert p.sira == 1 and p.s.katmanlar[0].bagli["ayar"] == {}
     p.kayitli = p.sira
     w.close()
 
