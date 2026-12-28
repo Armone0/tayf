@@ -131,11 +131,11 @@ class Yazici:
         self.en, self.boy, self.saklanan = en, boy, {}
 
     def _resim(self, y, harf):
-        ad = harf, *(y[a] for a in ("yazi", *BICIM))
+        ad = harf, *(y[a] for a in ("yazi", *BICIM) if a not in ("x", "y"))
         if ad not in self.saklanan:
             while len(self.saklanan) >= 24:
                 self.saklanan.pop(next(iter(self.saklanan)))
-            self.saklanan[ad] = ciz(y, self.en, self.boy, harf)
+            self.saklanan[ad] = ciz(y, self.en, self.boy, harf)[0]
         return self.saklanan[ad]
 
     def isle(self, im, y, i, fps):
@@ -151,7 +151,8 @@ class Yazici:
             harf = max(harf, math.ceil((i + 1) / max(1, y["kare"] * 0.6) * len(y["yazi"])))
             harf = None if harf >= len(y["yazi"]) else harf
             g = min(1.0, (y["kare"] - i) / sure)
-        r, x, z = self._resim(y, harf)
+        r = self._resim(y, harf)
+        x, z = y["x"] * self.en - r.shape[1] / 2, y["y"] * self.boy - r.shape[0] / 2
         if y["hareket"] == "kay":
             z += (1 - g) * self.boy * 0.06
         elif y["hareket"] == "buyu" and g < 1:
@@ -159,6 +160,9 @@ class Yazici:
             h, w = r.shape[:2]
             r = cv2.resize(r, (max(1, round(w * o)), max(1, round(h * o))), interpolation=cv2.INTER_AREA)
             x, z = x + (w - r.shape[1]) / 2, z + (h - r.shape[0]) / 2
+        if y["anahtar"]:  # yavaş kayarken bir piksel bir piksel zıplamasın; resmin çevresi boştur
+            r = cv2.warpAffine(r, np.array([[1, 0, x % 1], [0, 1, z % 1]]), (r.shape[1] + 1, r.shape[0] + 1))
+            x, z = math.floor(x), math.floor(z)
         bindir(im, r, x, z, g)
 
 

@@ -12,6 +12,7 @@ from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import QSizePolicy, QWidget
 
+import anahtar
 import tema
 import video
 
@@ -205,6 +206,13 @@ def tepeler(ses):
     return (np.concatenate(L) / 32768).astype(np.float32) if L else np.zeros(0, np.float32)
 
 
+def elmas(c, x, y, r, dolu):
+    """Anahtar karenin işareti."""
+    c.setPen(QPen(QColor("#101010") if dolu else QColor(tema.YAZI2), 1.2))
+    c.setBrush(QColor(tema.VURGU) if dolu else Qt.NoBrush)
+    c.drawPolygon(QPolygonF([QPointF(x, y - r), QPointF(x + r, y), QPointF(x, y + r), QPointF(x - r, y)]))
+
+
 Yer = namedtuple("Yer", "tur no oge bas kare ust boy")
 
 
@@ -237,6 +245,7 @@ class Cizgi(QWidget):
     kirpildi = pyqtSignal(int, int, int) # klip numarası, kenar (-1 baş, 1 son), kaç kare
     kaydi = pyqtSignal()                 # görünen yer ya da ölçek değişti
     menu_istendi = pyqtSignal(object)
+    anahtar_tasindi = pyqtSignal(int, int, int)  # öğe numarası, öğenin başından eski ve yeni kare
 
     def __init__(self, P):
         super().__init__()
@@ -343,6 +352,8 @@ class Cizgi(QWidget):
             if r.right() > 0 and r.left() < self.width():
                 {"klip": self._klip_ciz, "yazi": self._yazi_ciz, "ses": self._ses_ciz}[y.tur](c, y.oge, r)
 
+        for x, y in self._elmaslar():
+            elmas(c, x, y, 5, True)
         c.setClipping(False)
         L = [y for y in self.yerler if y.tur == "klip"]
         for a, b in zip([None, *L], L):  # geçişler: iki klibin üst üste bindiği yer
@@ -435,6 +446,24 @@ class Cizgi(QWidget):
 
     # ---------- fare ----------
 
+    def _elmaslar(self):
+        """Seçili öğenin anahtar karelerinin ekrandaki yerleri."""
+        y = next((y for y in self.yerler if y.no == self.secili), None)
+        return [(self.x(y.bas + n), y.ust + (SERIT if y.tur == "klip" else y.boy) - 7) for n in anahtar.anlar(y.oge)] if y else []
+
+    def elmas_bul(self, yer):
+        """Farenin altındaki anahtarın öğe başından karesi ya da None."""
+        L = [(abs(x - yer.x()), i) for i, (x, y) in enumerate(self._elmaslar()) if abs(x - yer.x()) <= 6 and abs(y - yer.y()) <= 7]
+        return anahtar.anlar(video.oge_bul(self.p, self.secili)[1])[min(L)[1]] if L else None
+
+    def _anahtar_tasi(self, x):
+        no, eski, p = self.tut[1:]
+        q = json.loads(json.dumps(p))
+        k, n = video.oge_bul(q, no)[1:]
+        self.kirpma = max(0, min(k["kare"] - 1, self._yapis(self.kareye(x), p, no) - n))
+        anahtar.tasi(k, eski, self.kirpma)
+        self.yaz(q)
+
     def oge(self, yer):
         """Farenin altındaki öğenin yeri (Yer) ya da None; üst üste binenlerde sonra çizilen."""
         t = self.kareye(yer.x())
@@ -480,6 +509,11 @@ class Cizgi(QWidget):
     def mousePressEvent(self, e):
         if e.button() not in (Qt.LeftButton, Qt.RightButton):
             return
+        n = self.elmas_bul(e.pos())
+        if n is not None and e.button() == Qt.LeftButton:
+            self.kirpma, self.tut = None, ("anahtar", self.secili, n, self.p)
+            self.git.emit(video.oge_bul(self.p, self.secili)[2] + n)
+            return
         k, uc = self.oge(e.pos()), self.kenar_bul(e.pos())
         self.secildi.emit(k and k.no)
         self.kirpma = None
@@ -496,13 +530,16 @@ class Cizgi(QWidget):
 
     def mouseMoveEvent(self, e):
         if not self.tut:
-            self.setCursor(Qt.SizeHorCursor) if self.kenar_bul(e.pos()) else self.unsetCursor()
+            self.setCursor(Qt.PointingHandCursor if self.elmas_bul(e.pos()) is not None else Qt.SizeHorCursor if self.kenar_bul(e.pos()) else Qt.ArrowCursor)
             return
         tur = self.tut[0]
         if tur == "kenar":
             self._kirp(e.x())
         elif tur == "cubuk":
             self._git(e.x())
+        elif tur == "anahtar":
+            if self.kirpma is not None or abs(self.x(video.oge_bul(self.p, self.tut[1])[2] + self.tut[2]) - e.x()) > 4:
+                self._anahtar_tasi(e.x())
         elif tur == "oge":
             if self.kirpma is not None or abs(e.x() - self.tut[2]) > 4:
                 self._tasi(e.x())
@@ -526,6 +563,10 @@ class Cizgi(QWidget):
             elif tut[0] == "oge":
                 self._git(e.x())
             self.kaydir(self.sol)
+        elif tut[0] == "anahtar":
+            self.yaz(tut[3])
+            if self.kirpma not in (None, tut[2]):
+                self.anahtar_tasindi.emit(*tut[1:3], self.kirpma)
         elif tut[0] == "klip" and hedef is not None:
             L = [n for _, n in video.baslangiclar(self.p)]
             eski = next(i for i, k in enumerate(self.p["klipler"]) if k["no"] == tut[1])
