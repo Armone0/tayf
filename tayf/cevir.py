@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Dosya çevirme: görsel ve PDF. Pencereyi bilmez, asıl dosyaya hiç yazmaz.
+"""Dosya çevirme: görsel, PDF ve belge. Pencereyi bilmez, asıl dosyaya hiç yazmaz.
 
 cevir() yazdığı dosyaların yanında notlar döndürür: birebir çevrilemeyen her şey orada yazar ki eksik gizli kalmasın."""
 import gzip
@@ -18,6 +18,8 @@ from PyQt5.QtCore import QBuffer, QIODevice, QMarginsF, QRectF, QSizeF, Qt
 from PyQt5.QtGui import QImage, QPageSize, QPainter, QPdfWriter
 from PyQt5.QtSvg import QSvgRenderer
 
+import belgeoku
+import belgeyaz
 import dosya
 import islem
 import pdf
@@ -27,8 +29,11 @@ SVG = (".svg", ".svgz")
 TURLER = {
     "gorsel": ("Görsel", (*sorted(dosya.UZANTILAR), ".gif", ".ico", *SVG),
                (("JPEG", ".jpg"), ("PNG", ".png"), ("WebP", ".webp"), ("TIFF", ".tif"), ("BMP", ".bmp"), ("ICO, simge", ".ico"), ("PDF", ".pdf"))),
-    "pdf": ("PDF", (".pdf",), (("JPEG, her sayfa ayrı", ".jpg"), ("PNG, her sayfa ayrı", ".png"), ("Düz yazı (TXT)", ".txt"), ("Küçültülmüş PDF", ".pdf")))}
+    "pdf": ("PDF", (".pdf",), (("JPEG, her sayfa ayrı", ".jpg"), ("PNG, her sayfa ayrı", ".png"), ("Word (DOCX)", ".docx"), ("Düz yazı (TXT)", ".txt"), ("Küçültülmüş PDF", ".pdf"))),
+    "belge": ("Belge", belgeoku.UZANTILAR, (("PDF", ".pdf"), ("Word (DOCX)", ".docx"), ("HTML", ".html"), ("Markdown", ".md"), ("Düz yazı (TXT)", ".txt"),
+                                            ("JPEG, her sayfa ayrı", ".jpg"), ("PNG, her sayfa ayrı", ".png")))}
 UZANTILAR = {u: t for t, (_, uz, _) in TURLER.items() for u in uz}
+AYNI = {".htm": ".html", ".markdown": ".md"}  # aynı biçimin öbür uzantısı
 KLASOR = "Çevrilen"  # yer seçilmediyse dosyanın yanında açılan klasör
 SAYFALAR = (("A4'e sığsın", "a4"), ("Resmin boyunda", "resim"))
 AYAR = {"hedef": {t: h[0][1] for t, (_, _, h) in TURLER.items()}, "kalite": 90, "uzun": 0, "sayfa": "a4", "dpi": 200, "birlestir": False, "klasor": ""}
@@ -67,9 +72,9 @@ def etkiler(yol, a):
         d["uzun"] = a["uzun"]
     if t == "gorsel" and h == ".pdf":
         d["sayfa"] = a["sayfa"]
-    if t == "pdf" and h != ".txt":
+    if h in (".jpg", ".png") and t != "gorsel" or t == "pdf" and h == ".pdf":
         d["dpi"] = a["dpi"]
-    if h in (".jpg", ".webp", ".pdf"):
+    if h in (".jpg", ".webp") or h == ".pdf" and t != "belge":
         d["kalite"] = a["kalite"]
     return d
 
@@ -284,6 +289,17 @@ def birlestir(parcalar):
 
 # ---------- çevirme ----------
 
+def _belge_yaz(b, uz, ad):
+    """Açılmış belge -> dosyanın baytları."""
+    if uz == ".docx":
+        return belgeyaz.docx(b)
+    if uz == ".html":
+        return belgeyaz.html(b, ad)
+    if n := sum(p.charFormat().isImageFormat() for s in b.bolumler for p in belgeoku.parcalar(s.doc)):
+        b.not_al("Görsel alınmadı, bu biçim yalnız yazı tutar", n)
+    return belgeyaz.markdown(b).encode() if uz == ".md" else belgeyaz.metin(b).encode("utf-8-sig")
+
+
 def pdf_yap(yol, a, ilerle=lambda o: None):
     """Dosyanın PDF hâli: (baytlar, notlar)."""
     yol = Path(yol)
@@ -297,6 +313,10 @@ def pdf_yap(yol, a, ilerle=lambda o: None):
                 d = r.info.get("dpi", (96, 96))[0]
                 dpi = float(d) if 50 <= d <= 2400 else 96
         return _resim_pdf(im, dpi, a["sayfa"], a["kalite"]), notlar
+    if turu(yol) == "belge":
+        b = belgeoku.ac(yol)
+        ilerle(0.3)
+        return belgeyaz.pdf_bayt(b, yol.stem, lambda o: ilerle(0.3 + 0.7 * o)), b.notlar()
     k = _pdf_ac(yol)
     b = pdf.yaz(k.sayfalar(), a["dpi"], a["kalite"])
     if len(b) >= len(k.bayt):
@@ -313,6 +333,8 @@ def cevir(yol, a, ilerle=lambda o: None):
     yol = Path(yol)
     t, yer = turu(yol), _yer(yol, a)
     uz = a["hedef"][t]
+    if t == "belge" and AYNI.get(yol.suffix.lower(), yol.suffix.lower()) == uz:
+        raise ValueError("Dosya zaten bu biçimde.")
     yer.mkdir(parents=True, exist_ok=True)
     hedef = dosya.bos_ad(yer / f"{yol.stem}{uz}")
     if uz == ".pdf":
@@ -324,7 +346,17 @@ def cevir(yol, a, ilerle=lambda o: None):
         ilerle(0.5)
         _resim_yaz(hedef, im, a["kalite"], exif)
         return [hedef], notlar
-    k = _pdf_ac(yol)
+    notlar = []
+    if t == "belge" and uz in (".jpg", ".png"):
+        b, notlar = pdf_yap(yol, a, lambda o: ilerle(o / 2))
+        k = pdf.Kaynak(b)
+    elif t == "belge" or uz == ".docx":
+        b = belgeoku.ac(yol, False) if t == "belge" else belgeoku.pdften(_pdf_ac(yol), ilerle)
+        ilerle(0.6)
+        dosya.bayt_yaz(hedef, _belge_yaz(b, uz, yol.stem))
+        return [hedef], b.notlar()
+    else:
+        k = _pdf_ac(yol)
     if uz == ".txt":
         L = pdf_metni(k, ilerle)
         if not any(L):
@@ -335,7 +367,7 @@ def cevir(yol, a, ilerle=lambda o: None):
     n = len(k.boyutlar)
     if n == 1:
         _resim_yaz(hedef, _sayfa_resmi(k, 0, a["dpi"]), a["kalite"])
-        return [hedef], []
+        return [hedef], notlar
     # sayfalar kendi klasöründe; klasör ancak hepsi yazılınca yerine konur
     gecici = Path(tempfile.mkdtemp(prefix=".tayf-", dir=yer))
     try:
@@ -345,7 +377,7 @@ def cevir(yol, a, ilerle=lambda o: None):
             _resim_yaz(gecici / ad, _sayfa_resmi(k, i, a["dpi"]), a["kalite"])
         kap = dosya.bos_ad(yer / yol.stem)
         gecici.rename(kap)
-        return [kap / ad for ad in adlar], []
+        return [kap / ad for ad in adlar], notlar
     except BaseException:
         shutil.rmtree(gecici, ignore_errors=True)
         raise

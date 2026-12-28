@@ -217,8 +217,9 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 
 - Dosyaları ya da klasörü sürükle; türleri karışık olabilir. Asıl dosya hiç değişmez, yenisi ayrı klasöre yazılır
 - **Görsel:** JPEG, PNG, WebP, TIFF, BMP, GIF, ICO, SVG ve RAW aç; JPEG, PNG, WebP, TIFF, BMP, ICO ya da PDF yap. Saydamlık ve çekim bilgisi korunur, uzun kenar küçültülebilir
-- **PDF:** sayfaları resim ya da düz yazı yap, PDF'i küçült
-- **Tek PDF:** görselleri ve PDF'leri listedeki sırayla tek belgede birleştir
+- **Belge:** Word (DOCX), HTML, Markdown ve düz yazıyı PDF, DOCX, HTML, Markdown, düz yazı ya da sayfa resmi yap. Word kurulu olması gerekmez; birebir çevrilemeyen yerler dosyanın satırında yazar
+- **PDF:** sayfaları resim, Word belgesi ya da düz yazı yap, PDF'i küçült
+- **Tek PDF:** görselleri, belgeleri ve PDF'leri listedeki sırayla tek belgede birleştir
 
 ### Tepegöz: video
 

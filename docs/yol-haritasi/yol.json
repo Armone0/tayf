@@ -180,7 +180,7 @@
   {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "bitti", "pr": 237, "not": "Ctrl+P: kâğıda sığdırma, gerçek boy, bir yüze birkaç sayfa, kitapçık."},
   {"id": "4.8", "ad": "Matbaa için CMYK PDF ve ekranda baskı rengi", "m": "ulukayin", "d": "bitti", "pr": 240, "not": "Baskı rengi önizlemede de görülür."},
   {"id": "4.9", "ad": "Slayt notları, geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "bitti", "pr": 242, "bekler": ["3.3"], "not": "Notlar ikinci ekranda görünür, Umay'da da var."},
-  {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "cevirici", "d": "simdi", "ilgili": ["pdfmodul"], "not": "Geçici adı Alaz. Görsel ve PDF çevirme, tek PDF yapma bitti; sırada Word belgesi, sonra ses ve video. Ek paket yok."}
+  {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "cevirici", "d": "simdi", "ilgili": ["pdfmodul"], "not": "Geçici adı Alaz. Görsel, PDF, Word, HTML ve Markdown çevirme bitti; sırada ses ve video. Ek paket yok."}
 ]},
 {"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Beyaz tahta, video, SVG açma ve GIF bitti; sırada çizimin eksikleri var.","isler":[
   {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "pr": 158},
