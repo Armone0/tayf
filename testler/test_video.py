@@ -1131,6 +1131,66 @@ def test_kesme(d):
     assert V.ses_uclari(p, a, 0, 60) == (0, 60)
 
 
+def test_ses_ayarlari(d):
+    """Gürültü azaltma, ton, eşitleme; hazır olunca çalınanın yerine geçmesi ve kullanılmayanın silinmesi."""
+    import ses
+    import videoses as S
+    H = V.HIZ
+    t = np.arange(6 * H) / H
+    ton = np.sin(2 * np.pi * 440 * t) * 0.2 * (t % 2 < 1)
+    s = (np.stack([ton + np.random.default_rng(1).normal(0, 0.02, len(t))] * 2, 1) * 32767).astype(np.int16)
+
+    def guc(x, a, b):
+        return float(np.sqrt((np.asarray(x[int(a * H):int(b * H)], float) ** 2).mean())) / 32767
+
+    def isle(**fx):
+        assert S.isle(s, fx, d / "x.pcm")
+        x = np.fromfile(d / "x.pcm", np.int16).reshape(-1, 2)
+        assert len(x) == len(s)
+        return x
+    x = isle(temizle=80)
+    assert guc(x, 1.3, 1.9) < guc(s, 1.3, 1.9) / 5 and abs(guc(x, 2.3, 2.8) / 0.1414 - 1) < 0.1, (guc(x, 1.3, 1.9), guc(x, 2.3, 2.8))
+    assert guc(isle(temizle=80), 2.96, 3.03) > 0, "parça sınırı"
+    assert np.abs(np.diff(x[:, 0].astype(int)))[S.PARCA - 50:S.PARCA + 50].max() < 4000
+    x = isle(bas=12)
+    assert guc(x, 0.3, 0.8) > guc(s, 0.3, 0.8) and guc(isle(tiz=-12), 1.3, 1.9) < guc(s, 1.3, 1.9)
+    x = isle(esitle=1)
+    o = S._Yukseklik()
+    for i in range(0, len(x) - S.BLOK, S.BLOK):
+        o.ekle((x[i:i + S.BLOK].T / 32768).astype(np.float32))
+    assert abs(o.sonuc() - S.HEDEF) < 0.5, o.sonuc()
+    a, b = (q[H // 4:H // 4 + 4000, 0].astype(float) for q in (x, s))
+    assert abs(np.corrcoef(a, b)[0, 1]) > 0.999, "sınırlayıcının gecikmesi geri alınır"
+    for ad, fx in S.HAZIR.items():
+        assert S.dosyadan(fx) == fx and np.isfinite(isle(**fx)).all(), ad
+    assert S.dosyadan({"bas": 99, "yok": 3, "oda": 0}) == {"bas": 12} and not S.isle(s, {"oda": 5}, d / "y.pcm", lambda: True)
+
+    ses.yaz(d / "s.wav", (s.T / 32768).astype(np.float32), "WAV, 16 bit")
+    depo, p = V.SesDeposu(), V.bos()
+    b = {**depo.bilgi(d / "s.wav"), "en": 320, "boy": 180}
+    k = V.klip_ekle(p, str(d / "s.wav"), b)
+    ham = V.karistir(p, depo.sesler, H, H)
+    k["ses_fx"] = {"temizle": 80}
+    assert (V.karistir(p, depo.sesler, H, H) == ham).all()  # daha hazır değil
+    ad = V.islenmis_ses(k)
+    depo.efektli(*ad)
+    assert np.abs(V.karistir(p, depo.sesler, H, H)).mean() < np.abs(ham).mean() / 3
+    V.hizlandir(p, k, 2.0, 6.0)
+    depo.efektli(*V.islenmis_ses(k))
+    assert len(depo.sesler[V.islenmis_ses(k)]) == len(depo.sesler[(k["yol"], 2.0)])
+    m = V.ses_ekle(p, 0, str(d / "s.wav"), ses_fx={"bas": 3})
+    assert V.islenmis_ses(m) == (k["yol"], 1.0, (("bas", 3),))
+    k["ses"] = 0.0
+    assert V.karistir(p, depo.sesler, 0, H).any()
+    onceki = len(list(depo.klasor.iterdir()))
+    depo.birak({V.islenmis_ses(k)})
+    assert ad not in depo.sesler and V.islenmis_ses(k) in depo.sesler and len(list(depo.klasor.iterdir())) == onceki - 1
+    depo.kapat()
+    V.proje_yaz(d / "s.tvd", p)
+    q, _ = V.proje_oku(d / "s.tvd")
+    assert q["klipler"][0]["ses_fx"] == {"temizle": 80} and q["sesler"][0]["ses_fx"] == {"bas": 3}
+
+
 def test_ust(d):
     """Üst katman: yeri, saydamlığı, karışımı, sesi, kesilmesi ve alttaki klipler değişince yerinde kalması."""
     import cv2

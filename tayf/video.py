@@ -22,6 +22,7 @@ import anahtar
 import ses
 import videoefekt
 import videomaske
+import videoses
 from ses import BLOK, HIZ
 
 UZANTILAR = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm", ".3gp", ".mts", ".m2ts")
@@ -29,7 +30,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 12
+SURUM = 13
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -173,10 +174,10 @@ def okuyucu_ac(yol, b, en, boy, ters=False):
 # ---------- proje ----------
 
 # Klibin videodan bağımsız ayarları. gecis: bu klibe girilirken; ilk klipte siyahtan açılır. kay: dolduran görüntünün hangi yanı görünür.
-KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
+KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
-        "egri": {}, "denge": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, maske_nokta: yerinde değişmez, yenisi konur
+        "egri": {}, "denge": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, maske_nokta, ses_fx: yerinde değişmez, yenisi konur
 # Anahtar kareyle değişebilen ayarlar ve sınırları. x, y: ortasının çerçevedeki yeri, oranla; boyut: 1 yerleşimin verdiği boy.
 KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}, **videomaske.ALAN}
 YER = "x", "y", "boyut", "aci", "opak"
@@ -523,7 +524,7 @@ def maske_izle(p, k, a, dur=lambda: False):
 
 def ses_ekle(p, i, yol, bas=0.0, kare=None, **ayar):
     """i. kareden başlayan müzik ya da ses; videonun sonunu aşmaz."""
-    s = {"no": yeni_no(p), "yol": str(yol), "yer": i, "bas": bas, "ses": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "kis": False, "anahtar": {}, **ayar}
+    s = {"no": yeni_no(p), "yol": str(yol), "yer": i, "bas": bas, "ses": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "kis": False, "ses_fx": {}, "anahtar": {}, **ayar}
     s["kare"] = kare or max(1, min(int((p["medya"][s["yol"]]["sure"] - bas) * p["fps"] + 0.05), max(1, toplam(p) - i)))
     p["sesler"].append(s)
     return s
@@ -531,7 +532,7 @@ def ses_ekle(p, i, yol, bas=0.0, kare=None, **ayar):
 
 def sesi_ayir(p, k):
     """Klibin sesini müzik gibi ayrı bir öğe yapar, klibi susturur."""
-    s = ses_ekle(p, oge_bul(p, k["no"])[2], k["yol"], k["bas"], k["kare"], **{a: k[a] for a in ("ses", "ses_gir", "ses_cik")})
+    s = ses_ekle(p, oge_bul(p, k["no"])[2], k["yol"], k["bas"], k["kare"], **{a: k[a] for a in ("ses", "ses_gir", "ses_cik", "ses_fx")})
     s["anahtar"] = {a: L for a, L in k["anahtar"].items() if a in SES_ANAHTAR}
     k["ses"], k["anahtar"] = 0.0, {a: L for a, L in k["anahtar"].items() if a not in SES_ANAHTAR}
     return s
@@ -596,7 +597,7 @@ def hizi_koru(p, k, f):
 
 
 # Bir klipten öbürüne yapıştırılan görünüş ayarları
-GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "gecis", "gecis_sure", "anahtar")]
+GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "ses_fx", "gecis", "gecis_sure", "anahtar")]
 
 
 def gorunus_yapistir(k, hedef):
@@ -887,7 +888,7 @@ class SesDeposu:
     """Videoların çözülmüş sesi: geçici klasörde ham dosya, bellekte yalnız okunan yeri durur."""
 
     def __init__(self):
-        self.klasor, self.sesler, self.kilit, self.dur = None, {}, threading.Lock(), False
+        self.klasor, self.sesler, self.kilit, self.dur, self.eskiler = None, {}, threading.Lock(), False, []
 
     def coz(self, yol):
         """Sesi çözüp saklar; (n, 2) int16. Uzun sürer, arka planda çağrılır."""
@@ -938,14 +939,49 @@ class SesDeposu:
                 (np.clip(y, -1, 1).T * 32767).astype("<i2").tofile(dosya)
                 self.sesler[ad] = np.memmap(dosya, np.int16, "r").reshape(-1, 2) if len(x) else x
 
+    def efektli(self, yol, hiz, fx):
+        """Sesin ses ayarları uygulanmış hâli; (yol, hız, ayarlar) adıyla saklanır. fx: videoses.anahtar'ın verdiği."""
+        ad, x = (str(yol), hiz, fx), self.coz(yol)
+        if hiz != 1:
+            self.hizli(yol, hiz)
+            x = self.sesler.get((str(yol), hiz))
+        with self.kilit:
+            if x is not None and len(x) and ad not in self.sesler:
+                tutamac, dosya = tempfile.mkstemp(".pcm", dir=self.klasor)
+                os.close(tutamac)
+                if videoses.isle(x, dict(fx), dosya, lambda: self.dur):
+                    self.sesler[ad] = np.memmap(dosya, np.int16, "r").reshape(-1, 2)
+
+    def birak(self, kullanilan):
+        """Artık kullanılmayan ses ayarlarının dosyalarını siler: her deneme diskte yer tutar."""
+        if self.kilit.acquire(blocking=False):  # bir ses hazırlanıyorsa sonraki değişiklikte
+            try:
+                for ad in [a for a in self.sesler if isinstance(a, tuple) and len(a) == 3 and a not in kullanilan]:
+                    self.eskiler.append(self.sesler.pop(ad).filename)
+                for d in list(self.eskiler):
+                    try:
+                        os.remove(d)
+                        self.eskiler.remove(d)
+                    except OSError:
+                        pass  # tam bu anda çalınıyor
+            finally:
+                self.kilit.release()
+
     def kapat(self):
         self.dur = True
         with self.kilit:
             self.sesler.clear()
+            self.eskiler.clear()
             if self.klasor:
                 shutil.rmtree(self.klasor, ignore_errors=True)
                 self.klasor = None
             self.dur = False
+
+
+def islenmis_ses(k):
+    """Klibin ya da müziğin sesinin ses ayarları uygulanmış hâlinin SesDeposu'ndaki adı; ayarı yoksa None."""
+    fx = videoses.anahtar(k["ses_fx"])
+    return (k["yol"], 1.0 if "hiz" in k["anahtar"] else k.get("hiz", 1.0), fx) if fx and k.get("hiz", 1) else None
 
 
 def ses_uclari(p, k, i, kare):
@@ -975,7 +1011,10 @@ def karistir(p, sesler, bas, n):
             continue
         ilk, son = max(a, bas), min(b, bas + n)
         h, z = k["hiz"], a - kare_ornek(p, i)  # z: sesin görüntüye göre başladığı örnek
-        hazir = None if "hiz" in k["anahtar"] else s if h == 1 else sesler.get((k["yol"], h))
+        fx = sesler.get(islenmis_ses(k))  # daha hazır değilse ayarsız hâli duyulur
+        if fx is not None and (h == 1 or "hiz" in k["anahtar"]):
+            s = fx
+        hazir = None if "hiz" in k["anahtar"] else fx if fx is not None else s if h == 1 else sesler.get((k["yol"], h))
         if hazir is not None:
             kaynak = max(0, round(k["bas"] / h * HIZ) + (kare_ornek(p, i + k["kare"]) - son if k["ters"] else ilk - a + z))
             parca = np.asarray(hazir[kaynak:kaynak + son - ilk], np.float32).T
@@ -1002,6 +1041,8 @@ def _muzik(p, L, sesler, x, bas, n):
         ilk, son = max(a, bas), min(b, bas + n)
         if ilk >= son or s is None or not sesli(m):
             continue
+        fx = sesler.get(islenmis_ses(m))
+        s = s if fx is None else fx
         kaynak = round(m["bas"] * HIZ) + ilk - a
         parca = np.asarray(s[kaynak:kaynak + son - ilk], np.float32).T
         t = np.arange(ilk - a, ilk - a + parca.shape[1])
@@ -1171,6 +1212,7 @@ def _klip_oku(p, k, yol):
         x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
     x["egri"] = {a: [[min(1.0, max(0.0, float(v))) for v in n[:2]] for n in sorted(L)] for a, L in x["egri"].items() if a in videoefekt.KANALLAR and len(L) > 1 and len({n[0] for n in L}) == len(L)}
     x["denge"] = {a: [min(cok, max(az, float(v))) for v, az, cok in zip(L, (0, 0, -100), (360, 100, 100))] for a, L in x["denge"].items() if a in videoefekt.BOLGELER and len(L) == 3}
+    x["ses_fx"] = videoses.dosyadan(x["ses_fx"])
     x["lut"] = "" if set(x["lut"]) & set("/\\:") or not x["lut"].endswith(".cube") else x["lut"]
     x["lut_guc"] = min(100, max(0, x["lut_guc"]))
     x["maske_nokta"] = [[min(0.5, max(-0.5, float(v))) for v in n[:2]] for n in x["maske_nokta"]][:2000]
@@ -1232,7 +1274,7 @@ def proje_oku(yol):
             p["yazilar"].append(_yazi_oku(p, y))
         for s in d.get("sesler", []):
             p["sesler"].append({"no": yeni_no(p), "yol": yeni[s["yol"]], "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
-                                **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
+                                **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
         p["isaretler"] = [{"kare": n, "ad": ad} for n, ad in sorted({max(0, int(x["kare"])): str(x["ad"])[:100] for x in d.get("isaretler", [])}.items())]
         return p, eksik
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as e:
