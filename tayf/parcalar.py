@@ -629,6 +629,31 @@ class Kaydirici(QWidget):
         self.cubuk.sifirla.connect(lambda: self._yeni(self.sifir))
         self.sifirla.clicked.connect(self._sifirla)
 
+    def yasla(self, ad_en=None):
+        """Sayı sağ kenara yaslanır, sıfırlama oku onun solunda belirir. ad_en: adın genişliği; None ise ad ve sayı üstte, çubuk altta boydan boya."""
+        d = self.layout()
+        d.removeWidget(self.sifirla)
+        if ad_en:
+            self.ad.setFixedWidth(ad_en)
+            d.insertWidget(2, self.sifirla)
+            return self
+        for o in (self.ad, self.cubuk, self.kutu):
+            d.removeWidget(o)
+        self.ad.setMinimumWidth(0)
+        self.ad.setMaximumWidth(16777215)
+        ust = QHBoxLayout()
+        ust.setSpacing(4)
+        ust.addWidget(self.ad, 1)
+        ust.addWidget(self.sifirla)
+        ust.addWidget(self.kutu)
+        dikey = QVBoxLayout()
+        dikey.setSpacing(0)
+        dikey.addLayout(ust)
+        dikey.addWidget(self.cubuk)
+        d.addLayout(dikey)
+        self.setFixedHeight(42)
+        return self
+
     def _sifirla(self):
         self.cubuk.setFocus()  # düğme gizlenince odak başka yere kaçmasın
         self._yeni(self.sifir)
