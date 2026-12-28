@@ -67,7 +67,7 @@ def notlar(d, cek):
     p.git(-1)
     assert p.notlar == ["not 1", "not 0", "not 0", "not 2"]
     p.git(1)
-    p._gecis_yaz(1)
+    p._sayfa_gecisi_yaz(1)
     S.belge_yaz(d / "n.tsf", p._belge())
     b = S.belge_oku(d / "n.tsf")
     assert b["notlar"] == p.notlar and b["bilgi"]["gecis"] == 1

@@ -641,7 +641,7 @@ class Sayfa(DuzenStudyo):
             self.gecis_sec = QComboBox()
             self.gecis_sec.setAccessibleName("Sayfa geçişi")
             self.gecis_sec.addItems([f"Geçiş: {a.lower()}" for a in hareket.GECISLER])
-            self.gecis_sec.activated.connect(self._gecis_yaz)
+            self.gecis_sec.activated.connect(self._sayfa_gecisi_yaz)
             d.addWidget(self.gecis_sec)
             self._sunum_bolumu(d)
             self.sunum_kart.hide()
@@ -688,7 +688,7 @@ class Sayfa(DuzenStudyo):
             self._notu_yaz()
         super()._bekleyeni_yaz()
 
-    def _gecis_yaz(self, i):
+    def _sayfa_gecisi_yaz(self, i):
         if self.s.w and i != self.bilgi.get("gecis", 0):
             self._bitir()
             self.bilgi = {**self.bilgi, "gecis": i}
