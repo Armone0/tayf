@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Değiştirildi
+
+- **Mockup, Umay'ın sol menüsünde:** açık sayfan telefon, tabela, kupa, tişört ve kutunun üstünde hazır görünür, sen değiştirdikçe yenilenir. Ürüne tıklayınca pencere Umay'ın üstünde açılır. Ana menüdeki *Mockup* kartı kalktı; Ülgen'deki *Dosya > Mockup* ve öbür modüllerdeki *Gönder* yerinde.
+
 ### Düzeltildi
 
 - Güncelleme penceresinde yeniliklerdeki bağlantı koyu temalarda okunmuyordu; indirilen paket eksikse ham hata yerine anlaşılır bir yazı çıkıyor.

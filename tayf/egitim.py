@@ -506,7 +506,7 @@ def tasarim_egitimi(p):
         ("Sayfa ekle", "Alttaki <b>+</b> yeni sayfa açar; kaydırmalı gönderi ve sunum böyle hazırlanır.",
          lambda: [p.sayfa_kap], basla("sablon"), lambda: len(p.sayfalar) > ilk["sayfa"]),
         ("Boyutu değiştir", "Üstteki <b>Boyut</b>, gönderini hikâyeye ya da afişe uyarlar.", lambda: [p.ust_ana], None, None),
-        ("Paylaş", "<b>Dışa aktar</b> PNG, JPEG ya da PDF yapar. <b>Gönder</b> tasarımı öbür modüllere taşır. Hepsi bu!",
+        ("Paylaş", "<b>Dışa aktar</b> PNG, JPEG ya da PDF yapar. <b>Gönder</b> tasarımı öbür modüllere taşır, soldaki <b>Mockup</b> ürünün üstünde gösterir. Hepsi bu!",
          lambda: [p.ust_ana], None, None),
     ])
 

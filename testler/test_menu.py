@@ -24,7 +24,6 @@ import gecis
 import guncelle
 import guncellepencere
 import katman as K
-import mockuppencere
 import piksel
 import tema
 import tepsi
@@ -63,7 +62,7 @@ def main(d):
     m = w.menu
     assert not m.findChildren(gecis.Gecis), "açılışta animasyon yok"
     assert gorunen(w) == ["menu"] and w.studyo is w.cizim is w.sayfa is None, "seçilmeyen modül açılmaz"
-    assert [k.ad for k in m.kartlar] == [*(x[0] for x in MODULLER), "Mockup"] and not any(k.is_ for k in m.kartlar)
+    assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
     isik(w, m)
     for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
         m.resize(en, boy)
@@ -71,7 +70,7 @@ def main(d):
             m.isler(isler)
             QTest.qWait(30)
             r = [d[0] for d in m.yerler]
-            assert all(m.kart[k].geometry() == y for (_, dal), yerler in zip(DALLAR, m.yerler) for k, y in zip(dal, yerler) if k in m.kart)
+            assert all(m.kartlar[k].geometry() == y for (_, dal), yerler in zip(DALLAR, m.yerler) for k, y in zip(dal, yerler) if isinstance(k, int))
             assert min(k.height() for k in m.kartlar) >= 70 and max(y.bottom() for d in m.yerler for y in d) < m.alt.y(), (en, boy)  # bütün satırlar sığar
             assert all(m.rect().contains(x) and not x.intersects(m.alt.geometry()) for x in r), (en, boy)
             assert all(a.right() < b.left() for a, b in zip(r, r[1:])) and m.ust > 50, (en, boy)
@@ -146,8 +145,6 @@ def main(d):
     print("tamam menü")
     gonder(d, yol, im)
     print("tamam gönder")
-    mockup_karti(d, yol)
-    print("tamam mockup kartı")
     projeler(d)
     print("tamam projeler")
     kapatma(d)
@@ -475,54 +472,6 @@ def gonder(d, yol, im):
     w.tahta.kayitli = w.tahta.b
     for p in (st, c, s):
         p.kayitli = p.sira
-    w.close()
-
-
-def mockup_karti(d, yol):
-    """Ana menüdeki Mockup kartı: pencere menünün üstünde açılır, vazgeçince menüde kalınır, sonuç Ülgen'de açılınca oraya geçilir."""
-    w = uygulama.Pencere()
-    w.menu_goster()
-    m, asil, sor = w.menu, MockupPenceresi.exec_, mockuppencere.QFileDialog.getOpenFileName
-
-    def ac(f):
-        gelen = []
-
-        def exec_(p):
-            gelen.append(p)
-            assert p.parent() is m and gorunen(w) == ["menu"]
-            p.show()
-            f(p)
-            return p.result()
-        MockupPenceresi.exec_ = exec_
-        QTest.mouseClick(m.kart["Mockup"], Qt.LeftButton)
-        assert len(gelen) == 1 and not gelen[0].isVisible()
-
-    def bos(p):
-        assert p.tasarim is None and not p.ac_d.isEnabled() and "ürüne tıkla" in p.durum.text()
-        bekle(lambda: p.on.im)
-        cek(p, "mockup_bos")
-        p.reject()
-
-    def sec(p):
-        QTest.mouseClick(p.on, Qt.LeftButton)
-        assert p.ad == yol.stem and p.ac_d.isEnabled() and not p.on.bos
-        p.ac_d.click()
-
-    def dolu(p):
-        assert p.tasarim.shape[:2] == (w.studyo.s.h, w.studyo.s.w)
-        p.reject()
-    mockuppencere.QFileDialog.getOpenFileName = lambda *a: (str(yol), "")
-    try:
-        ac(bos)
-        assert gorunen(w) == ["menu"] and not w.studyo.s.w
-        ac(sec)
-        assert gorunen(w) == ["ulgen"] and [k.ad for k in w.studyo.s.katmanlar][1:] == ["Tasarım"]
-        w.menu_goster()
-        ac(dolu)  # Ülgen'deki açık işle başlar
-        assert gorunen(w) == ["menu"] and len(w.studyo.s.katmanlar) == 2
-    finally:
-        MockupPenceresi.exec_, mockuppencere.QFileDialog.getOpenFileName = asil, sor
-    w.studyo.kayitli = w.studyo.sira
     w.close()
 
 
