@@ -71,7 +71,12 @@ class Kart(QAbstractButton):
 
     @property
     def renk(self):
-        return tema.LOGO[self.dal]  # tema değişince o da değişir
+        return tema.DAL[self.dal]  # tema değişince o da değişir
+
+    @property
+    def yazi_renk(self):
+        r = QColor(tema.LOGO[self.dal])
+        return r.lighter(118) if tema.KOYU else r
 
     def yaz(self, is_):
         self.is_ = is_
@@ -125,16 +130,16 @@ class Kart(QAbstractButton):
     def _ciz(self, c):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         w, h = self.yer.width(), self.yer.height()
-        guc = 0.36 + 0.2 * self.vurgu if tema.KOYU else 0.2 + 0.14 * self.vurgu  # açık zeminde az ışık yeter, yazı okunaklı kalır
+        guc = tema.KART_ISIK[0] + (tema.KART_ISIK[1] - tema.KART_ISIK[0]) * self.vurgu
         kutu = QRectF(0, 0, w, h).adjusted(0.6, 0.6, -0.6, -0.6)
-        isik, kenar = QRadialGradient(w / 2, 0, w * 0.8), QLinearGradient(0, 0, 0, h)  # kolun ışığı üst kenardan karta dökülür
-        for g, bas, son in ((isik, guc, 0), (kenar, 0.95, 0.12 if tema.KOYU else 0.3)):
+        isik, kenar = QRadialGradient(w / 2, 0, w * (0.66 if tema.KOYU else 0.8)), QLinearGradient(0, 0, 0, h)  # kolun ışığı üst kenardan karta dökülür
+        for g, bas, son in ((isik, guc, 0), (kenar, 0.95, 0.12 if tema.KOYU else 0.35)):
             for yer, o in ((0, bas), (1, son)):
                 r = QColor(self.renk)
                 r.setAlphaF(o)
                 g.setColorAt(yer, r)
         c.setPen(Qt.NoPen)
-        c.setBrush(_karis(tema.TUVAL, tema.KART, 0.3) if tema.KOYU else QColor(tema.KART))
+        c.setBrush(_karis(tema.TUVAL, tema.KART, 0.3) if tema.KOYU else QColor("#ffffff"))
         c.drawRoundedRect(kutu, KOSE, KOSE)
         c.setBrush(isik)
         c.setPen(QPen(QBrush(kenar), 1.2))
@@ -142,7 +147,7 @@ class Kart(QAbstractButton):
         if self.ust:
             en = self.parent().kol_en
             c.fillRect(QRectF((w - en) / 2, 0, en, 4), QColor(self.renk))
-        _kart_ici(c, QRectF(0, 0, w, h), tema._ciz(self.simge, "#f4f1ea" if tema.KOYU else tema.YAZI, 108, 1.4), self.ad, self.tur, 21, "#ffffff" if tema.KOYU else tema.YAZI, QColor(self.renk).lighter(118) if tema.KOYU else QColor(self.renk).darker(135), True)
+        _kart_ici(c, QRectF(0, 0, w, h), tema._ciz(self.simge, "#f4f1ea" if tema.KOYU else tema.LOGO[self.dal], 108, 1.4), self.ad, self.tur, 21, "#ffffff" if tema.KOYU else tema.YAZI, self.yazi_renk, True)
         if self.is_:  # açık iş var; adı ve durumu ipucunda
             c.setPen(Qt.NoPen)
             c.setBrush(QColor(self.renk))
@@ -426,11 +431,11 @@ class AnaMenu(QWidget):
             resim.setDevicePixelRatio(o)
             c.drawImage(0, 0, resim)
         else:
-            c.fillRect(self.rect(), QColor(tema.TUVAL))
+            c.fillRect(self.rect(), QColor(menuisik.zemin()))
         if self.adimla.isActive() or self.girdi is not None:
             self._on_ciz(c)
             return
-        durum = self.size(), o, tema.AKTIF, tema.TUVAL, tuple(self.parlak), self.ipucu
+        durum = self.size(), o, tema.AKTIF, tuple(self.parlak), self.ipucu
         if durum != self.on_durum:
             self.on_durum, self.on = durum, QPixmap(QSize(*self._noktalar()))
             self.on.setDevicePixelRatio(o)
@@ -442,11 +447,11 @@ class AnaMenu(QWidget):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         W, n = self.width(), len(DALLAR)
         for i, ((ad, dal), yerler) in enumerate(zip(DALLAR, self.yerler)):
-            orta, renk = QRectF(yerler[0]).center().x(), tema.LOGO[i]
+            orta, renk = QRectF(yerler[0]).center().x(), tema.DAL[i]
             yol, y0, y1 = self.kollar[i]
             g, son = QLinearGradient(0, y0, 0, y1), QColor(renk)
             g.setColorAt(0, son)
-            son = _karis(tema.TUVAL, renk, SOLUK + (1 - SOLUK) * self.parlak[i])  # saydam değil: kollar üst üste gelince leke olmasın
+            son = _karis(menuisik.zemin(), renk, SOLUK + (1 - SOLUK) * self.parlak[i])  # saydam değil: kollar üst üste gelince leke olmasın
             g.setColorAt(1, son)
             if i in self.akan:  # üstüne gelinen dalın kolundan karta bir parıltı iner
                 p, isilti = self.akan[i] * 1.4 - 0.2, _karis(renk, "#ffffff", 0.45)
@@ -469,11 +474,16 @@ class AnaMenu(QWidget):
             for j, (k, r) in enumerate(zip(dal, map(QRectF, yerler))):
                 c.setOpacity(self._giris(i, j))
                 r.translate(0, KAYMA * (1 - self._giris(i, j)))
+                if not tema.KOYU and isinstance(k, int):  # açık zeminde kartı ayıran yumuşak gölge
+                    c.setPen(Qt.NoPen)
+                    c.setBrush(QColor(40, 35, 25, 3))
+                    for e in range(0, 11, 2):
+                        c.drawRoundedRect(r.adjusted(-e, 4 - e, e, 4 + e), KOSE + e, KOSE + e)
                 if j:
                     ara = QRectF(orta - 3, r.y() - SATIR_ARA, 6, SATIR_ARA)
                     if isinstance(k, int):  # üstteki kart kalkınca arada boşluk kalmasın
                         ara.setTop(ara.y() - KALKIS)
-                    c.fillRect(ara, son) if isinstance(k, int) else c.fillRect(ara.adjusted(0, 4, 0, -4), _karis(tema.TUVAL, son, 0.5))  # yapılmamışa kesik iner
+                    c.fillRect(ara, son) if isinstance(k, int) else c.fillRect(ara.adjusted(0, 4, 0, -4), _karis(menuisik.zemin(), son, 0.5))  # yapılmamışa kesik iner
                 if isinstance(k, int):
                     continue
                 c.setBrush(QColor(tema.PANEL))

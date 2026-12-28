@@ -21,6 +21,11 @@ _KAFES = _rast.random((256, 256), np.float32)
 _A0, _A1, _AN = -2.5, 3.5, 3072  # renk çizelgesinin aralığı ve adımı
 
 
+def zemin():
+    """Ana menünün arkası; açık temada kartlar ve renkler temiz dursun diye çalışma alanından açık."""
+    return tema.TUVAL if tema.KOYU else tema.PANEL
+
+
 def _yumusak(a, b, x):
     x = np.clip((x - a) / (b - a), 0, 1)
     return x * x * (3 - 2 * x)
@@ -74,8 +79,9 @@ class Isik:
     def _renkle(self):
         self.renkler = tema.TUVAL, tema.KOYU
         a = np.linspace(_A0, _A1, _AN, dtype=np.float32)[:, None]
-        bgr = [np.array([*QColor(r).getRgb()[2::-1], 255], np.float32) for r in (tema.TUVAL, *tema.LOGO)]
+        bgr = [np.array([*QColor(r).getRgb()[2::-1], 255], np.float32) for r in (zemin(), *tema.DAL)]
         self.zemin, k = bgr[0], bgr[1]
+        bgr[3] = bgr[3] * 0.5 + (0 if tema.KOYU else self.zemin * 0.5)  # gri ışık zemini kirletmesin
         for renk, bas, son in zip(bgr[2:], (0.18, 0.42, 0.66), (0.34, 0.58, 0.82)):
             k = k + (renk - k) * _yumusak(bas, son, a)
         if not tema.KOYU:  # açık temada ışık eklenmez, zemin renge boyanır
