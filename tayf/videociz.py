@@ -20,6 +20,7 @@ import islem
 import ses
 import tema
 import video
+import videodizi
 import videodosya
 import videoefekt
 import videoesit
@@ -105,7 +106,7 @@ class VideoAktar(QDialog):
     def _goster(self, _=None):
         x = self.secim()
         tur, fps = x["tur"], self.p["fps"]
-        for o, var in ((self.boy, tur in ("mp4", "hevc")), (self.gif_boy, tur == "gif"), (self.gif_hiz, tur == "gif"), (self.ses, tur == "ses")):
+        for o, var in ((self.boy, tur in ("mp4", "hevc", "png")), (self.gif_boy, tur == "gif"), (self.gif_hiz, tur == "gif"), (self.ses, tur == "ses")):
             o.setVisible(var)
             self.f.labelForField(o).setVisible(var)
         a, b = x["ara"] or (0, video.toplam(self.p))
@@ -115,6 +116,7 @@ class VideoAktar(QDialog):
         self.bilgi.setText({"mp4": f"Saniyede {fps:g} kare, {sure_yazi(b - a, fps)}. Yaklaşık {mb} MB.",
                             "hevc": f"Saniyede {fps:g} kare, {sure_yazi(b - a, fps)}. Yaklaşık {mb} MB. Eski telefon ve bilgisayarlar açamayabilir.",
                             "gif": "GIF 256 renk taşır ve çok yer tutar; birkaç saniyelik bölümler için uygundur." if sure * x["fps"] <= video.GIF_EN_COK else f"Bu bölüm GIF için uzun. En çok {video.GIF_EN_COK / x['fps']:.0f} saniye olabilir; I ve O tuşlarıyla kısa bir bölüm işaretle.",
+                            "png": f"{b - a} resim, seçtiğin adla açılan yeni bir klasöre yazılır; ses yazılmaz.",
                             "ses": f"Videonun, müziklerin ve seslendirmenin karışımı, {sure_yazi(b - a, fps)}."}[tur])
 
 
@@ -1446,6 +1448,7 @@ class VideoPenceresi(AnaPencere):
         ac = E(m, "Proje aç...", self.ac_sor, "Ctrl+O", foto=False)
         ekle = E(m, "Video ya da fotoğraf ekle...", self.ekle_sor, "Ctrl+I", foto=False)
         self.e_ust = E(m, "Üst katman ekle...", self.ust_sor, "Ctrl+Shift+I")
+        E(m, "Resim dizisi ekle...", self.dizi_sor, foto=False).setToolTip("Numaralı resimler (kare_001, kare_002...) tek video olur")
         self.e_ayar = E(m, "Ayar katmanı ekle", self.ayar_ekle)
         self.e_ayar.setToolTip("Altındaki bütün klipleri birden renklendirir")
         self.e_muzik = E(m, "Müzik ya da ses ekle...", self.muzik_sor, "Ctrl+M", foto=False)
@@ -1456,6 +1459,7 @@ class VideoPenceresi(AnaPencere):
         E(m, "Kayıp dosyaları bul...", self.kayiplari_bul).setToolTip("Yeri ya da adı değişen videoları projeye yeniden bağlar")
         m.addSeparator()
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Başka programa aktar (XML, EDL)...", self.program_aktar_sor).setToolTip("Zaman çizgisini öbür kurgu programlarının açabildiği biçimde yazar")
         E(m, "Bu kareyi resim olarak kaydet...", self.kare_kaydet, "Ctrl+Shift+E")
         g = self._gonder_menusu(m)
         g.setTitle("Bu kareyi gönder")
@@ -2186,6 +2190,33 @@ class VideoPenceresi(AnaPencere):
         for yol in yollar:
             self.bekleyen += 1
             self.isci.ekle(("ust", yol), lambda y=yol: video.bilgi(y))
+
+    def dizi_sor(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Dizinin ilk resmini seç", str(self._klasor()), "Resimler ({})".format(" ".join("*" + u for u in video.RESIMLER)))
+        if yol:
+            fps, tamam = QInputDialog.getDouble(self, "Resim dizisi", "Saniyede kaç resim gösterilsin?", self.p["fps"] if self.p["klipler"] else 25, 1, 120, 2)
+            if tamam:
+                self.dizi_ekle(yol, fps)
+
+    def dizi_ekle(self, yol, fps):
+        """Numaralı resimleri tek video gibi ekler."""
+        yol = str(Path(yol))
+        if yol in self.p["medya"] and not self.p["medya"][yol].get("sira"):
+            QMessageBox.warning(self, "Eklenemedi", "Bu resim projede fotoğraf olarak duruyor. Önce onu listeden çıkar.")
+            return
+        self.bekleyen += 1
+        self.isci.ekle(("bilgi", yol), lambda: videodizi.bilgi(yol, fps))
+
+    def program_aktar_sor(self):
+        self.adim()
+        yol, tur = QFileDialog.getSaveFileName(self, "Başka programa aktar", str(dosya.bos_ad(self._klasor() / f"{Path(self.ad).stem}.xml")), "XML: katmanlar ve sesle (*.xml);;EDL: yalnız ana sıra (*.edl)")
+        if yol:
+            self.programa_aktar(yol if Path(yol).suffix.lower() in (".xml", ".edl") else yol + (".edl" if "edl" in tur else ".xml"))
+
+    def programa_aktar(self, yol):
+        if self._dene("Kaydedilemedi", lambda: videodizi.aktar(yol, self._butun(), Path(self.ad).stem)):
+            self.bildir(f"✓ {Path(yol).name}", yol)
+            self.statusBar().showMessage("Kesmeler, sıra, geçiş yerleri, hız ve ses düzeyi aktarıldı. Renk, efekt ve yazılar gitmez.", 12000)
 
     def ayar_ekle(self):
         """Çubuğun durduğu yerden başlayan ayar katmanı: altındaki her şeye renk ve efekt uygular."""
@@ -3089,7 +3120,7 @@ class VideoPenceresi(AnaPencere):
                 for y, i in video.titreme_parcalari(p):
                     videosabit.olc(y, p["medya"][y], i, durdu)
             return video.yaz(yol, p, dict(self.depo.sesler), ilerle=ilerle, **secim)
-        self._siraya(yol, is_)
+        self._siraya(Path(yol).with_suffix("") if secim.get("tur") == "png" else yol, is_)
 
     def _siraya(self, yol, is_):
         """Uzun süren yazma işini sıraya koyar. is_(ilerle, durdu) arka planda çalışır; durdurulursa False döner."""

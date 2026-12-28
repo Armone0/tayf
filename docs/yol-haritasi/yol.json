@@ -228,6 +228,7 @@
   {"id": "videoham", "ad": "Video: Ham videoya verilen rengin bütün parçalara yansıması", "m": "video", "d": "bitti", "bekler": ["videomuzik"], "pr": 213},
   {"id": "videokilit", "ad": "Video: Öğeleri gizleme, kilitleme", "m": "video", "d": "bitti", "bekler": ["videoham"], "pr": 214},
   {"id": "videokadraj", "ad": "Video: Kadrajın seçilen şeyi izlemesi", "m": "video", "d": "bitti", "bekler": ["videokilit"], "pr": 215},
+  {"id": "videodizi", "ad": "Video: Resim dizisi ve başka programa aktarma", "m": "video", "d": "bitti", "bekler": ["videokadraj"], "not": "XML ve EDL kesmeleri, sırayı, hızı ve ses düzeyini taşır; renk, efekt ve yazılar taşınmaz", "pr": 216},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[

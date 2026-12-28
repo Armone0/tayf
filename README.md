@@ -232,6 +232,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Ham videonun rengi:** bir videoyu kaç parçaya bölersen böl, rengini tek yerden ayarla.
 - **Gizleme ve kilitleme:** bir öğeyi silmeden kapat ya da değişmesin diye kilitle.
 - **İzleyen kadraj:** yatay videoyu dikey yaparken kadraj seçtiğin kişiyi ya da nesneyi izler.
+- **Resim dizisi:** numaralı resimler tek video gibi eklenir, video da PNG dizisi olarak kaydedilir. Zaman çizgisi XML ve EDL olarak öbür kurgu programlarına aktarılır.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
