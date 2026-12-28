@@ -17,9 +17,10 @@ from PIL import Image
 from PyQt5.QtCore import QEvent, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QMouseEvent
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QFileDialog, QMessageBox
+from PyQt5.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import akis
 import katman as K
 import liste
 import sayfa as S
@@ -263,6 +264,65 @@ def test_metin(cek):
     finally:
         K.YaziPenceresi.exec_ = eski
     assert s.katman().yazi["metin"] == "kısa" and s.katman().kutulu()
+    kapat(p)
+
+
+def test_barkod(d, cek):
+    """Barkodlar ölçünlerine uyar; pencereden ve listeden değişir, dosyada kalır, zemini okuyucunun istediği boşluğu korur."""
+    import barkod
+    import liste
+    assert barkod.duzelt("ean13", "400638133393") == "4006381333931" and barkod.duzelt("upca", "0-36000-29145-2") == "036000291452"
+    for tur, kotu in (("ean13", "4006381333932"), ("ean13", "12"), ("ean8", "x"), ("code128", "ş"), ("code39", "a*"), ("code128", " "), ("itf14", "1" * 15), ("code128", "a" * 81)):
+        try:
+            barkod.duzelt(tur, kotu)
+            raise AssertionError((tur, kotu))
+        except ValueError:
+            pass
+    assert len(set(barkod._128)) == 107 and all(sum(map(int, x)) == 11 for x in barkod._128[:-1]) and len(set(barkod._39.values())) == 44
+    assert barkod.cizgiler("code128", "PJJ123C") == "".join(barkod._enler(barkod._128[k]) for k in (104, 48, 42, 42, 17, 18, 19, 35, 55, 106))
+    assert barkod.cizgiler("code128", "1234") == "".join(barkod._enler(barkod._128[k]) for k in (105, 12, 34, 82, 106)), "rakamlar ikişer ikişer"
+
+    def kod(L, w=600, h=800):
+        a = K.dizi(K.birlestir(L, w, h))[:, :w, :3].copy()
+        return cv2.barcode.BarcodeDetector().detectAndDecodeWithType(cv2.resize(a, None, fx=2, fy=2))[1]
+    p = pencere({**KUCUK, "dpi": 300, "kenar": 3.0})
+    s = p.s
+    eski, uyari = barkod.BarkodPenceresi.exec_, QMessageBox.warning
+    try:
+        def doldur(x, tur, metin):
+            x.tur.setCurrentIndex(x.tur.findData(tur))
+            x.metin.setText("123")
+            assert not x.tamam.isEnabled() and "rakam" in x.durum.text()
+            x.metin.setText(metin)
+            assert x.tamam.isEnabled() and not x.gorunus.pixmap().isNull()
+            cek(x, "47_barkod")
+            return QDialog.Accepted
+        barkod.BarkodPenceresi.exec_ = lambda x: doldur(x, "ean13", "400638133393")
+        p.barkod_sec()
+        z, k = s.katmanlar
+        assert z.grup == k.grup > 0 and "4006381333931" in kod(s.katmanlar)
+        s.aktif, yer = 1, (k.x, k.y)
+        barkod.BarkodPenceresi.exec_ = lambda x: doldur(x, "ean8", "{Kod}")
+        p.barkod_sec()
+        z, k = s.katmanlar
+        assert (k.x, k.y) == yer and k.vektor["barkod"]["metin"] == "{Kod}" and z.vektor["w"] > k.vektor["w"], "zemin yeni ene uyar"
+    finally:
+        barkod.BarkodPenceresi.exec_, QMessageBox.warning = eski, uyari
+    belge = p._belge()
+    S.belge_yaz(d / "b.tsf", belge)
+    belge = S.belge_oku(d / "b.tsf")
+    assert belge["sayfalar"][0][1].vektor["barkod"]["tur"] == "ean8" and liste.alanlar(belge["sayfalar"][0]) == ["Kod"]
+    b = liste.uret(belge, [{"kod": "8690000"}, {"kod": "12345670"}])
+    assert "86900003" in kod(b["sayfalar"][0]) and "12345670" in kod(b["sayfalar"][1])
+    try:
+        liste.uret(belge, [{"kod": "8690000"}, {"kod": "1"}])
+        raise AssertionError
+    except ValueError as h:
+        assert "2. satır" in str(h)
+    uzun = barkod.katmanlar({"tur": "code128", "metin": "A", "yazili": True}, 0, 0, 2)[1]
+    en = uzun.vektor["w"]
+    barkod.yaz(uzun, {"tur": "code128", "metin": "Uzun bir icerik", "yazili": True})
+    assert abs(uzun.vektor["w"] - en) < 1, "listeden gelen uzun içerik zemine sığar"
     kapat(p)
 
 
@@ -778,8 +838,115 @@ def test_cmyk(d):
         except ValueError:
             pass
     if p := S.matbaa.profil_bul(d):
+        parlak = Image.new("RGB", (40, 40), "white")
+        parlak.paste((0, 255, 0), (0, 0, 20, 40))
+        yeni, oran = S.matbaa.prova(parlak, p)  # ekran yeşili kâğıda sığmaz, kâğıdın beyazı kalır
+        r = yeni.getpixel((5, 5))
+        assert oran == 0.5 and max(r) - min(r) < 220 and min(yeni.getpixel((30, 5))) > 245, (oran, r)
         S.pdf_yaz(d / "profil.pdf", belge, cmyk=True, profil=p)
         assert b"/OutputIntents" in (d / "profil.pdf").read_bytes() and np.abs(ciz("profil.pdf")[1] - x).mean() < 40
+
+
+def test_prova(cek):
+    """Önizlemede Baskı rengi: profil varken resmi çevirir, yokken kapalıdır; kapatınca asıl renk döner."""
+    p = pencere(KUCUK)
+    p.katman_ekle(kare("#00ff00"))
+    acilan, eski, bul = [], S.Onizleme.exec_, S.matbaa.profil_bul
+    S.Onizleme.exec_ = lambda o: (o.setAttribute(Qt.WA_DontShowOnScreen), o.setWindowState(Qt.WindowNoState), o.resize(1300, 800), o.show(), acilan.append(o))
+    prova = S.matbaa.prova
+    try:
+        S.matbaa.profil_bul = lambda _: None
+        p.onizle()
+        assert not acilan[-1].baski_d.isEnabled()
+        S.matbaa.profil_bul = lambda _: S.matbaa.SRGB  # bulutta CMYK profili yok; çeviri test_cmyk'ta denenir
+        S.matbaa.prova = lambda im, _: (Image.merge("RGB", im.split()[::-1]).rotate(180), 0.25)
+        p.onizle()
+        o = acilan[-1]
+        asil = o.im.pixelColor(150, 150).name()
+        o.baski_d.click()
+        assert "%25" in o.bilgi.text() and o.im.size() == S.QSize(600, 800) and o.im.pixelColor(449, 649).name() == asil == "#00ff00"
+        cek(o, "sayfa-prova")
+        o.baski_d.click()
+        assert o.im.pixelColor(150, 150).name() == asil and "baskıda" not in o.bilgi.text()
+    finally:
+        S.Onizleme.exec_, S.matbaa.profil_bul, S.matbaa.prova = eski, bul, prova
+        for o in acilan:
+            o.close()
+    kapat(p)
+
+
+def test_izgara_kitap(d, cek):
+    """Taban çizgisi ızgarası ve kitap düzeni: satırlar çizgilerde, sayfalar karşılıklı, kaydet aç aynı."""
+    p = pencere(dict(KUCUK, izgara=20.0, sutun=2))
+    s, g = p.s, S.izgara(p.bilgi)
+
+    def tabanlar(k):
+        T = k.matris()
+        return [T.map(QPointF(0, r.y() + r.ascent())).y() for r in k.duzen()[0]]
+
+    def oturdu(k):
+        t = tabanlar(k)
+        return len(t) > 1 and all(abs((y - g[1]) / g[0] - round((y - g[1]) / g[0])) < 0.02 for y in t)
+    for boy, x, y in ((12, 100, 113), (17, 350, 151.5)):
+        p.yazi_ekle(dict(YAZI, metin="bir iki üç dört beş altı yedi sekiz dokuz on " * 6, boy=boy), QPointF(x, y))
+        k = s.katman()
+        k.yazi["yuk"] = 300
+        k.degisti()
+        assert not oturdu(k)
+        p.izgaraya_oturt()
+        assert oturdu(k) and p.kutu_izgara.isChecked()
+        k.y += 7.3  # taşınınca satırlar yeniden oturur
+        assert oturdu(k)
+        k.olcek = 1.3
+        assert oturdu(k)
+        assert akis.sigan(k, k.yazi["metin"]) == sum(r.textLength() for r in k.duzen()[0])
+        p._kutu_yaz(yuk=0)
+        assert not k.tasti() and oturdu(k)
+        p._bekleyeni_yaz()
+    cek(p, "sayfa-izgara")
+    p.belge_ayarla({**p.bilgi, "izgara": 30.0})
+    g = S.izgara(p.bilgi)
+    assert all(oturdu(k) for k in s.katmanlar)
+    p.git(-1)
+    g = S.izgara(p.bilgi)
+    assert p.bilgi["izgara"] == 20 and all(oturdu(k) for k in s.katmanlar)
+    p.belge_ayarla({**p.bilgi, "izgara": 0.0})
+    assert not any(k.yazi.get("izgara") for k in s.katmanlar)
+    p.git(-1)
+
+    # kitap: ilk sayfa tek, sonrakiler çift; ana sayfa solda aynalı
+    for _ in range(3):
+        p.sayfa_ekle()
+    p.sayfaya_git(-1)
+    p.katman_ekle(kare(x=520, y=60, boy=40))
+    p.belge_ayarla({**p.bilgi, "kitap": 1, "cilt": 10.0})
+    pay = S.px(p.bilgi, 10)
+    assert abs(S.sutunlar(p.bilgi, 0)[0][0] - S.sutunlar(p.bilgi, 1)[0][0] - pay) < 1e-6
+    beklenen = {0: None, 1: (1, 2), 2: (-1, 1), 3: None}
+    for i, komsu in beklenen.items():
+        p.sayfaya_git(i)
+        assert s.komsu == komsu, (i, s.komsu)
+        assert s.altlik[0].x == (60 if i in (1, 3) else 540), (i, s.altlik[0].x)
+    p.sayfaya_git(1)
+    p.katman_ekle(kare("#0000cc", x=300, y=400))
+    orta = s.gorunus().map(QPointF(s.w, s.h / 2))
+    assert abs(orta.x() - s.width() / 2) < 1
+    p.sayfaya_git(2)
+    renk = s.grab().toImage()
+    q = s.gorunus().map(QPointF(350 - s.w, 450)) * s.devicePixelRatioF()
+    assert renk.pixelColor(int(q.x()), int(q.y())).blue() > renk.pixelColor(int(q.x()), int(q.y())).red() + 60  # karşı sayfa soluk görünür
+    cek(p, "sayfa-kitap")
+    QTest.mouseClick(s, Qt.LeftButton, Qt.NoModifier, ekran(p, 300 - s.w, 200))
+    assert p.yer == 1
+    p._bitir()
+    p._yenile()
+    S.belge_yaz(d / "kitap.tsf", p._belge())
+    b = S.belge_oku(d / "kitap.tsf")
+    assert b["bilgi"] == p.bilgi and [k.yazi["izgara"] for k in b["sayfalar"][0]] == [S.izgara(p.bilgi)] * 2
+    e = S.BelgePenceresi(None, "Belge ayarları", p.bilgi)
+    assert {a: v for a, v in e.deger().items() if a in p.bilgi} == p.bilgi
+    e.deleteLater()
+    kapat(p)
 
 
 if __name__ == "__main__":
@@ -793,8 +960,9 @@ if __name__ == "__main__":
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
         for ad, f in (("sayfalar", test_sayfalar), ("fare", lambda: test_fare(cek)), ("ana sayfa", lambda: test_ana_sayfa(cek)),
-                      ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
+                      ("metin", lambda: test_metin(cek)), ("kilavuz", lambda: test_kilavuz(cek)), ("liste", lambda: test_liste(Path(d), cek)), ("barkod", lambda: test_barkod(Path(d), cek)), ("belge", lambda: test_belge(Path(d))),
                       ("aktar", lambda: test_aktar(Path(d), cek)), ("pencere", test_pencere), ("bolum", lambda: test_bolum(cek)),
-                      ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("gorunus", lambda: test_gorunus(cek))):
+                      ("analar", lambda: test_analar(Path(d), cek)), ("cmyk", lambda: test_cmyk(Path(d))), ("akis", lambda: test_akis(Path(d), cek)), ("prova", lambda: test_prova(cek)), ("izgara ve kitap", lambda: test_izgara_kitap(Path(d), cek)),
+                      ("gorunus", lambda: test_gorunus(cek))):
             f()
             print("tamam", ad)

@@ -22,13 +22,13 @@ GRUPLAR = [
     ["test_uygulama.py"],
     ["test_islem.py", "test_coklu.py"],
     ["test_yapay.py", "test_canli.py"],
-    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py"],
+    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py", "test_yazdir.py"],
 ]
 
 # Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
 # yoksa bir modül değişince hepsinin testi çalışırdı. Ana pencere aynı zamanda Ayzıt'tır: test_uygulama.py
 # onun kullandıklarını da dener, şu ayrı modüller dışında. Buraya yazılmayan modülde fazladan test çalışır, eksik değil.
-MODULLER = {"simgehalka", "ders", "ayzitders", "katman", "klasor", "psdoku", "cizim", "svgal", "sayfa", "akis", "matbaa", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "gercek", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf", "pdfparola",
+MODULLER = {"simgehalka", "ders", "ayzitders", "katman", "klasor", "psdoku", "mockup", "mockuppencere", "cizim", "svgal", "sayfa", "akis", "matbaa", "barkod", "cizelge", "slayt", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "gercek", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf", "pdfparola", "tarama", "taramapencere",
             "piksel", "pikselciz", "pikselkare", "pikseltablo", "pikselyazi", "pikselfoto", "pikselarac", "pikseldonus", "pikselkaro", "pikselfilm", "pikselcesit", "pikselhazir",
             "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimyapay", "hareket",
             "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "tahtaharita", "yuzen",
@@ -86,6 +86,8 @@ def sec(degisen):
     for yol in degisen:
         if yol.startswith("tayf/kayitlar/"):  # yalnız gercek.py okur
             yol = "tayf/gercek.py"
+        if yol.startswith("tayf/mockuplar/"):  # yalnız mockup.py okur
+            yol = "tayf/mockup.py"
         if belge(yol):
             continue
         if duzen(yol):

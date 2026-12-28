@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import akis
+import barkod
 import qr
 from arsiv import duz
 from sayfa import EN_COK, NUMARA
@@ -14,8 +15,8 @@ from sayfa import EN_COK, NUMARA
 ALAN = re.compile(r"\{([^{}\n]{1,60})\}")
 
 
-def oku(yol):
-    """CSV -> (sütun adları, satırlar). Excel'in Türkçe kaydettiği (noktalı virgüllü, cp1254) dosyalar da açılır."""
+def satirlar(yol):
+    """CSV -> dolu satırlar. Excel'in Türkçe kaydettiği (noktalı virgüllü, cp1254) dosyalar da açılır."""
     b = Path(yol).read_bytes()
     if b[:2] == b"PK":
         raise ValueError("Bu bir Excel dosyası. Excel'de Farklı Kaydet > CSV UTF-8 ile kaydedip onu seç.")
@@ -28,13 +29,20 @@ def oku(yol):
             t = b.decode("cp1254", "replace")
     ilk = t.lstrip().split("\n")[0]
     try:
-        satirlar = [[h.strip() for h in s] for s in csv.reader(io.StringIO(t, newline=""), delimiter=max(";\t,", key=ilk.count))]
+        sonuc = [[h.strip() for h in s] for s in csv.reader(io.StringIO(t, newline=""), delimiter=max(";\t,", key=ilk.count))]
     except csv.Error as e:
         raise ValueError(f"Liste okunamadı: {e}") from e
-    satirlar = [s for s in satirlar if any(s)]
-    if len(satirlar) < 2:
+    if not (sonuc := [s for s in sonuc if any(s)]):
+        raise ValueError("Listede yazı yok.")
+    return sonuc
+
+
+def oku(yol):
+    """CSV -> (sütun adları, satırlar)."""
+    L = satirlar(yol)
+    if len(L) < 2:
         raise ValueError("Listede ilk satır sütun adları, altında en az bir satır olmalı.")
-    return tablo(satirlar[0], satirlar[1:])
+    return tablo(L[0], L[1:])
 
 
 def tablo(sutunlar, satirlar):
@@ -46,11 +54,11 @@ def tablo(sutunlar, satirlar):
 
 def _metni(k):
     """Akan yazıda bütün metin: alan iki kutuya bölünmüş olabilir."""
-    return k.yazi.get("akis", {}).get("tam", k.yazi["metin"]) if k.yazi else (k.vektor or {}).get("qr", "")
+    return k.yazi.get("akis", {}).get("tam", k.yazi["metin"]) if k.yazi else (v := k.vektor or {}).get("qr") or v.get("barkod", {}).get("metin", "")
 
 
 def alanlar(katmanlar):
-    """Yazılarda ve QR kodlarda geçen {ad}'lar; sayfa numarası sayılmaz."""
+    """Yazılarda, QR kodlarda ve barkodlarda geçen {ad}'lar; sayfa numarası sayılmaz."""
     return list(dict.fromkeys(a for k in katmanlar for a in ALAN.findall(_metni(k)) if f"{{{a}}}" != NUMARA))
 
 
@@ -79,8 +87,13 @@ def _doldur(k, satir, no=0):
     elif k.yazi:
         k.yazi["metin"] = yeni
         k.degisti()
-    else:
+    elif k.vektor.get("qr"):
         qr.yaz(k, yeni)
+    else:
+        try:
+            barkod.yaz(k, {**k.vektor["barkod"], "metin": yeni})
+        except ValueError as h:
+            raise ValueError(f"Listenin {no + 1}. satırındaki barkod “{yeni}” çizilemedi. {h}") from h
     return k
 
 
@@ -91,4 +104,5 @@ def uret(belge, satirlar):
         raise ValueError(f"{n} sayfa çıkıyor, bir belgede en çok {EN_COK} sayfa olur. Listeyi böl.")
     h = [*(belge.get("hangi") or []), *[0] * len(belge["sayfalar"])][:len(belge["sayfalar"])]
     return {"bilgi": dict(belge["bilgi"]), "ana": belge["ana"], "analar": list(belge.get("analar") or []), "hangi": h * len(satirlar),
+            "notlar": (belge.get("notlar") or []) * len(satirlar),
             "sayfalar": akis.akit([[_doldur(k, r, i) for k in s] for i, r in enumerate(satirlar) for s in belge["sayfalar"]])}

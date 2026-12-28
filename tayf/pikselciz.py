@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplicati
                              QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import dosya
+import gecis
 import halka
 import piksel as P
 import pikselarac as A
@@ -117,6 +118,7 @@ class Tuval(Donusturme, KaroAraci, QWidget):
                      "alan": 16, "yogunluk": 8, "renk_sayisi": 4, "desen": 4, "daire": False}
         self.karo_no = None  # setten seçili karo
         self._ornek = None, None  # örnek resim ve görüntüsü
+        self.buyume = gecis.OlcekGecisi(self)
         self.firca, self._firca_cevre = None, []  # seçimden alınan resimli fırça
         self.rng = np.random.default_rng()
         self.sprey_saat = QTimer(self, interval=30, timeout=self._puskurt)
@@ -211,10 +213,13 @@ class Tuval(Donusturme, KaroAraci, QWidget):
         n = (1 if not yon else next((o for o in OLCEKLER if o > self.n), OLCEKLER[-1]) if yon > 0 else
              next((o for o in OLCEKLER[::-1] if o < self.n), 1))
         o = n / self.n
-        self.kay = round(x - (x - self.kay[0]) * o), round(y - (y - self.kay[1]) * o)
-        self.n, self.sigdi = n, False
-        self.durum.emit()
-        self.update()
+        kay = round(x - (x - self.kay[0]) * o), round(y - (y - self.kay[1]) * o)
+
+        def uygula():
+            self.kay, self.n, self.sigdi = kay, n, False
+            self.durum.emit()
+            self.update()
+        self.buyume.gec((self.n, *self.kay), (n, *kay), uygula)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -1247,6 +1252,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Ha
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         D(m, "Sprite tablosu olarak dışa aktar...", self.tablo_sor, "Ctrl+Shift+T")
         E(m, "Karo haritası olarak dışa aktar...", self.harita_sor)
         D(m, "Çizim videosu...", self.video_sor)
@@ -2298,7 +2304,10 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Ha
         return qresim(P.birlestir(self.b).repeat(kat, 0).repeat(kat, 1)).convertToFormat(BICIM)
 
     def onizle(self):
-        Onizleme(self, self.ad, lambda _: self.buyuk()).exec_()
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _onizlenen(self):
+        return self.ad, lambda _: self.buyuk()
 
     def gonder(self, hedef):
         self.s.bitir()

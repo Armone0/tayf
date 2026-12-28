@@ -19,7 +19,7 @@ Lightroom tarzı ışık ve renk düzenleme ile Photoshop tarzı katmanları tek
 
 ## Neler yapıyor?
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini ya da masaüstündeki simgesine Ctrl + sağ tıklayınca modüllerin halka hâlinde açılmasını seçersin. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini ya da masaüstündeki simgesine Ctrl + sağ tıklayınca modüllerin halka hâlinde açılmasını seçersin. Ctrl+P işi yazıcıya gönderir: kâğıda sığdırarak, gerçek boyunda ya da kitapçık olarak. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir. Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
 | Modül | Ne işe yarar | Adı nereden |
 |---|---|---|
@@ -73,6 +73,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
 - Sıvılaştırma, hizalama kılavuzları
 - **Perspektif:** katmanı dört köşesinden çekip ekrana, tabelaya ya da kutuya oturtma (Ctrl+T); yazı yine düzenlenir
+- **Mockup:** tasarımını telefon, tabela, kupa, tişört ve kutu üstünde gösterme; kendi fotoğrafında da kırışığa ve gölgeye uydurma; Tulpar, Ulukayın ve Umay'dan **Gönder** ile de açılır
 - Çökmeye karşı kendiliğinden yedek
 - Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı; çizim tabletinde kalem basıncı
@@ -87,6 +88,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - Kalem ile köşe ve eğri çizme; noktalar sonradan düzenlenir, büyütünce bozulmaz
 - Şekilleri birleştirme, çıkarma, kesiştirme; kavisli yazı
+- **Yazı görünüşü:** renk geçişi, gölge, dış çizgi, neon ve benzeri efektler; Ülgen ve Ulukayın'da da var
+- **Yazıyı şekle çevirme:** harfler noktalarından çekilip değiştirilir
 - Birkaç şekli birlikte seçme, gruplama, kilitleme, hizalama ve aralık eşitleme; ızgara ve cetvel
 - Tulpar ile Ulukayın arasında kopyala-yapıştır
 - Hazır ikonlar, iki renkli geçişli dolgu, fotoğrafı şeklin içine oturtma
@@ -164,13 +167,18 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 ### Ulukayın: sayfalar
 
+- **Bağlı fotoğraf:** Ayzıt'tan gönderdiğin fotoğrafın ayarını değiştirince sayfadaki de yenilenir
 - Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası. Kapak ya da bölüm başı için ayrı ana sayfalar da olur
 - Kendisi satır atlayan metin kutuları, kenar boşluğu, sütun ve taşma payı çizgileri
+- Taban çizgisi ızgarası ve karşılıklı sayfalı kitap düzeni
+- **Sunum:** sayfalar tam ekran, geçişli; notların ve sıradaki sayfa ikinci ekranda. Umay'da da var
 - **Akan yazı:** kutuya sığmayan yazı başka kutuda ya da kendiliğinden açılan yeni sayfalarda sürer; bir yer değişince gerisi yeniden akar
 - Tulpar'daki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
 - Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
 - **Listeden üret:** yazının yerine `{Ad}` koy, CSV listeni seç; yüzlerce kişinin sertifikası ya da kartviziti tek belgede hazır
 - **QR kod:** bağlantı, Wi-Fi ya da kişi kartı; vektördür, listeden üretirken herkesin kodu ayrı olabilir
+- **Tablo ve grafik:** hücrelere yazılan, Excel'den yapıştırılan ya da CSV'den alınan veriden tablo, sütun, çubuk, çizgi ve pasta grafiği; çift tıklayınca değişir
+- **Barkod:** ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar, yanlış numarayı söyler
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
 - **Matbaa için CMYK PDF:** renkler matbaanın profiliyle çevrilir, siyah yazı tek mürekkeple basılır; istenirse taşma payı ve kesim çizgileri eklenir
@@ -183,6 +191,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **İşaretleme:** vurgu, altını ve üstünü çizme, kalem, ok, şekil, yazı ve görsel ekleme
 - **İmza:** fareyle çiz, adını yaz ya da kâğıttaki imzanın fotoğrafını ver, zemini kendisi temizler; sakla, sonra tek tıkla koy
 - **Karartma:** gizli bilgi yalnız örtülmez, dosyadan silinir
+- **Belge tarama:** kâğıdın telefonla çekilmiş fotoğrafını düzeltir, gölgesini siler, beyazlatır ve sayfa yapar
 - **Sayfalar:** PDF ve resimleri birleştir, sırala, döndür, çoğalt, sil; sayfa numarası ve filigran ekle
 - **Arama:** bulduklarını tek tıkla vurgula, karart ya da başka yazıyla değiştir
 - **Form:** doldurulabilir PDF'in alanlarına tıkla ve yaz
@@ -330,6 +339,12 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Korkut'ta çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig'de karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur.
+- Yazdırırken renkler yazıcının kendi ayarıyla basılır, renk profili uygulanmaz. Çift tarafı kendisi basmayan yazıcıda önce ön yüzler, kâğıdı çevirince arka yüzler basılır.
+- Belge tarama köşeleri, kâğıt masayla aynı renkteyse ya da bir köşesi fotoğrafın dışındaysa bulamayabilir; noktaları elle sürükle. Kıvrık sayfayı düzleştirmez, taranan yazı resim olarak kalır.
+- Ulukayın'ın kitap düzeninde PDF'e sayfalar yan yana değil, tek tek yazılır. İki sayfaya birden yayılan bir fotoğraf iki sayfaya ayrı ayrı konur. Döndürülmüş kutunun satırları taban çizgisine oturmaz.
+- Baskı rengi önizlemesi ekranının ayarı kadar doğrudur ve kâğıdın kendi rengini göstermez; kesin sonuç için matbaadan basılı prova iste. Bir renk profili gerekir: Windows'ta hazır gelen kullanılır, *Dosya > Matbaa renk profili* ile matbaanınkini seçersin.
+- Tablonun ve grafiğin yazıları vektördür: PDF'te seçilip kopyalanmaz, *Listeden üret* bunların içindeki {Sütun} yazılarını doldurmaz. Tablo en çok 200 satır, 20 sütun ve 4.000 harftir; sayfaya sığmayan tablo kendisi bölünmez.
+- Sunumda geçiş bütün belge için birdir (yok, solma, kaydırma). Umay'da sunarken çıkış hareketleri oynamaz, sayfa seni bekler. Notlar PDF'e ve resme girmez.
 - Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.

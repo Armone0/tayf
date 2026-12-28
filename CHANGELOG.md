@@ -7,6 +7,43 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Ayzıt dersleri:** Yardım menüsünde (Shift+F1) ve ana menüdeki Eğitim düğmesinde. İlk iki kurs hazır: Başlangıç ve Işık, yedi ders. Her derste yazı, çizgisi sürüklenen karşılaştırmalar ve örnek fotoğrafla Ayzıt'ın üstünde yapılan bir uygulama var. Biten dersler işaretlenir.
+- **Barkod:** *Katman > Barkod* (Tulpar, Ulukayın ve Umay) ürün (EAN-13, EAN-8, UPC-A), koli (ITF-14) ve harf rakam (Code 128, Code 39) barkodu çizer. Eksik denetim rakamını hesaplar, yanlış numarayı söyler. Vektördür, baskıda standart boyda gelir; *Listeden üret* ile her sayfanınki ayrı olur.
+- **Yazdırma:** Ctrl+P, Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Mergen, Akana ve Bitig'de. Kâğıdı basmadan görürsün; kâğıda sığdırır, doldurur, gerçek boyunda ya da verdiğin ende basar. Bir yüze 2, 4 ya da 9 sayfa koyar, ortadan katlanan kitapçık dizer, çift taraflı basar. Ayzıt'ta şeritte seçili fotoğrafların hepsini basar.
+- **Bitig, belge tarama:** *Dosya > Belge tara* (Ctrl+Shift+T) kâğıdın telefonla çekilmiş fotoğraflarını PDF yapar. Kâğıdın köşelerini kendisi bulur, eğik çekileni düzeltir, gölgeyi siler, kâğıdı beyazlatır. Köşeleri sürükleyip düzeltirsin; renkli, gri ya da siyah beyaz yazı seçilir. Birkaç fotoğraf birlikte taranır.
+- **Ulukayın'da taban çizgisi ızgarası**: *Metin kutusu > Taban çizgisine oturt* deyince satırlar sayfadaki çizgilere oturur, yan yana sütunlar aynı hizada durur. Çizgilerin arası *Sayfa > Belge ayarları*'nda.
+- **Ulukayın'da kitap düzeni**: *Sayfa > Kitap düzeni* sayfaları karşılıklı gösterir. İlk sayfa kapaktır; karşı sayfa soluk görünür, tıklayınca açılır. Ana sayfadaki öğeler sol sayfada karşı kenara geçer, cilt payı iç kenara eklenir.
+- **Ulukayın'da baskı rengi önizlemesi**: *Önizle* penceresindeki *Baskı rengi* düğmesi sayfayı matbaanın renk profiliyle kâğıtta görüneceği gibi gösterir, sayfanın ne kadarının belirgin değişeceğini yazar.
+- **Tablo ve grafik**: *Katman > Tablo ve grafik* (Tulpar, Ulukayın ve Umay). Hücrelere yaz, Excel'den yapıştır ya da CSV dosyasından al; tablo, sütun, yatay çubuk, çizgi ve pasta grafiği çizer. Vektördür. Çift tıklayınca verisini değiştirirsin; yeri, boyu ve elle verdiğin renkler kalır.
+- **Ulukayın ve Umay'da sunum** (Ctrl+F5): sayfalar tam ekran gösterilir, geçişler ve Umay'ın giriş hareketleri oynar, fare basılıyken lazer kalem olur. Her sayfaya not yazarsın; ikinci ekran varsa notlar, sıradaki sayfa ve süre kendi ekranında durur, tek ekranda N tuşu notu gösterir.
+
+### Değiştirildi
+
+- **Ana menünün kartları ışıklandı:** kolun ışığı karta dalının renginde yukarıdan dökülür, kenar çizgisi aşağı doğru söner; üstüne gelince ışık güçlenir. *Yakında* kartları sönük kalır.
+- **Ana menünün renkleri her temaya göre ayarlandı:** açık temalarda zemin daha açık, kartlar beyaz ve gölgeli, kollar ve ışık canlı renkte; koyu temalarda kartların ışığı üstte toplanır, gri ışık zemini bulandırmaz.
+- Ana menünün ışığı aynı işlemci payıyla yaklaşık iki kat sık çizilir, daha akıcı akar.
+
+### Düzeltildi
+
+- **Araç çubuklarında kaybolan simgeler:** fare üstünden geçtikten sonra düğme düz, koyu bir dikdörtgene dönüyor ve öyle kalıyordu. Bütün modüllerde düzeltildi.
+- Yan panel açılıp kapanırken çalışma alanının üstünde kısa süre boydan boya ince bir çizgi kalıyordu; panelin kenarı artık panelle birlikte kayar.
+
+## [2.29] - 2026-12-28
+
+### Eklendi
+
+- **Ana menüde akan ışık:** arkada logonun dört rengi beyaz çubuktan dallara doğru yavaşça süzülür ve fareni hafifçe izler. Yalnız ana menü ekrandayken çalışır; *Ayarlar > Görünüm ve Tema > Ana menüde akan ışık* ile kapanır. Ekran kartı gerekmez.
+- **Ana menü canlandı:** Tayf açılınca kollar iner, kartlar sırayla yukarı kayarak gelir. Üstüne geldiğin kart biraz kalkar, dalının kolundan karta bir parıltı iner. Geçiş animasyonları kapalıysa hiçbiri oynamaz.
+- **Yumuşak tekerlek:** yakınlaştırma ve kaydırma artık zıplamadan akar: Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Akana, Mergen, Bitig, Korkut ve Tepegöz'de; panellerde ve listelerde de. Vardığı yer eskisiyle aynıdır, tuvale basınca hemen durur. *Ayarlar > Geçiş animasyonları* kapalıysa eskisi gibi atlar.
+- **Yumuşak geçişler:** yan paneller (F7, F8) kenardan kayar, Ayzıt'ın panel bölümleri açılıp kapanırken akar, menüler ve açılır listeler belirerek gelir, düğmelerin rengi yumuşak değişir. Her biri 0,2 saniyeden kısadır ve tıklamayı bekletmez.
+
+### Düzeltildi
+
+- Ana menüde tema değişince kartların simgeleri eski temanın renginde kalıyordu.
+
+## [2.28] - 2026-12-28
+
+### Eklendi
+
 - **Ayzıt, toplu iş:** *Dosya > Toplu iş* (Ctrl+Shift+T) arka planı silme, zemin koyma, boyutlandırma, filigran ve kaydetme adımlarını bir kez sorar, şeritte seçili bütün fotoğraflara uygular. Konu ortalanıp aynı kenar boşluğuyla yerleşir; zemin düz renk, saydam, başka bir fotoğraf ya da fotoğrafın bulanık hâli olur. Başlamadan her fotoğrafta denenir, adımlar adla saklanır, dört hazır iş gelir. Fotoğrafların aslı değişmez.
 - **Yeni modül, Tepegöz: video.** Ana menüde Korkut'un altında. Videolarını art arda koyar, sesiyle birlikte izler, tek MP4 olarak kaydedersin (özgün boy, 1080p, 720p ya da 480p). Klibi sürükleyip sırasını değiştirir, sesini kısarsın; beğendiğin kareyi resim olarak kaydeder ya da Ayzıt'a, Ülgen'e, Umay'a, Ulukayın'a ve Akana'ya gönderirsin. Proje dosyası `.tvd`. Ek paket yok: Windows'un kendi video çözücüsü ve kodlayıcısı kullanılır.
 - **Tepegöz, kesme:** S çubuğun durduğu yerden böler, Q klibin başını, W sonunu atar. Klibin kenarından çekince kısalır ya da videonun elverdiği kadar geri uzar; çekerken yeni ilk ya da son kare görünür, kenar çubuğa yapışır.
@@ -44,10 +81,20 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, ikinci ekran ve ses düğmeleri:** *Görünüm > İkinci ekranda göster* videoyu öbür ekrana yayar, tek ekran varsa ayrı pencerede açar. Bir şey seçili değilken sağda *Videoların sesi*, *Müziğin sesi* ve *Seslendirmenin sesi* ayrı ayrı ayarlanır. *Konuşma varken kısılsın* artık seslendirmeyi de dinler.
 - **Tepegöz daha hızlı:** dışa aktarırken bir kare kodlanırken sıradakiler hazırlanır. Doygunluk, tek renk ayarı, yeşil perde ve üst katmanlar işlemcinin çekirdeklerine bölünür; görüntü aynı kalır. Uzun projelerde geri alma geçmişi belleği doldurmaz.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
+- **Ülgen, mockup:** *Dosya > Mockup: ürünün üstünde göster* tasarımını telefona, tabelaya, kupaya, tişörte ya da kutuya oturtur. Tasarım kumaşın kırışığıyla kıvrılır, kupanın çevresini sarar; gölge ve yansıma üstüne düşer. Önizlemede sürükleyip yerleştirir, ürünün ve arka planın rengini seçersin. Sonuç resim olarak kaydedilir ya da Ülgen'de iki katman olarak açılır.
+- **Mockup'a gönder:** Tulpar, Ulukayın ve Umay'ın *Gönder* menüsünden çizim, sayfa ya da gönderi doğrudan ürünün üstünde açılır. Ülgen'deki açık işin yerinde kalır.
+- **Yazı görünüşü:** Ülgen, Tulpar ve Ulukayın'da seçili yazıya sağ panelden renk geçişi, rengi ve uzaklığı ayarlanan gölge, neon, içi boş, yankı gibi dokuz efekt ve dış çizgi verilir; tuvalde anında görünür. Geçişli yazı PDF ve SVG'de vektör kalır. Akan yazıda bütün kutular birlikte değişir.
+- **Yazıyı şekle çevirme:** *Katman > Yazıyı şekle çevir* seçili yazıyı aynı görünüşte bir şekle çevirir; harflerin noktalarını Tulpar'da Kalem ile çekersin. Dış çizgi, renk geçişi, kavis ve efektler de şekil olur. Bulanık gölge ve ışık yalnız Ülgen'de kalır.
+- **Ulukayın, bağlı fotoğraf:** Ayzıt'tan gönderdiğin fotoğrafın ışığını, rengini ya da kırpmasını sonradan değiştirirsen Ulukayın'daki bütün kopyaları kendisi yenilenir; yeri ve çerçevesi değişmez. Bunun için fotoğrafın bilgisayarındaki yeri belge dosyasına yazılır, PDF'e yazılmaz.
+- **Ülgen, alttaki yüzeye uydurma:** kendi fotoğrafındaki tişörte, kâğıda ya da duvara koyduğun tasarım *Katman > Alttaki yüzeye uydur* ile oradaki kırışığa göre kıvrılır, gölgeyi ve ışığı alır. Katmanın aslı gizlenir, silinmez.
 - **Ülgen, köşelerinden çekme (perspektif):** *Katman > Köşelerinden çek* (Ctrl+T) açıkken katmanın dört köşesi tek tek sürüklenir; resim, yazı ya da şekil ekrana, tabelaya, kutunun yüzüne perspektifiyle oturur. Kipi açmadan da Ctrl basılıyken köşe çekilir. Katman bozulmaz: *Perspektifi sıfırla* düz hâline döndürür, yazı yazı olarak kalır.
 - **Ülgen, Tulpar, Ulukayın ve Umay'da tuval daha hızlı:** fırçayla gezinirken tuval baştan çizilmez, boyarken yalnız fırçanın değdiği yer, bir katmanı taşırken yalnız o ve üstündekiler çizilir. Ayar katmanı işlemcinin çekirdeklerine bölünür. Görüntü aynı kalır.
 - Akana: kalabalık tahtada kaydırma, yakınlaştırma ve tek öğeyi değiştirme hızlandı; yakınlaşırken görüntü durunca netleşir.
 - Mergen: büyük pencerede ve ızgara açıkken çizim, gezinme ve kalemi bırakma hızlandı.
+
+### Düzeltildi
+
+- **Ulukayın:** yapıştırılan yazıya ya da sayfa numarasına dış çizgi verilince PDF dışa aktarma hata veriyordu.
 
 ## [2.27] - 2026-12-27
 

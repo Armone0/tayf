@@ -750,15 +750,17 @@ def belge_sayfa(yol, islem, sayfa=1):
     b = belgeler.belge_oku(y)
     L, S = sayfa_al(b, sayfa), b["sayfalar"]
     h = b.get("hangi") or [0] * len(S)
+    notlar = b.get("notlar") or [""] * len(S)
     if islem == "sil":
         if len(S) == 1:
             raise Hata("Belgenin tek sayfası silinemez.")
-        del S[sayfa - 1], h[sayfa - 1]
+        del S[sayfa - 1], h[sayfa - 1], notlar[sayfa - 1]
         sayfa = min(sayfa, len(S))
     else:
         if len(S) >= belgeler.EN_COK:
             raise Hata("Belge en çok sayfa sayısına ulaştı.")
         h.insert(sayfa, h[sayfa - 1])
+        notlar.insert(sayfa, notlar[sayfa - 1] if islem == "cogalt" else "")
         S.insert(sayfa, [k.kopya() for k in L] if islem == "cogalt" else [])
         sayfa += 1
     return belge_yaniti(belge_kaydet(y, b), b, sayfa)

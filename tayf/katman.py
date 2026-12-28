@@ -33,6 +33,7 @@ import akis
 import dosya
 import efekt
 import eklenti
+import gecis
 import hareket
 import islem
 import klasor
@@ -223,8 +224,13 @@ KAPLAR = {"duz": (Qt.FlatCap, "butt"), "kare": (Qt.SquareCap, "square")}  # "kap
 KOSELER = {"yuvarlak": (Qt.RoundJoin, "round"), "kesik": (Qt.BevelJoin, "bevel")}  # "kose": yoksa sivri
 
 
+#          "kural": "sar" ise üst üste binen parçalar delik olmaz (şekle çevrilen yazı).
+
+
 def yol_kur(v):
     yol = QPainterPath()
+    if v.get("kural"):
+        yol.setFillRule(Qt.WindingFill)
     for y in v["yollar"]:
         n = y["n"]
         yol.moveTo(n[0][0], n[0][1])
@@ -353,16 +359,21 @@ def yoldan(yol):
     return sonuc
 
 
-@lru_cache(64)
-def _kavis_yolu(metin, aile, boy, kalin, italik, kavis, harf):
-    """Yazıyı yaya oturtur (100: tam çembere yakın, eksi: aşağı kavis). Kutusu (0, 0)'dan başlayan yol."""
+def _kavis_duzu(metin, aile, boy, kalin, italik, kavis, harf):
+    """Kavisin ölçüleri: (düz yazının yolu, yayın yarıçapı, satırların yüksekliği)."""
     f = Katman("", 0, 0, yazi={"font": aile, "boy": boy, "kalin": kalin, "italik": italik, "harf": harf})._font()
     olcu, duz, satirlar = QFontMetricsF(f), QPainterPath(), metin.split("\n")
     for i, s in enumerate(satirlar):
         duz.addText(-olcu.horizontalAdvance(s) / 2, olcu.ascent() + i * olcu.lineSpacing(), f, s)
     en = max(max(olcu.horizontalAdvance(s) for s in satirlar), 1)
     yuk = len(satirlar) * olcu.lineSpacing()
-    r = math.copysign(max(en / (abs(kavis) / 100 * 1.9 * math.pi), yuk * 0.75), kavis)
+    return duz, math.copysign(max(en / (abs(kavis) / 100 * 1.9 * math.pi), yuk * 0.75), kavis), yuk
+
+
+@lru_cache(64)
+def _kavis_yolu(metin, aile, boy, kalin, italik, kavis, harf):
+    """Yazıyı yaya oturtur (100: tam çembere yakın, eksi: aşağı kavis). Kutusu (0, 0)'dan başlayan yol."""
+    duz, r, yuk = _kavis_duzu(metin, aile, boy, kalin, italik, kavis, harf)
     yol = QPainterPath()
     yol.setFillRule(Qt.WindingFill)
     for p in duz.toSubpathPolygons(QTransform.fromScale(4, 4)):
@@ -374,6 +385,100 @@ def _kavis_yolu(metin, aile, boy, kalin, italik, kavis, harf):
         yol.closeSubpath()
     k = yol.boundingRect()
     return yol.translated(-k.x(), -k.y())
+
+
+def _kavis_egrisi(boy, duz, r, yuk):
+    """_kavis_yolu'nun az noktalı hâli: kenarlar kısa doğrulara bölünmez, eğri kalır. Yazı şekle çevrilince noktaları elle düzenlenebilsin."""
+    def f(p, *yonler):
+        """Noktanın yaydaki yeri ve yönlerin oradaki karşılığı."""
+        a, u = p[0] / r, r - (p[1] - yuk / 2)
+        si, co = math.sin(a), math.cos(a)
+        return np.array([u * si, -u * co]), *(np.array([u * co / r * d[0] - si * d[1], u * si / r * d[0] + co * d[1]]) for d in yonler)
+    yol, i, bas = QPainterPath(), 0, None
+    while i < duz.elementCount():
+        e = duz.elementAt(i)
+        q = np.array([e.x, e.y])
+        i += 1
+        if e.isMoveTo():
+            bas = q
+            yol.moveTo(*f(q)[0])
+            continue
+        if e.isCurveTo():
+            P = [bas, q, *(np.array([duz.elementAt(j).x, duz.elementAt(j).y]) for j in (i, i + 1))]
+            i += 2
+        else:
+            P = [bas, bas + (q - bas) / 3, bas + (q - bas) * 2 / 3, q]
+        bas = P[3]
+        for n in range(max(1, math.ceil(sum(np.hypot(*(b - a)) for a, b in zip(P, P[1:])) / (boy * 0.4))), 0, -1):
+            A = [a + (b - a) / n for a, b in zip(P, P[1:])]  # baştan 1/n'lik parça (de Casteljau)
+            B = [a + (b - a) / n for a, b in zip(A, A[1:])]
+            q = B[0] + (B[1] - B[0]) / n
+            p0, d0 = f(P[0], A[0] - P[0])
+            p1, d1 = f(q, B[0] - q)
+            yol.cubicTo(*(p0 + d0), *(p1 + d1), *p1)
+            P = [q, B[1], A[2], P[3]]
+    return yol
+
+
+def _biner(yol):
+    """Yolun parçaları üst üste biniyor mu: iki doldurma kuralı farklı mı çiziyor?"""
+    r = yol.boundingRect()
+    o, L = min(4.0, math.sqrt(4e6 / max(r.width() * r.height(), 1))), []
+    for kural in (Qt.OddEvenFill, Qt.WindingFill):
+        p, im = QPainterPath(yol), bos(math.ceil(r.width() * o) + 2, math.ceil(r.height() * o) + 2)
+        p.setFillRule(kural)
+        c = QPainter(im)
+        c.scale(o, o)
+        c.translate(-r.topLeft())
+        c.fillPath(p, Qt.black)
+        c.end()
+        L.append(dizi(im)[..., 3].copy())
+    return np.count_nonzero(L[0] != L[1]) > 3
+
+
+def _binenleri_birlestir(yol):
+    """Yalnız çizgisi görünen yazı: üst üste binen parçaların içeride kalan kenarı görünmesin. Qt birleştirince eğriyi sık noktaya böler,
+    o yüzden yalnız binenler birleşir."""
+    kumeler, sonuc = [], []
+    for y in yoldan(yol):
+        r = yol_kur({"yollar": [y]}).boundingRect()
+        yakin = [x for x in kumeler if x[0].intersects(r)]
+        kumeler = [x for x in kumeler if not any(x is z for z in yakin)]
+        for x in yakin:
+            r = r.united(x[0])
+        kumeler.append((r, [*(z for x in yakin for z in x[1]), y]))
+    for _, yollar in kumeler:
+        p = yol_kur({"yollar": yollar, "kural": "sar"})
+        sonuc += yoldan(p.simplified()) if _biner(p) else yollar
+    return sonuc
+
+
+def yazidan_sekil(k):
+    """Yazı katmanı -> aynı yerde, aynı görünen şekil katmanları, alttan üste; en üstteki harflerin kendisi. Bulanık gölge ve ışık gelmez (yaziefekt.stil)."""
+    y, (w, h), yol, sonuc = k.yazi, k.boyut(), k._yazi_yolu(), []
+    if y.get("kavis"):
+        egri = _kavis_egrisi(y["boy"], *_kavis_duzu(*(y[a] for a in ("metin", "font", "boy", "kalin", "italik", "kavis")), y.get("harf", 0)))
+        yol = egri.translated(yol.boundingRect().center() - egri.boundingRect().center())
+    parcalar = yaziefekt.sekiller(yol, y, k._satir_kutulari())
+    for p, dolgu, cizgi, kalin, opak in parcalar:
+        yollar = _binenleri_birlestir(yol) if p is parcalar[-1][0] and cizgi else yoldan(p)
+        if not yollar:
+            return []
+        for x in yollar:
+            x["kapali"] = True
+        v = {"yollar": yollar, "dolgu": dolgu, "cizgi": cizgi, "kalinlik": kalin or max(1, y["boy"] / 40), "w": w, "h": h, "kose": "yuvarlak"}
+        if dolgu and _biner(p):
+            v["kural"] = "sar"
+        s = type(k)(k.ad, k.x, k.y, vektor=v)
+        for a in ("olcek", "aci", "pers", "karisim", "gorunur", "kirp", "grup", "klasor"):
+            setattr(s, a, getattr(k, a))
+        s.opaklik, s.hareket = k.opaklik * opak, copy.copy(k.hareket)
+        s.oturt()
+        sonuc.append(s)
+    e = y.get("efekt")
+    if e and e["tur"] == "gecis":
+        sonuc[-1].vektor["gecis"] = {"renk": e["renk"], "aci": e["aci"], "daire": False}
+    return sonuc
 
 
 def vektor_katmani(ad, yollar, dolgu, cizgi, kalinlik):
@@ -1026,7 +1131,7 @@ def svg(katmanlar, w, h):
         if k.ayar or k.stil or k.kirp and kirpma is None:
             raise ValueError("Ayar katmanı, katman efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
         if kirpma is not None:
-            s.append(f'<clipPath id="k{i}"><path d="{_svg_yol(kirpma)}" clip-rule="evenodd"/></clipPath><g clip-path="url(#k{i})">')
+            s.append(f'<clipPath id="k{i}"><path d="{_svg_yol(kirpma)}" clip-rule="{'nonzero' if kirpma.fillRule() == Qt.WindingFill else 'evenodd'}"/></clipPath><g clip-path="url(#k{i})">')
         T = k.matris()
         s.append(f'<g transform="matrix({T.m11():.6f} {T.m12():.6f} {T.m21():.6f} {T.m22():.6f} {T.dx():.3f} {T.dy():.3f})" '
                  f'opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM[k.karisim]}">')
@@ -1043,18 +1148,25 @@ def svg(katmanlar, w, h):
                          f'<stop offset="1" stop-color="{v["gecis"]["renk"]}"/></{tur}Gradient>')
                 dolgu = f"url(#r{i})"
             kesik = f' stroke-dasharray="{" ".join(f"{x * v["kalinlik"]:.3f}" for x in kesik_boylari(v))}"' if v.get("kesik") else ""
-            bicim = {"ek": kesik, "uc": KAPLAR.get(v.get("kap"), (0, "round"))[1], "birlesim": KOSELER.get(v.get("kose"), (0, "miter"))[1]}
+            kural = "nonzero" if v.get("kural") else "evenodd"
+            bicim = {"kural": kural, "ek": kesik, "uc": KAPLAR.get(v.get("kap"), (0, "round"))[1], "birlesim": KOSELER.get(v.get("kose"), (0, "miter"))[1]}
             if uclar.isEmpty():
                 s.append(yol(d, dolgu, v["cizgi"], v["kalinlik"], **bicim))
             else:  # uçlu çizgi dolgudan ayrı yazılır: yolu biraz kısadır
                 if dolgu:
-                    s.append(yol(d, dolgu))
+                    s.append(yol(d, dolgu, kural=kural))
                 s += yol(_svg_yol(cizgi), None, v["cizgi"], v["kalinlik"], **bicim), yol(_svg_yol(uclar), v["cizgi"], kural="nonzero")
-        elif k.yazi and k.yazi.get("efekt"):  # ışıltı, yankı gibi efektlerin SVG karşılığı yok: iki kat büyük resim olarak girer
+        elif k.yazi and k.yazi.get("efekt") and k.yazi["efekt"]["tur"] != "gecis":  # ışıltı, yankı gibi efektlerin SVG karşılığı yok: iki kat büyük resim olarak girer
             _, im = k._yazi_resmi(2)
             s.append(_svg_resim(im, *k.boyut(), k.ad))
         elif k.yazi:
-            y, d = k.yazi, _svg_yol(k._yazi_yolu())
+            y, harfler = k.yazi, k._yazi_yolu()
+            d, dolgu = _svg_yol(harfler), y["renk"]
+            if y.get("efekt"):
+                a, b = yaziefekt.gecis_ucu(harfler, y["efekt"])
+                s.append(f'<linearGradient id="r{i}" gradientUnits="userSpaceOnUse" x1="{a.x():.3f}" y1="{a.y():.3f}" x2="{b.x():.3f}" y2="{b.y():.3f}">'
+                         f'<stop offset="0" stop-color="{dolgu}"/><stop offset="1" stop-color="{y["efekt"]["renk"]}"/></linearGradient>')
+                dolgu = f"url(#r{i})"
             kenar = 2 * y.get("kenar", 0)
             if y.get("golge"):
                 kay = y["boy"] * 0.05
@@ -1064,7 +1176,7 @@ def svg(katmanlar, w, h):
                              f' transform="translate({kay:.3f} {kay:.3f})" opacity="0.75" filter="url(#g{i})"'))
             if kenar:
                 s.append(yol(d, None, y.get("kenar_renk", "#000000"), kenar, "nonzero", "round"))
-            s.append(yol(d, y["renk"], kural="nonzero"))
+            s.append(yol(d, dolgu, kural="nonzero"))
         else:
             a = dizi(k.im)[:, :k.im.width()].copy()  # QImage belleği kopyalamaz, dizi yaşamalı
             if k.maske:
@@ -1129,7 +1241,13 @@ def metin_kutusu(y):
     en, yuk, aralik = float(y["en"]), float(y["yuk"]), float(y["aralik"])
     if not (0 < en <= 30000 and 0 < yuk <= 30000 and 10 <= aralik <= 1000 and y["hiza"] in HIZALAR):
         raise ValueError("metin kutusu geçersiz")
-    return {"en": en, "yuk": yuk, "aralik": aralik, "hiza": y["hiza"]}
+    d, g = {"en": en, "yuk": yuk, "aralik": aralik, "hiza": y["hiza"]}, y.get("izgara")
+    if g is not None:  # taban çizgisi ızgarası: (çizgilerin arası, ilk çizgi), sayfanın pikseli
+        adim, bas = map(float, g)
+        if not (1 <= adim <= 30000 and 0 <= bas <= 30000):
+            raise ValueError("taban çizgisi ızgarası geçersiz")
+        d["izgara"] = adim, bas
+    return d
 
 
 def aci_oturt(aci, tuslar):
@@ -1181,6 +1299,16 @@ def _cizgi_oku(v):
     return d
 
 
+def _barkod_oku(b):
+    import barkod  # barkod bu modülü kullanıyor
+    return (d := barkod.oku(b)) and {**d, "ince": min(max(_sayi_oku(b.get("ince", 4)), 0.01), 1000)}
+
+
+def _cizelge_oku(c):
+    import cizelge  # cizelge bu modülü kullanıyor
+    return cizelge.oku(c)
+
+
 def _vektor_oku(v, derin=0):
     sayi, renk = _sayi_oku, _renk_oku
     yollar = [{"kapali": bool(y["kapali"]), "n": [[sayi(x) for x in n] for n in y["n"]]} for y in v["yollar"]]
@@ -1191,7 +1319,10 @@ def _vektor_oku(v, derin=0):
             "kalinlik": min(max(sayi(v["kalinlik"]), 0.01), 5000), "w": sayi(v["w"]), "h": sayi(v["h"]),
             **({"gecis": {"renk": renk(str(g["renk"])), "aci": sayi(g["aci"]) % 360, "daire": bool(g["daire"])}} if g else {}),
             **_cizgi_oku(v),
+            **({"kural": "sar"} if v.get("kural") == "sar" else {}),
             **({"qr": str(v["qr"])[:2000]} if v.get("qr") else {}),
+            **({"barkod": b} if v.get("barkod") and (b := _barkod_oku(v["barkod"])) else {}),
+            **({"cizelge": c} if v.get("cizelge") and (c := _cizelge_oku(v["cizelge"])) else {}),
             **({"parcalar": [_parca_oku(d, derin + 1) for d in v["parcalar"]], "yer": [sayi(x) for x in v["yer"]][:4]}
                if derin < 20 and v.get("parcalar") and len(v.get("yer") or ()) == 4 else {})}
 
@@ -1275,6 +1406,7 @@ class Sahne(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self.olcek() * 1.25 ** adim, yer))
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.w = self.h = 0
@@ -1385,12 +1517,15 @@ class Sahne(QWidget):
     def sigdir_orani(self):
         return min(max(self.width() - 40, 1) / self.w, max(self.height() - 40, 1) / self.h)
 
+    def sigdir_merkezi(self):
+        return QPointF(self.w / 2, self.h / 2)
+
     def olcek(self):
         return self.oran or self.sigdir_orani()
 
     def gorunus(self):
         """Tuval pikseli -> ekran."""
-        m = self.merkez if self.oran else QPointF(self.w / 2, self.h / 2)
+        m = self.merkez if self.oran else self.sigdir_merkezi()
         s = self.olcek()
         return QTransform().translate(self.width() / 2, self.height() / 2).scale(s, s).translate(-m.x(), -m.y())
 
@@ -1400,6 +1535,7 @@ class Sahne(QWidget):
     def yakinlas(self, oran, pos=None):
         if not self.w:
             return
+        self.tekerlek.kes()
         pos = pos or QPointF(self.width() / 2, self.height() / 2)
         q = self.tuvale(pos)
         self.oran = None if oran is None or oran <= self.sigdir_orani() else min(oran, 16)
@@ -1409,7 +1545,7 @@ class Sahne(QWidget):
 
     def wheelEvent(self, e):
         if self.w:
-            self.yakinlas(self.olcek() * 1.25 ** (e.angleDelta().y() / 120), QPointF(e.pos()))
+            self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.pos()), abs(e.angleDelta().y()) < 60)
 
     def resizeEvent(self, e):
         self.gorunum.emit()
@@ -1787,7 +1923,7 @@ class Sahne(QWidget):
         self.son_ekran = pos
         if e.button() == Qt.MiddleButton:
             if not self.oran:
-                self.oran, self.merkez = self.sigdir_orani(), QPointF(self.w / 2, self.h / 2)
+                self.oran, self.merkez = self.sigdir_orani(), self.sigdir_merkezi()
             self.tut = "el"
             return
         if e.button() == Qt.RightButton and not self.tut:
@@ -1992,6 +2128,9 @@ class Sahne(QWidget):
         c.setPen(QPen(QColor(255, 70, 70, 130), max(1, self.boy * self.olcek()), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         c.drawPolyline(n) if n.size() > 1 else c.drawPoint(n[0])
 
+    def yan_ciz(self, c, T):
+        """Tuvalin yanına, seçim çerçevesinin altına çizilecekler (Ulukayın'da karşı sayfa)."""
+
     def paintEvent(self, _):
         c, zemin = QPainter(self), QColor(tema.FOTO_ZEMIN if self.foto else tema.TUVAL)
         if not self.w:
@@ -2003,6 +2142,7 @@ class Sahne(QWidget):
         boy = math.ceil(self.width() * o), math.ceil(self.height() * o)
         c.drawImage(QPointF(0, 0), self.birlesim.al(self.cizilecek(), T, alan, boy, o, self.olcek() * o, zemin, self.kareli, boyanan, self.kirli))
         self.kirli = QRectF() if boyanan else None
+        self.yan_ciz(c, T)
         c.setRenderHint(QPainter.Antialiasing)
         if self.secim is not None:
             self._karincalar(c, self._secim_cizgisi(T))
@@ -2225,6 +2365,35 @@ class SecimPenceresi(QDialog):
 
 # ---------- pencere ----------
 
+class YuzeyPenceresi(QDialog):
+    """Tasarımı alttaki kumaşın ya da kâğıdın kırışığına ve gölgesine uydurur; tuvalde canlı görünür."""
+
+    def __init__(self, ebeveyn, yuzey, dene):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Alttaki yüzeye uydur")
+        self.setFixedWidth(360)
+        self.yuzey, self.dene = yuzey, dene
+        self.kirisik, self.golge = (Kaydirici(ad, 0, 100, 1, v, arac=True) for ad, v in (("Kırışık", 50), ("Gölge ve ışık", 70)))
+        self.bekle = QTimer(self, singleShot=True, interval=60, timeout=self.uygula)
+        f = QVBoxLayout(self)
+        for k in (self.kirisik, self.golge):
+            k.degisti.connect(lambda _: self.bekle.start())
+            f.addWidget(k)
+        f.addWidget(QLabel("Katmanın aslı gizlenir, silinmez.", objectName="ipucu"))
+        f.addWidget(_dugmeler(self))
+        self.uygula()
+
+    def uygula(self):
+        self.bekle.stop()
+        a = self.yuzey.uydur(self.kirisik.deger(), self.golge.deger())
+        self.dene(QImage(a.tobytes(), a.shape[1], a.shape[0], a.shape[1] * 4, BICIM).copy())
+
+    def accept(self):
+        if self.bekle.isActive():
+            self.uygula()
+        super().accept()
+
+
 class Studyo(klasor.Klasorlu, AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
     BOS_LISTE = "Henüz katman yok."
@@ -2401,6 +2570,7 @@ class Studyo(klasor.Klasorlu, AnaPencere):
             v.addLayout(s)
             v.addWidget(self.geri_ayir_d)
         d.addWidget(self.vektor_panel)
+        self._yazi_gor_kur(d)
         self.ayar_ic, self.ayar_kurulu, self.kanal = QVBoxLayout(), None, 0
         self.ayar_ic.setSpacing(5)
         v = kart(d, "Ayar")
@@ -2510,6 +2680,32 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.addDockWidget(Qt.RightDockWidgetArea, dok)
         self.resizeDocks([dok], [310], Qt.Horizontal)
 
+    def _yazi_gor_kur(self, d):
+        """Seçili yazının görünüşü: hazır efekt (renk geçişi, gölge, neon...), dış çizgi ve düz gölge."""
+        f = kart(d, "Yazı görünüşü")
+        self.yazi_gor_panel = f.parentWidget()
+        self.efekt_tur = QComboBox()
+        self.efekt_tur.setAccessibleName("Yazı efekti")
+        self.efekt_tur.addItem("Efekt yok", None)
+        for tur, (ad, *_) in yaziefekt.TURLER.items():
+            self.efekt_tur.addItem("Renk geçişi" if tur == "gecis" else ad, tur)
+        self.efekt_tur.activated.connect(lambda _: self.efekt_sec(self.efekt_tur.currentData()))
+        f.addWidget(self.efekt_tur)
+        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(objectName="bosluk"), None, {}
+        QVBoxLayout(self.efekt_panel).setContentsMargins(0, 0, 0, 0)
+        f.addWidget(self.efekt_panel)
+        self.yazi_kenar = Kaydirici("Dış çizgi", 0, 200, 1, 0, arac=True, birim=" px")
+        self.yazi_kenar.degisti.connect(lambda v: self._yazi_gor_yaz(lambda y: {"kenar": round(v)}))
+        self.yazi_kenar_renk, self.yazi_golge = QPushButton(" Çizgi rengi"), QCheckBox("Gölge")
+        self.yazi_kenar_renk.clicked.connect(self._yazi_kenar_rengi)
+        self.yazi_golge.clicked.connect(lambda ac: self._yazi_gor_yaz(lambda y: {"golge": ac}))
+        self.yazi_golge.setToolTip("Hafif, siyah gölge. Rengi ve uzaklığı ayarlanan gölge için efektlerden Gölge'yi seç.")
+        cevir = QPushButton(tema.simge("sekil"), " Şekle çevir")
+        cevir.setToolTip("Harfler noktalarıyla düzenlenen şekle döner; metni artık değiştirilemez")
+        cevir.clicked.connect(lambda: self.yaziyi_cevir())
+        for o in (self.yazi_kenar, self.yazi_kenar_renk, self.yazi_golge, cevir):
+            f.addWidget(o)
+
     def _menu_kur(self):
         E, cubuk = self._eylem, self.menuBar()
         m = cubuk.addMenu("&Dosya")
@@ -2528,6 +2724,9 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
         E(m, "Şablon olarak kaydet...", self.sablon_kaydet)
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
+        if not self.CIZIM:
+            E(m, "Mockup: ürünün üstünde göster...", self.mockup, foto=False).setIcon(tema.simge("mockup"))
         if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
         g = self._gonder_menusu(m)
@@ -2570,11 +2769,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                                E(m, "Maske ekle (seçim varsa ondan)", self.maske_ekle)]  # klasör ya da birden çok katman seçiliyken kapalı
             self.maske_eylem = [E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
             m.addSeparator()
-            self.tek_katman.append(E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir))
+            self.tek_katman += [E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir), E(m, "Alttaki yüzeye uydur (kırışık, gölge)...", self.yuzeye_uydur)]
             self.eklenti_menu = m.addMenu("Eklentiler")
             self.eklenti_menu.aboutToShow.connect(self._eklenti_menu_doldur)
         m.addSeparator()
-        tek = [E(m, "Yazıyı düzenle...", lambda: self._yazi_duzenle(self.s.katman())), E(m, "Yatay çevir", lambda: self.ayna(True)),
+        tek = [E(m, "Yazıyı düzenle...", lambda: self._yazi_duzenle(self.s.katman())), E(m, "Yazıyı şekle çevir", self.yaziyi_cevir), E(m, "Yatay çevir", lambda: self.ayna(True)),
                E(m, "Dikey çevir", lambda: self.ayna(False)), E(m, "Konum ve boyutu sıfırla", self.konum_sifirla)]
         if not self.CIZIM:
             self.e_kose = E(m, "Köşelerinden çek (perspektif)", self._kose_kipi, "Ctrl+T", True)
@@ -2778,12 +2977,24 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         """Başka modüle giden resim; gönderilemiyorsa None."""
         return birlestir(self.s.katmanlar, self.s.w, self.s.h)
 
+    def _butun_resim(self):
+        """Mockup'a giden resim."""
+        return self._tek_resim()
+
     def _resim_gonder(self, hedef):
         self._bekleyeni_yaz()
         self.s.kalem_birak()
         im = []
-        if self._dene("Gönderilemedi", lambda: im.append(self._tek_resim())) and im[0]:
+        if self._dene("Gönderilemedi", lambda: im.append(self._butun_resim() if hedef == "mockup" else self._tek_resim())) and im[0]:
             self.resim_gonderildi.emit(hedef, im[0], Path(self.ad).stem)
+
+    def mockup(self, im=None, ad=None):
+        """Tasarımı telefon, kupa gibi bir ürünün üstünde gösteren pencere. im verilmezse açık iş, o da yoksa pencerede dosya seçilir."""
+        from mockuppencere import MockupPenceresi
+        if not im and self.s.w:
+            self._bekleyeni_yaz()
+            im, ad = birlestir(self.s.katmanlar, self.s.w, self.s.h), Path(self.ad).stem
+        MockupPenceresi(self, im, ad or "tasarım").exec_()
 
     def resim_koy(self, im, ad, bagli=None):
         """Resmi tuvale sığdırıp ortaya yeni katman olarak koyar."""
@@ -3052,8 +3263,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
 
     def onizle(self):
         """Çıktının kendisini tam ekran gösterir."""
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _onizlenen(self):
         self._bekleyeni_yaz()
-        Onizleme(self, self.ad, lambda _: birlestir(self.s.katmanlar, self.s.w, self.s.h)).exec_()
+        return self.ad, lambda _: birlestir(self.s.katmanlar, self.s.w, self.s.h)
 
     son_tur = ""  # son dışa aktarmada seçilen tür
 
@@ -3081,7 +3295,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def resim_yaz(self, yol, im=None):
         dosya.kaynak_mi(self.kaynak, yol)
         im = (im or birlestir(self.s.katmanlar, self.s.w, self.s.h)).convertToFormat(QImage.Format_RGBA8888)
-        r = Image.fromarray(dizi(im)[:, :self.s.w].copy())
+        r = Image.fromarray(dizi(im)[:, :im.width()].copy())
         t = io.BytesIO()
         if yol.lower().endswith(".png"):
             r.save(t, "PNG", icc_profile=dosya.SRGB.tobytes())
@@ -3271,6 +3485,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 o.setVisible(bool(v["cizgi"]) and not all(y["kapali"] for y in v["yollar"]))
                 o.setCurrentIndex(o.findData(u))
             self.geri_ayir_d.setVisible(self.CIZIM and bool(v.get("parcalar")))
+        self._yazi_gor_goster(k)
         maske = bool(k and k.maske)
         self.maske_ekle_d.setVisible(bool(k and (k.im or k.ayar) and not maske))
         self.arka_sil_d.setVisible(bool(k and k.im) and not self.CIZIM)
@@ -3503,6 +3718,78 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         r = QColorDialog.getColor(QColor(self.s.katman().vektor[alan] or self.s.renk), self, baslik)
         if r.isValid():
             self._vektor_yaz(**{alan: r.name()})
+
+    # --- yazının görünüşü ---
+
+    def _yazi_uygula(self, k, d):
+        """Yazının alanlarını değiştirir; ortası yerinde kalır."""
+        k.yazi = {**k.yazi, **d}
+        k.degisti()
+
+    def _yazi_gor_yaz(self, f):
+        """Seçili yazılara f(yazı) alanlarını yazar."""
+        for x in self._hedefler():
+            if x and x.yazi:
+                self._yazi_uygula(x, f(x.yazi))
+        self.s.update()
+        self.bekle.start()
+        self._katman_goster()
+
+    def efekt_sec(self, tur):
+        self._yazi_gor_yaz(lambda y: {"efekt": tur and yaziefekt.yeni(tur, y["renk"])})
+
+    def _efekt_ayarla(self, alan, v):
+        """Kaydırıcı yalnız aynı efekti taşıyan yazılara işler."""
+        tur = self.efekt_kurulu
+        self._yazi_gor_yaz(lambda y: {"efekt": {**y["efekt"], alan: v}} if (y.get("efekt") or {}).get("tur") == tur else {})
+
+    def _efekt_rengi(self, alan, ad):
+        r = QColorDialog.getColor(QColor(self.s.katman().yazi["efekt"][alan]), self, ad)
+        if r.isValid():
+            self._efekt_ayarla(alan, r.name())
+
+    def _yazi_kenar_rengi(self):
+        r = QColorDialog.getColor(QColor(self.s.katman().yazi.get("kenar_renk", "#000000")), self, "Dış çizginin rengi")
+        if r.isValid():
+            self._yazi_gor_yaz(lambda y: {"kenar_renk": r.name()})
+
+    def _yazi_gor_goster(self, k):
+        y = k and k.yazi
+        self.yazi_gor_panel.setVisible(bool(y))
+        if not y:
+            return
+        self.yazi_gor_panel.setEnabled(not k.kilit)
+        self._efekt_goster(y.get("efekt"))
+        cizgili = self.efekt_kurulu not in ("bos", "kayik")  # içi boş yazı zaten çizgiden ibaret
+        self.yazi_kenar.yaz(y.get("kenar", 0))
+        self.yazi_kenar.setVisible(cizgili)
+        self.yazi_kenar_renk.setVisible(cizgili and bool(y.get("kenar")))
+        self.yazi_kenar_renk.setIcon(tema.renk_simgesi(y.get("kenar_renk", "#000000")))
+        self.yazi_golge.setChecked(bool(y.get("golge")))
+        self.yazi_golge.setVisible(self.efekt_kurulu in (None, "gecis"))
+
+    def _efekt_goster(self, e):
+        """Seçili yazının efekti ve yalnız o efektin ayarları."""
+        tur = e["tur"] if e else None
+        self.efekt_tur.setCurrentIndex(self.efekt_tur.findData(tur))
+        if self.efekt_kurulu != tur:
+            d = self.efekt_panel.layout()
+            while d.count():
+                o = d.takeAt(0).widget()
+                o.hide()
+                o.deleteLater()
+            self.efekt_kurulu, self.efekt_kutu = tur, {}
+            for a, ad, _ in yaziefekt.TURLER[tur][1] if tur else ():
+                b = self.efekt_kutu[a] = QPushButton(f" {ad}")
+                b.clicked.connect(lambda _, a=a, ad=ad: self._efekt_rengi(a, ad))
+                d.addWidget(b)
+            for a, ad, az, cok, ilk in yaziefekt.TURLER[tur][2] if tur else ():
+                b = self.efekt_kutu[a] = Kaydirici(ad, az, cok, 1, ilk, arac=True)
+                b.degisti.connect(lambda v, a=a: self._efekt_ayarla(a, v))
+                d.addWidget(b)
+        self.efekt_panel.setVisible(bool(tur))
+        for a, b in self.efekt_kutu.items():
+            b.yaz(e[a]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(e[a]))
 
     # --- ayar katmanı ve efektler ---
 
@@ -3898,6 +4185,38 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         k.x, k.y, k.olcek, k.aci, k.pers = self.s.w / 2, self.s.h / 2, 1.0, 0.0, None
         self.adim()
 
+    def yuzeye_uydur(self):
+        """Seçili katmanın, alttakilerin kırışığını ve gölgesini taşıyan resmini üstüne koyar; aslı gizlenir."""
+        from mockup import Yuzey
+        s, k = self.s, self.s.katman()
+        alt = [x for x in s.katmanlar[:s.aktif] if x.gorunuyor()]
+        if k.ayar or not alt or not k.gorunuyor():
+            self.statusBar().showMessage("Ayar katmanı uydurulmaz." if k.ayar else "Önce katmanı görünür yap." if not k.gorunuyor() else "Altında uyacağı bir fotoğraf yok.", 6000)
+            return
+        self._bekleyeni_yaz()
+        d = k.kopya()
+        d.opaklik, d.karisim, d.stil, d.klasor, d.kirp = 1.0, "Normal", None, None, False
+        yuzey = []
+        if not self._dene("Uydurulamadı", lambda: yuzey.append(Yuzey(dizi(birlestir([d], s.w, s.h))[:, :s.w], dizi(birlestir(alt, s.w, s.h))[:, :s.w]))):
+            return
+        y, x = yuzey[0].yer
+        yeni = k.kopya()
+        yeni.ad, yeni.yazi, yeni.vektor, yeni.maske, yeni.bagli, yeni.pers, yeni.olcek, yeni.aci = f"{k.ad} (uydurulmuş)", None, None, None, None, None, 1.0, 0.0
+        yeni.gorunur = True
+
+        def dene(im):
+            yeni.im, yeni.x, yeni.y = im, x.start + im.width() / 2, y.start + im.height() / 2
+            yeni.degisti()
+            s.update()
+        eski, sira = s.katmanlar, s.aktif
+        s.katmanlar = [*eski[:sira + 1], yeni, *eski[sira + 1:]]
+        s.aktif, k.gorunur = sira + 1, False
+        if YuzeyPenceresi(self, yuzey[0], dene).exec_() == QDialog.Accepted:
+            self.adim()
+        else:
+            s.katmanlar, s.aktif, k.gorunur = eski, sira, True
+            self._yenile()
+
     def ayna(self, yatay):
         k = self.s.katman()
         if k.vektor:
@@ -3960,6 +4279,48 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             k.degisti()
             k.ad = k.yazi["metin"].split("\n")[0][:24]
             self.adim()
+
+    def _cevrilmez(self, k):
+        """Yazı şekle çevrilemiyorsa nedeni."""
+        return "Yazı kilitli. Önce Katman menüsünden kilidini aç." if k.kilit else ""
+
+    def yaziyi_cevir(self):
+        """Seçili yazıları, harflerinin noktaları düzenlenebilen şekillere çevirir. Efekti olan yazı birkaç şekil olur."""
+        self.s.kalem_birak()
+        self._bekleyeni_yaz()
+        L, s, yeni, kayip = [k for k in self._hedefler() if k and k.yazi], self.s, [], False
+        neden = "Önce bir yazı seç." if not L else next(filter(None, map(self._cevrilmez, L)), "")
+        if neden:
+            s.mesaj.emit(neden)
+            return
+        for k in L:
+            p = yazidan_sekil(k)
+            if not p:
+                continue
+            isik = yaziefekt.stil(k.yazi, k.olcek)
+            if k.stil or isik and not self.CIZIM:  # en alttaki parçanın çevresi hepsininkidir
+                d = efekt.stil(k.stil)
+                for tur, alan in isik.items() if not self.CIZIM else ():
+                    if not d[tur]["ac"]:
+                        d[tur] = {**alan, "ac": True}
+                p[0].stil = efekt.stil(d)
+            kayip = kayip or bool(self.CIZIM and isik)
+            if self.CIZIM and len(p) > 1 and not k.grup:
+                no = max(x.grup for x in s.katmanlar) + 1
+                for x in p:
+                    x.grup = no
+            i = next(i for i, x in enumerate(s.katmanlar) if x is k)
+            s.katmanlar[i:i + 1] = p
+            yeni += p
+        if not yeni:
+            s.mesaj.emit("Yazıda çizilecek harf yok.")
+            return
+        s.aktif = next(i for i, x in enumerate(s.katmanlar) if x is yeni[-1])
+        if self.CIZIM:
+            s.ek = yeni if len(yeni) > 1 else []
+        self.adim()
+        s.mesaj.emit("Yazı şekle çevrildi." + (" Bulanık gölge ve ışık şekle geçmez." if kayip else "")
+                     + (" Noktalarını Kalem ile düzenleyebilirsin; geri almak için Ctrl+Z." if self.CIZIM else " Geri almak için Ctrl+Z."))
 
     def yenilikler(self):
         from egitim import yenilik_studyo

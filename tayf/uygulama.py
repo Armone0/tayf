@@ -41,6 +41,7 @@ import eklenti
 import gecis
 import islem
 import komutara
+import menuisik
 import moduller
 import kutucek
 import simgehalka
@@ -143,6 +144,8 @@ class Pencere(AnaPencere):
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
         self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.video = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
+        self.bag_isci = Isci(self, True)  # Ulukayın'daki bağlı fotoğrafları yeniler
+        self.bag_isci.bitti.connect(self._sayfa_tazelendi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
         self.kopya_isci, self.kiyas = Isci(self, True), None  # kiyas: Yan yana'nın solunda duran kopyanın sırası, None öncesi
@@ -154,7 +157,7 @@ class Pencere(AnaPencere):
         self.coklu_isci.bitti.connect(self._coklu_bitti)
         self.coklu_isci.hata.connect(self._coklu_hata)
         self.egitim_bekliyor = False
-        for i in (self.ciz_isci, self.parca_isci, self.studyo_isci, self.hazir_isci, self.kopya_isci):
+        for i in (self.ciz_isci, self.parca_isci, self.studyo_isci, self.hazir_isci, self.kopya_isci, self.bag_isci):
             i.hata.connect(lambda _, h: self.statusBar().showMessage("Görüntü işlenemedi: " + h, 10000))
 
         self.canli = Canli(self, VERI)
@@ -217,6 +220,7 @@ class Pencere(AnaPencere):
         g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
         self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         self.e_toplu = E(m, "Toplu iş...", self.toplu_is, "Ctrl+Shift+T")
         self.e_toplu.setIcon(tema.simge("adimlar"))
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
@@ -367,7 +371,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.27</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 2.29</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
@@ -486,7 +490,7 @@ class Pencere(AnaPencere):
         d.setSpacing(0)
 
         def ac(v):
-            ic.setVisible(v)
+            gecis.bolumu_ac(b, ic, v)
             b.setIcon(tema.simge("acik" if v else "kapali", tema.YAZI2, tema.YAZI2))
         b.toggled.connect(ac)
         self.panel.addWidget(b)
@@ -875,7 +879,7 @@ class Pencere(AnaPencere):
         for ad in ("Ton eğrisi", "Renklendirme"):
             b, w = QPushButton(ad, checkable=True), QWidget()
             b.setToolTip(f"{ad}: yalnız seçili yerde. Yanındaki nokta, ayar verildiğini gösterir")
-            b.toggled.connect(w.setVisible)
+            b.toggled.connect(lambda v, b=b, w=w: gecis.bolumu_ac(b, w, v))
             w.hide()
             y = QVBoxLayout(w)
             y.setContentsMargins(0, 8, 0, 0)
@@ -1109,6 +1113,8 @@ class Pencere(AnaPencere):
     def _adlandirildi(self, yeni):
         """Şerit ve toplu geri alma eski yolu tutmasın: {eski: yeni}"""
         self.toplu_geri = {yeni.get(y, y): p for y, p in self.toplu_geri.items()}
+        if self.sayfa:
+            self.sayfa.bagli_adlandir({str(a): str(b) for a, b in yeni.items()})
         for i in map(self.serit.item, range(self.serit.count())):
             y = yeni.get(i.data(Qt.UserRole))
             if y:
@@ -2831,7 +2837,7 @@ class Pencere(AnaPencere):
             gecis.simdi_ciz(p)
             if eski:
                 kart = self.menu.kartlar[self._moduller().index(onceki if p is self.menu else p)] if self.menu in (onceki, p) else None
-                gecis.Gecis(p, eski, kart and kart.geometry(), kart and kart.renk, onceki is self.menu)
+                gecis.Gecis(p, eski, kart and kart.yer, kart and kart.renk, onceki is self.menu)
         p.activateWindow()
         for o in (self.menu, *self._moduller()):
             if o and o is not p:
@@ -2881,6 +2887,8 @@ class Pencere(AnaPencere):
             if i in (5, 6, 8, 9):  # yapay zekâ araçları PDF'i, piksel çizimini, beyaz tahtayı ve videoyu bilmez
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar if i == 5 else p.p["klipler"] if i == 9 else p.b) and self._ulgen_dolu()))
                 return p
+            if i == 3:
+                p.belge_acildi.connect(self._sayfayi_tazele)
             if i in (3, 7):
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
             self._yapay_ekle(p)
@@ -2965,6 +2973,8 @@ class Pencere(AnaPencere):
         """Değişen ayarları açık pencerelere geçirir."""
         p = self.ekrandaki()
         tema_yukle(-1 if p is self.menu else self._moduller().index(p))
+        if self.menu:
+            self.menu.isik_ayarla()
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
         self.simge_halkasi()
         for x in self._moduller()[1:]:
@@ -3086,6 +3096,38 @@ class Pencere(AnaPencere):
         self._goster(self._modul(3))
         if not self.sayfa.s.w:
             self.sayfa.bos_belge()
+        self._sayfayi_tazele()
+
+    def _sayfayi_tazele(self):
+        """Ulukayın'a gönderildikten sonra Ayzıt'ta ayarı değişen fotoğraflar arka planda yeniden işlenip bütün sayfalarda yenilenir."""
+        isler = []
+        for yol, eski in self.sayfa.bagli_fotograflar().items():
+            y, acik = Path(yol), self.foto and yol == str(self.yol)
+            if not acik and (yol.startswith(("\\\\", "//")) or y.suffix.lower() not in dosya.UZANTILAR or not y.is_file()):
+                continue  # belge başkasından gelmiş olabilir: içindeki ağ adresine kendiliğinden bağlanılmaz
+            p = copy.deepcopy(self.p) if acik else dosya.ayar_oku(y)[0]
+            ayar = {k: v for k, v in p.items() if k not in islem.KUNYE}
+            if any(e != ayar for e in eski):
+                isler.append((yol, ayar, p, self.foto["tam"] if acik else None))
+        if not isler:
+            return
+        self.sayfa.statusBar().showMessage("Ayzıt'ta değişen fotoğraflar yenileniyor...")
+
+        def uret():
+            sonuc = []
+            for yol, ayar, p, tam in isler:
+                if self.bag_isci.dur:
+                    break
+                try:
+                    sonuc.append((yol, ayar, qimage(islem.sekiz_bit(islem.isle(dosya.ac(Path(yol))[0] if tam is None else tam, p)))))
+                except (OSError, ValueError, cv2.error):
+                    pass  # açılamayan fotoğraf sayfadaki eski hâliyle kalır
+            return sonuc
+        self.bag_isci.ekle(None, uret)
+
+    def _sayfa_tazelendi(self, _, gelenler):
+        self.sayfa.statusBar().clearMessage()
+        self.sayfa.fotograflari_tazele(gelenler)
 
     def _muzik_goster(self):
         self._goster(self._modul(4))
@@ -3171,6 +3213,9 @@ class Pencere(AnaPencere):
             self._piksele_koy(im, ad)
         elif hedef in ("sayfa", "cizim"):
             self._resmi_koy(hedef, im, ad)
+        elif hedef == "mockup":
+            self._goster(self._modul(1))
+            self.studyo.mockup(im, ad)  # Ülgen'deki iş, "Ülgen'de aç"a basılana kadar yerinde kalır
         else:
             self._goster(self._modul(1))
             if hedef == "katman" and self._ulgen_dolu():
@@ -3196,17 +3241,17 @@ class Pencere(AnaPencere):
             self.konum_ac(yol)
             self.bildir(f"{st.AD}'{'deki sayfa' if st is self.pdf else 'deki iş'} yeni fotoğraf oldu: {yol.name}", yol)
 
-    def _resmi_koy(self, hedef, im, ad):
-        """Resmi Ulukayın'da ya da Tulpar'da seçili şeklin içine, şekil seçili değilse ortaya koyar."""
+    def _resmi_koy(self, hedef, im, ad, bagli=None):
+        """Resmi Ulukayın'da ya da Tulpar'da seçili şeklin içine, şekil seçili değilse ortaya koyar. bagli: Ayzıt'taki ayarı değişince yenilenecekse Katman.bagli"""
         if hedef == "sayfa":
             self._sayfa_goster()
         else:
             self._cizim_goster()
         p = self.sayfa if hedef == "sayfa" else self.cizim
         c = p._cerceve()
-        if p._dene("Eklenemedi", lambda: p.foto_koy(im, ad, c)):
+        if p._dene("Eklenemedi", lambda: p.foto_koy(im, ad, c, bagli)):
             self._geldi(p, f'Seçili "{c.ad}" şeklinin içine kondu. Geri almak için Ctrl+Z.' if c else
-                        "Sayfaya eklendi." if hedef == "sayfa" else "Çizime eklendi.")
+                        "Sayfaya eklendi. Ayzıt'taki ayarı değişirse yenilenir." if bagli else "Sayfaya eklendi." if hedef == "sayfa" else "Çizime eklendi.")
 
     def _pdfe_koy(self, im, ad):
         self._pdf_goster()
@@ -3251,7 +3296,7 @@ class Pencere(AnaPencere):
 
     def sayfaya_gonder(self):
         """Düzenlenmiş fotoğraf Sayfa'da seçili şeklin içine oturur; şekil seçili değilse sayfanın ortasına gelir."""
-        self._gonder(False, "Ulukayın", lambda yol, im: self._resmi_koy("sayfa", im, yol.stem))
+        self._gonder(False, "Ulukayın", lambda yol, im: self._resmi_koy("sayfa", im, yol.stem, {"yol": str(yol), "ayar": self.gonderilen[1]}))
 
     def cizime_gonder(self):
         self._gonder(False, "Tulpar", lambda yol, im: self._resmi_koy("cizim", im, yol.stem))
@@ -3290,9 +3335,24 @@ class Pencere(AnaPencere):
         """Fotoğrafı bütün ayarlarıyla, tam boyda işleyip tam ekran gösterir."""
         if QApplication.activeModalWidget():  # önizlemeler üst üste açılıp kapanmıyor gibi görünmesin
             return
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _onizlenen(self):
         self._durdu()
         im, p = self.foto["tam"], copy.deepcopy(self.p)
-        Onizleme(self, self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))).exec_()
+        return self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))
+
+    def _basilacak(self):
+        """Şeritte birkaç fotoğraf seçiliyse hepsi, her biri bir sayfa."""
+        ad, acik = self._onizlenen()
+        yollar = self._secili()
+        if len(yollar) < 2:
+            return ad, acik
+
+        def ciz(i):
+            y = yollar[i]
+            return acik(0) if y == self.yol else qimage(islem.isle(dosya.ac(y)[0], dosya.ayar_oku(y)[0], tur=np.uint8))
+        return f"{len(yollar)} fotoğraf", ciz, len(yollar), yollar.index(self.yol) if self.yol in yollar else 0
 
     def _gonderilen_geldi(self, etiket, im):
         yol, self.gonderilen, varis = etiket
@@ -3508,10 +3568,10 @@ class Pencere(AnaPencere):
         for p in filter(None, (self.muzik, self.pdf, self.video)):
             p.bitir()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci, self.bag_isci):
             i.bosalt()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci, self.aktar_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci, self.bag_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
         for p in moduller:
             if p.kurtar_isci:
@@ -3569,6 +3629,7 @@ def tema_yukle(modul=-1):
         vurgu = next(v for v, (_, dal) in zip(DAL_VURGU, DALLAR) if modul in dal)
     notr = tema.NOTR[_tam(s, "notr_ton", 0) == 1] if s.value("notr_tuval", True, bool) else None
     gecis.ANIMASYON = {"acik": True, "kapali": False}.get(s.value("animasyon", ""))
+    menuisik.ACIK = s.value("menu_isigi", True, bool)
     arkaplan.CEKIRDEK = max(1, (os.cpu_count() or 2) // 2) if _tam(s, "yapay_cekirdek", 0) else 0
     yeni = str(VERI), ad if ad in tema.TEMALAR else "obsidyen", vurgu if vurgu in tema.VURGULAR else "amber", notr
     if yeni != tema_yukle.son:

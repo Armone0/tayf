@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import QInputDialog, QLabel, QMenu, QPushButton, QScrollBar
 import beste
 import besteci
 import calgi
+import gecis
 import makam
 import klip
 import tema
@@ -528,6 +529,7 @@ class ZamanIzgarasi(Resimli):
         self.son_uzun = ADIM
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
+        self.tekerlek = gecis.Akici(self, self._yakinlas)
         self.yatay, self.dikey = QScrollBar(Qt.Horizontal, self), QScrollBar(Qt.Vertical, self)
         for k in (self.yatay, self.dikey):
             k.valueChanged.connect(self.update)
@@ -766,14 +768,17 @@ class ZamanIzgarasi(Resimli):
     def wheelEvent(self, e):
         d = e.angleDelta().y() or e.angleDelta().x()
         if e.modifiers() & Qt.ControlModifier:
-            t, x = self.t(e.pos().x()), e.pos().x()
-            self.px = max(0.02, min(6, self.px * (1.2 if d > 0 else 1 / 1.2)))
-            self.olc()
-            self.yatay.setValue(round(t * self.px - x + self.SOL))
+            self.tekerlek.ekle(1 if d > 0 else -1, e.pos().x())
         elif e.modifiers() & Qt.ShiftModifier or e.angleDelta().x():
-            self.yatay.setValue(self.yatay.value() - d)
+            gecis.kaydir(self.yatay, -d, abs(d) < 60)
         else:
-            self.dikey.setValue(self.dikey.value() - d // 2)
+            gecis.kaydir(self.dikey, -d / 2, abs(d) < 60)
+
+    def _yakinlas(self, adim, x):
+        t = self.t(x)
+        self.px = max(0.02, min(6, self.px * 1.2 ** adim))
+        self.olc()
+        self.yatay.setValue(round(t * self.px - x + self.SOL))
         self.update()
 
     def keyPressEvent(self, e):

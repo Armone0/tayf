@@ -14,6 +14,7 @@ from PyQt5.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPaint
 from PyQt5.QtWidgets import QSizePolicy, QWidget
 
 import anahtar
+import gecis
 import tema
 import video
 import videoyazi
@@ -352,6 +353,8 @@ class Cizgi(QWidget):
 
     def __init__(self, P):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(1.25 ** adim, yer))
+        self.kaydirma = gecis.Akici(self, lambda adim, _: self.kaydir(self.sol - adim / self.olcek), 0.5)
         self.P = P
         self.p, self.olcek, self.sol, self.kare, self.secili = video.bos(), 4.0, 0.0, 0, None  # olcek: bir karenin pikseli
         self.grup = set()  # secili ile birlikte seçilen öbür öğeler
@@ -388,6 +391,7 @@ class Cizgi(QWidget):
 
     def yakinlas(self, oran, x=None):
         """x noktasındaki an yerinde kalır; oran 0 ise tamamı sığar."""
+        self.tekerlek.kes()
         x = self.x(self.kare) if x is None else x
         t = self.kareye(x)
         self.olcek = max(self.en_kucuk(), min(24.0, self.olcek * oran)) if oran else self.en_kucuk()
@@ -769,6 +773,6 @@ class Cizgi(QWidget):
     def wheelEvent(self, e):
         d = e.angleDelta().y() or e.angleDelta().x()
         if e.modifiers() & Qt.ControlModifier:
-            self.yakinlas(1.25 ** (d / 120), e.pos().x())
+            self.tekerlek.ekle(d / 120, e.pos().x(), abs(d) < 60)
         else:
-            self.kaydir(self.sol - d * 0.6 / self.olcek)
+            self.kaydirma.ekle(d * 0.6, None, abs(d) < 60)

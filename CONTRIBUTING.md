@@ -26,7 +26,7 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tarama.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py`, `test_yazdir.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
@@ -46,17 +46,23 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
 | `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
 | `menu.py` | Ana menü: modül seçme ve açık işlerin kartları |
+| `menuisik.py` | Ana menünün arkasında akan ışığın hesabı |
+| `yazdir.py` | Yazdırma penceresi ve kâğıda yerleşimin hesabı; sayfaları önizlemeyle aynı `_onizlenen()` yolundan alır |
 | `moduller.py` | Modüllerin adları, dalları ve yerel kanalın adı; hafif kalmalı |
 | `simgehalka.py` | Masaüstü simgesinde Ctrl + sağ tıkla açılan modül halkası: ayrı, az bellekli işlem |
-| `gecis.py` | Pencere geçişi ve animasyonu, koyu başlık çubuğu |
+| `gecis.py` | Pencere geçişi ve animasyonu, yumuşak tekerlek, panel, menü ve düğme geçişleri, koyu başlık çubuğu |
 | `kutucek.py` | Sayı kutularını fareyle çekerek ayarlama; geçmişe yazan işlev `kutucek.ertele` ile çekişin bitmesini bekler |
 | `ders.py`, `ayzitders.py` | Dersler penceresi; Ayzıt derslerinin metinleri, örnek ayarları ve uygulama adımları |
 | `tepsi.py` | Ana menü kapatılınca saatin yanında bekleme; ikinci kez başlatılan Tayf bekleyeni uyandırır |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
 | `klasor.py`, `psdoku.py` | Ülgen'in katman klasörleri; PSD ve PSB açma |
+| `mockup.py`, `mockuppencere.py`, `mockuplar/` | Tasarımı ürüne ve alttaki yüzeye oturtmanın hesabı; penceresi; ürün görselleri (kendimiz çizdik: `docs/mockup/`) |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
 | `svgal.py` | SVG dosyasını Tulpar'ın düzenlenebilen katmanlarına çevirme; dosyanın dışına ve ağa bakmaz |
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
+| `barkod.py` | Barkodların hesabı, çizimi ve penceresi |
+| `slayt.py` | Ulukayın ve Umay'da tam ekran sunum ve sunucu ekranı |
+| `cizelge.py` | Tablo ve grafik: çizim, veri penceresi |
 | `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `akis.py`, `matbaa.py` | Ulukayın: kutudan kutuya akan yazının bölünmesi; PDF'in CMYK'ye çevrilmesi |
@@ -64,6 +70,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py`, `pdfparola.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor; açılış parolası |
+| `tarama.py`, `taramapencere.py` | Bitig'in belge taraması: köşe bulma, düzeltme ve gölge temizlemenin hesabı; penceresi |
 | `tahtaciz.py`, `tahta.py`, `tahtasekil.py`, `tahtakatman.py`, `tahtasvg.py`, `tahtatani.py`, `tahtasunum.py`, `tahtaharita.py` | Akana: beyaz tahta penceresi, hazır şekiller, elle çizilen şekli tanıma, sunum, küçük harita, Tulpar ve Ulukayın katmanına çevirme, SVG açma; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
 | `muzikoto.py`, `otomasyon.py` | Otomasyon ve Denetçiler sekmeleri; eğrilerin, denetçilerin ve formülün hesabı |
@@ -114,7 +121,7 @@ python exe_yap.py
 ## Kod nasıl yazılıyor?
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
-- `islem.py`, `coklu.py`, `dosya.py`, `toplu.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
+- `islem.py`, `coklu.py`, `mockup.py`, `dosya.py`, `toplu.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
 - `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py`, `tasarimsablon.py`, `video.py`, `videoefekt.py` ve `videomf.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.

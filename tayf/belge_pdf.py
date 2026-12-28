@@ -3,7 +3,6 @@
 """PDF bölümü: hazır PDF'i açıp sayfalarını, yazılarını ve görsellerini düzenleme. Motoru pdf.py'dedir."""
 import json
 import math
-import re
 from collections import OrderedDict
 from pathlib import Path
 
@@ -16,12 +15,13 @@ from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QAbstractSp
                              QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import dosya
+import gecis
 import pdf
 import pdfparola
 import tema
 from katman import Studyo, resim_oku
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, SimgeEtiketi, YerliMenu, bos_karti_gizle, kart
+from parcalar import VURGU, AnaPencere, Isci, KartCizer, Kaydirici, SimgeEtiketi, YerliMenu, aralik_oku, bos_karti_gizle, kart
 
 ARACLAR = [("tasi", "Seç ve taşı", "V", "Eklediğin öğeye tıkla: sürükle, köşesinden büyüt, üstteki yuvarlaktan döndür."),
            ("duzenle", "Yazıyı ve resmi değiştir", "D", "PDF'in kendi yazısına ya da resmine tıkla; düzenlenebilir hâle gelir."),
@@ -47,20 +47,6 @@ GENIS_PAY = 10  # yazının sağ tutamacının kutudan uzaklığı, ekran piksel
 ARA, KENAR = 18, 24  # sayfalar arası ve çevresi, ekran pikseli
 RESIM_TURU = " ".join("*" + u for u in sorted(dosya.UZANTILAR))
 GONDER_DPI = 200
-
-
-def aralik_oku(metin, n):
-    """ "1-3, 5" gibi sayfa listesi -> sıralar (0'dan)."""
-    L = []
-    for p in filter(None, (x.strip() for x in metin.split(","))):
-        m = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", p)
-        a, b = (int(m[1]), int(m[2] or m[1])) if m else (0, 0)
-        if not 1 <= a <= n or not 1 <= b <= n:
-            raise ValueError(f'"{p}" anlaşılamadı. 1 ile {n} arasında, örnek: 1-3, 5')
-        L += range(a - 1, b) if a <= b else range(a - 1, b - 2, -1)
-    if not L:
-        raise ValueError("Sayfa yazılmadı.")
-    return L
 
 
 def dik_koy(s, e, orta):
@@ -93,6 +79,7 @@ class Gorunum(QAbstractScrollArea):
     def __init__(self):
         super().__init__()
         self.setFrameShape(QAbstractScrollArea.NoFrame)
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self.olcek * 1.15 ** adim, yer))
         self.setFocusPolicy(Qt.StrongFocus)
         self.viewport().setMouseTracking(True)
         self.viewport().setAcceptDrops(False)
@@ -186,6 +173,7 @@ class Gorunum(QAbstractScrollArea):
 
     def yakinlas(self, olcek, nokta=None):
         """olcek: 1 punto kaç ekran pikseli; "en" ya da "sayfa" pencereye sığdırır. nokta: yerinde kalacak ekran noktası."""
+        self.tekerlek.kes()
         if isinstance(olcek, str):
             self.sigdir = olcek
             i = self.yer
@@ -750,7 +738,7 @@ class Gorunum(QAbstractScrollArea):
 
     def wheelEvent(self, e):
         if e.modifiers() & Qt.ControlModifier:
-            self.yakinlas(self.olcek * 1.15 ** (e.angleDelta().y() / 120), QPointF(e.position()))
+            self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.position()), abs(e.angleDelta().y()) < 60)
         else:
             super().wheelEvent(e)
 
@@ -1200,7 +1188,7 @@ class PdfPenceresi(AnaPencere):
     # --- kuruluş ---
 
     def _bos_kur(self):
-        """Belge yokken ortada duran üç başlangıç yolu."""
+        """Belge yokken ortada duran başlangıç yolu."""
         self.bos = QWidget(self.s, objectName="bos")
         d = QVBoxLayout(self.bos)
         d.setContentsMargins(40, 30, 40, 30)
@@ -1208,7 +1196,7 @@ class PdfPenceresi(AnaPencere):
         d.addWidget(QLabel("Bir PDF aç", objectName="bosbaslik", alignment=Qt.AlignCenter))
         d.addWidget(QLabel("Dosyayı buraya sürükleyebilirsin. Açtığın dosya değişmez, kaydedince yenisi oluşur.", objectName="ipucu", alignment=Qt.AlignCenter))
         s = QHBoxLayout()
-        for ad, r, f, ana in (("PDF aç...", "klasor", self.ac_sor, True), ("Resimlerden PDF yap...", "yeni", self.dosya_ekle, False),
+        for ad, r, f, ana in (("PDF aç...", "klasor", self.ac_sor, True), ("Resimlerden PDF yap...", "yeni", self.dosya_ekle, False), ("Belge tara...", "tara", self.tara, False),
                               ("Boş sayfayla başla", "sayfa", self.bos_belge, False)):
             b = QPushButton(tema.simge(r, tema.VURGU_YAZI if ana else tema.YAZI), f" {ad}", objectName="ana" if ana else "")
             b.clicked.connect(lambda _, f=f: f())
@@ -1247,6 +1235,7 @@ class PdfPenceresi(AnaPencere):
             else:
                 m = YerliMenu(b, "ust")
                 m.addAction("PDF ya da resim ekle...", self.dosya_ekle)
+                m.addAction("Belge tara...", lambda: self.tara())
                 m.addAction("Boş sayfa ekle", self.bos_sayfa)
                 b.setStyleSheet("QPushButton::menu-indicator { image: none; }")
                 tema.menu_tak(b, m)
@@ -1441,10 +1430,12 @@ class PdfPenceresi(AnaPencere):
         ac = E(m, "PDF aç...", self.ac_sor, "Ctrl+O", foto=False)
         E(m, "Boş belge", self.bos_belge, "Ctrl+N", foto=False)
         ekle = E(m, "PDF ya da resim ekle...", self.dosya_ekle, "Ctrl+Shift+O")
+        E(m, "Belge tara: kâğıdın fotoğrafından...", self.tara, "Ctrl+Shift+T", foto=False).setIcon(tema.simge("tara"))
         m.addSeparator()
         kaydet = E(m, "PDF olarak kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         aktar = E(m, "Dışa aktar, böl, küçült...", self.disa_aktar, "Ctrl+E")
+        E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         E(m, "Parola koy...", self.parola_sor)
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
@@ -2057,6 +2048,18 @@ class PdfPenceresi(AnaPencere):
             self.bildir(f"{len(yeni)} sayfa eklendi.")
             self.bildirim_sure.start()
 
+    def tara(self, yollar=None):
+        """Kâğıdın fotoğraflarını düzeltip temizler, her birini sayfa yapar."""
+        from taramapencere import TaramaPenceresi
+        yollar = yollar or QFileDialog.getOpenFileNames(self, "Belgenin fotoğraflarını seç", "", f"Resimler ({RESIM_TURU})")[0]
+        if not yollar:
+            return
+        d = TaramaPenceresi(self, yollar)
+        if d.exec_() == QDialog.Accepted:
+            self._araya([pdf.resimden_sayfa(im, max(im.width(), im.height()) * 72 / max(pdf.A4)) for im in d.sayfalar])
+            self.bildir(f"✓ {len(d.sayfalar)} sayfa tarandı")
+            self.bildirim_sure.start()
+
     def resim_al(self, im, ad):
         """Başka modülden gelen iş yeni sayfa olur."""
         self._araya([pdf.resimden_sayfa(im)])
@@ -2178,8 +2181,15 @@ class PdfPenceresi(AnaPencere):
 
     # --- önizleme ve başka modüller ---
 
+    def _onizlenen(self, dpi=GONDER_DPI):
+        self.s.alan_bitir()
+        return self.ad, lambda i: pdf.sayfa_resmi(self.sayfalar[i], dpi / 72), len(self.sayfalar), self.s.yer, dpi
+
     def onizle(self):
-        Onizleme(self, self.ad, lambda i: pdf.sayfa_resmi(self.sayfalar[i], GONDER_DPI / 72), len(self.sayfalar), self.s.yer, GONDER_DPI).exec_()
+        Onizleme(self, *self._onizlenen()).exec_()
+
+    def _basilacak(self):
+        return self._onizlenen(300)
 
     def gonder(self, hedef):
         im = []

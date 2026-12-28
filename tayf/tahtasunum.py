@@ -32,6 +32,8 @@ def _nokta_imleci():
 
 
 class Sunum(QDialog):
+    IPUCU = "İlerlemek için tıkla, lazer için basılı tutup çiz, çıkmak için Esc"
+
     def __init__(self, ebeveyn, sayfalar, ciz, no=0):
         """sayfalar: [(öğeler, zemin, tahtadaki alanı)]; ciz(QPainter, öğe)."""
         super().__init__(ebeveyn)
@@ -98,7 +100,7 @@ class Sunum(QDialog):
                     c.setPen(QPen(r, max(1.0, kalinlik * n), Qt.SolidLine, uc))
                     c.drawLine(a, b)
         if self.bilgi_sure.isActive():
-            yazi = f"{self.no + 1} / {len(self.sayfalar)}" + ("   ·   İlerlemek için tıkla, lazer için basılı tutup çiz, çıkmak için Esc" if self.ipucu else "")
+            yazi = f"{self.no + 1} / {len(self.sayfalar)}" + (f"   ·   {self.IPUCU}" if self.ipucu else "")
             f = QFont(self.font())
             f.setPixelSize(15)
             c.setFont(f)
