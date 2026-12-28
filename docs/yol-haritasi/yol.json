@@ -217,6 +217,7 @@
   {"id": "videoaktar", "ad": "Video: Dışa aktarma seçenekleri, ağır videoda hafif kopya", "m": "video", "d": "bitti", "bekler": ["videobaslik"], "pr": 202},
   {"id": "videogrup", "ad": "Video: İç içe zaman çizgisi", "m": "video", "d": "bitti", "bekler": ["videoaktar"], "pr": 203},
   {"id": "videokamera", "ad": "Video: Çok kamera", "m": "video", "d": "bitti", "bekler": ["videogrup"], "pr": 204},
+  {"id": "videodosya", "ad": "Video: Taşınan dosyaları bulma, projeyi paketleme", "m": "video", "d": "bitti", "bekler": ["videokamera"], "pr": 205},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[

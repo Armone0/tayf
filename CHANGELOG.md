@@ -27,6 +27,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, dışa aktarma:** MP4'ün yanında daha küçük dosya için HEVC, hareketli GIF ve yalnız ses (MP3, WAV, FLAC); I ve O ile işaretlenen bölümü kaydetme; birden çok dosyayı sıraya koyma. 4K gibi ağır videoların hafif kopyası arka planda hazırlanır, önizleme akıcı olur. Tepegöz'de değiştirilen kısayollar artık program kapanınca unutulmuyor.
 - **Tepegöz, gruplar:** seçilen klipler, üstlerindeki yazı ve katmanlarla birlikte tek klip olur (Ctrl+G). Çift tıklayınca içi kendi zaman çizgisinde açılır; grup birkaç yerde kullanılmışsa değişiklik hepsinde görünür. Gruba tek klip gibi hız, renk, geçiş ve maske verilir.
 - **Tepegöz, çok kamera:** aynı anı çeken 2 ile 9 arası video seslerinden kendiliğinden eşleşir. Oynatırken 1, 2, 3... tuşlarıyla görünen kamera değişir; ses ilk videodan kesintisiz sürer, her kameranın renk ayarı kendinin kalır.
+- **Tepegöz, dosyalar:** yeri değişen videolar için *Dosya > Kayıp dosyaları bul* bir klasörü alt klasörleriyle arar, hepsini birden bağlar; adı değişeni kendin gösterirsin. *Projeyi dosyalarıyla paketle* projeyi kullandığı videolarla yeni bir klasöre kopyalar; başka bilgisayarda doğrudan açılır.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27

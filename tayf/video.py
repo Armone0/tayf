@@ -34,6 +34,7 @@ SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
 SURUM = 18
+PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -1450,16 +1451,14 @@ def _icerik_oku(d, medya, yeni):
     return p
 
 
-def proje_oku(yol):
-    """(proje, bulunamayan dosyaların adları). Bozuk dosyada ValueError."""
-    yol = Path(yol)
+def proje_coz(d, konum):
+    """Dosyadan gelen sözlüğün projesi. konum(ad): medyanın şimdiki yolu. Bozuksa ValueError."""
     try:
-        d = json.loads(yol.read_text(encoding="utf-8"))
         if d.get("tayf") != "video":
             raise ValueError
         if d["surum"] > SURUM:
             raise ValueError("Bu proje Tayf'ın daha yeni bir sürümüyle kaydedilmiş.")
-        yeni, eksik, medya = {}, [], {}
+        yeni, medya = {}, {}
         for ad, b in d["medya"].items():
             if b.get("dizi"):
                 continue
@@ -1467,14 +1466,8 @@ def proje_oku(yol):
                 yeni[ad] = AYAR
                 medya[AYAR] = {"en": int(d["en"]), "boy": int(d["boy"]), "fps": 30, "sure": RESIM_SURESI, "ses": False, "donus": 0, "resim": True, "ayar": True}
                 continue
-            f = Path(ad)
-            if not f.is_file():
-                yan = yol.parent / ad.replace("\\", "/").rsplit("/", 1)[-1]
-                f = yan if yan.is_file() else f
-            if not f.is_file():
-                eksik.append(f.name)
-            yeni[ad] = str(f)
-            medya[str(f)] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}}
+            yeni[ad] = f = konum(ad)
+            medya[f] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}}
 
         def yolu(ad, icinde=()):
             """Dosyanın bulunduğu yer; grupsa önce içi okunur."""
@@ -1489,9 +1482,39 @@ def proje_oku(yol):
         for ad in d["medya"]:
             yolu(ad)
         medya = {yeni[ad]: medya[yeni[ad]] for ad in d["medya"]}
-        p = _icerik_oku(d, medya, yolu)
-        return p, eksik
-    except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as e:
+        return _icerik_oku(d, medya, yolu)
+    except (KeyError, TypeError, AttributeError) as e:
         raise ValueError("Bu dosya bir Tayf video projesi değil ya da bozulmuş.") from e
     except ValueError as e:
         raise ValueError(str(e) or "Bu dosya bir Tayf video projesi değil.") from e
+
+
+def proje_oku(yol):
+    """(proje, bulunamayan dosyaların adları). Bozuk dosyada ValueError."""
+    yol, eksik = Path(yol), []
+
+    def konum(ad):
+        """Dosyanın kendisi; yerinde yoksa projenin yanındaki ya da paketin içindeki."""
+        f, adi_ = Path(ad), ad.replace("\\", "/").rsplit("/", 1)[-1]
+        f = next((y for y in (f, yol.parent / adi_, yol.parent / PAKET / adi_) if y.is_file()), f)
+        if not f.is_file():
+            eksik.append(f.name)
+        return str(f)
+    try:
+        d = json.loads(yol.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise ValueError("Bu dosya bir Tayf video projesi değil ya da bozulmuş.") from e
+    p = proje_coz(d, konum)
+    _lutlari_al(p, yol.parent / PAKET)
+    return p, eksik
+
+
+def _lutlari_al(p, klasor):
+    """Pakette gelen renk tablolarını, bu bilgisayarda yoksa Tayf'ın klasörüne koyar."""
+    import islem
+    for q in (p, *(b["dizi"] for b in p["medya"].values() if b.get("dizi"))):
+        for k in q["klipler"] + q["ustler"]:
+            f = klasor / k["lut"]
+            if k["lut"] and islem.LUT_KLASOR and f.is_file() and not (islem.LUT_KLASOR / k["lut"]).exists():
+                islem.LUT_KLASOR.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, islem.LUT_KLASOR / k["lut"])

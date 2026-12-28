@@ -20,11 +20,13 @@ import islem
 import ses
 import tema
 import video
+import videodosya
 import videoefekt
 import videogrup
 import videohafif
 import videokamera
 import videomaske
+import videopencere
 import videosabit
 import videoses
 import videoyazi
@@ -1118,6 +1120,8 @@ class VideoPenceresi(AnaPencere):
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
+        E(m, "Projeyi dosyalarıyla paketle...", self.paketle_sor).setToolTip("Projeyi ve kullandığı videoları yeni bir klasöre kopyalar; başka bilgisayara taşımak ya da saklamak için")
+        E(m, "Kayıp dosyaları bul...", self.kayiplari_bul).setToolTip("Yeri ya da adı değişen videoları projeye yeniden bağlar")
         m.addSeparator()
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         E(m, "Bu kareyi resim olarak kaydet...", self.kare_kaydet, "Ctrl+Shift+E")
@@ -1283,8 +1287,43 @@ class VideoPenceresi(AnaPencere):
             p, eksik = video.proje_oku(yol)
             self._belge(p, yol.name, str(yol))
             if eksik:
-                QTimer.singleShot(0, lambda: QMessageBox.warning(self, "Bazı videolar bulunamadı", "Taşınmış, silinmiş ya da adı değişmiş:\n\n" + "\n".join(eksik[:10]) + "\n\nProje dosyasının yanına koyup projeyi yeniden aç."))
+                QTimer.singleShot(0, self.kayiplari_bul)
         self._dene("Açılamadı", ac)
+
+    def kayiplari_bul(self):
+        """Yeri değişen dosyaları sorar ve projeyi yeni yerlerine bağlar."""
+        if not videodosya.eksikler(self._butun()):
+            self.statusBar().showMessage("Projedeki bütün dosyalar yerinde.", 5000)
+            return
+        d = videopencere.KayipDosyalar(self, self.kok, self._klasor())
+        if d.exec_():
+            self.yeniden_bagla(d.bulunan)
+
+    def yeniden_bagla(self, bulunan):
+        while self.grup_yolu:
+            self.gruptan_cik()
+        self.dur()
+        self.adim()
+        self.p = self.kok = videodosya.bagla(self.kok, bulunan)
+        self.secili = None
+        for yol, b in self.p["medya"].items():
+            self._hazirla(yol, b)
+        self.adim(False)
+        n = len(videodosya.eksikler(self.p))
+        self.statusBar().showMessage(f"{len(bulunan)} dosya bağlandı." + (f" {n} dosya hâlâ kayıp." if n else ""), 8000)
+
+    def paketle_sor(self):
+        """Projeyi kullandığı bütün dosyalarla yeni bir klasörde toplar."""
+        self.adim()
+        p = self._butun()
+        klasor = QFileDialog.getExistingDirectory(self, f"Paketin konacağı klasör (yaklaşık {max(1, round(videodosya.boy(p) / 1e6))} MB)", str(self._klasor()))
+        if klasor:
+            self.paketle(klasor)
+
+    def paketle(self, klasor):
+        ad, p = Path(self.ad).stem, json.loads(json.dumps(self._butun()))
+        hedef = dosya.bos_ad(Path(klasor) / f"{ad} paketi")
+        self._siraya(hedef, lambda ilerle, durdu: bool(videodosya.paketle(hedef, p, ad, ilerle)))
 
     def kaydet(self, farkli=False):
         self.adim()
@@ -2520,28 +2559,34 @@ class VideoPenceresi(AnaPencere):
     def aktar(self, yol, **secim):
         """Projenin şimdiki hâlini arka planda yazar; bu sırada düzenleme sürebilir. Başka dosya yazılıyorsa sıraya girer. secim: video.yaz'ın ayarları."""
         self.dur()
-        dur, p = threading.Event(), json.loads(json.dumps(self._butun()))
+        p = json.loads(json.dumps(self._butun()))
         self.depo.medya.update(p["medya"])
-        durdu = lambda: dur.is_set() or self.kapaniyor.is_set()
 
-        def ilerle(i, n):
-            if i % 10 == 0:
-                self.ilerledi.emit(i / n)
-            return not durdu()
-
-        def is_():
+        def is_(ilerle, durdu):
             if not self.depo.hepsini_coz(p, durdu):
                 return False
             if secim.get("tur") != "ses":
                 for y, i in video.titreme_parcalari(p):
                     videosabit.olc(y, p["medya"][y], i, durdu)
             return video.yaz(yol, p, dict(self.depo.sesler), ilerle=ilerle, **secim)
+        self._siraya(yol, is_)
+
+    def _siraya(self, yol, is_):
+        """Uzun süren yazma işini sıraya koyar. is_(ilerle, durdu) arka planda çalışır; durdurulursa False döner."""
+        dur, son = threading.Event(), [0.0]
+        durdu = lambda: dur.is_set() or self.kapaniyor.is_set()
+
+        def ilerle(i, n):
+            if time.perf_counter() - son[0] > 0.1:
+                son[0] = time.perf_counter()
+                self.ilerledi.emit(i / n)
+            return not durdu()
         self.aktarmalar.append((str(yol), dur))
         if len(self.aktarmalar) == 1:
             self._ilerleme(0)
         else:
             self.statusBar().showMessage(f"{Path(yol).name} sıraya kondu, öndeki bitince yazılacak.", 6000)
-        self.aktar_isci.ekle(("dosya", str(yol)), is_)
+        self.aktar_isci.ekle(("dosya", str(yol)), lambda: is_(ilerle, durdu))
 
     def _ilerleme(self, o):
         if self.aktarmalar and not self.aktarmalar[0][1].is_set():
