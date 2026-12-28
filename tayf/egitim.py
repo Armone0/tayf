@@ -410,6 +410,20 @@ def piksel_egitimi(p):
     ])
 
 
+def video_egitimi(p):
+    """Kendi videosuyla yapılır; yalnız klip eklenir ve seçilir."""
+    Egitim(p, [
+        ("Tepegöz: video", "Burada videolarını art arda koyar, tek bir MP4 olarak kaydedersin. Videolarının kendisi değişmez.", lambda: [], None, None),
+        ("Video ekle", "<b>Video ekle</b> düğmesine bas ya da dosyayı buraya sürükle. Birkaçını birden seçebilirsin, sırayla dizilirler.",
+         lambda: [p.ekle_d], None, lambda: bool(p.p["klipler"])),
+        ("Zaman çizgisi", "Her kutu bir klip, altındaki dalga sesi. <b>Cetvelde</b> sürükle: o ana git. Klibi tutup sürüklersen sırası değişir. Ctrl + tekerlek yakınlaştırır.",
+         lambda: [p.cizgi], None, None),
+        ("Oynat", "<b>Boşluk</b> tuşu oynatır ve durdurur. Sağ ve sol ok tuşları kare kare gezdirir.", lambda: [p.cal_serit], None, lambda: p.caliyor or not p.p["klipler"]),
+        ("Klibin ayarları", "Tıkladığın klibin sesi sağdan açılıp kısılır. Klip menüsünde öne alma, çoğaltma ve silme var.", lambda: [p.panel], None, None),
+        ("MP4 kaydet", "<b>Dışa aktar</b> hepsini sesiyle tek video yapar. Beğendiğin bir kareyi de <b>Gönder</b> ile Ayzıt'a ya da Ülgen'e yollarsın.", lambda: [p.ust_ana], None, None),
+    ])
+
+
 def tahta_egitimi(p):
     """Boş tahtada ya da açık işin üstünde yapılır; her adım geri alınabilir."""
     if not p.b:

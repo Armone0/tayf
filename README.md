@@ -32,6 +32,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
 | **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
+| **Tepegöz** | Video: birleştirme, sesli MP4 | Dede Korkut'un tek gözlü devi: kamera gibi |
 
 ### Ayzıt: fotoğraf
 
@@ -199,6 +200,15 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Otomasyon:** düğmeleri zamanla oynatan eğriler; kayıt açıkken çalarken oynattığın düğmeler de eğri olur
 - **Dosyalar:** WAV, MP3, FLAC ve OGG aç, kaydet; mikser izlerini ayrı ayrı ver; MIDI al, MIDI ver
 
+### Tepegöz: video
+
+- Videolarını sürükle, art arda dizilsin; sesiyle birlikte izle, klibi tutup sırasını değiştir
+- Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
+- Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
+- Sesli MP4 (H.264): özgün boy, 1080p, 720p ya da 480p
+- Beğendiğin kareyi resim olarak kaydet ya da başka bir modüle gönder
+- Videolarının kendisi değişmez; proje dosyası (`.tvd`) yalnız yerlerini tutar
+
 ## İndir ve dene
 
 PowerShell'e tek satır:
@@ -281,7 +291,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Gökyüzü renginden ve düzlüğünden tanınır: gece göğü dört gerçek fotoğrafla denendi, gündüz göğü yalnız yapay görüntüyle. Pürüzsüz, karanlık bir tavanı da gökyüzü sanabilir.
 - Gökyüzü değiştirme bu tanımaya dayanır. Kafes kule ve sık dal arasındaki gökyüzü eski hâliyle kalabilir, gökyüzünün önündeki açık renkli ince nesne silinebilir; sudaki yansıma değişmez.
 - Eklentiler sınırlanmaz: bilgisayarında her şeyi yapabilirler. Yalnızca güvendiğini çalıştır.
-- Video düzenlemez ([değerlendirme](docs/video-ses.md)).
+- Tepegöz videoları şimdilik yalnız art arda koyar: bölme, geçiş ve yazı yok. Hangi videonun açılacağı Windows'un çözücülerine bağlıdır; bazı bilgisayarlarda HEVC için Microsoft Store'daki uzantı gerekir. Önizleme küçültülmüş boyda oynar.
 - Korkut'ta çok çalgılı, çok efektli şarkıda yavaş bilgisayar yetişemeyebilir; sağ altta işlemci yükü yazar.
 - Bitig'de kaydettiğin yazı, ok ve imza sayfanın parçası olur; dosyayı yeniden açınca ayrı öğe olarak seçilmez. Eğik duran yazı ve taranmış sayfadaki yazı değiştirilemez. Değiştirilen satır bilgisayarındaki en yakın yazı tipiyle yazılır.
 - Bitig'de karartma olan belge kaydedilince o sayfalar resme dönüşür, bütün belgede form alanları ve bağlantılar kaybolur.

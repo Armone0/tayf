@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox,
 import islem
 import tema
 from kisayol import Kisayollu
+from moduller import MODULLER
 
 VURGU = tema.VURGU_QT
 
@@ -82,7 +83,7 @@ class AnaPencere(Kisayollu, QMainWindow):
 
     def son_acilanlar(self):
         """[(yol, modül)], en yenisi önce."""
-        return [(y, i) for y, i in (o for o in self._ini("son_isler") or [] if isinstance(o, list) and len(o) == 2) if isinstance(y, str) and type(i) is int and 0 <= i < 9]
+        return [(y, i) for y, i in (o for o in self._ini("son_isler") or [] if isinstance(o, list) and len(o) == 2) if isinstance(y, str) and type(i) is int and 0 <= i < len(MODULLER)]
 
     def son_ekle(self, yol):
         yeni = [str(yol), self.BOLUM]

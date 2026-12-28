@@ -31,9 +31,10 @@ GRUPLAR = [
 MODULLER = {"simgehalka", "katman", "klasor", "psdoku", "cizim", "svgal", "sayfa", "akis", "matbaa", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "gercek", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf", "pdfparola",
             "piksel", "pikselciz", "pikselkare", "pikseltablo", "pikselyazi", "pikselfoto", "pikselarac", "pikseldonus", "pikselkaro", "pikselfilm", "pikselcesit", "pikselhazir",
             "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimyapay", "hareket",
-            "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "tahtaharita", "yuzen"}
+            "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "tahtaharita", "yuzen",
+            "video", "videomf", "videociz", "videocizgi"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
-KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen"}
+KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen", "test_video"}
 
 
 def belge(yol):

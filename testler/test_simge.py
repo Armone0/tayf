@@ -43,7 +43,7 @@ def halka_testi(b):
         h = b.halka
         QTest.qWait(400)
         assert h.isWindow() and ekran.adjusted(-1, -1, 1, 1).contains(h.geometry()), (q, h.geometry())
-        assert [d.ad for d in h.kusaklar[0].dilimler] == ["Ülgen", "Ayzıt", "Umay", "Tulpar", "Mergen", "Akana", "Ulukayın", "Bitig", "Korkut"]
+        assert [d.ad for d in h.kusaklar[0].dilimler] == ["Ülgen", "Ayzıt", "Umay", "Tulpar", "Mergen", "Akana", "Ulukayın", "Bitig", "Korkut", "Tepegöz"]
     if CIKTI:
         h.grab().save(str(CIKTI / "simge_halkasi.png"))
     QTest.mouseClick(h, Qt.LeftButton, pos=dilim(h, "Akana"))

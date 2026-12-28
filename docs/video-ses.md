@@ -1,6 +1,8 @@
 # Video ve ses bölümü: değerlendirme
 
-> **Güncelleme, 25 Aralık 2026:** ses tarafında karar değişti: müzik modülü (Korkut) yapılıyor, ilk aşaması eklendi. Video için aşağıdaki değerlendirme geçerli.
+> **Güncelleme, 25 Aralık 2026:** ses tarafında karar değişti: müzik modülü (Korkut) yapılıyor, ilk aşaması eklendi. 
+>
+> **Güncelleme, 28 Aralık 2026:** video modülü de (Tepegöz) yapılıyor. PyAV ya da FFmpeg gerekmedi: Windows'un Media Foundation parçaları sesi de okuyup yazıyor (`tayf/videomf.py`).
 
 Aralık 2026. Henüz kod yok; bu sayfa neyin mümkün olduğunu ve ne getireceğini anlatır. Süreler tek bir bilgisayarda ölçüldü.
 

@@ -1,9 +1,9 @@
-{"guncelleme":"2026-12-27","simdi":"menu","kollar":[
+{"guncelleme":"2026-12-28","simdi":"menu","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen, Akana", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Akana", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
   {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
-  {"id": "ses", "ad": "Ses ve video", "alt": "Korkut", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "video": "Video", "hareket": "Hareket"}}
+  {"id": "ses", "ad": "Ses ve video", "alt": "Korkut, Tepegöz", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "video": "Tepegöz", "hareket": "Hareket"}}
 ],"fazlar":[
 {"id":"s1-0","no":"1.0","ad":"İlk sürüm","tarih":"22 Aralık 2026","ozet":"Tayf fotoğraf düzenleyerek başladı, yanında Katman Stüdyosu vardı.","isler":[
   {"id": "isik", "ad": "Işık, renk, maske ve kırpma", "m": "ayzit", "d": "bitti", "not": "Orijinal dosya hiç değişmez."},
@@ -129,14 +129,17 @@
   {"id": "muzikkayit2", "ad": "Daha çok gerçek çalgı", "m": "sesvideo", "d": "bitti", "ilgili": ["muzikkayit"], "not": "Yaylılar, üflemeliler, org ve vurmalılar; ardından elektro gitarlar geldi.", "pr": 153},
   {"id": "yayin219", "ad": "2.19'u yayınlama", "m": "ortak", "d": "bitti", "pr": 162}
 ]},
-{"id":"menu","no":"Şimdi","ad":"2.20 - 2.27 hazır","tarih":"","ozet":"Bitti, GitHub'da henüz yayınlanmadı.","isler":[
+{"id":"menu","no":"Şimdi","ad":"2.20 - 2.27 hazır, sırada video","tarih":"","ozet":"Biten işler GitHub'da henüz yayınlanmadı. Şimdi video modülü yapılıyor.","isler":[
   {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163},
   {"id": "modulhalka", "ad": "Masaüstü simgesinde modül halkası", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "not": "Simgeye Ctrl + sağ tıklayınca modüller masaüstünde açılır, Tayf seçilenle başlar. Deneysel: açılışı ileride hızlandırılacak.", "pr": 169},
   {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Sağ tık: renk, kalınlık, araçlar ve fosforlu kalem imlecin çevresinde.", "pr": 166},
   {"id": "kalemhalka2", "ad": "Mergen ve Tulpar'da kalem halkası", "m": "ortak", "d": "bitti", "ilgili": ["kalemhalka"], "not": "Araçlar, palet, fırça boyu ve kalınlık sağ tıkla imlecin çevresinde.", "pr": 171},
   {"id": "pikselvideo", "ad": "Çizim videosu", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Çizimin adım adım nasıl yapıldığı, hızlandırılmış GIF olarak.", "pr": 173},
   {"id": "pikselcesit", "ad": "Renk çeşitleri", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Aynı karakterin kırmızı, mavi, yeşil hâlleri tek seferde; koyu ve açık tonlar yerinde kalır.", "pr": 177},
-  {"id": "pikselhazir", "ad": "Hazır hareketler", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Tek kareden zıplama, sallanma ve yanıp sönme animasyonu.", "pr": 178}
+  {"id": "pikselhazir", "ad": "Hazır hareketler", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Tek kareden zıplama, sallanma ve yanıp sönme animasyonu.", "pr": 178},
+  {"id": "videomodul", "ad": "Yeni modül: video", "m": "video", "d": "bitti", "ilgili": ["sesmodul", "anadal"], "not": "Geçici adı Tepegöz. Videoları art arda koyma, sesli önizleme, sesli MP4; ek paket yok.", "pr": 185},
+  {"id": "videokurgu", "ad": "Video: bölme ve kısaltma", "m": "video", "d": "plan", "bekler": ["videomodul"]},
+  {"id": "videoyazi", "ad": "Video: üstüne yazı", "m": "video", "d": "plan", "bekler": ["videokurgu"], "not": "Ardından Faz 2 başlar; her fazın arasında hız gözden geçirilir."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "heic", "ad": "HEIC ve AVIF açma", "m": "ayzit", "d": "ertelendi", "not": "AVIF ek paket istemiyor, HEIC istiyor.", "onay": "paket"},
@@ -197,7 +200,7 @@
   {"id": "tahtabag", "ad": "Tahtada bağlantı", "m": "tahta", "d": "bitti", "ilgili": ["tahtacerceve"], "not": "İnternet adresi, dosya ya da tahtada başka bir yer.", "pr": 180},
   {"id": "tahtaharita", "ad": "Tahtada küçük harita", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 181},
   {"id": "tahtakement", "ad": "Tahtada serbest seçim", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 182},
-  {"id": "videomodul", "ad": "Yeni modül: video düzenleme", "m": "video", "d": "plan", "ilgili": ["sesmodul", "anadal"], "not": "Zaman çizgisi, kesme, geçişler, yazı ve altyazı, renk, müzik ekleme, MP4. Ana menüde Korkut'un altında olacak.", "onay": "video paketi ve lisansı"},
+  {"id": "videodevam", "ad": "Video: geçişler, altyazı, hız, renk ve müzik", "m": "video", "d": "plan", "bekler": ["videoyazi"], "ilgili": ["sesmodul"], "not": "Fazlar sürerken parça parça eklenir."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[
