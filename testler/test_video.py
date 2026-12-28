@@ -754,6 +754,12 @@ def test_pencere(d):
     assert not p.p["klipler"][0]["isik"] and not p.p["klipler"][1]["isik"]
     p.git(20)
     p.sec(p.p["klipler"][0]["no"])
+    p.kadraj_d.click()  # yeşil kutunun köşesini izle
+    p._ekrana_basildi(QPointF(0.24, 0.76))
+    bekle(lambda: not p.uzun)
+    assert p.klip()["sigdirma"] == "doldur" and p.klip()["boyut"] == 1.4 and p.klip()["x"] > 0.6 and p.klip()["y"] < 0.4 and not p.kadraj_d.isChecked(), p.klip()
+    p.e_geri.trigger()
+    assert p.klip()["boyut"] == 1
     p.bant_sec.click()  # görüntüdeki yeşil kutunun rengi
     bekle(lambda: p.ekran.resim.pixelColor(40, p.ekran.resim.height() - 40).green() > 150)
     p._ekrana_basildi(QPointF(0.1, 0.9))
@@ -1659,6 +1665,49 @@ def test_maske(d):
 
     m = M.resim({**k, "maske": "kisi"}, np.full((360, 640, 4), 90, np.uint8))  # kişi yok
     assert m.shape == (360, 640) and m.mean() < 60
+
+
+def test_kadraj(d):
+    """Dikey kadraj, yatay videoda gezen nesneyi iki yönde de izler; çerçevede hiç boşluk kalmaz."""
+    if WIN:
+        from videomf import Yazici
+    else:
+        Yazici = V._CvYazici
+    r = np.random.default_rng(5)
+    zemin = cv2.resize(r.integers(60, 120, (18, 32, 4), np.uint8), (640, 360), interpolation=cv2.INTER_CUBIC)
+    nesne = r.integers(0, 255, (9, 9, 4), np.uint8)
+    nesne[..., 2] |= 200
+    nesne = cv2.resize(nesne, (72, 72), interpolation=cv2.INTER_NEAREST)
+    yer = [320 + int(200 * np.sin(i / 90 * 2 * np.pi)) for i in range(90)]
+    y = Yazici(d / "s.mp4", 640, 360, 30, False, 6_000_000)
+    for x in yer:
+        im = zemin.copy()
+        im[150:222, x - 36:x + 36] = nesne
+        y.kare(im)
+    y.bitir()
+    p = V.bos()
+    k = V.klip_ekle(p, d / "s.mp4", V.bilgi(d / "s.mp4"))
+    p["oran"] = "dikey"
+    V.boyutla(p)
+    k["sigdirma"] = "doldur"
+    a = 40
+    c = V.Cizer(202, 360)
+    w, h, m = V.maske_matrisi(p, k, a, p["en"], p["boy"])
+    ekranda = m @ (yer[a] / 640 * w, 0.52 * h, 1)
+    x = V.kadraj_noktasi(p, k, a, (ekranda[0] / p["en"], ekranda[1] / p["boy"]))
+    assert abs(x[0] - yer[a] / 640) < 1e-6 and abs(x[1] - 0.52) < 1e-6
+    ayar, n = V.kadraj_izle(p, k, a, x)
+    assert n >= 88, n
+    k.update(ayar)
+    for i in (3, 20, 45, 70, 86):
+        im = c.kare(p, i)
+        kirmizi = np.flatnonzero((im[150:222, :, 2].astype(int) > 190).mean(0) > 0.6)
+        sinir = abs(yer[i] - 320) > 215  # nesne kenardaysa kadraj daha gidemez
+        print("kadraj", i, yer[i], kirmizi.mean().round() if len(kirmizi) else None)
+        assert sinir or len(kirmizi) and abs(kirmizi.mean() - 101) < 45, i
+        assert (im[..., :3].max(2) > 20).all(), "boşluk yok"
+    c.kapat()
+    assert V.kadraj_izle(p, k, a, x, dur=lambda: True) is None
 
 
 def test_ara_kare(d):

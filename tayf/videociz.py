@@ -657,6 +657,10 @@ class VideoPenceresi(AnaPencere):
         s.addWidget(b)
         s.addWidget(self.ayna_k)
         k.addLayout(s)
+        self.kadraj_d = QPushButton("Kadraj bir şeyi izlesin", checkable=True)
+        self.kadraj_d.setToolTip("Yatay çekilmiş videoyu dikey yaparken işe yarar: görüntüde kişiye ya da nesneye tıkla, kadraj klip boyunca onu ortada tutar")
+        self.kadraj_d.clicked.connect(self._kadraj_secmeye_basla)
+        k.addWidget(self.kadraj_d)
         self.sabit_k = Kaydirici("Titremeyi gider", 0, 100, 1, 0, arac=True, birim="%")
         self.sabit_k.setToolTip("Elde çekilmiş videoyu yumuşatır. Kenarlar görünmesin diye görüntü biraz yakınlaşır.")
         self.sabit_k.degisti.connect(lambda v: self._klip_yaz(sabit=int(v)))
@@ -1147,6 +1151,39 @@ class VideoPenceresi(AnaPencere):
             self.adim()
             self.statusBar().showMessage("Renk eşitlendi. İnce ayarını Renk bölümünden yapabilirsin.", 8000)
         self._uzun_is("Renk eşitleniyor", bul, bitince)
+
+    def _kadraj_secmeye_basla(self, v):
+        self.dur()
+        for d in (self.perde_sec, self.bant_sec):
+            if v and d.isChecked():
+                d.click()
+        self.ekran.setCursor(Qt.CrossCursor) if v else self.ekran.unsetCursor()
+        if v:
+            self.statusBar().showMessage("İzlenecek kişiye ya da nesneye görüntünün üstünde tıkla.", 8000)
+
+    def _kadraj_secildi(self, yer):
+        self.kadraj_d.click()
+        self.adim()
+        k, p = self.klip(), json.loads(json.dumps(self.p))
+        no, a = k["no"], self._oge_ani(k)
+        nokta = video.kadraj_noktasi(p, k, a, (yer.x(), yer.y()))
+        if not all(0 <= x <= 1 for x in nokta):
+            self.statusBar().showMessage("Klibin görüntüsünün içine tıkla.", 6000)
+            return
+        q = video.oge_bul(p, no)[1]
+
+        def bitince(x):
+            y = video.oge_bul(self.p, no)
+            if not y or y[1]["yol"] != q["yol"] or y[1]["kare"] != q["kare"]:
+                return
+            d, izlenen = x
+            if izlenen < min(q["kare"], self.p["fps"] / 2):
+                self.statusBar().showMessage("Orada izlenecek belirgin bir şey bulunamadı. Daha belirgin bir yerine tıkla.", 8000)
+                return
+            y[1].update(d)
+            self.adim()
+            self.statusBar().showMessage("Kadraj artık seçtiğin şeyi izliyor." if izlenen >= q["kare"] - 2 else f"Kadraj {sure_yazi(izlenen, self.p['fps'])} boyunca izledi, sonrasında yerinde duruyor.", 10000)
+        self._uzun_is("Görüntü izleniyor", lambda dur, ilerle: video.kadraj_izle(p, q, a, nokta, dur, ilerle), bitince)
 
     def _denge_yaz(self, bolge, **d):
         """Tek bölgenin tonu, miktarı ya da ışığı."""
@@ -2109,6 +2146,7 @@ class VideoPenceresi(AnaPencere):
                 o.setCurrentIndex(o.findData(k[ad]))
             self.ayna_k.setChecked(k["ayna"])
             self.sabit_k.setVisible(not video.duran(b))
+            self.kadraj_d.setVisible(not video.duran(b) and "yer" not in k)
             self.sabit_k.yaz(k["sabit"])
             self.gorunum_k.setCurrentIndex(0)
             ilk = p["klipler"] and k is p["klipler"][0]
@@ -2448,7 +2486,7 @@ class VideoPenceresi(AnaPencere):
         elif not grupla:
             self.cizgi.grup = self.cizgi.grup - {no} | ({self.secili} - {None, no})
         self.secili = self.cizgi.secili = no
-        for d in (self.perde_sec, self.bant_sec):
+        for d in (self.perde_sec, self.bant_sec, self.kadraj_d):
             if d.isChecked():
                 d.click()
         self._cizimi_birak()
@@ -2824,6 +2862,10 @@ class VideoPenceresi(AnaPencere):
             self._cizim_noktasi(yer)
             return
         if self._maske_acik() and self._maskeye_basildi(yer):
+            return
+        if self.kadraj_d.isChecked() and self.klip():
+            self._kadraj_secildi(yer)
+            self.tutulan = None
             return
         if self.bant_sec.isChecked() and self.klip():
             self._bant_secildi(yer)

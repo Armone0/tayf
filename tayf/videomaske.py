@@ -113,7 +113,10 @@ def izle(kareler, d):
 
     kareler: BGRX görüntüler; d: maskenin ilk karedeki ayarları. Görüntü kaybolunca üretim durur."""
     kareler = iter(kareler)
-    once = cv2.cvtColor(next(kareler), cv2.COLOR_BGRA2GRAY)
+    ilk = next(kareler, None)
+    if ilk is None:
+        return
+    once = cv2.cvtColor(ilk, cv2.COLOR_BGRA2GRAY)
     h, w = once.shape
     T, d, n, sayi = np.eye(3), {**d, "maske_ters": False, "maske_yumusak": 0}, None, 0
     orta0, aci0, en0, boy0 = np.array([d["maske_x"] * w, d["maske_y"] * h, 1]), d["maske_aci"], d["maske_en"], d["maske_boy"]
