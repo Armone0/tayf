@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Alaz, dosya çevirici: görsel, PDF ve belge çevirme, tek PDF, penceresi. Çalıştır: python testler/test_cevir.py [görüntü klasörü]"""
+"""Alaz, dosya çevirici: görsel, PDF, belge, ses ve video çevirme, tek PDF, penceresi. Çalıştır: python testler/test_cevir.py [görüntü klasörü]"""
 import hashlib
 import io
 import sys
@@ -20,7 +20,9 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import cevir as C
 import cevirpencere as P
 import pdf
+import ses
 import uygulama
+import video
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="20" height="20" fill="#ff0000"/></svg>'
@@ -236,6 +238,53 @@ def test_belge(d):
     assert ozetler(d) == once
 
 
+def test_ses_video(d):
+    d.mkdir()
+    n = ses.HIZ * 2
+    x = np.stack([np.sin(np.arange(n) * 2 * np.pi * 440 / ses.HIZ), np.zeros(n)]).astype(np.float32) * 0.5
+    ses.wav_yaz(d / "ses.wav", x)
+    im = np.zeros((90, 160, 4), np.uint8)
+    im[:, :80] = 30, 30, 220, 255
+    if sys.platform == "win32":
+        from videomf import Yazici
+    else:
+        Yazici = video._CvYazici
+    y = Yazici(d / "film.mp4", 160, 90, 30, True, 1_000_000)
+    for i in range(30):
+        y.ses_ver((x[:, i * 1470:(i + 1) * 1470].T * 32767).astype("<i2"))
+        y.kare(im)
+    y.bitir()
+    once = ozetler(d)
+
+    def ayni(yol, sure):
+        z = ses.oku(yol)
+        assert abs(z.shape[1] - sure * ses.HIZ) < 0.15 * ses.HIZ and abs(np.abs(z[0]).max() - 0.5) < 0.08 and np.abs(z[1]).max() < 0.05, yol
+    for uz in (".mp3", ".flac", ".ogg"):
+        (y,), _ = C.cevir(d / "ses.wav", ayar(ses=uz))
+        ayni(y, 2)
+    ayni(C.cevir(d / C.KLASOR / "ses.mp3", ayar(ses=".wav"))[0][0], 2)
+    (y,), _ = C.cevir(d / "film.mp4", ayar(video=".gif"))
+    with Image.open(y) as g:
+        assert g.size == (160, 90) and g.convert("RGB").getpixel((20, 40))[0] > 180
+    (y,), _ = C.cevir(d / "film.mp4", ayar(video=".mp4"))
+    b = video.bilgi(y)
+    assert (b["en"], b["boy"]) == (160, 90) and abs(b["sure"] - 1) < 0.1
+    if sys.platform == "win32":  # başka yerde videonun sesi okunamaz
+        assert b["ses"]
+        ayni(C.cevir(d / "film.mp4", ayar(video=".mp3"))[0][0], 1)
+
+    def dur(o):
+        if o > 0.3:
+            raise C.Vazgecildi
+    for ad in ("ses.wav", "film.mp4"):
+        try:
+            C.cevir(d / ad, ayar(klasor=str(d / "yarim")), dur)
+            raise AssertionError
+        except C.Vazgecildi:
+            assert not list((d / "yarim").iterdir())
+    assert ozetler(d) == once
+
+
 def test_ayar():
     assert C.temizle(None) == C.AYAR and C.temizle({"hedef": {"gorsel": ".exe", "pdf": ".txt"}, "kalite": 5, "dpi": "x"})["hedef"] == {**C.AYAR["hedef"], "pdf": ".txt"}
     assert C.temizle({"kalite": 5})["kalite"] == 40 and C.turu("A.JPG") == "gorsel" and C.turu("a.heic") is None
@@ -321,6 +370,6 @@ if __name__ == "__main__":
         gecici = Path(gecici).resolve()
         uygulama.VERI = gecici / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("ayar", test_ayar), ("görsel", lambda: test_gorsel(gecici)), ("pdf", lambda: test_pdf(gecici)), ("belge", lambda: test_belge(gecici)), ("pencere", lambda: test_pencere(gecici))):
+        for ad, f in (("ayar", test_ayar), ("görsel", lambda: test_gorsel(gecici)), ("pdf", lambda: test_pdf(gecici)), ("belge", lambda: test_belge(gecici)), ("ses ve video", lambda: test_ses_video(gecici / "sesvideo")), ("pencere", lambda: test_pencere(gecici))):
             f()
             print("tamam", ad)

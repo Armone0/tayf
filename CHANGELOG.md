@@ -8,6 +8,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Alaz, dosya çevirici:** ana menüde Bitig'in altında yeni modül. Görselleri ve PDF'leri topluca başka biçime çevirir: JPEG, PNG, WebP, TIFF, BMP, ICO, PDF, düz yazı. Seçilen dosyaları tek PDF'te birleştirir, PDF'i küçültür. Asıl dosyalar değişmez.
 - **Alaz'da belge çevirme:** Word (DOCX), HTML, Markdown ve düz yazı dosyaları PDF, DOCX, HTML, Markdown, düz yazı ya da sayfa resmi olur; PDF de Word belgesine çevrilir. Word kurulu olması gerekmez. Birebir çevrilemeyen yerler dosyanın satırında yazar.
+- **Alaz'da ses ve video:** MP3, WAV, FLAC ve OGG arasında çevirme, videodan MP4, GIF, MP3 ve WAV yapma.
 - **Ana menüden Mockup:** *Mockup* kartı pencereyi doğrudan açar. Ülgen'de açık iş varsa onunla başlar; yoksa ürüne tıklayıp tasarımını seçer ya da resmi üstüne bırakırsın. Ctrl+K ile de bulunur.
 
 ## [2.31.1] - 2026-12-28

@@ -19,6 +19,7 @@ EN_COK = 2000  # listeye alınan dosya
 BEKLIYOR, SURUYOR, HAZIR, OLMADI = "Bekliyor", "Çevriliyor", "Hazır", "Olmadı"
 KALITELER = (("En iyi", 95), ("İyi", 90), ("Orta, daha küçük dosya", 80), ("Düşük, en küçük dosya", 60))
 BOYLAR = (("Değişmesin", 0), ("4096 piksel", 4096), ("2560 piksel", 2560), ("1920 piksel", 1920), ("1280 piksel", 1280), ("800 piksel", 800))
+VIDEO_BOYLARI = (("Değişmesin", 0), ("1080p", 1080), ("720p", 720), ("480p", 480))
 DPILER = (("300 dpi, baskı", 300), ("200 dpi", 200), ("150 dpi, ekran", 150), ("96 dpi, en küçük", 96))
 
 
@@ -91,7 +92,7 @@ class CevirPenceresi(AnaPencere):
         L.itemSelectionChanged.connect(self._eylemler)
         d.addWidget(L)
         self.setCentralWidget(self.s)
-        self.bos = self._bos_ekran(self.s, "Dosyalarını buraya bırak", "Görsel, PDF, Word, web sayfası karışık olabilir.",
+        self.bos = self._bos_ekran(self.s, "Dosyalarını buraya bırak", "Görsel, PDF, Word, ses, video karışık olabilir.",
                                    (("Dosya ekle...", "yeni", self.ekle_sor), ("Klasör ekle...", "klasor", self.klasor_ekle)))
 
     def _panel_kur(self):
@@ -131,6 +132,7 @@ class CevirPenceresi(AnaPencere):
         k.addWidget(secim("uzun", "Görselin uzun kenarı", BOYLAR, "Büyük görseller buna iner, küçükler büyütülmez"))
         k.addWidget(secim("sayfa", "Görselin PDF sayfası", cevir.SAYFALAR))
         k.addWidget(secim("dpi", "Sayfaların ayrıntısı", DPILER, "Sayfalar resim olurken ve PDF küçültülürken kullanılır"))
+        k.addWidget(secim("video_boy", "Videonun boyu", VIDEO_BOYLARI, "Büyük videolar buna iner, küçükler büyütülmez"))
         self.birlestir = QCheckBox("Hepsi tek PDF olsun")
         self.birlestir.setToolTip("PDF olacak dosyalar listedeki sırayla tek belgeye girer. Sırayı Alt+Yukarı ve Alt+Aşağı ile değiştirirsin.")
         self.birlestir.clicked.connect(lambda v: self._ayarla("birlestir", v))
