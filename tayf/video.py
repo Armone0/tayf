@@ -19,6 +19,7 @@ import numpy as np
 import anahtar
 import ses
 import videoefekt
+import videomaske
 from ses import BLOK, HIZ
 
 UZANTILAR = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm", ".3gp", ".mts", ".m2ts")
@@ -26,7 +27,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 9
+SURUM = 10
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -153,9 +154,9 @@ def okuyucu_ac(yol, b, en, boy):
 KLIP = {"ses": 1.0, "hiz": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
-        "egri": {}, "denge": {}, "lut": "", "lut_guc": 100}  # egri, denge: sözlükleri yerinde değişmez, yenisi konur
+        "egri": {}, "denge": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, maske_nokta: yerinde değişmez, yenisi konur
 # Anahtar kareyle değişebilen ayarlar ve sınırları. x, y: ortasının çerçevedeki yeri, oranla; boyut: 1 yerleşimin verdiği boy.
-KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}}
+KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}, **videomaske.ALAN}
 YER = "x", "y", "boyut", "aci", "opak"
 SES_ANAHTAR = {"ses": (0, 2)}
 YAZI_ANAHTAR = {"x": (-0.5, 1.5), "y": (-0.5, 1.5), "boy": (0.01, 1)}
@@ -378,6 +379,37 @@ def koseler(p, k, a, en, boy):
     return videoefekt.koseler(*((h, w) if k["don"] % 180 else (w, h)), en, boy, k["sigdirma"], k["kay"], *(d[ad] for ad in ("x", "y", "boyut", "aci")))
 
 
+def maske_matrisi(p, k, a, en, boy):
+    """(klibin karesinin eni, boyu, onun noktalarını en×boy çerçeveye götüren 3×3 matris): maske klibin karesine göre durur."""
+    if k["yol"] == AYAR:
+        return en, boy, np.eye(3)
+    w, h = boyutu(p, k, en, boy)
+    w, h = (h, w) if k["don"] % 180 else (w, h)
+    d = anahtar.coz(k, a)
+    return w, h, np.vstack([videoefekt.matris(w, h, en, boy, k["sigdirma"], k["kay"], *(d[ad] for ad in ("x", "y", "boyut", "aci"))), (0, 0, 1)])
+
+
+def maske_izle(p, k, a, dur=lambda: False):
+    """Maskenin a. kareden sonra klibin sonuna dek görüntüyü izleyen yerleri; videomaske.izle'nin verdikleri. dur() doğru olunca bırakır."""
+    en, boy = sigdir(p["en"], p["boy"], 640, 640)
+    c = Cizer(en, boy)
+
+    def kareler():
+        n = oge_bul(p, k["no"])[2]
+        q = {**p, "ustler": [u for u in p["ustler"][:next((i for i, u in enumerate(p["ustler"]) if u["no"] == k["no"]), 0)]], "yazilar": []}
+        for i in range(a, k["kare"]):
+            if dur():
+                return
+            im = c.kare(q, n + i) if k["yol"] == AYAR else c._klip_karesi(p, k, an(p, k, i))
+            if im is None:
+                return
+            yield im if k["yol"] == AYAR else videoefekt.don(im, k["don"], k["ayna"])
+    try:
+        return list(videomaske.izle(kareler(), anahtar.coz(k, a)))
+    finally:
+        c.kapat()
+
+
 def ses_ekle(p, i, yol, bas=0.0, kare=None, **ayar):
     """i. kareden başlayan müzik ya da ses; videonun sonunu aşmaz."""
     s = {"no": yeni_no(p), "yol": str(yol), "yer": i, "bas": bas, "ses": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "kis": False, "anahtar": {}, **ayar}
@@ -580,7 +612,10 @@ class Cizer:
         d, fps = anahtar.coz(k, a), p["fps"]
         guc = d["opak"] * min(1, (a + 1) / max(1, k["belir"] * fps), (k["kare"] - a) / max(1, k["kaybol"] * fps))
         if k["yol"] == AYAR:
-            cv2.addWeighted(alt, 1 - guc, videoefekt.efekt(videoefekt.renklendir(alt, d), d, a), guc, 0, dst=alt)
+            y = videoefekt.efekt(videoefekt.renklendir(alt, d), d, a)
+            if k["maske"] and (m := self._maske(d, alt)) is not None:
+                y = videomaske.karis(alt, y, m)
+            cv2.addWeighted(alt, 1 - guc, y, guc, 0, dst=alt)
             return
         im = self._klip_karesi(p, k, an(p, k, a))
         if im is None:
@@ -588,18 +623,23 @@ class Cizer:
         im, a_ = videoefekt.don(im, k["don"], k["ayna"]), None
         if k["perde"]:
             a_, im = videoefekt.perde(im, k["perde_renk"], k["perde_guc"], k["perde_yumusak"])
-        x = videoefekt.renklendir(im, d)
-        im = x.copy() if x is im else x  # okuyucunun karesi değişmesin
-        if p["medya"][k["yol"]].get("resim"):
-            im[..., :3] = cv2.min(im[..., :3], cv2.cvtColor(im[..., 3], cv2.COLOR_GRAY2BGR))  # renk ayarı saydam yeri aydınlatmasın
-        else:
-            im[..., 3] = 255
-        if a_ is not None:
-            im = cv2.multiply(im, cv2.merge((a_, a_, a_, a_)), scale=1 / 255)
-        x = videoefekt.efekt(im, d, a)
-        if x is not im:
-            im = x
-            im[..., :3] = cv2.min(im[..., :3], cv2.cvtColor(im[..., 3], cv2.COLOR_GRAY2BGR))
+        resim = p["medya"][k["yol"]].get("resim")
+
+        def saydamla(x):
+            x = x.copy() if x is im else x  # okuyucunun karesi değişmesin
+            if resim:
+                x[..., :3] = cv2.min(x[..., :3], cv2.cvtColor(x[..., 3], cv2.COLOR_GRAY2BGR))  # renk ayarı saydam yeri aydınlatmasın
+            else:
+                x[..., 3] = 255
+            return x if a_ is None else videomaske.carp(x, a_)
+        m = self._maske(d, im) if k["maske"] else None
+        x = saydamla(videoefekt.renklendir(im, d))
+        y = videoefekt.efekt(x, d, a)
+        if y is not x:
+            y[..., :3] = cv2.min(y[..., :3], cv2.cvtColor(y[..., 3], cv2.COLOR_GRAY2BGR))
+        if m is not None:
+            y = videomaske.karis(saydamla(im), y, m) if k["maske_is"] == "uygula" else videomaske.carp(y, m)
+        im = y
         x = videoefekt.katman(im, self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in YER[:-1]), guc)
         if x:
             videoefekt.karis(alt, *x, k["mod"])
@@ -610,12 +650,29 @@ class Cizer:
         if im is None:
             return np.zeros((self.boy, self.en, 4), np.uint8)
         d = anahtar.coz(k, a)
-        im = videoefekt.efekt(videoefekt.renklendir(videoefekt.don(im, k["don"], k["ayna"]), d), d, a)
-        if (d["x"], d["y"], d["boyut"], d["aci"] % 360, d["opak"]) == (0.5, 0.5, 1, 0, 1):
+        ham = videoefekt.don(im, k["don"], k["ayna"])
+        im = videoefekt.efekt(videoefekt.renklendir(ham, d), d, a)
+        m = self._maske(d, ham) if k["maske"] else None
+        if m is not None and k["maske_is"] == "uygula":
+            im, m = videomaske.karis(ham, im, m), None
+        if m is not None:  # maskenin dışı siyah kalır
+            y = np.zeros((self.boy, self.en, 4), np.uint8)
+            x = videoefekt.katman(videomaske.carp(videoefekt.opaklas(im), m), self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in YER))
+            if x:
+                videoefekt.karis(y, *x)
+            im = y
+        elif (d["x"], d["y"], d["boyut"], d["aci"] % 360, d["opak"]) == (0.5, 0.5, 1, 0, 1):
             im = videoefekt.yerlestir(im, self.en, self.boy, k["sigdirma"], k["kay"])
         else:
             im = videoefekt.donustur(im, self.en, self.boy, k["sigdirma"], k["kay"], *(d[ad] for ad in YER))
         return videoefekt.suzul(im, k["hareket"], a / max(1, k["kare"] - 1))
+
+    def _maske(self, d, im):
+        try:
+            return videomaske.resim(d, im)
+        except OSError as e:  # kişi modeli eksik
+            self.bozuk["maske"] = str(e)
+            return None
 
     def _klip_karesi(self, p, k, t):
         if k["yol"] in self.bozuk:
@@ -916,6 +973,9 @@ def _klip_oku(p, k, yol):
     x["denge"] = {a: [min(cok, max(az, float(v))) for v, az, cok in zip(L, (0, 0, -100), (360, 100, 100))] for a, L in x["denge"].items() if a in videoefekt.BOLGELER and len(L) == 3}
     x["lut"] = "" if set(x["lut"]) & set("/\\:") or not x["lut"].endswith(".cube") else x["lut"]
     x["lut_guc"] = min(100, max(0, x["lut_guc"]))
+    x["maske_nokta"] = [[min(0.5, max(-0.5, float(v))) for v in n[:2]] for n in x["maske_nokta"]][:2000]
+    x["maske"] = "" if x["maske"] == "kalem" and len(x["maske_nokta"]) < 3 else _secim(x["maske"], videomaske.SEKILLER, "")
+    x["maske_is"] = _secim(x["maske_is"], videomaske.ISLER, "goster")
     x["hiz"] = x["hiz"] and max(0.1, x["hiz"])
     x["don"] = x["don"] // 90 % 4 * 90
     for a, L in (("gecis", videoefekt.GECISLER), ("sigdirma", videoefekt.SIGDIRMALAR), ("hareket", videoefekt.HAREKETLER)):

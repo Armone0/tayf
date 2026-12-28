@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Tepegöz: video penceresi. Hesabı video.py'dedir."""
 import json
+import threading
 import time
 from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QPointF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut,
                              QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 import cv2
@@ -20,6 +21,7 @@ import ses
 import tema
 import video
 import videoefekt
+import videomaske
 import videoyazi
 from katman import Studyo
 from motor import Calar
@@ -32,6 +34,7 @@ from videocizgi import Cizgi, Ekran, KareIsci, elmas, kucukler, qresim, sure_yaz
 GECMIS_COK = 200
 YER = {"x": (lambda v: (v - 0.5) * 100, lambda v: v / 100 + 0.5), "boyut": (lambda v: v * 100, lambda v: v / 100), "aci": (lambda v: v, float), "opak": (lambda v: 100 - v * 100, lambda v: 1 - v / 100)}  # ayardan kaydırıcıya ve geri
 YER["y"] = YER["x"]
+MASKE = {"maske_x": YER["x"], "maske_y": YER["x"], "maske_en": YER["boyut"], "maske_boy": YER["boyut"], "maske_aci": YER["aci"], "maske_yumusak": (lambda v: v, int)}
 ONIZLEME = 960, 540  # önizleme en çok bu kutuya sığan boyda hazırlanır; akıcı kalması için
 
 
@@ -183,6 +186,7 @@ class VideoPenceresi(AnaPencere):
         self.kare, self.caliyor, self.secili, self.aktar_dur, self.yaziliyor, self.bekleyen = 0, False, None, False, False, 0
         self.elmaslar = []  # (düğme, ayarları)
         self.e_gonderler, self.kurtar_isci, self.tutulan = {}, None, None
+        self.cizilen, self.maske_tut, self.izlenen = None, None, None  # kalemle çizilen noktalar; sürüklenen maske; süren izlemeyi durduran
         if self.kurtarma:
             self.kurtar_isci = Isci(self, True)
             self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
@@ -256,7 +260,7 @@ class VideoPenceresi(AnaPencere):
         self.setCentralWidget(orta)
         self.ekran.basildi.connect(self._ekrana_basildi)
         self.ekran.suruklendi.connect(self._ekranda_surukle)
-        self.ekran.birakildi.connect(self.adim)
+        self.ekran.birakildi.connect(self._ekran_birakildi)
         self.ekran.cift.connect(lambda: self.y_metin.setFocus() if self.yazi() else None)
         self.cizgi.git.connect(self.git)
         self.cizgi.secildi.connect(self.sec)
@@ -459,6 +463,7 @@ class VideoPenceresi(AnaPencere):
         self.yer_ipucu.setWordWrap(True)
         k.addWidget(self.k_anahtarlar)
         k.addWidget(self.yer_ipucu)
+        self._maske_karti(d)
         k = bolum(d, "Renk")
         self.klip_kartlari.append(k.kart)
         self.gorunum_k = QComboBox()
@@ -524,6 +529,172 @@ class VideoPenceresi(AnaPencere):
             k.addWidget(self._elmasli(kaydir(ad, yazi, 0), yazi, (ad,)))
         self.efekt_anahtarlar = Anahtarlar(self, tuple(videoefekt.EFEKTLER))
         k.addWidget(self.efekt_anahtarlar)
+
+    def _maske_karti(self, d):
+        k = self.maske_kart = bolum(d, "Maske", False)
+        k.cevrildi = lambda: self._cerceve_goster()
+        self.klip_kartlari.append(k.kart)
+        self.maske_sekil, self.maske_is = QComboBox(), QComboBox()
+        self.cizim_esc = QShortcut(Qt.Key_Escape, self, self._cizimi_birak)
+        self.cizim_esc.setEnabled(False)
+        self.maske_sekil.setAccessibleName("Maskenin şekli")
+        for a, metin in videomaske.SEKILLER.items():
+            self.maske_sekil.addItem(metin, a)
+        self.maske_sekil.activated.connect(lambda _: self._maske_sec(self.maske_sekil.currentData()))
+        k.addWidget(self.maske_sekil)
+        self.maske_ayar = QWidget(objectName="bosluk")
+        s = QVBoxLayout(self.maske_ayar)
+        s.setContentsMargins(0, 0, 0, 0)
+        self.maske_is.setAccessibleName("Maskenin işi")
+        for a, metin in videomaske.ISLER.items():
+            self.maske_is.addItem(metin, a)
+        self.maske_is.activated.connect(lambda _: self._klip_yaz(True, maske_is=self.maske_is.currentData()))
+        self.maske_ters = QCheckBox("Tersi: içi değil dışı")
+        self.maske_ters.clicked.connect(lambda v: self._klip_yaz(True, maske_ters=v))
+        s.addWidget(self.maske_is)
+        s.addWidget(self.maske_ters)
+        self.maske_kaydiricilari, self.maske_satirlari = {}, []
+        for ad, yazi, az, cok, sifir, adlar in (("yumusak", "Yumuşaklık", 0, 100, 10, ("maske_yumusak",)), ("x", "Yatay", -100, 100, 0, ("maske_x", "maske_y")), ("y", "Dikey", -100, 100, 0, ()),
+                                                ("en", "Genişlik", 1, 200, 50, ("maske_en", "maske_boy")), ("boy", "Yükseklik", 1, 200, 50, ()), ("aci", "Döndürme", -360, 360, 0, ("maske_aci",))):
+            o = self.maske_kaydiricilari["maske_" + ad] = Kaydirici(yazi, az, cok, 1, sifir, birim="°" if ad == "aci" else "%")
+            o.degisti.connect(lambda v, a="maske_" + ad: self._klip_yaz(**{a: MASKE[a][1](v)}))
+            kap = self._elmasli(o, {"x": "Maskenin yeri", "en": "Maskenin boyu"}.get(ad, yazi), adlar)
+            s.addWidget(kap)
+            if ad != "yumusak":
+                self.maske_satirlari.append(kap)
+        self.maske_anahtarlar = Anahtarlar(self, tuple(videomaske.ALAN))
+        self.izle_d = QPushButton("Görüntüyü izle")
+        self.izle_d.setToolTip("Maske buradan klibin sonuna kadar içindeki şeyi izler; yerini anahtar karelerle tutar")
+        self.izle_d.clicked.connect(self._maske_izle)
+        self.maske_ipucu = QLabel("Maskeyi görüntünün üstünde sürükle, köşelerinden büyüt.", objectName="ipucu")
+        self.maske_ipucu.setWordWrap(True)
+        for o in (self.maske_anahtarlar, self.izle_d, self.maske_ipucu):
+            s.addWidget(o)
+        k.addWidget(self.maske_ayar)
+
+    def _maske_sec(self, sekil):
+        """Şekli değiştirir; kalemde önce çizilmesi beklenir."""
+        self._cizimi_birak()
+        k = self.klip()
+        if sekil == "kalem":
+            self.cizilen = []
+            self.cizim_esc.setEnabled(True)
+            self.ekran.setCursor(Qt.CrossCursor)
+            self.statusBar().showMessage("Görüntünün üstünde basılı tutarak çiz ya da nokta nokta tıkla. İlk noktaya tıklayınca kapanır, Esc vazgeçer.")
+            self._cerceve_goster()
+            return
+        d = {"maske": sekil}
+        if sekil == "daire" and not k["maske"]:  # yuvarlak başlasın
+            w, h, _ = video.maske_matrisi(self.p, k, self._oge_ani(k), *self._boyut())
+            d.update(maske_en=0.5 * min(w, h) / w, maske_boy=0.5 * min(w, h) / h)
+        self._klip_yaz(True, **d)
+
+    def _cizimi_birak(self):
+        if self.cizilen is not None:
+            self.cizilen = None
+            self.cizim_esc.setEnabled(False)
+            self.ekran.unsetCursor()
+            self.statusBar().clearMessage()
+            self._maske_goster()
+            self._cerceve_goster()
+
+    def _cizim_noktasi(self, yer, suruyor=False):
+        """Kalem maskesine nokta koyar; ilk noktaya dönünce kapatır."""
+        L, n = self.cizilen, (yer.x(), yer.y())
+        if len(L) > 2 and not suruyor and self.ekran.uzaklik(n, L[0]) < 10:
+            self._cizimi_kapat()
+        elif not L or self.ekran.uzaklik(n, L[-1]) > 4:
+            L.append(n)
+            self._cerceve_goster()
+
+    def _cizimi_kapat(self):
+        k, L = self.klip(), self.cizilen
+        w, h, m = video.maske_matrisi(self.p, k, self._oge_ani(k), *self._boyut())
+        en, boy = self._boyut()
+        n = np.linalg.inv(m) @ np.array([(x * en, y * boy, 1) for x, y in L]).T
+        d = videomaske.cizilen((n[:2] / [[w], [h]]).T)
+        self._cizimi_birak()
+        if d:
+            k["anahtar"] = {a: x for a, x in k["anahtar"].items() if a not in d}
+            self._klip_yaz(True, **d)
+
+    def _maske_acik(self):
+        """Maske önizlemede düzenleniyor mu: bölümü açık ve şekli var."""
+        k = self.klip()
+        return bool(k and k["maske"] not in ("", "kisi") and not self.maske_ayar.parentWidget().isHidden())
+
+    def _maske_yeri(self, L=None):
+        """Maskenin (ya da birim karesindeki noktaların) önizlemedeki yerleri, görüntünün oranıyla."""
+        k, (en, boy) = self.klip(), self._boyut()
+        w, h, m = video.maske_matrisi(self.p, k, self._oge_ani(k), en, boy)
+        n = videomaske.cevre(self._an(k), w, h, L)
+        return [(x / en, y / boy) for x, y in n @ m[:2, :2].T + m[:2, 2]]
+
+    def _maskeye_basildi(self, yer):
+        """Maskenin köşesi ya da içi tutulduysa doğru."""
+        n = yer.x(), yer.y()
+        d = dict(self._an(self.klip()))
+        if any(self.ekran.uzaklik(n, q) < 9 for q in self._maske_yeri(videomaske.KOSELER)):
+            self.maske_tut = "boy", d, n
+        elif QPolygonF([QPointF(*q) for q in self._maske_yeri()]).containsPoint(yer, Qt.OddEvenFill):
+            self.maske_tut = "yer", d, n
+        else:
+            return False
+        return True
+
+    def _maskeyi_surukle(self, fark):
+        ne, d, bas = self.maske_tut
+        k, (en, boy) = self.klip(), self._boyut()
+        w, h, m = video.maske_matrisi(self.p, k, self._oge_ani(k), en, boy)
+        if ne == "yer":
+            x, y = np.linalg.inv(m)[:2, :2] @ (fark.x() * en, fark.y() * boy)
+            self._klip_yaz(maske_x=min(2.0, max(-1.0, float(d["maske_x"] + x / w))), maske_y=min(2.0, max(-1.0, float(d["maske_y"] + y / h))))
+        else:  # ortası yerinde kalır
+            q = np.linalg.inv(m @ np.vstack([videomaske.matris(d, w, h), (0, 0, 1)])) @ ((bas[0] + fark.x()) * en, (bas[1] + fark.y()) * boy, 1)
+            self._klip_yaz(**{a: min(4.0, max(0.01, float(d[a] * abs(v) * 2))) for a, v in zip(("maske_en", "maske_boy"), q)})
+
+    def _maske_izle(self):
+        """İzlemeyi arka planda başlatır; sürüyorsa durdurur, o ana dek izlenen kalır."""
+        if self.izlenen:
+            self.izlenen.set()
+            return
+        self.dur()
+        self.adim()
+        k, p, t = self.klip(), self.anlik, self._oge_ani(self.klip())
+        self.izlenen = son = threading.Event()
+        self.izle_d.setText("İzlemeyi durdur")
+        self.statusBar().showMessage("Maske görüntüyü izliyor...")
+        q = video.oge_bul(p, k["no"])[1]
+        self.isci.ekle(("izle", (k["no"], t, q)), lambda: video.maske_izle(p, q, t, son.is_set))
+
+    def _maske_izlendi(self, no, t, q, L):
+        x = video.oge_bul(self.p, no)
+        self._izleme_bitti()
+        if not x or not L:
+            self.statusBar().showMessage("Maskenin içinde izlenecek belirgin bir şey bulunamadı. Maskeyi biraz büyütüp yeniden dene.", 10000)
+            return
+        k = x[1]
+        k["anahtar"] = videomaske.izlenen_anahtarlar(k, t, anahtar.coz(q, t), L)
+        self.adim()
+        bitti = t + len(L) >= q["kare"] - 1
+        self.statusBar().showMessage("Maske klibin sonuna kadar izledi." if bitti else f"Maske {sure_yazi(len(L), self.p['fps'])} boyunca izledi, sonrasında durdu.", 10000)
+
+    def _izleme_bitti(self):
+        self.izlenen = None
+        self.izle_d.setText("Görüntüyü izle")
+        self.statusBar().clearMessage()
+
+    def _maske_goster(self):
+        k = self.klip()
+        if not k:
+            return
+        self.maske_sekil.setCurrentIndex(self.maske_sekil.findData(k["maske"]))
+        self.maske_is.setCurrentIndex(self.maske_is.findData(k["maske_is"]))
+        self.maske_is.setVisible(k["yol"] != video.AYAR)
+        self.maske_ters.setChecked(k["maske_ters"])
+        self.maske_ayar.setVisible(bool(k["maske"]))
+        for o in (*self.maske_satirlari, self.izle_d, self.maske_ipucu):
+            o.setVisible(k["maske"] != "kisi")
 
     def _elmasli(self, kaydirici, ad, adlar):
         """Kaydırıcı ve önünde anahtar düğmesi; adlar: düğmenin birlikte tuttuğu ayarlar, boşsa yalnız yeri ayrılır."""
@@ -610,7 +781,9 @@ class VideoPenceresi(AnaPencere):
             self.ses_k.yaz(d["ses"] * 100)
             for ad, o in self.klip_kaydiricilari.items():
                 o.yaz(d[ad])
-            serit = self.k_anahtarlar, self.ses_anahtarlar, self.renk_anahtarlar, self.efekt_anahtarlar
+            for ad, o in self.maske_kaydiricilari.items():
+                o.yaz(MASKE[ad][0](d[ad]))
+            serit = self.k_anahtarlar, self.ses_anahtarlar, self.renk_anahtarlar, self.efekt_anahtarlar, self.maske_anahtarlar
         elif self.yazi():
             self.y_boy.yaz(d["boy"] * 100)
             serit = self.y_anahtarlar,
@@ -693,6 +866,7 @@ class VideoPenceresi(AnaPencere):
 
     def _bagli_goster(self, k):
         """Başka ayara bağlı olanlar."""
+        self._maske_goster()
         self.gecis_k.setEnabled(k["gecis"] != "yok")
         for ad, o in self.tekerler.items():
             ton, miktar, isik = k["denge"].get(ad, (0, 0, 0))
@@ -1131,6 +1305,9 @@ class VideoPenceresi(AnaPencere):
 
     def _is_bitti(self, etiket, x):
         tur, yol = etiket
+        if tur == "izle":
+            self._maske_izlendi(*yol, x)
+            return
         if tur == "ust":
             self.bozuk.pop(yol, None)
             if self.p["klipler"]:
@@ -1165,7 +1342,10 @@ class VideoPenceresi(AnaPencere):
 
     def _is_olmadi(self, etiket, m):
         tur, yol = etiket
-        if tur in ("bilgi", "ust"):
+        if tur == "izle":
+            self._izleme_bitti()
+            self.statusBar().showMessage(f"Maske izleyemedi: {m}", 10000)
+        elif tur in ("bilgi", "ust"):
             self.acilamayan.append(f"{Path(yol).name}: {m}")
             self._biri_acildi()
         else:
@@ -1237,6 +1417,7 @@ class VideoPenceresi(AnaPencere):
         self.secili = self.cizgi.secili = no
         if self.perde_sec.isChecked():
             self.perde_sec.click()
+        self._cizimi_birak()
         self.cizgi.tazele()
         self._panel_goster()
 
@@ -1511,12 +1692,16 @@ class VideoPenceresi(AnaPencere):
     def _cerceve_goster(self):
         """Seçili yazının, üst katmanın ya da yeri değişmiş klibin önizlemedeki kesik çizgili çerçevesi."""
         k, self.ekran.cerceve = self._oge(), None
+        self.ekran.tutamaclar, self.ekran.cizilen = [], self.cizilen or []
         if k and not self.caliyor and k is not self.muzik():
             n = video.oge_bul(self.p, k["no"])[2]
             if n <= self.kare < n + k["kare"]:
                 if k is self.yazi():
                     r = videoyazi.kutu(self._an(k), *self._boyut())
                     self.ekran.cerceve = [(r.left(), r.top()), (r.right(), r.top()), (r.right(), r.bottom()), (r.left(), r.bottom())]
+                elif self._maske_acik():
+                    if self.cizilen is None:
+                        self.ekran.cerceve, self.ekran.tutamaclar = self._maske_yeri(), self._maske_yeri(videomaske.KOSELER)
                 elif k["yol"] == video.AYAR:
                     pass
                 elif "yer" in k or k["anahtar"] or any(k[ad] != video.KLIP[ad] for ad in ("x", "y", "boyut", "aci")):
@@ -1531,6 +1716,13 @@ class VideoPenceresi(AnaPencere):
     def _ekrana_basildi(self, yer):
         if self.caliyor:
             return
+        self.maske_tut = None
+        if self.cizilen is not None and self.klip():
+            self.cizim_surdu = False
+            self._cizim_noktasi(yer)
+            return
+        if self._maske_acik() and self._maskeye_basildi(yer):
+            return
         if self.perde_sec.isChecked() and self.ust():
             self._perde_sec(yer)
             self.tutulan = None
@@ -1544,7 +1736,20 @@ class VideoPenceresi(AnaPencere):
         self.sec(o and o["no"])
         self.tutulan = tuple(self._an(o)[a] for a in "xy") if tut else None
 
+    def _ekran_birakildi(self):
+        if self.cizilen is None:
+            self.adim()
+        elif self.cizim_surdu and len(self.cizilen) > 8:  # basılı tutarak çizildi
+            self._cizimi_kapat()
+
     def _ekranda_surukle(self, fark):
+        if self.cizilen is not None:
+            self.cizim_surdu = True
+            self._cizim_noktasi(self.ekran.bas + fark, True)
+            return
+        if self.maske_tut:
+            self._maskeyi_surukle(fark)
+            return
         if self.tutulan and (self.yazi() or self.klip()) and self._oge().get("yol") != video.AYAR:
             x, y = self.tutulan[0] + fark.x(), self.tutulan[1] + fark.y()
             orta = abs(x - 0.5) < 0.012, abs(y - 0.5) < 0.02  # ortaya yapışır
@@ -1843,6 +2048,8 @@ class VideoPenceresi(AnaPencere):
         self.aktar_dur = self.depo.dur = True
         self.sesi_kapat()
         self.kare_isci.kapat()
+        if self.izlenen:
+            self.izlenen.set()
         for i in (self.isci, self.ses_isci, self.aktar_isci):
             i.bosalt()
             i.kapat()
