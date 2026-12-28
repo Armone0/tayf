@@ -5,11 +5,12 @@ import base64
 import math
 import os
 import random
+import time
 from functools import lru_cache
 from pathlib import Path
 
 import cv2
-from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QBuffer, QByteArray, QEvent, QMarginsF, QMimeData, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QUrl, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QDesktopServices, QFont, QFontMetricsF, QIcon, QImage, QImageReader, QKeySequence, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF, QTransform
 from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -247,6 +248,13 @@ def oge_ciz(c, o, yazisiz=False):
     c.restore()
 
 
+def _boyali(o):
+    """Öğenin ekranda boyayabileceği en geniş alan."""
+    x0, y0, x1, y1 = T.kutusu(o)
+    p = 30 + o.kalinlik + (260 if o.metin and T.cizgi_mi(o) else 0)
+    return QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p)
+
+
 KENAR = 24  # dışa aktarılan resimde çizimin çevresindeki boşluk
 
 
@@ -462,6 +470,8 @@ class Tahta(QWidget):
         self.kilavuzlu, self.oturt, self.serbest, self.kilavuz = True, False, False, []  # hizalama açık mı; ızgaraya oturtma; Ctrl basılı; görünen kılavuzlar
         self.kirpma = None  # kırpılan resmin numarası
         self._arka = None, None  # duran öğelerin hazır resmi ve anahtarı
+        self._sure, self._kaba, self._istenen = 0, False, None  # baştan çizmenin süresi; yakınlaşırken eski resim büyütülüyor mu
+        self._netles = QTimer(self, singleShot=True, interval=120, timeout=self.update)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMinimumSize(300, 200)
@@ -492,8 +502,10 @@ class Tahta(QWidget):
         self.n = min(max(self.n * kat, EN_AZ), EN_COK) if kat else 1.0
         self.kay = QPointF(p[0] - q.x() / self.n, p[1] - q.y() / self.n)
         self._gorunum()
+        self._kaba = True
 
     def _gorunum(self):
+        self._kaba = False
         if self.yazan:
             self._kutuyu_yerlestir()
         self.durum.emit()
@@ -593,42 +605,123 @@ class Tahta(QWidget):
         duran = tuple(o for o in self.b.ogeler if eski.get(o.id) is o)
         return duran, tuple(o for o in self.b.ogeler if eski.get(o.id) is not o)
 
-    def _ogeleri_ciz(self, c, ogeler):
+    def _ogeleri_ciz(self, c, ogeler, alan=None):
+        """alan: ekranın yalnız bu parçasına değen öğeler çizilir."""
+        alan = alan or QRectF(self.rect())
         c.save()
         c.scale(self.n, self.n)
         c.translate(-self.kay)
-        g = QRectF(self.kay.x(), self.kay.y(), self.width() / self.n, self.height() / self.n)
+        g = QRectF(QPointF(*self.tahtada(alan.topLeft())), alan.size() / self.n)
         for o in ogeler:
-            x0, y0, x1, y1 = T.kutusu(o)
-            p = 30 + o.kalinlik + (260 if o.metin and T.cizgi_mi(o) else 0)
-            if g.intersects(QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p)):
+            if g.intersects(_boyali(o)):
                 oge_ciz(c, o, bool(self.yazan) and self.yazan["id"] == o.id)
         c.restore()
 
-    def _arka_resim(self, ogeler):
+    def _arka_ciz(self, c, ogeler):
+        """Zemini ve duran öğeleri çizer. Kaydırınca ya da birkaç öğe değişince hazır resmin yalnız eksik yerleri yenilenir."""
         dpr = self.devicePixelRatioF()
-        anahtar = ogeler, self.b.zemin, self.kay.x(), self.kay.y(), self.n, self.size(), dpr, self.izgara, self.yazan and self.yazan["id"]
-        if self._arka[1] != anahtar:
-            p = QPixmap(self.size() * dpr)
+        anahtar = ogeler, self.b.zemin, self.size(), dpr, self.izgara, self.yazan and self.yazan["id"], self.n, self.kay.x(), self.kay.y()
+        p, eski = self._arka
+        if eski != anahtar:
+            L = self._eksikler(p, eski, anahtar)
+            if L is None and self._kaba and self._sure > 0.08 and eski[:6] == anahtar[:6]:  # kalabalık tahtada tekerlek takılmasın: durunca netleşir
+                if self._istenen != anahtar:
+                    self._istenen = anahtar
+                    self._netles.start()
+                if self._netles.isActive():
+                    c.fillRect(self.rect(), QColor(self.b.zemin))
+                    c.setRenderHint(QPainter.SmoothPixmapTransform)
+                    c.drawPixmap(QRectF(self.ekranda(eski[7:]), QSizeF(self.size()) * (self.n / eski[6])), p, QRectF(p.rect()))
+                    return
+            t = time.perf_counter()
+            if L is None:
+                boy = self.size() * dpr
+                if p is None or p.size() != boy:
+                    p = QPixmap(boy)
+                self._parca_ciz(p, QPointF(), ogeler, dpr)
+            else:
+                p.setDevicePixelRatio(1)
+                k = QPainter(p)
+                for r in L:
+                    g = self._genis(r, ogeler, dpr) & p.rect()
+                    q = QPixmap(g.size())
+                    self._parca_ciz(q, QPointF(g.topLeft()), ogeler, dpr)
+                    q.setDevicePixelRatio(1)
+                    k.drawPixmap(r.topLeft(), q, r.translated(-g.topLeft()))
+                k.end()
             p.setDevicePixelRatio(dpr)
-            p.fill(QColor(self.b.zemin))
-            c = QPainter(p)
-            c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-            if self.izgara:
-                self._izgara_ciz(c)
-            self._ogeleri_ciz(c, ogeler)
-            c.end()
             self._arka = p, anahtar
-        return self._arka[0]
+            if L is None:
+                self._sure = time.perf_counter() - t
+        c.drawPixmap(0, 0, p)
 
-    def _izgara_ciz(self, c):
+    def _genis(self, r, ogeler, dpr):
+        """Qt, resmin kenarında kesilen çizgiyi içeride de biraz farklı çizer; bir pikselden ince taramada fark çizgi boyunca sürer.
+        Bu yüzden parça, değdiği ince çizgili öğeler kadar geniş çizilip ortası alınır."""
+        k = self.n * dpr
+        g, pay = QRectF(QPointF(*self.tahtada(QPointF(r.topLeft()) / dpr)), QSizeF(r.size()) / k), 8
+        for o in ogeler:
+            if min(o.kalinlik, max(1.2, o.kalinlik * 0.8) if o.dolgu and o.doku != "duz" else 99) * k <= 1 and max(o.w, o.h) * k > pay and g.intersects(_boyali(o)):
+                pay = max(o.w, o.h) * k + 8
+        pay = math.ceil(min(pay, 240))
+        return r.adjusted(-pay, -pay, pay, pay)
+
+    def _parca_ciz(self, p, yer, ogeler, dpr):
+        """yer: parçanın sol üstü, fiziksel pikselle."""
+        p.setDevicePixelRatio(1)
+        p.fill(QColor(self.b.zemin))
+        c = QPainter(p)
+        c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        c.translate(-yer)
+        c.scale(dpr, dpr)
+        alan = QRectF(yer / dpr, QSizeF(p.size()) / dpr)
+        if self.izgara:
+            self._izgara_ciz(c, alan)
+        self._ogeleri_ciz(c, ogeler, alan)
+        c.end()
+
+    def _eksikler(self, p, eski, yeni):
+        """Hazır resmi yeni yerine kaydırır; yeniden çizilecek parçalarını fiziksel pikselle verir. None: baştan çizilmeli."""
+        if not eski or eski[1:5] != yeni[1:5] or eski[6] != yeni[6]:
+            return None
+        k = self.n * yeni[3]
+        dx, dy = (eski[7] - yeni[7]) * k, (eski[8] - yeni[8]) * k
+        x, y, W, H = round(dx), round(dy), p.width(), p.height()
+        if abs(x - dx) > 1e-5 or abs(y - dy) > 1e-5 or abs(x) >= W or abs(y) >= H:  # pikselin arasına denk gelen kaydırma
+            return None
+        a, b = ({o.id: o for o in v[0]} for v in (eski, yeni))
+        fark = {i for i in a.keys() | b.keys() if a.get(i) is not b.get(i)} | ({eski[5], yeni[5]} if eski[5] != yeni[5] else set())
+        if [i for i in a if i not in fark] != [i for i in b if i not in fark]:  # sırası değişti
+            return None
+        L = [QRect(0 if x > 0 else W + x, 0, abs(x), H)] if x else []
+        L += [QRect(0, 0 if y > 0 else H + y, W, abs(y))] if y else []
+        L = [self._genis(r, yeni[0], yeni[3]) & p.rect() for r in L]  # eski kenarda kesilmiş çizgiler de yenilensin
+        D = []
+        for o in [v[i] for v in (a, b) for i in fark if i in v]:
+            r = _boyali(o)
+            r = QRectF((r.x() - yeni[7]) * k, (r.y() - yeni[8]) * k, r.width() * k, r.height() * k).toAlignedRect() & p.rect()
+            if not r.isEmpty():
+                D.append(r)
+        if len(D) > 6:
+            hepsi = QRect()
+            for r in D:
+                hepsi |= r
+            D = [hepsi]
+        L += [r for i, r in enumerate(D) if not any(q.contains(r) for q in D[:i])]
+        if sum(r.width() * r.height() for r in L) > 0.7 * W * H:
+            return None
+        if x or y:
+            p.scroll(x, y, p.rect())
+        return L
+
+    def _izgara_ciz(self, c, alan):
         ara = float(T.IZGARA)
         while ara * self.n < 14:
             ara *= 5
         c.setPen(QPen(QColor("#5a606b" if T.koyu_mu(self.b.zemin) else "#c3c8cf"), 2, Qt.SolidLine, Qt.RoundCap))
-        x0, y0 = math.floor(self.kay.x() / ara), math.floor(self.kay.y() / ara)
-        for i in range(int(self.width() / ara / self.n) + 2):
-            for j in range(int(self.height() / ara / self.n) + 2):
+        x0, y0 = (math.floor(v / ara) for v in self.tahtada(alan.topLeft()))
+        for i in range(int(alan.width() / ara / self.n) + 3):
+            for j in range(int(alan.height() / ara / self.n) + 3):
                 c.drawPoint(self.ekranda(((x0 + i) * ara, (y0 + j) * ara)))
 
     def paintEvent(self, _):
@@ -637,7 +730,7 @@ class Tahta(QWidget):
             c.fillRect(self.rect(), QColor(tema.PANEL))
             return
         duran, oynayan = self._duranlar()
-        c.drawPixmap(0, 0, self._arka_resim(duran))
+        self._arka_ciz(c, duran)
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         self._ogeleri_ciz(c, oynayan)
         if not self.b.ogeler and not self.yazan:
@@ -922,7 +1015,8 @@ class Tahta(QWidget):
             self.update()
 
     def _kay(self, s, q, p, shift):
-        self.kay = s["kay"] - (q - s["q"]) / self.n
+        d, f = self.devicePixelRatioF(), q - s["q"]  # tam piksel kayınca hazır resim olduğu gibi kullanılır
+        self.kay = s["kay"] - QPointF(round(f.x() * d), round(f.y() * d)) / d / self.n
         self._gorunum()
 
     def _kement(self, s, q, p, shift):

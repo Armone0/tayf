@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 import pypdfium2 as pdfium
-from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt, QTimer
-from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter
+from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer
+from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter, QPixmap
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
@@ -1211,6 +1211,84 @@ def test_kalabalik():
     orta = sorted(sureler)[5]
     print(f"   bin öğede sürükleme karesi {orta * 1000:.0f} ms")
     assert orta < 0.1, sureler
+
+    def olc(f):
+        L = []
+        for i in range(1, 6):
+            f(i)
+            t = time.perf_counter()
+            s.repaint()
+            L.append((time.perf_counter() - t) * 1000)
+        return sorted(L)[2]
+
+    fare(s, QEvent.MouseButtonPress, a, Qt.MiddleButton)
+    kayan = olc(lambda i: fare(s, QEvent.MouseMove, a + QPointF(i * 9, i * 5), Qt.MiddleButton))
+    fare(s, QEvent.MouseButtonRelease, a, Qt.MiddleButton)
+    bastan = olc(lambda i: setattr(s, "_arka", (None, None)))
+    tek = olc(lambda i: p.adim(p.b._replace(ogeler=(p.b.ogeler[0]._replace(x=float(i * 7)),) + p.b.ogeler[1:])))
+    s._sure = 1
+    yakin = olc(lambda i: s.yakinlas(1.05))
+    print(f"   bin öğe (ms): baştan {bastan:.0f}, gezinirken {kayan:.0f}, bir öğe değişince {tek:.0f}, yakınlaşırken {yakin:.0f}")
+    kapat(w, p)
+
+
+def test_hazir_resim():
+    """Kaydırınca ve birkaç öğe değişince yalnız eksik yerler çizilir; sonuç baştan çizilmişle aynıdır."""
+    w, p, s = ac()
+    R = random.Random(4)
+    L = [O(i + 1, tur, (i % 12) * 140, i // 12 * 110, aci=0.4 * (i % 5), kalinlik=(1, 4, 12, 40)[i % 4], dolgu="#f8dd9e" if i % 2 else "", tohum=i, opaklik=1 - 0.2 * (i % 3), metin=f"Öğe {i}" if i % 3 else "")
+         for i, tur in enumerate(T.SEKILLER * 9)][:90]
+    L += [ok(100 + i, (i * 90, 40 * i), (i * 90 + 240, 40 * i - 160), kalinlik=(2, 12)[i % 2], metin="uzun bir ok yazısı" if i % 2 else "") for i in range(12)]
+    p.adim(T.Belge(tuple(L)))
+    s.n, s.kay = 0.7, QPointF(-20.3, -11.7)
+    s.repaint()
+    en_cok = 0
+
+    def goruntu():
+        s.grab()
+        return dizi(s._arka[0].toImage()) if not s._netles.isActive() else dizi(s.grab().toImage())
+
+    def dizi(im):
+        im = im.convertToFormat(QImage.Format_RGB32)
+        return np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4)[..., :3].astype(int)
+
+    yer = QPointF(600, 400)
+    for tur in range(40):
+        q = yer + QPointF(R.randint(-260, 260), R.randint(-200, 200))
+        if tur % 4 == 3:  # iki öğe değişir, biri silinir, biri eklenir
+            O_ = list(p.b.ogeler)
+            for _ in range(2):
+                i = R.randrange(len(O_))
+                O_[i] = O_[i]._replace(x=O_[i].x + R.randint(-90, 90), y=O_[i].y + 31, dolgu="#e03131")
+            O_.pop(R.randrange(len(O_)))
+            O_.append(O(500 + tur, "kutu", R.randint(0, 900), R.randint(0, 600), dolgu="#a5d8ff", tohum=tur))
+            p.adim(p.b._replace(ogeler=tuple(O_)))
+        elif tur % 9 == 8:  # sıra değişir
+            p.adim(p.b._replace(ogeler=p.b.ogeler[1:] + p.b.ogeler[:1]))
+        else:
+            fare(s, QEvent.MouseButtonPress, yer, Qt.MiddleButton)
+            fare(s, QEvent.MouseMove, q, Qt.MiddleButton)
+            fare(s, QEvent.MouseButtonRelease, q, Qt.MiddleButton)
+        yeni = goruntu()
+        arka, s._arka = s._arka, (None, None)
+        tam, s._arka = goruntu(), arka  # hazır resim adımlar boyunca birikerek sürsün
+        # Qt ekranın kenarında kesilen ince çizgiyi biraz farklı çizer: kenarın dışına taşan geniş resim de doğru sayılır
+        oran, pay = s.devicePixelRatioF(), 300
+        genis = QPixmap(arka[0].size() + QSize(2 * pay, 2 * pay))
+        s._parca_ciz(genis, QPointF(-pay, -pay), p.b.ogeler, oran)
+        genis = dizi(genis.toImage())[pay:-pay, pay:-pay]
+        fark = np.minimum(np.abs(yeni - tam).max(2), np.abs(yeni - genis).max(2))[16:-16, 16:-16]
+        assert fark.max() <= 8, (tur, int(fark.max()), int((fark > 8).sum()), np.argwhere(fark > 8)[:4].tolist())
+        en_cok = max(en_cok, int(fark.max()))
+    print("   en çok renk farkı", en_cok)
+    s._sure = 1  # yavaş bir bilgisayar gibi: yakınlaşırken eski resim büyür, durunca netleşir
+    goruntu()
+    s.yakinlas(1.3)
+    kaba = goruntu()
+    QTest.qWait(250)
+    net = goruntu()
+    s._arka = None, None
+    assert np.abs(net - goruntu()).max() <= 8 and 0 < np.abs(kaba - net).mean() < 12, np.abs(kaba - net).mean()
     kapat(w, p)
 
 
