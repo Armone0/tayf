@@ -82,8 +82,8 @@ class Nesne:
         tablo = ctypes.cast(self.p, POINTER(POINTER(c_void_p)))[0]
         f = ctypes.WINFUNCTYPE(HR, c_void_p, *tur)(tablo[no])
 
-        def cagir(*a):
-            _bak(f(self.p, *a), ad)
+        def cagir(*a, p=self.p):  # self tutulmaz: yoksa nesne kendini tutar, kareler ve açık dosyalar bırakılmaz
+            _bak(f(p, *a), ad)
         self.__dict__[ad] = cagir
         return cagir
 

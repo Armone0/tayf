@@ -345,7 +345,10 @@ def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True):
             if c.bozuk:
                 raise OSError("{}: {}".format(Path(next(iter(c.bozuk))).name, next(iter(c.bozuk.values()))))
         y.bitir()
-        os.replace(gecici, yol)
+        try:
+            os.replace(gecici, yol)
+        except PermissionError as e:
+            raise OSError(f"{Path(yol).name} başka bir programda ya da Tayf'ta açık. Kapat ya da başka bir ad seç.") from e
         return True
     finally:
         c.kapat()

@@ -104,6 +104,8 @@ def test_oku_yaz(d):
     assert o.kare(0.5).shape == (180, 320, 4) and sayi(o.kare(0.5)) == 15
     print("küçük kare", round((time.perf_counter() - t) * 1000), "ms")
     o.kapat()
+    yol.rename(d / "x.mp4")  # kapatılan okuyucu dosyayı bırakır
+    (d / "x.mp4").rename(yol)
     if WIN:
         assert b"avc1" in yol.read_bytes() and b"mp4a" in yol.read_bytes()
         s = V.SesDeposu()
