@@ -151,6 +151,37 @@ def bul(p, i):
     return None
 
 
+def klip_bul(p, no):
+    """(klip, ilk karesi)"""
+    return next((x for x in baslangiclar(p) if x[0]["no"] == no), None)
+
+
+def bol(p, i):
+    """i. karedeki klibi ikiye böler, ikinci parçayı döndürür; i klibin ilk karesiyse None."""
+    x = bul(p, i)
+    if not x or x[1] == i:
+        return None
+    k, a = x[0], i - x[1]
+    yeni = {**k, "no": yeni_no(p), "bas": k["bas"] + a / p["fps"], "kare": k["kare"] - a}
+    k["kare"] = a
+    p["klipler"].insert(p["klipler"].index(k) + 1, yeni)
+    return yeni
+
+
+def kisalt(p, no, kenar, fark):
+    """Klibin başını (kenar -1) ya da sonunu (1) fark kare kaydırır; videonun elverdiği kadar uzar. Olan farkı döndürür."""
+    k, fps = klip_bul(p, no)[0], p["fps"]
+    if kenar < 0:
+        fark = max(-int(k["bas"] * fps + 0.05), min(fark, k["kare"] - 1))
+        k["bas"] = max(0.0, k["bas"] + fark / fps)
+        k["kare"] -= fark
+    else:
+        en_cok = max(k["kare"], int((p["medya"][k["yol"]]["sure"] - k["bas"]) * fps + 0.05))
+        fark = max(1, min(k["kare"] + fark, en_cok)) - k["kare"]
+        k["kare"] += fark
+    return fark
+
+
 def kare_ornek(p, i):
     """i. karenin başladığı ses örneği."""
     return round(i * HIZ / p["fps"])
@@ -206,10 +237,11 @@ class Cizer:
     def hazirla(self, p, i):
         """i. karenin klibini önceden açar."""
         x = bul(p, i)
-        if x and (x[0]["no"], x[0]["yol"]) not in self.acik:
+        if x and not self.hazir_mi(x[0]):
             self._klip_karesi(p, x[0], x[0]["bas"])
-            return True
-        return False
+
+    def hazir_mi(self, k):
+        return (k["no"], k["yol"]) in self.acik or k["yol"] in self.bozuk
 
     def kapat(self):
         for o in self.acik.values():

@@ -270,6 +270,40 @@ def test_pencere(d):
     bekle(lambda: not p.caliyor)
     assert p.kare == 119 and p.e_cal.isEnabled()
 
+    c = p.cizgi  # kenarından çekerek kısaltma, bölme
+    yer = lambda kare: QPoint(int(c.x(kare)), 60)
+    kareler = lambda: [k["kare"] for k in p.p["klipler"]]
+
+    def cek(a, *yollar):
+        QTest.mousePress(c, Qt.LeftButton, pos=a)
+        for b in yollar:
+            c.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, b, Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+        QTest.mouseRelease(c, Qt.LeftButton, pos=yollar[-1])
+    p.git(119)
+    cek(yer(60) - QPoint(3, 0), yer(50), yer(45))
+    assert abs(kareler()[0] - 45) <= 1 and kareler()[1] == 60 and p.kare == kareler()[0] - 1, (kareler(), p.kare)
+    p.e_geri.trigger()
+    cek(yer(0) + QPoint(3, 0), yer(20))
+    a0 = p.p["klipler"][0]
+    assert abs(a0["kare"] - 40) <= 1 and abs(a0["bas"] - (60 - a0["kare"]) / 30) < 1e-6 and p.kare == 0
+    bekle(lambda: sayi(qdizi(p.ekran.resim)) == 60 - a0["kare"])
+    p.e_geri.trigger()
+    p.git(20)
+    p.e_bol.trigger()
+    assert kareler() == [20, 40, 60] and p.klip()["bas"] == 20 / 30
+    p.e_bol.trigger()
+    assert kareler() == [20, 40, 60], "klibin başında bölünmez"
+    p.git(30)
+    p.e_bas_kirp.trigger()
+    assert kareler() == [20, 30, 60] and p.kare == 20
+    bekle(lambda: sayi(qdizi(p.ekran.resim)) == 30)
+    p.git(40)
+    p.e_son_kirp.trigger()
+    assert kareler() == [20, 20, 60]
+    for _ in range(3):
+        p.e_geri.trigger()
+    assert kareler() == [60, 60]
+
     c = p.cizgi  # ikinci klibi öne sürükle
     yer = lambda kare: QPoint(int(c.x(kare)), 60)
     QTest.mousePress(c, Qt.LeftButton, pos=yer(90))
@@ -321,6 +355,17 @@ def test_pencere(d):
     klasor = p.depo.klasor
     p.kayitli = p.gecmis[p.sira]
     assert w.close() and not (klasor and klasor.exists())
+
+
+def test_bol():
+    p = V.bos()
+    p["medya"]["a"] = {"sure": 10.0}
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 2.0, "kare": 90, "ses": 1.0}]
+    assert V.bol(p, 0) is None and V.bol(p, 90) is None
+    assert V.bol(p, 30) == {"no": 2, "yol": "a", "bas": 3.0, "kare": 60, "ses": 1.0} and p["klipler"][0]["kare"] == 30
+    assert V.kisalt(p, 2, -1, -500) == -90 and p["klipler"][1]["bas"] == 0 and p["klipler"][1]["kare"] == 150, "başı videonun başına dek geri uzar"
+    assert V.kisalt(p, 2, 1, 999) == 150 and V.kisalt(p, 2, 1, -999) == -299 and V.kisalt(p, 1, -1, 99) == 29
+    assert [k["kare"] for k in p["klipler"]] == [1, 1]
 
 
 def test_calinan():

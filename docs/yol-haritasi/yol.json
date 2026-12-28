@@ -138,7 +138,7 @@
   {"id": "pikselcesit", "ad": "Renk çeşitleri", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Aynı karakterin kırmızı, mavi, yeşil hâlleri tek seferde; koyu ve açık tonlar yerinde kalır.", "pr": 177},
   {"id": "pikselhazir", "ad": "Hazır hareketler", "m": "piksel", "d": "bitti", "ilgili": ["pikselkalan"], "not": "Tek kareden zıplama, sallanma ve yanıp sönme animasyonu.", "pr": 178},
   {"id": "videomodul", "ad": "Yeni modül: video", "m": "video", "d": "bitti", "ilgili": ["sesmodul", "anadal"], "not": "Geçici adı Tepegöz. Videoları art arda koyma, sesli önizleme, sesli MP4; ek paket yok.", "pr": 185},
-  {"id": "videokurgu", "ad": "Video: bölme ve kısaltma", "m": "video", "d": "plan", "bekler": ["videomodul"]},
+  {"id": "videokurgu", "ad": "Video: bölme ve kısaltma", "m": "video", "d": "bitti", "bekler": ["videomodul"], "pr": 186},
   {"id": "videoyazi", "ad": "Video: üstüne yazı", "m": "video", "d": "plan", "bekler": ["videokurgu"], "not": "Ardından Faz 2 başlar; her fazın arasında hız gözden geçirilir."}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler ve ertelenenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
