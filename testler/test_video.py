@@ -10,13 +10,14 @@ import tempfile
 import time
 from pathlib import Path
 
+import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import calisma  # noqa: F401  PyQt5'ten önce kalmalı
 import numpy as np
 from PyQt5.QtCore import QEvent, QPoint, Qt
 from PyQt5.QtGui import QMouseEvent
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QMessageBox
 
-import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import uygulama
 import video as V
 from ses import BLOK, HIZ
