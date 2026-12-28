@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QEvent, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QBrush, QColor, QCursor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient
+from PyQt5.QtGui import QBrush, QColor, QCursor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient, QRegion
 from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QToolButton, QWidget
 
 import gecis
@@ -24,6 +24,7 @@ ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 12
 SOLUK = 0.6  # seçili olmayan dalların ışık kolundaki parlaklık (1 tam)
 KALKIS = 3  # üstüne gelinen kart bu kadar yükselir
 GIRIS, KAYMA = 200, 24  # açılışta her kart bu sürede (ms), bu kadar aşağıdan gelir
+KARE = 16  # ms, ışığın iki karesinin en kısa arası
 AKIS = 320  # ms, ışığın koldan karta inmesi
 
 
@@ -170,7 +171,8 @@ class AnaMenu(QWidget):
         self.girdi, self.akan = None, {}  # açılıştan beri geçen ms (bitince None); dal: kolundan inen ışığın yeri, 0-1
         self.acildi = False
         self.isik, self.isik_saat = menuisik.Isik(), QElapsedTimer()
-        self.isik_adim = QTimer(self, interval=33, timeout=self._isik_ilerle)
+        self.isik_adim = QTimer(self, interval=KARE, timerType=Qt.PreciseTimer, timeout=self._isik_ilerle)  # Windows'ta kaba zamanlayıcı kare atlatır
+        self.on = self.on_durum = None  # ışığın önünde duranların (kollar, adlar) hazır resmi ve neyi gösterdiği
         self.setAttribute(Qt.WA_OpaquePaintEvent)
         self.saat = QElapsedTimer()
         self.adimla = QTimer(self, interval=15, timeout=self._yumusat)
@@ -277,7 +279,7 @@ class AnaMenu(QWidget):
         if menuisik.ACIK and gecis.animasyon_acik() and self.isVisible() and not self.isMinimized():
             if not self.isik_adim.isActive():
                 self.isik_saat.start()
-                self.isik_adim.start(33)
+                self.isik_adim.start(KARE)
         else:
             self.isik_adim.stop()
         self.update()
@@ -288,10 +290,19 @@ class AnaMenu(QWidget):
             return
         bas, f = time.perf_counter(), self.mapFromGlobal(QCursor.pos())
         self.isik.ilerle(sn, (f.x() / self.width(), 1 - f.y() / self.height()) if self.rect().contains(f) else None)
-        self.isik.ciz(self.width(), self.height())
-        self.repaint()
+        self.isik.ciz(*self._noktalar())
+        alan = QRegion(self.rect())
+        for k in self.kartlar:  # kartın içi dolu, ışık yalnız yuvarlak köşelerinden görünür
+            if k.giris == 1:
+                alan -= QRegion(k.geometry().adjusted(5, 5, -5, -5))
+        self.repaint(alan)
         sure = (time.perf_counter() - bas) * 1000
-        self.isik_adim.setInterval(int(min(120, max(33, sure * 3))))  # yavaş bilgisayarda bir çekirdeğin üçte birini geçmesin
+        self.isik_adim.setInterval(max(1, round(min(120, max(KARE, sure * 3)) - sure)))  # yavaş bilgisayarda bir çekirdeğin üçte birini geçmesin
+
+    def _noktalar(self):
+        """Menünün ekrandaki gerçek boyu; Windows'un ölçeği yüzde yüz değilse width() ve height()'ten büyüktür."""
+        o = self.devicePixelRatioF()
+        return round(self.width() * o), round(self.height() * o)
 
     def isler(self, liste):
         """Kartlara açık işleri yazar; sıra MODULLER'deki gibidir."""
@@ -408,14 +419,28 @@ class AnaMenu(QWidget):
         return yol, y0, y1
 
     def paintEvent(self, _):
-        c = QPainter(self)
-        c.setRenderHint(QPainter.Antialiasing)
-        W, n = self.width(), len(DALLAR)
+        """Işık akarken yalnız arka değişir; önündekiler kıpırdamıyorsa hazır resimleri basılır."""
+        c, o = QPainter(self), self.devicePixelRatioF()
         if menuisik.ACIK:
-            c.setRenderHint(QPainter.SmoothPixmapTransform)
-            c.drawImage(self.rect(), self.isik.guncel(W, self.height()))
+            resim = self.isik.guncel(*self._noktalar())
+            resim.setDevicePixelRatio(o)
+            c.drawImage(0, 0, resim)
         else:
             c.fillRect(self.rect(), QColor(tema.TUVAL))
+        if self.adimla.isActive() or self.girdi is not None:
+            self._on_ciz(c)
+            return
+        durum = self.size(), o, tema.AKTIF, tema.TUVAL, tuple(self.parlak), self.ipucu
+        if durum != self.on_durum:
+            self.on_durum, self.on = durum, QPixmap(QSize(*self._noktalar()))
+            self.on.setDevicePixelRatio(o)
+            self.on.fill(Qt.transparent)
+            self._on_ciz(QPainter(self.on))
+        c.drawPixmap(0, 0, self.on)
+
+    def _on_ciz(self, c):
+        c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        W, n = self.width(), len(DALLAR)
         for i, ((ad, dal), yerler) in enumerate(zip(DALLAR, self.yerler)):
             orta, renk = QRectF(yerler[0]).center().x(), tema.LOGO[i]
             yol, y0, y1 = self.kollar[i]

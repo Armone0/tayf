@@ -11,7 +11,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt5.QtCore import QEvent, QObject, QPointF, Qt
+from PyQt5.QtCore import QEvent, QEventLoop, QObject, QPointF, Qt, QTimer
 from PyQt5.QtGui import QColor
 from PyQt5.QtNetwork import QLocalSocket
 from PyQt5.QtTest import QTest
@@ -152,6 +152,28 @@ def main(d):
     del uyg
 
 
+def akis(m, boy):
+    """Işık bu boydaki pencerede iki saniye kendi hâline bırakılır: saniyedeki kare, bir karenin süresi, işlemci payı."""
+    eski, sayi = m.size(), []
+    m.resize(*boy)
+    dongu = QEventLoop()
+    QTimer.singleShot(300, dongu.quit)
+    dongu.exec_()
+    m.isik.ciz, asil = lambda *a: sayi.append(0) or asil(*a), m.isik.ciz
+    bas, islem = time.perf_counter(), time.process_time()
+    QTimer.singleShot(2000, dongu.quit)
+    dongu.exec_()
+    sn, islem = time.perf_counter() - bas, time.process_time() - islem
+    del m.isik.ciz
+    s = [time.perf_counter()]
+    for _ in range(30):
+        m._isik_ilerle()
+        s.append(time.perf_counter())
+    boy = m.width(), m.height()
+    m.resize(eski)
+    return boy, f"kare/sn {len(sayi) / sn:.0f}", f"kare (ms) {sorted(b - a for a, b in zip(s, s[1:]))[15] * 1000:.1f}", f"işlemci %{100 * islem / sn:.0f}"
+
+
 def isik(w, m):
     """Açılışta kartlar sırayla gelir; ışık yalnız menü ekrandayken akar, ayarı ya da animasyonlar kapanınca durur."""
     bekle(lambda: m.girdi is None, 5)
@@ -166,11 +188,7 @@ def isik(w, m):
     assert k.geometry() == k.yer
     t = m.isik.t
     bekle(lambda: m.isik.t > t, 5)
-    s = [time.perf_counter()]
-    for _ in range(20):
-        m.isik.ciz(1920, 1040)
-        s.append(time.perf_counter())
-    print("ışık (ms) %.1f" % (min(b - a for a, b in zip(s, s[1:])) * 1000), "aralık", m.isik_adim.interval())
+    print("ışık", *akis(m, (1920, 1040)))
     w.bolume_git(8)
     assert not m.isik_adim.isActive(), "modüldeyken çalışmaz"
     w.menu_goster()
