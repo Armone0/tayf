@@ -60,6 +60,7 @@ def main(d):
     assert not m.findChildren(gecis.Gecis), "açılışta animasyon yok"
     assert gorunen(w) == ["menu"] and w.studyo is w.cizim is w.sayfa is None, "seçilmeyen modül açılmaz"
     assert [k.ad for k in m.kartlar] == [x[0] for x in MODULLER] and not any(k.is_ for k in m.kartlar)
+    isik(w, m)
     for en, boy in ((900, 620), (1366, 700), (1920, 1040)):  # kartlar pencerede kalır, birbirine ve alttaki düğmelere binmez
         m.resize(en, boy)
         for isler in ([None] * len(MODULLER), [{"ad": "uzun bir dosya adı " * 5, "durum": "Kaydedilmedi", "uyari": True}] * len(MODULLER)):
@@ -149,6 +150,43 @@ def main(d):
     ekran(d)
     print("tamam ekran")
     del uyg
+
+
+def isik(w, m):
+    """Açılışta kartlar sırayla gelir; ışık yalnız menü ekrandayken akar, ayarı ya da animasyonlar kapanınca durur."""
+    bekle(lambda: m.girdi is None, 5)
+    assert all(k.geometry() == k.yer and k.giris == 1 for k in m.kartlar)
+    k = m.kartlar[2]  # üstüne gelinen kart kalkar, alt kenarı yerinde kalır
+    m.vurgula(k)
+    assert k.dal in m.akan
+    bekle(lambda: not m.adimla.isActive(), 5)
+    assert k.geometry().top() < k.yer.top() and k.geometry().bottom() == k.yer.bottom() and not m.akan
+    m._gec(None)
+    bekle(lambda: not m.adimla.isActive(), 5)
+    assert k.geometry() == k.yer
+    t = m.isik.t
+    bekle(lambda: m.isik.t > t, 5)
+    s = [time.perf_counter()]
+    for _ in range(20):
+        m.isik.ciz(1920, 1040)
+        s.append(time.perf_counter())
+    print("ışık (ms) %.1f" % (min(b - a for a, b in zip(s, s[1:])) * 1000), "aralık", m.isik_adim.interval())
+    w.bolume_git(8)
+    assert not m.isik_adim.isActive(), "modüldeyken çalışmaz"
+    w.menu_goster()
+    assert m.isik_adim.isActive()
+    bekle(lambda: not m.findChildren(gecis.Gecis), 5)
+    w.ayar.setValue("menu_isigi", False)
+    w.ayarlari_uygula()
+    zemin = QColor(m.grab().toImage().pixel(3, 3)).name()
+    assert not m.isik_adim.isActive() and zemin == tema.TUVAL
+    w.ayar.remove("menu_isigi")
+    acik, gecis.animasyon_acik = gecis.animasyon_acik, lambda: False
+    w.ayarlari_uygula()
+    assert not m.isik_adim.isActive(), "animasyonlar kapalıyken kıpırdamaz"
+    gecis.animasyon_acik = acik
+    w.ayarlari_uygula()
+    assert m.isik_adim.isActive()
 
 
 def carpi(p):

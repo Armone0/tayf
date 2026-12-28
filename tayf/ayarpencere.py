@@ -21,7 +21,7 @@ from parcalar import kart, klasorde_goster
 # (anahtar, ad, simge, açıklama, "Bu bölümü sıfırla"nın sildiği ayarlar)
 BOLUMLER = (
     ("gorunum", "Görünüm ve Tema", "palet", "Renkler, yazıların boyu ve geçişler. Bütün modüllerde aynıdır.",
-     ("tema", "vurgu", "modul_rengi", "notr_tuval", "notr_ton", "arayuz_boyutu", "animasyon")),
+     ("tema", "vurgu", "modul_rengi", "notr_tuval", "notr_ton", "arayuz_boyutu", "animasyon", "menu_isigi")),
     ("genel", "Genel ve Dosyalar", "klasor", "Tayf'ın açılışı, ara kayıtlar ve klasörler.", ("baslangic", "yenilik_haber", "tepside", "simge_halkasi", "kurtarma_dk")),
     ("kisayol", "Kısayollar", "adimlar", "Menülerdeki komutların tuşları. Modülü seç, komuta tıkla, yeni tuşa bas.", ()),
     ("yapay", "Performans ve Yapay Zekâ", "otomatik", "Hepsi bu bilgisayarda çalışır, internete bir şey gönderilmez.", ("yapay_cekirdek",)),
@@ -404,6 +404,7 @@ class AyarPenceresi(QDialog):
         boyut.activated.connect(lambda _: (self.ayar.setValue("arayuz_boyutu", boyut.currentData()), self._yeniden_goster("Arayüz boyutu Tayf yeniden açılınca değişir.")))
         self._satir(k, "Arayüz boyutu", "Yazılar ve düğmeler. Windows'un ekran ölçeğine eklenir.", boyut, ara="ölçek yazı büyük küçük")
         self._satir(k, "Geçiş animasyonları", "", self._secim("animasyon", (("Windows'a uy", ""), ("Açık", "acik"), ("Kapalı", "kapali")), ""), ara="hareket")
+        self._satir(k, self._onay("menu_isigi", "Ana menüde akan ışık", True), "Yalnız ana menü ekrandayken çalışır. Geçiş animasyonları kapalıysa kıpırdamadan durur.", ara="shader hareket arka plan")
 
     def _tema_sec(self, ad):
         self.ayar.setValue("tema_acik" if not tema.TEMALAR[ad]["koyu"] else "tema_koyu", ad)  # ana menüdeki geçiş düğmesi buna döner

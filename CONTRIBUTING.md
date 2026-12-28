@@ -46,6 +46,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
 | `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
 | `menu.py` | Ana menü: modül seçme ve açık işlerin kartları |
+| `menuisik.py` | Ana menünün arkasında akan ışığın hesabı |
 | `moduller.py` | Modüllerin adları, dalları ve yerel kanalın adı; hafif kalmalı |
 | `simgehalka.py` | Masaüstü simgesinde Ctrl + sağ tıkla açılan modül halkası: ayrı, az bellekli işlem |
 | `gecis.py` | Pencere geçişi ve animasyonu, koyu başlık çubuğu |

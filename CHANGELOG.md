@@ -2,6 +2,17 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Ana menüde akan ışık:** arkada logonun dört rengi beyaz çubuktan dallara doğru yavaşça süzülür ve fareni hafifçe izler. Yalnız ana menü ekrandayken çalışır; *Ayarlar > Görünüm ve Tema > Ana menüde akan ışık* ile kapanır. Ekran kartı gerekmez.
+- **Ana menü canlandı:** Tayf açılınca kollar iner, kartlar sırayla yukarı kayarak gelir. Üstüne geldiğin kart biraz kalkar, dalının kolundan karta bir parıltı iner. Geçiş animasyonları kapalıysa hiçbiri oynamaz.
+
+### Düzeltildi
+
+- Ana menüde tema değişince kartların simgeleri eski temanın renginde kalıyordu.
+
 ## [2.28] - 2026-12-28
 
 ### Eklendi
