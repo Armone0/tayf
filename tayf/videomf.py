@@ -83,7 +83,7 @@ class Nesne:
         f = ctypes.WINFUNCTYPE(HR, c_void_p, *tur)(tablo[no])
 
         def cagir(*a, p=self.p):  # self tutulmaz: yoksa nesne kendini tutar, kareler ve açık dosyalar bırakılmaz
-            _bak(f(p, *a), ad)
+            _bak(f(p, *(x.p if isinstance(x, Nesne) else x for x in a)), ad)  # Nesne olarak verilen, çağrı bitene dek yaşar
         self.__dict__[ad] = cagir
         return cagir
 
@@ -249,7 +249,7 @@ class Kareler:
         self.r = _oku_ac(yol, True)
         self.r.SetStreamSelection(HEPSI, 0)
         self.r.SetStreamSelection(ILK_VIDEO, 1)
-        self.r.SetCurrentMediaType(ILK_VIDEO, None, _medya_turu((TUR, VIDEO), (ALT_TUR, _bicim(22)), (BOY, (en, boy)), (PIKSEL_ORANI, (1, 1)), (DONUS, 0)).p)
+        self.r.SetCurrentMediaType(ILK_VIDEO, None, _medya_turu((TUR, VIDEO), (ALT_TUR, _bicim(22)), (BOY, (en, boy)), (PIKSEL_ORANI, (1, 1)), (DONUS, 0)))
         self.akis = _Akis(self.r, ILK_VIDEO)
         self._bicimi_oku()
 
@@ -290,7 +290,7 @@ def ses_coz(yol, dosya, dur=lambda: False):
     r = _oku_ac(yol, False)
     r.SetStreamSelection(HEPSI, 0)
     r.SetStreamSelection(ILK_SES, 1)
-    r.SetCurrentMediaType(ILK_SES, None, _medya_turu((TUR, SES), (ALT_TUR, _bicim(1)), (KANAL, 2), (ORNEK_HIZI, HIZ), (ORNEK_BIT, 16), (BLOK_BAYT, 4), (BAYT_HIZI, HIZ * 4)).p)
+    r.SetCurrentMediaType(ILK_SES, None, _medya_turu((TUR, SES), (ALT_TUR, _bicim(1)), (KANAL, 2), (ORNEK_HIZI, HIZ), (ORNEK_BIT, 16), (BLOK_BAYT, 4), (BAYT_HIZI, HIZ * 4)))
     akis, yazilan = _Akis(r, ILK_SES), 0
     while (x := akis.oku()) is not None:
         if dur():
