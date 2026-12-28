@@ -340,6 +340,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Yazdırırken renkler yazıcının kendi ayarıyla basılır, renk profili uygulanmaz. Çift tarafı kendisi basmayan yazıcıda önce ön yüzler, kâğıdı çevirince arka yüzler basılır.
 - Belge tarama köşeleri, kâğıt masayla aynı renkteyse ya da bir köşesi fotoğrafın dışındaysa bulamayabilir; noktaları elle sürükle. Kıvrık sayfayı düzleştirmez, taranan yazı resim olarak kalır.
 - Ulukayın'ın kitap düzeninde PDF'e sayfalar yan yana değil, tek tek yazılır. İki sayfaya birden yayılan bir fotoğraf iki sayfaya ayrı ayrı konur. Döndürülmüş kutunun satırları taban çizgisine oturmaz.
+- Baskı rengi önizlemesi ekranının ayarı kadar doğrudur ve kâğıdın kendi rengini göstermez; kesin sonuç için matbaadan basılı prova iste. Bir renk profili gerekir: Windows'ta hazır gelen kullanılır, *Dosya > Matbaa renk profili* ile matbaanınkini seçersin.
 - Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.

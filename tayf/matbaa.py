@@ -68,6 +68,15 @@ class Cevirici:
         return self.bellek[r]
 
 
+def prova(im, profil):
+    """RGB resim (PIL) -> (kâğıtta görüneceği hâli, belirgin değişen piksellerin oranı). Baskının tutamadığı parlak renkler burada solar."""
+    geri = ImageCms.buildTransform(profil, SRGB, "CMYK", "RGB", ImageCms.Intent.RELATIVE_COLORIMETRIC)  # mürekkebin gerçek siyahı görünsün diye siyah nokta eşitlenmez
+    yeni = ImageCms.applyTransform(Cevirici(profil).resim(im), geri)
+    fark = ImageChops.difference(im, yeni).split()
+    say = ImageChops.lighter(ImageChops.lighter(*fark[:2]), fark[2]).histogram()
+    return yeni, sum(say[40:]) / max(1, sum(say))
+
+
 SAYI = rb"([\d.]+(?:[eE]-?\d+)?)"
 RENK = re.compile(rb"(?<![\w./])" + rb"\s+".join([SAYI] * 3) + rb"\s+((?:/Pat\d+\s+)?(?:SCN|scn))\b")
 DURAK = re.compile(rb"/(C[01])\s*\[\s*" + rb"\s+".join([SAYI] * 3) + rb"\s*\]")
