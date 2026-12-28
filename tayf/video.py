@@ -34,7 +34,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 20
+SURUM = 21
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
@@ -223,7 +223,7 @@ def adi(medya, yol):
 
 
 def bos():
-    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": [], "aralik": None, "kameralar": []}
+    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "duzey": 0.0, "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": [], "aralik": None, "kameralar": []}
 
 
 def fps_yuvarla(fps):
@@ -1183,6 +1183,13 @@ def ses_uclari(p, k, i, kare):
 
 def karistir(p, sesler, bas, n):
     """Zaman çizgisinin bas örneğinden başlayan n örneği; (2, n) float32. Sesi daha çözülmemiş klip sessizdir."""
+    if not p["duzey"]:
+        return _karistir(p, sesler, bas, n)
+    y = videoses.YAN  # sınırlayıcı iki yana bakar; parça parça istenince de sonuç aynıdır
+    return videoses.sinirla(_karistir(p, sesler, bas - y, n + 2 * y) * np.float32(10 ** (p["duzey"] / 20)))
+
+
+def _karistir(p, sesler, bas, n):
     x = np.zeros((2, n), np.float32)
     L, son_kare = baslangiclar(p), toplam(p)
     for j, k, i, kare in [*((j, k, i, k["kare"]) for j, (k, i) in enumerate(L)), *((None, u, u["yer"], min(u["kare"], son_kare - u["yer"])) for u in p["ustler"])]:
@@ -1507,7 +1514,7 @@ def _yazi_oku(p, y):
 def _icerik_oku(d, medya, yeni):
     """Projenin ya da grubun kendisi, medya listesi dışında; bozuk değerler sınırına çekilir. yeni(ad): dosyanın şimdiki yolu."""
     p = {**bos(), "medya": medya}
-    p.update(oran=_secim(d.get("oran"), ORANLAR, "ilk"), karart=bool(d.get("karart")), en=min(8192, max(2, int(d["en"]))), boy=min(8192, max(2, int(d["boy"]))), fps=min(240.0, max(1.0, float(d["fps"]))))
+    p.update(oran=_secim(d.get("oran"), ORANLAR, "ilk"), karart=bool(d.get("karart")), duzey=min(40.0, max(-40.0, float(d.get("duzey", 0)))), en=min(8192, max(2, int(d["en"]))), boy=min(8192, max(2, int(d["boy"]))), fps=min(240.0, max(1.0, float(d["fps"]))))
     for k in d["klipler"]:
         p["klipler"].append(_klip_oku(p, k, yeni(k["yol"])))
     for k in d.get("ustler", []):

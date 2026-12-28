@@ -5,10 +5,11 @@ import threading
 from pathlib import Path
 
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout
+from PyQt5.QtWidgets import QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 import tema
 import videodosya
+import videoses
 from parcalar import Isci
 
 
@@ -115,3 +116,48 @@ class KayipDosyalar(QDialog):
             self.durduran.set()
         self.isci.kapat()
         super().done(r)
+
+
+class SesYuksekligi(QDialog):
+    """Ölçülen ses yüksekliğini gösterir, getirilecek düzeyi sorar. hedef: LUFS ya da ayar kaldırılacaksa None."""
+
+    def __init__(self, ebeveyn, yukseklik, tepe, duzey):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Ses yüksekliği")
+        self.hedef = None
+        d = QVBoxLayout(self)
+        d.setSpacing(10)
+        o = QLabel(f"Ortalama yükseklik: <b>{yukseklik:.1f} LUFS</b><br>En yüksek tepe: <b>{tepe:.1f} dB</b>")
+        o.setTextFormat(Qt.RichText)
+        self.fikir = QLabel(objectName="ipucu")
+        self.fikir.setWordWrap(True)
+        self.hedef_k = QComboBox()
+        self.hedef_k.setAccessibleName("Getirilecek düzey")
+        for h, ad in videoses.HEDEFLER.items():
+            self.hedef_k.addItem(ad, h)
+        self.hedef_k.currentIndexChanged.connect(lambda _: self._goster(yukseklik))
+        s = QHBoxLayout()
+        kaldir, kapat, tamam = QPushButton("Ayarı kaldır"), QPushButton("Kapat"), QPushButton("Bu düzeye getir", objectName="ana")
+        kaldir.setVisible(bool(duzey))
+        kaldir.setToolTip(f"Şu an bütün ses {duzey:+.1f} dB değiştiriliyor")
+        kaldir.clicked.connect(self.accept)
+        kapat.clicked.connect(self.reject)
+        tamam.clicked.connect(self._tamam)
+        tamam.setDefault(True)
+        s.addWidget(kaldir)
+        s.addStretch(1)
+        s.addWidget(kapat)
+        s.addWidget(tamam)
+        for w in (o, self.hedef_k, self.fikir):
+            d.addWidget(w)
+        d.addLayout(s)
+        self.setMinimumWidth(420)
+        self._goster(yukseklik)
+
+    def _goster(self, y):
+        f = self.hedef_k.currentData() - y
+        self.fikir.setText("Ses zaten bu düzeyde." if abs(f) < 0.5 else f"Bütün ses yaklaşık {abs(f):.0f} dB {'yükselecek; ani yüksek yerler bozulmadan bastırılır' if f > 0 else 'kısılacak'}.")
+
+    def _tamam(self):
+        self.hedef = self.hedef_k.currentData()
+        self.accept()
