@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Ayzıt dersleri:** Yardım menüsünde (Shift+F1) ve ana menüdeki Eğitim düğmesinde. Yedi kurs, 27 ders: Başlangıç, Işık, Renk, Çerçeve ve onarım, Maskeler, Detay, İş akışı. Her derste yazı, gerçek fotoğraflarla karşılaştırmalar ve Ayzıt'ın üstünde adım adım yapılan bir uygulama var. Biten dersler işaretlenir.
+
 ## [2.30] - 2026-12-28
 
 ### Eklendi

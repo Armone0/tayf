@@ -161,7 +161,7 @@ class AnaMenu(QWidget):
     ayar_istendi = pyqtSignal()
     tema_istendi = pyqtSignal()
     ara_istendi = pyqtSignal()
-    egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu
+    egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu, -2 Ayzıt dersleri
 
     def __init__(self, kapat, beklet=None):
         super().__init__()
@@ -202,6 +202,7 @@ class AnaMenu(QWidget):
             ad, simge, tur, *_ = MODULLER[i]
             m.addAction(tema.simge(simge), f"{ad}: {tur if tur.isupper() else tur.lower()}", lambda i=i: self.egitim_istendi.emit(i))
         m.addSeparator()
+        m.addAction(tema.simge("kitap"), "Ayzıt dersleri...", lambda: self.egitim_istendi.emit(-2))
         m.addAction("Yenilikler turu", lambda: self.egitim_istendi.emit(-1))
         tema.menu_tak(self.egitim_d, m)
         self.son_d = QPushButton(tema.simge("saat"), " Son açılanlar")
