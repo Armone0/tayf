@@ -443,7 +443,7 @@ class Cizgi(QWidget):
         if r.height() > UST_BOY:
             self._dalga(c, k, r, DALGA - 5, k["hiz"])
         if r.width() > 60:
-            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18)))
+            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18))) if k["yol"] != video.AYAR else "Ayar katmanı"
             en = c.fontMetrics().horizontalAdvance(ad)
             if ad:
                 c.setPen(Qt.NoPen)

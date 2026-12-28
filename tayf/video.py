@@ -26,7 +26,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 8
+SURUM = 9
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
@@ -152,7 +152,8 @@ def okuyucu_ac(yol, b, en, boy):
 # Klibin videodan bağımsız ayarları. gecis: bu klibe girilirken; ilk klipte siyahtan açılır. kay: dolduran görüntünün hangi yanı görünür.
 KLIP = {"ses": 1.0, "hiz": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
-        "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER}}
+        "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
+        "egri": {}, "denge": {}, "lut": "", "lut_guc": 100}  # egri, denge: sözlükleri yerinde değişmez, yenisi konur
 # Anahtar kareyle değişebilen ayarlar ve sınırları. x, y: ortasının çerçevedeki yeri, oranla; boyut: 1 yerleşimin verdiği boy.
 KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}}
 YER = "x", "y", "boyut", "aci", "opak"
@@ -315,6 +316,17 @@ def oge_bol(p, no, i):
     L = p[LISTELER[tur]]
     L.insert(L.index(k) + 1, yeni)
     return yeni
+
+
+AYAR = "ayar"  # ayar katmanının dosya yerine geçen adı: altındaki bütün görüntüye renk ve efekt uygular
+
+
+def ayar_ekle(p, i):
+    """i. kareden başlayan ayar katmanı."""
+    b = {"en": p["en"], "boy": p["boy"], "fps": 30, "sure": RESIM_SURESI, "ses": False, "donus": 0, "resim": True, "ayar": True}
+    k = ust_ekle(p, i, AYAR, b)
+    k.update(x=0.5, y=0.5, boyut=1.0)
+    return k
 
 
 LISTELER = {"klip": "klipler", "yazi": "yazilar", "ses": "sesler", "ust": "ustler"}
@@ -565,15 +577,19 @@ class Cizer:
 
     def _ust(self, p, alt, k, a):
         """Üst katmanın a. karesini alt'a işler; resmin saydam yeri saydam kalır."""
+        d, fps = anahtar.coz(k, a), p["fps"]
+        guc = d["opak"] * min(1, (a + 1) / max(1, k["belir"] * fps), (k["kare"] - a) / max(1, k["kaybol"] * fps))
+        if k["yol"] == AYAR:
+            cv2.addWeighted(alt, 1 - guc, videoefekt.efekt(videoefekt.renklendir(alt, d), d, a), guc, 0, dst=alt)
+            return
         im = self._klip_karesi(p, k, an(p, k, a))
         if im is None:
             return
-        im, a_, d, fps = videoefekt.don(im, k["don"], k["ayna"]), None, anahtar.coz(k, a), p["fps"]
+        im, a_ = videoefekt.don(im, k["don"], k["ayna"]), None
         if k["perde"]:
             a_, im = videoefekt.perde(im, k["perde_renk"], k["perde_guc"], k["perde_yumusak"])
-        x = videoefekt.renk(im, *(d[r] for r in videoefekt.RENKLER))
+        x = videoefekt.renklendir(im, d)
         im = x.copy() if x is im else x  # okuyucunun karesi değişmesin
-        guc = d["opak"] * min(1, (a + 1) / max(1, k["belir"] * fps), (k["kare"] - a) / max(1, k["kaybol"] * fps))
         if p["medya"][k["yol"]].get("resim"):
             im[..., :3] = cv2.min(im[..., :3], cv2.cvtColor(im[..., 3], cv2.COLOR_GRAY2BGR))  # renk ayarı saydam yeri aydınlatmasın
         else:
@@ -594,7 +610,7 @@ class Cizer:
         if im is None:
             return np.zeros((self.boy, self.en, 4), np.uint8)
         d = anahtar.coz(k, a)
-        im = videoefekt.efekt(videoefekt.renk(videoefekt.don(im, k["don"], k["ayna"]), *(d[r] for r in videoefekt.RENKLER)), d, a)
+        im = videoefekt.efekt(videoefekt.renklendir(videoefekt.don(im, k["don"], k["ayna"]), d), d, a)
         if (d["x"], d["y"], d["boyut"], d["aci"] % 360, d["opak"]) == (0.5, 0.5, 1, 0, 1):
             im = videoefekt.yerlestir(im, self.en, self.boy, k["sigdirma"], k["kay"])
         else:
@@ -896,6 +912,10 @@ def _klip_oku(p, k, yol):
     x = {"no": yeni_no(p), "yol": yol, "bas": max(0.0, float(k["bas"])), "kare": max(1, int(k["kare"])), **{a: type(v)(k.get(a, v)) for a, v in KLIP.items()}}
     for a, az, cok in (("ses", 0, 2), ("hiz", 0, 8), ("ses_gir", 0, 60), ("ses_cik", 0, 60), ("gecis_sure", 0.05, 10), ("kay", -100, 100), *((r, -100, 100) for r in videoefekt.RENKLER)):
         x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
+    x["egri"] = {a: [[min(1.0, max(0.0, float(v))) for v in n[:2]] for n in sorted(L)] for a, L in x["egri"].items() if a in videoefekt.KANALLAR and len(L) > 1 and len({n[0] for n in L}) == len(L)}
+    x["denge"] = {a: [min(cok, max(az, float(v))) for v, az, cok in zip(L, (0, 0, -100), (360, 100, 100))] for a, L in x["denge"].items() if a in videoefekt.BOLGELER and len(L) == 3}
+    x["lut"] = "" if set(x["lut"]) & set("/\\:") or not x["lut"].endswith(".cube") else x["lut"]
+    x["lut_guc"] = min(100, max(0, x["lut_guc"]))
     x["hiz"] = x["hiz"] and max(0.1, x["hiz"])
     x["don"] = x["don"] // 90 % 4 * 90
     for a, L in (("gecis", videoefekt.GECISLER), ("sigdirma", videoefekt.SIGDIRMALAR), ("hareket", videoefekt.HAREKETLER)):
@@ -930,6 +950,10 @@ def proje_oku(yol):
         p.update(oran=_secim(d.get("oran"), ORANLAR, "ilk"), karart=bool(d.get("karart")), en=min(8192, max(2, int(d["en"]))), boy=min(8192, max(2, int(d["boy"]))), fps=min(240.0, max(1.0, float(d["fps"]))))
         yeni, eksik = {}, []
         for ad, b in d["medya"].items():
+            if b.get("ayar"):
+                yeni[ad] = AYAR
+                p["medya"][AYAR] = {"en": p["en"], "boy": p["boy"], "fps": 30, "sure": RESIM_SURESI, "ses": False, "donus": 0, "resim": True, "ayar": True}
+                continue
             f = Path(ad)
             if not f.is_file():
                 yan = yol.parent / ad.replace("\\", "/").rsplit("/", 1)[-1]

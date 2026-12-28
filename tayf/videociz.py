@@ -10,10 +10,12 @@ from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap, Q
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                              QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
+import cv2
 import numpy as np
 
 import anahtar
 import dosya
+import islem
 import ses
 import tema
 import video
@@ -21,7 +23,7 @@ import videoefekt
 import videoyazi
 from katman import Studyo
 from motor import Calar
-from parcalar import AnaPencere, Isci, Kaydirici, kart
+from parcalar import AnaPencere, Egri, Histogram, Isci, Kaydirici, RenkTekeri, kart
 from pencereler import RenkDugmesi
 from muzikses import Mikrofon
 from ses import HIZ
@@ -80,10 +82,11 @@ def bolum(d, baslik, acik=True):
     s = QVBoxLayout(ic)
     s.setContentsMargins(0, 0, 0, 0)
     s.setSpacing(5)
-    s.kart = k.parentWidget()
+    s.kart, s.cevrildi = k.parentWidget(), lambda: None  # cevrildi: açılıp kapanınca çağrılır
 
     def cevir(_=None):
         ic.setVisible(ic.isHidden())
+        s.cevrildi()
         ok.setIcon(tema.simge("kapali" if ic.isHidden() else "acik", tema.YAZI2))
     ok.clicked.connect(cevir)
     s.kart.baslik.mousePressEvent = cevir
@@ -308,6 +311,18 @@ class VideoPenceresi(AnaPencere):
         self._klip_kartlari(d)
         self._yazi_karti(d)
         self._muzik_karti(d)
+        k = bolum(d, "Renk göstergesi", False)
+        self.gosterge_tur, self.gosterge, self.dalga = QComboBox(), Histogram(), QLabel()
+        self.gosterge_tur.setAccessibleName("Gösterge")
+        self.gosterge_tur.addItems(["Dalga: soldan sağa parlaklık", "Histogram: ışık dağılımı", "Vektör: renk dağılımı"])
+        self.gosterge_tur.activated.connect(lambda _: self._gosterge_goster())
+        self.dalga.setFixedHeight(130)
+        self.dalga.setScaledContents(True)
+        self.dalga.setMinimumWidth(60)
+        for o in (self.gosterge_tur, self.dalga, self.gosterge):
+            k.addWidget(o)
+        self.gosterge_kart = k
+        k.cevrildi = self._gosterge_goster
         k = kart(d, "Video")
         self.proje_bilgi = QLabel(objectName="ipucu")
         self.proje_bilgi.setWordWrap(True)
@@ -372,9 +387,11 @@ class VideoPenceresi(AnaPencere):
         for a, metin in videoefekt.KARISIMLAR.items():
             self.mod_k.addItem(metin, a)
         self.mod_k.activated.connect(lambda _: self._klip_yaz(True, mod=self.mod_k.currentData()))
-        f = QFormLayout()
+        self.mod_satiri = QWidget(objectName="bosluk")
+        f = QFormLayout(self.mod_satiri)
+        f.setContentsMargins(0, 0, 0, 0)
         f.addRow("Karışım", self.mod_k)
-        k.addLayout(f)
+        k.addWidget(self.mod_satiri)
         self.belir_k, self.kaybol_k = (Kaydirici(ad, 0, 50, 1, 0, arac=True, birim=" sn", bolen=10) for ad in ("Belirerek gelsin", "Kaybolarak gitsin"))
         self.belir_k.degisti.connect(lambda v: self._klip_yaz(belir=v / 10))
         self.kaybol_k.degisti.connect(lambda v: self._klip_yaz(kaybol=v / 10))
@@ -413,6 +430,7 @@ class VideoPenceresi(AnaPencere):
         for o in (kutu(videoefekt.GECISLER, "gecis", "Geçiş"), self.gecis_k, self.gecis_hepsi, self.gecis_ipucu):
             k.addWidget(o)
         k = bolum(d, "Görüntü")
+        self.goruntu_kart = k.kart
         self.klip_kartlari.append(k.kart)
         self.gorunum_satirlari = QWidget(objectName="bosluk")
         f = QFormLayout(self.gorunum_satirlari)
@@ -452,6 +470,48 @@ class VideoPenceresi(AnaPencere):
             k.addWidget(self._elmasli(kaydir(ad, yazi), yazi, (ad,)))
         self.renk_anahtarlar = Anahtarlar(self, videoefekt.RENKLER)
         k.addWidget(self.renk_anahtarlar)
+        s = QHBoxLayout()
+        self.lut_d = QPushButton("LUT seç...")
+        self.lut_d.setToolTip("Hazır renk tablosu: internetten indirdiğin .cube dosyası")
+        self.lut_d.clicked.connect(self.lut_sor)
+        self.lut_sil = QToolButton(autoRaise=True, icon=tema.simge("sil"), toolTip="LUT'u kaldır")
+        self.lut_sil.setAccessibleName("LUT'u kaldır")
+        self.lut_sil.clicked.connect(lambda: self._klip_yaz(True, lut=""))
+        s.addWidget(self.lut_d, 1)
+        s.addWidget(self.lut_sil)
+        k.addLayout(s)
+        self.lut_guc = Kaydirici("LUT gücü", 0, 100, 1, 100, arac=True, birim="%")
+        self.lut_guc.degisti.connect(lambda v: self._klip_yaz(lut_guc=int(v)))
+        k.addWidget(self.lut_guc)
+        k = bolum(d, "Renk dengesi", False)
+        self.klip_kartlari.append(k.kart)
+        s = QHBoxLayout()
+        s.setSpacing(0)
+        self.tekerler, self.denge_isik = {}, {}
+        for ad, yazi in videoefekt.BOLGELER.items():
+            t, o = QVBoxLayout(), RenkTekeri(yazi)
+            o.degisti.connect(lambda ton, m, a=ad: self._denge_yaz(a, ton=float(ton), miktar=float(m)))
+            self.tekerler[ad] = o
+            e = QLabel(yazi, objectName="ipucu")
+            e.setAlignment(Qt.AlignCenter)
+            t.addWidget(o, 0, Qt.AlignCenter)
+            t.addWidget(e)
+            s.addLayout(t)
+        k.addLayout(s)
+        for ad, yazi in (("golge", "Gölge ışığı"), ("orta", "Orta ton ışığı"), ("parlak", "Parlak ışığı")):
+            o = self.denge_isik[ad] = Kaydirici(yazi, -100, 100)
+            o.degisti.connect(lambda v, a=ad: self._denge_yaz(a, isik=float(v)))
+            k.addWidget(o)
+        k = bolum(d, "Renk eğrisi", False)
+        self.klip_kartlari.append(k.kart)
+        self.egri_kanal, self.egri = QComboBox(), Egri()
+        self.egri_kanal.setAccessibleName("Eğrinin rengi")
+        for a, metin in videoefekt.KANALLAR.items():
+            self.egri_kanal.addItem(metin, a)
+        self.egri_kanal.activated.connect(lambda _: self._egri_goster(self.klip()))
+        self.egri.degisti.connect(self._egri_yaz)
+        k.addWidget(self.egri_kanal)
+        k.addWidget(self.egri)
         k = bolum(d, "Efektler", False)
         self.klip_kartlari.append(k.kart)
         self.efekt_k = QComboBox()
@@ -571,6 +631,28 @@ class VideoPenceresi(AnaPencere):
             if bitti:
                 self.adim()
 
+    def lut_sor(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "LUT seç", str(self._klasor()), "LUT (*.cube)")
+        if yol:
+            self._dene("LUT açılamadı", lambda: self._klip_yaz(True, lut=dosya.lut_sakla(Path(yol).stem, Path(yol).read_text(encoding="utf-8", errors="replace"))))
+
+    def _denge_yaz(self, bolge, **d):
+        """Tek bölgenin tonu, miktarı ya da ışığı."""
+        k = self.klip()
+        ton, miktar, isik = k["denge"].get(bolge, (0.0, 0.0, 0.0))
+        x = [d.get("ton", ton), d.get("miktar", miktar), d.get("isik", isik)]
+        self._klip_yaz(denge={a: v for a, v in {**k["denge"], bolge: x}.items() if any(v[1:])})
+
+    def _egri_goster(self, k):
+        kanal = self.egri_kanal.currentData()
+        if self.egri.tut is None:  # sürüklerken kendi noktalarını tutar
+            self.egri.ayarla([list(n) for n in k["egri"].get(kanal, islem.DUZ_EGRI)], kanal)
+
+    def _egri_yaz(self):
+        n = [list(x) for x in self.egri.n]
+        k, kanal = self.klip(), self.egri.kanal
+        self._klip_yaz(egri={a: x for a, x in {**k["egri"], kanal: n}.items() if x != islem.DUZ_EGRI})
+
     def _hazir_efekt(self, ad):
         k = self.klip()
         if ad in videoefekt.EFEKT_HAZIR:
@@ -612,6 +694,15 @@ class VideoPenceresi(AnaPencere):
     def _bagli_goster(self, k):
         """Başka ayara bağlı olanlar."""
         self.gecis_k.setEnabled(k["gecis"] != "yok")
+        for ad, o in self.tekerler.items():
+            ton, miktar, isik = k["denge"].get(ad, (0, 0, 0))
+            o.yaz(ton, miktar)
+            self.denge_isik[ad].yaz(isik)
+        self._egri_goster(k)
+        self.lut_d.setText(self.lut_d.fontMetrics().elidedText(k["lut"][:-14], Qt.ElideMiddle, 170) if k["lut"] else "LUT seç...")
+        self.lut_sil.setVisible(bool(k["lut"]))
+        self.lut_guc.setVisible(bool(k["lut"]))
+        self.lut_guc.yaz(k["lut_guc"])
         self.klip_kaydiricilari["kay"].setVisible(k["sigdirma"] == "doldur" and "yer" not in k)
 
     def _gecis_hepsine(self):
@@ -697,6 +788,8 @@ class VideoPenceresi(AnaPencere):
         ac = E(m, "Proje aç...", self.ac_sor, "Ctrl+O", foto=False)
         ekle = E(m, "Video ya da fotoğraf ekle...", self.ekle_sor, "Ctrl+I", foto=False)
         self.e_ust = E(m, "Üst katman ekle...", self.ust_sor, "Ctrl+Shift+I")
+        self.e_ayar = E(m, "Ayar katmanı ekle", self.ayar_ekle)
+        self.e_ayar.setToolTip("Altındaki bütün klipleri birden renklendirir")
         self.e_muzik = E(m, "Müzik ya da ses ekle...", self.muzik_sor, "Ctrl+M", foto=False)
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
@@ -905,9 +998,9 @@ class VideoPenceresi(AnaPencere):
         self.setWindowTitle(f"{'• ' if self.kaydedilmemis_mi() else ''}{self.ad} - {self.AD}" if self.p["klipler"] or self.proje else self.AD)
 
     def _liste_goster(self):
-        if [self.liste.item(i).data(Qt.UserRole) for i in range(self.liste.count())] != list(self.p["medya"]):
+        if [self.liste.item(i).data(Qt.UserRole) for i in range(self.liste.count())] != (medya := [y for y in self.p["medya"] if y != video.AYAR]):
             self.liste.clear()
-            for yol in self.p["medya"]:
+            for yol in medya:
                 o = QListWidgetItem(Path(yol).name)
                 o.setData(Qt.UserRole, yol)
                 o.setToolTip(yol)
@@ -936,10 +1029,16 @@ class VideoPenceresi(AnaPencere):
         u = self.ust()
         self.gecis_kart.setVisible(bool(k and not u))
         self.ust_kart.setVisible(bool(u))
-        self.perde_kart.setVisible(bool(u))
+        ayar = bool(u and u["yol"] == video.AYAR)
+        self.perde_kart.setVisible(bool(u and not ayar))
+        self.goruntu_kart.setVisible(bool(k and not ayar))
+        for ad, o in self.yer_kaydiricilari.items():
+            o.parentWidget().setVisible(ad == "opak" or not ayar)
+        self.yer_ipucu.setVisible(not ayar)
+        self.mod_satiri.setVisible(not ayar)
         self.gorunum_satirlari.setVisible(bool(k and not u))
         self.e_uste.setText("Sıradaki klipler arasına al" if u else "Üst katmana taşı")
-        self.e_uste.setEnabled(bool(u or k and len(p["klipler"]) > 1))
+        self.e_uste.setEnabled(bool(u and not ayar or k and not u and len(p["klipler"]) > 1))
         for e, ad in zip(self.klip_isleri, ("Arkaya gönder", "Öne getir") if u else ("Öne al", "Arkaya al")):
             e.setText(ad)
         if u:
@@ -962,11 +1061,11 @@ class VideoPenceresi(AnaPencere):
         self._cerceve_goster()
         self._anahtar_goster()
         if k:
-            b, yol = p["medya"][k["yol"]], Path(k["yol"])
+            b, yol = p["medya"][k["yol"]], Path("Ayar katmanı" if ayar else k["yol"])
             self.klip_ad.setText(self.klip_ad.fontMetrics().elidedText(yol.name, Qt.ElideMiddle, 250))
             self.klip_ad.setToolTip(k["yol"])
             ses = "" if b["ses"] or b.get("resim") else "\nSesi yok"
-            self.klip_bilgi.setText(f"{sure_yazi(k['kare'], p['fps'])}   {b['en']} × {b['boy']}" + ("   Fotoğraf" if b.get("resim") else f"   {b['fps']:.4g} kare{ses}") + (f"\n{self.bozuk[k['yol']]}" if k["yol"] in self.bozuk else ""))
+            self.klip_bilgi.setText(f"{sure_yazi(k['kare'], p['fps'])}" + ("" if ayar else f"   {b['en']} × {b['boy']}") + ("" if ayar else "   Fotoğraf" if b.get("resim") else f"   {b['fps']:.4g} kare{ses}") + (f"\n{self.bozuk[k['yol']]}" if k["yol"] in self.bozuk else ""))
             for o in (self.ses_satir, self.gir_k, self.cik_k):
                 o.setVisible(b["ses"] and bool(k["hiz"]))
             self.gir_k.yaz(k["ses_gir"] * 10)
@@ -1015,6 +1114,12 @@ class VideoPenceresi(AnaPencere):
         for yol in yollar:
             self.bekleyen += 1
             self.isci.ekle(("ust", yol), lambda y=yol: video.bilgi(y))
+
+    def ayar_ekle(self):
+        """Çubuğun durduğu yerden başlayan ayar katmanı: altındaki her şeye renk ve efekt uygular."""
+        self.secili = video.ayar_ekle(self.p, self.kare)["no"]
+        self.adim()
+        self.statusBar().showMessage("Bu katmanın rengi ve efektleri altındaki bütün görüntüye uygulanır.", 8000)
 
     def uste_tasi(self):
         """Klibi üst katmana, üst katmandakini sıradaki klipler arasına taşır."""
@@ -1079,7 +1184,7 @@ class VideoPenceresi(AnaPencere):
 
     def _hazirla(self, yol, b):
         """Küçük resimleri ve sesi arka planda hazırlar."""
-        if yol not in self.kucukler and not b.get("muzik"):
+        if yol not in self.kucukler and not b.get("muzik") and not b.get("ayar"):
             self.kucukler[yol] = None
             self.isci.ekle(("kucuk", yol), lambda: kucukler(yol, b))
         if b["ses"] and yol not in self.tepeler:
@@ -1412,6 +1517,8 @@ class VideoPenceresi(AnaPencere):
                 if k is self.yazi():
                     r = videoyazi.kutu(self._an(k), *self._boyut())
                     self.ekran.cerceve = [(r.left(), r.top()), (r.right(), r.top()), (r.right(), r.bottom()), (r.left(), r.bottom())]
+                elif k["yol"] == video.AYAR:
+                    pass
                 elif "yer" in k or k["anahtar"] or any(k[ad] != video.KLIP[ad] for ad in ("x", "y", "boyut", "aci")):
                     self.ekran.cerceve = self._koseler(k)
         self.ekran.update()
@@ -1430,7 +1537,7 @@ class VideoPenceresi(AnaPencere):
             return
         L = [y for y in sorted(self._gorunen_yazilar(), key=lambda y: y["altyazi"]) if videoyazi.kutu(self._an(y), *self._boyut()).contains(yer)]
         if not L:
-            L = [u for u in self.p["ustler"] if u["yer"] <= self.kare < u["yer"] + u["kare"] and QPolygonF([QPointF(*k) for k in self._koseler(u)]).containsPoint(yer, Qt.OddEvenFill)]
+            L = [u for u in self.p["ustler"] if u["yol"] != video.AYAR and u["yer"] <= self.kare < u["yer"] + u["kare"] and QPolygonF([QPointF(*k) for k in self._koseler(u)]).containsPoint(yer, Qt.OddEvenFill)]
         x = None if L else video.bul(self.p, self.kare)
         o = L[-1] if L else x and x[0]
         tut = o and (L or o["no"] == self.secili)  # klip önce seçilir, sonra sürüklenir
@@ -1438,7 +1545,7 @@ class VideoPenceresi(AnaPencere):
         self.tutulan = tuple(self._an(o)[a] for a in "xy") if tut else None
 
     def _ekranda_surukle(self, fark):
-        if self.tutulan and (self.yazi() or self.klip()):
+        if self.tutulan and (self.yazi() or self.klip()) and self._oge().get("yol") != video.AYAR:
             x, y = self.tutulan[0] + fark.x(), self.tutulan[1] + fark.y()
             orta = abs(x - 0.5) < 0.012, abs(y - 0.5) < 0.02  # ortaya yapışır
             self.ekran.kilavuz = orta
@@ -1478,6 +1585,24 @@ class VideoPenceresi(AnaPencere):
     def _kare_geldi(self, i, im):
         if self.p["klipler"] and (i == self.kare or self.caliyor or self.cizgi.tut):
             self.ekran.goster(im)
+            self._gosterge_goster()
+
+    def _gosterge_goster(self):
+        """Renk göstergesi, bölümü açıkken görünen kareyi izler."""
+        im = self.ekran.resim
+        if not self.gosterge.parentWidget().isVisible() or im is None:
+            return
+        x = np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), -1, 4)[::2, :im.width():2]
+        tur = self.gosterge_tur.currentIndex()
+        self.dalga.setVisible(not tur)
+        self.gosterge.setVisible(bool(tur))
+        if tur:
+            if self.gosterge.vektor != (tur == 2):
+                self.gosterge.im = None
+                self.gosterge.vektor_yap(tur == 2)
+            self.gosterge.goster(cv2.cvtColor(x, cv2.COLOR_BGRA2RGB))
+        else:
+            self.dalga.setPixmap(QPixmap.fromImage(qresim(videoefekt.dalga(x))))
 
     def _zaman_goster(self):
         self.zaman.setText(sure_yazi(self.kare, self.p["fps"]))

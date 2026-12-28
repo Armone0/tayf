@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Fotoğraf açma, ayar dosyası ve dışa aktarma. Kaynak fotoğrafa hiçbir zaman yazılmaz."""
+import hashlib
 import io
 import json
 import os
@@ -494,3 +495,14 @@ def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, 
         else:
             raise ValueError("Desteklenmeyen biçim: " + tur)
     bayt_yaz(hedef, tampon.getbuffer())
+
+
+def lut_sakla(ad, metin):
+    """.cube tablosunun kopyasını uygulamanın klasörüne koyar, dosyanın adını döndürür: asıl dosya taşınsa da görüntü aynı kalır."""
+    islem.lut_oku(metin)
+    ad = "".join(h for h in ad if h.isalnum() or h in " -_")[:60].strip() or "lut"
+    ad = f"{ad}-{hashlib.sha256(metin.encode()).hexdigest()[:8]}.cube"
+    islem.LUT_KLASOR.mkdir(parents=True, exist_ok=True)
+    if not (islem.LUT_KLASOR / ad).exists():
+        bayt_yaz(islem.LUT_KLASOR / ad, metin.encode("utf-8"))
+    return ad
