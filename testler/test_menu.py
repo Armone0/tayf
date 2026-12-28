@@ -182,7 +182,7 @@ import numpy as np
 from PyQt5.QtGui import QImage
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication
-import gecis, menu
+import gecis, menu, menuisik, tema
 uyg = QApplication([])
 gecis.animasyon_acik = lambda: False  # kareleri test ilerletir
 m = menu.AnaMenu(lambda: True)
@@ -201,14 +201,20 @@ for _ in range(20):
     m.isik.ciz(*m._noktalar())
 son, isik = bak()
 print(m.devicePixelRatioF(), bool((ilk != son).any()), bool((son[..., :3] == isik[..., :3]).all()))
+for ad in tema.TEMALAR:  # tema değişince zemin de değişir, eski temanınki kalmaz
+    tema.uygula(ad)
+    m.update()
+    son, isik = bak()
+    z = tema.QColor(menuisik.zemin()).getRgb()[2::-1]
+    print(bool((son[..., :3] == isik[..., :3]).all() and abs(np.median(son[..., :3], (0, 1)) - z).max() < 60))
 """
 
 
 def olcek():
-    """Windows'un ölçeği ne olursa olsun ışığın yeni karesi ekrana gelir ve noktası noktasına aynıdır."""
+    """Windows'un ölçeği ne olursa olsun ışığın yeni karesi ekrana gelir, noktası noktasına aynıdır ve temayla değişir."""
     for o in ("1", "1.25", "1.5", "2"):
         r = subprocess.run([sys.executable, "-c", OLCEK, str(ortam.KOK / "tayf")], env={**os.environ, "QT_SCALE_FACTOR": o}, capture_output=True, text=True, timeout=60)
-        assert r.stdout.split() == [str(float(o)), "True", "True"], (o, r.stdout, r.stderr)
+        assert r.stdout.split() == [str(float(o)), "True", "True"] + ["True"] * len(tema.TEMALAR), (o, r.stdout, r.stderr)
 
 
 def isik(w, m):
