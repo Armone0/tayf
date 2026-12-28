@@ -64,13 +64,60 @@ def _ince_tablo(egri, denge):
     return (np.column_stack([t, x]) * 255 + 0.5).astype(np.uint8).reshape(256, 1, 4)
 
 
+BANTLAR = {"kirmizi": ("Kırmızı", 0), "turuncu": ("Turuncu", 30), "sari": ("Sarı", 60), "yesil": ("Yeşil", 120), "turkuaz": ("Camgöbeği", 180), "mavi": ("Mavi", 240), "mor": ("Mor", 270), "pembe": ("Macenta", 300)}
+BANT_AYAR = ("Ton", "Doygunluk", "Parlaklık")  # bant: {renk: [ton, doygunluk, parlaklık]}, hepsi -100 ile 100 arası
+
+
+@lru_cache(1)
+def _bant_paylari():
+    """Her (Cr, Cb) ikilisi için: açısı (derece), renk miktarı ve sekiz rengin her birinden payı. Renksiz yerlerde pay sıfıra iner."""
+    ton = np.array([t // 2 for _, t in BANTLAR.values()], np.uint8)
+    hsv = np.stack([ton, np.full(8, 255, np.uint8), np.full(8, 255, np.uint8)], 1)[None]
+    c = cv2.cvtColor(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), cv2.COLOR_BGR2YCrCb)[0].astype(np.float64) - 128
+    y, x = np.mgrid[-128:128, -128:128]
+    aci = np.degrees(np.arctan2(y, x)) % 360
+    r = np.hypot(y, x)
+    renkli = np.clip((r - 3) / 15, 0, 1)
+    merkez = np.degrees(np.arctan2(c[:, 1], c[:, 2])) % 360
+    return aci, r, [np.interp(aci, merkez, np.eye(8)[i], period=360) * renkli for i in range(8)]
+
+
+@lru_cache(16)
+def _bant_tablosu(bant):
+    """Her (Cr, Cb) ikilisindeki rengin ne kadar değişeceği: BGRX int16'lar tek uint64'te."""
+    aci, r, pay = _bant_paylari()
+    ton, doygun, isik = (sum(pay[list(BANTLAR).index(ad)] * v[i] / 100 for ad, v in bant) for i in range(3))
+    a = np.radians(aci + ton * 45)  # artı: bir sonraki renge (kırmızıdan turuncuya)
+    y = r * (1 + np.where(doygun > 0, doygun * 1.2, doygun))
+    dy, dcr, dcb = isik * np.minimum(r, 80), y * np.sin(a) - r * np.sin(np.radians(aci)), y * np.cos(a) - r * np.cos(np.radians(aci))
+    t = np.stack([dy + 1.773 * dcb, dy - 0.714 * dcr - 0.344 * dcb, dy + 1.403 * dcr, np.zeros_like(r)], -1)
+    return np.ascontiguousarray(np.round(t).astype(np.int16)).view(np.uint64).ravel()
+
+
+def bantla(im, bant):
+    """Yalnız seçilen renklerin tonunu, doygunluğunu ve parlaklığını değiştirir. bant: ((renk, (ton, doygunluk, parlaklık)), ...)"""
+    y = cv2.cvtColor(im, cv2.COLOR_BGR2YCrCb)
+    f = _bant_tablosu(bant)[y[..., 1].astype(np.uint16) << 8 | y[..., 2]]
+    return cv2.add(im, f[..., None].view(np.int16), dtype=cv2.CV_8U)
+
+
+def bant_bul(im):
+    """Küçük bir parçanın en çok hangi renge girdiği; renksizse None."""
+    b, g, k = (int(x) for x in np.median(im.reshape(-1, im.shape[2])[:, :3], 0))
+    _, cr, cb = cv2.cvtColor(np.uint8([[[b, g, k]]]), cv2.COLOR_BGR2YCrCb)[0, 0]
+    L = [p[cr, cb] for p in _bant_paylari()[2]]
+    return list(BANTLAR)[int(np.argmax(L))] if max(L) > 0.05 else None
+
+
 def _anahtari(d):
     return tuple((ad, tuple(map(tuple, n))) for ad, n in d["egri"].items()), tuple((b, *x) for b, x in d["denge"].items() if any(x[1:]))
 
 
 def renklendir(im, d):
-    """Klibin bütün renk ayarları: ışık ve doygunluk, eğriler ve renk dengesi, renk tablosu (LUT). d: ayarları."""
+    """Klibin bütün renk ayarları: ışık ve doygunluk, tek tek renkler, eğriler ve renk dengesi, renk tablosu (LUT). d: ayarları."""
     im = renk(im, *(d[r] for r in RENKLER))
+    if d["bant"]:
+        im = bantla(im, tuple((ad, tuple(v)) for ad, v in sorted(d["bant"].items())))
     egri, denge = _anahtari(d)
     if egri or denge:
         im = cv2.LUT(im, _ince_tablo(egri, denge))

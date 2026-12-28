@@ -733,6 +733,12 @@ def test_pencere(d):
     assert p.klip()["gren"] == 55 and p.klip_kaydiricilari["gren"].deger() == 55
     p.e_geri.trigger()
     p.gosterge_kart.kart.baslik.mousePressEvent(None)
+    p.bant_sec.click()  # görüntüdeki yeşil kutunun rengi
+    bekle(lambda: p.ekran.resim.width() > p.ekran.resim.height())
+    p._ekrana_basildi(QPointF(0.1, 0.9))
+    assert p.bant_k.currentData() == "yesil" and not p.bant_sec.isChecked()
+    p.bant_ayar[1].degisti.emit(-50.0)
+    assert p.klip()["bant"] == {"yesil": [0.0, -50.0, 0.0]}
     p.tekerler["golge"].degisti.emit(200.0, 60.0)
     p.denge_isik["parlak"].degisti.emit(10.0)
     p.egri.ayarla([[0.0, 0.0], [0.5, 0.8], [1.0, 1.0]], "rgb")
@@ -1439,6 +1445,12 @@ def test_renklendir(d):
     assert y[40, 2] > 60 and y[40, 0] < 40 and abs(y[250, :3] - 250).max() <= 2
     y = F.renklendir(x, {**k, "denge": {"parlak": [240.0, 0.0, -60.0]}})[0].astype(int)
     assert y[250, 1] < 225 and abs(y[20, 1] - 20) <= 1
+    renkler = np.uint8([[[40, 40, 200, 255], [40, 190, 40, 255], [200, 60, 40, 255], [128, 128, 128, 255], [40, 200, 210, 255]]])  # kırmızı, yeşil, mavi, gri, sarı
+    assert [F.bant_bul(renkler[:, i:i + 1]) for i in range(5)] == ["kirmizi", "yesil", "mavi", None, "sari"]
+    y = F.renklendir(renkler, {**k, "bant": {"yesil": [0.0, -100.0, 0.0]}})[0].astype(int)
+    assert np.ptp(y[1, :3]) < 12 and abs(y[[0, 2, 3, 4]] - renkler[0, [0, 2, 3, 4]]).max() <= 4, y
+    y = F.renklendir(renkler, {**k, "bant": {"kirmizi": [100.0, 0.0, 0.0], "mavi": [0.0, 0.0, 60.0]}})[0].astype(int)
+    assert y[0, 1] > 70 > 45 > y[0, 0] and y[2, :3].sum() > 380 and abs(y[[1, 3]] - renkler[0, [1, 3]]).max() <= 4, y
     islem.LUT_KLASOR = d / "lut"
     g = np.linspace(0, 1, 9)
     metin = "LUT_3D_SIZE 9\n" + "\n".join(f"{r ** 1.5:.6f} {q:.6f} {1 - b:.6f}" for b in g for q in g for r in g)  # maviyi ters çevirir
@@ -1457,7 +1469,7 @@ def test_renklendir(d):
     u = V.ust_ekle(p, 0, d / "a.png", p["medya"][str(d / "a.png")])
     u["isik"] = 50
     a = V.ayar_ekle(p, 30)
-    a.update(doygunluk=-100, lut=ad, denge={"orta": [10.0, 20.0, 5.0]}, egri={"g": [[0.0, 0.0], [1.0, 0.5]]})
+    a.update(doygunluk=-100, lut=ad, bant={"mavi": [10.0, -20.0, 5.0]}, denge={"orta": [10.0, 20.0, 5.0]}, egri={"g": [[0.0, 0.0], [1.0, 0.5]]})
     c = V.Cizer(640, 360)
     once, sonra = c.kare(p, 29), c.kare(p, 31)
     assert once[180, 30, 0] == 100 != once[90, 480, 0]

@@ -666,6 +666,37 @@ class VideoPenceresi(AnaPencere):
             o = self.denge_isik[ad] = Kaydirici(yazi, -100, 100)
             o.degisti.connect(lambda v, a=ad: self._denge_yaz(a, isik=float(v)))
             k.addWidget(o)
+        k = bolum(d, "Tek renk", False)
+        self.klip_kartlari.append(k.kart)
+        s = QHBoxLayout()
+        self.bant_k = QComboBox()
+        self.bant_k.setAccessibleName("Ayarlanacak renk")
+        for ad, (yazi, ton) in videoefekt.BANTLAR.items():
+            im = QPixmap(14, 14)
+            im.fill(QColor.fromHsv(ton, 200, 225))
+            self.bant_k.addItem(QIcon(im), yazi, ad)
+        self.bant_k.activated.connect(lambda _: self._bant_goster(self.klip()))
+        self.bant_sec = QPushButton("Görüntüden seç", checkable=True)
+        self.bant_sec.setToolTip("Görüntüde bir yere tıkla, oranın rengi seçilsin")
+        self.bant_sec.clicked.connect(self._bant_secmeye_basla)
+        s.addWidget(self.bant_k, 1)
+        s.addWidget(self.bant_sec, 1)
+        k.addLayout(s)
+        self.bant_ayar = []
+        for i, yazi in enumerate(videoefekt.BANT_AYAR):
+            o = Kaydirici(yazi, -100, 100)
+            o.degisti.connect(lambda v, i=i: self._bant_yaz(i, v))
+            self.bant_ayar.append(o)
+            k.addWidget(o)
+        s = QHBoxLayout()
+        b = QPushButton("Yalnız bu kalsın")
+        b.setToolTip("Öbür renkler siyah beyaz olur")
+        b.clicked.connect(self._bant_yalniz)
+        self.bant_sifirla = QPushButton("Sıfırla")
+        self.bant_sifirla.clicked.connect(lambda: self._klip_yaz(True, bant={}))
+        s.addWidget(b, 1)
+        s.addWidget(self.bant_sifirla, 1)
+        k.addLayout(s)
         k = bolum(d, "Renk eğrisi", False)
         self.klip_kartlari.append(k.kart)
         self.egri_kanal, self.egri = QComboBox(), Egri()
@@ -992,6 +1023,48 @@ class VideoPenceresi(AnaPencere):
         x = [d.get("ton", ton), d.get("miktar", miktar), d.get("isik", isik)]
         self._klip_yaz(denge={a: v for a, v in {**k["denge"], bolge: x}.items() if any(v[1:])})
 
+    def _bant_goster(self, k):
+        for o, v in zip(self.bant_ayar, k["bant"].get(self.bant_k.currentData(), (0, 0, 0))):
+            o.yaz(v)
+        self.bant_sifirla.setEnabled(bool(k["bant"]))
+
+    def _bant_yaz(self, i, v):
+        k, ad = self.klip(), self.bant_k.currentData()
+        x = list(k["bant"].get(ad, (0.0, 0.0, 0.0)))
+        x[i] = float(v)
+        self._klip_yaz(bant={a: L for a, L in {**k["bant"], ad: x}.items() if any(L)})
+
+    def _bant_yalniz(self):
+        bant, ad = self.klip()["bant"], self.bant_k.currentData()
+        x = {a: [0.0, -100.0, 0.0] for a in videoefekt.BANTLAR}
+        x[ad] = [bant.get(ad, (0.0,))[0], 0.0, 0.0]
+        self._klip_yaz(True, bant={a: L for a, L in x.items() if any(L)})
+
+    def _bant_secmeye_basla(self, v):
+        self.dur()
+        p = json.loads(json.dumps(self.p))
+        if v and self.perde_sec.isChecked():
+            self.perde_sec.click()
+        if v:  # rengin bu ayara girmeden önceki hâline tıklanır
+            video.oge_bul(p, self.secili)[1].update(bant={}, denge={}, egri={}, lut="")
+        self.kare_isci.iste(p, self._boyut(), self.kare)
+        self.ekran.setCursor(Qt.CrossCursor) if v else self.ekran.unsetCursor()
+        if v:
+            self.statusBar().showMessage("Ayarlamak istediğin renge görüntünün üstünde tıkla.", 8000)
+
+    def _bant_secildi(self, yer):
+        im = self.ekran.resim.convertToFormat(QImage.Format_RGB32)
+        x, y = (int(max(0, min(0.999, a)) * b) for a, b in ((yer.x(), im.width()), (yer.y(), im.height())))
+        im = im.copy(max(0, x - 2), max(0, y - 2), min(5, im.width()), min(5, im.height()))
+        ad = videoefekt.bant_bul(np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4))
+        self.bant_sec.click()
+        if ad:
+            self.bant_k.setCurrentIndex(self.bant_k.findData(ad))
+            self._bant_goster(self.klip())
+            self.statusBar().showMessage(f"Seçilen renk: {videoefekt.BANTLAR[ad][0]}", 5000)
+        else:
+            self.statusBar().showMessage("Orada belirgin bir renk yok: gri, siyah ya da beyaz.", 6000)
+
     def _egri_goster(self, k):
         kanal = self.egri_kanal.currentData()
         if self.egri.tut is None:  # sürüklerken kendi noktalarını tutar
@@ -1048,6 +1121,7 @@ class VideoPenceresi(AnaPencere):
             ton, miktar, isik = k["denge"].get(ad, (0, 0, 0))
             o.yaz(ton, miktar)
             self.denge_isik[ad].yaz(isik)
+        self._bant_goster(k)
         self._egri_goster(k)
         self.lut_d.setText(self.lut_d.fontMetrics().elidedText(k["lut"][:-14], Qt.ElideMiddle, 170) if k["lut"] else "LUT seç...")
         self.lut_sil.setVisible(bool(k["lut"]))
@@ -2159,8 +2233,9 @@ class VideoPenceresi(AnaPencere):
         elif not grupla:
             self.cizgi.grup = self.cizgi.grup - {no} | ({self.secili} - {None, no})
         self.secili = self.cizgi.secili = no
-        if self.perde_sec.isChecked():
-            self.perde_sec.click()
+        for d in (self.perde_sec, self.bant_sec):
+            if d.isChecked():
+                d.click()
         self._cizimi_birak()
         self.cizgi.tazele()
         self._panel_goster()
@@ -2531,6 +2606,10 @@ class VideoPenceresi(AnaPencere):
             self._cizim_noktasi(yer)
             return
         if self._maske_acik() and self._maskeye_basildi(yer):
+            return
+        if self.bant_sec.isChecked() and self.klip():
+            self._bant_secildi(yer)
+            self.tutulan = None
             return
         if self.perde_sec.isChecked() and self.ust():
             self._perde_sec(yer)
