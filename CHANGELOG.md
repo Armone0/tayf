@@ -24,6 +24,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, ses ayarları:** seçili klipte ve müzikte gürültü azaltma, bas, orta, tiz, sıkıştırma, oda, yankı ve ses yüksekliğini eşitleme (bütün klipler aynı yükseklikte duyulur). *Net konuşma*, *Gürültülü ortam*, *Sıcak radyo sesi* gibi hazır ayarlar var. Ses arka planda hazırlanır, özgün dosya değişmez.
 - **Tepegöz, titreme giderme:** *Titremeyi gider* elde çekilmiş videonun kamera hareketini ölçüp yumuşatır; bilerek yapılan kayma sürer. Kenarlar görünmesin diye görüntü en çok %30 yakınlaşır. Ölçüm arka planda bir kez yapılır.
 - **Tepegöz, geçişler ve başlıklar:** dokuz yeni geçiş (yukarı itme, kapı, daire, saat, dönerek yaklaşma, bulanık, mozaik, ışık, parlaktan başlama); yazıya yeni hareketler, ayrı gidiş hareketi, döndürme, saydamlık, harf aralığı ve hizalama; yedi şekil; ad, bölüm, yer ve bitiş için hazır başlıklar.
+- **Tepegöz, dışa aktarma:** MP4'ün yanında daha küçük dosya için HEVC, hareketli GIF ve yalnız ses (MP3, WAV, FLAC); I ve O ile işaretlenen bölümü kaydetme; birden çok dosyayı sıraya koyma. 4K gibi ağır videoların hafif kopyası arka planda hazırlanır, önizleme akıcı olur. Tepegöz'de değiştirilen kısayollar artık program kapanınca unutulmuyor.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27

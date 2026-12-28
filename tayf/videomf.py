@@ -51,6 +51,7 @@ ARALIK, MATRIS = _g("c21b8ee5-b956-4071-8daf-325edf5cab11"), _g("3e23d450-2c75-4
 KANAL, ORNEK_HIZI, BAYT_HIZI = _g("37e48bf5-645e-4c5b-89de-ada9e29b696a"), _g("5faeeae7-0290-4c31-9e8a-c534f68d9dba"), _g("1aab75c8-cfef-451c-ab95-ac034b8e1731")
 BLOK_BAYT, ORNEK_BIT = _g("322de230-9eeb-43bd-ab7a-ff412251541d"), _g("f2deb57f-40fa-4764-aa33-ed4f2d1ff669")
 SURE = _g("6c990d33-bb8e-477a-8598-0d5d96fcd88a")
+EN_UZUN_ARA = _g("c16eb52b-73a1-476f-8d62-839d6a020652")  # iki anahtar kare arası
 B_KARE = _g("8d390aac-dc5c-4200-b57f-814d04babab2")
 GELISMIS_CEVIRI, DONANIM = _g("0f81da2c-b537-4672-a8b2-a681b17307a3"), _g("a634a91c-822b-41b9-a494-4de4643612b0")
 ILK_VIDEO, ILK_SES, HEPSI, KAYNAK = 0xFFFFFFFC, 0xFFFFFFFD, 0xFFFFFFFE, 0xFFFFFFFF
@@ -329,10 +330,11 @@ def _nv12(im, hedef):
 
 
 class Yazici:
-    """MP4: H.264 görüntü, istenirse AAC ses. Kareler ve ses zaman sırasıyla, iç içe verilir."""
+    """MP4: H.264 ya da HEVC görüntü, istenirse AAC ses. Kareler ve ses zaman sırasıyla, iç içe verilir. sik: anahtar kareler sık olur, dosyada gezmek hızlanır."""
 
-    def __init__(self, yol, en, boy, fps, sesli, bit_hizi):
+    def __init__(self, yol, en, boy, fps, sesli, bit_hizi, hevc=False, sik=False):
         _basla()
+        self.hevc, self.sik = hevc, sik
         self.en, self.boy, self.fps, self.kare_no, self.ornek_no = en, boy, fps, 0, 0
         for donanim in (1, 0):  # ekran kartının kodlayıcısı bu boyu almazsa Windows'unki
             try:
@@ -347,7 +349,7 @@ class Yazici:
         oz = _oznitelikler((DONANIM, donanim))
         self.w = _yeni(_rw.MFCreateSinkWriterFromURL, c_wchar_p(str(yol)), None, c_void_p(oz.p))
         ortak = ((TUR, VIDEO), (BOY, (self.en, self.boy)), (KARE_HIZI, (round(self.fps * 1000), 1000)), (PIKSEL_ORANI, (1, 1)), (TARAMA, 2), (MATRIS, 1 if _hd(self.boy) else 2), (ARALIK, 2))
-        self.video = self._akis(_medya_turu(*ortak, (ALT_TUR, _bicim("H264")), (BIT_HIZI, bit_hizi), (PROFIL, 100)), _medya_turu(*ortak, (ALT_TUR, _bicim("NV12")), (ADIM, self.en)), _oznitelikler((B_KARE, 0)))  # B karesi olunca görüntü sesten bir kare geç yazılıyor
+        self.video = self._akis(_medya_turu(*ortak, (ALT_TUR, _bicim("HEVC" if self.hevc else "H264")), (BIT_HIZI, bit_hizi), (PROFIL, 1 if self.hevc else 100), *([(EN_UZUN_ARA, 10)] if self.sik else ())), _medya_turu(*ortak, (ALT_TUR, _bicim("NV12")), (ADIM, self.en)), _oznitelikler((B_KARE, 0)))  # B karesi olunca görüntü sesten bir kare geç yazılıyor
         ortak = ((TUR, SES), (KANAL, 2), (ORNEK_HIZI, HIZ), (ORNEK_BIT, 16))
         self.ses = self._akis(_medya_turu(*ortak, (ALT_TUR, _bicim(0x1610)), (BAYT_HIZI, 24000)), _medya_turu(*ortak, (ALT_TUR, _bicim(1)), (BLOK_BAYT, 4), (BAYT_HIZI, HIZ * 4))) if sesli else None
         self.w.BeginWriting()

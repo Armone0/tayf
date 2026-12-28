@@ -46,7 +46,7 @@ class KareIsci(QThread):
 
     def __init__(self, ebeveyn):
         super().__init__(ebeveyn)
-        self.kosul = threading.Condition()
+        self.kosul, self.hafif = threading.Condition(), {}
         self.p, self.boyut, self.istenen, self.caliyor, self.kapan = None, (960, 540), None, False, False
         self.simdi, self.sira, self.surum = 0, deque(), 0  # sira: (kare, resim)
         self.start()
@@ -103,6 +103,7 @@ class KareIsci(QThread):
                 if c:
                     c.kapat()
                 c, boyut = video.Cizer(*yeni), yeni
+                c.hafif = self.hafif
             im = qresim(c.kare(p, i))
             with self.kosul:
                 if surum == self.surum:
@@ -376,6 +377,12 @@ class Cizgi(QWidget):
             c.setPen(QColor(tema.YAZI2))
             c.drawText(QPointF(x + 4, CETVEL - 9), f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60:02d}:{s % 60:02d}")
             s += adim
+        if ara := video.aralik(self.p):  # dışa aktarılacak bölüm
+            x0, x1 = (self.x(n) for n in ara)
+            renk = QColor(tema.VURGU)
+            c.fillRect(QRectF(x0, CETVEL - 3, x1 - x0, 3), renk)
+            renk.setAlpha(26)
+            c.fillRect(QRectF(x0, 0, x1 - x0, self.height()), renk)
         c.setRenderHint(QPainter.Antialiasing)
         for i in self.p["isaretler"]:
             x = self.x(i["kare"])
