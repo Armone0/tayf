@@ -132,6 +132,7 @@ class Ekran(QWidget):
     def __init__(self):
         super().__init__()
         self.resim, self.cerceve, self.kilavuz, self.bas = None, None, (False, False), None
+        self.yan = None  # yanda duran örnek kare: (resim, yazısı)
         self.tutamaclar, self.cizilen = [], []  # çerçeveyi büyüten köşeler; kalemle çizilmekte olan noktalar
         self.setMinimumSize(240, 160)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -141,9 +142,19 @@ class Ekran(QWidget):
         self.update()
 
     def kare_yeri(self):
+        return self._yerler()[0]
+
+    def _yerler(self):
+        """Karenin ve varsa solundaki ya da üstündeki örneğin yeri; ikisinden hangisi büyük gösterirse."""
         w, h = self.resim.width(), self.resim.height()
-        o = min((self.width() - 24) / w, (self.height() - 24) / h)
-        return QRectF((self.width() - w * o) / 2, (self.height() - h * o) / 2, w * o, h * o)
+        W, H = self.width() - 24, self.height() - 24
+        if not self.yan:
+            o = min(W / w, H / h)
+            return [QRectF((self.width() - w * o) / 2, (self.height() - h * o) / 2, w * o, h * o)]
+        yana, alta = min((W - 8) / 2 / w, H / h), min(W / w, (H - 8) / 2 / h)
+        o, dx, dy = (yana, w * yana + 8, 0) if yana >= alta else (alta, 0, h * alta + 8)
+        x, y = (self.width() - w * o - dx) / 2, (self.height() - h * o - dy) / 2
+        return [QRectF(x + dx, y + dy, w * o, h * o), QRectF(x, y, w * o, h * o)]
 
     def paintEvent(self, _):
         c = QPainter(self)
@@ -152,6 +163,16 @@ class Ekran(QWidget):
             c.setRenderHint(QPainter.SmoothPixmapTransform)
             r = self.kare_yeri()
             c.drawImage(r, self.resim)
+            if self.yan:
+                y, im = self._yerler()[1], self.yan[0]
+                o = min(y.width() / im.width(), y.height() / im.height())
+                c.drawImage(QRectF(y.center().x() - im.width() * o / 2, y.center().y() - im.height() * o / 2, im.width() * o, im.height() * o), im)
+                for yer, yazi in ((y, self.yan[1]), (r, "Şimdiki")):
+                    k = QRectF(c.fontMetrics().boundingRect(yazi)).adjusted(-7, -3, 7, 3)
+                    k.moveTopLeft(yer.topLeft() + QPointF(8, 8))
+                    c.fillRect(k, QColor(0, 0, 0, 170))
+                    c.setPen(QColor("white"))
+                    c.drawText(k, Qt.AlignCenter, yazi)
             c.setPen(QPen(QColor(tema.VURGU), 1, Qt.DashLine))
             if self.cerceve:
                 c.setRenderHint(QPainter.Antialiasing)
