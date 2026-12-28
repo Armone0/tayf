@@ -6,7 +6,7 @@ import threading
 import time
 from pathlib import Path
 
-from PyQt5.QtCore import QElapsedTimer, QPointF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QElapsedTimer, QPointF, QSettings, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut,
                              QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
@@ -21,6 +21,7 @@ import ses
 import tema
 import video
 import videoefekt
+import videohafif
 import videomaske
 import videosabit
 import videoses
@@ -41,21 +42,38 @@ ONIZLEME = 960, 540  # önizleme en çok bu kutuya sığan boyda hazırlanır; a
 
 
 class VideoAktar(QDialog):
-    """Dışa aktarılan videonun boyu."""
+    """Dışa aktarmanın türü, boyu ve bölümü."""
 
     def __init__(self, ebeveyn, p):
         super().__init__(ebeveyn)
-        self.p = p
-        self.setWindowTitle("Video olarak kaydet")
-        self.setMinimumWidth(360)
-        d, f = QVBoxLayout(self), QFormLayout()
-        self.boy = QComboBox()
-        for ad, kisa in video.BOYLAR.items():
-            if kisa is None or kisa < min(p["en"], p["boy"]):
-                self.boy.addItem("{} ({} × {})".format(ad, *video.cikti_boyu(p, kisa)), kisa)
+        self.p, self.ara = p, video.aralik(p)
+        self.setWindowTitle("Dışa aktar")
+        self.setMinimumWidth(420)
+        d, self.f = QVBoxLayout(self), QFormLayout()
+        self.tur, self.boy, self.gif_boy, self.gif_hiz, self.ses = (QComboBox() for _ in range(5))
+        for a, (ad, _) in video.AKTARMALAR.items():
+            self.tur.addItem(ad, a)
+        for kutu, L in ((self.boy, video.BOYLAR), (self.gif_boy, video.GIF_BOYLARI)):
+            for ad, kisa in L.items():
+                if kisa is None or kisa < min(p["en"], p["boy"]):
+                    kutu.addItem("{} ({} × {})".format(ad, *video.cikti_boyu(p, kisa)), kisa)
+        if not self.gif_boy.count():
+            self.gif_boy.addItem("Özgün boy", None)
+        for v in (15, 10, 25):
+            self.gif_hiz.addItem(f"Saniyede {v} kare", v)
+        self.ses.addItems(video.SES_BICIMLERI)
+        self.yalniz = QCheckBox("Yalnız işaretlediğim bölüm")
+        self.yalniz.setChecked(bool(self.ara))
+        self.yalniz.setEnabled(bool(self.ara))
+        self.yalniz.setToolTip("Zaman çizgisinde I bölümün başını, O sonunu işaretler")
         self.bilgi = QLabel(objectName="ipucu")
-        f.addRow("Boy", self.boy)
-        d.addLayout(f)
+        self.bilgi.setWordWrap(True)
+        for ad, o in (("Tür", self.tur), ("Boy", self.boy), ("Boy", self.gif_boy), ("Hız", self.gif_hiz), ("Biçim", self.ses), ("", self.yalniz)):
+            self.f.addRow(ad, o)
+            if o is not self.yalniz:
+                o.currentIndexChanged.connect(self._goster)
+        self.yalniz.toggled.connect(self._goster)
+        d.addLayout(self.f)
         d.addWidget(self.bilgi)
         s, tamam, vazgec = QHBoxLayout(), QPushButton("Yer seç...", objectName="ana"), QPushButton("Vazgeç")
         tamam.setDefault(True)
@@ -66,13 +84,30 @@ class VideoAktar(QDialog):
         s.addWidget(vazgec)
         s.addWidget(tamam)
         d.addLayout(s)
-        self.boy.currentIndexChanged.connect(self._goster)
         self._goster()
 
-    def _goster(self):
-        sure = video.toplam(self.p) / self.p["fps"]
-        mb = (video.bit_hizi(*video.cikti_boyu(self.p, self.boy.currentData()), self.p["fps"]) + 192_000) * sure / 8e6
-        self.bilgi.setText(f"MP4, H.264, saniyede {self.p['fps']:g} kare. Yaklaşık {max(1, round(mb))} MB.")
+    def secim(self):
+        """video.yaz'a verilecek ayarlar."""
+        tur = self.tur.currentData()
+        return {"tur": tur, "kisa": (self.gif_boy if tur == "gif" else self.boy).currentData(), "fps": self.gif_hiz.currentData(), "bicim": self.ses.currentText(), "ara": self.ara if self.yalniz.isChecked() else None}
+
+    def uzanti(self):
+        return video.AKTARMALAR[self.tur.currentData()][1] or video.SES_BICIMLERI[self.ses.currentText()][0]
+
+    def _goster(self, _=None):
+        x = self.secim()
+        tur, fps = x["tur"], self.p["fps"]
+        for o, var in ((self.boy, tur in ("mp4", "hevc")), (self.gif_boy, tur == "gif"), (self.gif_hiz, tur == "gif"), (self.ses, tur == "ses")):
+            o.setVisible(var)
+            self.f.labelForField(o).setVisible(var)
+        a, b = x["ara"] or (0, video.toplam(self.p))
+        sure = (b - a) / fps
+        bit = video.bit_hizi(*video.cikti_boyu(self.p, x["kisa"]), fps) * (video.HEVC_ORANI if tur == "hevc" else 1) + 192_000
+        mb = max(1, round(bit * sure / 8e6))
+        self.bilgi.setText({"mp4": f"Saniyede {fps:g} kare, {sure_yazi(b - a, fps)}. Yaklaşık {mb} MB.",
+                            "hevc": f"Saniyede {fps:g} kare, {sure_yazi(b - a, fps)}. Yaklaşık {mb} MB. Eski telefon ve bilgisayarlar açamayabilir.",
+                            "gif": "GIF 256 renk taşır ve çok yer tutar; birkaç saniyelik bölümler için uygundur." if sure * x["fps"] <= video.GIF_EN_COK else f"Bu bölüm GIF için uzun. En çok {video.GIF_EN_COK / x['fps']:.0f} saniye olabilir; I ve O tuşlarıyla kısa bir bölüm işaretle.",
+                            "ses": f"Videonun, müziklerin ve seslendirmenin karışımı, {sure_yazi(b - a, fps)}."}[tur])
 
 
 def bolum(d, baslik, acik=True):
@@ -187,7 +222,9 @@ class VideoPenceresi(AnaPencere):
         self.kayitli = self.gecmis[0]
         self.kucukler, self.tepeler, self.bozuk, self.hizlananlar = {}, {}, {}, set()
         self.mikrofon, self.kaydeden, self.k_calma = Mikrofon, None, None  # denemede sahtesi konur  # yol -> ...
-        self.kare, self.caliyor, self.secili, self.aktar_dur, self.yaziliyor, self.bekleyen = 0, False, None, False, False, 0
+        self.kare, self.caliyor, self.secili, self.bekleyen = 0, False, None, 0
+        self.aktarmalar = []  # yazılan ve sırada bekleyen dosyalar: (yol, durduran)
+        self.hafif_ac, self.hafifler = True, set()  # kopyası hazırlanan ya da hazır videolar
         self.elmaslar = []  # (düğme, ayarları)
         self.e_gonderler, self.kurtar_isci, self.tutulan = {}, None, None
         self.cizilen, self.maske_tut, self.izlenen = None, None, None  # kalemle çizilen noktalar; sürüklenen maske; süren izlemeyi durduran
@@ -200,7 +237,7 @@ class VideoPenceresi(AnaPencere):
         self.calinan.sesler = self.depo.sesler
         self.kare_isci = KareIsci(self)
         self.kare_isci.hazir.connect(self._kare_geldi)
-        self.isci, self.ses_isci, self.aktar_isci = Isci(self, False), Isci(self, False), Isci(self, False)  # açma ve küçük resimler, ses çözme, MP4
+        self.isci, self.ses_isci, self.aktar_isci, self.hafif_isci = (Isci(self, False) for _ in range(4))  # açma ve küçük resimler, ses çözme, dışa aktarma, hafif kopyalar
         self.isci.bitti.connect(self._is_bitti)
         self.isci.hata.connect(self._is_olmadi)
         self.ses_isci.bitti.connect(self._ses_geldi)
@@ -208,6 +245,8 @@ class VideoPenceresi(AnaPencere):
         self.aktar_isci.bitti.connect(self._aktarildi)
         self.aktar_isci.hata.connect(self._aktarilamadi)
         self.ilerledi.connect(self._ilerleme)
+        self.hafif_isci.bitti.connect(self._hafif_geldi)
+        self.hafif_isci.hata.connect(lambda yol, m: self.statusBar().showMessage(f"{Path(yol).name} için hafif kopya hazırlanamadı, özgünü kullanılıyor: {m}", 8000))
         self.acilamayan = []
         self.saat = QElapsedTimer()  # ses hiç açılamazsa görüntü bununla ilerler
         self.ekran_t = QTimer(self, interval=8, timeout=self._yurut)
@@ -1055,7 +1094,7 @@ class VideoPenceresi(AnaPencere):
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
         m.addSeparator()
-        aktar = E(m, "Video olarak kaydet...", self.disa_aktar, "Ctrl+E")
+        aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         E(m, "Bu kareyi resim olarak kaydet...", self.kare_kaydet, "Ctrl+Shift+E")
         g = self._gonder_menusu(m)
         g.setTitle("Bu kareyi gönder")
@@ -1079,6 +1118,10 @@ class VideoPenceresi(AnaPencere):
         E(m, "İşarete ad ver...", self.isaret_adi, "Shift+M")
         E(m, "Önceki işaret", lambda: self.isarete(-1), "PgUp")
         E(m, "Sonraki işaret", lambda: self.isarete(1), "PgDown")
+        m.addSeparator()
+        E(m, "Bölümün başı burası", lambda: self.aralik_koy(0), "I").setToolTip("Dışa aktarırken yalnız işaretlediğin bölüm kaydedilebilir")
+        E(m, "Bölümün sonu burası", lambda: self.aralik_koy(1), "O")
+        self.e_aralik_sil = E(m, "Bölüm işaretini kaldır", lambda: self.aralik_koy(None), "Alt+X")
         m = self.klip_menu = cubuk.addMenu("&Klip")
         self.e_bol = E(m, "Buradan böl", self.klip_bol, "S")
         self.e_bas_kirp = E(m, "Başını buraya kadar at", lambda: self._buradan_kirp(-1), "Q")
@@ -1124,6 +1167,13 @@ class VideoPenceresi(AnaPencere):
         m = gorunum = cubuk.addMenu("&Görünüm")
         uzak, yakin = E(m, "Zaman çizgisini uzaklaştır", lambda: self.cizgi.yakinlas(1 / 1.4), "Ctrl+-"), E(m, "Zaman çizgisini yakınlaştır", lambda: self.cizgi.yakinlas(1.4), "Ctrl++")
         sigdir = E(m, "Tamamını sığdır", lambda: self.cizgi.yakinlas(0), "Ctrl+0")
+        m.addSeparator()
+        self.e_hafif = E(m, "Ağır videolarda hafif kopya kullan", self.hafif_degistir, foto=False)
+        self.e_hafif.setCheckable(True)
+        self.e_hafif.setToolTip("4K gibi ağır videoların küçük bir kopyası arka planda hazırlanır; önizleme akıcı olur. Dışa aktarma özgün videoyu kullanır.")
+        if self.VERI:
+            self.hafif_ac = self._ayar().value("video/hafif", True, type=bool)
+        self.e_hafif.setChecked(self.hafif_ac)
         self.arac_menu = m = cubuk.addMenu("&Yardım")
         E(m, "Video eğitimi", self.egitim, "F1", foto=False)
 
@@ -1493,6 +1543,38 @@ class VideoPenceresi(AnaPencere):
         if b["ses"] and yol not in self.tepeler:
             self.tepeler[yol] = None
             self.ses_isci.ekle(yol, lambda: tepeler(self.depo.coz(yol)))
+        self._hafif_hazirla(yol, b)
+
+    def _ayar(self):
+        return QSettings(str(self.VERI / "ayarlar.ini"), QSettings.IniFormat)
+
+    def hafif_degistir(self):
+        self.hafif_ac = self.e_hafif.isChecked()
+        if self.VERI:
+            self._ayar().setValue("video/hafif", self.hafif_ac)
+        if self.hafif_ac:
+            for yol, b in self.p["medya"].items():
+                self._hafif_hazirla(yol, b)
+        else:
+            self.kare_isci.hafif.clear()
+            self.hafifler.clear()
+            self.hafif_isci.bosalt()
+        self._kare_iste()
+
+    def _hafif_hazirla(self, yol, b):
+        if not self.hafif_ac or yol in self.hafifler or not videohafif.agir(b):
+            return
+        self.hafifler.add(yol)
+        klasor = self.VERI / "hafif" if self.VERI else self.depo.ac() / "hafif"
+        self.hafif_isci.ekle(yol, lambda: videohafif.hazirla(klasor, yol, b, lambda o: self.hafif_ac and not self.kapaniyor.is_set()))
+        self.statusBar().showMessage(f"{Path(yol).name} ağır bir video. Önizleme akıcı olsun diye arka planda hafif kopyası hazırlanıyor.", 8000)
+
+    def _hafif_geldi(self, yol, x):
+        if x and self.hafif_ac:
+            self.kare_isci.hafif[yol] = x
+            self.statusBar().showMessage(f"{Path(yol).name} için hafif kopya hazır.", 5000)
+            if not self.caliyor:
+                self._kare_iste()
 
     def _titreme_olc(self):
         """Titremesi giderilecek kliplerin kamera hareketini parça parça, arka planda ölçer."""
@@ -1629,6 +1711,16 @@ class VideoPenceresi(AnaPencere):
         L = self.p["isaretler"]
         kalan = [i for i in L if i["kare"] != self.kare]
         self.p["isaretler"] = kalan if len(kalan) < len(L) else sorted([*L, {"kare": self.kare, "ad": ""}], key=lambda i: i["kare"])
+        self.adim()
+
+    def aralik_koy(self, uc):
+        """uc: 0 bölümün başı, 1 sonu, None işareti kaldırır."""
+        a, b = self.p["aralik"] or [0, None]
+        if uc == 0:
+            a, b = self.kare, b if b and b > self.kare else None
+        elif uc == 1:
+            a, b = a if a <= self.kare else 0, self.kare + 1
+        self.p["aralik"] = None if uc is None else [a, b]
         self.adim()
 
     def isaret_adi(self):
@@ -2189,64 +2281,79 @@ class VideoPenceresi(AnaPencere):
         d = VideoAktar(self, self.p)
         if not d.exec_():
             return
-        yol, _ = QFileDialog.getSaveFileName(self, "Video olarak kaydet", str(dosya.bos_ad(self._klasor() / f"{Path(self.ad).stem}.mp4")), "Video (*.mp4)")
+        uz = d.uzanti()
+        yol, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", str(dosya.bos_ad(self._klasor() / f"{Path(self.ad).stem}{uz}")), f"{uz[1:].upper()} (*{uz})")
         if not yol:
             return
-        yol = yol if yol.lower().endswith(".mp4") else yol + ".mp4"
+        yol = yol if yol.lower().endswith(uz) else yol + uz
         if any(Path(yol) == Path(m) for m in self.p["medya"]):
-            QMessageBox.warning(self, "Kaydedilemedi", "Bu, projede kullandığın videonun kendisi. Başka bir ad seç.")
+            QMessageBox.warning(self, "Kaydedilemedi", "Bu, projede kullandığın dosyanın kendisi. Başka bir ad seç.")
             return
-        self.mp4_yaz(yol, d.boy.currentData())
+        self.aktar(yol, **d.secim())
 
-    def mp4_yaz(self, yol, kisa=None):
-        """Arka planda yazar; bu sırada düzenleme sürebilir."""
+    yaziliyor = property(lambda self: bool(self.aktarmalar))
+
+    def aktar(self, yol, **secim):
+        """Projenin şimdiki hâlini arka planda yazar; bu sırada düzenleme sürebilir. Başka dosya yazılıyorsa sıraya girer. secim: video.yaz'ın ayarları."""
         self.dur()
-        self.aktar_dur, self.yaziliyor, p = False, True, json.loads(json.dumps(self.p))
+        dur, p = threading.Event(), json.loads(json.dumps(self.p))
+        durdu = lambda: dur.is_set() or self.kapaniyor.is_set()
 
         def ilerle(i, n):
             if i % 10 == 0:
                 self.ilerledi.emit(i / n)
-            return not self.aktar_dur
+            return not durdu()
 
         def is_():
             for y in video.ses_yollari(p):
+                if durdu():
+                    return False
                 self.depo.coz(y)
                 for hiz in {k["hiz"] for k in p["klipler"] + p["ustler"] if k["yol"] == y} - {0, 1}:
                     self.depo.hizli(y, hiz)
             for ad in {video.islenmis_ses(k) for k in p["klipler"] + p["ustler"] + p["sesler"] if p["medya"][k["yol"]]["ses"]} - {None}:
                 self.depo.efektli(*ad)
-            for y, i in video.titreme_parcalari(p):
-                videosabit.olc(y, p["medya"][y], i, lambda: self.aktar_dur)
-            return video.yaz(yol, p, self.depo.sesler, kisa, ilerle)
-        self._ilerleme(0)
-        self.aktar_isci.ekle(("mp4", str(yol)), is_)
+            if secim.get("tur") != "ses":
+                for y, i in video.titreme_parcalari(p):
+                    videosabit.olc(y, p["medya"][y], i, durdu)
+            return video.yaz(yol, p, self.depo.sesler, ilerle=ilerle, **secim)
+        self.aktarmalar.append((str(yol), dur))
+        if len(self.aktarmalar) == 1:
+            self._ilerleme(0)
+        else:
+            self.statusBar().showMessage(f"{Path(yol).name} sıraya kondu, öndeki bitince yazılacak.", 6000)
+        self.aktar_isci.ekle(("dosya", str(yol)), is_)
 
     def _ilerleme(self, o):
-        if not self.aktar_dur:
-            self.bildir(f"Video yazılıyor: %{o * 100:.0f}", dugme=("Durdur", self._aktarmayi_durdur))
+        if self.aktarmalar and not self.aktarmalar[0][1].is_set():
+            sira = f", sırada {len(self.aktarmalar) - 1} dosya var" if len(self.aktarmalar) > 1 else ""
+            self.bildir(f"{Path(self.aktarmalar[0][0]).name} yazılıyor: %{o * 100:.0f}{sira}", dugme=("Durdur", self._aktarmayi_durdur))
             self.bildirim_sure.stop()
 
     def _aktarmayi_durdur(self):
-        self.aktar_dur = True
+        """Yazılan dosyayı durdurur; sıradaki başlar."""
+        if self.aktarmalar:
+            self.aktarmalar[0][1].set()
 
     def _aktarildi(self, etiket, x):
         tur, y = etiket
         if tur == "kare":
             y(x)
             return
-        self.yaziliyor = False
-        if x:
-            self.aktar_dur = True  # sırada kalan ilerleme bildirimi görünmesin
+        self.aktarmalar.pop(0)
+        if self.aktarmalar:
+            self.statusBar().showMessage(f"✓ {Path(y).name}" if x else f"{Path(y).name} durduruldu.", 6000)
+            self._ilerleme(0)
+        elif x:
             self.bildir(f"✓ {Path(y).name}", y)
         else:
             self.bildirim.hide()
-            self.statusBar().showMessage("Video yazma durduruldu.", 6000)
+            self.statusBar().showMessage("Dışa aktarma durduruldu.", 6000)
 
     def _aktarilamadi(self, etiket, m):
-        if etiket[0] == "mp4":
-            self.yaziliyor = False
-        self.aktar_dur = True
-        self.bildirim.hide()
+        if etiket[0] == "dosya":
+            self.aktarmalar.pop(0)
+        self._ilerleme(0) if self.aktarmalar else self.bildirim.hide()
         QMessageBox.warning(self, "Kaydedilemedi", m)
 
     def _tam_kare(self, islev):
@@ -2326,13 +2433,13 @@ class VideoPenceresi(AnaPencere):
 
     def bitir(self):
         """Tayf kapanıyor: süren işler ve ses durur, geçici sesler silinir."""
-        self.aktar_dur = self.depo.dur = True
+        self.depo.dur = True
         self.sesi_kapat()
         self.kare_isci.kapat()
         self.kapaniyor.set()
         if self.izlenen:
             self.izlenen.set()
-        for i in (self.isci, self.ses_isci, self.aktar_isci):
+        for i in (self.isci, self.ses_isci, self.aktar_isci, self.hafif_isci):
             i.bosalt()
             i.kapat()
         self.tepeler.clear()

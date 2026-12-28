@@ -110,7 +110,7 @@ class Pencere(AnaPencere):
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
-        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VERI
+        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VideoPenceresi.VERI = VERI
         self.ayar = ayarlar()
         self.yol = self.foto = None       # foto: {"tam", "orta", "kucuk", "exif"}
         self.p = islem.varsayilan()
@@ -3441,7 +3441,7 @@ class Pencere(AnaPencere):
                 return
             self._aktarmayi_durdur()
         if self.video and self.video.yaziliyor:
-            if QMessageBox.question(self.ekrandaki(), "Video yazılıyor", "MP4 daha bitmedi. Yazmayı bırakıp çıkılsın mı?") != QMessageBox.Yes:
+            if QMessageBox.question(self.ekrandaki(), "Video yazılıyor", "Dışa aktarma daha bitmedi. Yazmayı bırakıp çıkılsın mı?") != QMessageBox.Yes:
                 e.ignore()
                 return
         moduller = [p for p in self._moduller()[1:] if p]

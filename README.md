@@ -218,6 +218,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Ses ayarları:** gürültü azaltma, ton, sıkıştırma, oda, yankı, ses yüksekliğini eşitleme ve hazır ayarlar.
 - **Titreme giderme:** elde çekilmiş videonun kamera hareketini yumuşatır.
 - **Hazır başlık ve şekiller:** Yazı menüsünden bir başlık ya da şekil seç; her parçasını sonra değiştirebilirsin.
+- **Bölüm, GIF ve ses kaydetme:** I bölümün başını, O sonunu işaretler; Dışa aktar'da türü seç.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma

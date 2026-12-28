@@ -11,12 +11,14 @@ import shutil
 import sys
 import tempfile
 import threading
+import wave
 from collections import deque
 from functools import lru_cache
 from pathlib import Path
 
 import cv2
 import numpy as np
+from PIL import Image
 
 import anahtar
 import ses
@@ -31,11 +33,15 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 15
+SURUM = 16
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
 BOYLAR = {"Özgün boy": None, "1080p": 1080, "720p": 720, "480p": 480}  # kısa kenar
+AKTARMALAR = {"mp4": ("MP4, H.264: her yerde açılır", ".mp4"), "hevc": ("MP4, HEVC: daha küçük dosya", ".mp4"), "gif": ("Hareketli GIF, sessiz", ".gif"), "ses": ("Yalnız ses", None)}
+SES_BICIMLERI = {ad: ses.KAYIT[ad] for ad in ("MP3, 320 kbit/sn", "MP3, 192 kbit/sn", "WAV, 16 bit", "FLAC, kayıpsız")}
+GIF_BOYLARI, GIF_EN_COK = {"480p": 480, "360p": 360, "240p": 240, "720p": 720}, 1500  # en çok kare
+HEVC_ORANI = 0.6  # aynı görüntü için H.264'ün bit hızının bu kadarı yeter
 
 
 # ---------- dosya okuma ----------
@@ -193,7 +199,7 @@ UST = {"mod": "normal", "belir": 0.0, "kaybol": 0.0, "perde": False, "perde_renk
 
 
 def bos():
-    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": []}
+    return {"surum": SURUM, "oran": "ilk", "en": 1920, "boy": 1080, "fps": 30, "karart": False, "medya": {}, "klipler": [], "yazilar": [], "sesler": [], "ustler": [], "isaretler": [], "aralik": None}
 
 
 def fps_yuvarla(fps):
@@ -232,6 +238,14 @@ def boyutla(p):
 def toplam(p):
     L = baslangiclar(p)
     return L[-1][1] + L[-1][0]["kare"] if L else 0
+
+
+def aralik(p):
+    """İşaretlenen aralığın (ilk karesi, son karesinden sonrası); işaret yoksa ya da videonun dışında kaldıysa None. Sonu None ise videonun sonudur."""
+    if not p["aralik"]:
+        return None
+    a, b = p["aralik"][0], min(toplam(p), p["aralik"][1] or toplam(p))
+    return (a, b) if a < b else None
 
 
 def baslangiclar(p):
@@ -773,17 +787,17 @@ class Cizer:
 
     def __init__(self, en, boy):
         self.en, self.boy, self.acik, self.bozuk, self.yazici = en, boy, {}, {}, None
+        self.hafif = {}  # önizlemede özgünün yerine okunan kopyalar: yol -> (kopyanın yolu, kaydı)
 
-    @staticmethod
-    def _ad(k):
-        return k["no"], k["yol"], k["don"] % 180, k["sigdirma"] == "doldur", k["ters"]
+    def _ad(self, k):
+        return k["no"], self.hafif.get(k["yol"], (k["yol"],))[0], k["don"] % 180, k["sigdirma"] == "doldur", k["ters"]
 
     def _okuyucu(self, p, k):
         """Aynı dosyanın iki klibi ayrı okuyucu ister: geçişte sarma beklenmez."""
         ad = self._ad(k)
         o = self.acik.pop(ad, None)
         if o is None:
-            o = okuyucu_ac(k["yol"], p["medya"][k["yol"]], *boyutu(p, k, self.en, self.boy), k["ters"])
+            o = okuyucu_ac(*self.hafif.get(k["yol"], (k["yol"], p["medya"][k["yol"]])), *boyutu(p, k, self.en, self.boy), k["ters"])
             while len(self.acik) >= OKUYUCU_COK:
                 self.acik.pop(next(iter(self.acik))).kapat()
         self.acik[ad] = o  # en son kullanılan sonda
@@ -919,15 +933,19 @@ class SesDeposu:
     def __init__(self):
         self.klasor, self.sesler, self.kilit, self.dur, self.eskiler = None, {}, threading.Lock(), False, []
 
+    def ac(self):
+        """Geçici klasör; ilk istenişte açılır."""
+        if self.klasor is None:
+            self.klasor = Path(tempfile.mkdtemp(prefix="tayf-ses-"))
+        return self.klasor
+
     def coz(self, yol):
         """Sesi çözüp saklar; (n, 2) int16. Uzun sürer, arka planda çağrılır."""
         yol = str(yol)
         with self.kilit:
             if yol in self.sesler:
                 return self.sesler[yol]
-            if self.klasor is None:
-                self.klasor = Path(tempfile.mkdtemp(prefix="tayf-ses-"))
-            dosya = self.klasor / f"{len(self.sesler)}.pcm"
+            dosya = self.ac() / f"{len(self.sesler)}.pcm"
             if not (Path(yol).suffix.lower() in SESLER and self._ses_dosyasi(yol, dosya)):
                 import videomf
                 with open(dosya, "wb") as f:
@@ -1167,7 +1185,7 @@ def bit_hizi(en, boy, fps):
 class _CvYazici:
     """Geliştirme ortamı için sessiz yazıcı."""
 
-    def __init__(self, yol, en, boy, fps, sesli, bit):
+    def __init__(self, yol, en, boy, fps, sesli, bit, hevc=False, sik=False):
         self.v = cv2.VideoWriter(str(yol), cv2.VideoWriter_fourcc(*"mp4v"), fps, (en, boy))
 
     def kare(self, im):
@@ -1182,34 +1200,109 @@ class _CvYazici:
     kapat = bitir
 
 
-def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True):
-    """Projeyi MP4 olarak yazar; vazgeçilirse False ve dosya kalmaz. Hedefin yanında geçici dosyaya yazılır, bitince yerine geçer."""
+class _SesYazici:
+    """Sesi parça parça dosyaya yazar; uzun video belleğe sığmak zorunda kalmaz. bicim: SES_BICIMLERI'ndeki ad."""
+
+    def __init__(self, yol, bicim):
+        uz, kalite = SES_BICIMLERI[bicim]
+        if uz == ".wav":
+            self.f = wave.open(str(yol), "wb")
+            self.f.setnchannels(2)
+            self.f.setsampwidth(2)
+            self.f.setframerate(HIZ)
+            self.ver = lambda x: self.f.writeframes((x.T * 32767).astype("<i2").tobytes())
+        else:
+            self.f = ses._ses_dosyasi()(str(yol), "w", HIZ, 2, **({"quality": kalite} if kalite else {"bit_depth": 24}))
+            self.ver = lambda x: self.f.write(x.astype(np.float32))
+
+    def kapat(self):
+        if self.f:
+            self.f.close()
+            self.f = None
+
+
+class _Vazgecildi(Exception):
+    pass
+
+
+def _gif_yaz(yol, c, p, a, b, fps, ilerle):
+    """a ile b arasını hareketli GIF yapar. Bütün kareler aynı 256 rengi kullanır; renkler videodan alınan örneklerden seçilir."""
+    fps = min(fps, p["fps"])
+    n = max(1, round((b - a) / p["fps"] * fps))
+    if n > GIF_EN_COK:
+        raise OSError(f"GIF en çok {GIF_EN_COK / fps:.0f} saniye olabilir. Zaman çizgisinde kısa bir aralık işaretle ya da MP4 seç.")
+
+    def al(j):
+        im = c.kare(p, min(b - 1, a + round(j * p["fps"] / fps)))
+        _bozuk_mu(c)
+        return cv2.cvtColor(im, cv2.COLOR_BGRA2RGB)
+    ornek = [cv2.resize(al(j), (160, 160), interpolation=cv2.INTER_AREA) for j in sorted({round(x) for x in np.linspace(0, n - 1, 12)})]
+    palet = Image.fromarray(np.vstack(ornek)).quantize(256, Image.Quantize.MEDIANCUT)
+
+    def kareler():
+        for j in range(n):
+            if not ilerle(j, n):
+                raise _Vazgecildi
+            yield Image.fromarray(al(j)).quantize(palette=palet, dither=Image.Dither.FLOYDSTEINBERG)
+    L = kareler()
+    anlar = [round(j * 100 / fps) * 10 for j in range(n + 1)]  # GIF süreyi yüzde bir saniyeyle sayar; yuvarlama birikmesin
+    next(L).save(yol, "GIF", save_all=True, append_images=L, duration=[y - x for x, y in zip(anlar, anlar[1:])] if n > 1 else anlar[1], loop=0, optimize=False)
+
+
+def _bozuk_mu(c):
+    if c.bozuk:
+        raise OSError("{}: {}".format(Path(next(iter(c.bozuk))).name, next(iter(c.bozuk.values()))))
+
+
+def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True, tur="mp4", ara=None, fps=15, bicim=None):
+    """Projeyi ya da ara'daki (ilk kare, son karesinden sonrası) bölümünü tur'daki dosya olarak yazar. fps: GIF'in kare hızı; bicim: yalnız sesin biçimi.
+    Vazgeçilirse False ve dosya kalmaz. Hedefin yanında geçici dosyaya yazılır, bitince yerine geçer."""
     if sys.platform == "win32":
         from videomf import Yazici
     else:
         Yazici = _CvYazici
     en, boy = cikti_boyu(p, kisa)
-    n, gecici = toplam(p), Path(yol).with_name(f".{Path(yol).stem}.yaziliyor.mp4")
+    (a, b), yol = ara or (0, toplam(p)), Path(yol)
+    gecici = yol.with_name(f".{yol.stem}.yaziliyor{yol.suffix}")
     sesli = any(len(sesler.get(k["yol"], ())) for k in p["klipler"] + p["ustler"] + p["sesler"])
     c = Cizer(en, boy)
     y = None
+
+    def ses_al(i, j):
+        return np.clip(karistir(p, sesler, i, j - i), -1, 1)
     try:
-        y = Yazici(gecici, en, boy, p["fps"], sesli, bit_hizi(en, boy, p["fps"]))
-        for i in range(n):
-            if not ilerle(i, n):
-                return False
-            if sesli:
-                a, b = kare_ornek(p, i), kare_ornek(p, i + 1)
-                y.ses_ver((np.clip(karistir(p, sesler, a, b - a), -1, 1).T * 32767).astype("<i2"))
-            y.kare(c.kare(p, i))
-            if c.bozuk:
-                raise OSError("{}: {}".format(Path(next(iter(c.bozuk))).name, next(iter(c.bozuk.values()))))
-        y.bitir()
+        if tur == "gif":
+            _gif_yaz(gecici, c, p, a, b, fps, ilerle)
+        elif tur == "ses":
+            if not sesli:
+                raise OSError("Bu videoda ses yok.")
+            y, i, son = _SesYazici(gecici, bicim or next(iter(SES_BICIMLERI))), kare_ornek(p, a), kare_ornek(p, b)
+            for j in range(i, son, HIZ):
+                if not ilerle(j - i, son - i):
+                    return False
+                y.ver(ses_al(j, min(son, j + HIZ)))
+            y.kapat()
+        else:
+            bit = bit_hizi(en, boy, p["fps"])
+            try:
+                y = Yazici(gecici, en, boy, p["fps"], sesli, round(bit * HEVC_ORANI) if tur == "hevc" else bit, hevc=tur == "hevc")
+            except OSError as e:
+                raise OSError("Bu bilgisayarda HEVC yazılamıyor. MP4, H.264 seçersen her yerde açılır.") if tur == "hevc" else e
+            for i in range(a, b):
+                if not ilerle(i - a, b - a):
+                    return False
+                if sesli:
+                    y.ses_ver((ses_al(kare_ornek(p, i), kare_ornek(p, i + 1)).T * 32767).astype("<i2"))
+                y.kare(c.kare(p, i))
+                _bozuk_mu(c)
+            y.bitir()
         try:
             os.replace(gecici, yol)
         except PermissionError as e:
-            raise OSError(f"{Path(yol).name} başka bir programda ya da Tayf'ta açık. Kapat ya da başka bir ad seç.") from e
+            raise OSError(f"{yol.name} başka bir programda ya da Tayf'ta açık. Kapat ya da başka bir ad seç.") from e
         return True
+    except _Vazgecildi:
+        return False
     finally:
         c.kapat()
         if y:
@@ -1309,6 +1402,10 @@ def proje_oku(yol):
             p["sesler"].append({"no": yeni_no(p), "yol": yeni[s["yol"]], "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
                                 **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
         p["isaretler"] = [{"kare": n, "ad": ad} for n, ad in sorted({max(0, int(x["kare"])): str(x["ad"])[:100] for x in d.get("isaretler", [])}.items())]
+        if d.get("aralik"):
+            a, b = d["aralik"]
+            a, b = max(0, int(a)), b and int(b)
+            p["aralik"] = [a, b] if b is None or b > a else None
         return p, eksik
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise ValueError("Bu dosya bir Tayf video projesi değil ya da bozulmuş.") from e

@@ -20,7 +20,7 @@ from PyQt5.QtWidgets import QMessageBox
 
 import uygulama
 import video as V
-import videociz  # noqa: F401  pencere uygulama.py üstünden açılır; sec.py bağı buradan görür
+import videociz
 from ses import BLOK, HIZ
 
 WIN = sys.platform == "win32"
@@ -203,6 +203,89 @@ def test_proje(d):
     except OSError as e:
         assert "yok.mp4" in str(e)
     assert not [f for f in d.iterdir() if "yaziliyor" in f.name]
+
+
+def test_aktarma(d):
+    """Yalnız işaretli bölüm, GIF, yalnız ses, HEVC; ağır videonun hafif kopyası."""
+    import videohafif as H
+    from PIL import Image
+    a = video_uret(d / "a.mp4", 640, 360, 30, 90, 440 if WIN else 0)
+    p = V.bos()
+    V.klip_ekle(p, a, V.bilgi(a))
+    assert V.aralik(p) is None
+    for x, y in (([30, 60], (30, 60)), ([30, None], (30, 90)), ([30, 500], (30, 90)), ([95, None], None)):
+        p["aralik"] = x
+        assert V.aralik(p) == y, x
+    p["aralik"] = [30, 60]
+    V.proje_yaz(d / "a.tvd", p)
+    assert V.proje_oku(d / "a.tvd")[0]["aralik"] == [30, 60]
+    depo = V.SesDeposu()
+    depo.sesler[str(a)] = np.repeat((np.sin(np.arange(3 * HIZ) * 2 * np.pi * 440 / HIZ) * 9000).astype(np.int16)[:, None], 2, 1)
+    p["medya"][p["klipler"][0]["yol"]]["ses"] = True
+    assert V.yaz(d / "k.mp4", p, depo.sesler, ara=V.aralik(p))
+    b = V.bilgi(d / "k.mp4")
+    o = V.Okuyucu(d / "k.mp4", b, 640, 360)
+    assert abs(b["sure"] - 1) < 0.1 and [sayi(o.kare(i / 30)) for i in (0, 29)] == [30, 59]
+    o.kapat()
+
+    assert V.yaz(d / "k.gif", p, {}, 240, tur="gif", ara=(30, 60), fps=15)
+    with Image.open(d / "k.gif") as g:
+        assert g.size == (426, 240) and g.is_animated and g.info["loop"] == 0
+        sure, L = 0, []
+        for i in range(g.n_frames):
+            g.seek(i)
+            sure += g.info["duration"]
+            L.append(np.asarray(g.convert("RGB")).astype(int))
+        assert g.n_frames == 15 and sure == 1000, (g.n_frames, sure)
+    c = V.Cizer(426, 240)
+    assert abs(L[7] - c.kare(p, 44)[..., 2::-1].astype(int)).mean() < 8
+    c.kapat()
+    assert not V.yaz(d / "v.gif", p, {}, 240, lambda i, n: i < 3, tur="gif") and not (d / "v.gif").exists()
+    for f, ek, hata in ((d / "u.gif", {"tur": "gif", "fps": 25, "ara": (0, 10 ** 6)}, "uzun"), (d / "u.mp3", {"tur": "ses"}, "ses yok")):
+        try:
+            V.yaz(f, p, {}, **ek)
+            raise AssertionError(hata)
+        except OSError as e:
+            assert "GIF en çok" in str(e) or "ses yok" in str(e)
+
+    for ad, (uz, _) in V.SES_BICIMLERI.items():
+        f = d / f"s{uz}"
+        assert V.yaz(f, p, depo.sesler, tur="ses", ara=(30, 75), bicim=ad), ad
+        x = V.ses.oku(f)
+        assert abs(x.shape[1] / HIZ - 1.5) < 0.06 and abs(baskin(x[0][HIZ // 4:HIZ]) - 440) < 5, ad
+    assert not V.yaz(d / "v.wav", p, depo.sesler, ilerle=lambda i, n: False, tur="ses", bicim="WAV, 16 bit") and not (d / "v.wav").exists()
+    try:
+        assert V.yaz(d / "h.mp4", p, depo.sesler, tur="hevc")
+        print("HEVC", (d / "h.mp4").stat().st_size, "bayt")
+        b = V.bilgi(d / "h.mp4")
+        assert abs(b["sure"] - 3) < 0.1 and (b["en"], b["boy"]) == (640, 360)
+    except OSError as e:
+        print("HEVC yazılamadı:", e)
+        assert "HEVC" in str(e) and not (d / "h.mp4").exists()
+    assert not [f for f in d.iterdir() if "yaziliyor" in f.name]
+
+    b = V.bilgi(a)
+    assert not H.agir(b) and H.agir({**b, "en": 3840, "boy": 2160}) and not H.agir({**b, "en": 9000, "boy": 9000, "resim": True})
+    assert H.bilgisi({**b, "en": 2160, "boy": 3840, "donus": 90})["boy"] == 960
+    b2 = video_uret(d / "b.mp4", 1280, 720, 30, 60)
+    b = V.bilgi(b2)
+    assert H.hazirla(d / "hafif", b2, b, lambda o: o < 0.5) is None and not list((d / "hafif").iterdir())
+    t = time.perf_counter()
+    yol, y = H.hazirla(d / "hafif", b2, b)
+    print("hafif kopya", round((time.perf_counter() - t) * 1000 / 60, 1), "ms/kare")
+    assert (y["en"], y["boy"]) == (960, 540) and H.hazirla(d / "hafif", b2, b)[0] == yol
+    q = V.bos()
+    V.klip_ekle(q, b2, b)
+    c = V.Cizer(960, 540)
+    x = c.kare(q, 40).copy()
+    c.hafif = {q["klipler"][0]["yol"]: (yol, y)}
+    z = c.kare(q, 40)
+    assert len(c.acik) == 2 and sayi(z) == 40 and abs(z[..., :3].astype(int) - x[..., :3]).mean() < 6
+    c.kapat()
+    H.temizle(d / "hafif", sinir=0)
+    assert not Path(yol).exists()
+    del depo.sesler[str(a)]
+    depo.kapat()
 
 
 def test_hiz(d):
@@ -567,7 +650,7 @@ def test_pencere(d):
     s = p.muzik()
     print("seslendirme", s["bas"], s["kare"])
     assert not p.caliyor and not p.calinan.sessiz and s["yer"] == p.kare == 30 and 3 < s["kare"] <= 15 and Path(s["yol"]).name == "Seslendirme.wav" and Path(s["yol"]).is_file()
-    p.mp4_yaz(d / "muzikli.mp4")
+    p.aktar(d / "muzikli.mp4")
     bekle(lambda: not p.yaziliyor, 60)
     assert not uyarilar
     if WIN:
@@ -623,13 +706,29 @@ def test_pencere(d):
 
     p.proje = str(d / "is.tvd")
     assert p.kaydet() and not p.kaydedilmemis() and p.ozet()["durum"] == "Kaydedildi"
-    p.mp4_yaz(d / "son.mp4")
+    p.aktar(d / "son.mp4")
     bekle(lambda: not p.yaziliyor, 60)
     assert abs(V.bilgi(d / "son.mp4")["sure"] - 4) < 0.1 and not uyarilar
-    p.mp4_yaz(d / "yarim.mp4")
+    p.git(10)
+    p.aralik_koy(0)
+    p.git(24)
+    p.aralik_koy(1)
+    assert V.aralik(p.p) == (10, 25)
+    s = videociz.VideoAktar(p, p.p)
+    assert s.yalniz.isChecked() and s.secim()["ara"] == (10, 25) and s.uzanti() == ".mp4"
+    s.tur.setCurrentIndex(s.tur.findData("ses"))
+    assert s.uzanti() == ".mp3" and s.boy.isHidden() and not s.ses.isHidden()
+    s.tur.setCurrentIndex(s.tur.findData("gif"))
+    assert s.uzanti() == ".gif" and not s.gif_boy.isHidden()
+    p.aktar(d / "yarim.mp4")
+    p.aktar(d / "sira.gif", **{**s.secim(), "fps": 10})
+    assert len(p.aktarmalar) == 2
     p._aktarmayi_durdur()
     bekle(lambda: not p.yaziliyor, 60)
-    assert not (d / "yarim.mp4").exists()
+    assert not (d / "yarim.mp4").exists() and (d / "sira.gif").stat().st_size > 1000
+    s.deleteLater()
+    p.aralik_koy(None)
+    assert p.p["aralik"] is None
 
     p.git(33)
     p.gonder("tuval")
