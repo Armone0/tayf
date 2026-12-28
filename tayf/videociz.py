@@ -41,12 +41,13 @@ from parcalar import AnaPencere, Egri, Histogram, Isci, Kaydirici, RenkTekeri, k
 from pencereler import RenkDugmesi
 from muzikses import Mikrofon
 from ses import HIZ
-from videocizgi import Cizgi, Ekran, KareIsci, elmas, kucukler, qresim, sure_yazi, tepeler
+from videocizgi import Cizgi, Ekran, IkinciEkran, KareIsci, elmas, kucukler, qresim, sure_yazi, tepeler
 
 GECMIS_COK = 200
 YER = {"x": (lambda v: (v - 0.5) * 100, lambda v: v / 100 + 0.5), "boyut": (lambda v: v * 100, lambda v: v / 100), "aci": (lambda v: v, float), "opak": (lambda v: 100 - v * 100, lambda v: 1 - v / 100)}  # ayardan kaydırıcıya ve geri
 YER["y"] = YER["x"]
 MASKE = {"maske_x": YER["x"], "maske_y": YER["x"], "maske_en": YER["boyut"], "maske_boy": YER["boyut"], "maske_aci": YER["aci"], "maske_yumusak": (lambda v: v, int)}
+BUYUK = 1920, 1080  # ikinci ekranda duran görüntünün kutusu
 ONIZLEME = 960, 540  # önizleme en çok bu kutuya sığan boyda hazırlanır; akıcı kalması için
 
 
@@ -462,6 +463,11 @@ class VideoPenceresi(AnaPencere):
         self.karart_k.clicked.connect(self._karart_yaz)
         k.addWidget(self.oran_k)
         k.addWidget(self.karart_k)
+        self.karisim_k = {}
+        for a, ad in (("video", "Videoların sesi"), ("muzik", "Müziğin sesi"), ("soz", "Seslendirmenin sesi")):
+            o = self.karisim_k[a] = Kaydirici(ad, 0, 200, 1, 100, arac=True, birim="%")
+            o.degisti.connect(lambda v, a=a: self._karisim_yaz(a, v))
+            k.addWidget(o)
         self.duzey_d = QPushButton("Ses yüksekliğini ölç...")
         self.duzey_d.setToolTip("Bütün videonun sesini ölçer; istersen yayınlanacağı yerin düzeyine getirir")
         self.duzey_d.clicked.connect(self.ses_olc)
@@ -490,14 +496,25 @@ class VideoPenceresi(AnaPencere):
         self.m_gir, self.m_cik = (Kaydirici(ad, 0, 100, 1, 0, arac=True, birim=" sn", bolen=10) for ad in ("Açılarak başlasın", "Kısılarak bitsin"))
         self.m_gir.degisti.connect(lambda v: self._muzik_yaz(ses_gir=v / 10))
         self.m_cik.degisti.connect(lambda v: self._muzik_yaz(ses_cik=v / 10))
-        self.m_kis = QCheckBox("Videoda konuşma varken kısılsın")
+        self.m_kis = QCheckBox("Konuşma varken kısılsın")
+        self.m_kis.setToolTip("Videolarda ya da seslendirmede ses varken bu müzik kendiliğinden kısılır")
+        self.m_soz = QCheckBox("Bu bir seslendirme")
+        self.m_soz.setToolTip("Sesi, Video bölümündeki \"Seslendirmenin sesi\" ile ayarlanır; konuşurken müzikler kısılabilir")
+        self.m_soz.clicked.connect(self._soz_yaz)
         self.m_kis.clicked.connect(lambda v: self._muzik_yaz(kis=v))
         self.m_uydur = QPushButton("Videonun süresine uydur")
         self.m_uydur.setToolTip("Şarkının benzer yerleri arasından atlayarak ya da geri dönerek onu kısaltır ya da uzatır; şarkı kendi sonuyla biter. Sonuç yeni bir ses dosyasıdır, asıl şarkı değişmez.")
         self.m_uydur.clicked.connect(self.muzik_uydur)
         self.m_anahtarlar = Anahtarlar(self, ("ses",))
-        for o in (self.m_ad, self.m_bilgi, self._elmasli(self.m_ses, "Ses", ("ses",)), self.m_anahtarlar, self.m_gir, self.m_cik, self.m_kis, self.m_uydur):
+        for o in (self.m_ad, self.m_bilgi, self._elmasli(self.m_ses, "Ses", ("ses",)), self.m_anahtarlar, self.m_gir, self.m_cik, self.m_soz, self.m_kis, self.m_uydur):
             k.addWidget(o)
+
+    def _soz_yaz(self, v):
+        s = self.muzik()
+        s.pop("soz", None)
+        if v:
+            s["soz"] = True
+        self.adim()
 
     def muzik_uydur(self):
         """Seçili müziği başladığı yerden videonun sonuna dek sürecek hâle getirir."""
@@ -1359,6 +1376,10 @@ class VideoPenceresi(AnaPencere):
             self.statusBar().showMessage(f"Sesin yüksekliği artık {x[1]:.1f} LUFS." + (" Daha çok yükseltmek sesi bozardı." if x[1] < hedef - 1 else ""), 10000)
         self._uzun_is("Ses ayarlanıyor", lambda dur, ilerle: videoses.duzey_bul(p, self.depo.sesler, hedef, dur, ilerle), bitince)
 
+    def _karisim_yaz(self, ad, v):
+        self.p["karisim"][ad] = v / 100
+        self._canli()
+
     def _karart_yaz(self, v):
         self.p["karart"] = v
         self.adim()
@@ -1556,6 +1577,8 @@ class VideoPenceresi(AnaPencere):
         self.e_yan = E(m, "Bu kareyi yanda tut", self.yan_tut, "Y", secmeli=True)
         self.e_yan.setToolTip("Görünen kare önizlemenin yanında durur; başka klipleri onunla yan yana karşılaştırırsın")
         m.addSeparator()
+        self.e_ikinci = E(m, "İkinci ekranda göster", self.ikinci_ekran, "Ctrl+F11", secmeli=True)
+        self.e_ikinci.setToolTip("Video ikinci ekranı kaplar; tek ekran varsa ayrı bir pencerede açılır")
         self.e_hafif = E(m, "Ağır videolarda hafif kopya kullan", self.hafif_degistir, foto=False)
         self.e_hafif.setCheckable(True)
         self.e_hafif.setToolTip("4K gibi ağır videoların küçük bir kopyası arka planda hazırlanır; önizleme akıcı olur. Dışa aktarma özgün videoyu kullanır.")
@@ -2082,6 +2105,9 @@ class VideoPenceresi(AnaPencere):
             for o, v in ((self.m_gir, s["ses_gir"] * 10), (self.m_cik, s["ses_cik"] * 10)):
                 o.yaz(v)
             self.m_kis.setChecked(s["kis"])
+            self.m_soz.setChecked(bool(s.get("soz")))
+            for o in (self.m_kis, self.m_uydur):
+                o.setVisible(not s.get("soz"))
         grup = bool(k and p["medya"][k["yol"]].get("dizi"))
         self.e_grupla.setEnabled(any(video.klip_bul(p, no) for no in self.secilenler()))
         self.e_kamera.setEnabled(sum(bool(video.klip_bul(p, no)) for no in self.secilenler()) > 1)
@@ -2117,6 +2143,10 @@ class VideoPenceresi(AnaPencere):
                 o.yaz(u[ad])
         self.oran_k.setCurrentIndex(self.oran_k.findData(p["oran"]))
         self.karart_k.setChecked(p["karart"])
+        kanallar = {video.ses_kanali(p, o) for o in p["klipler"] + p["ustler"] + p["sesler"] if p["medya"][o["yol"]]["ses"]}
+        for a, o in self.karisim_k.items():
+            o.yaz(p["karisim"][a] * 100)
+            o.setVisible(a in kanallar)
         self.duzey_d.setText(f"Ses yüksekliği ({p['duzey']:+.1f} dB)..." if p["duzey"] else "Ses yüksekliğini ölç...")
         self.yazi_kart.setVisible(bool(y))
         for i, e in enumerate(self.klip_isleri):
@@ -2758,7 +2788,7 @@ class VideoPenceresi(AnaPencere):
             ses.yaz(yol, x, "WAV, 16 bit")
             self.p["medya"][str(yol)] = b = self.depo.bilgi(yol)
             self._hazirla(str(yol), b)
-            self.secili = video.ses_ekle(self.p, self.k_yer, yol, once)["no"]
+            self.secili = video.ses_ekle(self.p, self.k_yer, yol, once, soz=True)["no"]
             self.kare = self.k_yer
             self.adim()
         if self._dene("Kayıt yazılamadı", yaz):
@@ -2964,7 +2994,31 @@ class VideoPenceresi(AnaPencere):
         return video.sigdir(self.p["en"], self.p["boy"], *(ONIZLEME if self.p["en"] >= self.p["boy"] else ONIZLEME[::-1]))
 
     def _kare_iste(self, caliyor=False):
-        self.kare_isci.iste(self.anlik, self._boyut(), self.kare, caliyor)
+        boyut = self._boyut()
+        if self.ekran.ikinci and not caliyor and not self.cizgi.tut:  # duran görüntü büyük ekranda net olsun
+            boyut = video.sigdir(self.p["en"], self.p["boy"], *(BUYUK if self.p["en"] >= self.p["boy"] else BUYUK[::-1]))
+        self.kare_isci.iste(self.anlik, boyut, self.kare, caliyor)
+
+    def ikinci_ekran(self, ac):
+        if ac and not self.ekran.ikinci:
+            e = self.ekran.ikinci = IkinciEkran(self)
+            e.tus.connect(self._ikinci_tus)
+            e.kapandi.connect(lambda: self.ikinci_ekran(False))
+            e.goster(self.ekran.resim)
+            e.ac()
+        elif not ac and self.ekran.ikinci:
+            e, self.ekran.ikinci = self.ekran.ikinci, None
+            e.close()
+            e.deleteLater()
+        self.e_ikinci.setChecked(bool(self.ekran.ikinci))
+        if self.p["klipler"]:
+            self._kare_iste(self.caliyor)
+
+    def _ikinci_tus(self, e):
+        """İkinci pencere öndeyken de oynatma tuşları çalışsın."""
+        is_ = {Qt.Key_Space: self.cal, Qt.Key_Left: lambda: self.git(self.kare - 1), Qt.Key_Right: lambda: self.git(self.kare + 1), Qt.Key_Home: lambda: self.git(0)}.get(e.key())
+        if is_ and not (e.isAutoRepeat() and e.key() == Qt.Key_Space):
+            is_()
 
     def _kare_geldi(self, i, im):
         if self.p["klipler"] and (i == self.kare or self.caliyor or self.cizgi.tut):
@@ -3086,6 +3140,7 @@ class VideoPenceresi(AnaPencere):
         super().hideEvent(e)
         if self.kaynak:
             self.kaynak.close()
+        self.ikinci_ekran(False)
         self.sesi_kapat()  # başka modüle geçilince ses aygıtı boşta kalsın
 
     # ================= dışa aktarma =================

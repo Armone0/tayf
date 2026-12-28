@@ -9,8 +9,8 @@ from collections import deque, namedtuple
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, QThread, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtCore import QPointF, QRect, QRectF, QSizeF, Qt, QThread, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import QSizePolicy, QWidget
 
 import anahtar
@@ -85,7 +85,7 @@ class KareIsci(QThread):
         return None
 
     def run(self):
-        c, boyut, son, surum = None, None, -1, -1
+        c, L, son, surum = None, {}, -1, -1  # L: ikinci ekran açıkken duran görüntü büyük, oynayan küçük hazırlanır
         while True:
             with self.kosul:
                 while not self.kapan and (x := self._siradaki(son, c)) is None:
@@ -99,11 +99,13 @@ class KareIsci(QThread):
             if yalniz_ac:
                 c.hazirla(p, i)
                 continue
-            if c is None or yeni != boyut:
-                if c:
-                    c.kapat()
-                c, boyut = video.Cizer(*yeni), yeni
+            c = L.pop(yeni, None)
+            if c is None:
+                while len(L) > 1:
+                    L.pop(next(iter(L))).kapat()
+                c = video.Cizer(*yeni)
                 c.hafif = self.hafif
+            L[yeni] = c
             im = qresim(c.kare(p, i))
             with self.kosul:
                 if surum == self.surum:
@@ -112,7 +114,7 @@ class KareIsci(QThread):
                         self.sira.append((i, im))
             if ilk:
                 self.hazir.emit(i, im)
-        if c:
+        for c in L.values():
             c.kapat()
 
     def kapat(self):
@@ -120,6 +122,52 @@ class KareIsci(QThread):
             self.kapan = True
             self.kosul.notify()
         self.wait(5000)
+
+
+class IkinciEkran(QWidget):
+    """Yalnız videonun göründüğü pencere: ikinci ekran varsa onu kaplar, yoksa taşınıp büyütülebilir."""
+    tus = pyqtSignal(object)
+    kapandi = pyqtSignal()
+
+    def __init__(self, ebeveyn):
+        super().__init__(ebeveyn, Qt.Window)
+        self.setWindowTitle("Önizleme")
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+        self.setToolTip("Tam ekran: çift tıkla. Kapat: Esc")
+        self.resim = None
+
+    def ac(self):
+        burasi = self.parentWidget().windowHandle().screen()
+        L = [e for e in QGuiApplication.screens() if e is not burasi]
+        if L:
+            self.setGeometry(L[0].geometry())
+            self.showFullScreen()
+        else:
+            self.resize(960, 540)
+            self.show()
+
+    def goster(self, im):
+        self.resim = im
+        self.update()
+
+    def paintEvent(self, _):
+        c = QPainter(self)
+        c.fillRect(self.rect(), Qt.black)
+        if self.resim:
+            c.setRenderHint(QPainter.SmoothPixmapTransform)
+            b = QSizeF(self.resim.size()).scaled(QSizeF(self.size()), Qt.KeepAspectRatio)
+            c.drawImage(QRectF((self.width() - b.width()) / 2, (self.height() - b.height()) / 2, b.width(), b.height()), self.resim)
+
+    def mouseDoubleClickEvent(self, _):
+        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    def keyPressEvent(self, e):
+        self.close() if e.key() == Qt.Key_Escape else self.tus.emit(e)
+
+    def closeEvent(self, e):
+        super().closeEvent(e)
+        self.kapandi.emit()
 
 
 class Ekran(QWidget):
@@ -132,6 +180,7 @@ class Ekran(QWidget):
     def __init__(self):
         super().__init__()
         self.resim, self.cerceve, self.kilavuz, self.bas = None, None, (False, False), None
+        self.ikinci = None  # açıksa aynı kareyi gösteren IkinciEkran
         self.yan = None  # yanda duran örnek kare: (resim, yazısı)
         self.tutamaclar, self.cizilen = [], []  # çerçeveyi büyüten köşeler; kalemle çizilmekte olan noktalar
         self.setMinimumSize(240, 160)
@@ -140,6 +189,8 @@ class Ekran(QWidget):
     def goster(self, im):
         self.resim = im
         self.update()
+        if self.ikinci:
+            self.ikinci.goster(im)
 
     def kare_yeri(self):
         return self._yerler()[0]

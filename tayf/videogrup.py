@@ -68,7 +68,8 @@ def grupla(p, nolar):
     if son + 1 < len(L) and L[son + 1][0]["gecis"] != "yok":  # grup son klibinden uzun: geçişin süresi büyümesin
         L[son + 1][0]["gecis_sure"] = max(1, video.ortusme(p, icteki[-1], L[son + 1][0])) / p["fps"]
     bas["gecis"] = "yok"
-    ic = {**icerik(video.bos()), **{a: p[a] for a in ("oran", "en", "boy", "fps")}, "klipler": icteki,
+    v = p["karisim"]["video"] or 1.0  # grubun sesi dışarıda videonun düzeyiyle çalar; içindekilerin duyulan sesi değişmesin
+    ic = {**icerik(video.bos()), "karisim": {a: min(2.0, x / v) if a != "video" else 1.0 for a, x in p["karisim"].items()}, **{a: p[a] for a in ("oran", "en", "boy", "fps")}, "klipler": icteki,
           "kameralar": [t for t in p["kameralar"] if t["no"] in {k["kamera"] for k in icteki}]}
     for a in ("ustler", "yazilar", "sesler"):
         alinan = [y for y in p[a] if y["no"] in nolar and n0 <= y["yer"] and y["yer"] + y["kare"] <= n1]
