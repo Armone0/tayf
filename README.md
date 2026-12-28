@@ -223,6 +223,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Çok kamera:** aynı anı çeken videoları seç, Klip menüsünden eşleştir; oynatırken 1, 2, 3... ile kamera değiştir.
 - **Kayıp dosyalar ve paket:** taşıdığın videolar tek klasör seçmekle yeniden bağlanır; proje, kullandığı dosyalarla başka bilgisayara taşınır.
 - **Parça seçme:** listedeki videonun istediğin yerini işaretleyip araya ekle ya da alttakinin üzerine yaz; listede ara, etiketle, süz.
+- **Sahnelere bölme:** tek parça bir videoyu görüntünün değiştiği yerlerden kendisi böler.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma
