@@ -377,10 +377,15 @@ class Cizgi(QWidget):
         a = ((k["bas"] + (xs - r.left()) / sn * hiz) * TEPE_HIZI).astype(int).clip(0)
         b = np.maximum(a + 1, a + int(np.ceil(TEPE_HIZI / sn * hiz)))
         v = [float(tepe[i:j].max()) if i < len(tepe) else 0.0 for i, j in zip(a, b)]
-        ust = [QPointF(x, alt - 1 - min(1.0, y * k["ses"]) * boy) for x, y in zip(xs, v)]
+        L = k["anahtar"].get("ses")
+        guc = anahtar.deger(L, (xs - r.left()) / self.olcek) if L else np.full(len(xs), k["ses"])
+        ust = [QPointF(x, alt - 1 - min(1.0, y * g) * boy) for x, y, g in zip(xs, v, guc)]
         c.setPen(Qt.NoPen)
         c.setBrush(QColor(tema.LOGO[3]))
         c.drawPolygon(QPolygonF([QPointF(xs[0], alt), *ust, QPointF(xs[-1], alt)]))
+        if L:  # ses düzeyi: tavanı %200
+            c.setPen(QPen(QColor(tema.YAZI), 1.3))
+            c.drawPolyline(QPolygonF([QPointF(x, alt - 1 - g / 2 * boy) for x, g in zip(xs, guc)]))
 
     def _ses_ciz(self, c, s, r):
         ic = r.adjusted(0.5, 0, -0.5, 0)

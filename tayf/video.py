@@ -154,6 +154,7 @@ KLIP = {"ses": 1.0, "hiz": 1.0, "ses_gir": 0.0, "ses_cik": 0.0, "gecis": "yok", 
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}}
 # Anahtar kareyle değişebilen ayarlar ve sınırları. x, y: ortasının çerçevedeki yeri, oranla; boyut: 1 yerleşimin verdiği boy.
 KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1)}
+SES_ANAHTAR = {"ses": (0, 2)}
 YAZI_ANAHTAR = {"x": (-0.5, 1.5), "y": (-0.5, 1.5), "boy": (0.01, 1)}
 ORANLAR = {"ilk": ("İlk klipten", None), "yatay": ("Yatay 16:9", (1920, 1080)), "dikey": ("Dikey 9:16", (1080, 1920)), "kare": ("Kare 1:1", (1080, 1080)), "gonderi": ("Gönderi 4:5", (1080, 1350))}
 
@@ -326,8 +327,20 @@ def ses_ekle(p, i, yol, bas=0.0, kare=None, **ayar):
 def sesi_ayir(p, k):
     """Klibin sesini müzik gibi ayrı bir öğe yapar, klibi susturur."""
     s = ses_ekle(p, klip_bul(p, k["no"])[1], k["yol"], k["bas"], k["kare"], **{a: k[a] for a in ("ses", "ses_gir", "ses_cik")})
-    k["ses"] = 0.0
+    s["anahtar"] = {a: L for a, L in k["anahtar"].items() if a in SES_ANAHTAR}
+    k["ses"], k["anahtar"] = 0.0, {a: L for a, L in k["anahtar"].items() if a not in SES_ANAHTAR}
     return s
+
+
+def sesli(o):
+    """Klibin ya da müziğin sesi bir yerinde duyulur mu."""
+    return bool(o["anahtar"].get("ses") or o["ses"])
+
+
+def ses_gucu(p, o, t):
+    """Ses düzeyi; t: öğenin başından sayılan örnekler (dizi) ya da örnek."""
+    L = o["anahtar"].get("ses")
+    return anahtar.deger(L, t * p["fps"] / HIZ) if L else o["ses"]
 
 
 def ses_yollari(p):
@@ -609,7 +622,7 @@ def karistir(p, sesler, bas, n):
         if a >= bas + n:
             break
         s = sesler.get(k["yol"])
-        if b <= bas or s is None or not k["ses"] or not k["hiz"]:
+        if b <= bas or s is None or not sesli(k) or not k["hiz"]:
             continue
         ilk, son = max(a, bas), min(b, bas + n)
         h = k["hiz"]
@@ -622,8 +635,8 @@ def karistir(p, sesler, bas, n):
             y0 = int(t[0])
             y = np.asarray(s[y0:int(t[-1]) + 2], np.float32).T
             parca = np.stack([np.interp(t - y0, np.arange(y.shape[1]), c, right=0) for c in y]) if y.shape[1] else np.zeros((2, 0), np.float32)
-        guc = k["ses"] / 32768 * _zarf(p, L, j, np.arange(ilk - a, ilk - a + parca.shape[1]), b - a)
-        x[:, ilk - bas:ilk - bas + parca.shape[1]] += parca * guc
+        t = np.arange(ilk - a, ilk - a + parca.shape[1])
+        x[:, ilk - bas:ilk - bas + len(t)] += parca * np.float32(ses_gucu(p, k, t) / 32768 * _zarf(p, L, j, t, b - a))
     _muzik(p, L, sesler, x, bas, n)
     if p["klipler"] and (p["karart"] or p["klipler"][0]["gecis"] != "yok"):
         x *= acilma(p, (bas + np.arange(n)) * p["fps"] / HIZ).astype(np.float32)
@@ -636,12 +649,12 @@ def _muzik(p, L, sesler, x, bas, n):
     for m in p["sesler"]:
         a, b, s = kare_ornek(p, m["yer"]), kare_ornek(p, min(m["yer"] + m["kare"], son_kare)), sesler.get(m["yol"])
         ilk, son = max(a, bas), min(b, bas + n)
-        if ilk >= son or s is None or not m["ses"]:
+        if ilk >= son or s is None or not sesli(m):
             continue
         kaynak = round(m["bas"] * HIZ) + ilk - a
         parca = np.asarray(s[kaynak:kaynak + son - ilk], np.float32).T
         t = np.arange(ilk - a, ilk - a + parca.shape[1])
-        guc = np.float32(m["ses"] / 32768)
+        guc = np.float32(ses_gucu(p, m, t) / 32768)
         if m["ses_gir"]:
             guc = guc * np.clip(t / (m["ses_gir"] * HIZ), 0, 1)
         if m["ses_cik"]:
@@ -662,14 +675,14 @@ def _kisma(p, L, sesler, bas, n):
     var = np.zeros(len(i), np.float32)
     for k, ilk in L:
         s = sesler.get(k["yol"])
-        if s is None or not k["ses"] or not k["hiz"]:
+        if s is None or not sesli(k) or not k["hiz"]:
             continue
         a, b = kare_ornek(p, ilk), kare_ornek(p, ilk + k["kare"])
         t = i * KISMA_ADIM
         for j in np.flatnonzero((t >= a) & (t < b)):
             y = round(k["bas"] * HIZ + (t[j] - a) * k["hiz"])
             parca = np.asarray(s[y:y + KISMA_ADIM:8], np.float32)
-            if len(parca) and np.sqrt((parca ** 2).mean()) * k["ses"] / 32768 > KISMA_ESIK:
+            if len(parca) and np.sqrt((parca ** 2).mean()) * ses_gucu(p, k, t[j] - a) / 32768 > KISMA_ESIK:
                 var[j] = 1
     pencere = np.hanning(2 * KISMA_YAN + 1)
     g = np.convolve(var, pencere / pencere.sum(), "valid")
@@ -808,7 +821,7 @@ def _klip_oku(p, k, yol):
         x[a] = _secim(x[a], L, KLIP[a])
     for a, (az, cok) in KLIP_ANAHTAR.items():
         x[a] = min(cok, max(az, x[a]))
-    x["anahtar"] = anahtar.dosyadan(x["anahtar"], KLIP_ANAHTAR)
+    x["anahtar"] = anahtar.dosyadan(x["anahtar"], {**KLIP_ANAHTAR, **SES_ANAHTAR})
     return x
 
 
@@ -850,7 +863,7 @@ def proje_oku(yol):
             p["yazilar"].append(_yazi_oku(p, y))
         for s in d.get("sesler", []):
             p["sesler"].append({"no": yeni_no(p), "yol": yeni[s["yol"]], "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
-                                **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "kare": max(1, int(s["kare"])), "anahtar": {}})
+                                **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
         return p, eksik
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as e:
         raise ValueError("Bu dosya bir Tayf video projesi değil ya da bozulmuş.") from e
