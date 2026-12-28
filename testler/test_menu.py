@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Ana menü: modül seçme, tek pencere, açık işlerin kartları, dosyayla açılış, kapanış. Çalıştır: python testler/test_menu.py [görüntü klasörü]"""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -174,6 +175,48 @@ def akis(m, boy):
     return boy, f"kare/sn {len(sayi) / sn:.0f}", f"kare (ms) {sorted(b - a for a, b in zip(s, s[1:]))[15] * 1000:.1f}", f"işlemci %{100 * islem / sn:.0f}"
 
 
+OLCEK = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np
+from PyQt5.QtGui import QImage
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication
+import gecis, menu, menuisik, tema
+uyg = QApplication([])
+gecis.animasyon_acik = lambda: False  # kareleri test ilerletir
+m = menu.AnaMenu(lambda: True)
+m.resize(1100, 700)
+m.show()
+QTest.qWait(50)
+m.girdi = None
+def bak():
+    r = m.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    a = np.frombuffer(r.constBits().asstring(r.sizeInBytes()), np.uint8).reshape(r.height(), -1, 4)
+    n = a.shape[1] * 2 // 3  # üstte sağdaki düğmelere kadar yalnız ışık vardır
+    return a[:20, :n].copy(), m.isik.nokta[:20, :n].copy()
+ilk, _ = bak()
+for _ in range(20):
+    m.isik.ilerle(0.1)
+    m.isik.ciz(*m._noktalar())
+son, isik = bak()
+print(m.devicePixelRatioF(), bool((ilk != son).any()), bool((son[..., :3] == isik[..., :3]).all()))
+for ad in tema.TEMALAR:  # tema değişince zemin de değişir, eski temanınki kalmaz
+    tema.uygula(ad)
+    m.update()
+    son, isik = bak()
+    z = tema.QColor(menuisik.zemin()).getRgb()[2::-1]
+    print(bool((son[..., :3] == isik[..., :3]).all() and abs(np.median(son[..., :3], (0, 1)) - z).max() < 60))
+"""
+
+
+def olcek():
+    """Windows'un ölçeği ne olursa olsun ışığın yeni karesi ekrana gelir, noktası noktasına aynıdır ve temayla değişir."""
+    for o in ("1", "1.25", "1.5", "2"):
+        r = subprocess.run([sys.executable, "-c", OLCEK, str(ortam.KOK / "tayf")], env={**os.environ, "QT_SCALE_FACTOR": o}, capture_output=True, text=True, timeout=60)
+        assert r.stdout.split() == [str(float(o)), "True", "True"] + ["True"] * len(tema.TEMALAR), (o, r.stdout, r.stderr)
+
+
 def isik(w, m):
     """Açılışta kartlar sırayla gelir; ışık yalnız menü ekrandayken akar, ayarı ya da animasyonlar kapanınca durur."""
     bekle(lambda: m.girdi is None, 5)
@@ -189,6 +232,7 @@ def isik(w, m):
     t = m.isik.t
     bekle(lambda: m.isik.t > t, 5)
     print("ışık", *akis(m, (1920, 1040)))
+    olcek()
     w.bolume_git(8)
     assert not m.isik_adim.isActive(), "modüldeyken çalışmaz"
     w.menu_goster()
