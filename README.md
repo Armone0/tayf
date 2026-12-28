@@ -230,6 +230,7 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Ses yüksekliği:** videonun sesini ölçüp yayınlanacağı yerin düzeyine getirir.
 - **Müziği uydurma:** şarkıyı videonun süresine göre, başını ve sonunu bozmadan kısaltır ya da uzatır.
 - **Ham videonun rengi:** bir videoyu kaç parçaya bölersen böl, rengini tek yerden ayarla.
+- **Gizleme ve kilitleme:** bir öğeyi silmeden kapat ya da değişmesin diye kilitle.
 - **Yatay, dikey, kare ya da 4:5:** görüntü sığar, çerçeveyi doldurur ya da kenarları bulanık dolar; fotoğraf da eklenir, yavaşça yakınlaşır
 - Telefonun dik videosu dik gelir; farklı boydaki videolar ortalanır
 - Zaman çizgisinde küçük resimler ve ses dalgası; klibin sesini açıp kısma

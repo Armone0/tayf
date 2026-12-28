@@ -784,6 +784,23 @@ def test_pencere(d):
     p.e_geri.trigger()
     p.e_geri.trigger()
     assert "renk" not in p.p["medya"][p.p["klipler"][0]["yol"]]
+    p.sec(p.p["klipler"][0]["no"])
+    p.e_kilit.trigger()  # kilitli klip değişmez, silinmez; kilidi açılınca değişir
+    kilitli = json.dumps(p.p)
+    p.klip_kaydiricilari["isik"].degisti.emit(30)
+    p.adim()
+    assert json.dumps(p.p) == kilitli and p.klip_kaydiricilari["isik"].deger() == 0
+    p.klip_isleri[3].trigger()
+    assert json.dumps(p.p) == kilitli and p.klip()["kilit"]
+    p.e_kilit.trigger()
+    p.e_gizle.trigger()
+    assert p.klip()["gizli"] and "kilit" not in p.klip()
+    if cikti:
+        p.e_kilit.trigger()
+        p.cizgi.grab().save(str(cikti / "kilit.png"))
+        p.e_kilit.trigger()
+    p.e_gizle.trigger()
+    assert "gizli" not in p.klip()
     # birlikte seçme, kopyalama, işaret
     ilk = [k["no"] for k in p.p["klipler"]]
     p.sec(ilk[0])
@@ -1559,6 +1576,21 @@ def test_renklendir(d):
     import videodosya
     V.medyaya(p, d / "a.png", V.bilgi(d / "a.png"))
     assert p["medya"][str(d / "a.png")]["renk"]["lut"] == ad and videodosya._lutlar(p) == {ad}
+    c.kapat()
+    V.proje_yaz(d / "r.tvd", p)
+    x = c.kare(p, 31).copy()  # gizli katman görünmez, gizli klip siyahtır; ikisi de projede kalır
+    V.hal_yaz(p, [a["no"], u["no"]], "gizli", True)
+    c.kapat()
+    assert (c.kare(p, 31)[90, 480] == c.kare(p, 31)[180, 30]).all() and (c.kare(p, 31) != x).any()
+    V.hal_yaz(p, [p["klipler"][0]["no"]], "gizli", True)
+    assert not c.kare(p, 31)[..., :3].any()
+    V.hal_yaz(p, [u["no"]], "kilit", True)
+    eski = json.loads(json.dumps(p))
+    p["ustler"][0]["gizli"] = False
+    assert not V.kilidi_bozan(eski, p)
+    p["ustler"][0]["yer"] += 1
+    assert V.kilidi_bozan(eski, p)
+    p = eski
     c.kapat()
     V.proje_yaz(d / "r.tvd", p)
     q, eksik = V.proje_oku(d / "r.tvd")

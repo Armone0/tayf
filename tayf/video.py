@@ -34,7 +34,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 22
+SURUM = 23
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
@@ -244,6 +244,32 @@ def renk_farki(d):
 def medyaya(p, yol, b):
     """Dosyayı listeye koyar; önceden varsa etiketi ve rengi kalır."""
     p["medya"][str(yol)] = {**{a: v for a, v in p["medya"].get(str(yol), {}).items() if a in ("etiket", "renk")}, **b}
+
+
+HAL = "gizli", "kilit"  # yalnız açıksa öğede durur. gizli: görünmez ve duyulmaz; kilit: değişmez, taşınmaz, silinmez
+
+
+def hal_oku(k):
+    return {a: True for a in HAL if k.get(a)}
+
+
+def hal_yaz(p, nolar, ad, v):
+    for k in (oge_bul(p, no)[1] for no in nolar):
+        k.pop(ad, None)
+        if v:
+            k[ad] = True
+
+
+def kilidi_bozan(eski, p):
+    """Eski hâlde kilitli olup şimdi değişmiş ya da silinmiş öğe var mı? Kilidi açılan sayılmaz."""
+    for ad in LISTELER.values():
+        yeni = {k["no"]: k for k in p[ad]}
+        for k in eski[ad]:
+            if k.get("kilit"):
+                y = yeni.get(k["no"])
+                if y is None or y.get("kilit") and {**y, "gizli": 0} != {**k, "gizli": 0}:
+                    return True
+    return False
 
 
 def klip_ekle(p, yol, b, yer=None):
@@ -655,7 +681,7 @@ def sesi_ayir(p, k):
 
 def sesli(o):
     """Klibin ya da müziğin sesi bir yerinde duyulur mu."""
-    return bool(o["anahtar"].get("ses") or o["ses"])
+    return not o.get("gizli") and bool(o["anahtar"].get("ses") or o["ses"])
 
 
 def ses_gucu(p, o, t):
@@ -735,7 +761,7 @@ def yapistir(p, pano, i):
     """Panodakileri i. kareye koyar; klipler en yakın klip sınırından sıraya girer. Yeni öğelerin numaralarını döndürür."""
     for y, b in pano["medya"].items():
         p["medya"].setdefault(y, dict(b))
-    yeni = [[tur, {**json.loads(json.dumps(k)), "no": yeni_no(p) + j}, n] for j, (tur, k, n) in enumerate(pano["ogeler"])]
+    yeni = [[tur, {**{a: v for a, v in json.loads(json.dumps(k)).items() if a != "kilit"}, "no": yeni_no(p) + j}, n] for j, (tur, k, n) in enumerate(pano["ogeler"])]
     klipler = [k for tur, k, _ in yeni if tur == "klip"]
     if klipler:
         eski = json.loads(json.dumps(p))
@@ -797,6 +823,9 @@ def esle(eski, p):
     yeniler = [x for no, x in yerler.items() if no not in {k["no"] for k, _ in eskiler}]  # bölmenin ikinci parçaları
     son, kalan = toplam(eski), []
     for y in p["yazilar"]:
+        if y.get("kilit"):
+            kalan.append(y)
+            continue
         yer, atlanan, kare = None, 0, max(0, y["yer"] + y["kare"] - max(son, y["yer"]))  # videonun sonundan taşan kısım olduğu gibi kalır
         for j, (k, n) in enumerate(eskiler):
             bitis = eskiler[j + 1][1] if j + 1 < len(eskiler) else n + k["kare"]  # geçişte yeni gelen klip sayılır
@@ -897,12 +926,12 @@ class Cizer:
     def kare(self, p, i):
         """BGRX (boy, en, 4); klip yoksa ya da dosyası açılamazsa siyah."""
         im = self._goruntu(p, i)
-        U = [u for u in p["ustler"] if u["yer"] <= i < u["yer"] + u["kare"]] if p["klipler"] else []
+        U = [u for u in p["ustler"] if u["yer"] <= i < u["yer"] + u["kare"] and not u.get("gizli")] if p["klipler"] else []
         if U:
             im = im.copy()
             for u in U:
                 self._ust(p, im, u, i - u["yer"])
-        L = [y for y in p["yazilar"] if y["yer"] <= i < y["yer"] + y["kare"]]
+        L = [y for y in p["yazilar"] if y["yer"] <= i < y["yer"] + y["kare"] and not y.get("gizli")]
         if L:
             if self.yazici is None:
                 import videoyazi
@@ -961,7 +990,7 @@ class Cizer:
 
     def _klip(self, p, k, a):
         """Klibin a. karesi, ayarları uygulanmış ve çerçeveye oturmuş."""
-        im = self._klip_karesi(p, k, kare_ani(p, k, a))
+        im = None if k.get("gizli") else self._klip_karesi(p, k, kare_ani(p, k, a))
         if im is None:
             return np.zeros((self.boy, self.en, 4), np.uint8)
         d = anahtar.coz(k, a)
@@ -1516,7 +1545,7 @@ def _klip_oku(p, k, yol):
     for a, (az, cok) in KLIP_ANAHTAR.items():
         x[a] = type(KLIP[a])(min(cok, max(az, x[a])))
     x["anahtar"] = anahtar.dosyadan(x["anahtar"], {**KLIP_ANAHTAR, **SES_ANAHTAR, **HIZ_ANAHTAR})
-    return x
+    return {**x, **hal_oku(k)}
 
 
 def _yazi_oku(p, y):
@@ -1531,7 +1560,7 @@ def _yazi_oku(p, y):
     x["zemin"] = x["zemin"] if x["zemin"] in ZEMINLER else "yok"
     x["hareket"] = x["hareket"] if x["hareket"] in HAREKETLER else "yok"
     x["anahtar"] = {} if x["altyazi"] else anahtar.dosyadan(y.get("anahtar", {}), YAZI_ANAHTAR)
-    return x
+    return {**x, **hal_oku(y)}
 
 
 def _icerik_oku(d, medya, yeni):
@@ -1548,7 +1577,7 @@ def _icerik_oku(d, medya, yeni):
         p["yazilar"].append(_yazi_oku(p, y))
     for s in d.get("sesler", []):
         p["sesler"].append({"no": yeni_no(p), "yol": yeni(s["yol"]), "yer": max(0, int(s["yer"])), "bas": max(0.0, float(s["bas"])), "ses": min(2.0, max(0.0, float(s["ses"]))),
-                            **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR)})
+                            **{a: min(60.0, max(0.0, float(s[a]))) for a in ("ses_gir", "ses_cik")}, "kis": bool(s["kis"]), "ses_fx": videoses.dosyadan(s.get("ses_fx", {})), "kare": max(1, int(s["kare"])), "anahtar": anahtar.dosyadan(s.get("anahtar", {}), SES_ANAHTAR), **hal_oku(s)})
     p["isaretler"] = [{"kare": n, "ad": ad} for n, ad in sorted({max(0, int(x["kare"])): str(x["ad"])[:100] for x in d.get("isaretler", [])}.items())]
     p["kameralar"] = [{"no": int(t["no"]), "L": [{"yol": yeni(x["yol"]), "kay": float(x["kay"]), "ince": min(30, max(-30, int(x["ince"])))} for x in t["L"]]} for t in d.get("kameralar", [])]
     if d.get("aralik"):

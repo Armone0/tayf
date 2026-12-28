@@ -423,6 +423,7 @@ class Cizgi(QWidget):
             r = QRectF(self.x(y.bas), y.ust, y.kare * self.olcek, y.boy)
             if r.right() > 0 and r.left() < self.width():
                 {"klip": self._klip_ciz, "ust": self._klip_ciz, "yazi": self._yazi_ciz, "ses": self._ses_ciz}[y.tur](c, y.oge, r)
+                self._hal_ciz(c, y.oge, r)
 
         for x, y in self._elmaslar():
             elmas(c, x, y, 5, True)
@@ -477,6 +478,21 @@ class Cizgi(QWidget):
         secili, bozuk = s["no"] in {self.secili, *self.grup}, s["yol"] in self.P.bozuk
         c.setPen(QPen(QColor(tema.HATA if bozuk else tema.VURGU if secili else tema.KENAR), 2 if secili or bozuk else 1))
         c.drawRoundedRect(ic.adjusted(1, 1, -1, -1), 5, 5)
+
+    def _hal_ciz(self, c, k, r):
+        """Gizli öğe soluk durur; gizlinin ve kilitlinin sağ üstünde işareti vardır."""
+        if k.get("gizli"):
+            renk = QColor(tema.CUKUR)
+            renk.setAlpha(165)
+            c.fillRect(r, renk)
+        x = min(r.right(), self.width()) - 20
+        for ad, simge in (("kilit", "kilit"), ("gizli", "gozkapali")):
+            if k.get(ad) and x > r.left() + 2:
+                c.setPen(Qt.NoPen)
+                c.setBrush(QColor(0, 0, 0, 170))
+                c.drawRoundedRect(QRectF(x, r.top() + 2, 17, 17), 4, 4)
+                tema.simge(simge, "#ffffff").paint(c, int(x) + 2, int(r.top()) + 4, 13, 13)
+                x -= 20
 
     def _yazi_ciz(self, c, y, r):
         r, secili = r.adjusted(0.5, 0, -0.5, 0), y["no"] in {self.secili, *self.grup}
@@ -615,6 +631,10 @@ class Cizgi(QWidget):
             return
         self.secildi.emit(k and k.no)
         self.kirpma = None
+        if k and k.oge.get("kilit") and e.button() == Qt.LeftButton:  # seçilir ama çekilmez
+            self.tut = "cubuk",
+            self._git(e.x())
+            return
         if e.button() == Qt.RightButton:
             if k:
                 self.menu_istendi.emit(e.globalPos())
