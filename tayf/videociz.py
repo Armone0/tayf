@@ -1474,6 +1474,13 @@ class VideoPenceresi(AnaPencere):
             E(g, f"{j + 1}. kameraya geç", lambda j=j: self.kameraya_gec(j), str(j + 1))
         self.e_kayit = E(m, "Seslendirme kaydet ya da bitir", self.seslendir, "Ctrl+Shift+R")
         m.addSeparator()
+        self.e_gizle, self.e_kilit = E(m, "Gizle ya da göster", lambda: self.hal_degis("gizli"), "Ctrl+Shift+H", foto=False), E(m, "Kilitle ya da kilidini aç", lambda: self.hal_degis("kilit"), "Ctrl+L", foto=False)
+        self.e_gizle.setToolTip("Gizli öğe görünmez ve duyulmaz, ama yerinde durur")
+        self.e_kilit.setToolTip("Kilitli öğe yanlışlıkla değişmez, taşınmaz, silinmez")
+        g = m.addMenu("Hepsini gizle ya da göster")
+        for ad, yazi in (("yazi", "Yazılar"), ("altyazi", "Altyazılar"), ("ust", "Üst katmanlar"), ("ses", "Müzikler ve sesler")):
+            E(g, yazi, lambda ad=ad: self.turu_gizle(ad))
+        m.addSeparator()
         self.klip_isleri += [E(m, "Çoğalt", self.oge_cogalt, "Ctrl+B", foto=False), E(m, "Sil", self.oge_sil, "Del", foto=False)]
         for e, r in zip(self.klip_isleri, ("sola_ok", "saga_ok", "kopyala", "sil")):
             e.setIcon(tema.simge(r))
@@ -1655,6 +1662,10 @@ class VideoPenceresi(AnaPencere):
         m = json.dumps(self._butun())
         if m != self.gecmis[self.sira]:
             eski = self._gorunum(json.loads(self.gecmis[self.sira]))[0]
+            if video.kilidi_bozan(eski, self.p):
+                self._durumu_yukle()
+                self._kilitli_de()
+                return
             if esle and self.p["yazilar"] and video.dizilis(eski) != video.dizilis(self.p):
                 silinen = video.esle(eski, self.p)
                 m = json.dumps(self._butun())
@@ -1671,10 +1682,32 @@ class VideoPenceresi(AnaPencere):
         self.adim()
         if 0 <= self.sira + yon < len(self.gecmis):
             self.sira += yon
-            self.kok = json.loads(self.gecmis[self.sira])
-            self.p, derinlik, self.grup_adi = self._gorunum(self.kok)
-            del self.grup_yolu[derinlik:]
-            self._goster()
+            self._durumu_yukle()
+
+    def _durumu_yukle(self):
+        """Geçmişin durduğu adımı projeye geri koyar."""
+        self.kok = json.loads(self.gecmis[self.sira])
+        self.p, derinlik, self.grup_adi = self._gorunum(self.kok)
+        del self.grup_yolu[derinlik:]
+        self._goster()
+
+    def _kilitli_de(self):
+        self.statusBar().showMessage("Bu öğe kilitli. Değiştirmek için önce kilidini aç (Ctrl+L).", 6000)
+
+    def hal_degis(self, ad):
+        """Seçili öğeleri gizler ya da kilitler; hepsi öyleyse açar."""
+        self.adim()
+        L = self.secilenler()
+        if L:
+            video.hal_yaz(self.p, L, ad, not all(video.oge_bul(self.p, no)[1].get(ad) for no in L))
+            self.adim(False)
+
+    def turu_gizle(self, tur):
+        """Bir türün hepsini gizler; hepsi gizliyse gösterir."""
+        self.adim()
+        L = [k for k in self.p["yazilar" if tur in ("yazi", "altyazi") else video.LISTELER[tur]] if tur not in ("yazi", "altyazi") or k["altyazi"] == (tur == "altyazi")]
+        video.hal_yaz(self.p, [k["no"] for k in L], "gizli", not all(k.get("gizli") for k in L))
+        self.adim(False)
 
     # ================= gruplar =================
 
@@ -2047,6 +2080,8 @@ class VideoPenceresi(AnaPencere):
         self.yazi_kart.setVisible(bool(y))
         for i, e in enumerate(self.klip_isleri):
             e.setEnabled(bool(k or (y or s) and i > 1))
+        for e in (self.e_gizle, self.e_kilit):
+            e.setEnabled(bool(k or y or s))
         self.e_srt.setEnabled(any(x["altyazi"] for x in p["yazilar"]))
         if y:
             self._yazi_goster(y)
@@ -2529,18 +2564,21 @@ class VideoPenceresi(AnaPencere):
             return
         k = self.yazi() or self.muzik() or self.ust()
         if k:  # kopyası hemen ardına
-            yeni = {**k, "no": video.yeni_no(self.p), "yer": k["yer"] + k["kare"]}
+            yeni = {**{a: v for a, v in k.items() if a != "kilit"}, "no": video.yeni_no(self.p), "yer": k["yer"] + k["kare"]}
             self._listesi().append(yeni)
             self.secili = yeni["no"]
             self.adim()
             return
         k = self.klip()
-        yeni = {**k, "no": video.yeni_no(self.p), "gecis": "yok"}
+        yeni = {**{a: v for a, v in k.items() if a != "kilit"}, "no": video.yeni_no(self.p), "gecis": "yok"}
         self.p["klipler"].insert(self.p["klipler"].index(k) + 1, yeni)
         self.secili = yeni["no"]
         self.adim()
 
     def oge_sil(self):
+        if any(video.oge_bul(self.p, no)[1].get("kilit") for no in self.secilenler()):
+            self._kilitli_de()
+            return
         if self.cizgi.grup:
             L = set(self.secilenler())
             for ad in video.LISTELER.values():
@@ -2748,7 +2786,7 @@ class VideoPenceresi(AnaPencere):
             self.adim()
 
     def _gorunen_yazilar(self):
-        return [y for y in self.p["yazilar"] if y["yer"] <= self.kare < y["yer"] + y["kare"]]
+        return [y for y in self.p["yazilar"] if y["yer"] <= self.kare < y["yer"] + y["kare"] and not y.get("gizli")]
 
     def _an(self, y):
         """Yazının çubuğun durduğu karedeki hâli."""
