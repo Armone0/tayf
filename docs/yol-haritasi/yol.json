@@ -145,7 +145,7 @@
   {"id": "menuisik", "ad": "Ana menüde akan ışık ve animasyonlar", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "hiz"], "not": "Logonun renklerinde ışık; sırayla gelen, kalkan kartlar. Ayarlar'dan kapanır.", "pr": 229},
   {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231},
-  {"id": "mockupkart", "ad": "Ana menüden Mockup", "m": "mockup", "d": "bitti", "ilgili": ["2.2", "anamenu"], "not": "Kart pencereyi menünün üstünde açar."}
+  {"id": "mockupkart", "ad": "Ana menüden Mockup", "m": "mockup", "d": "bitti", "ilgili": ["2.2", "anamenu"], "not": "Kart pencereyi menünün üstünde açar.", "pr": 247}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},
