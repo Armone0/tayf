@@ -5,6 +5,7 @@ from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QKeySequence, QPainter, QPen
 from PyQt5.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QShortcut, QVBoxLayout, QWidget
 
+import gecis
 import islem
 import tema
 
@@ -16,6 +17,7 @@ class Goz(QWidget):
 
     def __init__(self, gorus):
         super().__init__()
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self._cerceve().width() / self.tam.width() * self.devicePixelRatioF() * 1.25 ** adim, yer))
         self.gorus, self.tam, self.kucuk, self.yazi, self.etkin, self.son = gorus, None, None, "", False, None
         self.setMinimumSize(300, 240)
 
@@ -37,6 +39,7 @@ class Goz(QWidget):
 
     def yakinlas(self, oran, pos):
         """pos: ekranda yeri değişmeyecek nokta."""
+        self.tekerlek.kes()
         k = self._cerceve()
         u, v = (pos.x() - k.left()) / k.width(), (pos.y() - k.top()) / k.height()
         sigdir = self._sigdir() * self.devicePixelRatioF()
@@ -47,7 +50,7 @@ class Goz(QWidget):
 
     def wheelEvent(self, e):
         if self.tam:
-            self.yakinlas(self._cerceve().width() / self.tam.width() * self.devicePixelRatioF() * 1.25 ** (e.angleDelta().y() / 120), QPointF(e.pos()))
+            self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.pos()), abs(e.angleDelta().y()) < 60)
 
     def mouseDoubleClickEvent(self, e):
         if self.tam:

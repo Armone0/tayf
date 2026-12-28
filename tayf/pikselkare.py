@@ -7,6 +7,7 @@ from PyQt5.QtGui import QColor, QImage, QPainter, QPen
 from PyQt5.QtWidgets import (QComboBox, QDialog, QDockWidget, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu, QScrollArea,
                              QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
+import gecis
 import piksel as P
 import tema
 from katman import _dugmeler
@@ -190,7 +191,8 @@ class _Alan(QScrollArea):
 
     def wheelEvent(self, e):
         c = self.horizontalScrollBar()
-        c.setValue(c.value() - (e.angleDelta().y() or e.angleDelta().x()))
+        d = e.angleDelta().y() or e.angleDelta().x()
+        gecis.kaydir(c, -d, abs(d) < 60)
 
 
 class EtiketPenceresi(QDialog):

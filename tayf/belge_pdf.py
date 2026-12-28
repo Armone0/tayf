@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QAbstractSp
                              QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import dosya
+import gecis
 import pdf
 import pdfparola
 import tema
@@ -93,6 +94,7 @@ class Gorunum(QAbstractScrollArea):
     def __init__(self):
         super().__init__()
         self.setFrameShape(QAbstractScrollArea.NoFrame)
+        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self.olcek * 1.15 ** adim, yer))
         self.setFocusPolicy(Qt.StrongFocus)
         self.viewport().setMouseTracking(True)
         self.viewport().setAcceptDrops(False)
@@ -186,6 +188,7 @@ class Gorunum(QAbstractScrollArea):
 
     def yakinlas(self, olcek, nokta=None):
         """olcek: 1 punto kaç ekran pikseli; "en" ya da "sayfa" pencereye sığdırır. nokta: yerinde kalacak ekran noktası."""
+        self.tekerlek.kes()
         if isinstance(olcek, str):
             self.sigdir = olcek
             i = self.yer
@@ -750,7 +753,7 @@ class Gorunum(QAbstractScrollArea):
 
     def wheelEvent(self, e):
         if e.modifiers() & Qt.ControlModifier:
-            self.yakinlas(self.olcek * 1.15 ** (e.angleDelta().y() / 120), QPointF(e.position()))
+            self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.position()), abs(e.angleDelta().y()) < 60)
         else:
             super().wheelEvent(e)
 

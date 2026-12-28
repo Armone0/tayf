@@ -3,12 +3,13 @@
 """Pencere geçişleri: Windows'ta koyu başlık çubuğu, titremeden pencere değiştirme ve modül animasyonu."""
 import atexit
 import ctypes
+import math
 import sys
 from contextlib import contextmanager
 
-from PyQt5.QtCore import QEasingCurve, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
+from PyQt5.QtCore import QEasingCurve, QElapsedTimer, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
 from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import QAbstractButton, QApplication, QComboBox, QListView, QMenu, QMenuBar, QStyle, QStyledItemDelegate, QWidget
+from PyQt5.QtWidgets import QAbstractButton, QApplication, QComboBox, QListView, QMenu, QMenuBar, QScrollBar, QStyle, QStyledItemDelegate, QWidget
 
 import kutucek
 import tema
@@ -146,6 +147,8 @@ class Bicimci(QObject):
                 yumusat(o)
             elif isinstance(o, QComboBox):
                 _listeyi_bicimle(o)
+        elif t == QEvent.Wheel and isinstance(o, QScrollBar):
+            return cubugu_kaydir(o, e)
         elif t == QEvent.Show and isinstance(o, QWidget):
             if isinstance(o, QMenu):
                 menuyu_sigdir(o)
@@ -220,6 +223,163 @@ def animasyon_acik():
     v = ctypes.c_int(1)
     ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(v), 0)  # SPI_GETCLIENTAREAANIMATION
     return bool(v.value)
+
+
+class Akici(QObject):
+    """Tekerleğin adımlarını zamana yayar: uygula(adım, yer) her karede kalanın bir parçasını alır, toplamı hep çevrilen kadardır.
+    Animasyonlar kapalıysa ya da dokunmatik yüzey zaten küçük adımlar gönderiyorsa bekletmeden uygular."""
+    YUMUSAMA = 38  # ms; dönüşün onda dokuzu iki katından biraz uzun sürede biter
+
+    def __init__(self, p, uygula, bitti=0.02):
+        super().__init__(p)
+        self.uygula, self.bitti, self.kalan, self.yer, self.icinde = uygula, bitti, 0.0, None, False
+        self.saat = QElapsedTimer()
+        self.adimla = QTimer(self, interval=12, timeout=self._ilerle)
+        getattr(p, "viewport", lambda: p)().installEventFilter(self)
+
+    def ekle(self, adim, yer=None, kucuk=False):
+        self.yer = yer
+        if kucuk or not animasyon_acik():
+            adim, self.kalan = adim + self.kalan, 0.0
+            self.adimla.stop()
+            self._uygula(adim)
+            return
+        self.kalan += adim
+        if not self.adimla.isActive():
+            self.saat.start()
+            self.adimla.start()
+
+    def _uygula(self, adim):
+        self.icinde = True
+        try:
+            self.uygula(adim, self.yer)
+        finally:
+            self.icinde = False
+
+    def _ilerle(self):
+        pay = self.kalan * (1 - math.exp(-self.saat.restart() / self.YUMUSAMA))  # yavaş çizilen işte adım büyür, süre uzamaz
+        if abs(self.kalan - pay) < self.bitti:
+            pay = self.kalan
+            self.adimla.stop()
+        self.kalan -= pay
+        self._uygula(pay)
+
+    def kes(self):
+        """Kalan adımı bırakır: başka bir yakınlık seçildi ya da görünen yere basıldı."""
+        if not self.icinde:
+            self.kalan = 0.0
+            self.adimla.stop()
+
+    def eventFilter(self, o, e):
+        if e.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.Hide):
+            self.kes()
+        return False
+
+
+class _Kaydirma(Akici):
+    """Bir kaydırma çubuğunun akıcısı. Çubuğu başkası oynatırsa bırakır."""
+
+    def __init__(self, cubuk):
+        super().__init__(cubuk, self._kay, 0.5)
+        self.konum = self.son = cubuk.value()
+
+    def ekle(self, adim, yer=None, kucuk=False):
+        if not self.adimla.isActive():
+            self.konum = self.son = self.parent().value()
+        super().ekle(adim, yer, kucuk)
+
+    def _kay(self, adim, _):
+        c = self.parent()
+        if c.value() != self.son:
+            self.kalan = 0.0
+            return
+        self.konum = min(max(self.konum + adim, c.minimum()), c.maximum())
+        c.setValue(round(self.konum))
+        self.son = c.value()
+
+
+def kaydir(cubuk, adim, kucuk=False):
+    """Kaydırma çubuğunu adım kadar, yumuşakça oynatır."""
+    (cubuk.findChild(_Kaydirma) or _Kaydirma(cubuk)).ekle(adim, None, kucuk)
+
+
+def cubugu_kaydir(c, e):
+    """Listelerde ve panellerde tekerlek: Qt'nin gideceği kadar gider ama atlamadan. False: olay Qt'ye kalır."""
+    d = e.angleDelta().y()
+    if not d or d % 120 or c.orientation() != Qt.Vertical or e.modifiers() or not c.isEnabled() or not animasyon_acik():
+        return False
+    if c.value() == (c.minimum() if d > 0 else c.maximum()):
+        return False  # sonuna gelen liste, tekerleği içinde durduğu panele bırakır
+    kaydir(c, -max(-c.pageStep(), min(c.pageStep(), d / 120 * QApplication.wheelScrollLines() * c.singleStep())))
+    e.accept()
+    return True
+
+
+class OlcekGecisi(QWidget):
+    """Yalnız tam katlarda çizilen tuval (Mergen) için: tuval hemen yeni yakınlığına geçer, üstünde eski ya da yeni görüntüsü
+    o yakınlığa doğru büyür, küçülür. Görünüş: (n, kx, ky), fiziksel piksel."""
+    SURE = 140
+
+    def __init__(self, p):
+        super().__init__(p)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+        self.resim = self.asil = self.bas = self.son = None
+        self.akis = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=self.SURE, easingCurve=QEasingCurve.OutCubic)
+        self.akis.valueChanged.connect(self.update)
+        self.akis.finished.connect(self.bitir)
+        p.installEventFilter(self)
+        self.hide()
+
+    def simdi(self):
+        t = self.akis.currentValue()
+        (n0, *k0), (n1, *k1) = self.bas, self.son
+        n = n0 ** (1 - t) * n1 ** t
+        return n, *(a + (b - a) * (n - n0) / (n1 - n0) for a, b in zip(k0, k1))
+
+    def gec(self, eski, yeni, uygula):
+        """uygula() tuvali eski görünüşten yeniye geçirir."""
+        p = self.parent()
+        if eski[0] == yeni[0] or not p.isVisible() or not animasyon_acik():
+            self.bitir()
+            uygula()
+            return
+        surer = self.isVisible()
+        self.bas = self.simdi() if surer else eski
+        self.akis.stop()
+        self.hide()
+        if yeni[0] > self.bas[0]:  # büyürken eski görüntü, küçülürken yenisi bütün pencereyi kaplar
+            if not surer:
+                self.resim, self.asil = p.grab(), eski
+            uygula()
+        else:
+            uygula()
+            self.resim, self.asil = p.grab(), yeni
+        self.son = yeni
+        if self.bas[0] == yeni[0]:
+            return
+        self.setGeometry(p.rect())
+        self.akis.start()
+        self.show()
+        self.raise_()
+
+    def bitir(self):
+        self.akis.stop()
+        self.hide()
+        self.resim = None
+
+    def eventFilter(self, o, e):
+        if self.isVisible() and e.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.KeyPress, QEvent.Resize, QEvent.Hide):
+            self.bitir()
+        return False
+
+    def paintEvent(self, _):
+        c, d = QPainter(self), self.devicePixelRatioF()
+        (n, *k), (n0, *k0) = self.simdi(), self.asil
+        o = n / n0
+        c.translate(QPointF(*((a - b * o) / d for a, b in zip(k, k0))))
+        c.scale(o, o)
+        c.drawPixmap(0, 0, self.resim)
 
 
 class Gecis(QWidget):

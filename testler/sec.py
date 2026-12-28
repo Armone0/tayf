@@ -22,7 +22,7 @@ GRUPLAR = [
     ["test_uygulama.py"],
     ["test_islem.py", "test_coklu.py"],
     ["test_yapay.py", "test_canli.py"],
-    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py"],
+    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py"],
 ]
 
 # Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
