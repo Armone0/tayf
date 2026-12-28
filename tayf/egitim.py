@@ -410,6 +410,27 @@ def piksel_egitimi(p):
     ])
 
 
+def video_egitimi(p):
+    """Kendi videosuyla yapılır; yalnız klip eklenir ve seçilir."""
+    Egitim(p, [
+        ("Tepegöz: video", "Burada videolarını art arda koyar, tek video olarak kaydedersin. Videolarının kendisi değişmez.", lambda: [], None, None),
+        ("Video ekle", "<b>Video ekle</b> düğmesine bas ya da dosyayı buraya sürükle; fotoğraf da olur. Birkaçını birden seçebilirsin, sırayla dizilirler.",
+         lambda: [p.ekle_d], None, lambda: bool(p.p["klipler"])),
+        ("Zaman çizgisi", "Her kutu bir klip, altındaki dalga sesi. <b>Cetvelde</b> sürükle: o ana git. Klibi tutup sürüklersen sırası değişir, <b>kenarından</b> çekersen kısalır. Ctrl + tekerlek yakınlaştırır.",
+         lambda: [p.cizgi], None, None),
+        ("Oynat", "<b>Boşluk</b> tuşu oynatır ve durdurur. Sağ ve sol ok tuşları kare kare gezdirir.", lambda: [p.cal_serit], None, lambda: p.caliyor or not p.p["klipler"]),
+        ("Böl ve at", "<b>S</b> çubuğun durduğu yerden böler; istemediğin parçaya tıklayıp <b>Delete</b> ile sil, arkası kendiliğinden kapanır. <b>Q</b> klibin başını, <b>W</b> sonunu atar.", lambda: [p.cal_serit], None, None),
+        ("Yazı ve altyazı", "<b>T</b> çubuğun durduğu yere yazı, <b>Shift + T</b> altyazı koyar. Yazıyı görüntünün üstünde sürükle; zaman çizgisindeki kutusunun kenarından çekince süresi değişir.",
+         lambda: [p.ust_cubuk.widgetForAction(p.e_yazi), p.ust_cubuk.widgetForAction(p.e_altyazi)], None, None),
+        ("Klibin ayarları", "Tıkladığın klibin sesi sağdan açılıp kısılır. <b>Geçiş</b>, hız, yerleşim ve renk de orada. Videonun yatay, dikey ya da kare olacağını en alttaki <b>Video</b> bölümünden seçersin.", lambda: [p.panel], None, None),
+        ("Hareket ettir", "Ayarın yanındaki küçük elmas, o andaki değeri tutar. Çubuğu ileri götürüp değeri değiştir: arada kendiliğinden hareket eder. Elmasları klibin üstünde sürükleyip zamanını değiştirirsin.", lambda: [p.panel], None, None),
+        ("Müzik", "<b>Müzik</b> düğmesi çubuğun durduğu yere müzik koyar, kliplerin altında durur. Korkut'ta yaptığın şarkıyı onun Dosya menüsünden buraya gönderebilirsin.",
+         lambda: [p.ust_cubuk.widgetForAction(p.e_muzik)], None, None),
+        ("Büyük işler", "Klipleri Ctrl ile seçip <b>Ctrl + G</b>'ye basınca tek klip olurlar; çift tıklayınca içi açılır. Aynı anı çeken videoları <b>Klip</b> menüsündeki <b>Çok kamera</b> seslerinden eşleştirir.", lambda: [p.cizgi], None, None),
+        ("Dışa aktar", "<b>Dışa aktar</b> hepsini sesiyle tek video yapar; GIF ya da yalnız ses de olur. <b>I</b> ve <b>O</b> kaydedilecek bölümü işaretler. Beğendiğin bir kareyi de <b>Gönder</b> ile Ayzıt'a ya da Ülgen'e yollarsın.", lambda: [p.ust_ana], None, None),
+    ])
+
+
 def tahta_egitimi(p):
     """Boş tahtada ya da açık işin üstünde yapılır; her adım geri alınabilir."""
     if not p.b:
@@ -573,6 +594,8 @@ def yenilik_fotograf(p):
          "uygulaması Ayzıt, Ülgen, Tulpar ve Ulukayın'da sen izlerken çalışır. Beğenmezsen Ctrl+Z. İzin her açılışta kapalı gelir.", lambda: _menu_yeri(p, "Araçlar"), None, None),
         ("Dışa aktarma kuyruğu", "Çok fotoğraf aktarırken <b>Ctrl+Shift+E</b> ile sırayı görür, bekleyenleri tek tek iptal edersin.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
+        ("Toplu iş", "<b>Ctrl+Shift+T</b>: arka planı silme, zemin, boyut, filigran ve kaydetme bir kez ayarlanır, şeritte seçtiğin bütün "
+         "fotoğraflara uygulanır. Ayarını adla kaydeder, sonra listeden seçersin.", lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Ana menü ve Gönder", "<b>Ana menü</b> (Ctrl+Home) modülleri açar, işin burada açık kalır. <b>Gönder</b> düğmesi açık işi öbür "
          "modüle taşır.", lambda: [p.menu_d, p.gonder_d], None, None),
         ("Yeni modüller", "<b>Ana menü</b>'de beyaz tahta için <b>Akana</b>, hazır tasarımlar için <b>Umay</b>, piksel çizim için <b>Mergen</b>, müzik için <b>Korkut</b>, PDF için <b>Bitig</b> var. Hepsinin kendi kısa eğitimi var.",

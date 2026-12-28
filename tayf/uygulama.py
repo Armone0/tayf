@@ -46,6 +46,8 @@ import kutucek
 import simgehalka
 import tema
 import tepsi
+import toplu
+import video
 import yapay
 import zeka
 from belge_pdf import PdfPenceresi
@@ -65,7 +67,9 @@ from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkT
 from pencereler import BuyutPenceresi, DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
 from pikselciz import PikselPenceresi
 from tahtaciz import TahtaPenceresi
+from videociz import VideoPenceresi
 from tasarimciz import Tasarim
+from toplupencere import TopluPenceresi
 
 VERI = moduller.VERI
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
@@ -74,7 +78,7 @@ KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
 PROJE = {".fdk": proje_modulu, ".psd": lambda _: 1, ".psb": lambda _: 1, ".svg": lambda _: 2, ".svgz": lambda _: 2, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
-         ".pptx": lambda _: 7, ".tht": lambda _: 8, ".excalidraw": lambda _: 8}  # proje dosyası -> modülünü bulan işlev
+         ".pptx": lambda _: 7, ".tht": lambda _: 8, ".excalidraw": lambda _: 8, **dict.fromkeys((video.UZANTI, *video.UZANTILAR), lambda _: 9)}  # proje dosyası -> modülünü bulan işlev
 YENILIK = "2.10"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
 PARCA_LISTE = {"ekle": "Eklenen", "cikar": "Çıkarılan", "kesis": "Ortak yer"}
@@ -108,7 +112,7 @@ class Pencere(AnaPencere):
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
-        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VERI
+        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VideoPenceresi.VERI = VERI
         self.ayar = ayarlar()
         self.yol = self.foto = None       # foto: {"tam", "orta", "kucuk", "exif"}
         self.p = islem.varsayilan()
@@ -137,12 +141,13 @@ class Pencere(AnaPencere):
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
         self.menu, self.kapandi, self.ayar_pencere, self.ders_pencere = None, False, None, None
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
-        self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.video = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.hazir_isci, self.coklu_isci = Isci(self, True), Isci(self, False)
         self.hazir_isci.bitti.connect(self._hazir_geldi)
         self.kopya_isci, self.kiyas = Isci(self, True), None  # kiyas: Yan yana'nın solunda duran kopyanın sırası, None öncesi
         self.kopya_isci.bitti.connect(self._kopyalar_geldi)
+        self.toplu_isci = Isci(self, True)  # toplu iş penceresinin önizlemesi
         self.kars_isci = Isci(self, False)  # iki fotoğrafı karşılaştırma penceresinin
         self.buyuyen, self.buyutme_dur = None, False
         self.buyudu.connect(lambda o: self.bildir(f"Yapay zekâ işliyor: %{o * 100:.0f} · durdurmak için aynı menüye yeniden bas"))
@@ -212,6 +217,8 @@ class Pencere(AnaPencere):
         g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
         self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        self.e_toplu = E(m, "Toplu iş...", self.toplu_is, "Ctrl+Shift+T")
+        self.e_toplu.setIcon(tema.simge("adimlar"))
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
         self.e_durdur.setEnabled(False)
         E(m, "Dışa aktarma kuyruğu...", self.kuyruk_ac, "Ctrl+Shift+E", foto=False)
@@ -271,7 +278,8 @@ class Pencere(AnaPencere):
                                E(y, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
                                E(y, "Seçili fotoğraflardan panorama yap", self.panorama),
                                E(y, "Seçili fotoğraflardan uzun pozlama yap", self.uzun_pozlama),
-                               E(y, "Seçili gece çekimlerinden yıldız izi yap", self.yildiz_izi)])
+                               E(y, "Seçili gece çekimlerinden yıldız izi yap", self.yildiz_izi),
+                               self.e_toplu])
         y = m.addMenu("Döndür ve çevir")
         sol = E(y, "Sola döndür", lambda: self._geometri(islem.dondur, -1), "Ctrl+Left")
         sag = E(y, "Sağa döndür", lambda: self._geometri(islem.dondur, 1), "Ctrl+Right")
@@ -359,7 +367,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.24</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", "<b>Tayf 2.27</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
@@ -1925,20 +1933,9 @@ class Pencere(AnaPencere):
 
     def _lut_al(self, yol):
         try:
-            self._lut_yaz(self._lut_sakla(Path(yol).stem, Path(yol).read_text(encoding="utf-8", errors="replace")))
+            self._lut_yaz(dosya.lut_sakla(Path(yol).stem, Path(yol).read_text(encoding="utf-8", errors="replace")))
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "LUT açılamadı", str(e))
-
-    @staticmethod
-    def _lut_sakla(ad, metin):
-        """Kopyasını uygulamanın klasörüne koyar: asıl dosya taşınsa da fotoğraf aynı görünür."""
-        islem.lut_oku(metin)
-        ad = "".join(h for h in ad if h.isalnum() or h in " -_")[:60].strip() or "lut"
-        ad = f"{ad}-{hashlib.sha256(metin.encode()).hexdigest()[:8]}.cube"
-        islem.LUT_KLASOR.mkdir(parents=True, exist_ok=True)
-        if not (islem.LUT_KLASOR / ad).exists():
-            dosya.bayt_yaz(islem.LUT_KLASOR / ad, metin.encode("utf-8"))
-        return ad
 
     def _lut_yaz(self, ad):
         self.p["lut"], self.p["lut_guc"] = ad, 100.0 if ad else 0.0
@@ -1984,7 +1981,7 @@ class Pencere(AnaPencere):
             if not isinstance(d, dict) or not isinstance(d.get("ayar"), dict):
                 raise ValueError("Bu dosya bir Tayf tarifi değil")
             p = islem.temizle({k: v for k, v in d["ayar"].items() if k not in islem.YEREL})
-            p["lut"] = self._lut_sakla(p["lut"][:-14] if p["lut"] else "lut", d["lut"]) if isinstance(d.get("lut"), str) else None
+            p["lut"] = dosya.lut_sakla(p["lut"][:-14] if p["lut"] else "lut", d["lut"]) if isinstance(d.get("lut"), str) else None
             kok = ad = str(d.get("ad") or yol.stem).strip()[:40] or "Tarif"
             n = 2
             while ad in self.hazirlar or ad in HAZIR:
@@ -2542,20 +2539,38 @@ class Pencere(AnaPencere):
         self._aktar_ekle(hedef, lambda: dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif, sus, en_cok, keskin))
 
     def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, bilgi, sus=None, en_cok=0, keskin=""):
-        """bilgi: DisaAktarPenceresi.bilgi(). Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
+        """bilgi: DisaAktarPenceresi.bilgi()."""
+        def yap(yol, hedef, p):
+            im, exif = dosya.ac(yol)
+            dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, dosya.bilgi_yaz(exif, *bilgi), sus, en_cok, keskin)
+        self._sirala(yollar, lambda yol: klasor / f"{yol.stem}_duzenli{uz}", yap)
+
+    def _sirala(self, yollar, adla, yap):
+        """Fotoğrafları dışa aktarma sırasına koyar: yap(yol, hedef, ayarları). Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
         for yol in yollar:
             try:
                 p = copy.deepcopy(self.p) if yol == self.yol else dosya.ayar_oku(yol)[0]
             except OSError as e:
                 self.aktar["hatalar"].append(f"{yol.name}: ayarı okunamadı ({e.strerror})")
                 continue
-            hedef = dosya.bos_ad(klasor / f"{yol.stem}_duzenli{uz}", self.aktar["hedefler"])
-
-            def is_(yol=yol, hedef=hedef, p=p):
-                im, exif = dosya.ac(yol)
-                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, dosya.bilgi_yaz(exif, *bilgi), sus, en_cok, keskin)
-            self._aktar_ekle(hedef, is_)
+            hedef = dosya.bos_ad(adla(yol), self.aktar["hedefler"])
+            self._aktar_ekle(hedef, lambda yol=yol, hedef=hedef, p=p: yap(yol, hedef, p))
         self._aktar_goster()
+
+    def toplu_is(self):
+        """Adımları bir kez sorar, seçili fotoğrafların hepsini dışa aktarma sırasına koyar."""
+        self._durdu()
+        acik, acik_p = self.yol, copy.deepcopy(self.p)
+
+        def ac(yol):
+            p = acik_p if yol == acik else dosya.ayar_oku(yol)[0]
+            return islem.isle(islem.kucult(dosya.ac(yol)[0], 1200), p, tur=np.uint8)
+        hepsi = [i.data(Qt.UserRole) for i in map(self.serit.item, range(self.serit.count())) if not i.isHidden()]
+        d = TopluPenceresi(self, self.toplu_isci, VERI / "toplu.json", self._secili() or [self.yol], hepsi or [self.yol], self.yol, ac)
+        if d.exec_() == QDialog.Accepted:
+            t = d.son  # sıradaki işler pencereyi ve önizleme resimlerini bellekte tutmasın
+            self._sirala(d.yollar(), lambda yol: toplu.hedef(yol, t), lambda yol, hedef, p: toplu.uygula(yol, hedef, p, t))
+        d.deleteLater()
 
     def kuyruk_ac(self):
         self.kuyruk_pencere = self.kuyruk_pencere or KuyrukPenceresi(self, self.kuyruk, self._aktar_iptal)
@@ -2787,7 +2802,7 @@ class Pencere(AnaPencere):
 
     def _moduller(self):
         """Pencereler, menu.MODULLER sırasıyla; daha açılmayan None."""
-        return self, self.studyo, self.cizim, self.sayfa, self.muzik, self.pdf, self.piksel, self.tasarim, self.tahta
+        return self, self.studyo, self.cizim, self.sayfa, self.muzik, self.pdf, self.piksel, self.tasarim, self.tahta, self.video
 
     def ekrandaki(self):
         """Görünen pencere: ana menü ya da modüllerden biri."""
@@ -2839,9 +2854,9 @@ class Pencere(AnaPencere):
         self.menu_goster()
 
     def _modul(self, i):
-        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta penceresi; ilk istenişte kurulur."""
+        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta, 9 video penceresi; ilk istenişte kurulur."""
         ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik), ("pdf", PdfPenceresi), ("piksel", PikselPenceresi),
-                      ("tasarim", Tasarim), ("tahta", TahtaPenceresi))[i - 1]
+                      ("tasarim", Tasarim), ("tahta", TahtaPenceresi), ("video", VideoPenceresi))[i - 1]
         p = getattr(self, ad)
         if not p:
             p = sinif()
@@ -2854,6 +2869,7 @@ class Pencere(AnaPencere):
                 p._kisayol_kur()
             self._ayarlar_ekle(p, i)
             if i == 4:  # görsel alıp vermez
+                p.videoya_gonderildi.connect(self._muzik_videoya)
                 self._yapay_ekle(p)
                 return p
             if i == 2:
@@ -2862,8 +2878,8 @@ class Pencere(AnaPencere):
             p.resim_gonderildi.connect(self._resim_geldi)
             if i == 8:
                 p.sekiller_gonderildi.connect(self._sekiller_geldi)
-            if i in (5, 6, 8):  # yapay zekâ araçları PDF'i, piksel çizimini ve beyaz tahtayı bilmez
-                p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar if i == 5 else p.b) and self._ulgen_dolu()))
+            if i in (5, 6, 8, 9):  # yapay zekâ araçları PDF'i, piksel çizimini, beyaz tahtayı ve videoyu bilmez
+                p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar if i == 5 else p.p["klipler"] if i == 9 else p.b) and self._ulgen_dolu()))
                 return p
             if i in (3, 7):
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.s.w) and self._ulgen_dolu()))
@@ -2990,7 +3006,7 @@ class Pencere(AnaPencere):
     def bolume_git(self, i):
         """Modüllerdeki geçişler buraya gelir; -1 ana menüdür."""
         (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self._muzik_goster, self._pdf_goster, self._piksel_goster,
-         self._tasarim_goster, self._tahta_goster, self.menu_goster)[i]()
+         self._tasarim_goster, self._tahta_goster, self._video_goster, self.menu_goster)[i]()
 
     def menu_goster(self):
         if not self.menu:
@@ -3045,7 +3061,8 @@ class Pencere(AnaPencere):
         Studyo.kurtarma, Cizim.kurtarma = d / "studyo.fdk", d / "cizim.fdk"
         Sayfa.kurtarma, Muzik.kurtarma, PikselPenceresi.kurtarma = d / "sayfa.tsf", d / "muzik.tmz", d / "piksel.tpx"
         Tasarim.kurtarma, TahtaPenceresi.kurtarma, PdfPenceresi.kurtarma = d / "tasarim.tds", d / "tahta.tht", d / "pdf.zip"
-        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik, PikselPenceresi, Tasarim, TahtaPenceresi, PdfPenceresi) if s.kurtarma.exists()]
+        VideoPenceresi.kurtarma = d / "video.tvd"
+        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik, PikselPenceresi, Tasarim, TahtaPenceresi, PdfPenceresi, VideoPenceresi) if s.kurtarma.exists()]
         if not kalan:
             return
         if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
@@ -3094,6 +3111,14 @@ class Pencere(AnaPencere):
         self._goster(self._modul(8))
         if not self.tahta.b:
             self.tahta.yeni()
+
+    def _video_goster(self):
+        self._goster(self._modul(9))  # boşken kendi başlangıç düğmeleri var
+
+    def _muzik_videoya(self, yol):
+        """Korkut'un şarkısı Tepegöz'deki videonun müziği olur."""
+        self._video_goster()
+        self.video.ekle([yol])
 
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
@@ -3159,7 +3184,7 @@ class Pencere(AnaPencere):
         st = self.ekrandaki()
         yer = next((Path(y).parent for y in ((*st.kaynak_yollar, st.proje) if st is self.pdf else (st.kaynak, st.proje)) if y and Path(y).parent.is_dir()),
                    Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation) or Path.home()))
-        ek = {5: "", 6: "_piksel", 7: "_tasarim", 8: "_tahta"}.get(st.BOLUM, "_ulgen")
+        ek = {5: "", 6: "_piksel", 7: "_tasarim", 8: "_tahta", 9: "_kare"}.get(st.BOLUM, "_ulgen")
         yol = dosya.bos_ad(yer / f"{ad}{ek}.png")
         zemin = QImage(im.size(), im.format())
         zemin.fill(Qt.white)
@@ -3456,6 +3481,10 @@ class Pencere(AnaPencere):
                 e.ignore()
                 return
             self._aktarmayi_durdur()
+        if self.video and self.video.yaziliyor:
+            if QMessageBox.question(self.ekrandaki(), "Video yazılıyor", "Dışa aktarma daha bitmedi. Yazmayı bırakıp çıkılsın mı?") != QMessageBox.Yes:
+                e.ignore()
+                return
         moduller = [p for p in self._moduller()[1:] if p]
         for p in moduller:
             if p.kaydedilmemis():
@@ -3476,13 +3505,13 @@ class Pencere(AnaPencere):
         for p in (self.menu, *moduller, self):
             if p:
                 p.hide()
-        for p in filter(None, (self.muzik, self.pdf)):
+        for p in filter(None, (self.muzik, self.pdf, self.video)):
             p.bitir()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci):
             i.bosalt()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci, self.aktar_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
         for p in moduller:
             if p.kurtar_isci:

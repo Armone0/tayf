@@ -320,6 +320,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
     VERI = kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
     ilerledi = pyqtSignal(float)
+    videoya_gonderildi = pyqtSignal(str)
+    videoya = None
     taraniyor = pyqtSignal(int, int, str)
 
     def __init__(self):
@@ -823,6 +825,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         E(m, "MIDI dosyası al...", self.midi_al_sor)
         E(m, "MIDI olarak kaydet...", self.midi_ver_sor)
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        E(m, "Tepegöz'deki videoya müzik olarak gönder...", self.videoya_gonder)
         m.addSeparator()
         E(m, "Müziği kapat", self.belgeyi_kapat, "Ctrl+W")
         E(m, "Çıkış", self.close)
@@ -2343,6 +2346,16 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         if yol:
             self.sese_cevir(yol if yol.lower().endswith(uz) else yol + uz, bicim, ne, p.tavan.isChecked() and p.tavan.isEnabled())
 
+    def videoya_gonder(self):
+        """Şarkıyı WAV olarak yazar, bitince Tepegöz'deki videoya ekletir."""
+        if not self.v["parcalar"]:
+            self.haber("Düzende parça yok. Önce desenlerini Düzen'e diz.")
+            return
+        yol, _ = QFileDialog.getSaveFileName(self, "Şarkının sesi nereye yazılsın?", str(dosya.bos_ad((Path(self.proje).parent if self.proje else Path.home()) / f"{Path(self.ad).stem}.wav")), "Ses (*.wav)")
+        if yol:
+            self.videoya = str(Path(yol if yol.lower().endswith(".wav") else yol + ".wav"))
+            self.sese_cevir(self.videoya, "WAV, 16 bit", tavan=True)
+
     def sese_cevir(self, yol, bicim, ne="Bütün şarkı", tavan=False):
         """Arka planda sese çevirip yazar; bu sırada düzenleme sürebilir."""
         self.aktar_dur = False
@@ -2377,6 +2390,9 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.haber("Dışa aktarma durduruldu.")
         else:
             self.bildir(f"✓ {Path(yol).name}" if n == 1 else f"✓ {n} iz ayrı ayrı kaydedildi", yol)
+            if yol == self.videoya:
+                self.videoya_gonderildi.emit(yol)
+        self.videoya = None
 
     def _aktarilamadi(self, _, m):
         self.bildirim.hide()

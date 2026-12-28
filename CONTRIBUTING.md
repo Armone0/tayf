@@ -26,7 +26,7 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
@@ -60,11 +60,11 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `ikon.py` | Hazır ikonların çizimleri ve seçme penceresi |
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `akis.py`, `matbaa.py` | Ulukayın: kutudan kutuya akan yazının bölünmesi; PDF'in CMYK'ye çevrilmesi |
+| `pikselciz.py`, `pikselkare.py`, `pikseltablo.py`, `pikselyazi.py`, `pikselfoto.py`, `pikseldonus.py`, `pikselkaro.py`, `pikselfilm.py`, `pikselcesit.py`, `pikselhazir.py`, `pikselarac.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; sprite tablosu; piksel yazı tipleri; fotoğrafı piksele çevirme; tuvalde döndürme, çokgen ve eğri; karo seti ve harita; çizim videosu; renk çeşitleri; hazır hareketler; büyük araçların hesabı; araçların ve karelerin hesabı, paletler ve dosyası |
 | `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py`, `pdfparola.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor; açılış parolası |
-| `pikselciz.py`, `pikselkare.py`, `pikseltablo.py`, `pikselyazi.py`, `pikselfoto.py`, `pikseldonus.py`, `pikselkaro.py`, `pikselarac.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; sprite tablosu; piksel yazı tipleri; fotoğrafı piksele çevirme; tuvalde döndürme, çokgen ve eğri; karo seti ve harita; büyük araçların hesabı; araçların ve karelerin hesabı, paletler ve dosyası |
-| `tahtaciz.py`, `tahta.py`, `tahtasekil.py`, `tahtakatman.py`, `tahtasvg.py`, `tahtatani.py`, `tahtasunum.py` | Akana: beyaz tahta penceresi, hazır şekiller, elle çizilen şekli tanıma, sunum, Tulpar ve Ulukayın katmanına çevirme, SVG açma; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
+| `tahtaciz.py`, `tahta.py`, `tahtasekil.py`, `tahtakatman.py`, `tahtasvg.py`, `tahtatani.py`, `tahtasunum.py`, `tahtaharita.py` | Akana: beyaz tahta penceresi, hazır şekiller, elle çizilen şekli tanıma, sunum, küçük harita, Tulpar ve Ulukayın katmanına çevirme, SVG açma; öğelerin, elle çizilmiş görünümün ve bağlanan okların hesabı, dosyası |
 | `muzik.py`, `muzikparca.py` | Korkut: müzik penceresi ve çizilen parçaları (kanallar, piyano, düzen, mikser) |
 | `muzikoto.py`, `otomasyon.py` | Otomasyon ve Denetçiler sekmeleri; eğrilerin, denetçilerin ve formülün hesabı |
 | `midigiris.py` | MIDI klavye ve düğmeler (winmm, ek paket yok) |
@@ -72,6 +72,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `besteci.py` | Piyano araçları: akor, arpej, ezgi... Nota listesi alır, yenisini döndürür |
 | `beste.py`, `motor.py` | Müzik projesi, dosyası ve MIDI; projeyi sese çeviren motor |
 | `seshizmet.py` | Motoru pencereden ayrı bir işlemde çalıştırır (`--ses-motoru`); pencere yalnız emir yollar, durumu okur |
+| `videociz.py`, `videocizgi.py`, `video.py`, `videoyazi.py`, `videoefekt.py`, `videomf.py` | Tepegöz: video penceresi; önizleme ve zaman çizgisi; projenin karelerinin ve sesinin hesabı, MP4; yazılar, hareketleri ve SRT; klibin rengi, yerleşimi ve geçişler; Windows'un video parçalarıyla (Media Foundation) okuma ve yazma |
 | `klip.py`, `muzikses.py` | Ses kliplerinin hesabı (hız, perde, vuruş ve tempo bulma); klip paneli, dalga düzenleyici, mikrofon, Sesler sekmesi |
 | `olcum.py`, `muzikolcum.py` | Ses ölçümleri (LUFS, gerçek tepe); Ölçerler sekmesi |
 | `derin.py`, `muzikderin.py` | Dalga tablosu, toplamalı, dörtlü FM, tanecikli ve yaylı çalgılar; üstünde sürüklenen resimleri |
@@ -88,6 +89,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
+| `toplu.py`, `toplupencere.py` | Toplu iş: adımların hesabı ve kayıtlı işler; penceresi. Sırası `uygulama.py` içindeki dışa aktarma kuyruğudur |
 | `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
 | `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
@@ -112,8 +114,8 @@ python exe_yap.py
 ## Kod nasıl yazılıyor?
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
-- `islem.py`, `coklu.py`, `dosya.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
-- `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py` ve `tasarimsablon.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
+- `islem.py`, `coklu.py`, `dosya.py`, `toplu.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
+- `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py`, `tasarimsablon.py`, `video.py`, `videoefekt.py` ve `videomf.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.
 - Uzun işler `Isci` ile arka planda yürür, arayüz donmaz.

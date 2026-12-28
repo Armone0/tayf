@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 import pypdfium2 as pdfium
-from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt, QTimer
-from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter
+from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer
+from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter, QPixmap
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
@@ -540,6 +540,8 @@ def test_secmek():
     assert p.b.ogeler[1].w > 150
     # ayar seçililere işler ve sonrakilere kalır
     p.ayarla("dolgu", "#ff0000")
+    assert p.p["cizgi"].isVisible() and not p.p["doku"].isVisible(), "az kullanılan ayarlar kapalı gelir"
+    p.diger_d.click()
     assert [bool(o.dolgu) for o in p.b.ogeler] == [True, True, False, False] and p.p["doku"].isVisible() and s.stil["dolgu"] == "#ff0000"
     for v in (90, 70, 40):
         p.p["opaklik"].degisti.emit(v)
@@ -582,7 +584,7 @@ def test_yaslama():
     surukle(s, s.tahtada(dict(s.tutamaclar())["boy", 1, 0]), (208, 240))
     assert p.b.ogeler[1].w == 100, "kenar üsttekinin kenarına oturur"
     p.e_izgara.trigger()
-    p.oturt_ac.click()
+    p.e_oturt.trigger()
     assert s.oturt and p.e_oturt.isChecked() and p.e_izgara.isChecked()
     surukle(s, (150, 130), (187, 171))
     assert (p.b.ogeler[0].x, p.b.ogeler[0].y) == (140, 140)
@@ -592,7 +594,7 @@ def test_yaslama():
     p.e_kilavuz.trigger()
     p.e_oturt.trigger()
     surukle(s, (560, 540), (151 + 60, 540))
-    assert p.b.ogeler[2].x == 151 and not p.oturt_ac.isChecked()
+    assert p.b.ogeler[2].x == 151 and not p.e_oturt.isChecked()
     kapat(w, p)
 
 
@@ -1184,6 +1186,10 @@ def test_oge_listesi():
     assert [o.id for o in p.b.ogeler] == [1, 2, 3] and L.item(0).text() == "Kutu (kilitli)"
     p.e_liste.trigger()
     assert not p.liste_kart.isVisibleTo(p.panel)
+    p.e_liste.trigger()
+    assert p.liste_kart.isVisibleTo(p.panel)
+    p.adim(T.Belge())
+    assert not p.liste_kart.isVisibleTo(p.panel), "boş liste yer kaplamaz"
     kapat(w, p)
 
 
@@ -1205,6 +1211,84 @@ def test_kalabalik():
     orta = sorted(sureler)[5]
     print(f"   bin öğede sürükleme karesi {orta * 1000:.0f} ms")
     assert orta < 0.1, sureler
+
+    def olc(f):
+        L = []
+        for i in range(1, 6):
+            f(i)
+            t = time.perf_counter()
+            s.repaint()
+            L.append((time.perf_counter() - t) * 1000)
+        return sorted(L)[2]
+
+    fare(s, QEvent.MouseButtonPress, a, Qt.MiddleButton)
+    kayan = olc(lambda i: fare(s, QEvent.MouseMove, a + QPointF(i * 9, i * 5), Qt.MiddleButton))
+    fare(s, QEvent.MouseButtonRelease, a, Qt.MiddleButton)
+    bastan = olc(lambda i: setattr(s, "_arka", (None, None)))
+    tek = olc(lambda i: p.adim(p.b._replace(ogeler=(p.b.ogeler[0]._replace(x=float(i * 7)),) + p.b.ogeler[1:])))
+    s._sure = 1
+    yakin = olc(lambda i: s.yakinlas(1.05))
+    print(f"   bin öğe (ms): baştan {bastan:.0f}, gezinirken {kayan:.0f}, bir öğe değişince {tek:.0f}, yakınlaşırken {yakin:.0f}")
+    kapat(w, p)
+
+
+def test_hazir_resim():
+    """Kaydırınca ve birkaç öğe değişince yalnız eksik yerler çizilir; sonuç baştan çizilmişle aynıdır."""
+    w, p, s = ac()
+    R = random.Random(4)
+    L = [O(i + 1, tur, (i % 12) * 140, i // 12 * 110, aci=0.4 * (i % 5), kalinlik=(1, 4, 12, 40)[i % 4], dolgu="#f8dd9e" if i % 2 else "", tohum=i, opaklik=1 - 0.2 * (i % 3), metin=f"Öğe {i}" if i % 3 else "")
+         for i, tur in enumerate(T.SEKILLER * 9)][:90]
+    L += [ok(100 + i, (i * 90, 40 * i), (i * 90 + 240, 40 * i - 160), kalinlik=(2, 12)[i % 2], metin="uzun bir ok yazısı" if i % 2 else "") for i in range(12)]
+    p.adim(T.Belge(tuple(L)))
+    s.n, s.kay = 0.7, QPointF(-20.3, -11.7)
+    s.repaint()
+    en_cok = 0
+
+    def goruntu():
+        s.grab()
+        return dizi(s._arka[0].toImage()) if not s._netles.isActive() else dizi(s.grab().toImage())
+
+    def dizi(im):
+        im = im.convertToFormat(QImage.Format_RGB32)
+        return np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4)[..., :3].astype(int)
+
+    yer = QPointF(600, 400)
+    for tur in range(40):
+        q = yer + QPointF(R.randint(-260, 260), R.randint(-200, 200))
+        if tur % 4 == 3:  # iki öğe değişir, biri silinir, biri eklenir
+            O_ = list(p.b.ogeler)
+            for _ in range(2):
+                i = R.randrange(len(O_))
+                O_[i] = O_[i]._replace(x=O_[i].x + R.randint(-90, 90), y=O_[i].y + 31, dolgu="#e03131")
+            O_.pop(R.randrange(len(O_)))
+            O_.append(O(500 + tur, "kutu", R.randint(0, 900), R.randint(0, 600), dolgu="#a5d8ff", tohum=tur))
+            p.adim(p.b._replace(ogeler=tuple(O_)))
+        elif tur % 9 == 8:  # sıra değişir
+            p.adim(p.b._replace(ogeler=p.b.ogeler[1:] + p.b.ogeler[:1]))
+        else:
+            fare(s, QEvent.MouseButtonPress, yer, Qt.MiddleButton)
+            fare(s, QEvent.MouseMove, q, Qt.MiddleButton)
+            fare(s, QEvent.MouseButtonRelease, q, Qt.MiddleButton)
+        yeni = goruntu()
+        arka, s._arka = s._arka, (None, None)
+        tam, s._arka = goruntu(), arka  # hazır resim adımlar boyunca birikerek sürsün
+        # Qt ekranın kenarında kesilen ince çizgiyi biraz farklı çizer: kenarın dışına taşan geniş resim de doğru sayılır
+        oran, pay = s.devicePixelRatioF(), 300
+        genis = QPixmap(arka[0].size() + QSize(2 * pay, 2 * pay))
+        s._parca_ciz(genis, QPointF(-pay, -pay), p.b.ogeler, oran)
+        genis = dizi(genis.toImage())[pay:-pay, pay:-pay]
+        fark = np.minimum(np.abs(yeni - tam).max(2), np.abs(yeni - genis).max(2))[16:-16, 16:-16]
+        assert fark.max() <= 8, (tur, int(fark.max()), int((fark > 8).sum()), np.argwhere(fark > 8)[:4].tolist())
+        en_cok = max(en_cok, int(fark.max()))
+    print("   en çok renk farkı", en_cok)
+    s._sure = 1  # yavaş bir bilgisayar gibi: yakınlaşırken eski resim büyür, durunca netleşir
+    goruntu()
+    s.yakinlas(1.3)
+    kaba = goruntu()
+    QTest.qWait(250)
+    net = goruntu()
+    s._arka = None, None
+    assert np.abs(net - goruntu()).max() <= 8 and 0 < np.abs(kaba - net).mean() < 12, np.abs(kaba - net).mean()
     kapat(w, p)
 
 
@@ -1247,6 +1331,166 @@ def test_sunum():
     p.e_sunum.trigger()
     assert p.b is b
     d.deleteLater()
+    kapat(w, p)
+
+
+def test_yapiskan_not():
+    w, p, s = ac()
+    p.yeni()
+    p._arac("not")
+    assert p.p["dolgu"].isVisibleTo(p) and not p.p["kalinlik"].isVisibleTo(p)
+    tikla(s, (300, 300))
+    assert s.yazan and s.arac == "sec"
+    k = s.yazan["kutu"]
+    k.setPlainText("Uzun bir not yazıyorum, " * 12)
+    assert s.oge(s.yazan["id"]).h > C.NOT_BOYU, "yazarken büyür"
+    s.yazmayi_bitir()
+    a, = p.b.ogeler
+    assert a.kagit and (a.x, a.y, a.w) == (200, 200, C.NOT_BOYU) and a.h > C.NOT_BOYU and a.metin and a.dolgu == T.DOLGULAR[1]
+    assert T.oku(T.yaz(p.b)) == p.b and len(T.cizim(a)) == 2
+    p.git(-1)
+    assert p.b.ogeler[0].metin == "" and p.b.ogeler[0].h == C.NOT_BOYU
+    s.sec((a.id,))
+    p.ayarla("dolgu", T.DOLGULAR[3])
+    p.ayarla("dolgu", "")
+    assert p.b.ogeler[0].dolgu == s.not_rengi == T.DOLGULAR[3] and s.stil["dolgu"] == "", "notun rengi öbür şekillere geçmez"
+    QTest.keyClick(s, Qt.Key_Right, Qt.ControlModifier)
+    assert s.yazan and len(p.b.ogeler) == 2
+    s.yazan["kutu"].setPlainText("x")
+    s.yazan["kutu"].setPlainText("")
+    s.yazmayi_bitir()
+    a, b = p.b.ogeler
+    assert b.kagit and b.x == a.x + a.w + 20 and b.dolgu == a.dolgu and s.b == p.b
+    p._arac("not")
+    surukle(s, (700, 300), (800, 360))
+    s.yazmayi_bitir()
+    assert yakin((p.b.ogeler[2].w, p.b.ogeler[2].h), (100, 60), 7)
+    p.sekil_degistir("elips")
+    assert not p.b.ogeler[2].kagit
+    kapat(w, p)
+
+
+def test_baglanti():
+    for x, y in (("ornek.com", "https://ornek.com"), (" http://a.b/c?d=1 ", "http://a.b/c?d=1"), ("a@b.com", "mailto:a@b.com"), ("localhost dosyası", ""), ("javascript:alert(1)", ""),
+                 ("file:///c:/a.exe", ""), ("https://a.b\nc", ""), ("", "")):
+        assert T.adres_yazilan(x) == y, x
+    w, p, s = ac()
+    p.yeni()
+    p.adim(T.Belge((O(1, "kutu", 100, 100, 200, 100, metin="Plan"), O(2, "cerceve", 3000, 0, 400, 300, metin="Ayrıntı"), O(3, "kutu", 400, 100, 100, 100))))
+    s.sec((1,))
+    d = C.BaglantiPenceresi(p, p.b, s.oge(1))
+    assert [d.yer.itemData(i) for i in range(d.yer.count())] == ["", "oge:2"] and d.sonuc() == ""
+    d.adres.setText("yarım yamalak")
+    d.accept()
+    assert d.sonuc() is None and d.result() != d.Accepted
+    d.adres.clear()
+    d.yer.setCurrentIndex(1)
+    adres = d.sonuc()
+    d.deleteLater()
+    p.adim(T.degistir(p.b, [s.oge(1)._replace(adres=adres)]))
+    assert T.oku(T.yaz(p.b)) == p.b and C.adres_adi(p.b, adres) == "Tahtada: Ayrıntı"
+    b, _ = T.ekle(p.b, p.b.ogeler)
+    assert b.ogeler[3].adres == f"oge:{b.ogeler[4].id}", "birlikte kopyalanınca yeni öğeye bağlı olur"
+    (o, m), = s.rozetler()
+    fare(s, QEvent.MouseButtonPress, m)
+    fare(s, QEvent.MouseButtonRelease, m)
+    assert s.secim == {2} and s.rect().contains(s.ekranda((3200, 150)).toPoint()), "tıklayınca oraya gider"
+    acilan, eski, soru = [], C.QDesktopServices.openUrl, C.QMessageBox.question
+    try:
+        C.QDesktopServices.openUrl = lambda u: acilan.append(u.toString())
+        C.QMessageBox.question = lambda *a: C.QMessageBox.Yes
+        with tempfile.TemporaryDirectory() as g:
+            for ad in ("a.pdf", "a.exe"):
+                Path(g, ad).write_bytes(b"x")
+                p.adim(T.degistir(p.b, [s.oge(3)._replace(adres=f"dosya:{Path(g, ad)}")]))
+                p.baglantiya_git(3)
+            p.adim(T.degistir(p.b, [s.oge(3)._replace(adres="https://ornek.com")]))
+            p.baglantiya_git(3)
+            assert acilan[0].endswith("/a.pdf") and acilan[1].endswith(Path(g).name) and acilan[2] == "https://ornek.com", acilan
+            C.QMessageBox.question = lambda *a: C.QMessageBox.No
+            p.adim(T.degistir(p.b, [s.oge(3)._replace(adres=f"dosya:{Path(g, 'a.pdf')}")]))
+            p.baglantiya_git(3)
+            assert len(acilan) == 3, "sormadan dosya açılmaz"
+    finally:
+        C.QDesktopServices.openUrl, C.QMessageBox.question = eski, soru
+    kapat(w, p)
+
+
+def test_kucuk_harita():
+    w, p, s = ac()
+    p.resize(1500, 950)
+    p.show()
+    p.yeni()
+    QTest.qWait(80)
+    h = p.harita
+    s.n, s.kay = 1.0, QPointF(0, 0)
+    p.adim(T.Belge((O(1, "kutu", 100, 100, 200, 100),)))
+    h._yenile()
+    assert not h.isVisibleTo(s), "her şey ekrandaysa harita çıkmaz"
+    p.adim(T.Belge((*p.b.ogeler, O(2, "kutu", 5000, 3000, 400, 300, dolgu="#ff0000", doku="duz", puruz=0))))
+    h._yenile()
+    assert h.isVisibleTo(s) and s.rect().contains(h.geometry())
+    k, a = h._olcu()
+    q = (QPointF(5200, 3150) - a) * k
+    im, d = h.grab().toImage(), h.grab().width() / h.width()
+    assert im.pixelColor(int(q.x() * d), int(q.y() * d)).name() == "#ff0000"
+    b = p.b
+    fare(h, QEvent.MouseButtonPress, q)
+    assert yakin(s.tahtada(QPointF(s.width() / 2, s.height() / 2)), (5200, 3150), 1), "tıklanan yer ortaya gelir"
+    fare(h, QEvent.MouseButtonRelease, q)
+    assert p.b is b and not h.basili
+    p.e_harita.trigger()
+    assert not h.isVisibleTo(s)
+    p.belge_birak()
+    h._yenile()
+    kapat(w, p)
+
+
+def test_serbest_secim():
+    w, p, s = ac()
+    p.yeni()
+    p.adim(T.Belge((O(1, "kutu", 100, 100, 80, 80), O(2, "elips", 200, 100, 80, 80), ok(3, (110, 300), (260, 300)), O(4, "kutu", 100, 200, 80, 60, kilitli=True),
+                    O(5, "cerceve", 90, 90, 600, 400), O(6, "kutu", 500, 100, 80, 80))))
+    p._arac("kement")
+    assert s.arac == "kement" and not s.secim
+    b = p.b
+    surukle(s, (90, 90), (290, 90), (240, 330), (90, 330), (90, 95))
+    assert s.secim == {1, 2, 3} and s.arac == "sec" and p.b is b, "kilitli, dışarıdaki ve çevresi tam dönülmeyen çerçeve seçilmez"
+    p._arac("kement")
+    assert s.secim == {1, 2, 3}
+    surukle(s, (490, 90), (590, 90), (590, 190), (490, 190), tuslar=Qt.ShiftModifier)
+    assert s.secim == {1, 2, 3, 6}
+    p._arac("kement")
+    tikla(s, (800, 500))
+    assert not s.secim and s.arac == "kement", "boşa tıklamak seçimi bırakır, araç elde kalır"
+    kapat(w, p)
+
+
+def test_hazir_tahtalar():
+    w, p, s = ac()
+    p.yeni()
+    assert p.hazirlar.isVisibleTo(p) and not any(b.icon().isNull() for b, _ in p.hazir_d) and len(p.hazir_menu.actions()) == len(tahtasekil.TAHTALAR) == 3
+    for e, (ad, _, kur) in zip(p.hazir_menu.actions(), tahtasekil.TAHTALAR):
+        eski = p.b
+        e.trigger()
+        yeni = p.b.ogeler[len(eski.ogeler):]
+        assert p.b.ogeler[:len(eski.ogeler)] == eski.ogeler and len(yeni) == len(kur()) and not s.secim, ad
+        assert len({o.id for o in p.b.ogeler}) == len(p.b.ogeler) and T.oku(T.yaz(p.b)) == p.b
+        if eski.ogeler:
+            assert T.kapsam(yeni)[0] > T.kapsam(eski.ogeler)[2], "dolu tahtada öbürlerinin sağına gelir"
+        for o in yeni:
+            assert o.tur != "kutu" or C.sigdir(o).h == o.h, f"{ad}: {o.metin} kutusuna sığmıyor"
+        for c in (o for o in yeni if o.tur == "cerceve"):
+            assert len(C.cerceve_ici(p.b, c)) == len(yeni) - 1, "her şey çerçevenin içinde"
+        p.git(-1)
+        assert p.b == eski, "tek adımda geri alınır"
+        p.git(1)
+    assert not p.hazirlar.isVisibleTo(p)
+    dal = next(o for o in p.b.ogeler if o.metin == "Dal 1")
+    bagli = [o for o in p.b.ogeler if T.cizgi_mi(o) and dal.id in (o.bas.id, o.son.id)]
+    assert len(bagli) == 3 and [o for o in T.tasi(p.b, {dal.id}, 50, 80).ogeler if o in bagli] == [], "dal taşınınca çizgileri peşinden gelir"
+    koyu = tahtasekil.tahta_kur(tahtasekil.TAHTALAR[0][2], "#1e2127")
+    assert {o.cizgi for o in koyu} <= set(T.ACIKLAR) and {o.dolgu for o in koyu} <= {"", *T.KOYU_DOLGULAR}
     kapat(w, p)
 
 

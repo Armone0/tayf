@@ -100,6 +100,67 @@ SEKILLER = [
 ]
 
 
+# ---------- hazır tahtalar ----------
+
+def _zihin():
+    """Ortada konu; iki yanında ona bağlı dallar, her dalın ucunda iki alt başlık. Şekiller taşınınca çizgiler peşinden gelir."""
+    orta = T.Oge(1, "elips", -140, -65, 280, 130, dolgu=SARI, doku="duz", metin="Konu", boy=40.0)
+    kutular, cizgiler = [orta], []
+
+    def bagla(a, b, yon, renk, kalinlik):
+        x0, x1 = a.x + (a.w if yon > 0 else 0), b.x + (0 if yon > 0 else b.w)
+        y0, y1 = a.y + a.h / 2, b.y + b.h / 2
+        o = T.noktali(T.Oge(0, "cizgi", cizgi=renk, kalinlik=kalinlik), [(x0, y0), ((x0 + x1) / 2, y0 + (y1 - y0) * 0.6), (x1, y1)])
+        cizgiler.append(o._replace(bas=T.Bag(a.id, 1.0 if yon > 0 else 0.0, 0.5, True), son=T.Bag(b.id, 0.0 if yon > 0 else 1.0, 0.5, True)))
+    for i, (yon, y, koyu, acik) in enumerate(((1, -150, 5, 4), (1, 150, 3, 2), (-1, -150, 1, 0), (-1, 150, 6, 5))):
+        cizgi, dolgu = T.KOYULAR[koyu], T.DOLGULAR[acik]
+        dal = T.Oge(len(kutular) + 1, "kutu", 260 if yon > 0 else -460, y - 36, 200, 72, cizgi=cizgi, dolgu=dolgu, doku="duz", metin=f"Dal {i + 1}")
+        kutular.append(dal)
+        bagla(orta, dal, yon, cizgi, 4.0)
+        for dy in (-55, 55):
+            alt = T.Oge(len(kutular) + 1, "kutu", 560 if yon > 0 else -740, y + dy - 28, 180, 56, cizgi=cizgi, metin="Alt başlık", boy=20.0)
+            kutular.append(alt)
+            bagla(dal, alt, yon, cizgi, 2.0)
+    return [o._replace(id=100 + i) for i, o in enumerate(cizgiler)] + kutular
+
+
+def _panolar(baslik, sutunlar, en, boy, ic):
+    """Çerçevenin içinde yan yana sütunlar: renkli başlık, altında gövde. ic(sütun sırası, x, y): gövdenin üstüne konacaklar."""
+    L = [T._cerceve(_k(0, 0, len(sutunlar) * (en + 20) + 40, boy + 130, "cerceve"), baslik)]
+    for i, (ad, dolgu) in enumerate(sutunlar):
+        x = 30 + i * (en + 20)
+        L += [_k(x, 30, en, 56, dolgu=dolgu, doku="duz", metin=ad, boy=28.0 if en > 200 else 22.0), _k(x, 98, en, boy, hiza="sol", dikey="ust", boy=20.0), *ic(i, x, 98)]
+    return L
+
+
+def _yapilacak():
+    kart = lambda x, y, metin, dolgu: _k(x + 16, y, 248, 74, dolgu=dolgu, doku="duz", metin=metin, boy=20.0, hiza="sol", kalinlik=1.0, puruz=0, yuvarlak=False, kagit=True)
+    isler = (("İlk iş", "İkinci iş", "Üçüncü iş"), ("Üstünde çalıştığım iş",), ("Biten iş",))
+    renk = SARI, MAVI, YESIL
+    return _panolar("Yapılacaklar", [("Yapılacak", SARI), ("Yapılıyor", MAVI), ("Bitti", YESIL)], 280, 480,
+                    lambda i, x, y: [kart(x, y + 16 + j * 90, m, renk[i]) for j, m in enumerate(isler[i])])
+
+
+def _hafta():
+    gunler = "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"
+    return _panolar("Haftalık plan", [(g, MAVI if i < 5 else PEMBE) for i, g in enumerate(gunler)], 180, 420, lambda *_: [])
+
+
+# ad, ne işe yaradığı, kuran işlev
+TAHTALAR = [
+    ("Zihin haritası", "Ortada konu, çevresinde dallar. Bir şekli seçip Ctrl + ok tuşuna basınca yanına bağlı yenisi gelir.", _zihin),
+    ("Yapılacaklar panosu", "Yapılacak, yapılıyor, bitti. Kartı çift tıklayıp yaz, sütunlar arasında sürükle.", _yapilacak),
+    ("Haftalık plan", "Yedi gün yan yana. Günün kutusuna çift tıklayıp yaz.", _hafta)]
+
+
+def tahta_kur(kur, zemin):
+    """Hazır tahtanın öğeleri; zemin koyuysa renkleri ona uyar."""
+    L = kur()
+    if len({o.id for o in L}) < len(L):
+        L = [o._replace(id=i) for i, o in enumerate(L, 1)]
+    return [o._replace(tohum=o.id * 7919, cizgi=T.uyan(o.cizgi, zemin), dolgu=T.uyan(o.dolgu, zemin)) for o in L]
+
+
 def hazirla(ogeler, stil, zemin):
     """Hazır şekli eldeki ayarlarla kurar: kendi rengi yazılmamışsa elindeki renk ve kalınlık. Parçaları tek gruptur."""
     V, L = T.Oge._field_defaults, []

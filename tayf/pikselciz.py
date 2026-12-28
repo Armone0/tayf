@@ -5,8 +5,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PyQt5.QtCore import QBuffer, QEvent, QLineF, QMimeData, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QBrush, QColor, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap
+from PyQt5.QtCore import QBuffer, QEvent, QLineF, QMimeData, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QBrush, QColor, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QRegion, QTransform
 from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDockWidget,
                              QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu,
                              QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -20,7 +20,10 @@ from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, kart
 from pikseldonus import Donusturme
+from pikselcesit import Cesitler
+from pikselfilm import Filmler, film_oku
 from pikselfoto import Fotolar, PaletPenceresi, kaynak_oku, palete_uydur, renklere_indir
+from pikselhazir import Hazirlar
 from pikselkare import ONCE, SONRA, Ambar, Kareler, _zar
 from pikselkaro import KaroAraci, Karolar, yay
 from pikseltablo import Tablolar
@@ -125,6 +128,7 @@ class Tuval(Donusturme, KaroAraci, QWidget):
         self.a = self.im = None
         self.karo = False, False  # yana, aşağı döşenen desen
         self.oynayan = None  # animasyon oynarken gösterilen kare
+        self._imlec_yeri, self._kareli = QRect(), (None, None)  # fırça izinin ekranda son çizildiği yer; ızgara döşemesi
         self.sogan, self.zar_sayisi, self.zarlar, self.opak = False, (1, 1), Ambar(100_000_000, _zar), False
 
     # --- görünüm ---
@@ -149,7 +153,40 @@ class Tuval(Donusturme, KaroAraci, QWidget):
             x0, y0, x1, y1 = kutu
             self.a[y0:y1, x0:x1] = P.birlestir(self.b, kutu, yerine)
             self.ciziliyor.emit()
-        self.update()
+        self._yenile(kutu if self.is_ and self.is_["tur"] in CIZEN else None)
+
+    def _yenile(self, kutu):
+        """Ekranın yalnız çizimin bu parçasını ve fırça izini yeniler; büyük pencerede hepsini çizmek kalemi geciktirir."""
+        if not kutu or any(self.karo):  # döşenen desende her kopya değişir
+            self.update()
+        else:
+            self.update(self._ekran_yeri(*kutu))
+            self.update(self._imlec_yeri)
+
+    def _ekran_yeri(self, x0, y0, x1, y1):
+        """Çizimdeki kutunun penceredeki yeri; kenar çizgileri için biraz geniş."""
+        d, n, (kx, ky) = self.devicePixelRatioF(), self.n, self.kay
+        return QRectF((kx + x0 * n) / d, (ky + y0 * n) / d, (x1 - x0) * n / d, (y1 - y0) * n / d).toAlignedRect().adjusted(-4, -4, 4, 4)
+
+    def _iz_boyu(self, a):
+        """Fırça izinin eni, boyu."""
+        if self.firca is not None and a in ("kalem", "silgi"):
+            return self.firca.shape[1::-1]
+        return (self.ayar["alan" if a == "sprey" else "boy"],) * 2
+
+    def _iz_yeri(self):
+        """İmleçteki fırça izinin ya da karonun penceredeki yeri."""
+        a = self._gecerli()
+        if not self.imlec or a not in CIZEN and a != "karo":
+            return QRect()
+        if a == "karo":
+            if not self.b.karo:
+                return QRect()
+            (w, h), (x, y) = self.b.karo, self._hucre(self.imlec)
+            return self._ekran_yeri(x * w, y * h, (x + 1) * w, (y + 1) * h)
+        w, h = self._iz_boyu(a)
+        x, y = self.imlec[0] - w // 2, self.imlec[1] - h // 2
+        return self._ekran_yeri(x, y, x + w, y + h)
 
     def _fiziksel(self):
         d = self.devicePixelRatioF()
@@ -267,11 +304,13 @@ class Tuval(Donusturme, KaroAraci, QWidget):
     def _secimde(self, p):
         return p is not None and self.b.secim is not None and self.icinde(p) and bool(self.b.secim[p[1], p[0]])
 
-    def paintEvent(self, _):
+    def paintEvent(self, e):
         c = QPainter(self)
         c.fillRect(self.rect(), QColor(tema.TUVAL))
         if not self.b:
             return
+        kalan = QRect() if QRegion(self._imlec_yeri).subtracted(e.region()).isEmpty() else self._imlec_yeri
+        self._imlec_yeri = kalan | (QRect() if self.is_ else self._iz_yeri())
         d, n, b = self.devicePixelRatioF(), self.n, self.b
         c.scale(1 / d, 1 / d)  # buradan sonrası fiziksel piksel
         r = QRectF(self.kay[0], self.kay[1], b.en * n, b.boy * n)
@@ -301,11 +340,11 @@ class Tuval(Donusturme, KaroAraci, QWidget):
         c.drawRect(r.adjusted(-1, -1, 0, 0))
         c.translate(r.topLeft())
         if self.izgara and n >= 4:
-            W, H, _ = self._fiziksel()
-            x0, x1 = max(0, -self.kay[0] // n), min(b.en, int((W - self.kay[0]) // n) + 1)
-            y0, y1 = max(0, -self.kay[1] // n), min(b.boy, int((H - self.kay[1]) // n) + 1)
-            c.setPen(QPen(QColor(128, 128, 128, 70 if n >= 8 else 40), 1))
-            c.drawLines([QLineF(x * n, y0 * n, x * n, y1 * n) for x in range(x0, x1 + 1)] + [QLineF(x0 * n, y * n, x1 * n, y * n) for y in range(y0, y1 + 1)])
+            g = e.rect()  # yalnız yenilenen yerin çizgileri
+            x0, x1 = max(0, int(g.left() * d - self.kay[0]) // n), min(b.en, int((g.right() + 1) * d - self.kay[0]) // n + 1)
+            y0, y1 = max(0, int(g.top() * d - self.kay[1]) // n), min(b.boy, int((g.bottom() + 1) * d - self.kay[1]) // n + 1)
+            if x0 < x1 and y0 < y1:
+                self._izgara_ciz(c, x0 * n, y0 * n, x1 * n, y1 * n)
         a = self._gecerli()
         if b.karo and (self.izgara or a == "karo"):
             self._karo_izgarasi(c)
@@ -331,6 +370,23 @@ class Tuval(Donusturme, KaroAraci, QWidget):
                 self._eksen_ciz(c, t, i)
         if self.is_ and self.is_["tur"] == "donustur":
             self._donus_ciz(c)
+
+    def _izgara_ciz(self, c, x0, y0, x1, y1):
+        n, renk = self.n, QColor(128, 128, 128, 70 if self.n >= 8 else 40)
+        if c.deviceTransform().type() > QTransform.TxTranslate:  # kesirli ekran ölçeği: döşeme bulanırdı
+            c.setPen(QPen(renk, 1))
+            c.drawLines([QLineF(x, y0, x, y1) for x in range(x0, x1 + 1, n)] + [QLineF(x0, y, x1, y) for y in range(y0, y1 + 1, n)])
+            return
+        if self._kareli[0] != n:  # çizgileri tek tek çekmekten çok daha hızlı
+            t = QPixmap(n * 16, n * 16)
+            t.fill(Qt.transparent)
+            k = QPainter(t)
+            for i in range(0, n * 16, n):
+                k.fillRect(i, 0, 1, n * 16, renk)
+                k.fillRect(0, i, n * 16, 1, renk)
+            k.end()
+            self._kareli = n, t
+        c.drawTiledPixmap(QRectF(x0, y0, x1 - x0 + 1, y1 - y0 + 1), self._kareli[1])
 
     def _ornek_ciz(self, c, r):
         """Oranı bozulmadan tuvale sığar. Çizimin üstünde soluk durur: dolu zeminin arkası görünmezdi."""
@@ -491,7 +547,8 @@ class Tuval(Donusturme, KaroAraci, QWidget):
         self.durum.emit()
         if not s:
             self._imlec_bicimi()
-            self.update()
+            self.update(self._imlec_yeri)
+            self.update(self._iz_yeri())
         elif s["tur"] == "damlalik":
             self._renk_al(self._sar(p), s["sag"])
         elif s["tur"] == "karo":
@@ -984,7 +1041,7 @@ class AktarPenceresi(QDialog):
 
 # ---------- ana pencere ----------
 
-class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
+class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Hazirlar, AnaPencere):
     """Her iş yeni bir piksel.Belge'dir; geçmiş bunları tutar, değişmeyen katmanlar ortaktır."""
     AD, BOLUM = "Mergen", 6
     bolume_git = pyqtSignal(int)
@@ -1007,6 +1064,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.setAcceptDrops(True)
         self.ad, self.proje, self.klasor, self.kat_boyu = "Yeni çizim", None, None, 8
         self.gecmis, self.sira, self.kayitli, self.anahtar = [], -1, None, ""
+        self._film_kur()
         self.agir = []  # geçmişteki her adımın getirdiği yeni piksellerin baytı
         self.pano, self.e_gonderler, self.kurtarilan, self.kurtar_isci = None, {}, None, None
         if self.kurtarma:
@@ -1191,6 +1249,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         D(m, "Sprite tablosu olarak dışa aktar...", self.tablo_sor, "Ctrl+Shift+T")
         E(m, "Karo haritası olarak dışa aktar...", self.harita_sor)
+        D(m, "Çizim videosu...", self.video_sor)
         g = self._gonder_menusu(m)
         for ad, hedef, r in self.GONDER:
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
@@ -1215,6 +1274,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         D(m, "Seçileni yukarı aşağı çevir", lambda: self.secileni_cevir(False), "Shift+V")
         D(m, "Dış çizgi ekle", self.dis_cizgi)
         D(m, "Birinci rengi ikinciyle değiştir", self.renk_degistir)
+        D(m, "Renk çeşitleri...", self.cesit_sor)
         m = cubuk.addMenu("&Seçim")
         D(m, "Hepsini seç", self.hepsini_sec, "Ctrl+A")
         D(m, "Seçimi kaldır", lambda: self.s._sec(None), "Ctrl+D")
@@ -1465,6 +1525,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
             self.gecmis.append((b, i))
             self.agir.append(sum({id(im): im.nbytes for k in b.katmanlar for im in P.tum(b, k) if id(im) not in eski}.values()))
             while len(self.gecmis) > 500 or len(self.gecmis) > 3 and sum(self.agir) > GECMIS_BELLEK:
+                self.film.ekle(self.gecmis[0][0])  # çizim videosunda kalsın
                 del self.gecmis[0], self.agir[0]
             self.sira = len(self.gecmis) - 1
         self.anahtar = anahtar
@@ -2083,6 +2144,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         self.dur()
         self.ad, self.proje, self.anahtar, self.agir, self.kare_secim = ad, proje, "", [0] if b else [], (0, 0)
         self.aralik.setCurrentIndex(0)
+        self._film_kur()
         self.kapali = set()  # grup numaraları her çizimde baştan başlar
         self.gecmis, self.sira = [(b, len(b.katmanlar) - 1)] if b else [], 0 if b else -1
         self.kayitli = None if degisti else b
@@ -2120,7 +2182,9 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
 
         def f():
             if yol.suffix.lower() == ".tpx":
-                self._baslat(P.oku(yol), yol.name, str(yol))
+                b, film = P.oku(yol), film_oku(yol)
+                self._baslat(b, yol.name, str(yol))
+                self._film_kur(*film)
             else:
                 L, sureler = P.kareleri_oku(yol)
                 palet = P.resimden_palet(np.concatenate(L[::max(1, len(L) // 16)])) or P.PALETLER["Tayf 32"]
@@ -2158,7 +2222,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
     def kaydet(self, farkli=False):
         self.s.bitir()
         yol = Path(self.proje) if self.proje and not farkli else self._hedef_sor("Kaydet", ".tpx", "Piksel çizimi (*.tpx)")
-        if not yol or not self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, P.yaz(self.b))):
+        if not yol or not self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, self._dosya_isi()())):
             return False
         self.ad, self.proje, self.kayitli, self.anahtar = yol.name, str(yol), self.b, ""
         self.kurtarma_sil()
@@ -2270,11 +2334,14 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, AnaPencere):
         b = self.b
         if self.kurtar_isci and self.kaydedilmemis() and b is not self.kurtarilan:
             self.kurtarilan = b
-            self.kurtar_isci.ekle("", lambda: dosya.bayt_yaz(self.kurtarma, P.yaz(b)))
+            is_ = self._dosya_isi()
+            self.kurtar_isci.ekle("", lambda: dosya.bayt_yaz(self.kurtarma, is_()))
 
     def kurtar(self):
         """Ara kaydı kaydedilmemiş iş olarak açar."""
-        self._baslat(P.oku(self.kurtarma), "Kurtarılan çizim", degisti=True)
+        b, film = P.oku(self.kurtarma), film_oku(self.kurtarma)
+        self._baslat(b, "Kurtarılan çizim", degisti=True)
+        self._film_kur(*film)
         self.kurtarma_yaz()
 
     def egitim(self):

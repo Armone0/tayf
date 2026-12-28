@@ -29,9 +29,12 @@ GRUPLAR = [
 # yoksa bir modül değişince hepsinin testi çalışırdı. Ana pencere aynı zamanda Ayzıt'tır: test_uygulama.py
 # onun kullandıklarını da dener, şu ayrı modüller dışında. Buraya yazılmayan modülde fazladan test çalışır, eksik değil.
 MODULLER = {"simgehalka", "ders", "ayzitders", "katman", "klasor", "psdoku", "cizim", "svgal", "sayfa", "akis", "matbaa", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "gercek", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf", "pdfparola",
-            "piksel", "pikselciz", "pikselkare", "pikseltablo", "pikselyazi", "pikselfoto", "pikselarac", "pikseldonus", "pikselkaro", "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimyapay", "hareket", "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "yuzen"}
+            "piksel", "pikselciz", "pikselkare", "pikseltablo", "pikselyazi", "pikselfoto", "pikselarac", "pikseldonus", "pikselkaro", "pikselfilm", "pikselcesit", "pikselhazir",
+            "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimyapay", "hareket",
+            "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "tahtaharita", "yuzen",
+            "video", "videomf", "videociz", "videocizgi", "videoyazi", "videoefekt", "videomaske", "videoses", "videosabit", "videohafif", "videogrup", "videokamera", "videodosya", "videosahne", "videodizi", "videomuzik", "videoakis", "videoesit", "videokaynak", "videopencere", "anahtar"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
-KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen"}
+KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen", "test_video"}
 
 
 def belge(yol):

@@ -171,7 +171,10 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "kopyala": "M7 7h10v10H7z M13 7V3H3v10h4",
     "yukari": "M10 16V4 M5 9l5-5 5 5",
     "asagi": "M10 4v12 M5 11l5 5 5-5",
+    "one": "M3 3h9v9H3z M4.500 4.500h6v6h-6z M6 6h3v3H6z M7.500 7v1 M15 8h2v9H8v-2",
+    "arkaya": "M12 5.500V3H3v9h2.500 M3.500 4.500h7 M3.500 6h2.500 M4.500 4v7 M8 8h9v9H8z",
     "ok_asagi": "M4 7l6 6 6-6",
+    "ok_yukari": "M4 13l6-6 6 6",
     "ok_sag": "M7 4l6 6-6 6",
     "sil": "M3.5 5.5h13 M8 5.5v-2h4v2 M5 5.5l1 11.5h8l1-11.5 M8.5 8.5v5.5 M11.5 8.5v5.5",
     "dikdortgen": "M3 6V3h3 M9 3h2 M14 3h3v3 M17 9v2 M17 14v3h-3 M11 17H9 M6 17H3v-3 M3 11V9",
@@ -180,6 +183,9 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "degnek": "M3 17L11.5 8.5 M14 2.500v4 M12 4.500h4 M17 8.500v3 M15.500 10h3 M8.500 2.500v2.500 M7.250 3.750h2.500",
     "hizli": "M16.500 3.500l-6 6 M9 10.500c-2 0-2.500 1.500-2.500 2.700 0 .8-.8 1.500-1.500 1.800 2.300.5 5.500 0 5.500-3z M3 9.500V8 M3 5V3h2 M8 3h2 M13 17h2 M17 15v-2 M17 10V8.500",
     "cerceve": "M6 2.500v15 M14 2.500v15 M2.500 6h15 M2.500 14h15",
+    "makas": "M5.500 3a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M5.500 12.400a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M7.400 6.700L17 14.500 M7.400 13.300L17 5.500",
+    "bas_at": "M8 3v14 M10.500 5.500H17v9h-6.500 M3 7.500l3 5 M6 7.500l-3 5",
+    "son_at": "M12 3v14 M9.500 5.500H3v9h6.500 M14 7.500l3 5 M17 7.500l-3 5",
     "kirpma": "M6 3v9h8 M11 9l3 3-3 3",
     "karsilastir": "M3 4h14v12H3z M10 2v16 M6.8 8L4.8 10l2 2 M13.200 8l2 2-2 2",
     "uyari": "M10 3l7.5 13.5h-15z M10 8v4 M10 14.200h.01",
@@ -202,6 +208,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "menu": "M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z",
     "metin_duzenle": "M2.500 5V3h10v2 M7.500 3v9.500 M5.500 12.500h4 M11 17.500l.7-2.900 4.800-4.800 2.200 2.200-4.800 4.800z",
     "metin_sec": "M7 3c1.800 0 3 .6 3 1.800v10.400c0 1.200-1.200 1.800-3 1.800 M13 3c-1.800 0-3 .6-3 1.800 M13 17c-1.800 0-3-.6-3-1.800 M8 10h4",
+    "not": "M3.500 3.500h13v8.500l-4.500 4.500h-8.500z M16.500 12h-4.500v4.500",
+    "baglanti": "M8.500 11.500l3-3 M9 6.500l1.800-1.800a3.100 3.100 0 0 1 4.500 4.500l-1.800 1.800 M11 13.500l-1.800 1.800a3.100 3.100 0 0 1-4.500-4.500l1.800-1.800",
     "vurgu": "M3 17h14 M5.500 13.500l1.300-4.300 6-6.200 3.600 3.500-6.200 6z M6.800 9.200l3.400 3.300",
     "alti": "M6 3v5.500a4 4 0 0 0 8 0V3 M4 16.500h12",
     "ustu": "M14 6c-.5-1.800-2-3-4-3-2.300 0-4 1.300-4 3.200 0 4.300 8.300 2.700 8.300 7.300 0 2-1.900 3.500-4.300 3.500-2.200 0-3.900-1.200-4.400-3.200 M2.500 10h15",
@@ -214,6 +222,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "daire": "M10 4c4.200 0 7.500 2.700 7.500 6s-3.300 6-7.500 6-7.500-2.700-7.500-6 3.300-6 7.500-6z",
     "imlec": "M5 3l11 6.500-5 1.200-2.600 4.600z",
     "ara": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17",
+    "yakinlas": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17 M6 8.500h5 M8.500 6v5",
+    "uzaklas": "M8.500 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 1 0 0-11z M12.500 12.500L17 17 M6 8.500h5",
     "huni": "M3 4h14l-5.500 6.500V16l-3-1.800v-3.700z",
     "kova": "M8.500 3.500L15.500 10.500 9.500 16.500 3 10z M8.500 3.500L6.500 1.700 M3.500 10.300h11.800 M17 13c1 1.500 1.300 2.200 1.300 2.800a1.300 1.300 0 0 1-2.600 0c0-.6.3-1.300 1.300-2.800z",
     "pikseller": "M3 3h4.700v4.700H3z M7.700 7.700h4.700v4.700H7.700z M12.300 3H17v4.700h-4.700z M3 12.300h4.700V17H3z M12.300 12.300H17V17h-4.700z",
@@ -248,6 +258,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "cal": "M5.500 3.500l11 6.500-11 6.500z",
     "duraklat": "M7 4v12 M13 4v12",
     "basa": "M5 4v12 M15.500 4.500L8 10l7.500 5.500z",
+    "sona": "M15 4v12 M4.500 4.500L12 10l-7.500 5.500z",
+    "video": "M4 5.500h7.500a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H4a1.500 1.500 0 0 1-1.500-1.500V7a1.500 1.500 0 0 1 1.500-1.500z M13 9l4.500-2.500v7L13 11z M7.750 8.250a1.750 1.750 0 1 0 0 3.500a1.750 1.750 0 1 0 0-3.500z",
     "kayit": "M10 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
     "makas": "M5.500 11.500a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M5.500 3.900a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 1 0 0-4.600z M7.400 7.500L17 14.500 M7.400 12.500L17 5.500",
     "bayrak": "M5 17.500V3 M5 3.500h10.500l-2.500 3.500 2.500 3.500H5",
@@ -330,8 +342,8 @@ def simge(ad, renk=YAZI, secili=VURGU):
     return QIcon(_Simge(ad, renk, secili))
 
 
-def renk_simgesi(renk):
-    """Düğmedeki renk karesi: koyu renk zeminde kaybolmaz, saydamlık damalı görünür. renk None ise boş kare ("renk yok")."""
+def renk_simgesi(renk, halka=False):
+    """halka: çizgi rengi için ortası boş yuvarlak. Düğmedeki renk karesi: koyu renk zeminde kaybolmaz, saydamlık damalı görünür. renk None ise boş kare ("renk yok")."""
     s = QIcon()
     for oran in (1, 2):
         p = QPixmap(16 * oran, 16 * oran)
@@ -341,6 +353,8 @@ def renk_simgesi(renk):
         c.scale(oran, oran)
         yol, r = QPainterPath(), QColor(renk or "#00000000")
         yol.addEllipse(QRectF(1.5, 1.5, 13, 13))  # yuvarlak: kare olanı onay kutusuna benziyordu
+        if halka:
+            yol.addEllipse(QRectF(5, 5, 6, 6))
         c.setClipPath(yol)
         if r.alpha() < 255:
             for i in range(16):
@@ -590,7 +604,10 @@ QWidget#satir[bulundu="true"] {{ background: {MASKE_SECILI}; border-radius: 6px;
 QFrame#serithaber {{ background: {MASKE_SECILI}; border: none; border-radius: 8px; }}
 QWidget#bos {{ background: {TUVAL if KOYU else PANEL}; border: 1px dashed {KENAR}; border-radius: 8px; }}
 QLabel#bosbaslik {{ font-size: 18px; font-weight: 600; }} QLabel#ipucu {{ font-size: 11px; color: {YAZI3}; }}
-QFrame#yuzen {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 9px; }}
+QFrame#yuzen {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
+QToolButton#hazirtahta {{ background: {DUGME}; border: 1px solid {KENAR}; border-radius: 8px; padding: 5px 2px; font-size: 11px; }}
+QToolButton#hazirtahta:hover {{ background: {DUGME_UZERI}; }} QToolButton#ucnokta {{ padding: 1px 4px; }}
+QFrame#yuzen QToolButton::menu-indicator, QToolButton#ucnokta::menu-indicator {{ image: none; width: 0; }} QFrame#yuzenayrac {{ background: {KENAR}; border: none; }}
 QFrame#komutara {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 12px; }}
 QListWidget#komutliste {{ background: transparent; border: none; }} QListWidget#komutliste::item {{ border: none; background: transparent; }}
 QFrame#egitim {{ background: {CUBUK}; border: 1px solid {KENAR}; border-radius: 8px; }}

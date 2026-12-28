@@ -5,9 +5,11 @@ import base64
 import copy
 import hashlib
 import io
+import itertools
 import json
 import math
 import os
+import pickle
 import re
 import shutil
 import time
@@ -63,7 +65,7 @@ ARAC_AD = {k: ad for k, ad, _ in ARACLAR}
 ARAC_GRUBU = (("dikdortgen", "elips", "kement", "degnek", "hizli"), ("leke", "klon", "sivi"))  # soldaki şeritte tek düğme
 CIZIM_ARACLARI = ("tasi", "kalem", "sekil", "yazi", "damlalik")
 IPUCU = {
-    "tasi": "Sürükle: taşı (Ctrl: kılavuza yapışmaz) · Köşe: boyutlandır · Üstteki yuvarlak: döndür (düz açılara oturur, Ctrl: serbest, Shift: 15° adım)",
+    "tasi": "Sürükle: taşı (Ctrl: kılavuza yapışmaz) · Köşe: boyutlandır (Ctrl: yalnız o köşeyi çek) · Üstteki yuvarlak: döndür (düz açılara oturur, Ctrl: serbest, Shift: 15° adım)",
     "dikdortgen": "Sürükleyerek seç · Shift: ekle · Alt: çıkar · Boşa tıkla: seçimi kaldır",
     "elips": "Sürükleyerek seç · Shift: ekle · Alt: çıkar · Boşa tıkla: seçimi kaldır",
     "kement": "Nesnenin çevresini çiz, bırakınca kapanır · Shift: ekle · Alt: çıkar",
@@ -79,6 +81,7 @@ IPUCU = {
     "kalem": "Tıkla: köşe · Tıkla-sürükle: eğri · İlk noktaya tıkla: kapat · Enter: bitir · Noktayı sürükle: taşı · "
              "Çizgiye tıkla: nokta ekle · Alt + tıkla: köşe/eğri · Sağ tık: noktayı sil",
     "damlalik": "Tıkladığın yerin rengini alır."}
+KOSE_IPUCU = "Köşeyi sürükle: yalnız o köşe gelir, katman perspektife oturur · İçinden sürükle: taşı · Üstteki yuvarlak: döndür"
 SEKIL_ISLEM = [("Birleştir", "united", "Alttaki şekille tek şekil yapar"),
                ("Çıkar", "subtracted", "Alttaki şekilden bu şekli keser"),
                ("Kesiştir", "intersected", "Yalnızca iki şeklin ortak yerini bırakır")]
@@ -420,6 +423,18 @@ def _vurus(m, n, r):
     cv2.circle(m, tuple(int(v) for v in n[0]), round(r * 16), 255, -1, cv2.LINE_8, 4)
 
 
+def _perspektif(P):
+    """Perspektif matrisi -> (saklanan altı sayı, ortanın kaydığı yer). Orta yerinde durur: kayma katmanın yerine yazılır."""
+    P = P * (1 / P.m33())
+    orta = QPointF(P.m31(), P.m32())
+    P = P * QTransform.fromTranslate(-orta.x(), -orta.y())
+    return (P.m11(), P.m12(), P.m13(), P.m21(), P.m22(), P.m23()), orta
+
+
+_SURUM = itertools.count(1)
+_GORUNMEYEN = {"ad", "im", "maske", "bagli", "kilit", "grup", "hareket", "_kucuk"}  # tuvaldeki görüntüyü değiştirmez ya da ayrı bakılır
+
+
 class Katman:
     """x, y: merkezin tuvaldeki yeri. im (resim), yazi ya da vektor (sözlük) dolu olur."""
 
@@ -435,7 +450,9 @@ class Katman:
         self.grup = 0       # Çizim ve Sayfa: aynı numaralılar birlikte seçilir; 0 grupsuz
         self.klasor = None  # Ülgen: içinde durduğu klasör (klasor.py)
         self.hareket = None  # Umay: giriş, çıkış ve sürekli hareket (hareket.oku)
+        self.pers = None    # köşelerinden çekildiyse perspektif (persler): boyut ve dönüşten önce, katmanın ortasına göre uygulanır
         self._kucuk = {}
+        self.surum = 0  # degisti() her çağrıldığında artar
 
     def kopya(self):
         k = type(self)(self.ad, self.x, self.y, QImage(self.im) if self.im else None, copy.deepcopy(self.yazi),
@@ -444,7 +461,9 @@ class Katman:
         k.maske = QImage(self.maske) if self.maske else None
         k.ayar, k.stil, k.bagli = copy.deepcopy((self.ayar, self.stil, self.bagli))
         k.kirp, k.kilit, k.grup, k.klasor, k.hareket = self.kirp, self.kilit, self.grup, self.klasor, copy.copy(self.hareket)
+        k.pers = self.pers
         k._kucuk = {n: v for n, v in self._kucuk.items() if n != "yazi"}
+        k.surum = self.surum
         return k
 
     def gorunuyor(self):
@@ -452,6 +471,12 @@ class Katman:
 
     def degisti(self):
         self._kucuk.clear()
+        self.surum = next(_SURUM)
+
+    def imza(self):
+        """Görünüşünü belirleyen her şey: (alanlar, resmin ve maskenin kimliği). Piksele yazılınca Qt'nin verdiği kimlik değişir."""
+        d = {a: v for a, v in vars(self).items() if a not in _GORUNMEYEN}
+        return pickle.dumps(d), self.im and self.im.cacheKey(), self.maske and self.maske.cacheKey()
 
     def _font(self):
         f = QFont(self.yazi["font"])
@@ -488,6 +513,8 @@ class Katman:
         for n in noktalar:
             n[0] -= r.x()
             n[1] -= r.y()
+        if self.pers:  # orta kaydı: perspektif yeni ortaya göre yazılır
+            self.pers = _perspektif(QTransform.fromTranslate(r.center().x() - v["w"] / 2, r.center().y() - v["h"] / 2) * QTransform(*self.pers, 0, 0, 1))[0]
         v["w"], v["h"], self.x, self.y = r.width(), r.height(), orta.x(), orta.y()
 
     def _vektor_ciz(self, c):
@@ -574,9 +601,16 @@ class Katman:
         return s, im
 
     def _maskeli(self, c, w, h, im, n):
-        """Resmi maskesiyle çarpılmış olarak çizer. Ara yüzey hedef boyunda: boyarken tam boy kopya üretilmez."""
-        ara = bos(c.device().width(), c.device().height())
-        ara.setDevicePixelRatio(c.device().devicePixelRatioF())
+        """Resmi maskesiyle çarpılmış olarak çizer. Ara yüzey hedefteki yeri kadar: boyarken tam boy kopya üretilmez."""
+        o, r = c.device().devicePixelRatioF(), c.transform().mapRect(QRectF(0, 0, w, h))
+        if c.hasClipping():
+            r &= c.transform().mapRect(c.clipBoundingRect())
+        yer = QRectF(r.x() * o, r.y() * o, r.width() * o, r.height() * o).toAlignedRect().adjusted(-8, -8, 8, 8) & QRect(0, 0, c.device().width(), c.device().height())
+        if yer.isEmpty():
+            return
+        T = c.transform() * QTransform.fromTranslate(-yer.x() / o, -yer.y() / o)
+        ara = bos(yer.width(), yer.height())
+        ara.setDevicePixelRatio(o)
         maske = self.maske
         if n:
             if -n not in self._kucuk:
@@ -586,15 +620,15 @@ class Katman:
                 maske = self._kucuk[-n] = maske.convertToFormat(QImage.Format_Alpha8)
         d = QPainter(ara)
         d.setRenderHints(c.renderHints())
-        d.setTransform(c.transform())
+        d.setTransform(T)
         d.drawImage(QRectF(0, 0, w, h), im)
         d.end()
         # Maske önce kendi yüzeyine: doğrudan çizilirse yarım kaplanan kenar pikselleri gizlenmeden kalır.
         m = bos(ara.width(), ara.height())
-        m.setDevicePixelRatio(ara.devicePixelRatioF())
+        m.setDevicePixelRatio(o)
         d.begin(m)
         d.setRenderHints(c.renderHints())
-        d.setTransform(c.transform())
+        d.setTransform(T)
         d.drawImage(QRectF(0, 0, w, h), maske)
         d.end()
         d.begin(ara)
@@ -602,17 +636,68 @@ class Katman:
         d.drawImage(QPointF(0, 0), m)
         d.end()
         c.resetTransform()
-        c.drawImage(QPointF(0, 0), ara)
+        c.drawImage(QPointF(yer.x() / o, yer.y() / o), ara)
+
+    def _dis(self):
+        return QTransform().translate(self.x, self.y).rotate(self.aci).scale(self.olcek, self.olcek)
+
+    def _pers(self, w, h):
+        """Perspektif matrisi. Yazı uzayınca köşesi ufku aşmasın diye eğim gerekirse azaltılır."""
+        a, b, c, d, e, f = self.pers
+        t = abs(c) * w / 2 + abs(f) * h / 2
+        if t > 0.95:
+            c, f = c * 0.95 / t, f * 0.95 / t
+        return QTransform(a, b, c, d, e, f, 0, 0, 1)
 
     def matris(self):
         w, h = self.boyut()
-        return QTransform().translate(self.x, self.y).rotate(self.aci).scale(self.olcek, self.olcek).translate(-w / 2, -h / 2)
+        if self.pers:
+            return QTransform.fromTranslate(-w / 2, -h / 2) * self._pers(w, h) * self._dis()
+        return self._dis().translate(-w / 2, -h / 2)
+
+    def buyutme(self):
+        """Katmanın bir pikseli tuvalde en çok kaç piksel olur; perspektifte yakın köşe ölçülür."""
+        if not self.pers:
+            return self.olcek
+        w, h = self.boyut()
+        P = self._pers(w, h)
+        return self.olcek * math.sqrt(abs(P.determinant()) / (1 - abs(P.m13()) * w / 2 - abs(P.m23()) * h / 2) ** 3)
+
+    def koseler(self):
+        w, h = self.boyut()
+        T = self.matris()
+        return [T.map(QPointF(x, y)) for x, y in ((0, 0), (w, 0), (w, h), (0, h))]
+
+    def koselere_oturt(self, kose):
+        """Katmanın dört köşesini (sol üstten saat yönünde) tuvaldeki bu noktalara çeker. Dörtgen içe göçüyor, çizgiye iniyor ya da
+        katmanın yönünü ters çeviriyorsa dokunmaz, False döner."""
+        w, h = self.boyut()
+        n = [self._dis().inverted()[0].map(q) for q in kose]
+        for i in range(4):
+            a, b = n[(i + 1) % 4] - n[i], n[(i + 2) % 4] - n[(i + 1) % 4]
+            if a.x() * b.y() - a.y() * b.x() <= 1e-3 * w * h:
+                return False
+        ic = QPolygonF([QPointF(x * w / 2, y * h / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        P = QTransform()
+        if not QTransform.quadToQuad(ic, QPolygonF(n), P):
+            return False
+        pers, orta = _perspektif(P)
+        if abs(pers[2]) * w / 2 + abs(pers[5]) * h / 2 > 0.95:
+            return False
+        orta = self._dis().map(orta)
+        duz = max(abs(x - y) * z for x, y, z in zip(pers, (1, 0, 0, 0, 1, 0), (w, h, w * w, w, h, h * h))) < 0.01
+        self.x, self.y, self.pers = orta.x(), orta.y(), None if duz else pers
+        return True
 
     def yerel(self, m):
         """Tuval maskesini bu katmanın kendi piksellerine taşır."""
         T, (w, h) = self.matris(), self.boyut()
         if T.isIdentity() and m.shape == (h, w):
             return m
+        if self.pers:
+            A = np.array([[T.m11(), T.m21(), T.m31()], [T.m12(), T.m22(), T.m32()], [T.m13(), T.m23(), T.m33()]])
+            A = np.array([[1, 0, -0.5], [0, 1, -0.5], [0, 0, 1]]) @ A @ np.array([[1, 0, 0.5], [0, 1, 0.5], [0, 0, 1]])
+            return cv2.warpPerspective(m, A, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
         A = np.array([[T.m11(), T.m21(), T.dx() + (T.m11() + T.m21() - 1) / 2],
                       [T.m12(), T.m22(), T.dy() + (T.m12() + T.m22() - 1) / 2]])
         return cv2.warpAffine(m, A, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
@@ -625,7 +710,7 @@ class Katman:
         c.setOpacity(self.opaklik)
         c.setCompositionMode(KARISIM[self.karisim])
         if self.im:
-            n, im = int(math.log2(max(1, 1 / max(ekran_orani * self.olcek, 1e-3)))), self.im
+            n, im = int(math.log2(max(1, 1 / max(ekran_orani * self.buyutme(), 1e-3)))), self.im
             if n:
                 if n not in self._kucuk:
                     self._kucuk[n] = im.scaled(max(1, w >> n), max(1, h >> n), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
@@ -649,7 +734,7 @@ class Katman:
             else:
                 self._vektor_ciz(c)
         elif self._pay() or self.yazi.get("kavis"):
-            s, im = self._yazi_resmi(ekran_orani * self.olcek)
+            s, im = self._yazi_resmi(ekran_orani * self.buyutme())
             c.drawImage(QRectF(0, 0, im.width() / s, im.height() / s), im)
         else:
             c.setFont(self._font())
@@ -792,6 +877,96 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
     c.end()
 
 
+class Birlesim:
+    """Tuvalin ekrandaki görüntüsü: zemin, kâğıt ve birleşik katmanlar. Bir şey değişmediyse olduğu gibi durur; değiştiyse o katmanın altındakiler
+    hazır resimden gelir, boyarken yalnız fırçanın değdiği yer yeniden çizilir."""
+
+    def __init__(self):
+        self.birak()
+
+    def birak(self):
+        self.ortam = self.im = self.alt = self.ara = self.kagit = self.boyanan = None
+        self.imzalar, self.kesim = [], 0  # alt: ilk kesim tane katmanın resmi; ara: her çizimde yeniden kullanılan yüzey; kagit: zemin
+
+    @staticmethod
+    def _sinir(katmanlar, i):
+        """i. katmanı değiştirmeden altında bölünebilecek yer: kırpma öbeği ve klasör ortasından bölünmez."""
+        if any(k.klasor for k in katmanlar):
+            son = 0
+            for _, L in klasor.parcalar(katmanlar):
+                if son + len(L) > i:
+                    break
+                son += len(L)
+            return son
+        while i and i < len(katmanlar) and katmanlar[i].kirp:
+            i -= 1
+        return i
+
+    def al(self, katmanlar, T, alan, boy, o, olcek, zemin, kagit, boyanan=None, kirli=None):
+        """boy: ekran pikseli (en, boy), o: pikselin mantıksal piksele oranı. boyanan: süren vuruşun katmanı, tam boydan çizilir.
+        kirli: son çizimden beri boyanan yer, katmanın kendi koordinatında; bilinmiyorsa None."""
+        ortam = boy, o, olcek, T.m11(), T.m12(), T.m21(), T.m22(), T.dx(), T.dy(), alan.getRect(), zemin.rgba()
+        if ortam != self.ortam:
+            self.birak()
+            self.ortam = ortam
+        imzalar = [(k.imza(), k is boyanan) for k in katmanlar]
+        if self.im and imzalar == self.imzalar:
+            return self.im
+        eski, i = self.imzalar, 0
+        while i < min(len(eski), len(imzalar)) and eski[i] == imzalar[i]:
+            i += 1
+
+        def ciz(im, L, dx=0, dy=0):
+            katmanlari_ciz(im, L, T * QTransform.fromTranslate(-dx / o, -dy / o), alan.translated(-dx / o, -dy / o), lambda k: 1.0 if k is boyanan else olcek)
+
+        def yuzey(kaynak=None):
+            im = QImage(kaynak) if kaynak else bos(*boy)
+            im.setDevicePixelRatio(o)
+            return im
+        if self.alt and self.kesim > i:  # alttakilerden biri değişti
+            self.alt, self.kesim = None, 0
+        kesim = self._sinir(katmanlar, i)
+        if kesim > self.kesim:
+            self.alt = yuzey(self.alt)
+            ciz(self.alt, katmanlar[self.kesim:kesim])
+            self.kesim = kesim
+        yer = None
+        if kirli is not None and self.im and boyanan is self.boyanan and len(eski) == len(imzalar) and eski[i][0][0] == imzalar[i][0][0] \
+                and eski[i][1] and imzalar[i][1] and eski[i + 1:] == imzalar[i + 1:] and not any(k.stil for k in katmanlar[self.kesim:]):  # efekt çevre piksellere bakar
+            r = (boyanan.matris() * T).mapRect(kirli)
+            yer = QRectF(r.x() * o, r.y() * o, r.width() * o, r.height() * o).toAlignedRect().adjusted(-3, -3, 3, 3) & self.im.rect()
+        if yer is None:
+            yer = QRect(0, 0, *boy)
+            if not self.im:
+                self.kagit = QImage(*boy, QImage.Format_RGB32)
+                self.kagit.setDevicePixelRatio(o)
+                self.kagit.fill(zemin)
+                c = QPainter(self.kagit)
+                c.fillRect(alan, kagit)
+                c.end()
+                self.im, self.ara = QImage(self.kagit), yuzey()
+        if not yer.isEmpty():
+            pay = yer.adjusted(-8, -8, 8, 8) & self.im.rect()  # Qt yüzeyin kenarında kesilen şeklin son sütununu yanlış boyuyor
+            x, y, w, h = pay.getRect()
+            # Karışım modları yalnızca katmanlar arasında işlesin diye ayrı bir yüzeyde birleştirilir.
+            if pay == self.im.rect():
+                ara = self.ara  # yeni yüzey ayırmak kopyalamaktan uzun sürer
+                dizi(ara)[:] = dizi(self.alt) if self.alt else 0
+            else:
+                ara = self.alt.copy(pay) if self.alt else bos(w, h)
+                ara.setDevicePixelRatio(o)
+            ciz(ara, katmanlar[self.kesim:], x, y)
+            x0, y0, w, h = yer.getRect()
+            yerinde = slice(y0, y0 + h), slice(x0, x0 + w)
+            dizi(self.im)[yerinde] = dizi(self.kagit)[yerinde]
+            c = QPainter(self.im)
+            c.setClipRect(QRectF(x0 / o, y0 / o, w / o, h / o))
+            c.drawImage(QPointF(x / o, y / o), ara)
+            c.end()
+        self.imzalar, self.boyanan = imzalar, boyanan
+        return self.im
+
+
 def yol_kirpmasi(katmanlar, i):
     """i. katman düz bir şekle kırpılıysa şeklin tuvaldeki yolu: PDF ve SVG'de vektör kırpma olur. Kırpma yola inmiyorsa None."""
     k, t = katmanlar[i], taban(katmanlar, i) if katmanlar[i].kirp else None
@@ -842,6 +1017,12 @@ def svg(katmanlar, w, h):
         if not k.gorunur or kirpma_gizli(katmanlar, i):
             continue
         kirpma = yol_kirpmasi(katmanlar, i)
+        if k.pers and not (k.ayar or k.stil or k.kirp):  # SVG'de perspektif yok: iki kat büyük resim olarak girer
+            d, im = k.kopya(), bos(2 * w, 2 * h)
+            d.opaklik, d.karisim = 1.0, "Normal"
+            katmanlari_ciz(im, [d], QTransform.fromScale(2, 2))
+            s.append(f'<g opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM[k.karisim]}">{_svg_resim(im, w, h, k.ad)}</g>')
+            continue
         if k.ayar or k.stil or k.kirp and kirpma is None:
             raise ValueError("Ayar katmanı, katman efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
         if kirpma is not None:
@@ -910,6 +1091,8 @@ def proje_bayt(w, h, katmanlar, modul=1):
                 bilgi[-1]["hareket"] = k.hareket
             if k.klasor:
                 bilgi[-1]["klasor"] = k.klasor
+            if k.pers:
+                bilgi[-1]["pers"] = k.pers
             if k.im:
                 b = QBuffer()
                 b.open(QBuffer.WriteOnly)
@@ -1061,6 +1244,10 @@ def proje_oku(yol, sinif=Katman):
                 k.gorunur, k.opaklik = bool(b["gorunur"]), min(max(_sayi_oku(b["opaklik"]), 0), 1)
                 k.karisim = b["karisim"] if b["karisim"] in KARISIM else "Normal"
                 k.olcek, k.aci = min(max(_sayi_oku(b["olcek"]), 0.01), 100), _sayi_oku(b["aci"]) % 360
+                if b.get("pers") and not ayar:
+                    k.pers = tuple(_sayi_oku(x) for x in b["pers"])
+                    if len(k.pers) != 6 or abs(k._pers(*k.boyut()).determinant()) < 1e-9:
+                        raise ValueError("perspektif geçersiz")
                 k.hareket = hareket.oku(b.get("hareket"))
                 k.klasor = klasor.oku(b.get("klasor"), KARISIM)
                 sonuc.append(k)
@@ -1106,10 +1293,12 @@ class Sahne(QWidget):
         self.basinc = self.son_basinc = 1.0  # çizim tabletinin kalemi: 0..1; farede hep 1
         self.basinc_boy, self.basinc_koyu = True, False  # basınç neyi değiştirir
         self.klasor, self.birlikte, self.birlikte_basla = None, [], []  # Ülgen: seçili klasörün numarası; birlikte taşınan katmanlar (klasörün içi ya da listede seçilenler)
+        self.kose_kipi, self.kose = False, None  # Ülgen: köşeler tek tek çekilir; çekilen köşenin sırası
         self.kilavuz = []               # taşırken yapışılan çizgiler: ("x" ya da "y", tuval konumu)
         self._sinir = None, None        # (anahtar, ekrandaki seçim çizgisi)
         self.karinca = QTimer(self, interval=200, timeout=self.update)
         self.fare = QPointF(-1, -1)
+        self.birlesim, self.kirli = Birlesim(), None  # kirli: son çizimden beri fırçanın değdiği yer; bilinmiyorsa None
         g = QPixmap(16, 16)
         g.fill(QColor("#9a9a9a"))
         c = QPainter(g)
@@ -1237,10 +1426,8 @@ class Sahne(QWidget):
             return [r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()] if r.isValid() else None, {}
         if self.arac != "tasi" or not k or k.ayar:
             return None, {}
-        w, h = k.boyut()
-        T = k.matris() * self.gorunus()
-        kose = [T.map(QPointF(x, y)) for x, y in ((0, 0), (w, 0), (w, h), (0, h))]
-        ust, orta = (kose[0] + kose[1]) / 2, T.map(QPointF(w / 2, h / 2))
+        kose = [self.gorunus().map(q) for q in k.koseler()]
+        ust, orta = (kose[0] + kose[1]) / 2, self.gorunus().map(QPointF(k.x, k.y))
         d = ust - orta
         boy = math.hypot(d.x(), d.y()) or 1
         return kose, {"boyut": kose, "dondur": [ust + d * (26 / boy)]}
@@ -1643,6 +1830,9 @@ class Sahne(QWidget):
             self.birlikte_basla = [(x, x.x, x.y) for x in self.birlikte]
             self.tut = self._tutulan_yer(pos)
             self.tutulan, self.basla = k, (q, k.x, k.y, k.olcek, k.aci)
+            if self.tut == "boyut" and self.foto and (self.kose_kipi or e.modifiers() & Qt.ControlModifier):
+                uzak = [(x - pos).manhattanLength() for x in self.tutamaclar()[1]["boyut"]]
+                self.tut, self.kose = "kose", (uzak.index(min(uzak)), k.koseler())
         else:
             k = self._boyanabilir()
             if not k:
@@ -1703,6 +1893,10 @@ class Sahne(QWidget):
             self.sekil = self.sekil + [q] if self.arac in ("kement", "hizli") else [self.sekil[0], q]
         elif self.tut == "boya":
             p = k.matris().inverted()[0].map(self.tuvale(pos))
+            if self.kirli is not None:
+                d, r = p - self.son, self.boy / k.olcek + 4
+                r += abs(d.x()) + abs(d.y()) if self.arac == "sivi" else 0
+                self.kirli |= QRectF(self.son, p).normalized().adjusted(-r, -r, r, r)
             if self.arac == "leke":
                 self.leke.append(p)
             elif self.arac == "sivi":
@@ -1718,6 +1912,9 @@ class Sahne(QWidget):
                 self.kilavuz = []
                 if not e.modifiers() & Qt.ControlModifier:
                     self._yapistir([o for o, _, _ in tasinan if not o.ayar])
+            elif self.tut == "kose":
+                i, n = self.kose
+                k.koselere_oturt([n[j] + (q - q0 if j == i else QPointF()) for j in range(4)])
             elif self.tut == "boyut":
                 ilk = math.hypot(q0.x() - x, q0.y() - y) or 1
                 k.olcek = min(max(olcek * math.hypot(q.x() - x, q.y() - y) / ilk, 0.01), 100)
@@ -1736,6 +1933,9 @@ class Sahne(QWidget):
                 self.bitti.emit("kalem")
         elif tut in ("tasi", "boyut", "dondur"):
             if (k.x, k.y, k.olcek, k.aci) != self.basla[1:]:
+                self.bitti.emit("tasi")
+        elif tut == "kose":
+            if k.koseler() != self.kose[1]:
                 self.bitti.emit("tasi")
         elif tut == "sekil":
             (a, b), self.sekil = self.sekil, None
@@ -1781,6 +1981,10 @@ class Sahne(QWidget):
         if self.arac != "tasi":
             self.update()
 
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.birlesim.birak()  # görünmeyen modül bellekte ekran boyu resim tutmasın
+
     # --- çizim ---
 
     def _iz(self, c, n):
@@ -1789,19 +1993,16 @@ class Sahne(QWidget):
         c.drawPolyline(n) if n.size() > 1 else c.drawPoint(n[0])
 
     def paintEvent(self, _):
-        c = QPainter(self)
-        c.fillRect(self.rect(), QColor(tema.FOTO_ZEMIN if self.foto else tema.TUVAL))
+        c, zemin = QPainter(self), QColor(tema.FOTO_ZEMIN if self.foto else tema.TUVAL)
         if not self.w:
+            c.fillRect(self.rect(), zemin)
             return
         T, o = self.gorunus(), self.devicePixelRatioF()
         alan = T.mapRect(self.alan())
-        # Karışım modları yalnızca katmanlar arasında işlesin diye ayrı bir yüzeyde birleştirilir.
-        ara = bos(round(self.width() * o), round(self.height() * o))
-        ara.setDevicePixelRatio(o)
         boyanan = self.katman() if self.tut == "boya" else None  # küçük kopyası her harekette yeniden üretilmesin
-        katmanlari_ciz(ara, self.cizilecek(), T, alan, lambda k: 1.0 if k is boyanan else self.olcek() * o)
-        c.fillRect(alan, self.kareli)
-        c.drawImage(QPointF(0, 0), ara)
+        boy = math.ceil(self.width() * o), math.ceil(self.height() * o)
+        c.drawImage(QPointF(0, 0), self.birlesim.al(self.cizilecek(), T, alan, boy, o, self.olcek() * o, zemin, self.kareli, boyanan, self.kirli))
+        self.kirli = QRectF() if boyanan else None
         c.setRenderHint(QPainter.Antialiasing)
         if self.secim is not None:
             self._karincalar(c, self._secim_cizgisi(T))
@@ -1842,7 +2043,7 @@ class Sahne(QWidget):
             c.setPen(QPen(VURGU, 1.6))
             c.setBrush(Qt.white)
             for q in t["boyut"]:
-                c.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
+                c.drawEllipse(q, 5, 5) if self.kose_kipi else c.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
             c.drawEllipse(t["dondur"][0], 5, 5)
             c.setBrush(Qt.NoBrush)
             if self.tut == "dondur" and self.tutulan:
@@ -2039,6 +2240,7 @@ class Studyo(klasor.Klasorlu, AnaPencere):
     VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
     uygulamayi_kapat = None  # pencere kapatılınca bütün Tayf'ı kapatan işlev; Fotoğraf penceresi verir
+    simgeler = {}  # listedeki küçük resimler; değişmeyen katmanınki yeniden çizilmez. Yerinde değiştirilmez
 
     def __init__(self):
         super().__init__()
@@ -2375,6 +2577,9 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         tek = [E(m, "Yazıyı düzenle...", lambda: self._yazi_duzenle(self.s.katman())), E(m, "Yatay çevir", lambda: self.ayna(True)),
                E(m, "Dikey çevir", lambda: self.ayna(False)), E(m, "Konum ve boyutu sıfırla", self.konum_sifirla)]
         if not self.CIZIM:
+            self.e_kose = E(m, "Köşelerinden çek (perspektif)", self._kose_kipi, "Ctrl+T", True)
+            self.e_pers_sil = E(m, "Perspektifi sıfırla", self.perspektif_sifirla, foto=False)
+        if not self.CIZIM:
             self.tek_katman += tek
         if not self.CIZIM:
             self._secim_menusu(cubuk.addMenu("&Seçim"))
@@ -2466,15 +2671,17 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         s = self.arac_ic = QHBoxLayout(kap)
         s.setContentsMargins(4, 0, 0, 0)
         s.setSpacing(12)
+        self.kose_ac = QCheckBox("Köşelerinden çek", toolTip="Köşeler tek tek çekilir: tasarımı ekrana, tabelaya ya da kutuya oturt (Ctrl+T)", visible=False)
+        self.kose_ac.clicked.connect(lambda ac: self._kose_kipi(ac))
         for o in (self.boy, self.yumusak, self.tolerans, self.kalinlik):
             o.ad.setMinimumWidth(0)
             o.ad.setMaximumWidth(108)
             o.cubuk.setMinimumWidth(48)
             o.setMaximumWidth(270)
-        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.boy, self.yumusak, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk):
+        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.boy, self.yumusak, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk, self.kose_ac):
             s.addWidget(o, 100 if isinstance(o, Kaydirici) else 0)
         s.addStretch(1)
-        for o in (self.sekil_tur, self.bitisik, self.dolu, self.renk):
+        for o in (self.sekil_tur, self.bitisik, self.dolu, self.renk, self.kose_ac):
             o.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         t.addWidget(kap)
 
@@ -2940,35 +3147,14 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.liste.blockSignals(True)
         self.liste.clear()
         self._klasor_tazele()
-        self.satirlar = self._satirlari_bul()
+        self.satirlar, simgeler = self._satirlari_bul(), {}
         for k in self.satirlar:  # en üstteki katman listenin başında
             if isinstance(k, int):
                 self.liste.addItem(self._klasor_satiri(k))
                 continue
-            simge, icerde = QIcon(), 18 if k.klasor and not self.CIZIM else 0
-            for kip, renk in ((QIcon.Normal, tema.YAZI), (QIcon.Selected, tema.YAZI if k.im else tema.VURGU)):
-                r = QPixmap.fromImage(k.im.scaled(32, 24, Qt.KeepAspectRatio)) if k.im else tema.simge(self._katman_simgesi(k), renk).pixmap(16, 16) if not k.vektor else self._kucuk(k)
-                if k.maske or k.kirp:
-                    ok, sol = 20 if k.kirp else 0, r
-                    r = QPixmap(ok + sol.width() * (2 if k.maske else 1) + (4 if k.maske else 0), sol.height())
-                    r.fill(Qt.transparent)
-                    c = QPainter(r)
-                    if ok:
-                        c.drawPixmap(0, (r.height() - 16) // 2, tema.simge("kirpma").pixmap(16, 16))
-                    c.drawPixmap(ok, 0, sol)
-                    if k.maske:
-                        g = k.maske.scaled(sol.size())
-                        c.drawImage(ok + sol.width() + 4, 0, QImage(g.constBits(), g.width(), g.height(), g.bytesPerLine(), QImage.Format_Grayscale8))
-                    c.end()
-                if icerde:  # klasörün içindeki girintili durur
-                    sol, o = r, r.devicePixelRatio()
-                    r = QPixmap(round(sol.width() + icerde * o), sol.height())
-                    r.setDevicePixelRatio(o)
-                    r.fill(Qt.transparent)
-                    c = QPainter(r)
-                    c.drawPixmap(icerde, 0, sol)
-                    c.end()
-                simge.addPixmap(r, kip)
+            icerde = 18 if k.klasor and not self.CIZIM else 0
+            anahtar = k.imza(), icerde, tema.YAZI, tema.VURGU
+            simge = simgeler[anahtar] = simgeler.get(anahtar) or self.simgeler.get(anahtar) or self._satir_simgesi(k, icerde)
             i = QListWidgetItem(simge, k.ad)
             if k.kirp:
                 i.setToolTip("Alttakine kırpılı: yalnız onun dolu yerinde görünür")
@@ -2976,6 +3162,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             i.setFlags(i.flags() | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
             i.setCheckState(Qt.Checked if k.gorunur else Qt.Unchecked)
             self.liste.addItem(i)
+        self.simgeler = simgeler
         if s.klasor:
             self.liste.setCurrentRow(self.satirlar.index(s.klasor))
         elif s.katman():
@@ -3001,6 +3188,34 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             self.setWindowTitle(f"{'' if self.sira == self.kayitli else '* '}{self.ad} - {self.AD}")
         self._yakinlik_yaz()
         s.update()
+
+    def _satir_simgesi(self, k, icerde):
+        """Katmanın listedeki küçük resmi; icerde: klasörün içindekinin girintisi."""
+        simge = QIcon()
+        for kip, renk in ((QIcon.Normal, tema.YAZI), (QIcon.Selected, tema.YAZI if k.im else tema.VURGU)):
+            r = QPixmap.fromImage(k.im.scaled(32, 24, Qt.KeepAspectRatio)) if k.im else tema.simge(self._katman_simgesi(k), renk).pixmap(16, 16) if not k.vektor else self._kucuk(k)
+            if k.maske or k.kirp:
+                ok, sol = 20 if k.kirp else 0, r
+                r = QPixmap(ok + sol.width() * (2 if k.maske else 1) + (4 if k.maske else 0), sol.height())
+                r.fill(Qt.transparent)
+                c = QPainter(r)
+                if ok:
+                    c.drawPixmap(0, (r.height() - 16) // 2, tema.simge("kirpma").pixmap(16, 16))
+                c.drawPixmap(ok, 0, sol)
+                if k.maske:
+                    g = k.maske.scaled(sol.size())
+                    c.drawImage(ok + sol.width() + 4, 0, QImage(g.constBits(), g.width(), g.height(), g.bytesPerLine(), QImage.Format_Grayscale8))
+                c.end()
+            if icerde:  # klasörün içindeki girintili durur
+                sol, o = r, r.devicePixelRatio()
+                r = QPixmap(round(sol.width() + icerde * o), sol.height())
+                r.setDevicePixelRatio(o)
+                r.fill(Qt.transparent)
+                c = QPainter(r)
+                c.drawPixmap(icerde, 0, sol)
+                c.end()
+            simge.addPixmap(r, kip)
+        return simge
 
     @staticmethod
     def _kucuk(k):
@@ -3069,6 +3284,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             e.setEnabled(maske)
         if not self.CIZIM:
             self.e_kirp.setChecked(bool(k and k.kirp))
+            self.e_pers_sil.setEnabled(bool(k and k.pers and not self.s.birlikte))
             self._klasor_goster()
 
     def _yakinlik_yaz(self):
@@ -3138,10 +3354,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.boy.setVisible(ad in ("firca", "silgi", "leke", "klon", "sivi", "hizli"))
         self.yumusak.setVisible(ad in ("firca", "silgi", "klon"))
         self.tolerans.setVisible(ad == "degnek")
+        self.kose_ac.setVisible(ad == "tasi" and not self.CIZIM)
         self.bitisik.setVisible(ad == "degnek")
         for o in (self.sekil_tur, self.kalinlik, self.dolu):
             o.setVisible(ad == "sekil")
-        self.statusBar().showMessage(IPUCU[ad])
+        self.statusBar().showMessage(KOSE_IPUCU if ad == "tasi" and self.s.kose_kipi else IPUCU[ad])
         self.s.update()
 
     def arac_dugmesi(self, ad):
@@ -3678,7 +3895,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         d = k.kopya()
         d.opaklik, d.karisim, d.gorunur, d.stil, d.klasor = 1.0, "Normal", True, None, None  # efekti canlı kalır; gölgesine de kırpılmasın
         k.im, k.yazi, k.vektor = birlestir([d], self.s.w, self.s.h), None, None
-        k.x, k.y, k.olcek, k.aci = self.s.w / 2, self.s.h / 2, 1.0, 0.0
+        k.x, k.y, k.olcek, k.aci, k.pers = self.s.w / 2, self.s.h / 2, 1.0, 0.0, None
         self.adim()
 
     def ayna(self, yatay):
@@ -3700,7 +3917,21 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
 
     def konum_sifirla(self):
         k = self.s.katman()
-        k.x, k.y, k.olcek, k.aci = self.s.w / 2, self.s.h / 2, 1.0, 0.0
+        k.x, k.y, k.olcek, k.aci, k.pers = self.s.w / 2, self.s.h / 2, 1.0, 0.0, None
+        self.adim()
+
+    def _kose_kipi(self, ac):
+        """Açıkken taşıma aracının köşeleri boyutlandırmaz, tek tek çekilir."""
+        if ac and self.s.arac != "tasi":
+            self._arac("tasi")
+        self.s.kose_kipi = ac
+        self.e_kose.setChecked(ac)
+        self.kose_ac.setChecked(ac)
+        self.statusBar().showMessage(KOSE_IPUCU if ac else IPUCU["tasi"])
+        self.s.update()
+
+    def perspektif_sifirla(self):
+        self.s.katman().pers = None
         self.adim()
 
     def _yazi_tikla(self, q):
