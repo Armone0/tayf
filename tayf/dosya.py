@@ -351,7 +351,7 @@ def _cerceve_boyut(w, h, s):
 
 
 def susle(c, s):
-    """Fotoğrafa filigran basar, sonra çevresine çerçeve ekler. c değişmez."""
+    """Fotoğrafa filigran basar, sonra çevresine çerçeve ekler. c değişmez; saydam (RGBA) olabilir, o zaman çerçeve verilmez."""
     c = _filigran(c, s)
     h, w = c.shape[:2]
     W, H = _cerceve_boyut(w, h, s)
@@ -399,6 +399,12 @@ def _filigran(c, s):
     alfa = a[..., 3:] / 255 * (s["saydam"] / 100)
     c = c.copy()
     yer = c[y:y + r.height, x:x + r.width]
+    if c.shape[2] == 4:  # saydam zemin: filigran boş yerde de görünür
+        alt = yer[..., 3:] / np.float32(255) * (1 - alfa)
+        dolu = alt + alfa
+        yer[..., :3] = (yer[..., :3] * alt + a[..., :3] * alfa) / np.maximum(dolu, 1e-6) + 0.5
+        yer[..., 3:] = dolu * 255 + 0.5
+        return c
     yer[:] = yer * (1 - alfa) + a[..., :3] * (np.iinfo(c.dtype).max / 255) * alfa + 0.5
     return c
 
@@ -474,27 +480,29 @@ def disa_aktar(kaynak_yol, hedef, im, p, kalite=92, uzun=0, exif=b"", sus=None, 
         c = susle(c, sus)
     if c.dtype == np.uint16 and not on_alti:
         c = cv2.convertScaleAbs(c, alpha=255 / 65535)
-    tampon = io.BytesIO()
     if on_alti:
         ok, veri = cv2.imencode(".tif", cv2.cvtColor(c, cv2.COLOR_RGB2BGR, dst=c))
         if not ok:
             raise OSError("TIFF oluşturulamadı.")
         bayt_yaz(hedef, tiff_bilgi(veri, exif))
         return
+    resim_yaz(hedef, c, kalite, exif, en_cok)
+
+
+def resim_yaz(hedef, c, kalite=92, exif=b"", en_cok=0):
+    """uint8 resmi uzantısına göre JPEG, WebP ya da PNG yazar; WebP ve PNG saydam (RGBA) olabilir."""
+    tur = Path(hedef).suffix.lower()
+    if tur in (".jpg", ".jpeg"):
+        veri = _sikistir(c, "JPEG", kalite, en_cok, **({"exif": exif} if 0 < len(exif) < 65000 else {}))  # JPEG'de EXIF sınırı 64 KB
+    elif tur == ".webp":
+        veri = _sikistir(c, "WEBP", kalite, en_cok, **({"exif": exif} if exif else {}))
+    elif tur == ".png":
+        tampon = io.BytesIO()
+        Image.fromarray(c).save(tampon, "PNG", icc_profile=SRGB.tobytes(), **({"exif": exif} if exif else {}))
+        veri = tampon.getbuffer()
     else:
-        r = Image.fromarray(c)
-        if tur in (".jpg", ".jpeg"):
-            ek = {"exif": exif} if 0 < len(exif) < 65000 else {}  # JPEG'de EXIF sınırı 64 KB
-            bayt_yaz(hedef, _sikistir(c, "JPEG", kalite, en_cok, **ek))
-            return
-        elif tur == ".webp":
-            bayt_yaz(hedef, _sikistir(c, "WEBP", kalite, en_cok, **({"exif": exif} if exif else {})))
-            return
-        elif tur == ".png":
-            r.save(tampon, "PNG", icc_profile=SRGB.tobytes(), **({"exif": exif} if exif else {}))
-        else:
-            raise ValueError("Desteklenmeyen biçim: " + tur)
-    bayt_yaz(hedef, tampon.getbuffer())
+        raise ValueError("Desteklenmeyen biçim: " + tur)
+    bayt_yaz(hedef, veri)
 
 
 def lut_sakla(ad, metin):

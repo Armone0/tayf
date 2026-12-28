@@ -153,7 +153,7 @@
   {"id": "2.1", "ad": "Katmanı dört köşesinden çekme", "m": "ulgen", "d": "bitti", "ilgili": ["katman"], "pr": 222},
   {"id": "2.2", "ad": "Mockup: telefon, tabela, kupa, tişört", "m": "mockup", "d": "simdi", "bekler": ["2.1"], "onay": "mockup görselleri"},
   {"id": "2.3", "ad": "Mockup'a gönder", "m": "tulpar", "d": "plan", "bekler": ["2.2"], "ilgili": ["gonder"], "not": "Ulukayın'dan da gönderilecek."},
-  {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "plan", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara."}
+  {"id": "2.4", "ad": "Toplu iş kaydı", "m": "ayzit", "d": "bitti", "not": "Arka planı sil, zemin koy, boyutlandır, filigran ekle, kaydet; seçili bütün fotoğraflara. Adımlar adla saklanır, başlamadan denenir.", "pr": 223}
 ]},
 {"id":"faz3","no":"Faz 3","ad":"Tasarım ve şablonlar","tarih":"","ozet":"Marka, şablon ve yazı stilleri bitti; üç küçük iş kaldı.","isler":[
   {"id": "3.1", "ad": "Marka seti: renk, yazı tipi, logo", "m": "tasarim", "d": "bitti", "not": "Birden çok marka saklanır, tasarıma tek tıkla uygulanır.", "pr": 142},

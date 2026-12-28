@@ -46,6 +46,7 @@ import kutucek
 import simgehalka
 import tema
 import tepsi
+import toplu
 import video
 import yapay
 import zeka
@@ -68,6 +69,7 @@ from pikselciz import PikselPenceresi
 from tahtaciz import TahtaPenceresi
 from videociz import VideoPenceresi
 from tasarimciz import Tasarim
+from toplupencere import TopluPenceresi
 
 VERI = moduller.VERI
 BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
@@ -145,6 +147,7 @@ class Pencere(AnaPencere):
         self.hazir_isci.bitti.connect(self._hazir_geldi)
         self.kopya_isci, self.kiyas = Isci(self, True), None  # kiyas: Yan yana'nın solunda duran kopyanın sırası, None öncesi
         self.kopya_isci.bitti.connect(self._kopyalar_geldi)
+        self.toplu_isci = Isci(self, True)  # toplu iş penceresinin önizlemesi
         self.kars_isci = Isci(self, False)  # iki fotoğrafı karşılaştırma penceresinin
         self.buyuyen, self.buyutme_dur = None, False
         self.buyudu.connect(lambda o: self.bildir(f"Yapay zekâ işliyor: %{o * 100:.0f} · durdurmak için aynı menüye yeniden bas"))
@@ -214,6 +217,8 @@ class Pencere(AnaPencere):
         g.aboutToShow.connect(lambda: self.e_katmana.setEnabled(bool(self.foto) and self._ulgen_dolu()))
         m.addSeparator()
         self.e_aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
+        self.e_toplu = E(m, "Toplu iş...", self.toplu_is, "Ctrl+Shift+T")
+        self.e_toplu.setIcon(tema.simge("adimlar"))
         self.e_durdur = E(m, "Dışa aktarmayı durdur", self._aktarmayi_durdur, foto=False)
         self.e_durdur.setEnabled(False)
         E(m, "Dışa aktarma kuyruğu...", self.kuyruk_ac, "Ctrl+Shift+E", foto=False)
@@ -273,7 +278,8 @@ class Pencere(AnaPencere):
                                E(y, "Seçili fotoğraflarda netliği birleştir (odak)", self.odak),
                                E(y, "Seçili fotoğraflardan panorama yap", self.panorama),
                                E(y, "Seçili fotoğraflardan uzun pozlama yap", self.uzun_pozlama),
-                               E(y, "Seçili gece çekimlerinden yıldız izi yap", self.yildiz_izi)])
+                               E(y, "Seçili gece çekimlerinden yıldız izi yap", self.yildiz_izi),
+                               self.e_toplu])
         y = m.addMenu("Döndür ve çevir")
         sol = E(y, "Sola döndür", lambda: self._geometri(islem.dondur, -1), "Ctrl+Left")
         sag = E(y, "Sağa döndür", lambda: self._geometri(islem.dondur, 1), "Ctrl+Right")
@@ -2532,20 +2538,38 @@ class Pencere(AnaPencere):
         self._aktar_ekle(hedef, lambda: dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, exif, sus, en_cok, keskin))
 
     def _toplu_aktar(self, yollar, klasor, uz, kalite, uzun, bilgi, sus=None, en_cok=0, keskin=""):
-        """bilgi: DisaAktarPenceresi.bilgi(). Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
+        """bilgi: DisaAktarPenceresi.bilgi()."""
+        def yap(yol, hedef, p):
+            im, exif = dosya.ac(yol)
+            dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, dosya.bilgi_yaz(exif, *bilgi), sus, en_cok, keskin)
+        self._sirala(yollar, lambda yol: klasor / f"{yol.stem}_duzenli{uz}", yap)
+
+    def _sirala(self, yollar, adla, yap):
+        """Fotoğrafları dışa aktarma sırasına koyar: yap(yol, hedef, ayarları). Var olan hiçbir dosyanın üstüne yazmaz; ad doluysa sonuna sayı ekler."""
         for yol in yollar:
             try:
                 p = copy.deepcopy(self.p) if yol == self.yol else dosya.ayar_oku(yol)[0]
             except OSError as e:
                 self.aktar["hatalar"].append(f"{yol.name}: ayarı okunamadı ({e.strerror})")
                 continue
-            hedef = dosya.bos_ad(klasor / f"{yol.stem}_duzenli{uz}", self.aktar["hedefler"])
-
-            def is_(yol=yol, hedef=hedef, p=p):
-                im, exif = dosya.ac(yol)
-                dosya.disa_aktar(yol, hedef, im, p, kalite, uzun, dosya.bilgi_yaz(exif, *bilgi), sus, en_cok, keskin)
-            self._aktar_ekle(hedef, is_)
+            hedef = dosya.bos_ad(adla(yol), self.aktar["hedefler"])
+            self._aktar_ekle(hedef, lambda yol=yol, hedef=hedef, p=p: yap(yol, hedef, p))
         self._aktar_goster()
+
+    def toplu_is(self):
+        """Adımları bir kez sorar, seçili fotoğrafların hepsini dışa aktarma sırasına koyar."""
+        self._durdu()
+        acik, acik_p = self.yol, copy.deepcopy(self.p)
+
+        def ac(yol):
+            p = acik_p if yol == acik else dosya.ayar_oku(yol)[0]
+            return islem.isle(islem.kucult(dosya.ac(yol)[0], 1200), p, tur=np.uint8)
+        hepsi = [i.data(Qt.UserRole) for i in map(self.serit.item, range(self.serit.count())) if not i.isHidden()]
+        d = TopluPenceresi(self, self.toplu_isci, VERI / "toplu.json", self._secili() or [self.yol], hepsi or [self.yol], self.yol, ac)
+        if d.exec_() == QDialog.Accepted:
+            t = d.son  # sıradaki işler pencereyi ve önizleme resimlerini bellekte tutmasın
+            self._sirala(d.yollar(), lambda yol: toplu.hedef(yol, t), lambda yol, hedef, p: toplu.uygula(yol, hedef, p, t))
+        d.deleteLater()
 
     def kuyruk_ac(self):
         self.kuyruk_pencere = self.kuyruk_pencere or KuyrukPenceresi(self, self.kuyruk, self._aktar_iptal)
@@ -3467,10 +3491,10 @@ class Pencere(AnaPencere):
         for p in filter(None, (self.muzik, self.pdf, self.video)):
             p.bitir()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci):
             i.bosalt()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
-                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.coklu_isci, self.aktar_isci):
+                  self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci, self.aktar_isci):
             i.kapat()  # süren dışa aktarma yarım kalmasın
         for p in moduller:
             if p.kurtar_isci:
