@@ -1050,11 +1050,17 @@ def svg(katmanlar, w, h):
                 if dolgu:
                     s.append(yol(d, dolgu))
                 s += yol(_svg_yol(cizgi), None, v["cizgi"], v["kalinlik"], **bicim), yol(_svg_yol(uclar), v["cizgi"], kural="nonzero")
-        elif k.yazi and k.yazi.get("efekt"):  # ışıltı, yankı gibi efektlerin SVG karşılığı yok: iki kat büyük resim olarak girer
+        elif k.yazi and k.yazi.get("efekt") and k.yazi["efekt"]["tur"] != "gecis":  # ışıltı, yankı gibi efektlerin SVG karşılığı yok: iki kat büyük resim olarak girer
             _, im = k._yazi_resmi(2)
             s.append(_svg_resim(im, *k.boyut(), k.ad))
         elif k.yazi:
-            y, d = k.yazi, _svg_yol(k._yazi_yolu())
+            y, harfler = k.yazi, k._yazi_yolu()
+            d, dolgu = _svg_yol(harfler), y["renk"]
+            if y.get("efekt"):
+                a, b = yaziefekt.gecis_ucu(harfler, y["efekt"])
+                s.append(f'<linearGradient id="r{i}" gradientUnits="userSpaceOnUse" x1="{a.x():.3f}" y1="{a.y():.3f}" x2="{b.x():.3f}" y2="{b.y():.3f}">'
+                         f'<stop offset="0" stop-color="{dolgu}"/><stop offset="1" stop-color="{y["efekt"]["renk"]}"/></linearGradient>')
+                dolgu = f"url(#r{i})"
             kenar = 2 * y.get("kenar", 0)
             if y.get("golge"):
                 kay = y["boy"] * 0.05
@@ -1064,7 +1070,7 @@ def svg(katmanlar, w, h):
                              f' transform="translate({kay:.3f} {kay:.3f})" opacity="0.75" filter="url(#g{i})"'))
             if kenar:
                 s.append(yol(d, None, y.get("kenar_renk", "#000000"), kenar, "nonzero", "round"))
-            s.append(yol(d, y["renk"], kural="nonzero"))
+            s.append(yol(d, dolgu, kural="nonzero"))
         else:
             a = dizi(k.im)[:, :k.im.width()].copy()  # QImage belleği kopyalamaz, dizi yaşamalı
             if k.maske:
@@ -2430,6 +2436,7 @@ class Studyo(klasor.Klasorlu, AnaPencere):
             v.addLayout(s)
             v.addWidget(self.geri_ayir_d)
         d.addWidget(self.vektor_panel)
+        self._yazi_gor_kur(d)
         self.ayar_ic, self.ayar_kurulu, self.kanal = QVBoxLayout(), None, 0
         self.ayar_ic.setSpacing(5)
         v = kart(d, "Ayar")
@@ -2538,6 +2545,29 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         dok.setWidget(self.panel)
         self.addDockWidget(Qt.RightDockWidgetArea, dok)
         self.resizeDocks([dok], [310], Qt.Horizontal)
+
+    def _yazi_gor_kur(self, d):
+        """Seçili yazının görünüşü: hazır efekt (renk geçişi, gölge, neon...), dış çizgi ve düz gölge."""
+        f = kart(d, "Yazı görünüşü")
+        self.yazi_gor_panel = f.parentWidget()
+        self.efekt_tur = QComboBox()
+        self.efekt_tur.setAccessibleName("Yazı efekti")
+        self.efekt_tur.addItem("Efekt yok", None)
+        for tur, (ad, *_) in yaziefekt.TURLER.items():
+            self.efekt_tur.addItem("Renk geçişi" if tur == "gecis" else ad, tur)
+        self.efekt_tur.activated.connect(lambda _: self.efekt_sec(self.efekt_tur.currentData()))
+        f.addWidget(self.efekt_tur)
+        self.efekt_panel, self.efekt_kurulu, self.efekt_kutu = QWidget(objectName="bosluk"), None, {}
+        QVBoxLayout(self.efekt_panel).setContentsMargins(0, 0, 0, 0)
+        f.addWidget(self.efekt_panel)
+        self.yazi_kenar = Kaydirici("Dış çizgi", 0, 200, 1, 0, arac=True, birim=" px")
+        self.yazi_kenar.degisti.connect(lambda v: self._yazi_gor_yaz(lambda y: {"kenar": round(v)}))
+        self.yazi_kenar_renk, self.yazi_golge = QPushButton(" Çizgi rengi"), QCheckBox("Gölge")
+        self.yazi_kenar_renk.clicked.connect(self._yazi_kenar_rengi)
+        self.yazi_golge.clicked.connect(lambda ac: self._yazi_gor_yaz(lambda y: {"golge": ac}))
+        self.yazi_golge.setToolTip("Hafif, siyah gölge. Rengi ve uzaklığı ayarlanan gölge için efektlerden Gölge'yi seç.")
+        for o in (self.yazi_kenar, self.yazi_kenar_renk, self.yazi_golge):
+            f.addWidget(o)
 
     def _menu_kur(self):
         E, cubuk = self._eylem, self.menuBar()
@@ -3314,6 +3344,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 o.setVisible(bool(v["cizgi"]) and not all(y["kapali"] for y in v["yollar"]))
                 o.setCurrentIndex(o.findData(u))
             self.geri_ayir_d.setVisible(self.CIZIM and bool(v.get("parcalar")))
+        self._yazi_gor_goster(k)
         maske = bool(k and k.maske)
         self.maske_ekle_d.setVisible(bool(k and (k.im or k.ayar) and not maske))
         self.arka_sil_d.setVisible(bool(k and k.im) and not self.CIZIM)
@@ -3546,6 +3577,78 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         r = QColorDialog.getColor(QColor(self.s.katman().vektor[alan] or self.s.renk), self, baslik)
         if r.isValid():
             self._vektor_yaz(**{alan: r.name()})
+
+    # --- yazının görünüşü ---
+
+    def _yazi_uygula(self, k, d):
+        """Yazının alanlarını değiştirir; ortası yerinde kalır."""
+        k.yazi = {**k.yazi, **d}
+        k.degisti()
+
+    def _yazi_gor_yaz(self, f):
+        """Seçili yazılara f(yazı) alanlarını yazar."""
+        for x in self._hedefler():
+            if x and x.yazi:
+                self._yazi_uygula(x, f(x.yazi))
+        self.s.update()
+        self.bekle.start()
+        self._katman_goster()
+
+    def efekt_sec(self, tur):
+        self._yazi_gor_yaz(lambda y: {"efekt": tur and yaziefekt.yeni(tur, y["renk"])})
+
+    def _efekt_ayarla(self, alan, v):
+        """Kaydırıcı yalnız aynı efekti taşıyan yazılara işler."""
+        tur = self.efekt_kurulu
+        self._yazi_gor_yaz(lambda y: {"efekt": {**y["efekt"], alan: v}} if (y.get("efekt") or {}).get("tur") == tur else {})
+
+    def _efekt_rengi(self, alan, ad):
+        r = QColorDialog.getColor(QColor(self.s.katman().yazi["efekt"][alan]), self, ad)
+        if r.isValid():
+            self._efekt_ayarla(alan, r.name())
+
+    def _yazi_kenar_rengi(self):
+        r = QColorDialog.getColor(QColor(self.s.katman().yazi.get("kenar_renk", "#000000")), self, "Dış çizginin rengi")
+        if r.isValid():
+            self._yazi_gor_yaz(lambda y: {"kenar_renk": r.name()})
+
+    def _yazi_gor_goster(self, k):
+        y = k and k.yazi
+        self.yazi_gor_panel.setVisible(bool(y))
+        if not y:
+            return
+        self.yazi_gor_panel.setEnabled(not k.kilit)
+        self._efekt_goster(y.get("efekt"))
+        cizgili = self.efekt_kurulu not in ("bos", "kayik")  # içi boş yazı zaten çizgiden ibaret
+        self.yazi_kenar.yaz(y.get("kenar", 0))
+        self.yazi_kenar.setVisible(cizgili)
+        self.yazi_kenar_renk.setVisible(cizgili and bool(y.get("kenar")))
+        self.yazi_kenar_renk.setIcon(tema.renk_simgesi(y.get("kenar_renk", "#000000")))
+        self.yazi_golge.setChecked(bool(y.get("golge")))
+        self.yazi_golge.setVisible(self.efekt_kurulu in (None, "gecis"))
+
+    def _efekt_goster(self, e):
+        """Seçili yazının efekti ve yalnız o efektin ayarları."""
+        tur = e["tur"] if e else None
+        self.efekt_tur.setCurrentIndex(self.efekt_tur.findData(tur))
+        if self.efekt_kurulu != tur:
+            d = self.efekt_panel.layout()
+            while d.count():
+                o = d.takeAt(0).widget()
+                o.hide()
+                o.deleteLater()
+            self.efekt_kurulu, self.efekt_kutu = tur, {}
+            for a, ad, _ in yaziefekt.TURLER[tur][1] if tur else ():
+                b = self.efekt_kutu[a] = QPushButton(f" {ad}")
+                b.clicked.connect(lambda _, a=a, ad=ad: self._efekt_rengi(a, ad))
+                d.addWidget(b)
+            for a, ad, az, cok, ilk in yaziefekt.TURLER[tur][2] if tur else ():
+                b = self.efekt_kutu[a] = Kaydirici(ad, az, cok, 1, ilk, arac=True)
+                b.degisti.connect(lambda v, a=a: self._efekt_ayarla(a, v))
+                d.addWidget(b)
+        self.efekt_panel.setVisible(bool(tur))
+        for a, b in self.efekt_kutu.items():
+            b.yaz(e[a]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(e[a]))
 
     # --- ayar katmanı ve efektler ---
 
