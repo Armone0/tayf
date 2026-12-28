@@ -166,7 +166,7 @@ class _Yerel(QTextDocument):
 def _md_etiketleri(metin):
     """Qt, Markdown'ın içindeki kapanmayan HTML etiketinden (<br> gibi) sonraki bütün yazıyı yutar: etiketler kapatılır ya da atılır."""
     kod = r"(?ms)^(?: {4}|\t).*?$|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*\s*?$|\Z)|(`+)(?!`).+?(?<!`)\2(?!`)"
-    ara = re.compile(kod + r"|!\[\](?=\()|<!--.*?-->|<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s[^<>]*?)?)\s*(/?)>")
+    ara = re.compile(kod + r"|!\[\](?=\()|<!--.*?-->|<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s[^<>]*?)?)\s*(/?)>|^ {0,3}\|?(?: *:?-+:? *\|)+(?: *:?-+:?)?[ \r]*$")
     say = Counter()
     for m in ara.finditer(metin):
         if m[4] and not m[6]:
@@ -174,10 +174,12 @@ def _md_etiketleri(metin):
 
     def degis(m):
         if m[4] is None:
+            if re.fullmatch(r"[ |:\r-]+", m[0]) and "|" in m[0]:
+                return re.sub("-+", "---", m[0])  # Qt 5.15.2 tablonun üç çizgiden kısa ayırıcısını tanımaz
             return "![görsel]" if m[0] == "![]" else "" if m[0].startswith("<!--") else m[0]  # Qt adsız görseli atlar
         ad = m[4].lower()
         if ad in ("br", "img", "hr", "input", "wbr"):
-            return "" if m[3] or ad in ("input", "wbr") else f"<{ad}{m[5]}/>"
+            return "" if m[3] or ad in ("input", "wbr") else f"<{ad}{m[5]} />"  # boşluksuz <br/> Qt 5.15.2'de yutulur
         return "" if say[ad] and not m[6] else m[0]
     return ara.sub(degis, metin)
 

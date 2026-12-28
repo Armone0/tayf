@@ -185,7 +185,7 @@ def test_belge(d):
     d = ornekler(d / "belge")
     docx_yap(d / "rapor.docx")
     Image.new("RGB", (400, 100), (250, 0, 0)).save(d / "kirmizi.png")
-    (d / "not.md").write_text("# Başlık\n\nilk satır<br>ikinci `a <br> b`\n\n- madde\n\n![](kirmizi.png)\n\n![](https://example.com/x.png)\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nson söz\n", encoding="utf-8")
+    (d / "not.md").write_text("# Başlık\n\nilk satır<br>ikinci `a <br> b`\n\n- madde\n\n![](kirmizi.png)\n\n![](https://example.com/x.png)\n\n| A | B |\n|-|:-:|\n| 1 | 2<br/>3 |\n\nson söz\n", encoding="utf-8")
     (d / "sayfa.html").write_bytes('<meta charset="windows-1254"><h1>Şöyle</h1><p style="color:#0000ff">mavi çığ</p>'.encode("cp1254"))
     once = ozetler(d)
 
@@ -216,7 +216,7 @@ def test_belge(d):
     assert '<meta charset="utf-8">' in m and 'colspan="2"' in m and "Işıklı Başlık" in m
     yap("not.md", ".docx")
     m = C.cevir(d / C.KLASOR / "not.docx", ayar(belge=".txt"))[0][0].read_text(encoding="utf-8-sig")
-    assert "ilk satır\nikinci a <br> b" in m and "• madde" in m and "1\t2" in m and m.rstrip().endswith("son söz"), m
+    assert "ilk satır\nikinci a <br> b" in m and "• madde" in m and "1\t2" in m and "23" not in m and m.rstrip().endswith("son söz"), m
     with zipfile.ZipFile(d / C.KLASOR / "not.docx") as z:
         assert [a for a in z.namelist() if "media" in a] and all(ElementTree.fromstring(z.read(a)) is not None for a in z.namelist() if a.endswith((".xml", ".rels")))
     y, notlar = yap("not.md", ".png")
