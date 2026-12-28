@@ -859,7 +859,7 @@ class DuzenStudyo(Studyo):
             for k in katmanlar:
                 k.x, k.y = k.x + self.s.w * 0.02, k.y + self.s.w * 0.02
         for k in katmanlar:
-            k.grup, k.kilit, k.bagli = en_cok + 1 + eski.index(k.grup) if k.grup else 0, False, None
+            k.grup, k.kilit = en_cok + 1 + eski.index(k.grup) if k.grup else 0, False
         katmanlar[0].kirp = False
         i = grup_sonu(L, next(i for i, x in enumerate(L) if x is secili[-1])) if secili else len(L)
         L[i:i] = katmanlar
@@ -909,6 +909,8 @@ class DuzenStudyo(Studyo):
 
     def _pano_ekle(self, bayt):
         _, _, katmanlar = proje_oku(io.BytesIO(bayt), self.METIN)
+        for k in katmanlar:
+            k.bagli = None
         orta = kutusu(katmanlar).center()
         if not QRectF(0, 0, self.s.w, self.s.h).contains(orta):  # daha büyük bir sayfadan geldi
             for k in katmanlar:
@@ -932,9 +934,10 @@ class DuzenStudyo(Studyo):
             k = L[i]
         return k if k and not k.kilit and cerceve_olur(k) else None
 
-    def foto_koy(self, im, ad, cerceve=None):
-        """Fotoğrafı çerçeveyi dolduracak boyda içine koyar; çerçevede fotoğraf varsa yerine geçer. Çerçevesiz: ortaya ekler."""
+    def foto_koy(self, im, ad, cerceve=None, bagli=None):
+        """Fotoğrafı çerçeveyi dolduracak boyda içine koyar; çerçevede fotoğraf varsa yerine geçer. Çerçevesiz: ortaya ekler. bagli: Katman.bagli"""
         k, L = Katman(ad, self.s.w / 2, self.s.h / 2, im), self.s.katmanlar
+        k.bagli = bagli
         if not cerceve:
             k.olcek = min(1, self.s.w * 0.8 / im.width(), self.s.h * 0.8 / im.height())
             self._ekle([k])
