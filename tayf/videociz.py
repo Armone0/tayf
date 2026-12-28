@@ -22,6 +22,7 @@ import tema
 import video
 import videoefekt
 import videomaske
+import videoses
 import videoyazi
 from katman import Studyo
 from motor import Calar
@@ -329,6 +330,7 @@ class VideoPenceresi(AnaPencere):
         self._klip_kartlari(d)
         self._yazi_karti(d)
         self._muzik_karti(d)
+        self._ses_karti(d)
         k = bolum(d, "Renk göstergesi", False)
         self.gosterge_tur, self.gosterge, self.dalga = QComboBox(), Histogram(), QLabel()
         self.gosterge_tur.setAccessibleName("Gösterge")
@@ -381,6 +383,44 @@ class VideoPenceresi(AnaPencere):
         self.m_anahtarlar = Anahtarlar(self, ("ses",))
         for o in (self.m_ad, self.m_bilgi, self._elmasli(self.m_ses, "Ses", ("ses",)), self.m_anahtarlar, self.m_gir, self.m_cik, self.m_kis):
             k.addWidget(o)
+
+    def _ses_karti(self, d):
+        """Seçili klibin ya da müziğin ses ayarları."""
+        k = bolum(d, "Ses ayarları", False)
+        self.ses_kart = k.kart
+        self.fx_hazir = QComboBox()
+        self.fx_hazir.setAccessibleName("Hazır ses ayarı")
+        self.fx_hazir.addItems(["Hazır ayar seç...", *videoses.HAZIR])
+        self.fx_hazir.activated[str].connect(lambda ad: ad in videoses.HAZIR and self._fx_yaz(True, dict(videoses.HAZIR[ad])))
+        k.addWidget(self.fx_hazir)
+        self.fx_kaydiricilari = {}
+        for ad, (yazi, az, cok) in videoses.AYARLAR.items():
+            if cok > 1:
+                o = self.fx_kaydiricilari[ad] = Kaydirici(yazi, az, cok, 1, 0, birim=" dB" if az else "%")
+                o.degisti.connect(lambda v, a=ad: self._fx_yaz(False, {**self._oge()["ses_fx"], a: int(v)}))
+                k.addWidget(o)
+        self.fx_esitle = QCheckBox(videoses.AYARLAR["esitle"][0])
+        self.fx_esitle.setToolTip("Sessiz çekimi yükseltir, bağıranı kısar; bütün klipler aynı yükseklikte duyulur")
+        self.fx_esitle.clicked.connect(lambda v: self._fx_yaz(True, {**self._oge()["ses_fx"], "esitle": int(v)}))
+        self.fx_ipucu = QLabel("Değişiklik arka planda hazırlanır, uzun seste birkaç saniye sonra duyulur.", objectName="ipucu")
+        self.fx_ipucu.setWordWrap(True)
+        k.addWidget(self.fx_esitle)
+        k.addWidget(self.fx_ipucu)
+
+    def _fx_yaz(self, bitti, fx):
+        k = self._oge()
+        k["ses_fx"] = {a: v for a, v in fx.items() if v}
+        self._fx_goster(k)
+        if bitti:
+            self.adim()
+        else:
+            self._canli()
+
+    def _fx_goster(self, k):
+        for ad, o in self.fx_kaydiricilari.items():
+            o.yaz(k["ses_fx"].get(ad, 0))
+        self.fx_esitle.setChecked(bool(k["ses_fx"].get("esitle")))
+        self.fx_hazir.setCurrentIndex(0)
 
     def _klip_kartlari(self, d):
         """Seçili klibin geçişi, görüntüsü ve rengi."""
@@ -1219,6 +1259,10 @@ class VideoPenceresi(AnaPencere):
         k, p = self.klip(), self.p
         y, s = self.yazi(), self.muzik()
         self.muzik_kart.setVisible(bool(s))
+        sesli = s or k and p["medya"][k["yol"]]["ses"] and k["hiz"] and k
+        self.ses_kart.setVisible(bool(sesli))
+        if sesli:
+            self._fx_goster(sesli)
         if s:
             self.m_ad.setText(self.m_ad.fontMetrics().elidedText(Path(s["yol"]).name, Qt.ElideMiddle, 250))
             self.m_ad.setToolTip(s["yol"])
@@ -1404,12 +1448,20 @@ class VideoPenceresi(AnaPencere):
             self.ses_isci.ekle(yol, lambda: tepeler(self.depo.coz(yol)))
 
     def _hizlilari_hazirla(self):
-        """Hızı değişen kliplerin sesini perdesi bozulmadan arka planda hazırlar."""
-        for k in self.p["klipler"] + self.p["ustler"]:
-            ad = k["yol"], k["hiz"]
-            if k["hiz"] not in (0, 1) and self.p["medya"][k["yol"]]["ses"] and ad not in self.hizlananlar:
-                self.hizlananlar.add(ad)
-                self.ses_isci.ekle(ad, lambda a=ad: self.depo.hizli(*a))
+        """Hızı ya da ses ayarları değişen seslerin yeni hâlini arka planda hazırlar."""
+        kullanilan = set()
+        for k in self.p["klipler"] + self.p["ustler"] + self.p["sesler"]:
+            if not self.p["medya"][k["yol"]]["ses"]:
+                continue
+            hiz, fx = k.get("hiz", 1), video.islenmis_ses(k)
+            if fx:
+                kullanilan.add(fx)
+            for ad, f in (((k["yol"], hiz) if hiz not in (0, 1) else None, self.depo.hizli), (fx, self.depo.efektli)):
+                if ad and ad not in self.hizlananlar:
+                    self.hizlananlar.add(ad)
+                    self.ses_isci.ekle(ad, lambda a=ad, f=f: f(*a))
+        self.hizlananlar = {a for a in self.hizlananlar if len(a) < 3 or a in kullanilan}
+        self.depo.birak(kullanilan)
 
     def _ses_geldi(self, yol, t):
         if isinstance(yol, tuple):
@@ -2063,6 +2115,8 @@ class VideoPenceresi(AnaPencere):
                 self.depo.coz(y)
                 for hiz in {k["hiz"] for k in p["klipler"] + p["ustler"] if k["yol"] == y} - {0, 1}:
                     self.depo.hizli(y, hiz)
+            for ad in {video.islenmis_ses(k) for k in p["klipler"] + p["ustler"] + p["sesler"] if p["medya"][k["yol"]]["ses"]} - {None}:
+                self.depo.efektli(*ad)
             return video.yaz(yol, p, self.depo.sesler, kisa, ilerle)
         self._ilerleme(0)
         self.aktar_isci.ekle(("mp4", str(yol)), is_)
