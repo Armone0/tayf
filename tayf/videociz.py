@@ -4,6 +4,7 @@
 import json
 import threading
 import time
+import zlib
 from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QPointF, QSettings, QSize, Qt, QTimer, pyqtSignal
@@ -49,6 +50,15 @@ YER["y"] = YER["x"]
 MASKE = {"maske_x": YER["x"], "maske_y": YER["x"], "maske_en": YER["boyut"], "maske_boy": YER["boyut"], "maske_aci": YER["aci"], "maske_yumusak": (lambda v: v, int)}
 BUYUK = 1920, 1080  # ikinci ekranda duran görüntünün kutusu
 ONIZLEME = 960, 540  # önizleme en çok bu kutuya sığan boyda hazırlanır; akıcı kalması için
+
+
+def paketle(p):
+    """Projenin geçmişte duran hâli. Sıkıştırılır: 300 klipli projede 200 adım 48 MB yerine 1 MB tutar."""
+    return zlib.compress(json.dumps(p).encode(), 1)
+
+
+def paketi_ac(m):
+    return json.loads(zlib.decompress(m))
 
 
 class VideoAktar(QDialog):
@@ -233,7 +243,7 @@ class VideoPenceresi(AnaPencere):
         self.resize(1280, 820)
         self.setAcceptDrops(True)
         self.p, self.ad, self.proje = video.bos(), "Yeni video", None
-        self.gecmis, self.sira, self.kayitli, self.kurtarilan = [json.dumps(self.p)], 0, None, None
+        self.gecmis, self.sira, self.kayitli, self.kurtarilan = [paketle(self.p)], 0, None, None
         self.kayitli = self.gecmis[0]
         self.kucukler, self.tepeler, self.bozuk, self.hizlananlar = {}, {}, {}, set()
         self.mikrofon, self.kaydeden, self.k_calma = Mikrofon, None, None  # denemede sahtesi konur  # yol -> ...
@@ -1333,7 +1343,7 @@ class VideoPenceresi(AnaPencere):
 
     def _hiz_yaz(self, v):
         k = self.klip()
-        ilk = next((x for x in [y for d in [self._gorunum(json.loads(self.gecmis[self.sira]))[0]] for y in d["klipler"] + d["ustler"]] if x["no"] == k["no"]), k)  # çekerken yuvarlama birikmesin
+        ilk = next((x for x in [y for d in [self._gorunum(paketi_ac(self.gecmis[self.sira]))[0]] for y in d["klipler"] + d["ustler"]] if x["no"] == k["no"]), k)  # çekerken yuvarlama birikmesin
         video.hizlandir(self.p, k, v / 100, video.mesafe(ilk, ilk["kare"]) / self.p["fps"], self._oge_ani(k))
         self._anahtar_goster()
         self._canli(True)
@@ -1630,7 +1640,7 @@ class VideoPenceresi(AnaPencere):
         self.p, self.ad, self.proje, self.kare, self.secili = p, ad, proje, 0, None
         self.yan_tut(False)
         self.kok, self.grup_yolu, self.grup_adi = p, [], None
-        self.gecmis, self.sira = [json.dumps(p)], 0
+        self.gecmis, self.sira = [paketle(p)], 0
         self.kayitli, self.kurtarilan = self.gecmis[0], None
         self.bozuk.clear()
         for yol, b in p["medya"].items():
@@ -1723,16 +1733,16 @@ class VideoPenceresi(AnaPencere):
     def adim(self, esle=True):
         """Değişikliği geçmişe yazar ve ekranı yeniler. esle: yazılar üstünde durdukları görüntüyü izlesin."""
         self.ses_t.stop()
-        m = json.dumps(self._butun())
+        m = paketle(self._butun())
         if m != self.gecmis[self.sira]:
-            eski = self._gorunum(json.loads(self.gecmis[self.sira]))[0]
+            eski = self._gorunum(paketi_ac(self.gecmis[self.sira]))[0]
             if video.kilidi_bozan(eski, self.p):
                 self._durumu_yukle()
                 self._kilitli_de()
                 return
             if esle and self.p["yazilar"] and video.dizilis(eski) != video.dizilis(self.p):
                 silinen = video.esle(eski, self.p)
-                m = json.dumps(self._butun())
+                m = paketle(self._butun())
                 if silinen:
                     self.statusBar().showMessage(f"Atılan görüntünün üstündeki {silinen} yazı da silindi. Geri al ile döner.", 8000)
             self._gecmise_yaz(m)
@@ -1750,7 +1760,7 @@ class VideoPenceresi(AnaPencere):
 
     def _durumu_yukle(self):
         """Geçmişin durduğu adımı projeye geri koyar."""
-        self.kok = json.loads(self.gecmis[self.sira])
+        self.kok = paketi_ac(self.gecmis[self.sira])
         self.p, derinlik, self.grup_adi = self._gorunum(self.kok)
         del self.grup_yolu[derinlik:]
         self._goster()
@@ -1851,7 +1861,7 @@ class VideoPenceresi(AnaPencere):
         if k and self.caliyor:  # oynatma durmadan sürer; her geçiş ayrı geri alınır
             self._canli(True)
             self.ses_t.stop()
-            self._gecmise_yaz(json.dumps(self._butun()))
+            self._gecmise_yaz(paketle(self._butun()))
             self.e_geri.setEnabled(True)
         elif k:
             self.secili = k["no"]
@@ -3292,7 +3302,7 @@ class VideoPenceresi(AnaPencere):
         """Kaydedilmemiş işi arka planda ayrı dosyaya yazar; program çökerse açılışta geri gelir."""
         if self.kurtar_isci and self.kaydedilmemis() and self.gecmis[self.sira] is not self.kurtarilan:
             self.kurtarilan = m = self.gecmis[self.sira]
-            self.kurtar_isci.ekle("", lambda: video.proje_yaz(self.kurtarma, json.loads(m)))
+            self.kurtar_isci.ekle("", lambda: video.proje_yaz(self.kurtarma, paketi_ac(m)))
 
     def kurtar(self):
         """Ara kaydı kaydedilmemiş iş olarak açar."""

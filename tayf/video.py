@@ -13,6 +13,7 @@ import tempfile
 import threading
 import wave
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -1508,6 +1509,9 @@ def _bozuk_mu(c):
         raise OSError(hata if ad.startswith("dizi:") else f"{Path(ad).name}: {hata}")  # grubun hatasında dosyanın adı zaten yazar
 
 
+ONDE = 3  # dışa aktarırken önden hazırlanan kare
+
+
 def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True, tur="mp4", ara=None, fps=15, bicim=None):
     """Projeyi ya da ara'daki (ilk kare, son karesinden sonrası) bölümünü tur'daki dosya olarak yazar. fps: GIF'in kare hızı; bicim: yalnız sesin biçimi.
     Vazgeçilirse False ve dosya kalmaz. Hedefin yanında geçici dosyaya yazılır, bitince yerine geçer."""
@@ -1545,13 +1549,29 @@ def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True, tur="mp4", ara=None
                 y = Yazici(gecici, en, boy, p["fps"], sesli, round(bit * HEVC_ORANI) if tur == "hevc" else bit, hevc=tur == "hevc")
             except OSError as e:
                 raise OSError("Bu bilgisayarda HEVC yazılamıyor. MP4, H.264 seçersen her yerde açılır.") if tur == "hevc" else e
-            for i in range(a, b):
-                if not ilerle(i - a, b - a):
-                    return False
-                if sesli:
-                    y.ses_ver((ses_al(kare_ornek(p, i), kare_ornek(p, i + 1)).T * 32767).astype("<i2"))
-                y.kare(c.kare(p, i))
+
+            def hazirla(i):
+                x = (ses_al(kare_ornek(p, i), kare_ornek(p, i + 1)).T * 32767).astype("<i2") if sesli else None
+                im = c.kare(p, i)
                 _bozuk_mu(c)
+                return x, im
+            onde = ThreadPoolExecutor(1, "video-kare")  # bir kare kodlanırken sonrakiler hazırlanır
+            try:
+                sira = deque(onde.submit(hazirla, i) for i in range(a, min(b, a + ONDE)))
+                for i in range(a, b):
+                    if not ilerle(i - a, b - a):
+                        return False
+                    x, im = sira.popleft().result()
+                    if i + ONDE < b:
+                        sira.append(onde.submit(hazirla, i + ONDE))
+                    if sesli:
+                        y.ses_ver(x)
+                    y.kare(im)
+            finally:
+                for x in sira:
+                    x.cancel()
+                onde.submit(c.kapat).result()  # okuyucular açıldıkları iş parçacığında kapanır
+                onde.shutdown()
             y.bitir()
         try:
             os.replace(gecici, yol)
