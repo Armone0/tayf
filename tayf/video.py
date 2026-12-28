@@ -22,6 +22,7 @@ from PIL import Image
 
 import anahtar
 import ses
+import videoakis
 import videoefekt
 import videomaske
 import videosabit
@@ -33,7 +34,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 19
+SURUM = 20
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
@@ -143,6 +144,10 @@ class Okuyucu:
             self._ilerle(t)
         return self.simdi and self.simdi[1]
 
+    def cift(self, t):
+        """t anını saran iki kare: ((an, kare), (an, kare)); sonrası yoksa None."""
+        return (self.simdi, self.sonra) if self.kare(t) is not None and self.sonra else None
+
     def _sar(self, t):
         self.k.sar(max(0, t))
         self.simdi, self.sonra = None, self.k.ileri()
@@ -167,12 +172,21 @@ class TersOkuyucu(Okuyucu):
         if not self.L or not self.L[0][0] <= t < self.L[-1][0] + 1.5 / self.fps:
             self.L.clear()
             self.k.sar(max(0, t - (self.L.maxlen - 1) / self.fps))
-            while (x := self.k.ileri()) and (x[0] <= t or not self.L):
+            while x := self.k.ileri():
                 self.L.append((x[0], x[1].copy()))
+                if x[0] > t:
+                    break
             if not self.L:
                 x = super().kare(t)  # yazan süreden önce biten video
                 return x
         return next((im for a, im in reversed(self.L) if a <= t), self.L[0][1])
+
+    def cift(self, t):
+        if self.L and self.L[-1][0] <= t + 0.0005 < self.sure - 1 / self.fps:  # sonrası bellekte yok
+            self.L.clear()
+        self.kare(t)
+        i = next((i for i in range(len(self.L) - 1) if self.L[i][0] <= t + 0.0005 < self.L[i + 1][0]), None)
+        return None if i is None else (self.L[i], self.L[i + 1])
 
 
 def okuyucu_ac(yol, b, en, boy, ters=False, medya=None, hafif=None):
@@ -186,7 +200,7 @@ def okuyucu_ac(yol, b, en, boy, ters=False, medya=None, hafif=None):
 # ---------- proje ----------
 
 # Klibin videodan bağımsız ayarları. gecis: bu klibe girilirken; ilk klipte siyahtan açılır. kay: dolduran görüntünün hangi yanı görünür.
-KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "kamera": 0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False, "sabit": 0,
+KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "akis": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "kamera": 0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False, "sabit": 0,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
         "egri": {}, "denge": {}, "bant": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, bant, maske_nokta, ses_fx: yerinde değişmez, yenisi konur
@@ -687,7 +701,7 @@ def hizi_koru(p, k, f):
 
 
 # Bir klipten öbürüne yapıştırılan görünüş ayarları
-GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "ses_fx", "gecis", "gecis_sure", "anahtar", "sabit", "kamera")]
+GORUNUS = [a for a in KLIP if a not in ("ses", "hiz", "ters", "akis", "ses_gir", "ses_cik", "ses_once", "ses_sonra", "ses_fx", "gecis", "gecis_sure", "anahtar", "sabit", "kamera")]
 
 
 def gorunus_yapistir(k, hedef):
@@ -852,6 +866,7 @@ class Cizer:
 
     def __init__(self, en, boy):
         self.en, self.boy, self.acik, self.bozuk, self.yazici = en, boy, {}, {}, None
+        self.akislar = {}  # ağır çekimde son ölçülen hareket: klip -> (iki karenin anı, hareket)
         self.hafif = {}  # önizlemede özgünün yerine okunan kopyalar: yol -> (kopyanın yolu, kaydı)
 
     def _ad(self, k):
@@ -966,11 +981,24 @@ class Cizer:
     def _klip_karesi(self, p, k, t):
         if k["yol"] in self.bozuk:
             return None
+        b = p["medya"][k["yol"]]
+
+        def sabitle(im, t):
+            return videosabit.duzelt(im, k["yol"], t, *gorunen_yer(p, k), b["sure"], k["sabit"]) if k["sabit"] and im is not None and not duran(b) else im
         try:
-            im = self._okuyucu(p, k).kare(t)
-            if k["sabit"] and im is not None and not duran(b := p["medya"][k["yol"]]):
-                im = videosabit.duzelt(im, k["yol"], t, *gorunen_yer(p, k), b["sure"], k["sabit"])
-            return im
+            o = self._okuyucu(p, k)
+            x = o.cift(t) if k["akis"] and not duran(b) and hasattr(o, "cift") else None
+            if x:
+                (t0, a), (t1, z) = x
+                pay = (t - t0) / max(1e-6, t1 - t0)
+                if 0.03 < pay < 0.97:
+                    a, z, ad = sabitle(a, t0), sabitle(z, t1), (t0, t1, a.shape, k["sabit"], k["yol"])
+                    if self.akislar.get(k["no"], (None,))[0] != ad:
+                        self.akislar[k["no"]] = ad, videoakis.hareket(a, z)
+                    return videoakis.ara(a, z, self.akislar[k["no"]][1], pay)
+                t = t0 if pay < 0.5 else t1
+                return sabitle(a if pay < 0.5 else z, t)
+            return sabitle(o.kare(t), t)
         except OSError as e:
             self.bozuk[k["yol"]] = str(e)
             return None

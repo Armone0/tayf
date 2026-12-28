@@ -427,7 +427,10 @@ class VideoPenceresi(AnaPencere):
         self.hiz_anahtarlar = Anahtarlar(self, ("hiz",))
         self.ters_k = QCheckBox("Geriye oynat")
         self.ters_k.clicked.connect(lambda v: self._klip_yaz(True, ters=v))
-        for o in (self.klip_ad, self.klip_bilgi, self.hiz_satiri, self.hiz_anahtarlar, self.ters_k, self.ses_satir, self.ses_anahtarlar, self.gir_k, self.cik_k, self.once_k, self.sonra_k):
+        self.akis_k = QCheckBox("Ara kareleri üret")
+        self.akis_k.setToolTip("Ağır çekimde takılma olmasın: iki kare arasındaki hareket hesaplanıp yeni kareler çizilir. Kaydetmesi uzun sürer; çok hızlı ya da karışık harekette bozulma görülebilir.")
+        self.akis_k.clicked.connect(lambda v: self._klip_yaz(True, akis=v))
+        for o in (self.klip_ad, self.klip_bilgi, self.hiz_satiri, self.hiz_anahtarlar, self.ters_k, self.akis_k, self.ses_satir, self.ses_anahtarlar, self.gir_k, self.cik_k, self.once_k, self.sonra_k):
             k.addWidget(o)
         self._klip_kartlari(d)
         self._yazi_karti(d)
@@ -1940,6 +1943,8 @@ class VideoPenceresi(AnaPencere):
             for o in (self.hiz_satiri, self.ters_k):
                 o.setVisible(not video.sinirsiz(p, k))
             self.ters_k.setChecked(k["ters"])
+            self.akis_k.setChecked(k["akis"])
+            self.akis_k.setVisible(not video.duran(b) and not b.get("dizi") and (k["akis"] or k["hiz"] < 1 or "hiz" in k["anahtar"] or b["fps"] < p["fps"] - 1))
             self.gecis_k.yaz(k["gecis_sure"] * 10)
             for ad, o in self.klip_kutulari.items():
                 o.setCurrentIndex(o.findData(k[ad]))

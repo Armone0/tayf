@@ -1573,6 +1573,43 @@ def test_maske(d):
     assert m.shape == (360, 640) and m.mean() < 60
 
 
+def test_ara_kare(d):
+    """Ağır çekimde üretilen kareler nesneyi ara yerine taşır; kesimde ve normal hızda uydurma kare olmaz."""
+    if WIN:
+        from videomf import Yazici
+    else:
+        Yazici = V._CvYazici
+    y = Yazici(d / "s.mp4", 640, 360, 30, False, 6_000_000)
+    zemin = cv2.resize(np.random.default_rng(2).integers(70, 150, (20, 36, 4), np.uint8), (640, 360), interpolation=cv2.INTER_CUBIC)
+    for i in range(40):
+        im = zemin.copy() if i < 30 else np.full_like(zemin, 40)
+        cv2.circle(im, (100 + 12 * i, 180), 40, (255, 255, 255, 255) if i < 30 else (0, 200, 255, 255), -1)
+        y.kare(im)
+    y.bitir()
+    p = V.bos()
+    k = V.klip_ekle(p, d / "s.mp4", V.bilgi(d / "s.mp4"))
+    k.update(hiz=0.25, kare=160, akis=True)
+    c = V.Cizer(640, 360)
+
+    def yer(i):
+        """Beyaz dairenin ortası, piksel."""
+        im = c.kare(p, i)[140:220, :, :3].min(2)
+        return float(np.flatnonzero((im > 200).mean(0) > 0.3).mean())
+    for ters in (False, True):
+        k["ters"] = ters
+        L = [yer(i) for i in (range(20, 41) if not ters else range(159 - 20, 159 - 41, -1))]
+        assert np.abs(np.diff(L) - 3).max() < 1.6, L  # her karede 3 piksel; ara kare olmasa 0, 0, 0, 12 giderdi
+        print("ara kare adımları", np.diff(L).round(1)[:8])
+    k["ters"] = False
+    kesim = [c.kare(p, i)[20, 20, :3].astype(int) for i in range(116, 121)]
+    assert all(min(abs(x - kesim[0]).max(), abs(x - kesim[-1]).max()) < 8 for x in kesim), "iki sahne karışmaz"
+    k.update(hiz=1.0, kare=40)
+    a = c.kare(p, 7).copy()
+    k["akis"] = False
+    assert (a == c.kare(p, 7)).all()
+    c.kapat()
+
+
 def test_degisen_hiz(d):
     """Geriye oynatma ve klip içinde değişen hız: görüntü, süre, bölme, kısaltma, ses ve yazıların izlemesi."""
     import anahtar as A

@@ -32,6 +32,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, sahnelere bölme:** *Klip > Sahnelere böl*, birleştirilmiş tek parça bir videoda görüntünün bir anda değiştiği yerleri bulup klibi oralardan böler. Hızlı kamera hareketi, flaş ve yavaş kararma kesim sayılmaz. Uzun iş sürerken durum çubuğunda ne kadarının bittiği yazar ve *Durdur* düğmesi çıkar.
 - **Tepegöz, tek renk:** klibin yalnız seçtiğin renginin tonunu, doygunluğunu ve parlaklığını değiştirirsin; rengi görüntüye tıklayarak da seçersin. *Yalnız bu kalsın* öbür renkleri siyah beyaz yapar. Ayar katmanında da çalışır.
 - **Tepegöz, renk eşitleme:** beğendiğin kareyi *Görünüm > Bu kareyi yanda tut* (Y) ile önizlemenin yanına koyup öbür klipleri onunla yan yana görürsün. *Renk > Yandaki kareye eşitle* klibin ışığını, sıcaklığını ve doygunluğunu o kareye benzetir; sonuç kaydırıcılara yazıldığı için elle de düzeltilir.
+- **Tepegöz, ağır çekimde ara kare:** yavaşlatılmış klipte *Ara kareleri üret* açılınca iki kare arasındaki hareket hesaplanıp yeni kareler çizilir, görüntü takılarak ilerlemez. Sahne değişiminde uydurma kare üretilmez.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27

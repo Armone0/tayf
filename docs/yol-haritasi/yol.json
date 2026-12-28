@@ -222,6 +222,7 @@
   {"id": "videosahne", "ad": "Video: Tek parça videoda sahne kesimlerini bulma", "m": "video", "d": "bitti", "bekler": ["videokaynak"], "pr": 207},
   {"id": "videotekrenk", "ad": "Video: Tek bir rengi ayrı ayarlama", "m": "video", "d": "bitti", "bekler": ["videosahne"], "pr": 208},
   {"id": "videoesit", "ad": "Video: Klibin rengini örnek kareye eşitleme, yan yana bakma", "m": "video", "d": "bitti", "bekler": ["videotekrenk"], "pr": 209},
+  {"id": "videoakis", "ad": "Video: Ağır çekimde ara kare üretme", "m": "video", "d": "bitti", "bekler": ["videoesit"], "pr": 210},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[
