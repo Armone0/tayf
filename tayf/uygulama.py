@@ -52,6 +52,7 @@ import video
 import yapay
 import zeka
 from belge_pdf import PdfPenceresi
+from cevirpencere import CevirPenceresi
 from canli import Canli
 from karsilastir import Karsilastirma
 from cizim import Cizim
@@ -113,7 +114,7 @@ class Pencere(AnaPencere):
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
-        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VideoPenceresi.VERI = VERI
+        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VideoPenceresi.VERI = CevirPenceresi.VERI = VERI
         self.ayar = ayarlar()
         self.yol = self.foto = None       # foto: {"tam", "orta", "kucuk", "exif"}
         self.p = islem.varsayilan()
@@ -142,7 +143,7 @@ class Pencere(AnaPencere):
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
         self.menu, self.kapandi, self.ayar_pencere, self.ders_pencere = None, False, None, None
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
-        self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.video = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
+        self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.video = self.cevirici = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.bag_isci = Isci(self, True)  # Ulukayın'daki bağlı fotoğrafları yeniler
         self.bag_isci.bitti.connect(self._sayfa_tazelendi)
@@ -2808,7 +2809,7 @@ class Pencere(AnaPencere):
 
     def _moduller(self):
         """Pencereler, menu.MODULLER sırasıyla; daha açılmayan None."""
-        return self, self.studyo, self.cizim, self.sayfa, self.muzik, self.pdf, self.piksel, self.tasarim, self.tahta, self.video
+        return self, self.studyo, self.cizim, self.sayfa, self.muzik, self.pdf, self.piksel, self.tasarim, self.tahta, self.video, self.cevirici
 
     def ekrandaki(self):
         """Görünen pencere: ana menü ya da modüllerden biri."""
@@ -2860,9 +2861,9 @@ class Pencere(AnaPencere):
         self.menu_goster()
 
     def _modul(self, i):
-        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta, 9 video penceresi; ilk istenişte kurulur."""
+        """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta, 9 video, 10 çevirici penceresi; ilk istenişte kurulur."""
         ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik), ("pdf", PdfPenceresi), ("piksel", PikselPenceresi),
-                      ("tasarim", Tasarim), ("tahta", TahtaPenceresi), ("video", VideoPenceresi))[i - 1]
+                      ("tasarim", Tasarim), ("tahta", TahtaPenceresi), ("video", VideoPenceresi), ("cevirici", CevirPenceresi))[i - 1]
         p = getattr(self, ad)
         if not p:
             p = sinif()
@@ -2877,6 +2878,8 @@ class Pencere(AnaPencere):
             if i == 4:  # görsel alıp vermez
                 p.videoya_gonderildi.connect(self._muzik_videoya)
                 self._yapay_ekle(p)
+                return p
+            if i == 10:
                 return p
             if i == 2:
                 p.gonderildi.connect(self._cizim_geldi)
@@ -3016,7 +3019,7 @@ class Pencere(AnaPencere):
     def bolume_git(self, i):
         """Modüllerdeki geçişler buraya gelir; -1 ana menüdür."""
         (self._ayzit_goster, self.studyoya_gec, self._cizim_goster, self._sayfa_goster, self._muzik_goster, self._pdf_goster, self._piksel_goster,
-         self._tasarim_goster, self._tahta_goster, self._video_goster, self.menu_goster)[i]()
+         self._tasarim_goster, self._tahta_goster, self._video_goster, self._cevirici_goster, self.menu_goster)[i]()
 
     def menu_goster(self):
         if not self.menu:
@@ -3156,6 +3159,9 @@ class Pencere(AnaPencere):
 
     def _video_goster(self):
         self._goster(self._modul(9))  # boşken kendi başlangıç düğmeleri var
+
+    def _cevirici_goster(self):
+        self._goster(self._modul(10))  # boşken kendi başlangıç düğmeleri var
 
     def _muzik_videoya(self, yol):
         """Korkut'un şarkısı Tepegöz'deki videonun müziği olur."""
@@ -3565,7 +3571,7 @@ class Pencere(AnaPencere):
         for p in (self.menu, *moduller, self):
             if p:
                 p.hide()
-        for p in filter(None, (self.muzik, self.pdf, self.video)):
+        for p in filter(None, (self.muzik, self.pdf, self.video, self.cevirici)):
             p.bitir()
         for i in (self.kucuk_isci, self.ciz_isci, self.parca_isci, self.ac_isci, self.studyo_isci,
                   self.hazir_isci, self.kopya_isci, self.kars_isci, self.toplu_isci, self.coklu_isci, self.bag_isci):

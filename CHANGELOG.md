@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Alaz, dosya çevirici:** ana menüde Bitig'in altında yeni modül. Görselleri ve PDF'leri topluca başka biçime çevirir: JPEG, PNG, WebP, TIFF, BMP, ICO, PDF, düz yazı. Seçilen dosyaları tek PDF'te birleştirir, PDF'i küçültür. Asıl dosyalar değişmez.
+
 ## [2.31.1] - 2026-12-28
 
 ### Değiştirildi

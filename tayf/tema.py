@@ -214,6 +214,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "panel_sol_acik": "M3 4h14v12H3z M8 4v12 M4.500 4v12 M5.500 4v12 M6.700 4v12",
     "panel_sag_acik": "M3 4h14v12H3z M12 4v12 M13.300 4v12 M14.500 4v12 M15.500 4v12",
     "menu": "M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z",
+    "cevir": "M3 8.500a5 5 0 0 1 5-5h8 M13 .800l3 2.700-3 2.700 M17 11.500a5 5 0 0 1-5 5H4 M7 13.800l-3 2.700 3 2.700",
     "metin_duzenle": "M2.500 5V3h10v2 M7.500 3v9.500 M5.500 12.500h4 M11 17.500l.7-2.900 4.800-4.800 2.200 2.200-4.800 4.800z",
     "metin_sec": "M7 3c1.800 0 3 .6 3 1.800v10.400c0 1.200-1.200 1.800-3 1.800 M13 3c-1.800 0-3 .6-3 1.800 M13 17c-1.800 0-3-.6-3-1.800 M8 10h4",
     "not": "M3.500 3.500h13v8.500l-4.500 4.500h-8.500z M16.500 12h-4.500v4.500",
@@ -573,6 +574,7 @@ QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {V
 QListWidget {{ background: {GIRDI}; border: 1px solid {KART_KENAR}; border-radius: 8px; outline: 0; }}
 QTreeView#agac {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 6px; outline: 0; }}
 QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 5px; }}
+QHeaderView {{ background: transparent; }} QHeaderView::section {{ background: transparent; color: {YAZI3}; border: none; border-bottom: 1px solid {KENAR}; padding: 6px 4px; font-weight: 600; }}
 QTreeWidget::item {{ color: {YAZI2}; padding: 4px 2px; border: 0; }}
 QTreeWidget::item:hover {{ background: {CUBUK}; }}
 QTreeWidget::item:selected {{ background: {SECILI}; color: {YAZI}; }}

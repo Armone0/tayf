@@ -32,6 +32,7 @@ Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modü
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
 | **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
+| **Alaz** | Dosyaları topluca başka biçime çevirme | Ateşin ruhu Alaz Han: ateş, değdiğini başka bir şeye çevirir |
 | **Tepegöz** | Video: kesme, geçiş, yazı, müzik, sesli MP4 | Dede Korkut'un tek gözlü devi: kamera gibi |
 
 ### Ayzıt: fotoğraf
@@ -211,6 +212,13 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Klavyeyle çalma:** bilgisayarın klavyesi piyano olur, çaldığın notalar desene yazılır
 - **Otomasyon:** düğmeleri zamanla oynatan eğriler; kayıt açıkken çalarken oynattığın düğmeler de eğri olur
 - **Dosyalar:** WAV, MP3, FLAC ve OGG aç, kaydet; mikser izlerini ayrı ayrı ver; MIDI al, MIDI ver
+
+### Alaz: dosya çevirici
+
+- Dosyaları ya da klasörü sürükle; türleri karışık olabilir. Asıl dosya hiç değişmez, yenisi ayrı klasöre yazılır
+- **Görsel:** JPEG, PNG, WebP, TIFF, BMP, GIF, ICO, SVG ve RAW aç; JPEG, PNG, WebP, TIFF, BMP, ICO ya da PDF yap. Saydamlık ve çekim bilgisi korunur, uzun kenar küçültülebilir
+- **PDF:** sayfaları resim ya da düz yazı yap, PDF'i küçült
+- **Tek PDF:** görselleri ve PDF'leri listedeki sırayla tek belgede birleştir
 
 ### Tepegöz: video
 
