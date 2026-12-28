@@ -75,7 +75,7 @@ def boy(p):
 
 def _lutlar(p):
     L = [p, *(b["dizi"] for b in p["medya"].values() if b.get("dizi"))]
-    return {k["lut"] for q in L for a in ("klipler", "ustler") for k in q[a] if k["lut"]}
+    return {k["lut"] for q in L for a in ("klipler", "ustler") for k in q[a] if k["lut"]} | {b["renk"]["lut"] for b in p["medya"].values() if b.get("renk", {}).get("lut")}
 
 
 def paketle(klasor, p, ad, ilerle=lambda i, n: True):

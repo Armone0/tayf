@@ -675,6 +675,12 @@ class VideoPenceresi(AnaPencere):
         self._maske_karti(d)
         k = bolum(d, "Renk")
         self.klip_kartlari.append(k.kart)
+        self.renk_yeri = QComboBox()
+        self.renk_yeri.setAccessibleName("Renk ayarı neye işlesin")
+        self.renk_yeri.addItems(["Yalnız bu klip", "Videonun bütün parçaları"])
+        self.renk_yeri.setToolTip("İkincisi seçiliyken renk ayarları ham videoya verilir: ondan kesilen bütün parçalar birlikte değişir. Klibin kendi rengi onun üstüne biner.")
+        self.renk_yeri.activated.connect(lambda _: (self._anahtar_goster(), self._bagli_goster(self.klip())))
+        k.addWidget(self.renk_yeri)
         self.gorunum_k = QComboBox()
         self.gorunum_k.addItem("Hazır görünüm seç...")
         self.gorunum_k.addItems(list(videoefekt.GORUNUMLER))
@@ -729,7 +735,7 @@ class VideoPenceresi(AnaPencere):
             im = QPixmap(14, 14)
             im.fill(QColor.fromHsv(ton, 200, 225))
             self.bant_k.addItem(QIcon(im), yazi, ad)
-        self.bant_k.activated.connect(lambda _: self._bant_goster(self.klip()))
+        self.bant_k.activated.connect(lambda _: self._bant_goster(self._renkli()))
         self.bant_sec = QPushButton("Görüntüden seç", checkable=True)
         self.bant_sec.setToolTip("Görüntüde bir yere tıkla, oranın rengi seçilsin")
         self.bant_sec.clicked.connect(self._bant_secmeye_basla)
@@ -757,7 +763,7 @@ class VideoPenceresi(AnaPencere):
         self.egri_kanal.setAccessibleName("Eğrinin rengi")
         for a, metin in videoefekt.KANALLAR.items():
             self.egri_kanal.addItem(metin, a)
-        self.egri_kanal.activated.connect(lambda _: self._egri_goster(self.klip()))
+        self.egri_kanal.activated.connect(lambda _: self._egri_goster(self._renkli()))
         self.egri.degisti.connect(self._egri_yaz)
         k.addWidget(self.egri_kanal)
         k.addWidget(self.egri)
@@ -1031,7 +1037,11 @@ class VideoPenceresi(AnaPencere):
             return
         t = self._oge_ani(k)
         d = anahtar.coz(k, t)
+        if self._hamda():
+            d = {**d, **{a: self._renkli()[a] for a in video.RENK}}
         for b, adlar in self.elmaslar:
+            if adlar[0] in videoefekt.RENKLER:
+                b.setEnabled(not self._hamda())
             if all(ad in k for ad in adlar):
                 b.goster(2 if any(anahtar.bul(k, ad, t) for ad in adlar) else int(any(ad in k["anahtar"] for ad in adlar)))
         if self.klip():
@@ -1054,9 +1064,29 @@ class VideoPenceresi(AnaPencere):
         for o in serit:
             o.goster(k, t)
 
+    def _hamda(self):
+        """Renk ayarları klibe değil, ham videoya mı yazılıyor?"""
+        k = self.klip()
+        return bool(k and self.renk_yeri.currentIndex() and not self._gorunmez_renk(k))
+
+    def _gorunmez_renk(self, k):
+        b = self.p["medya"][k["yol"]]
+        return b.get("ayar") or b.get("dizi")
+
+    def _renkli(self):
+        """Renk bölümünün gösterdiği ayarlar: klibin kendisi ya da ham videonunkiler."""
+        k = self.klip()
+        if not self._hamda():
+            return k
+        return {**k, **{a: video.KLIP[a] for a in video.RENK}, **self.p["medya"][k["yol"]].get("renk", {}), "anahtar": {a: L for a, L in k["anahtar"].items() if a not in video.RENK}}
+
     def _klip_yaz(self, bitti=False, **d):
         k = self.klip()
         if k:
+            if self._hamda() and (renk := {a: d.pop(a) for a in video.RENK if a in d}):
+                b = {a: v for a, v in self.p["medya"][k["yol"]].items() if a != "renk"}
+                renk = video.renk_farki({**self._renkli(), **renk})
+                self.p["medya"][k["yol"]] = {**b, "renk": renk} if renk else b
             self._deger_yaz(k, d)
             self._canli(True)
             self._anahtar_goster()
@@ -1089,7 +1119,8 @@ class VideoPenceresi(AnaPencere):
         if k["yol"] == video.AYAR:
             self.statusBar().showMessage("Ayar katmanının kendi görüntüsü yok. Eşitlemek için bir klip seç.", 6000)
             return
-        k, medya, t = json.loads(json.dumps(k)), dict(self.p["medya"]), video.kare_ani(self.p, k, self._oge_ani(k))
+        ham = self._hamda()
+        k, medya, t = json.loads(json.dumps(self._renkli())), dict(self.p["medya"]), video.kare_ani(self.p, k, self._oge_ani(k))
         im = self.ekran.yan[0].convertToFormat(QImage.Format_RGB32)
         ornek = np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4)
 
@@ -1100,21 +1131,26 @@ class VideoPenceresi(AnaPencere):
                 x = o.kare(t)
             finally:
                 o.kapat()
+            if x is not None and not ham and b.get("renk"):
+                x = videoefekt.renklendir(x, {**video.KLIP, **b["renk"]})
             return None if x is None else videoesit.esitle(ornek, x, k)
 
         def bitince(d):
             x = video.oge_bul(self.p, k["no"])
             if not x or x[1]["yol"] != k["yol"]:
                 return
-            x[1]["anahtar"] = {a: L for a, L in x[1]["anahtar"].items() if a not in videoefekt.RENKLER}
-            x[1].update(d)
+            if ham and self.secili == k["no"] and self._hamda():
+                self._klip_yaz(**d)
+            else:
+                x[1]["anahtar"] = {a: L for a, L in x[1]["anahtar"].items() if a not in videoefekt.RENKLER}
+                x[1].update(d)
             self.adim()
             self.statusBar().showMessage("Renk eşitlendi. İnce ayarını Renk bölümünden yapabilirsin.", 8000)
         self._uzun_is("Renk eşitleniyor", bul, bitince)
 
     def _denge_yaz(self, bolge, **d):
         """Tek bölgenin tonu, miktarı ya da ışığı."""
-        k = self.klip()
+        k = self._renkli()
         ton, miktar, isik = k["denge"].get(bolge, (0.0, 0.0, 0.0))
         x = [d.get("ton", ton), d.get("miktar", miktar), d.get("isik", isik)]
         self._klip_yaz(denge={a: v for a, v in {**k["denge"], bolge: x}.items() if any(v[1:])})
@@ -1125,13 +1161,13 @@ class VideoPenceresi(AnaPencere):
         self.bant_sifirla.setEnabled(bool(k["bant"]))
 
     def _bant_yaz(self, i, v):
-        k, ad = self.klip(), self.bant_k.currentData()
+        k, ad = self._renkli(), self.bant_k.currentData()
         x = list(k["bant"].get(ad, (0.0, 0.0, 0.0)))
         x[i] = float(v)
         self._klip_yaz(bant={a: L for a, L in {**k["bant"], ad: x}.items() if any(L)})
 
     def _bant_yalniz(self):
-        bant, ad = self.klip()["bant"], self.bant_k.currentData()
+        bant, ad = self._renkli()["bant"], self.bant_k.currentData()
         x = {a: [0.0, -100.0, 0.0] for a in videoefekt.BANTLAR}
         x[ad] = [bant.get(ad, (0.0,))[0], 0.0, 0.0]
         self._klip_yaz(True, bant={a: L for a, L in x.items() if any(L)})
@@ -1142,7 +1178,12 @@ class VideoPenceresi(AnaPencere):
         if v and self.perde_sec.isChecked():
             self.perde_sec.click()
         if v:  # rengin bu ayara girmeden önceki hâline tıklanır
-            video.oge_bul(p, self.secili)[1].update(bant={}, denge={}, egri={}, lut="")
+            k = video.oge_bul(p, self.secili)[1]
+            k.update(bant={}, denge={}, egri={}, lut="")
+            if self._hamda():
+                k["anahtar"] = {}
+                k.update({a: video.KLIP[a] for a in videoefekt.RENKLER})
+                p["medya"][k["yol"]]["renk"] = {a: v for a, v in p["medya"][k["yol"]].get("renk", {}).items() if a in videoefekt.RENKLER}
         self.kare_isci.iste(p, self._boyut(), self.kare)
         self.ekran.setCursor(Qt.CrossCursor) if v else self.ekran.unsetCursor()
         if v:
@@ -1156,7 +1197,7 @@ class VideoPenceresi(AnaPencere):
         self.bant_sec.click()
         if ad:
             self.bant_k.setCurrentIndex(self.bant_k.findData(ad))
-            self._bant_goster(self.klip())
+            self._bant_goster(self._renkli())
             self.statusBar().showMessage(f"Seçilen renk: {videoefekt.BANTLAR[ad][0]}", 5000)
         else:
             self.statusBar().showMessage("Orada belirgin bir renk yok: gri, siyah ya da beyaz.", 6000)
@@ -1168,7 +1209,7 @@ class VideoPenceresi(AnaPencere):
 
     def _egri_yaz(self):
         n = [list(x) for x in self.egri.n]
-        k, kanal = self.klip(), self.egri.kanal
+        k, kanal = self._renkli(), self.egri.kanal
         self._klip_yaz(egri={a: x for a, x in {**k["egri"], kanal: n}.items() if x != islem.DUZ_EGRI})
 
     def _hazir_efekt(self, ad):
@@ -1213,6 +1254,9 @@ class VideoPenceresi(AnaPencere):
         """Başka ayara bağlı olanlar."""
         self._maske_goster()
         self.gecis_k.setEnabled(k["gecis"] != "yok")
+        self.renk_yeri.setVisible(not self._gorunmez_renk(k))
+        self.renk_yeri.setItemText(1, "Videonun bütün parçaları" + (" (ayarlı)" if self.p["medya"][k["yol"]].get("renk") else ""))
+        k = self._renkli()
         for ad, o in self.tekerler.items():
             ton, miktar, isik = k["denge"].get(ad, (0, 0, 0))
             o.yaz(ton, miktar)
