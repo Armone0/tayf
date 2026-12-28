@@ -278,6 +278,87 @@ def test_grup(d):
     depo.kapat()
 
 
+def konusma(sure, tohum=5):
+    """Aralıklı, gürültülü bir ses; (n,) float."""
+    r = np.random.default_rng(tohum)
+    x, t = np.zeros(int(sure * HIZ)), 0.1
+    while t < sure - 0.3:
+        n = int(r.uniform(0.04, 0.2) * HIZ)
+        a = int(t * HIZ)
+        x[a:a + n] += r.normal(size=n) * np.hanning(n) * r.uniform(2000, 9000)
+        t += r.uniform(0.1, 0.5)
+    return x
+
+
+def test_kamera(d):
+    """Videoların sesten eşleşmesi, kamera değiştirme, kaydetme, gruba koyup dağıtma."""
+    import videogrup as G
+    import videokamera as K
+    ses, r = konusma(12), np.random.default_rng(1)
+
+    def mikrofon(bas, sure, guc, gurultu):
+        x = ses[int(bas * HIZ):int((bas + sure) * HIZ)] * guc
+        return np.repeat((x + r.normal(size=len(x)) * gurultu).clip(-32768, 32767).astype(np.int16)[:, None], 2, 1)
+    a, b, c = mikrofon(0, 9, 1, 20), mikrofon(1.32, 8, 0.25, 60), mikrofon(3.0, 5, 0.6, 200)
+    for x, y, dogru in ((a, b, -1.32), (b, a, 1.32), (a, c, -3.0), (b, c, -1.68)):
+        s, guven = K.kayma(x, y)
+        print("eşleşme", round(s, 3), "güven", round(guven, 1))
+        assert abs(s - dogru) < 0.011 and guven > K.EN_AZ_GUVEN + 5
+    yabanci = np.repeat(konusma(8, 99).astype(np.int16)[:, None], 2, 1)
+    print("yabancı sesin güveni", round(K.kayma(a, yabanci)[1], 1))
+    assert K.kayma(a, yabanci)[1] < K.EN_AZ_GUVEN
+
+    p, depo = V.bos(), V.SesDeposu()
+    for ad, sn, s in (("a", 9, a), ("b", 8, b), ("c", 5, c)):
+        y = video_uret(d / f"{ad}.mp4", 640, 360, 30, sn * 30)
+        V.klip_ekle(p, y, {**V.bilgi(y), "ses": True})
+        depo.sesler[str(y)] = s
+    L = K.esles(depo, [(k["yol"], True) for k in p["klipler"]])
+    assert L[0] == 0 and abs(L[1] + 1.32) < 0.011 and abs(L[2] + 3) < 0.011
+    assert K.esles(depo, [(p["klipler"][0]["yol"], True), (p["klipler"][1]["yol"], False)]) == [0, None]
+    q = json.loads(json.dumps(p))
+    q["klipler"][1]["bas"] = 0.7
+    K.kur(q, [k["no"] for k in q["klipler"]][:2], [0, None])
+    assert q["kameralar"][0]["L"][1]["kay"] == 0.7 and len(q["klipler"]) == 2
+
+    k = K.kur(p, [k["no"] for k in p["klipler"]], L)
+    assert p["klipler"] == [k] and V.toplam(p) == 270 and not k["ses"] and len(p["sesler"]) == 1
+    yollar = [x["yol"] for x in p["kameralar"][0]["L"]]
+    try:
+        K.gec(p, 10, 1)
+        raise AssertionError
+    except ValueError as e:
+        assert "kayıtta değil" in str(e)
+    K.gec(p, 60, 1)["isik"] = 40
+    assert K.gec(p, 60, 1) is None
+    K.gec(p, 120, 2)
+    K.gec(p, 150, 1)
+    sira = lambda: [(yollar.index(x["yol"]), n) for x, n in V.baslangiclar(p)]
+    assert sira() == [(0, 0), (1, 60), (2, 120), (1, 150)] and V.toplam(p) == 270 and [x["isik"] for x in p["klipler"]] == [0, 40, 0, 40]
+    ci = V.Cizer(640, 360)
+    for i, dogru in ((30, 30), (60, 20), (100, 60), (120, 30), (200, 160)):
+        p["klipler"][1]["isik"] = p["klipler"][3]["isik"] = 0
+        assert abs(sayi(ci.kare(p, i)) - dogru) <= 1, (i, sayi(ci.kare(p, i)), dogru)
+    K.gec(p, 200, 2)  # c 240. karede bitiyor: sonrası önceki kamerada kalır
+    assert sira()[:5] == [(0, 0), (1, 60), (2, 120), (1, 150), (2, 200)] and sira()[5:] in ([(1, 239)], [(1, 240)]) and V.toplam(p) == 270, sira()
+    assert abs(sayi(ci.kare(p, 250)) - 210) <= 1
+
+    K.duzelt(p, p["klipler"][1], 5)
+    assert abs(sayi(ci.kare(p, 100)) - 65) <= 1 and abs(sayi(ci.kare(p, 220)) - 130) <= 1 and p["kameralar"][0]["L"][1]["ince"] == 5
+    K.duzelt(p, p["klipler"][1], 0)
+    assert abs(sayi(ci.kare(p, 100)) - 60) <= 1
+    V.proje_yaz(d / "k.tvd", p)
+    q = V.proje_oku(d / "k.tvd")[0]
+    assert q["kameralar"] == p["kameralar"] and K.takim(q, q["klipler"][2])[1] == 2
+    g = G.grupla(q, {x["no"] for x in q["klipler"]})
+    assert len(q["medya"][g["yol"]]["dizi"]["kameralar"]) == 1 and K.takim(q, g) is None and len(V.kopyala(q, [g["no"]])["medya"]) == 4
+    G.coz(q, g["no"])
+    assert [K.takim(q, x)[1] for x in q["klipler"]] == [0, 1, 2, 1, 2, 1] and q["klipler"][0]["kamera"] == 2
+    ci.kapat()
+    depo.sesler.clear()
+    depo.kapat()
+
+
 def test_aktarma(d):
     """Yalnız işaretli bölüm, GIF, yalnız ses, HEVC; ağır videonun hafif kopyası."""
     import videohafif as H
@@ -333,7 +414,7 @@ def test_aktarma(d):
         b = V.bilgi(d / "h.mp4")
         assert abs(b["sure"] - 3) < 0.1 and (b["en"], b["boy"]) == (640, 360)
     except OSError as e:
-        print("HEVC yazılamadı:", e)
+        print("HEVC yazılamadı:", e, "|", e.__context__)
         assert "HEVC" in str(e) and not (d / "h.mp4").exists()
     assert not [f for f in d.iterdir() if "yaziliyor" in f.name]
 
@@ -789,6 +870,30 @@ def test_pencere(d):
         p.e_geri.trigger()
     assert len(p.p["klipler"]) == n
     p.sec(p.p["klipler"][0]["no"])
+
+    if len({k["yol"] for k in p.p["klipler"]}) > 1:
+        L = list({k["yol"]: k["no"] for k in p.p["klipler"]}.values())[:2]
+        p._birlikte_sec(L[0], L)
+        p._panel_goster()
+        assert p.e_kamera.isEnabled()
+        p._kameralar_eslesti(L, [0, 0.1])
+        assert p.kamera_kart.isVisible() and p.kamera_dugmeler[0].isChecked() and len(p.p["kameralar"]) == 1
+        ilk = len(p.p["klipler"])
+        p.git(6)
+        p.kamera_dugmeler[1].click()
+        iki = len(p.p["klipler"])
+        assert iki > ilk and p.kamera_dugmeler[1].isChecked()
+        p.git(10)
+        p.cal()
+        p.kameraya_gec(0)
+        assert p.caliyor and V.bul(p.p, p.kare)[0]["yol"] == p.p["kameralar"][0]["L"][0]["yol"]
+        p.dur()
+        p.e_geri.trigger()
+        assert len(p.p["klipler"]) == iki
+        p.e_geri.trigger()
+        p.e_geri.trigger()
+        assert not p.p["kameralar"] and len(p.p["klipler"]) >= ilk
+        p.sec(p.p["klipler"][0]["no"])
 
     n = len(p.p["yazilar"])
     p.git(0)
