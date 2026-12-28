@@ -305,9 +305,9 @@ def ses_coz(yol, dosya, dur=lambda: False):
     return True
 
 
-def _hd(en, boy):
-    """Renk ölçüsünü yazmayan videoda oynatıcılar boya bakar: küçükse BT.601, HD ise BT.709. Biz de aynı ölçüyle yazarız."""
-    return min(en, boy) >= 720
+def _hd(boy):
+    """Renk ölçüsünü yazmayan videoda Windows ve oynatıcılar yüksekliğe bakar: 576'ya kadar BT.601, üstü BT.709. Biz de aynı ölçüyle yazarız."""
+    return boy > 576
 
 
 def _matris(kr, kb):
@@ -323,7 +323,7 @@ _NV12 = {False: _matris(0.299, 0.114), True: _matris(0.2126, 0.0722)}
 def _nv12(im, hedef):
     """BGRX kareyi NV12 olarak hedef diziye yazar."""
     boy, en = im.shape[:2]
-    y = cv2.transform(cv2.cvtColor(im, cv2.COLOR_BGRA2BGR), _NV12[_hd(en, boy)])
+    y = cv2.transform(cv2.cvtColor(im, cv2.COLOR_BGRA2BGR), _NV12[_hd(boy)])
     hedef[:en * boy].reshape(boy, en)[:] = y[..., 0]
     hedef[en * boy:].reshape(boy // 2, en)[:] = cv2.resize(y, (en // 2, boy // 2), interpolation=cv2.INTER_AREA)[..., 1:].reshape(boy // 2, en)
 
@@ -346,7 +346,7 @@ class Yazici:
     def _ac(self, yol, sesli, bit_hizi, donanim):
         oz = _oznitelikler((DONANIM, donanim))
         self.w = _yeni(_rw.MFCreateSinkWriterFromURL, c_wchar_p(str(yol)), None, c_void_p(oz.p))
-        ortak = ((TUR, VIDEO), (BOY, (self.en, self.boy)), (KARE_HIZI, (round(self.fps * 1000), 1000)), (PIKSEL_ORANI, (1, 1)), (TARAMA, 2), (MATRIS, 1 if _hd(self.en, self.boy) else 2), (ARALIK, 2))
+        ortak = ((TUR, VIDEO), (BOY, (self.en, self.boy)), (KARE_HIZI, (round(self.fps * 1000), 1000)), (PIKSEL_ORANI, (1, 1)), (TARAMA, 2), (MATRIS, 1 if _hd(self.boy) else 2), (ARALIK, 2))
         self.video = self._akis(_medya_turu(*ortak, (ALT_TUR, _bicim("H264")), (BIT_HIZI, bit_hizi), (PROFIL, 100)), _medya_turu(*ortak, (ALT_TUR, _bicim("NV12")), (ADIM, self.en)), _oznitelikler((B_KARE, 0)))  # B karesi olunca görüntü sesten bir kare geç yazılıyor
         ortak = ((TUR, SES), (KANAL, 2), (ORNEK_HIZI, HIZ), (ORNEK_BIT, 16))
         self.ses = self._akis(_medya_turu(*ortak, (ALT_TUR, _bicim(0x1610)), (BAYT_HIZI, 24000)), _medya_turu(*ortak, (ALT_TUR, _bicim(1)), (BLOK_BAYT, 4), (BAYT_HIZI, HIZ * 4))) if sesli else None
