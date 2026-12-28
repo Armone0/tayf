@@ -365,6 +365,9 @@ def test_pencere(d):
     assert kareler() == [60, 60] and p.p["en"] == 640 and V.toplam(p.p) == 120, (kareler(), p.p)
 
     p.sec(p.p["klipler"][0]["no"])  # anahtar kareler
+    p.efekt_k.activated[str].emit("Eski film")
+    assert p.klip()["gren"] == 55 and p.klip_kaydiricilari["gren"].deger() == 55
+    p.e_geri.trigger()
     p.git(10)
     elmas = {adlar: b for b, adlar in p.elmaslar}
     elmas["boyut",].click()
@@ -694,6 +697,20 @@ def test_gecis(d):
     x = np.full((8, 8, 4), (60, 120, 180, 255), np.uint8)
     assert (F.renk(x, 0, 0, 0, 0) == x).all() and len(set(F.renk(x, 0, 0, 0, -100)[0, 0, :3])) == 1
     assert F.renk(x, 50, 0, 0, 0)[0, 0, 1] > 140 and F.renk(x, 0, 0, 80, 0)[0, 0, 2] > 190 > 60 > F.renk(x, 0, 0, 80, 0)[0, 0, 0]
+    x = np.zeros((360, 640, 4), np.uint8)  # efektler: hepsi görüntüyü değiştirir, boyla orantılı, kareyi bozmaz
+    x[..., 3] = 255
+    x[:, 320:, :3] = (90, 160, 230)
+    cv2.circle(x, (160, 180), 60, (250, 250, 250, 255), -1)
+    bos, iki = dict.fromkeys(F.EFEKTLER, 0), cv2.resize(x, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    assert F.efekt(x, bos, 0) is x
+    for ad in F.EFEKTLER:
+        y = F.efekt(x, {**bos, ad: 60}, 3)
+        z = cv2.resize(F.efekt(iki, {**bos, ad: 60}, 3), (640, 360), interpolation=cv2.INTER_AREA)
+        fark = abs(y.astype(int) - x)[..., :3].mean(), abs(y.astype(int) - z)[..., :3].mean()
+        print("efekt", ad, np.round(fark, 2))
+        assert y.shape == x.shape and (y[..., 3] == 255).all() and fark[0] > 0.02 and fark[1] < max(3, fark[0] * 0.75), (ad, fark)
+        assert (F.efekt(x, {**bos, ad: 100}, 3)[..., 3] == 255).all() and F.efekt(x[:3, :5], {**bos, ad: 100}, 0).shape == (3, 5, 4)
+    assert (F.efekt(x, {**bos, "gren": 50}, 1) == F.efekt(x, {**bos, "gren": 50}, 1)).all() and (F.efekt(x, {**bos, "gren": 50}, 1) != F.efekt(x, {**bos, "gren": 50}, 2)).any()
     x = np.zeros((1, 256, 4), np.uint8)
     x[0, :, :3] = np.arange(256)[:, None]
     for g in (*F.GORUNUMLER.values(), (0, 100, 0, 0), (0, -100, 0, 0)):
@@ -701,7 +718,7 @@ def test_gecis(d):
     p["oran"] = "dikey"
     V.boyutla(p)
     assert (p["en"], p["boy"]) == (1080, 1920)
-    foto.update(isik=30, gecis="kay")
+    foto.update(isik=30, gecis="kay", mozaik=20, anahtar={"bulanik": [[0.0, 0.0, "duz"], [30.0, 80.0, "yumusak"]]})
     V.proje_yaz(d / "g.tvd", p)
     q, eksik = V.proje_oku(d / "g.tvd")
     for y, z in zip(p["klipler"] + p["yazilar"], q["klipler"] + q["yazilar"]):

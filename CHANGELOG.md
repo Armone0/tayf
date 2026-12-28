@@ -16,6 +16,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, zamanla değişen ses:** klibin ve müziğin sesi elmaslarla istediğin yerde yükselir, alçalır. Düzey dalganın üstünde çizgi olarak görünür.
 - **Tepegöz, üst katman:** videonun üstüne ikinci bir video, fotoğraf ya da saydam zeminli logo koyarsın (Ctrl+Shift+I); istediğin kadar katman olur. Görüntünün üstünde sürüklenir, boyu, açısı ve saydamlığı zamanla değişir, belirerek gelir. Sekiz karışım biçimi var. Sıradaki klip üst katmana taşınır, üstteki sıraya alınır.
 - **Tepegöz, yeşil perde:** üst katmandaki videonun düz renkli zeminini siler, alttaki görüntü görünür. Rengi klibin kenarlarından kendisi bulur; istersen görüntüden seçersin. Zeminin gölgesi de silinir, kişinin kenarında kalan yeşil yansıma alınır.
+- **Tepegöz, efektler:** bulanıklık, keskinlik, mozaik, parlama, köşe karartma, film greni ve renk kayması; Düş, Eski film, Video kaset gibi hazırları var. Efektler ve renk ayarları da zamanla değişebilir. Sağ paneldeki bölümler başlığına tıklayınca kapanır.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27
