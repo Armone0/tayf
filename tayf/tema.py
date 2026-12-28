@@ -32,33 +32,39 @@ def karis(a, b, o):
     return QColor(*(round(x + (y - x) * o) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3]))).name()
 
 
-# KART: panellerdeki yuvarlak bölümler. CUKUR: tuş takımı, dalga resmi gibi gömük yüzeyler. LOGO: dört dal, soldan sağa.
+# KART: panellerdeki yuvarlak bölümler. CUKUR: tuş takımı, dalga resmi gibi gömük yüzeyler. LOGO: dört dal, soldan sağa; yazıda da okunur.
+# DAL: aynı dalların ana menüdeki kolu ve ışığı; açık temada LOGO yazı için koyulaştığından burada canlısı durur. KART_ISIK: menü kartına dökülen ışık, üstüne gelince.
 TEMALAR = {
     "obsidyen": {
         "ad": "Obsidyen", "koyu": True, "TUVAL": "#1c1c1c", "PANEL": "#232323", "CUBUK": "#2a2a2a", "GIRDI": "#161616", "CIZGI": "#383838", "KENAR": "#4d4d4d",
         "RAY": "#525252", "SIFIR": "#737373", "UZERI": "#333333", "SECILI": "#3d3d3d", "DUGME": "#343434", "DUGME_UZERI": "#404040",
         "KART": "#2b2b2b", "KART_KENAR": "#383838", "CUKUR": "#181818", "YAZI": "#ebebeb", "YAZI2": "#b8b8b8", "YAZI3": "#9c9c9c", "KAPALI": "#787878",
-        "TUTAMAC": "#dcdcdc", "HATA": "#ff7b7b", "LOGO": ("#e8a33d", "#35a66f", "#9ba3a1", "#3a9fa8")},
+        "TUTAMAC": "#dcdcdc", "HATA": "#ff7b7b", "LOGO": ("#e8a33d", "#35a66f", "#9ba3a1", "#3a9fa8"),
+        "DAL": ("#f0a23a", "#35a66f", "#9ba3a1", "#3a9fa8"), "KART_ISIK": (0.36, 0.54)},
     "gece": {
         "ad": "Gece Kayası", "koyu": True, "TUVAL": "#181b20", "PANEL": "#1f232a", "CUBUK": "#262b34", "GIRDI": "#14171c", "CIZGI": "#343b47", "KENAR": "#495262", "RAY": "#4f596b",
         "SIFIR": "#727e93", "UZERI": "#2e3440", "SECILI": "#38404f", "DUGME": "#2f3542", "DUGME_UZERI": "#3b4353", "KART": "#262b33", "KART_KENAR": "#343b47", "CUKUR": "#15181d",
         "YAZI": "#e8ecf2", "YAZI2": "#b3bcc9", "YAZI3": "#97a2b3", "KAPALI": "#768194", "TUTAMAC": "#d8dee9", "HATA": "#ff7b7b",
-        "LOGO": ("#e8a33d", "#3ab077", "#9ba7b8", "#3da6b0")},
+        "LOGO": ("#e8a33d", "#3ab077", "#9ba7b8", "#3da6b0"),
+        "DAL": ("#f0a23a", "#3ab077", "#91a5c4", "#3da6b0"), "KART_ISIK": (0.34, 0.52)},
     "kagit": {
         "ad": "Sıcak Kâğıt", "koyu": False, "TUVAL": "#e8e3d9", "PANEL": "#f4f0e8", "CUBUK": "#ebe6dc", "GIRDI": "#fbf9f4", "CIZGI": "#d5cec0", "KENAR": "#b8afa0", "RAY": "#b0a797",
         "SIFIR": "#7d7567", "UZERI": "#e2dcd0", "SECILI": "#d8d0c1", "DUGME": "#e5dfd3", "DUGME_UZERI": "#dad2c3", "KART": "#faf7f0", "KART_KENAR": "#ddd6c8", "CUKUR": "#e4ded2",
         "YAZI": "#24211c", "YAZI2": "#4f4940", "YAZI3": "#615a4f", "KAPALI": "#827a6d", "TUTAMAC": "#3b362e", "HATA": "#b3261e",
-        "LOGO": ("#8f5406", "#167046", "#545d5c", "#146870")},
+        "LOGO": ("#8f5406", "#167046", "#545d5c", "#146870"),
+        "DAL": ("#e9a03c", "#4bae7c", "#9aa3a8", "#45a5ae"), "KART_ISIK": (0.22, 0.36)},
     "studyo": {
         "ad": "Saf Stüdyo", "amber": ("#945600", "#7d4800", "#663a00", "#ffffff"), "koyu": False, "TUVAL": "#e6e7ea", "PANEL": "#f5f6f8", "CUBUK": "#eceef1", "GIRDI": "#ffffff", "CIZGI": "#d4d7dd", "KENAR": "#b5bac4", "RAY": "#aeb4bf",
         "SIFIR": "#767c87", "UZERI": "#e2e5ea", "SECILI": "#d7dbe3", "DUGME": "#e7e9ee", "DUGME_UZERI": "#dce0e7", "KART": "#fcfcfd", "KART_KENAR": "#dcdfe5", "CUKUR": "#e1e4e9",
         "YAZI": "#1b1d21", "YAZI2": "#4a4e57", "YAZI3": "#5c616c", "KAPALI": "#7c828e", "TUTAMAC": "#343840", "HATA": "#b3261e",
-        "LOGO": ("#945600", "#167046", "#4c5666", "#146870")},
+        "LOGO": ("#945600", "#167046", "#4c5666", "#146870"),
+        "DAL": ("#f0a136", "#3fb27c", "#8f9db5", "#3aa6b3"), "KART_ISIK": (0.2, 0.34)},
     "kontrast": {
         "ad": "Yüksek Kontrast", "amber": ("#ffbe42", "#ffd070", "#e5a224", "#000000"), "koyu": True, "TUVAL": "#080808", "PANEL": "#101010", "CUBUK": "#181818", "GIRDI": "#050505", "CIZGI": "#6e6e6e", "KENAR": "#969696", "RAY": "#8a8a8a",
         "SIFIR": "#b5b5b5", "UZERI": "#242424", "SECILI": "#303030", "DUGME": "#1f1f1f", "DUGME_UZERI": "#2e2e2e", "KART": "#161616", "KART_KENAR": "#6e6e6e", "CUKUR": "#000000",
         "YAZI": "#ffffff", "YAZI2": "#dcdcdc", "YAZI3": "#c4c4c4", "KAPALI": "#969696", "TUTAMAC": "#ffffff", "HATA": "#ff8f8f",
-        "LOGO": ("#ffbe42", "#4ce095", "#cbd4d2", "#52d4e0")}}
+        "LOGO": ("#ffbe42", "#4ce095", "#cbd4d2", "#52d4e0"),
+        "DAL": ("#ffbe42", "#4ce095", "#cbd4d2", "#52d4e0"), "KART_ISIK": (0.26, 0.46)}}
 VURGULAR = {  # vurgu, üzerinde, basılı, üstündeki yazı
     "amber": {"ad": "Amber", "koyu": ("#e8a33d", "#f2b65c", "#cc8c2c", "#181818"), "acik": ("#8f5406", "#784604", "#613803", "#fdfbf7")},
     "zumrut": {"ad": "Zümrüt", "koyu": ("#35a66f", "#48bc84", "#2c9260", "#08120d"), "acik": ("#167046", "#115c39", "#0c472b", "#ffffff")},

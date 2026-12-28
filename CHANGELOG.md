@@ -7,6 +7,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Değiştirildi
 
 - **Ana menünün kartları ışıklandı:** kolun ışığı karta dalının renginde yukarıdan dökülür, kenar çizgisi aşağı doğru söner; üstüne gelince ışık güçlenir. *Yakında* kartları sönük kalır.
+- **Ana menünün renkleri her temaya göre ayarlandı:** açık temalarda zemin daha açık, kartlar beyaz ve gölgeli, kollar ve ışık canlı renkte; koyu temalarda kartların ışığı üstte toplanır, gri ışık zemini bulandırmaz.
 - Ana menünün ışığı aynı işlemci payıyla yaklaşık iki kat sık çizilir, daha akıcı akar.
 
 ### Düzeltildi
