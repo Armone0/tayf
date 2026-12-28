@@ -20,7 +20,7 @@ import cv2
 import numpy as np
 from PIL import Image
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
-from PyQt5.QtGui import QColor, QFont, QFontDatabase, QMouseEvent, QPainter
+from PyQt5.QtGui import QColor, QFont, QFontDatabase, QImage, QMouseEvent, QPainter
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
@@ -1597,6 +1597,90 @@ def test_secenek_seridi():
         w.close()
 
 
+def test_perspektif(d, cek):
+    """Köşesinden çekilen katman o noktalara oturur; kaydet-aç, geri al, boyama, yazı ve şekil perspektifte de tutar."""
+    def karo(n, *noktalar):
+        return all((a - QPointF(*b)).manhattanLength() < 0.05 for a, b in zip(n, noktalar))
+    st = K.Studyo()
+    st.setAttribute(Qt.WA_DontShowOnScreen)
+    st.show()
+    a = np.zeros((200, 300, 3), np.uint8)
+    a[:100, :150], a[:100, 150:], a[100:, 150:], a[100:, :150] = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)
+    st.belge_ac(800, 600, [K.Katman("Zemin", 400, 300, K.qimage(np.full((600, 800, 3), 255, np.uint8))), K.Katman("Tasarım", 400, 300, K.qimage(a))], "x")
+    s, k = st.s, st.s.katman()
+    duz = K.birlestir(s.katmanlar, 800, 600)
+    # Ctrl ile yalnız tutulan köşe gelir, öteki üçü yerinde kalır
+    assert not st.e_pers_sil.isEnabled()
+    boya(s, [(550, 200), (600, 160), (650, 120)], Qt.ControlModifier)
+    x, y = (k.koseler()[1] - QPointF(650, 120)).x(), (k.koseler()[1] - QPointF(650, 120)).y()
+    assert abs(x) < 3 and abs(y) < 3 and karo([k.koseler()[i] for i in (0, 2, 3)], (250, 200), (550, 400), (250, 400)), k.koseler()
+    assert st.e_pers_sil.isEnabled() and st.sira == 1
+    # kip açıkken Ctrl gerekmez; içe göçen köşe kabul edilmez
+    st.e_kose.trigger()
+    assert s.kose_kipi and st.kose_ac.isChecked()
+    boya(s, [(250, 200), (400, 330), (540, 390)])
+    n = k.koseler()
+    assert all((b.x() - a.x()) * (c.y() - b.y()) - (b.y() - a.y()) * (c.x() - b.x()) > 0 for a, b, c in zip(n, n[1:] + n[:1], n[2:] + n[:2]))
+    st.git(-1)
+    assert k is not s.katman() and karo(s.katman().koseler()[:1], (250, 200))
+    k = s.katman()
+    hedef = [QPointF(200, 150), QPointF(620, 80), QPointF(560, 500), QPointF(240, 420)]
+    assert k.koselere_oturt(hedef) and karo(k.koseler(), *((q.x(), q.y()) for q in hedef))
+    assert not k.koselere_oturt([hedef[1], hedef[0], hedef[3], hedef[2]]) and karo(k.koseler()[:1], (200, 150)), "ters dönen dörtgen olmaz"
+    st.adim()
+    im = K.birlestir(s.katmanlar, 800, 600)
+    for q, renk in (((215, 165), "#ff0000"), ((600, 100), "#00ff00"), ((550, 480), "#0000ff"), ((250, 405), "#ffff00"), ((190, 150), "#ffffff"), ((640, 80), "#ffffff")):
+        assert im.pixelColor(*q).name() == renk, (q, im.pixelColor(*q).name())
+    orta = k.matris().map(QPointF(150, 100))
+    assert abs(orta.x() - k.x) < 1e-6 and abs(orta.y() - k.y) < 1e-6, "katmanın yeri ortasıdır"
+    cek(st, "perspektif")
+    # kaydet, aç
+    K.proje_yaz(d / "p.fdk", 800, 600, s.katmanlar)
+    L = K.proje_oku(d / "p.fdk")[2]
+    assert K.birlestir(L, 800, 600) == im and L[0].pers is None
+    assert "data:image/png" in K.svg([L[1]], 800, 600)
+    # seçim ve fırça perspektifte de imlecin altına düşer
+    m = np.zeros((600, 800), np.uint8)
+    m[90:120, 580:610] = 255
+    yy, xx = np.nonzero(k.yerel(m) > 127)
+    assert (xx > 260).all() and (yy < 40).all() and len(yy)
+    st._arac("firca")
+    st._renk_yaz(QColor("#000000"))
+    st._firca(boy=30, yumusak=0)
+    boya(s, [(420, 300), (424, 302)])
+    im = K.birlestir(s.katmanlar, 800, 600)
+    assert im.pixelColor(422, 301).name() == "#000000" and im.pixelColor(250, 300).name() != "#000000"
+    # ekrandaki hazır görüntü baştan çizilenle aynı
+    s.repaint()
+    hazir = QImage(s.birlesim.im)
+    s.birlesim.birak()
+    s.repaint()
+    fark = np.abs(K.dizi(hazir)[..., :3].astype(int) - K.dizi(s.birlesim.im)[..., :3])
+    assert fark.max() <= 24 and (fark > 2).mean() < 0.01, fark.max()
+    # sıfırlayınca eğim gider
+    st._arac("tasi")
+    st.perspektif_sifirla()
+    assert k.pers is None and not st.e_pers_sil.isEnabled()
+    # yazı uzayınca, şeklin kutusu değişince düzlemi değişmez
+    y = K.Katman("y", 400, 300, yazi=dict(YAZI))
+    w, h = y.boyut()
+    assert y.koselere_oturt([QPointF(200, 200), QPointF(600, 100), QPointF(600, 500), QPointF(200, 400)])
+    egim = y.pers
+    y.yazi["metin"] *= 40
+    assert y.pers == egim and all(0 < abs(q.x()) < 1e6 for q in y.koseler())
+    v = K.sekil_katmani("v", "dikdortgen", QPointF(300, 200), QPointF(500, 400), 4, True, QColor("#123456"))
+    assert v.koselere_oturt([QPointF(250, 200), QPointF(600, 100), QPointF(550, 500), QPointF(260, 400)])
+    once = v.matris().map(QPointF(*v.vektor["yollar"][0]["n"][0][:2]))
+    v.vektor["yollar"][0]["n"][2][0] += 50
+    v.oturt()
+    assert (once - v.matris().map(QPointF(*v.vektor["yollar"][0]["n"][0][:2]))).manhattanLength() < 1e-6
+    for x in (y, v):
+        assert K.dizi(K.birlestir([x], 800, 600))[..., 3].any()
+    assert duz.pixelColor(260, 210).name() == "#ff0000"
+    st.kayitli = st.sira
+    st.close()
+
+
 def test_arkaplan(d, cek):
     test_gizli_kenar()
     if not arkaplan.MODEL.exists():
@@ -1961,7 +2045,7 @@ if __name__ == "__main__":
                       ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("klasor", lambda: test_klasor(Path(d), cek)), ("psd", lambda: test_psd(Path(d), cek)), ("basinc", test_basinc), ("kirpma", lambda: test_kirpma(Path(d), cek)),
                       ("ic_efekt", lambda: test_ic_efekt(cek)), ("hizli", lambda: test_hizli_secim(cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
                       ("dar", lambda: (test_dar_pencere(cek), test_secenek_seridi())), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek))),
-                      ("birlesim", lambda: (test_birlesim(), test_ayar_kareleri())))):
+                      ("perspektif", lambda: test_perspektif(Path(d), cek)), ("birlesim", lambda: (test_birlesim(), test_ayar_kareleri())))):
             if i % kac == parca - 1 and (not sys.argv[2:] or ad in sys.argv[2:]):
                 f()
                 print("tamam", ad)
