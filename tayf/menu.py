@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Ana menü: Tayf açılınca modül sorar. Logodaki ışık çubuğu renklerine ayrılıp modül kartlarına iner."""
 import math
+import time
 from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QEvent, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QToolButton, QWidget
 
 import gecis
+import menuisik
 import tema
 from kisayol import AYARLAR, KOMUT_ARA
 from moduller import DALLAR, MODULLER
@@ -19,6 +21,9 @@ TEK = Qt.AlignLeft | Qt.AlignVCenter
 KART_BOY, KART_KISA, SATIR_ARA = 104, 84, 12  # yer daralınca önce kartlar KART_KISA'ya iner, sonra kollar kısalır
 ARA, KOL, CUBUK_EN, CUBUK_BOY = 20, 46, 272, 12
 SOLUK = 0.6  # seçili olmayan dalların ışık kolundaki parlaklık (1 tam)
+KALKIS = 4  # üstüne gelinen kart bu kadar yükselir
+GIRIS, KAYMA = 200, 24  # açılışta her kart bu sürede (ms), bu kadar aşağıdan gelir
+AKIS = 320  # ms, ışığın koldan karta inmesi
 
 
 def _karis(a, b, o):
@@ -51,8 +56,10 @@ class Kart(QAbstractButton):
     def __init__(self, ebeveyn, sira):
         super().__init__(ebeveyn)
         self.ad, simge, self.tur, self.acik, koken = MODULLER[sira]
-        self.renk, self.is_ = next(r for r, (_, k) in zip(tema.LOGO, DALLAR) if sira in k), None
-        self.vurgu = 0.0  # 0 sönük, 1 seçili; arası AnaMenu._yumusat ile geçilir
+        self.dal, self.is_ = next(i for i, (_, k) in enumerate(DALLAR) if sira in k), None
+        self.vurgu, self.giris = 0.0, 1.0  # 0 sönük, 1 seçili; açılışta 0'dan 1'e belirir. Arası AnaMenu._yumusat ile geçilir
+        self.durum = self.resim = None
+        self.yer = QRect()  # menüdeki asıl yeri; geometry() kalkınca ve gelirken ondan ayrılır
         self.ust = any(k[0] == sira for _, k in DALLAR)  # ışık kolu bu karta iner
         self.simge = simge
         self.ipucu = f"{self.acik}\n{koken}"
@@ -60,11 +67,20 @@ class Kart(QAbstractButton):
         self.setFocusPolicy(Qt.StrongFocus)
         self.yaz(None)
 
+    @property
+    def renk(self):
+        return tema.LOGO[self.dal]  # tema değişince o da değişir
+
     def yaz(self, is_):
         self.is_ = is_
         self.setAccessibleName(f"{self.ad}: {self.tur}" + (f", {is_['ad']}, {is_['durum']}" if is_ else ""))
         self.setToolTip(self.ipucu + (f"\n\nAçık iş: {is_['ad']}\n{is_['durum']}" if is_ else ""))
         self.update()
+
+    def yerles(self, yer=None):
+        """Kalkan kartın alt kenarı yerinde kalır; yoksa alttan yaklaşan fare onu bir kaldırır bir indirirdi."""
+        self.yer = yer or self.yer
+        self.setGeometry(self.yer.adjusted(0, -round(KALKIS * self.vurgu), 0, 0).translated(0, round(KAYMA * (1 - self.giris))))
 
     def secili(self):
         return self.underMouse() or self.hasFocus()
@@ -92,9 +108,21 @@ class Kart(QAbstractButton):
             super().keyPressEvent(e)
 
     def paintEvent(self, _):
+        """Işık arkada akarken kart da her karede yenilenir; değişmediyse hazır resmi basılır."""
+        o = self.devicePixelRatioF()
+        durum = self.yer.size(), self.vurgu, o, tema.AKTIF, bool(self.is_), self.parent().kol_en
+        if durum != self.durum:
+            self.durum, self.resim = durum, QPixmap(self.yer.size() * o)
+            self.resim.setDevicePixelRatio(o)
+            self.resim.fill(Qt.transparent)
+            self._ciz(QPainter(self.resim))
         c = QPainter(self)
+        c.setOpacity(self.giris)
+        c.drawPixmap(0, 0, self.resim)
+
+    def _ciz(self, c):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-        w, h = self.width(), self.height()
+        w, h = self.yer.width(), self.yer.height()
         kalem = 1 + self.vurgu
         c.setBrush(_karis(tema.KART, tema.UZERI, self.vurgu))
         c.setPen(QPen(_karis(tema.KART_KENAR, self.renk, self.vurgu), kalem))
@@ -128,6 +156,11 @@ class AnaMenu(QWidget):
         self.ipucu = IPUCU
         self.kol_en = KOL
         self.vurgulu, self.parlak, self.kollar = None, [1.0] * len(DALLAR), []  # vurgulanan kart, dalların parlaklığı, ışık kollarının yolları
+        self.girdi, self.akan = None, {}  # açılıştan beri geçen ms (bitince None); dal: kolundan inen ışığın yeri, 0-1
+        self.acildi = False
+        self.isik, self.isik_saat = menuisik.Isik(), QElapsedTimer()
+        self.isik_adim = QTimer(self, interval=33, timeout=self._isik_ilerle)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
         self.saat = QElapsedTimer()
         self.adimla = QTimer(self, interval=15, timeout=self._yumusat)
         self.birak = QTimer(self, singleShot=True, interval=180, timeout=self._vurguyu_birak)  # kartlar arasındaki boşlukta sönmesin
@@ -191,6 +224,63 @@ class AnaMenu(QWidget):
         super().changeEvent(e)
         if e.type() == QEvent.StyleChange and hasattr(self, "tema_d"):
             self._tema_simgesi()
+        elif e.type() == QEvent.WindowStateChange:
+            self.isik_ayarla()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.acildi:  # yalnız Tayf açılırken; modülden dönünce kart zaten yerine iner
+            self.acildi = True
+            if gecis.animasyon_acik():
+                self._girisi_yaz(0)
+                QTimer.singleShot(0, self._giris_basla)  # pencere ekrana çıkınca başlasın
+        self.isik_ayarla()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.isik_adim.stop()
+
+    def _giris_basla(self):
+        if self.findChild(gecis.Gecis):
+            self._girisi_yaz(None)
+        else:
+            self._baslat()
+
+    def _girisi_yaz(self, ms):
+        self.girdi = ms
+        for i, (_, dal) in enumerate(DALLAR):
+            for j, k in enumerate(dal):
+                if isinstance(k, int):
+                    self.kartlar[k].giris = self._giris(i, j)
+                    self.kartlar[k].yerles()
+        self.update()
+
+    def _giris(self, i, j):
+        """Açılışta i. dalın j. kartı ne kadar geldi; -1 ışık kolunun kendisi. Kartlar soldan sağa, yukarıdan aşağı sırayla gelir."""
+        if self.girdi is None:
+            return 1.0
+        return 1 - (1 - min(1, max(0, self.girdi - 25 * i - 55 * (j + 1)) / GIRIS)) ** 3
+
+    def isik_ayarla(self):
+        """Işık yalnız menü ekrandayken akar. Animasyonlar kapalıysa durur, ayarı kapalıysa hiç çizilmez."""
+        if menuisik.ACIK and gecis.animasyon_acik() and self.isVisible() and not self.isMinimized():
+            if not self.isik_adim.isActive():
+                self.isik_saat.start()
+                self.isik_adim.start(33)
+        else:
+            self.isik_adim.stop()
+        self.update()
+
+    def _isik_ilerle(self):
+        sn = self.isik_saat.restart() / 1000
+        if self.findChild(gecis.Gecis):  # üstünde geçiş oynarken bütün hız onun olsun
+            return
+        bas, f = time.perf_counter(), self.mapFromGlobal(QCursor.pos())
+        self.isik.ilerle(sn, (f.x() / self.width(), 1 - f.y() / self.height()) if self.rect().contains(f) else None)
+        self.isik.ciz(self.width(), self.height())
+        self.repaint()
+        sure = (time.perf_counter() - bas) * 1000
+        self.isik_adim.setInterval(int(min(120, max(33, sure * 3))))  # yavaş bilgisayarda bir çekirdeğin üçte birini geçmesin
 
     def isler(self, liste):
         """Kartlara açık işleri yazar; sıra MODULLER'deki gibidir."""
@@ -198,8 +288,9 @@ class AnaMenu(QWidget):
             k.yaz(is_)
             k.vurgu = 0.0
         self.setFocus()
-        self.vurgulu, self.parlak = None, [1.0] * len(DALLAR)
-        self.adimla.stop()
+        self.vurgulu, self.parlak, self.akan = None, [1.0] * len(DALLAR), {}
+        if self.girdi is None:
+            self.adimla.stop()
         self.birak.stop()
         self._yerles()
 
@@ -216,27 +307,42 @@ class AnaMenu(QWidget):
         self._gec(None)
 
     def _gec(self, kart):
+        if kart and (not self.vurgulu or kart.dal != self.vurgulu.dal):
+            self.akan[kart.dal] = 0.0
         self.vurgulu = kart
+        self._baslat()
+
+    def _baslat(self):
         if not self.adimla.isActive():
             self.saat.start()
             self.adimla.start()
 
     def _yumusat(self):
         """Kartların ve ışık kollarının parlaklığını hedefine yaklaştırır; hepsi varınca durur."""
-        o = 1 - math.exp(-self.saat.restart() / 65) if gecis.animasyon_acik() else 1
+        ms = self.saat.restart() if gecis.animasyon_acik() else 1e6
+        o = 1 - math.exp(-ms / 65)
 
         def yaklas(v, hedef):
             v += (hedef - v) * o
             return hedef if abs(hedef - v) < 0.01 else v
 
         surer = False
+        if self.girdi is not None:
+            surer, son = True, 25 * (len(DALLAR) - 1) + 55 * max(len(dal) for _, dal in DALLAR) + GIRIS
+            self._girisi_yaz(self.girdi + ms if self.girdi + ms < son else None)
+        for i, y in list(self.akan.items()):
+            self.akan[i], surer = y + ms / AKIS, True
+            if self.akan[i] >= 1:
+                del self.akan[i]
+            self.update()
         for k in self.kartlar:
             hedef = float(k is self.vurgulu)
             if k.vurgu != hedef:
                 k.vurgu, surer = yaklas(k.vurgu, hedef), True
+                k.yerles()
                 k.update()
-        for i, (_, dal) in enumerate(DALLAR):
-            hedef = float(not self.vurgulu or any(isinstance(x, int) and self.kartlar[x] is self.vurgulu for x in dal))
+        for i in range(len(DALLAR)):
+            hedef = float(not self.vurgulu or self.vurgulu.dal == i)
             if self.parlak[i] != hedef:
                 self.parlak[i], surer = yaklas(self.parlak[i], hedef), True
                 self.update()
@@ -258,7 +364,7 @@ class AnaMenu(QWidget):
         for (_, dal), yerler in zip(DALLAR, self.yerler):
             for k, r in zip(dal, yerler):
                 if isinstance(k, int):
-                    self.kartlar[k].setGeometry(r)
+                    self.kartlar[k].yerles(r)
         # kısa kol sert döner; dönüşün yarıçapından kalın olursa ucu kırılır
         uzak = max(abs(QRectF(y[0]).center().x() - W / 2 - (i - (n - 1) / 2) * 34) for i, y in enumerate(self.yerler))
         self.kol_en = min(KOL, round(0.72 * (self.kol + 8) ** 2 / uzak))
@@ -294,7 +400,11 @@ class AnaMenu(QWidget):
         c = QPainter(self)
         c.setRenderHint(QPainter.Antialiasing)
         W, n = self.width(), len(DALLAR)
-        c.fillRect(self.rect(), QColor(tema.TUVAL))
+        if menuisik.ACIK:
+            c.setRenderHint(QPainter.SmoothPixmapTransform)
+            c.drawImage(self.rect(), self.isik.guncel(W, self.height()))
+        else:
+            c.fillRect(self.rect(), QColor(tema.TUVAL))
         for i, ((ad, dal), yerler) in enumerate(zip(DALLAR, self.yerler)):
             orta, renk = QRectF(yerler[0]).center().x(), tema.LOGO[i]
             yol, y0, y1 = self.kollar[i]
@@ -302,7 +412,17 @@ class AnaMenu(QWidget):
             g.setColorAt(0, son)
             son = _karis(tema.TUVAL, renk, SOLUK + (1 - SOLUK) * self.parlak[i])  # saydam değil: kollar üst üste gelince leke olmasın
             g.setColorAt(1, son)
+            if i in self.akan:  # üstüne gelinen dalın kolundan karta bir parıltı iner
+                p, isilti = self.akan[i] * 1.4 - 0.2, _karis(renk, "#ffffff", 0.45)
+                for yer, renk2 in ((p - 0.2, renk), (p, isilti), (p + 0.2, renk)):
+                    if 0 < yer < 1:
+                        g.setColorAt(yer, QColor(renk2))
+            geldi = self._giris(i, -1)
+            c.save()
+            c.setClipRect(QRectF(0, 0, W, y0 + (y1 - y0) * geldi))
             c.fillPath(yol, g)
+            c.restore()
+            c.setOpacity(geldi)
             sol = i < n / 2  # dalın adı, kolun geldiği yönün tersinde, kartın kenarına yaslı durur
             r = QRectF(yerler[0].x() + 4 if sol else orta + KOL / 2 + 6, yerler[0].y() - 28, yerler[0].width() / 2 - KOL / 2 - 10, 22)
             if r.width() >= 80:  # dar pencerede kolların altında kalır
@@ -311,8 +431,12 @@ class AnaMenu(QWidget):
                 c.setBrush(QColor(renk))
                 c.drawEllipse(QPointF(r.x() + 5 if sol else r.right() - 5, r.center().y() + 1), 3, 3)
             for j, (k, r) in enumerate(zip(dal, map(QRectF, yerler))):
+                c.setOpacity(self._giris(i, j))
+                r.translate(0, KAYMA * (1 - self._giris(i, j)))
                 if j:
                     ara = QRectF(orta - 3, r.y() - SATIR_ARA, 6, SATIR_ARA)
+                    if isinstance(k, int):  # üstteki kart kalkınca arada boşluk kalmasın
+                        ara.setTop(ara.y() - KALKIS)
                     c.fillRect(ara, son) if isinstance(k, int) else c.fillRect(ara.adjusted(0, 4, 0, -4), _karis(tema.TUVAL, son, 0.5))  # yapılmamışa kesik iner
                 if isinstance(k, int):
                     continue
@@ -322,6 +446,7 @@ class AnaMenu(QWidget):
                 if not j:
                     c.fillRect(QRectF(orta - self.kol_en / 2, r.y(), self.kol_en, 4), QColor(renk))
                 _kart_ici(c, r, tema._ciz("saat", _karis(tema.PANEL, renk, 0.45).name(), 108, 1.4), k, "Yakında", 18, tema.YAZI2, tema.YAZI3, False)
+        c.setOpacity(1)
         c.setPen(Qt.NoPen)
         c.setBrush(QColor("#f4f1ea" if tema.KOYU else tema.YAZI))
         c.drawRoundedRect(QRectF((W - CUBUK_EN) / 2, self.ust, CUBUK_EN, CUBUK_BOY), CUBUK_BOY / 2, CUBUK_BOY / 2)

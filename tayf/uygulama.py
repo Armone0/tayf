@@ -41,6 +41,7 @@ import eklenti
 import gecis
 import islem
 import komutara
+import menuisik
 import moduller
 import kutucek
 import simgehalka
@@ -2834,7 +2835,7 @@ class Pencere(AnaPencere):
             gecis.simdi_ciz(p)
             if eski:
                 kart = self.menu.kartlar[self._moduller().index(onceki if p is self.menu else p)] if self.menu in (onceki, p) else None
-                gecis.Gecis(p, eski, kart and kart.geometry(), kart and kart.renk, onceki is self.menu)
+                gecis.Gecis(p, eski, kart and kart.yer, kart and kart.renk, onceki is self.menu)
         p.activateWindow()
         for o in (self.menu, *self._moduller()):
             if o and o is not p:
@@ -2969,6 +2970,8 @@ class Pencere(AnaPencere):
         """Değişen ayarları açık pencerelere geçirir."""
         p = self.ekrandaki()
         tema_yukle(-1 if p is self.menu else self._moduller().index(p))
+        if self.menu:
+            self.menu.isik_ayarla()
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
         self.simge_halkasi()
         for x in self._moduller()[1:]:
@@ -3593,6 +3596,7 @@ def tema_yukle(modul=-1):
         vurgu = next(v for v, (_, dal) in zip(DAL_VURGU, DALLAR) if modul in dal)
     notr = tema.NOTR[_tam(s, "notr_ton", 0) == 1] if s.value("notr_tuval", True, bool) else None
     gecis.ANIMASYON = {"acik": True, "kapali": False}.get(s.value("animasyon", ""))
+    menuisik.ACIK = s.value("menu_isigi", True, bool)
     arkaplan.CEKIRDEK = max(1, (os.cpu_count() or 2) // 2) if _tam(s, "yapay_cekirdek", 0) else 0
     yeni = str(VERI), ad if ad in tema.TEMALAR else "obsidyen", vurgu if vurgu in tema.VURGULAR else "amber", notr
     if yeni != tema_yukle.son:
