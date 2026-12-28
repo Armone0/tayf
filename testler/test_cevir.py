@@ -80,7 +80,7 @@ def test_gorsel(d):
     assert im.size == (80, 120) and im.getexif().get(0x010F) == "Deneme" and im.getexif().get(0x0112, 1) == 1, "yönü düzelir, çekim bilgisi kalır"
     assert Image.open(yap("foto.jpg", gorsel=".webp", uzun=60)[0]).size == (40, 60) and Image.open(yap("foto.jpg", gorsel=".bmp", uzun=4096)[0]).size == (80, 120), "büyütmez"
     import cv2
-    assert cv2.imread(str(yap("derin.tif", gorsel=".tif")[0]), cv2.IMREAD_UNCHANGED).dtype == np.uint16 and np.array(Image.open(yap("derin.tif", gorsel=".jpg")[0]))[0, 0, 0] in range(154, 158)
+    assert cv2.imdecode(np.fromfile(yap("derin.tif", gorsel=".tif")[0], np.uint8), cv2.IMREAD_UNCHANGED).dtype == np.uint16 and np.array(Image.open(yap("derin.tif", gorsel=".jpg")[0]))[0, 0, 0] in range(154, 158)
     im = Image.open(yap("logo.svg", gorsel=".png")[0])
     assert im.size == (C.SVG_BOY, C.SVG_BOY // 2) and im.getpixel((100, 100)) == (255, 0, 0, 255) and im.getpixel((2000, 100))[3] == 0
     kareler = [Image.new("RGB", (20, 20), r) for r in ("red", "blue")]

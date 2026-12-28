@@ -2988,13 +2988,14 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         if self._dene("Gönderilemedi", lambda: im.append(self._butun_resim() if hedef == "mockup" else self._tek_resim())) and im[0]:
             self.resim_gonderildi.emit(hedef, im[0], Path(self.ad).stem)
 
-    def mockup(self, im=None, ad=None):
-        """Tasarımı telefon, kupa gibi bir ürünün üstünde gösteren pencere. im verilmezse açık iş, o da yoksa pencerede dosya seçilir."""
+    def mockup(self, im=None, ad=None, ust=None):
+        """Tasarımı telefon, kupa gibi bir ürünün üstünde gösteren pencere. im verilmezse açık iş, o da yoksa pencerede dosya seçilir.
+        ust: Ülgen ekranda değilken pencerenin üstünde duracağı pencere. Sonuç Ülgen'de açıldıysa True döner."""
         from mockuppencere import MockupPenceresi
         if not im and self.s.w:
             self._bekleyeni_yaz()
             im, ad = birlestir(self.s.katmanlar, self.s.w, self.s.h), Path(self.ad).stem
-        MockupPenceresi(self, im, ad or "tasarım").exec_()
+        return bool(MockupPenceresi(self, im, ad or "tasarım", ust).exec_())
 
     def resim_koy(self, im, ad, bagli=None):
         """Resmi tuvale sığdırıp ortaya yeni katman olarak koyar."""
@@ -3032,7 +3033,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         """Kaydedilmemiş değişiklik varsa sorar; devam edilebilirse True."""
         if not self.kaydedilmemis():
             return True
-        k = QMessageBox(QMessageBox.Question, self.AD, "Katmanlardaki değişiklikler kaydedilmedi.", parent=self)
+        k = QMessageBox(QMessageBox.Question, self.AD, "Katmanlardaki değişiklikler kaydedilmedi.", parent=QApplication.activeModalWidget() or self)
         kaydet = k.addButton("Projeyi kaydet", QMessageBox.AcceptRole)
         at = k.addButton("Kaydetme", QMessageBox.DestructiveRole)
         k.addButton("Vazgeç", QMessageBox.RejectRole)
@@ -3050,7 +3051,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         finally:
             QApplication.restoreOverrideCursor()
         if hata:
-            QMessageBox.warning(self, baslik, hata)
+            QMessageBox.warning(QApplication.activeModalWidget() or self, baslik, hata)
         return not hata
 
     def _resim_sor(self, baslik):

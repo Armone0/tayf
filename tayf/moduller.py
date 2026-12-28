@@ -18,7 +18,9 @@ MODULLER = (
     ("Akana", "tahta", "Beyaz tahta", "Akış şeması, kroki, not: elle çizilmiş gibi", "Adını sonsuz sudan çıkıp yaratma ilhamı veren Ak Ana'dan alır."),
     ("Tepegöz", "video", "Video", "Kes, yazı ve müzik ekle, MP4 kaydet", "Adını Dede Korkut'un tek gözlü devinden alır: kamera gibi."),
     ("Alaz", "cevir", "Çevirici", "Görsel ve PDF'leri topluca başka biçime çevir", "Adını ateşin ruhu Alaz Han'dan alır: ateş, değdiğini başka bir şeye çevirir."))
-# Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı daha yapılmamış modül. Renkler logodaki sıradadır.
+# Modül olmayan, ana menünün üstünde kendi penceresini açan kartlar; alanları MODULLER'deki gibi
+PENCERELER = {"Mockup": ("Mockup", "mockup", "Ürün üstünde", "Tasarımını telefon, tabela, kupa, tişört ve kutu üstünde göster", "")}
+# Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı PENCERELER'deki ad ya da daha yapılmamış modül. Renkler logodaki sıradadır.
 DALLAR = (("Görsel", (1, 0, 7, "Mockup")), ("Çizim", (2, 6, 8, "Arayüz")), ("Yazı", (3, 5, 10)), ("Ses ve video", (4, 9, "Hareket")))
 
 
