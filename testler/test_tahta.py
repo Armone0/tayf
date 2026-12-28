@@ -1269,7 +1269,15 @@ def test_hazir_resim():
         s._arka = None, None
         fark = np.abs(yeni - goruntu()).max(2)
         s._arka = arka  # hazır resim adımlar boyunca birikerek sürsün
-        assert fark.max() <= 8, (tur, fark.max(), np.argwhere(fark > 8)[:4])
+        if fark.max() > 8:
+            Y = np.argwhere(fark > 8)
+            s._arka = None, None
+            ilk = goruntu()
+            s._arka = None, None
+            y0, x0 = Y[0].tolist()
+            q = QPointF(*s.tahtada(QPointF(x0, y0) / s.devicePixelRatioF()))
+            raise AssertionError((tur, int(fark.max()), len(Y), Y.min(0).tolist(), Y.max(0).tolist(), "baştan iki çizim", int(np.abs(ilk - goruntu()).max()), yeni[y0, x0 - 3:x0 + 4].tolist(),
+                                  ilk[y0, x0 - 3:x0 + 4].tolist(), [o for o in p.b.ogeler if C._boyali(o).adjusted(25, 25, -25, -25).contains(q)]))
         en_cok = max(en_cok, int(fark.max()))
     print("   en çok renk farkı", en_cok)
     s._sure = 1  # yavaş bir bilgisayar gibi: yakınlaşırken eski resim büyür, durunca netleşir
