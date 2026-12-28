@@ -642,8 +642,8 @@ class Tahta(QWidget):
             else:
                 p.setDevicePixelRatio(1)
                 k = QPainter(p)
-                for r in L:  # kenarda kesilen çizginin yumuşatması bozulur: parça biraz geniş çizilip ortası alınır
-                    g = r.adjusted(-8, -8, 8, 8) & p.rect()
+                for r in L:
+                    g = self._genis(r, ogeler, dpr) & p.rect()
                     q = QPixmap(g.size())
                     self._parca_ciz(q, QPointF(g.topLeft()), ogeler, dpr)
                     q.setDevicePixelRatio(1)
@@ -654,6 +654,17 @@ class Tahta(QWidget):
             if L is None:
                 self._sure = time.perf_counter() - t
         c.drawPixmap(0, 0, p)
+
+    def _genis(self, r, ogeler, dpr):
+        """Qt, resmin kenarında kesilen çizgiyi içeride de biraz farklı çizer; bir pikselden ince taramada fark çizgi boyunca sürer.
+        Bu yüzden parça, değdiği ince çizgili öğeler kadar geniş çizilip ortası alınır."""
+        k = self.n * dpr
+        g, pay = QRectF(QPointF(*self.tahtada(QPointF(r.topLeft()) / dpr)), QSizeF(r.size()) / k), 8
+        for o in ogeler:
+            if min(o.kalinlik, max(1.2, o.kalinlik * 0.8) if o.dolgu and o.doku != "duz" else 99) * k <= 1 and max(o.w, o.h) * k > pay and g.intersects(_boyali(o)):
+                pay = max(o.w, o.h) * k + 8
+        pay = math.ceil(min(pay, 240))
+        return r.adjusted(-pay, -pay, pay, pay)
 
     def _parca_ciz(self, p, yer, ogeler, dpr):
         """yer: parçanın sol üstü, fiziksel pikselle."""
@@ -684,6 +695,7 @@ class Tahta(QWidget):
             return None
         L = [QRect(0 if x > 0 else W + x, 0, abs(x), H)] if x else []
         L += [QRect(0, 0 if y > 0 else H + y, W, abs(y))] if y else []
+        L = [self._genis(r, yeni[0], yeni[3]) & p.rect() for r in L]  # eski kenarda kesilmiş çizgiler de yenilensin
         D = []
         for o in [v[i] for v in (a, b) for i in fark if i in v]:
             r = _boyali(o)

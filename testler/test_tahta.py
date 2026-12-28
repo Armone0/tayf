@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 import pypdfium2 as pdfium
-from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, Qt, QTimer
-from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter
+from PyQt5.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRectF, QSize, Qt, QTimer
+from PyQt5.QtGui import QColor, QImage, QMouseEvent, QPainter, QPixmap
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QMessageBox
@@ -1245,7 +1245,11 @@ def test_hazir_resim():
     en_cok = 0
 
     def goruntu():
-        im = s.grab().toImage().convertToFormat(QImage.Format_RGB32)
+        s.grab()
+        return dizi(s._arka[0].toImage()) if not s._netles.isActive() else dizi(s.grab().toImage())
+
+    def dizi(im):
+        im = im.convertToFormat(QImage.Format_RGB32)
         return np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4)[..., :3].astype(int)
 
     yer = QPointF(600, 400)
@@ -1265,19 +1269,16 @@ def test_hazir_resim():
             fare(s, QEvent.MouseButtonPress, yer, Qt.MiddleButton)
             fare(s, QEvent.MouseMove, q, Qt.MiddleButton)
             fare(s, QEvent.MouseButtonRelease, q, Qt.MiddleButton)
-        yeni, arka = goruntu(), s._arka
-        s._arka = None, None
-        fark = np.abs(yeni - goruntu()).max(2)
-        s._arka = arka  # hazır resim adımlar boyunca birikerek sürsün
-        if fark.max() > 8:
-            Y = np.argwhere(fark > 8)
-            s._arka = None, None
-            ilk = goruntu()
-            s._arka = None, None
-            y0, x0 = Y[0].tolist()
-            q = QPointF(*s.tahtada(QPointF(x0, y0) / s.devicePixelRatioF()))
-            raise AssertionError((tur, int(fark.max()), len(Y), Y.min(0).tolist(), Y.max(0).tolist(), "baştan iki çizim", int(np.abs(ilk - goruntu()).max()), yeni[y0, x0 - 3:x0 + 4].tolist(),
-                                  ilk[y0, x0 - 3:x0 + 4].tolist(), [o for o in p.b.ogeler if C._boyali(o).adjusted(25, 25, -25, -25).contains(q)]))
+        yeni = goruntu()
+        arka, s._arka = s._arka, (None, None)
+        tam, s._arka = goruntu(), arka  # hazır resim adımlar boyunca birikerek sürsün
+        # Qt ekranın kenarında kesilen ince çizgiyi biraz farklı çizer: kenarın dışına taşan geniş resim de doğru sayılır
+        oran, pay = s.devicePixelRatioF(), 300
+        genis = QPixmap(arka[0].size() + QSize(2 * pay, 2 * pay))
+        s._parca_ciz(genis, QPointF(-pay, -pay), p.b.ogeler, oran)
+        genis = dizi(genis.toImage())[pay:-pay, pay:-pay]
+        fark = np.minimum(np.abs(yeni - tam).max(2), np.abs(yeni - genis).max(2))[16:-16, 16:-16]
+        assert fark.max() <= 8, (tur, int(fark.max()), int((fark > 8).sum()), np.argwhere(fark > 8)[:4].tolist())
         en_cok = max(en_cok, int(fark.max()))
     print("   en çok renk farkı", en_cok)
     s._sure = 1  # yavaş bir bilgisayar gibi: yakınlaşırken eski resim büyür, durunca netleşir
