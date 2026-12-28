@@ -175,6 +175,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
 - **Listeden üret:** yazının yerine `{Ad}` koy, CSV listeni seç; yüzlerce kişinin sertifikası ya da kartviziti tek belgede hazır
 - **QR kod:** bağlantı, Wi-Fi ya da kişi kartı; vektördür, listeden üretirken herkesin kodu ayrı olabilir
+- **Barkod:** ürün, koli ve harf rakam barkodları; denetim rakamını hesaplar, yanlış numarayı söyler
 - **Şablonlar:** afiş, dergi, broşür, kartvizit, menü, özgeçmiş, sertifika
 - Çok sayfalı PDF, her sayfa için ayrı PNG ya da JPEG
 - **Matbaa için CMYK PDF:** renkler matbaanın profiliyle çevrilir, siyah yazı tek mürekkeple basılır; istenirse taşma payı ve kesim çizgileri eklenir

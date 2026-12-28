@@ -552,6 +552,7 @@ class DuzenStudyo(Studyo):
         ek.addSeparator()
         E(ek, "İkon ekle...", self.ikon_sec, "Ctrl+Shift+I")
         E(ek, "QR kod...", self.qr_sec, "Ctrl+Shift+Q")
+        E(ek, "Barkod...", self.barkod_sec)
         E(ek, "Şekle fotoğraf koy...", self.sekle_foto, "Ctrl+Shift+F")
         ek.addSeparator()
         m.insertActions(ilk, ek.actions())
@@ -992,6 +993,31 @@ class DuzenStudyo(Studyo):
     def qr_ekle(self, metin):
         boy = min(self.s.w, self.s.h) / 4
         self._ekle(qr.katmanlar(metin, (self.s.w - boy) / 2, (self.s.h - boy) / 2, boy))
+
+    def barkod_sec(self):
+        """Seçili katman barkodsa onu değiştirir, değilse yenisini ekler."""
+        import barkod
+        self.s.kalem_birak()
+        k = self.s.katman()
+        eski = k.vektor.get("barkod") if k and k.vektor and not k.kilit else None
+        d = barkod.BarkodPenceresi(self, eski)
+        if d.exec_() != QDialog.Accepted:
+            return
+        if eski:
+            self._bekleyeni_yaz()
+            barkod.yaz(k, d.deger(), next((z for z in self.s.katmanlar if k.grup and z.grup == k.grup and z.vektor and z.ad.startswith("Barkod zemini")), None))
+            self.adim()
+        else:
+            self.barkod_ekle(d.deger())
+
+    def barkod_ekle(self, b):
+        """Baskı belgesinde standart boyda, ekran tasarımında tuvalin üçte biri eninde."""
+        import barkod
+        dpi = getattr(self, "bilgi", {}).get("dpi", 96)
+        ince = barkod.TURLER[b["tur"]][2] / 25.4 * dpi if dpi != 96 else self.s.w / 3 / 110
+        z = barkod.katmanlar(b, 0, 0, ince)[0]
+        ince *= min(1, 0.9 * self.s.w / z.vektor["w"], 0.9 * self.s.h / z.vektor["h"])
+        self._ekle(barkod.katmanlar(b, self.s.w / 2, self.s.h / 2, ince))
 
     METIN = Katman  # yazı katmanının sınıfı
 
