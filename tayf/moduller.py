@@ -16,7 +16,7 @@ MODULLER = (
     ("Mergen", "pikseller", "Piksel", "Piksel çizim: simge, karakter, oyun resmi", "Adını okunu şaşırmayan bilge nişancıdan alır."),
     ("Umay", "tasarim", "Tasarım", "Hazır şablonla gönderi, hikâye, afiş", "Adını bereket tanrıçası Umay'dan alır."),
     ("Akana", "tahta", "Beyaz tahta", "Akış şeması, kroki, not: elle çizilmiş gibi", "Adını sonsuz sudan çıkıp yaratma ilhamı veren Ak Ana'dan alır."),
-    ("Tepegöz", "video", "Video", "Videoları birleştir, sesli MP4 kaydet", "Adını Dede Korkut'un tek gözlü devinden alır: kamera gibi."))
+    ("Tepegöz", "video", "Video", "Kes, yazı ve müzik ekle, MP4 kaydet", "Adını Dede Korkut'un tek gözlü devinden alır: kamera gibi."))
 # Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı daha yapılmamış modül. Renkler logodaki sıradadır.
 DALLAR = (("Görsel", (1, 0, 7, "Mockup")), ("Çizim", (2, 6, 8, "Arayüz")), ("Yazı", (3, 5)), ("Ses ve video", (4, 9, "Hareket")))
 

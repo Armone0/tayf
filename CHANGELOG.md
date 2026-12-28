@@ -11,6 +11,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, yazı ve altyazı:** T yazı, Shift+T altyazı ekler. Yazıyı görüntünün üstünde sürükleyip yerleştirir; yazı tipini, boyunu, rengini, zeminini ve hareketini (belirme, kayma, büyüme, harf harf yazılma) seçersin. Altyazıların biçimi birlikte değişir, SRT ve VTT dosyası açılır, SRT kaydedilir. Klibi kesince ya da taşıyınca üstündeki yazı da onunla gider.
 - **Tepegöz, geçiş ve hız:** altı geçiş (erime, siyahtan, beyazdan, kayma, silinme, yakınlaşma); klip dörtte bir hızdan dört kata kadar, sesin perdesi bozulmadan yavaşlar ya da hızlanır. F bulunduğun kareyi iki saniye dondurur. Ses klibin başında açılır, sonunda kısılır; video siyahtan açılıp kararabilir.
 - **Tepegöz, görüntü ve renk:** yatay, dikey, kare ve 4:5 video; dolduran ya da kenarları bulanık yerleşim, döndürme, ayna, yavaş yakınlaşma ve süzülme; ışık, kontrast, sıcaklık, doygunluk ve altı hazır görünüm. Fotoğraf da klip olarak eklenir.
+- **Tepegöz, müzik:** müzik ve ses dosyaları kliplerin altında durur; taşınır, kısaltılır, bölünür, açılarak başlar, kısılarak biter. İstersen videoda konuşma varken kendiliğinden kısılır. Klibin sesi ayrılıp kendi başına düzenlenir. Ctrl+Shift+R mikrofondan seslendirme kaydeder.
+- **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27
 

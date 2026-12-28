@@ -363,6 +363,58 @@ def test_pencere(d):
         p.e_geri.trigger()
     assert kareler() == [60, 60] and p.p["en"] == 640 and V.toplam(p.p) == 120, (kareler(), p.p)
 
+    import ses  # müzik ve seslendirme
+    ses.yaz(d / "m.wav", np.full((2, 3 * HIZ), 0.25, np.float32), "WAV, 16 bit")
+    p.git(15)
+    w._muzik_videoya(str(d / "m.wav"))
+    bekle(lambda: p.muzik() and p.tepeler.get(str(d / "m.wav")) is not None)
+    assert p.muzik_kart.isVisible() and (p.muzik()["yer"], p.muzik()["kare"]) == (15, 90) and p.liste.count() == 3 and not p.bekleyen
+    p.m_kis.click()
+    p.m_ses.degisti.emit(50.0)
+    p.adim()
+    assert p.muzik()["kis"] and p.muzik()["ses"] == 0.5
+    if cikti:
+        p.grab().save(str(cikti / "video-muzik.png"))
+    p.git(45)
+    p.e_bol.trigger()
+    assert [s["kare"] for s in p.p["sesler"]] == [30, 60] and kareler() == [60, 60], "seçili müzik bölünür, klip değil"
+    p.oge_sil()
+
+    class SahteMikrofon:
+        hiz = HIZ
+
+        def __init__(self, ad, veri):
+            self.veri = veri
+
+        def kapat(self):
+            pass
+    p.mikrofon = SahteMikrofon
+    p.git(30)
+    p.e_kayit.trigger()
+    assert p.caliyor and p.calinan.sessiz
+    for _ in range(5):
+        QTest.qWait(100)
+        p._mikrofon_geldi(np.full((2, HIZ // 10), 0.3, np.float32))
+    p.e_kayit.trigger()
+    s = p.muzik()
+    print("seslendirme", s["bas"], s["kare"])
+    assert not p.caliyor and not p.calinan.sessiz and s["yer"] == p.kare == 30 and 3 < s["kare"] <= 15 and Path(s["yol"]).name == "Seslendirme.wav" and Path(s["yol"]).is_file()
+    p.mp4_yaz(d / "muzikli.mp4")
+    bekle(lambda: not p.yaziliyor, 60)
+    assert not uyarilar
+    if WIN:
+        depo = V.SesDeposu()
+        x = depo.coz(d / "muzikli.mp4")
+        assert abs(x[HIZ // 4]).max() < abs(x[HIZ * 5 // 4 + np.arange(200)]).max()
+        del x
+        depo.kapat()
+        p.sec(p.p["klipler"][0]["no"])
+        p.e_ayir.trigger()
+        assert p.p["klipler"][0]["ses"] == 0 and p.muzik()["kare"] == 60
+        p.e_geri.trigger()
+    while p.p["sesler"] or p.muzik():
+        p.e_geri.trigger()
+
     c = p.cizgi  # ikinci klibi öne sürükle
     yer = lambda kare: QPoint(int(c.x(kare)), 60)
     QTest.mousePress(c, Qt.LeftButton, pos=yer(90))
@@ -604,6 +656,63 @@ def test_gecis_sesi(d):
     print("hızlı sesin perdesi", baskin(x[HIZ // 2:HIZ]))
     assert abs(baskin(x[HIZ // 2:HIZ]) - 440) < 8 and abs(x[HIZ:HIZ * 3 // 2]).max() > 0.3
     depo.sesler.clear()
+
+
+def test_muzik(d):
+    """Müzik kliplerin sesine eklenir, sonda kısılır, konuşma varken alçalır; klibin sesi ayrılır; dosyadan okunur."""
+    import ses
+    p = V.bos()
+    p["medya"] = {y: {"en": 640, "boy": 360, "fps": 30.0, "sure": 10.0, "ses": True, "donus": 0} for y in "abm"}
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 1.0, "kare": 120, **V.KLIP}, {"no": 2, "yol": "b", "bas": 0.0, "kare": 60, **V.KLIP}]
+    konusma = np.zeros((10 * HIZ, 2), np.int16)
+    konusma[3 * HIZ:4 * HIZ] = ton(3000, HIZ)  # zaman çizgisinde 2. ve 3. saniye arası
+    sesler = {"a": konusma, "b": np.zeros((10 * HIZ, 2), np.int16), "m": np.full((10 * HIZ, 2), 16384, np.int16)}
+    m = V.ses_ekle(p, 30, "m", 2.0, ses_cik=1.0)
+    assert (m["kare"], m["yer"]) == (150, 30) and V.ses_ekle(p, 0, "m", 9.0)["kare"] == 30
+    p["sesler"].pop()
+    x = V.karistir(p, sesler, 0, 6 * HIZ)[0]
+    assert not x[:HIZ - 5].any() and abs(x[HIZ + 100] - 0.5) < 1e-3 and abs(x[int(5.5 * HIZ)] - 0.25) < 1e-3 and x[-1] < 1e-3
+    m["kis"] = True
+    x = V.karistir(p, sesler, 0, 6 * HIZ)[0]
+    muzik = lambda t: x[int(t * HIZ):int(t * HIZ) + 4096].mean()
+    print("kısılan müzik", [round(float(muzik(t)), 2) for t in (1.2, 1.9, 2.5, 3.1, 3.9)])
+    assert muzik(1.2) > 0.49 and muzik(2.5) < 0.13 and muzik(3.9) > 0.49 and muzik(2.0) < 0.3, "konuşmadan önce alçalmaya başlar"
+    y = np.concatenate([V.karistir(p, sesler, i, 1000)[0] for i in range(0, 5 * HIZ, 1000)])
+    assert np.allclose(y, x[:len(y)], atol=1e-4), "parça parça da aynı"
+    k = p["klipler"][0]
+    once = V.karistir(p, sesler, 2 * HIZ, 4096)
+    m["kis"] = False
+    s = V.sesi_ayir(p, k)
+    m["ses"] = 0.0
+    assert not k["ses"] and (s["yer"], s["kare"], s["bas"]) == (0, 120, 1.0) and abs(V.karistir(p, sesler, int(2.2 * HIZ), 4096)).max() > 0.45 and once.any()
+    yeni = V.oge_bol(p, s["no"], 30)
+    assert (s["kare"], yeni["yer"], yeni["kare"], yeni["bas"]) == (30, 30, 90, 2.0) and V.oge_bol(p, s["no"], 30) is None
+    assert V.kisalt(p, yeni["no"], -1, -999) == -30 and yeni["bas"] == 1.0 and V.kisalt(p, yeni["no"], 1, 999) == 150 and yeni["kare"] == 270
+
+    for uz, bicim in ((".wav", "WAV, 16 bit"), (".mp3", "MP3, 192 kbit/sn"), (".flac", "FLAC, kayıpsız"), (".ogg", "OGG")):
+        yol = d / f"müzik ş{uz}"
+        ses.yaz(yol, ton(440, 2 * HIZ).T.astype(np.float32) / 32768, bicim)
+        depo = V.SesDeposu()
+        b = depo.bilgi(yol)
+        assert abs(b["sure"] - 2) < 0.1 and b["muzik"] and abs(baskin(depo.coz(yol)[HIZ // 2:HIZ, 0]) - 440) < 5, (uz, b)
+        depo.kapat()
+    if WIN:
+        yol = video_uret(d / "yalniz.mp4", hz=440).rename(d / "ses.m4a")  # Windows'un çözücüsü
+        depo = V.SesDeposu()
+        assert abs(depo.bilgi(yol)["sure"] - 2) < 0.1
+        depo.kapat()
+    (d / "bozuk.mp3").write_bytes(b"ses degil" * 50)
+    try:
+        V.SesDeposu().bilgi(d / "bozuk.mp3")
+        raise AssertionError
+    except OSError:
+        pass
+    p["yazilar"] = [V.yazi_ekle(p, 0, "x")]
+    V.proje_yaz(d / "m.tvd", p)
+    q, _ = V.proje_oku(d / "m.tvd")
+    for y, z in zip(p["klipler"] + p["yazilar"] + p["sesler"], q["klipler"] + q["yazilar"] + q["sesler"]):
+        z["no"] = y["no"]
+    assert {**q, "medya": 0} == {**p, "medya": 0}
 
 
 def test_calinan():

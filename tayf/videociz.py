@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Tepegöz: video penceresi. Hesabı video.py'dedir."""
 import json
+import time
 from pathlib import Path
 
 from PyQt5.QtCore import QElapsedTimer, QSize, Qt, QTimer, pyqtSignal
@@ -9,7 +10,10 @@ from PyQt5.QtGui import QFont, QIcon, QImage, QPixmap
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                              QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
+import numpy as np
+
 import dosya
+import ses
 import tema
 import video
 import videoefekt
@@ -18,6 +22,7 @@ from katman import Studyo
 from motor import Calar
 from parcalar import AnaPencere, Isci, Kaydirici, kart
 from pencereler import RenkDugmesi
+from muzikses import Mikrofon
 from ses import HIZ
 from videocizgi import Cizgi, Ekran, KareIsci, kucukler, qresim, sure_yazi, tepeler
 
@@ -79,7 +84,8 @@ class VideoPenceresi(AnaPencere):
         self.p, self.ad, self.proje = video.bos(), "Yeni video", None
         self.gecmis, self.sira, self.kayitli, self.kurtarilan = [json.dumps(self.p)], 0, None, None
         self.kayitli = self.gecmis[0]
-        self.kucukler, self.tepeler, self.bozuk, self.hizlananlar = {}, {}, {}, set()  # yol -> ...
+        self.kucukler, self.tepeler, self.bozuk, self.hizlananlar = {}, {}, {}, set()
+        self.mikrofon, self.kaydeden, self.k_calma = Mikrofon, None, None  # denemede sahtesi konur  # yol -> ...
         self.kare, self.caliyor, self.secili, self.aktar_dur, self.yaziliyor, self.bekleyen = 0, False, None, False, False, 0
         self.e_gonderler, self.kurtar_isci, self.tutulan = {}, None, None
         if self.kurtarma:
@@ -94,7 +100,7 @@ class VideoPenceresi(AnaPencere):
         self.isci.bitti.connect(self._is_bitti)
         self.isci.hata.connect(self._is_olmadi)
         self.ses_isci.bitti.connect(self._ses_geldi)
-        self.ses_isci.hata.connect(lambda yol, m: self.statusBar().showMessage(f"{Path(yol[0] if isinstance(yol, tuple) else yol).name}: sesi okunamadı. {m}", 10000))
+        self.ses_isci.hata.connect(self._ses_olmadi)
         self.aktar_isci.bitti.connect(self._aktarildi)
         self.aktar_isci.hata.connect(self._aktarilamadi)
         self.ilerledi.connect(self._ilerleme)
@@ -207,6 +213,7 @@ class VideoPenceresi(AnaPencere):
             k.addWidget(o)
         self._klip_kartlari(d)
         self._yazi_karti(d)
+        self._muzik_karti(d)
         k = kart(d, "Video")
         self.proje_bilgi = QLabel(objectName="ipucu")
         self.proje_bilgi.setWordWrap(True)
@@ -231,6 +238,21 @@ class VideoPenceresi(AnaPencere):
         dok.setFeatures(QDockWidget.NoDockWidgetFeatures)
         dok.setWidget(alan)
         self.addDockWidget(Qt.RightDockWidgetArea, dok)
+
+    def _muzik_karti(self, d):
+        k = kart(d, "Müzik")
+        self.muzik_kart = k.parentWidget()
+        self.m_ad, self.m_bilgi = QLabel(), QLabel(objectName="ipucu")
+        self.m_ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.m_ses = Kaydirici("Ses", 0, 200, 1, 100, arac=True, birim="%")
+        self.m_ses.degisti.connect(lambda v: self._muzik_yaz(ses=v / 100))
+        self.m_gir, self.m_cik = (Kaydirici(ad, 0, 100, 1, 0, arac=True, birim=" sn", bolen=10) for ad in ("Açılarak başlasın", "Kısılarak bitsin"))
+        self.m_gir.degisti.connect(lambda v: self._muzik_yaz(ses_gir=v / 10))
+        self.m_cik.degisti.connect(lambda v: self._muzik_yaz(ses_cik=v / 10))
+        self.m_kis = QCheckBox("Videoda konuşma varken kısılsın")
+        self.m_kis.clicked.connect(lambda v: self._muzik_yaz(kis=v))
+        for o in (self.m_ad, self.m_bilgi, self.m_ses, self.m_gir, self.m_cik, self.m_kis):
+            k.addWidget(o)
 
     def _klip_kartlari(self, d):
         """Seçili klibin geçişi, görüntüsü ve rengi."""
@@ -368,6 +390,7 @@ class VideoPenceresi(AnaPencere):
         yeni = E(m, "Yeni proje", self.yeni, "Ctrl+N", foto=False)
         ac = E(m, "Proje aç...", self.ac_sor, "Ctrl+O", foto=False)
         ekle = E(m, "Video ya da fotoğraf ekle...", self.ekle_sor, "Ctrl+I", foto=False)
+        self.e_muzik = E(m, "Müzik ya da ses ekle...", self.muzik_sor, "Ctrl+M", foto=False)
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
@@ -393,6 +416,9 @@ class VideoPenceresi(AnaPencere):
             e.setIcon(tema.simge(r))
         m.addSeparator()
         self.klip_isleri = [E(m, "Öne al", lambda: self.klip_kaydir(-1), "Ctrl+Left", foto=False), E(m, "Arkaya al", lambda: self.klip_kaydir(1), "Ctrl+Right", foto=False)]
+        self.e_ayir = E(m, "Sesini ayır", self.sesi_ayir, "Ctrl+Shift+L", foto=False)
+        self.e_ayir.setIcon(tema.simge("nota"))
+        self.e_kayit = E(m, "Seslendirme kaydet ya da bitir", self.seslendir, "Ctrl+Shift+R")
         m.addSeparator()
         self.klip_isleri += [E(m, "Çoğalt", self.oge_cogalt, "Ctrl+B", foto=False), E(m, "Sil", self.oge_sil, "Del", foto=False)]
         for e, r in zip(self.klip_isleri, ("sola_ok", "saga_ok", "kopyala", "sil")):
@@ -437,7 +463,7 @@ class VideoPenceresi(AnaPencere):
         t.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         t.setContextMenuPolicy(Qt.PreventContextMenu)
         self.menu_dugmesi(t, self.bolume_git.emit)
-        for e, ad, r in ((yeni, "Yeni", "yeni"), (ac, "Aç", "klasor"), (kaydet, "Kaydet", "kaydet"), (None, "", ""), (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), (None, "", ""), (ekle, "Video ekle", "video"), (self.e_yazi, "Yazı", "yazi"), (self.e_altyazi, "Altyazı", "alti")):
+        for e, ad, r in ((yeni, "Yeni", "yeni"), (ac, "Aç", "klasor"), (kaydet, "Kaydet", "kaydet"), (None, "", ""), (self.e_geri, "Geri", "geri"), (self.e_ileri, "İleri", "ileri"), (None, "", ""), (ekle, "Video ekle", "video"), (self.e_yazi, "Yazı", "yazi"), (self.e_altyazi, "Altyazı", "alti"), (self.e_muzik, "Müzik", "nota")):
             if e is None:
                 t.addSeparator()
                 continue
@@ -581,18 +607,28 @@ class VideoPenceresi(AnaPencere):
 
     def _simge_koy(self, o):
         kucuk = self.kucukler.get(o.data(Qt.UserRole))
-        o.setIcon(QIcon(QPixmap.fromImage(kucuk[1][0])) if kucuk and kucuk[1] else tema.simge("video", tema.YAZI2))
+        ses_mi = o.data(Qt.UserRole) in self.p["medya"] and self.p["medya"][o.data(Qt.UserRole)].get("muzik")
+        o.setIcon(QIcon(QPixmap.fromImage(kucuk[1][0])) if kucuk and kucuk[1] else tema.simge("nota" if ses_mi else "video", tema.YAZI2))
 
     def _panel_goster(self):
         k, p = self.klip(), self.p
-        y = self.yazi()
+        y, s = self.yazi(), self.muzik()
+        self.muzik_kart.setVisible(bool(s))
+        if s:
+            self.m_ad.setText(self.m_ad.fontMetrics().elidedText(Path(s["yol"]).name, Qt.ElideMiddle, 250))
+            self.m_ad.setToolTip(s["yol"])
+            self.m_bilgi.setText(self.bozuk.get(s["yol"]) or sure_yazi(s["kare"], p["fps"]))
+            for o, v in ((self.m_ses, s["ses"] * 100), (self.m_gir, s["ses_gir"] * 10), (self.m_cik, s["ses_cik"] * 10)):
+                o.yaz(v)
+            self.m_kis.setChecked(s["kis"])
+        self.e_ayir.setEnabled(bool(k and k["ses"] and k["hiz"] == 1 and p["medya"][k["yol"]]["ses"]))
         for o in (self.klip_kart, *self.klip_kartlari):
             o.setVisible(bool(k))
         self.oran_k.setCurrentIndex(self.oran_k.findData(p["oran"]))
         self.karart_k.setChecked(p["karart"])
         self.yazi_kart.setVisible(bool(y))
         for i, e in enumerate(self.klip_isleri):
-            e.setEnabled(bool(k or y and i > 1))
+            e.setEnabled(bool(k or (y or s) and i > 1))
         self.e_srt.setEnabled(any(x["altyazi"] for x in p["yazilar"]))
         if y:
             self._yazi_goster(y)
@@ -642,7 +678,10 @@ class VideoPenceresi(AnaPencere):
         for yol in yollar:
             yol = str(yol)
             self.bekleyen += 1
-            self.isci.ekle(("bilgi", yol), lambda y=yol: video.bilgi(y))
+            if Path(yol).suffix.lower() in video.SESLER:
+                self.ses_isci.ekle(("muzik", yol), lambda y=yol: self.depo.bilgi(y))
+            else:
+                self.isci.ekle(("bilgi", yol), lambda y=yol: video.bilgi(y))
         if yollar:
             self.statusBar().showMessage("Açılıyor...")
 
@@ -663,6 +702,14 @@ class VideoPenceresi(AnaPencere):
                 if self.liste.item(i).data(Qt.UserRole) == yol:
                     self._simge_koy(self.liste.item(i))
             self.cizgi.tazele()
+
+    def _ses_olmadi(self, etiket, m):
+        if etiket[0] == "muzik":
+            self.acilamayan.append(f"{Path(etiket[1]).name}: {m}")
+            self._biri_acildi()
+        else:
+            yol = etiket[0] if isinstance(etiket, tuple) else etiket
+            self.statusBar().showMessage(f"{Path(yol).name}: sesi okunamadı. {m}", 10000)
 
     def _is_olmadi(self, etiket, m):
         tur, yol = etiket
@@ -685,7 +732,7 @@ class VideoPenceresi(AnaPencere):
 
     def _hazirla(self, yol, b):
         """Küçük resimleri ve sesi arka planda hazırlar."""
-        if yol not in self.kucukler:
+        if yol not in self.kucukler and not b.get("muzik"):
             self.kucukler[yol] = None
             self.isci.ekle(("kucuk", yol), lambda: kucukler(yol, b))
         if b["ses"] and yol not in self.tepeler:
@@ -702,12 +749,18 @@ class VideoPenceresi(AnaPencere):
 
     def _ses_geldi(self, yol, t):
         if isinstance(yol, tuple):
+            if yol[0] == "muzik":
+                self.p["medya"][yol[1]] = t
+                self.bozuk.pop(yol[1], None)
+                self._hazirla(yol[1], t)
+                self.muzik_koy(yol[1])
+                self._biri_acildi()
             return
         self.tepeler[yol] = t
         self.cizgi.tazele()
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*video.UZANTILAR, *video.RESIMLER, video.UZANTI) for u in e.mimeData().urls()):
+        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*video.UZANTILAR, *video.RESIMLER, *video.SESLER, video.UZANTI) for u in e.mimeData().urls()):
             e.acceptProposedAction()
 
     def dropEvent(self, e):
@@ -726,7 +779,10 @@ class VideoPenceresi(AnaPencere):
         self._panel_goster()
 
     def klip_koy(self, yol):
-        """Listedeki videoyu bir kez daha sona ekler."""
+        """Listedeki videoyu bir kez daha sona, müziği çubuğun durduğu yere ekler."""
+        if self.p["medya"][yol].get("muzik"):
+            self.muzik_koy(yol)
+            return
         self.secili = video.klip_ekle(self.p, yol, self.p["medya"][yol])["no"]
         self.adim()
 
@@ -753,7 +809,8 @@ class VideoPenceresi(AnaPencere):
 
     def klip_bol(self):
         """Oynatma çubuğundaki klibi ikiye böler."""
-        yeni = video.bol(self.p, self.kare)
+        no = self.secili if self.yazi() or self.muzik() else None  # seçili yazı ya da müzik bölünür, yoksa klip
+        yeni = no and video.oge_bol(self.p, no, self.kare) or video.bol(self.p, self.kare)
         if yeni:
             self.secili = yeni["no"]
             self.adim()
@@ -791,10 +848,10 @@ class VideoPenceresi(AnaPencere):
             self.klip_kisalt(k["no"], kenar, a if kenar < 0 else a - k["kare"])
 
     def oge_cogalt(self):
-        k = self.yazi()
+        k = self.yazi() or self.muzik()
         if k:  # kopyası hemen ardına
             yeni = {**k, "no": video.yeni_no(self.p), "yer": k["yer"] + k["kare"]}
-            self.p["yazilar"].append(yeni)
+            self.p["yazilar" if self.yazi() else "sesler"].append(yeni)
             self.secili = yeni["no"]
             self.adim()
             return
@@ -805,9 +862,9 @@ class VideoPenceresi(AnaPencere):
         self.adim()
 
     def oge_sil(self):
-        k = self.yazi()
+        k = self.yazi() or self.muzik()
         if k:
-            self.p["yazilar"].remove(k)
+            self.p["yazilar" if self.yazi() else "sesler"].remove(k)
             self.secili = None
             self.adim()
             return
@@ -829,6 +886,88 @@ class VideoPenceresi(AnaPencere):
         if gorunen:
             self._kare_iste(self.caliyor)
         self.ses_t.start()
+
+    # ================= müzik ve seslendirme =================
+
+    def muzik(self):
+        return next((s for s in self.p["sesler"] if s["no"] == self.secili), None)
+
+    def muzik_sor(self):
+        yollar, _ = QFileDialog.getOpenFileNames(self, "Müzik ya da ses ekle", str(self._klasor()) if self.p["medya"] else "", f"Sesler ({' '.join('*' + u for u in video.SESLER)})")
+        self.ekle(yollar)
+
+    def muzik_koy(self, yol):
+        """Çubuğun durduğu yerden başlar, videonun sonunda kısılarak biter."""
+        if not self.p["klipler"]:
+            self.adim()
+            self._liste_goster()
+            self.statusBar().showMessage("Müzik listende. Önce video ekle, sonra müziğe çift tıkla.", 8000)
+            return
+        i = 0 if self.kare >= video.toplam(self.p) - 1 else self.kare
+        self.secili = video.ses_ekle(self.p, i, yol, ses_cik=1.5)["no"]
+        self.adim()
+
+    def _muzik_yaz(self, **d):
+        s = self.muzik()
+        if s:
+            s.update(d)
+            self._canli()
+
+    def sesi_ayir(self):
+        self.secili = video.sesi_ayir(self.p, self.klip())["no"]
+        self.adim()
+
+    def seslendir(self):
+        """Mikrofondan kaydeder; bu sırada video sessiz oynar. İkinci basışta biter, kayıt çubuğun başladığı yere konur."""
+        if self.kaydeden:
+            self._seslendirme_bitir()
+            return
+        self.dur()
+        self.k_parca, self.k_n, self.k_t0, self.k_calma = [], 0, None, None
+        try:
+            self.kaydeden = self.mikrofon("", self._mikrofon_geldi)
+        except ValueError as e:
+            self.statusBar().showMessage(str(e), 10000)
+            return
+        self.cal()
+        self.k_yer = self.kare
+        self.calinan.sessiz = True
+        self.bildir("Kaydediliyor, video sessiz oynuyor", dugme=("Bitir", self._seslendirme_bitir))
+        self.bildirim_sure.stop()
+
+    def _mikrofon_geldi(self, x):
+        self.k_parca.append(x)
+        self.k_n += x.shape[1]
+        t = time.perf_counter() - self.k_n / self.kaydeden.hiz  # verinin en erken gelişi asıl başlangıçtır
+        self.k_t0 = t if self.k_t0 is None else min(self.k_t0, t)
+
+    def _seslendirme_bitir(self):
+        m, self.kaydeden = self.kaydeden, None
+        if not m:
+            return
+        m.kapat()
+        self.calinan.sessiz = False
+        self.bildirim.hide()
+        self.dur()
+        if not self.k_n:
+            self.statusBar().showMessage("Mikrofondan ses gelmedi. Windows'un gizlilik ayarlarında mikrofona izin verildiğine bak.", 10000)
+            return
+        x, self.k_parca = np.concatenate(self.k_parca, 1), []
+        if m.hiz != HIZ:
+            x = ses.hizlandir(x, m.hiz / HIZ)
+        once = max(0.0, (self.k_calma or self.k_t0) - self.k_t0)  # video başlamadan kaydedilen kısım
+        once = 0.0 if x.shape[1] / HIZ - once < 0.1 else once
+        yol = dosya.bos_ad(self._klasor() / "Seslendirme.wav")
+
+        def yaz():
+            ses.yaz(yol, x, "WAV, 16 bit")
+            self.p["medya"][str(yol)] = b = self.depo.bilgi(yol)
+            self._hazirla(str(yol), b)
+            self.secili = video.ses_ekle(self.p, self.k_yer, yol, once)["no"]
+            self.kare = self.k_yer
+            self.adim()
+        if self._dene("Kayıt yazılamadı", yaz):
+            self.statusBar().showMessage(f"Kayıt {yol.name} olarak {yol.parent} klasörüne yazıldı.", 10000)
 
     # ================= yazılar =================
 
@@ -1007,10 +1146,15 @@ class VideoPenceresi(AnaPencere):
             tik, no = self.bas_tik + self.saat.elapsed() * HIZ // 1000, self.calinan.no
         if no != self.calinan.no:
             return  # yeni yerin sesi daha duyulmadı
+        gecen = (tik - self.bas_tik) / HIZ
+        if self.kaydeden and 0.02 < gecen < 2:  # videonun duyulmaya başladığı an
+            t = time.perf_counter() - gecen
+            self.k_calma = t if self.k_calma is None else min(self.k_calma, t)
         i, n = int(tik * self.p["fps"] / HIZ + 1e-6), video.toplam(self.p)
         if i >= n:
             self.kare = n - 1
             self.dur()
+            self._seslendirme_bitir()
         elif i != self.kare:
             self.kare = i
         else:
@@ -1022,6 +1166,7 @@ class VideoPenceresi(AnaPencere):
         self._zaman_goster()
 
     def sesi_kapat(self):
+        self._seslendirme_bitir()
         self.dur()
         if self.calar:
             self.calar.kapat()
@@ -1058,11 +1203,10 @@ class VideoPenceresi(AnaPencere):
             return not self.aktar_dur
 
         def is_():
-            for y in dict.fromkeys(k["yol"] for k in p["klipler"]):
-                if p["medya"][y]["ses"]:
-                    self.depo.coz(y)
-                    for hiz in {k["hiz"] for k in p["klipler"] if k["yol"] == y} - {0, 1}:
-                        self.depo.hizli(y, hiz)
+            for y in video.ses_yollari(p):
+                self.depo.coz(y)
+                for hiz in {k["hiz"] for k in p["klipler"] if k["yol"] == y} - {0, 1}:
+                    self.depo.hizli(y, hiz)
             return video.yaz(yol, p, self.depo.sesler, kisa, ilerle)
         self._ilerleme(0)
         self.aktar_isci.ekle(("mp4", str(yol)), is_)
