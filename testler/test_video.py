@@ -378,9 +378,45 @@ def test_pencere(d):
     bekle(lambda: p.dalga.pixmap() is not None)
     if cikti:
         p.grab().save(str(cikti / "video-renk.png"))
+    p.e_geri.trigger()
+    p.maske_kart.kart.baslik.mousePressEvent(None)
+    p.maske_sekil.setCurrentIndex(p.maske_sekil.findData("daire"))
+    p.maske_sekil.activated.emit(1)
+    assert p.klip()["maske"] == "daire" and len(p.ekran.tutamaclar) == 4
+    bekle(lambda: p.ekran.resim.width() == p._boyut()[0])
+    r = p.ekran.kare_yeri()
+
+    def ekranda(*L):
+        yer = [QPoint(round(r.x() + x * r.width()), round(r.y() + y * r.height())) for x, y in L]
+        QTest.mousePress(p.ekran, Qt.LeftButton, pos=yer[0])
+        for q in yer[1:]:
+            p.ekran.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, QPointF(q), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+        QTest.mouseRelease(p.ekran, Qt.LeftButton, pos=yer[-1])
+    ekranda((0.5, 0.5), (0.55, 0.5), (0.6, 0.4))
+    k = p.klip()
+    assert abs(k["maske_x"] - 0.6) < 0.01 and abs(k["maske_y"] - 0.4) < 0.01 and k["x"] == 0.5, k
+    (x, y), en = p.ekran.tutamaclar[2], k["maske_en"]
+    ekranda((x, y), (0.6 + (x - 0.6) * 1.5, y))
+    assert abs(p.klip()["maske_en"] / en - 1.5) < 0.06 and p.secili == k["no"]
+    p.maske_sekil.setCurrentIndex(p.maske_sekil.findData("kalem"))
+    p.maske_sekil.activated.emit(3)
+    for n in ((0.2, 0.2), (0.6, 0.2), (0.6, 0.7), (0.2, 0.2)):
+        ekranda(n)
+    k = p.klip()
+    assert k["maske"] == "kalem" and len(k["maske_nokta"]) == 3 and abs(k["maske_x"] - 0.4) < 0.01 and p.cizilen is None
+    p.maske_sekil.activated.emit(3)
+    p.maske_sekil.setCurrentIndex(p.maske_sekil.findData("kalem"))
+    p._maske_sec("kalem")
+    p._cizimi_birak()
+    assert p.klip()["maske"] == "kalem"
+    p.izle_d.click()
+    bekle(lambda: p.izlenen is None)
+    if cikti:
+        p.grab().save(str(cikti / "video-maske.png"))
+    while p.klip()["maske"]:
+        p.e_geri.trigger()
     p.e_ayar.trigger()
     assert p.ust()["yol"] == V.AYAR and p.liste.count() == 2 and not p.goruntu_kart.isVisibleTo(p.panel) and not p.e_uste.isEnabled()
-    p.e_geri.trigger()
     p.e_geri.trigger()
     p.sec(p.p["klipler"][0]["no"])
     p.git(10)
@@ -860,6 +896,68 @@ def test_renklendir(d):
     for y, z in zip(p["klipler"] + p["ustler"], q["klipler"] + q["ustler"]):
         z["no"] = y["no"]
     assert q == p and not eksik
+
+
+def test_maske(d):
+    """Maskenin şekli, iki işi, klibin yeriyle birlikte gitmesi ve görüntüyü izlemesi."""
+    import cv2
+    import videomaske as M
+    x = np.zeros((360, 640, 4), np.uint8)
+    k = {**V.KLIP, "maske": "kutu", "maske_yumusak": 0}
+    m = M.resim(k, x)
+    assert m[180, 320] == 255 and m[180, 150] == 0 and abs(int(m.astype(float).mean()) - 64) <= 1
+    assert (M.resim({**k, "maske_ters": True}, x) == 255 - m).all()
+    m = M.resim({**k, "maske": "daire", "maske_yumusak": 50}, x)
+    assert m[180, 320] > 240 and m[0, 0] == 0 and 60 < m[180, 160] < 190
+    m = M.resim({**k, "maske_aci": 90.0, "maske_en": 0.25, "maske_boy": 0.25}, x)  # 160×90 dik durur
+    assert m[180 + 70, 320] == 255 and m[180, 320 + 60] == 0
+    c = M.cizilen([(0.1, 0.2), (0.5, 0.2), (0.1, 0.6)])
+    assert np.allclose(M.cevre({**k, **c}, 1, 1), [(0.1, 0.2), (0.5, 0.2), (0.1, 0.6)], atol=1e-3) and M.cizilen([(0.1, 0.1), (0.2, 0.1), (0.3, 0.1)]) is None
+    assert M.sadelestir([[t, abs(t - 5)] for t in range(11)], 0.01) == [[0, 5], [5, 0], [10, 5]]
+
+    # maskenin içindeki kare 60 karede sağa kayar, büyür
+    rng = np.random.default_rng(3)
+    zemin, nesne = (cv2.resize(rng.integers(0, 256, (b // 8, a // 8, 3), np.uint8), (a, b), interpolation=cv2.INTER_CUBIC) for a, b in ((640, 360), (120, 120)))
+    Y = V._CvYazici(d / "iz.mp4", 640, 360, 30, False, 1)
+    for i in range(60):
+        im, b = (zemin // 3).copy(), 120 + i
+        im[100:100 + b, 80 + 4 * i:80 + 4 * i + b] = cv2.resize(nesne, (b, b))
+        Y.kare(cv2.cvtColor(im, cv2.COLOR_BGR2BGRA))
+    Y.bitir()
+    p = V.bos()
+    kl = V.klip_ekle(p, d / "iz.mp4", V.bilgi(d / "iz.mp4"))
+    kl.update(maske="kutu", maske_yumusak=0, maske_x=140 / 640, maske_y=160 / 360, maske_en=120 / 640, maske_boy=120 / 360)
+    t = time.time()
+    L = V.maske_izle(p, kl, 0)
+    print("izleme", len(L), "kare", round(time.time() - t, 2), "sn")
+    assert len(L) == kl["kare"] - 1 == 59
+    ust = (80 + 4 * 59 + 179 / 2) / 640, (100 + 179 / 2) / 360, 179 / 640, 179 / 360
+    assert np.abs(np.array(L[-1][:4]) - ust).max() < 0.02 and abs(L[-1][4]) < 2, (L[-1], ust)
+    kl["anahtar"] = M.izlenen_anahtarlar(kl, 0, kl, L)
+    assert set(kl["anahtar"]) == {"maske_x", "maske_y", "maske_en", "maske_boy"} and len(kl["anahtar"]["maske_x"]) < 20
+    assert len(V.maske_izle(p, kl, 50, lambda: False)) == 9 and V.maske_izle({**p}, {**kl, "maske_x": -0.9, "anahtar": {}}, 0) == []
+
+    c = V.Cizer(640, 360)
+    im = c.kare(p, 59)
+    assert im[190, 400, :3].any() and not im[190, 100, :3].any() and not im[340, 400, :3].any()
+    kl.update(maske_is="uygula", doygunluk=-100)
+    ham, im = c.kare({**p, "klipler": [{**kl, "maske": "", "doygunluk": 0}]}, 59), c.kare(p, 59)
+    assert (im[100, 100] == ham[100, 100]).all() and int(np.ptp(im[190, 400, :3])) <= 2 < int(np.ptp(ham[190, 400, :3].astype(int)))
+    # üst katmanda maskenin dışı saydam, içi yerinde
+    u = V.ust_ekle(p, 0, d / "iz.mp4", p["medya"][str(d / "iz.mp4")])
+    kl.update(maske="", doygunluk=0)
+    u.update(x=0.5, y=0.5, boyut=0.5, maske="kutu", maske_yumusak=0, isik=100)
+    im, alt = c.kare(p, 0), c.kare({**p, "ustler": []}, 0)
+    assert (im[100, 200] == alt[100, 200]).all() and (im[180, 320] != alt[180, 320]).any()
+    w, h, m = V.maske_matrisi(p, u, 0, 640, 360)
+    assert np.allclose(m @ (w / 2, h / 2, 1), (320, 180, 1)) and np.allclose(m @ (0, 0, 1), (160, 90, 1))
+    c.kapat()
+    V.proje_yaz(d / "m.tvd", p)
+    q, _ = V.proje_oku(d / "m.tvd")
+    assert {a: v for a, v in q["ustler"][0].items() if a != "no"} == {a: v for a, v in u.items() if a != "no"}
+
+    m = M.resim({**k, "maske": "kisi"}, np.full((360, 640, 4), 90, np.uint8))  # kişi yok
+    assert m.shape == (360, 640) and m.mean() < 60
 
 
 def test_ust(d):

@@ -18,6 +18,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, yeşil perde:** üst katmandaki videonun düz renkli zeminini siler, alttaki görüntü görünür. Rengi klibin kenarlarından kendisi bulur; istersen görüntüden seçersin. Zeminin gölgesi de silinir, kişinin kenarında kalan yeşil yansıma alınır.
 - **Tepegöz, efektler:** bulanıklık, keskinlik, mozaik, parlama, köşe karartma, film greni ve renk kayması; Düş, Eski film, Video kaset gibi hazırları var. Efektler ve renk ayarları da zamanla değişebilir. Sağ paneldeki bölümler başlığına tıklayınca kapanır.
 - **Tepegöz, gelişmiş renk:** renk eğrileri (bütün renkler, kırmızı, yeşil, mavi), gölge, orta ton ve parlaklar için renk tekerlekleri, `.cube` renk tablosu (LUT) ve gücü. *Klip > Ayar katmanı ekle* altındaki bütün klipleri birden renklendirir. *Renk göstergesi* görünen karenin dalga, histogram ya da vektör grafiğini çizer.
+- **Tepegöz, maske:** daire, kutu, kalemle çizilen şekil ya da kendiliğinden bulunan kişi. Klibin yalnız o parçası görünür ya da renk ve efektler yalnız oraya uygulanır (örneğin bir yüzü mozaiklemek). Maske görüntünün üstünde sürüklenir, köşelerinden büyür; *Görüntüyü izle* içindeki şeyi klibin sonuna kadar izler. Kişi maskesi Tayf'ın kendi modeliyle çalışır, videoda önizlemeyi yavaşlatabilir.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27

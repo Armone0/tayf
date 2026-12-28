@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Tepegöz'ün ekrandaki parçaları: önizleme, zaman çizgisi ve kareleri arka planda hazırlayan iş parçacığı."""
 import json
+import math
 import threading
 from bisect import bisect_right
 from collections import deque, namedtuple
@@ -129,6 +130,7 @@ class Ekran(QWidget):
     def __init__(self):
         super().__init__()
         self.resim, self.cerceve, self.kilavuz, self.bas = None, None, (False, False), None
+        self.tutamaclar, self.cizilen = [], []  # çerçeveyi büyüten köşeler; kalemle çizilmekte olan noktalar
         self.setMinimumSize(240, 160)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -152,10 +154,26 @@ class Ekran(QWidget):
             if self.cerceve:
                 c.setRenderHint(QPainter.Antialiasing)
                 c.drawPolygon(QPolygonF([QPointF(r.x() + x * r.width(), r.y() + y * r.height()) for x, y in self.cerceve]))
+            c.setPen(QPen(QColor(tema.VURGU), 1.5))
+            c.setRenderHint(QPainter.Antialiasing)
+            L = [QPointF(r.x() + x * r.width(), r.y() + y * r.height()) for x, y in self.cizilen]
+            c.drawPolyline(QPolygonF(L))
+            c.setBrush(QColor("white"))
+            for x, y in self.tutamaclar:
+                c.drawRect(QRectF(r.x() + x * r.width() - 4, r.y() + y * r.height() - 4, 8, 8))
+            if L:
+                c.drawEllipse(L[0], 5, 5)
+            c.setBrush(Qt.NoBrush)
+            c.setPen(QPen(QColor(tema.VURGU), 1, Qt.DashLine))
             if self.kilavuz[0]:
                 c.drawLine(QPointF(r.center().x(), r.top()), QPointF(r.center().x(), r.bottom()))
             if self.kilavuz[1]:
                 c.drawLine(QPointF(r.left(), r.center().y()), QPointF(r.right(), r.center().y()))
+
+    def uzaklik(self, a, b):
+        """Oranla verilen iki yerin ekrandaki uzaklığı, piksel."""
+        r = self.kare_yeri()
+        return math.hypot((a[0] - b[0]) * r.width(), (a[1] - b[1]) * r.height())
 
     def _oran(self, yer):
         r = self.kare_yeri()
