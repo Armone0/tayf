@@ -39,6 +39,7 @@ import coklu
 import dosya
 import eklenti
 import gecis
+import guncelle
 import islem
 import komutara
 import menuisik
@@ -54,6 +55,7 @@ import zeka
 from belge_pdf import PdfPenceresi
 from cevirpencere import CevirPenceresi
 from canli import Canli
+from guncellepencere import GuncellePenceresi
 from karsilastir import Karsilastirma
 from cizim import Cizim
 from sayfa import Sayfa
@@ -142,7 +144,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.bitti.connect(lambda hedef, _: self._aktarildi(hedef))
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
-        self.menu, self.kapandi, self.ayar_pencere, self.ders_pencere = None, False, None, None
+        self.menu, self.kapandi, self.ayar_pencere, self.ders_pencere, self.guncelleme = None, False, None, None, None
         AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
         self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.video = self.cevirici = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
@@ -373,7 +375,7 @@ class Pencere(AnaPencere):
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
         E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", "<b>Tayf 2.32</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+            self, "Tayf", f"<b>Tayf {guncelle.surum()}</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
             "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
@@ -2916,6 +2918,8 @@ class Pencere(AnaPencere):
             dosya_m.insertMenu(next(e for e in dosya_m.actions() if e.isSeparator()), son)
             dosya_m.aboutToShow.connect(lambda: self._son_isler_doldur(son, i))
         p._eylem(m, "Ayarlar...", lambda: p.ayarlari_ac(), AYARLAR, foto=False).setIcon(tema.simge("ayarlar"))
+        m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Yardım")
+        p._eylem(m, "Güncellemeleri denetle...", self.guncelleme_penceresi, foto=False).setIcon(tema.simge("guncelle"))
 
     def _son_isler_doldur(self, m, modul=None):
         """modul verilirse yalnız onun dosyaları."""
@@ -2952,6 +2956,7 @@ class Pencere(AnaPencere):
             L = [K("Dosya aç...", "Ana menü", tema.simge("klasor", tema.YAZI2), "Ctrl+O", self.dosya_sor),
                  K("Mockup: tasarımı ürünün üstünde göster", "Ana menü", tema.simge("mockup", tema.YAZI2), "", self.mockup_ac),
                  K("Ayarlar...", "Ana menü", tema.simge("ayarlar", tema.YAZI2), AYARLAR, self.ayarlar_penceresi),
+                 K("Güncellemeleri denetle...", "Ana menü", tema.simge("guncelle", tema.YAZI2), "", self.guncelleme_penceresi),
                  K("Açık ya da koyu temaya geç", "Ana menü", tema.simge("ay", tema.YAZI2), "", self.tema_gecis),
                  K("Yenilikler turu", "Ana menü", tema.simge("kitap", tema.YAZI2), "", lambda: self.egitim_ac(-1)),
                  K("Ayzıt dersleri", "Ana menü", tema.simge("kitap", tema.YAZI2), "", self.dersler_ac)]
@@ -2973,6 +2978,28 @@ class Pencere(AnaPencere):
             d.sec(bolum)
         d.raise_()
         d.activateWindow()
+
+    def guncelleme_penceresi(self):
+        if self.guncelleme is None:
+            self.guncelleme = GuncellePenceresi(self.guncelleme_icin_kapat, guncelle.klasor())
+        self.guncelleme.denetle()
+
+    def guncelleme_icin_kapat(self):
+        """Tayf'ı kapatır; kaydedilmemiş iş varsa önce sorulur. False: vazgeçildi."""
+        self.tepsi.cik() if self.tepsi.bekliyor else self.close()
+        return self.kapandi
+
+    def guncelleme_sonucu(self, sonuc):
+        """Güncellemeden sonraki ilk açılış; sonuc: guncelle.acilis()."""
+        oldu, neden = sonuc
+        if oldu:
+            guncelle.acildi(guncelle.klasor())
+        elif guncelle.klasor():
+            QTimer.singleShot(5000, lambda: self.guncelleme is None and guncelle.temizle(guncelle.klasor()))  # kurulum işlemi önce bitsin
+        k = QMessageBox(QMessageBox.Information if oldu else QMessageBox.Warning, "Tayf güncellemesi",
+                        f"Tayf {guncelle.surum()} kuruldu." if oldu else f"Güncelleme kurulamadı, eski sürüm açıldı. {neden}\n\nAyarların ve projelerin yerinde.", QMessageBox.Ok, self.ekrandaki())
+        k.setAttribute(Qt.WA_DeleteOnClose)
+        k.open()
 
     def ayarlari_uygula(self):
         """Değişen ayarları açık pencerelere geçirir."""
@@ -3034,6 +3061,7 @@ class Pencere(AnaPencere):
             m.ayar_istendi.connect(self.ayarlar_penceresi)
             m.tema_istendi.connect(self.tema_gecis)
             m.ara_istendi.connect(self.komut_ara)
+            m.guncelle_istendi.connect(self.guncelleme_penceresi)
             m.son_m.aboutToShow.connect(lambda: self._son_isler_doldur(m.son_m))
         self._durdu()
         foto = self.foto and {"ad": self.yol.name, "durum": "Kendiliğinden kaydedildi", "uyari": False}
@@ -3560,6 +3588,10 @@ class Pencere(AnaPencere):
             if QMessageBox.question(self.ekrandaki(), "Video yazılıyor", "Dışa aktarma daha bitmedi. Yazmayı bırakıp çıkılsın mı?") != QMessageBox.Yes:
                 e.ignore()
                 return
+        if self.guncelleme and self.guncelleme.indiriyor():
+            if QMessageBox.question(self.ekrandaki(), "Güncelleme iniyor", "Yeni sürüm daha inmedi. İndirmeyi bırakıp çıkılsın mı?") != QMessageBox.Yes:
+                e.ignore()
+                return
         moduller = [p for p in self._moduller()[1:] if p]
         for p in moduller:
             if p.kaydedilmemis():
@@ -3568,6 +3600,8 @@ class Pencere(AnaPencere):
                     e.ignore()
                     return
         self.kapandi = True
+        if self.guncelleme:
+            self.guncelleme.bitir()
         if self.kutuphane:
             self.kutuphane.yazilani_kaydet()
         for p in moduller:
@@ -3745,11 +3779,12 @@ if __name__ == "__main__":
     if "--mcp" in sys.argv:
         import yapay
         sys.exit(yapay.calistir(sys.argv[sys.argv.index("--mcp") + 1:]))
+    guncelleme = guncelle.acilis(sys.argv)
     a = uygulama()
     modul = _modul_secimi()
     if modul is not None and simgehalka.gonder(modul):
         sys.exit(0)  # Tayf açıkmış, modül orada geldi
-    if modul is None and tepsi.uyandir(VERI, Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ""):
+    if modul is None and not guncelleme and tepsi.uyandir(VERI, Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ""):
         sys.exit(0)  # saatin yanında bekleyen Tayf açıldı
     sys.excepthook = hata_goster
     p = Pencere()
@@ -3770,5 +3805,7 @@ if __name__ == "__main__":
             p.ayar.setValue("yenilik_goruldu", YENILIK)
     p.tepsi.dinle(VERI)
     p.simge_halkasi()
+    if guncelleme:
+        QTimer.singleShot(0, lambda: p.guncelleme_sonucu(guncelleme))
     p.kurtarma_baslat()
     sys.exit(a.exec_())

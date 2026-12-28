@@ -147,6 +147,7 @@
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
 ]},
 {"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Mockup kartı ve Faz 4'teki dosya çevirici bitti, daha yayınlanmadı.","isler":[
+  {"id": "guncelle", "ad": "Uygulama içinden güncelleme", "m": "ortak", "d": "bitti", "pr": 253, "not": "Yardım menüsünden; indirir, dener, kurar. Olmazsa eski sürüme döner."},
   {"id": "mockupkart", "ad": "Ana menüden Mockup", "m": "mockup", "d": "bitti", "ilgili": ["2.2", "anamenu"], "not": "Kart pencereyi menünün üstünde açar.", "pr": 247}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[

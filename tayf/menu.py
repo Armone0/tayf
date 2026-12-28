@@ -162,6 +162,7 @@ class AnaMenu(QWidget):
     ayar_istendi = pyqtSignal()
     tema_istendi = pyqtSignal()
     ara_istendi = pyqtSignal()
+    guncelle_istendi = pyqtSignal()
     egitim_istendi = pyqtSignal(int)  # modül; -1 yenilikler turu, -2 Ayzıt dersleri
 
     def __init__(self, kapat, beklet=None):
@@ -224,6 +225,9 @@ class AnaMenu(QWidget):
         self.ara_d.setAccessibleName("Komut ara")
         self.ara_d.setShortcut(KOMUT_ARA)
         self.ara_d.clicked.connect(self.ara_istendi)
+        self.guncelle_d = QToolButton(objectName="menudugme", icon=tema.simge("guncelle", tema.YAZI2), toolTip="Güncellemeleri denetle")
+        self.guncelle_d.setAccessibleName("Güncellemeleri denetle")
+        self.guncelle_d.clicked.connect(self.guncelle_istendi)
         self.tema_d, self.ayar_d = QToolButton(objectName="menudugme"), QToolButton(objectName="menudugme", text="Ayarlar")
         self.tema_d.clicked.connect(self.tema_istendi)
         self.tema_d.setAccessibleName("Tema")
@@ -232,7 +236,7 @@ class AnaMenu(QWidget):
         self.ayar_d.setShortcut(AYARLAR)
         self.ayar_d.setToolTip(f"Ayarlar ({AYARLAR})")
         self.ayar_d.clicked.connect(self.ayar_istendi)
-        for b in (self.ara_d, self.tema_d, self.ayar_d):
+        for b in (self.ara_d, self.guncelle_d, self.tema_d, self.ayar_d):
             b.setIconSize(QSize(16, 16))
             d.addWidget(b)
         self._tema_simgesi()
