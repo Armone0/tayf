@@ -2946,6 +2946,7 @@ class Pencere(AnaPencere):
         son = self._son_komutlar()
         if p is self.menu:
             L = [K("Dosya aç...", "Ana menü", tema.simge("klasor", tema.YAZI2), "Ctrl+O", self.dosya_sor),
+                 K("Mockup: tasarımı ürünün üstünde göster", "Ana menü", tema.simge("mockup", tema.YAZI2), "", self.mockup_ac),
                  K("Ayarlar...", "Ana menü", tema.simge("ayarlar", tema.YAZI2), AYARLAR, self.ayarlar_penceresi),
                  K("Açık ya da koyu temaya geç", "Ana menü", tema.simge("ay", tema.YAZI2), "", self.tema_gecis),
                  K("Yenilikler turu", "Ana menü", tema.simge("kitap", tema.YAZI2), "", lambda: self.egitim_ac(-1)),
@@ -3022,6 +3023,7 @@ class Pencere(AnaPencere):
         if not self.menu:
             m = self.menu = AnaMenu(self.close, self.tepsi.gir)
             m.secildi.connect(self._menuden)
+            m.mockup_istendi.connect(self.mockup_ac)
             m.dosya_istendi.connect(self.dosya_sor)
             m.birakildi.connect(self.dosya_ac)
             m.egitim_istendi.connect(self.egitim_ac)
@@ -3038,6 +3040,12 @@ class Pencere(AnaPencere):
     def _menuden(self, i):
         self.bolume_git(i)
         self._egitim_oner(i)
+
+    def mockup_ac(self):
+        """Ana menüdeki Mockup kartı: pencere menünün üstünde açılır, Ülgen'e yalnız sonuç orada açılınca geçilir."""
+        st = self._modul(1)
+        if st.mockup(ust=self.menu):
+            self._goster(st)
 
     def dosya_sor(self):
         tur = " ".join("*" + u for u in (*sorted(dosya.UZANTILAR), *PROJE))

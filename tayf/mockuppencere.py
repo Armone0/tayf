@@ -35,10 +35,11 @@ class Onizleme(QWidget):
     kaydi = pyqtSignal(QPointF, QPointF)
     buyudu = pyqtSignal(int)
     birakildi = pyqtSignal(str)
+    secilsin = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        self.im, self.son = None, None
+        self.im, self.son, self.bos = None, None, False  # bos: daha tasarım yok, tıklayınca seçilir
         self.setMinimumSize(480, 360)
         self.setAcceptDrops(True)
         self.setCursor(Qt.SizeAllCursor)
@@ -67,7 +68,9 @@ class Onizleme(QWidget):
         return (QPointF(pos) - r.topLeft()) / o
 
     def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton and self.im:
+        if e.button() == Qt.LeftButton and self.bos:
+            self.secilsin.emit()
+        elif e.button() == Qt.LeftButton and self.im:
             self.son = self.resimde(e.localPos())
 
     def mouseMoveEvent(self, e):
@@ -107,10 +110,11 @@ def ayar_oku(d, ad):
 
 
 class MockupPenceresi(QDialog):
-    """studyo: sonucu açacak ve kaydedecek Ülgen penceresi. im: tasarım; None ise dosyadan seçilir."""
+    """studyo: sonucu açacak ve kaydedecek Ülgen penceresi. im: tasarım; None ise dosyadan seçilir.
+    ust: üstünde duracağı pencere; verilmezse studyo."""
 
-    def __init__(self, studyo, im=None, ad="tasarım"):
-        super().__init__(studyo)
+    def __init__(self, studyo, im=None, ad="tasarım", ust=None):
+        super().__init__(ust or studyo)
         self.setWindowTitle("Mockup")
         self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         self.resize(1120, 720)
@@ -140,6 +144,7 @@ class MockupPenceresi(QDialog):
         self.on.kaydi.connect(self._kaydir)
         self.on.buyudu.connect(lambda y: self.boyut.kutu.setValue(self.boyut.kutu.value() + 5 * y))
         self.on.birakildi.connect(self.dosyadan)
+        self.on.secilsin.connect(self._dosya_sor)
         sol = QVBoxLayout()
         sol.addWidget(self.on, 1)
         self.durum = QLabel("Tasarımı sürükleyerek yerleştir, tekerlekle büyüt ya da küçült.", objectName="ipucu")
@@ -231,8 +236,10 @@ class MockupPenceresi(QDialog):
             b.setIcon(tema.renk_simgesi(self.d[a]))
         for b in (self.kaydet_d, self.ac_d):
             b.setEnabled(self.tasarim is not None)
-        if self.tasarim is None:
-            self.durum.setText("Önce tasarımını seç: Dosyadan seç'e bas ya da resmi buraya bırak.")
+        self.on.bos = self.tasarim is None
+        self.on.setCursor(Qt.PointingHandCursor if self.on.bos else Qt.SizeAllCursor)
+        if self.on.bos:
+            self.durum.setText("Önce tasarımını seç: ürüne tıkla ya da resmi buraya bırak.")
         u, t, d = self.urun, self.tasarim, dict(self.d)
         self.isci.ekle(u, lambda: _qresim(mockup.birlestir(*mockup.oturt(u, t, d, ONIZLEME))))
 
