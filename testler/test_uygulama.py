@@ -554,6 +554,22 @@ def main(cikti):
         w._aktarmayi_durdur()
         bekle(lambda: not w.aktar["kalan"])
         assert len(list(cik.glob("*.tif"))) <= 2 and not list(cik.glob("*.tmp"))
+        # toplu iş: adımlar seçili bütün fotoğraflara, her birinin kendi Ayzıt ayarıyla uygulanır; asıllar değişmez
+        gercek, acilan = uygulama.TopluPenceresi.exec_, []
+
+        def exec_(pen):
+            acilan.append(pen.yollar())
+            pen.ayarla(uygulama.toplu.temizle({"boyut": "kutu", "en": 320, "boy": 200, "klasor": str(cik)}))
+            pen.accept()
+            return uygulama.QDialog.Accepted
+        uygulama.TopluPenceresi.exec_ = exec_
+        asil = {y: y.read_bytes() for y in w._secili()}
+        w.e_toplu.trigger()
+        bekle(lambda: not w.aktar["kalan"])
+        uygulama.TopluPenceresi.exec_ = gercek
+        yeni = sorted(f.name for f in cik.glob("*(*).jpg") if Image.open(f).size == (320, 200))
+        assert acilan == [list(asil)] and yeni == ["foto 0_duzenli (1).jpg", "foto 1_duzenli (3).jpg", "foto 1_duzenli (4).jpg"], (acilan, yeni)
+        assert all(y.read_bytes() == b for y, b in asil.items()) and json.loads((uygulama.VERI / "toplu.json").read_text(encoding="utf-8"))["son"]["en"] == 320
         pencere = uygulama.DisaAktarPenceresi(w, w.ayar, False, 3)
         assert pencere.hepsi.isChecked() and "3" in pencere.hepsi.text()
         for uz, acik in ((".webp", True), (".png", False), (".jpg", True)):

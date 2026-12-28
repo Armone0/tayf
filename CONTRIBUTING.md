@@ -26,7 +26,7 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py`, `test_video.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
@@ -89,6 +89,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `kutuphane.py` | Fotoğraf kütüphanesi |
 | `arsiv.py` | Kütüphanenin tarama, benzer bulma ve adlandırma işleri |
 | `coklu.py` | Kolaj, HDR, odak birleştirme ve panorama |
+| `toplu.py`, `toplupencere.py` | Toplu iş: adımların hesabı ve kayıtlı işler; penceresi. Sırası `uygulama.py` içindeki dışa aktarma kuyruğudur |
 | `sablon.py`, `eklenti.py` | Şablonlar; eklenti çalıştırma |
 | `arkaplan.py`, `zeka.py` | Arka plan silme; nesne silme ve büyütme |
 | `yapay.py`, `canli.py`, `rehber.py` | Yapay zekânın Tayf'ı kullanması için MCP sunucusu; açık pencerede çalışması |
@@ -113,7 +114,7 @@ python exe_yap.py
 ## Kod nasıl yazılıyor?
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
-- `islem.py`, `coklu.py`, `mockup.py`, `dosya.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
+- `islem.py`, `coklu.py`, `mockup.py`, `dosya.py`, `toplu.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
 - `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py`, `tasarimsablon.py`, `video.py`, `videoefekt.py` ve `videomf.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.
 - Orijinal fotoğrafa asla yazılmaz.
