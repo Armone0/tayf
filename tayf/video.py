@@ -33,7 +33,7 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 18
+SURUM = 19
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
@@ -189,7 +189,7 @@ def okuyucu_ac(yol, b, en, boy, ters=False, medya=None, hafif=None):
 KLIP = {"ses": 1.0, "hiz": 1.0, "ters": False, "ses_gir": 0.0, "ses_cik": 0.0, "ses_once": 0.0, "ses_sonra": 0.0, "ses_fx": {}, "kamera": 0, "gecis": "yok", "gecis_sure": 0.5, "sigdirma": "sigdir", "kay": 0, "don": 0, "ayna": False, "sabit": 0,
         "hareket": "yok", "isik": 0, "kontrast": 0, "sicaklik": 0, "doygunluk": 0,
         "x": 0.5, "y": 0.5, "boyut": 1.0, "aci": 0.0, "opak": 1.0, "anahtar": {}, **{ad: 0 for ad in videoefekt.EFEKTLER},
-        "egri": {}, "denge": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, maske_nokta, ses_fx: yerinde değişmez, yenisi konur
+        "egri": {}, "denge": {}, "bant": {}, "lut": "", "lut_guc": 100, **videomaske.KLIP}  # egri, denge, bant, maske_nokta, ses_fx: yerinde değişmez, yenisi konur
 # Anahtar kareyle değişebilen ayarlar ve sınırları. x, y: ortasının çerçevedeki yeri, oranla; boyut: 1 yerleşimin verdiği boy.
 KLIP_ANAHTAR = {"x": (-2, 3), "y": (-2, 3), "boyut": (0.05, 10), "aci": (-3600, 3600), "opak": (0, 1), **{ad: (-100, 100) for ad in videoefekt.RENKLER}, **{ad: (0, 100) for ad in videoefekt.EFEKTLER}, **videomaske.ALAN}
 YER = "x", "y", "boyut", "aci", "opak"
@@ -1445,6 +1445,7 @@ def _klip_oku(p, k, yol):
     x["egri"] = {a: [[min(1.0, max(0.0, float(v))) for v in n[:2]] for n in sorted(L)] for a, L in x["egri"].items() if a in videoefekt.KANALLAR and len(L) > 1 and len({n[0] for n in L}) == len(L)}
     x["denge"] = {a: [min(cok, max(az, float(v))) for v, az, cok in zip(L, (0, 0, -100), (360, 100, 100))] for a, L in x["denge"].items() if a in videoefekt.BOLGELER and len(L) == 3}
     x["ses_fx"] = videoses.dosyadan(x["ses_fx"])
+    x["bant"] = {a: [min(100.0, max(-100.0, float(v))) for v in L] for a, L in x["bant"].items() if a in videoefekt.BANTLAR and len(L) == 3}
     x["lut"] = "" if set(x["lut"]) & set("/\\:") or not x["lut"].endswith(".cube") else x["lut"]
     x["lut_guc"] = min(100, max(0, x["lut_guc"]))
     x["maske_nokta"] = [[min(0.5, max(-0.5, float(v))) for v in n[:2]] for n in x["maske_nokta"]][:2000]
