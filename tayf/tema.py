@@ -302,6 +302,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "gam": "M3 16h3v-3h3v-3h3V7h3V4h2.500",
     "acma": "M10 3v6.500 M6.200 5.200a6.200 6.200 0 1 0 7.600 0",
     "koma": "M3 15.500V8 M6.500 15.500v-4 M10 15.500V6 M13.500 15.500v-4 M17 15.500V8 M10 3v.01",
+    "resim": "M3 4h14v12H3z M3 13.500l4-4 3.500 3.500 2.500-2.500 4 4 M12.800 7.500h.01",
+    "belge": "M5 2.500h6.500L15.500 6.500v11H5z M11.500 2.500v4h4 M7.500 10.500h5 M7.500 13.500h5",
     "guc": "M4 17v-4 M8 17V9 M12 17V5 M16 17v-7",
     "zar": "M4 4h12v12H4z M7.500 7.500h.01 M12.500 12.500h.01 M12.500 7.500h.01 M7.500 12.500h.01 M10 10h.01",
     "davul": "M10 4c4 0 7 1.300 7 3s-3 3-7 3-7-1.300-7-3 3-3 7-3z M3 7v6.500c0 1.700 3 3 7 3s7-1.300 7-3V7",
@@ -527,6 +529,15 @@ QPushButton[dilim="orta"] {{ border-radius: 0; border-left: none; }}
 QPushButton[dilim="son"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }}
 QPushButton[dilim]:checked {{ background: {UZERI}; color: {VURGU}; border-color: {KENAR}; border-bottom: 2px solid {VURGU}; padding-bottom: 3px; }}
 QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }} QPushButton#hap[menulu="true"] {{ padding-right: 22px; }}
+QPushButton#bicim {{ background: {DUGME}; border: 1px solid {DUGME}; border-radius: 7px; color: {YAZI2}; padding: 5px 11px; }}
+QPushButton#bicim:hover {{ background: {DUGME_UZERI}; color: {YAZI}; }} QPushButton#bicim:focus {{ border-color: {VURGU}; }}
+QPushButton#bicim:checked {{ background: {VURGU}; border-color: {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }} QPushButton#bicim:checked:focus {{ border: 1px solid {YAZI}; }}
+QPushButton#bicim:disabled {{ background: {PANEL}; border-color: {PANEL}; color: {KAPALI}; }} QPushButton#bicim:checked:disabled {{ background: {SECILI}; color: {YAZI2}; }}
+QPushButton#rafayar {{ background: transparent; border: 1px solid transparent; color: {YAZI3}; padding: 4px 8px; }} QPushButton#rafayar:hover {{ background: {UZERI}; color: {YAZI}; }}
+QPushButton#rafayar:focus {{ border-color: {VURGU}; }} QPushButton#rafayar:disabled {{ color: {KAPALI}; }}
+QPushButton#bicim[menulu="true"], QPushButton#yer {{ text-align: center; padding-right: 24px; }}
+QListWidget#rafliste {{ background: transparent; border: none; padding: 0; }} QListWidget#rafliste::item {{ padding: 0; border: none; }}
+QLabel#rafadi {{ font-size: 14px; font-weight: 600; }} QWidget#altserit {{ background: {CUBUK}; border-top: 1px solid {CIZGI}; }}
 QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
 QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}

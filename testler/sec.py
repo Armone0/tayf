@@ -33,7 +33,7 @@ MODULLER = {"simgehalka", "guncelle", "guncellepencere", "ders", "ayzitders", "k
             "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimmockup", "tasarimyapay", "hareket",
             "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "tahtaharita", "yuzen",
             "video", "videomf", "videociz", "videocizgi", "videoyazi", "videoefekt", "videomaske", "videoses", "videosabit", "videohafif", "videogrup", "videokamera", "videodosya", "videosahne", "videodizi", "videomuzik", "videoakis", "videoesit", "videokaynak", "videopencere", "anahtar",
-            "cevir", "cevirpencere", "belgeoku", "belgeyaz"}
+            "cevir", "cevirpencere", "cevirresim", "belgeoku", "belgeyaz"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
 KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen", "test_video", "test_cevir"}
 
