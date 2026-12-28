@@ -9,15 +9,16 @@ from functools import cmp_to_key
 from pathlib import Path
 
 import cv2
-from PyQt5.QtCore import QBuffer, QLineF, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt, pyqtSignal
+from PyQt5.QtCore import QBuffer, QLineF, QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap, QPolygonF,
                          QTextLayout, QTextOption, QTransform)
 from PyQt5.QtWidgets import (QAction, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
-                             QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSpinBox,
+                             QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox,
                              QVBoxLayout, QWidget)
 
 import akis
 import dosya
+import hareket
 import matbaa
 import tema
 import yaziefekt
@@ -36,6 +37,7 @@ EK_SINIR = {"sure": (0.5, 60), "gecis": (0, 2), "ustte": (0, 1),  # Umay'ın har
 BILGI = {"w": 2480, "h": 3508, "dpi": 300, "kenar": 15.0, "sutun": 1, "aralik": 5.0, "tasma": 3.0}  # kenar, aralik, tasma: mm
 EN_COK = 500  # belgedeki sayfa
 EN_COK_ANA = 40
+EN_COK_NOT = 10000  # bir slaydın notu, harf
 ISARET = 6  # kesim çizgilerinin sayfanın dört yanına eklediği pay, mm
 NUMARA = "{sayfa}"
 HIZA = dict(zip(HIZALAR, ((Qt.AlignLeft, "Sola yasla"), (Qt.AlignHCenter, "Ortala"), (Qt.AlignRight, "Sağa yasla"),
@@ -219,6 +221,8 @@ def belge_yaz(yol, belge):
     b, t, analar = belge["bilgi"], io.BytesIO(), belge.get("analar") or []
     hangi = [*(belge.get("hangi") or []), *[0] * len(belge["sayfalar"])][:len(belge["sayfalar"])]
     ek = {"analar": [{"ad": ad, "dolu": bool(L)} for ad, L in analar], "hangi": hangi} if analar or any(hangi) else {}
+    if any(belge.get("notlar") or ()):
+        ek["notlar"] = belge["notlar"][:len(belge["sayfalar"])]
     with zipfile.ZipFile(t, "w") as z:
         for ad, katmanlar in [("ana", belge["ana"]), *((f"ana{i}", L) for i, (_, L) in enumerate(analar, 1)), *((str(i), s) for i, s in enumerate(belge["sayfalar"]))]:
             if katmanlar:
@@ -255,6 +259,8 @@ def belge_oku(yol):
                     raise ValueError("sayfa boyutları uyuşmuyor")
                 return katmanlar
             b = {"bilgi": bilgi, "ana": oku("ana", d["ana"]), "sayfalar": [oku(i, v) for i, v in enumerate(dolu)]}
+            if isinstance(notlar := d.get("notlar"), list):
+                b["notlar"] = [str(n)[:EN_COK_NOT] for n in [*notlar, *[""] * len(dolu)][:len(dolu)]]
             analar, hangi = d.get("analar"), d.get("hangi")
             if isinstance(analar, list) and isinstance(hangi, list) and len(analar) <= EN_COK_ANA:
                 b["analar"] = [(str(a["ad"])[:40], oku(f"ana{i}", a["dolu"])) for i, a in enumerate(analar, 1)]
@@ -569,6 +575,8 @@ class Sayfa(DuzenStudyo):
     def _panel_kur(self):
         self.sayfalar, self.ana, self.yer, self.bilgi = [], [], 0, BILGI  # yer: açık sayfa, -1 ana sayfa, -2 ve altı öbür ana sayfalar
         self.analar, self.hangi = [], []  # öbür ana sayfalar (ad, katmanlar); her sayfanın ana sayfası (ana_sayfasi)
+        self.notlar = []  # sayfaların sunum notları; hiç not yoksa boş
+        self.not_bekle = QTimer(self, singleShot=True, interval=700, timeout=self._notu_yaz)
         self._komsu_eski = None
         self.s.komsu_tiklandi.connect(self._komsuya_git)
         self.belgeler, self._resimler = {}, {}  # geçmiş adımı -> belgenin o anki hâli; sayfa sırası -> küçük resim
@@ -621,6 +629,76 @@ class Sayfa(DuzenStudyo):
             self.kutu_izgara.hide()
         d.insertWidget(d.indexOf(self.vektor_panel), self.kutu_panel)
         self._sayfa_paneli()
+
+    # --- sunum ---
+
+    def _ozet_kur(self):
+        super()._ozet_kur()
+        if self.BOLUM == 3:
+            d = kart(self.ozellikler.layout(), "Sunum")
+            self.sunum_kart = d.parentWidget()
+            self.ozellikler.layout().insertWidget(1, self.sunum_kart)
+            self.gecis_sec = QComboBox()
+            self.gecis_sec.setAccessibleName("Sayfa geçişi")
+            self.gecis_sec.addItems([f"Geçiş: {a.lower()}" for a in hareket.GECISLER])
+            self.gecis_sec.activated.connect(self._gecis_yaz)
+            d.addWidget(self.gecis_sec)
+            self._sunum_bolumu(d)
+            self.sunum_kart.hide()
+
+    def _sunum_bolumu(self, d):
+        """Açık sayfanın notu ve başlatma düğmesi."""
+        self.not_kutu = QPlainTextEdit(tabChangesFocus=True)
+        self.not_kutu.setAccessibleName("Bu sayfanın notu")
+        self.not_kutu.setPlaceholderText("Bu sayfanın notu. Sunarken ikinci ekranda ya da N tuşuyla görünür, çıktıya girmez.")
+        self.not_kutu.setFixedHeight(96)
+        self.not_kutu.textChanged.connect(self.not_bekle.start)
+        d.addWidget(self.not_kutu)
+        b = QPushButton(tema.simge("goz"), " Sunumu başlat")
+        b.setToolTip("Sayfalar açık olandan başlayarak tam ekran gösterilir")
+        b.clicked.connect(lambda: self.sunum())
+        d.addWidget(b)
+
+    def _ozet_goster(self):
+        super()._ozet_goster()
+        if self.BOLUM == 3:
+            self.sunum_kart.setVisible(not self.ozet_kart.isHidden())
+            self.gecis_sec.setCurrentIndex(self.bilgi.get("gecis", 0))
+            self._not_goster()
+
+    def _not_goster(self):
+        metin = self._notlar()[self.yer] if 0 <= self.yer < len(self.sayfalar) else ""
+        self.not_kutu.setEnabled(0 <= self.yer < len(self.sayfalar))
+        if not self.not_bekle.isActive() and self.not_kutu.toPlainText() != metin:
+            self.not_kutu.blockSignals(True)
+            self.not_kutu.setPlainText(metin)
+            self.not_kutu.blockSignals(False)
+
+    def _notu_yaz(self):
+        """Yazılan not tek adımda belgeye girer."""
+        self.not_bekle.stop()
+        n, metin = self._notlar(), self.not_kutu.toPlainText()[:EN_COK_NOT]
+        if 0 <= self.yer < len(n) and n[self.yer] != metin:
+            n[self.yer] = metin
+            self.notlar = n if any(n) else []
+            self.adim()
+
+    def _bekleyeni_yaz(self):
+        if self.not_bekle.isActive():
+            self._notu_yaz()
+        super()._bekleyeni_yaz()
+
+    def _gecis_yaz(self, i):
+        if self.s.w and i != self.bilgi.get("gecis", 0):
+            self._bitir()
+            self.bilgi = {**self.bilgi, "gecis": i}
+            self.adim()
+
+    def sunum(self):
+        import slayt  # slayt bu modülü kullanıyor
+        if self.s.w:
+            self._bitir()
+            slayt.Slayt(self, self._belge(), max(0, self.yer)).exec_()
 
     def _ozet_boyutu(self):
         mm = 25.4 / self.bilgi["dpi"]
@@ -717,6 +795,7 @@ class Sayfa(DuzenStudyo):
             E(m, "Yazıyı taban çizgisine oturt", lambda: self.izgaraya_oturt())
             E(m, "Kitap düzeni", lambda: self.s.w and self.belge_ayarla({**self.bilgi, "kitap": 1 - self.bilgi.get("kitap", 0)})).setToolTip("Sayfalar karşılıklı görünür")
             m.addSeparator()
+        E(m, "Sunumu başlat", self.sunum, "Ctrl+F5").setToolTip("Sayfalar sırayla tam ekran gösterilir; notların ikinci ekranda ya da N tuşuyla görünür")
         E(m, "Listeden üret...", self.listeden_uret)
         E(m, "Belge ayarları...", self.belge_ayarlari)
 
@@ -726,6 +805,7 @@ class Sayfa(DuzenStudyo):
         belge = belge or {"bilgi": {**self.VARSAYILAN, "w": w, "h": h}, "ana": [], "sayfalar": [katmanlar]}
         self.bilgi, self.ana, self.sayfalar, self.yer = belge["bilgi"], belge["ana"], belge["sayfalar"], 0
         self.analar, self.hangi = list(belge.get("analar") or []), list(belge.get("hangi") or [])
+        self.notlar = list(belge.get("notlar") or [])
         super().belge_ac(w, h, katmanlar, ad, kaynak, proje)
 
     def bos_belge(self, bilgi=None):
@@ -741,11 +821,11 @@ class Sayfa(DuzenStudyo):
         self.proje_ac()
 
     def _belge(self):
-        return {"bilgi": self.bilgi, "ana": self.ana, "sayfalar": self.sayfalar, "yer": self.yer, "analar": self.analar, "hangi": self.hangi}
+        return {"bilgi": self.bilgi, "ana": self.ana, "sayfalar": self.sayfalar, "yer": self.yer, "analar": self.analar, "hangi": self.hangi, "notlar": self.notlar}
 
     def _yazici(self, w, h, katmanlar):
         b = {"bilgi": self.bilgi, "ana": [k.kopya() for k in self.ana], "sayfalar": [[k.kopya() for k in s] for s in self.sayfalar],
-             "analar": [(ad, [k.kopya() for k in L]) for ad, L in self.analar], "hangi": self.hangi}
+             "analar": [(ad, [k.kopya() for k in L]) for ad, L in self.analar], "hangi": self.hangi, "notlar": self.notlar}
         return lambda yol: belge_yaz(yol, b)
 
     def _projeyi_ac(self, yol, ad, proje=None):
@@ -898,21 +978,25 @@ class Sayfa(DuzenStudyo):
             if k.bagli and k.bagli["yol"] in yeni:
                 k.bagli = {**k.bagli, "yol": yeni[k.bagli["yol"]]}
 
-    def _sayfalari_yaz(self, sayfalar, yer, hangi=None):
-        """hangi: sayfaların ana sayfaları; sayfa sayısı değişmediyse verilmez."""
+    def _sayfalari_yaz(self, sayfalar, yer, hangi=None, eski=None):
+        """hangi: sayfaların ana sayfaları; sayfa sayısı değişmediyse verilmez. eski: her sayfanın önceki sırası, yeni sayfada None; notlar onu izler."""
+        if eski is not None and self.notlar:
+            n = self._notlar()
+            self.notlar = [n[i] if i is not None else "" for i in eski]
         self.sayfalar = sayfalar
         if hangi is not None:
             self.hangi = hangi if any(hangi) else []
         self._yukle(yer)
         self.adim()
 
-    def _yeni_sayfa(self, katmanlar):
+    def _yeni_sayfa(self, katmanlar, asil=None):
         if len(self.sayfalar) >= EN_COK:
             self.statusBar().showMessage(f"Bir belgede en çok {EN_COK} sayfa olur.", 6000)
             return
         yer = self.yer + 1 if self.yer >= 0 else len(self.sayfalar)
         h = self._hangiler()  # yeni sayfa, yanında açıldığı sayfanın ana sayfasını alır
-        self._sayfalari_yaz([*self.sayfalar[:yer], katmanlar, *self.sayfalar[yer:]], yer, [*h[:yer], h[yer - 1] if yer else 0, *h[yer:]])
+        self._sayfalari_yaz([*self.sayfalar[:yer], katmanlar, *self.sayfalar[yer:]], yer, [*h[:yer], h[yer - 1] if yer else 0, *h[yer:]],
+                             [*range(yer), asil, *range(yer, len(h))])
 
     def sayfa_ekle(self):
         self._bitir()
@@ -927,7 +1011,7 @@ class Sayfa(DuzenStudyo):
 
     def sayfa_cogalt(self):
         if self._sayfada():
-            self._yeni_sayfa(self.sayfalar[self.yer])
+            self._yeni_sayfa(self.sayfalar[self.yer], self.yer)
 
     def sayfa_sil(self):
         if not self._sayfada():
@@ -937,14 +1021,19 @@ class Sayfa(DuzenStudyo):
             return
         kalan = self.sayfalar[:self.yer] + self.sayfalar[self.yer + 1:]
         h = self._hangiler()
-        self._sayfalari_yaz(kalan, min(self.yer, len(kalan) - 1), h[:self.yer] + h[self.yer + 1:])
+        self._sayfalari_yaz(kalan, min(self.yer, len(kalan) - 1), h[:self.yer] + h[self.yer + 1:],
+                             [i for i in range(len(h)) if i != self.yer])
 
     def sayfa_tasi(self, yon):
         if self._sayfada() and 0 <= self.yer + yon < len(self.sayfalar):
             s, i, j = list(self.sayfalar), self.yer, self.yer + yon
             h = self._hangiler()
-            s[i], s[j], h[i], h[j] = s[j], s[i], h[j], h[i]
-            self._sayfalari_yaz(s, j, h)
+            sira = list(range(len(s)))
+            s[i], s[j], h[i], h[j], sira[i], sira[j] = s[j], s[i], h[j], h[i], j, i
+            self._sayfalari_yaz(s, j, h, sira)
+
+    def _notlar(self):
+        return [*self.notlar, *[""] * len(self.sayfalar)][:len(self.sayfalar)]
 
     # --- ana sayfalar ---
 
@@ -1098,7 +1187,8 @@ class Sayfa(DuzenStudyo):
             kalan = kalan[n:]
         h, L = self._hangiler(), self._canli_sayfalar()
         L[self.yer] = [x.kopya() for x in L[self.yer]]
-        self._sayfalari_yaz([*L[:sayfa + 1], *yeni, *L[sayfa + 1:]], self.yer, [*h[:sayfa + 1], *[h[sayfa]] * len(yeni), *h[sayfa + 1:]])
+        self._sayfalari_yaz([*L[:sayfa + 1], *yeni, *L[sayfa + 1:]], self.yer, [*h[:sayfa + 1], *[h[sayfa]] * len(yeni), *h[sayfa + 1:]],
+                             [*range(sayfa + 1), *[None] * len(yeni), *range(sayfa + 1, len(h))])
         self.bildir(f"✓ Yazı {len(yeni)} yeni sayfaya aktı" + (f"; belge {EN_COK} sayfaya ulaştı, kalanı sığmadı" if kalan else ""))
         self.bildirim_sure.start()
 
@@ -1249,7 +1339,7 @@ class Sayfa(DuzenStudyo):
         yer = self.belgeler[id(self.gecmis[max(self.sira, i)])][1]["yer"]
         b = self.belgeler[id(self.gecmis[i])][1]
         self.bilgi, self.ana, self.sayfalar, self.yer = b["bilgi"], b["ana"], b["sayfalar"], b["yer"]
-        self.analar, self.hangi = b["analar"], b["hangi"]
+        self.analar, self.hangi, self.notlar = b["analar"], b["hangi"], b["notlar"]
         if (self.s.w, self.s.h) != (self.bilgi["w"], self.bilgi["h"]):
             self.s.w, self.s.h, self.s.oran = self.bilgi["w"], self.bilgi["h"], None
         super().git(yon)
@@ -1268,7 +1358,7 @@ class Sayfa(DuzenStudyo):
     def _yenile(self):
         s = self.s
         if not self.gecmis:
-            self.sayfalar, self.ana, self.yer, self.belgeler, self.analar, self.hangi = [], [], 0, {}, [], []
+            self.sayfalar, self.ana, self.yer, self.belgeler, self.analar, self.hangi, self.notlar = [], [], 0, {}, [], [], []
         elif id(g := self.gecmis[self.sira]) not in self.belgeler:  # yeni adım: açık sayfanın değişmez kopyası belgeye girer
             if self.yer == -1:
                 self.ana = g[0]

@@ -171,6 +171,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Broşür, afiş, kartvizit ve sunum gibi çok sayfalı belgeler; her sayfada görünen ana sayfa ve sayfa numarası. Kapak ya da bölüm başı için ayrı ana sayfalar da olur
 - Kendisi satır atlayan metin kutuları, kenar boşluğu, sütun ve taşma payı çizgileri
 - Taban çizgisi ızgarası ve karşılıklı sayfalı kitap düzeni
+- **Sunum:** sayfalar tam ekran, geçişli; notların ve sıradaki sayfa ikinci ekranda. Umay'da da var
 - **Akan yazı:** kutuya sığmayan yazı başka kutuda ya da kendiliğinden açılan yeni sayfalarda sürer; bir yer değişince gerisi yeniden akar
 - Tulpar'daki seçme, hizalama, ikon ve çerçeve araçlarının aynısı; cetvel milimetre gösterir
 - Düzenlediğin fotoğraf tek kısayolla seçili çerçevenin içine gelir
@@ -343,6 +344,7 @@ Hata bildirmek, fikir vermek ya da kod yazmak istersen [katkı rehberine](CONTRI
 - Ulukayın'ın kitap düzeninde PDF'e sayfalar yan yana değil, tek tek yazılır. İki sayfaya birden yayılan bir fotoğraf iki sayfaya ayrı ayrı konur. Döndürülmüş kutunun satırları taban çizgisine oturmaz.
 - Baskı rengi önizlemesi ekranının ayarı kadar doğrudur ve kâğıdın kendi rengini göstermez; kesin sonuç için matbaadan basılı prova iste. Bir renk profili gerekir: Windows'ta hazır gelen kullanılır, *Dosya > Matbaa renk profili* ile matbaanınkini seçersin.
 - Tablonun ve grafiğin yazıları vektördür: PDF'te seçilip kopyalanmaz, *Listeden üret* bunların içindeki {Sütun} yazılarını doldurmaz. Tablo en çok 200 satır, 20 sütun ve 4.000 harftir; sayfaya sığmayan tablo kendisi bölünmez.
+- Sunumda geçiş bütün belge için birdir (yok, solma, kaydırma). Umay'da sunarken çıkış hareketleri oynamaz, sayfa seni bekler. Notlar PDF'e ve resme girmez.
 - Umay'ın MP4'ü sessizdir; GIF en çok 30 saniye, 720 piksel olur. İçe aktarılan tasarımda gölge, animasyon ve grafik gelmez, renk geçişi sadeleşebilir, bilgisayarında olmayan yazı tipinin yerine benzeri kullanılır; PDF'te bazı yazılar görsel olarak gelir. Boyut değişince öğeler kendisi yerleşir, sonucu yine de gözden geçir.
 - Mergen'de tuval en çok 1024 x 1024 piksel, animasyon en çok 500 kare; GIF 255 renk taşır, yarı saydam pikseli yoktur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.

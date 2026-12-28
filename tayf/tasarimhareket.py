@@ -325,6 +325,9 @@ class HareketBolumu:
         b = QPushButton("Bütün hareketleri kaldır")
         b.clicked.connect(self.hareket_kaldir)
         d.addWidget(b)
+        d.addSpacing(8)
+        d.addWidget(QLabel("Sunum", objectName="grup"))
+        self._sunum_bolumu(d)
         self._hareket_goster()
 
     def _hareket_goster(self):
@@ -339,6 +342,7 @@ class HareketBolumu:
             o.yaz(round(h.get(a, ilk) * 10))
         self.h_sayfa.yaz(round(self.bilgi.get("sure", H.SURE) * 10))
         self.h_gecis.setCurrentIndex(self.bilgi.get("gecis", 0))
+        self._not_goster()
 
     def _hareket_hedefi(self):
         """Seçilenler, içlerindeki fotoğraflarla birlikte."""
