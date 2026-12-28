@@ -6,6 +6,9 @@ import math
 import cv2
 import numpy as np
 
+from islem import _havuz
+
+KARE = 256  # ayar katmanı bu boyda karelerde hesaplanır
 KANALLAR = [("k", "Kırmızı"), ("y", "Yeşil"), ("m", "Mavi")]
 # tür: (ad, [(anahtar, ad, en az, en çok, başlangıç)])
 AYARLAR = {
@@ -83,10 +86,19 @@ def _renkler(a, d):
 
 
 def ayar_uygula(a, d, opaklik, m=None):
-    """a'yı yerinde değiştirir. m: 0..255 maske; None ise her yer."""
+    """a'yı yerinde değiştirir. m: 0..255 maske; None ise her yer. Hesap piksel piksel olduğundan karelere bölünür:
+    boş kare atlanır, dolu karede saydamlık hesabı yapılmaz."""
+    x, y, w, h = cv2.boundingRect(np.ascontiguousarray(a[..., 3]))
+    kareler = [(slice(j, min(j + KARE, y + h)), slice(i, min(i + KARE, x + w))) for j in range(y, y + h, KARE) for i in range(x, x + w, KARE)]
+    list(_havuz.map(lambda k: _kareye_uygula(a[k], d, opaklik, None if m is None else m[k]), kareler))
+
+
+def _kareye_uygula(a, d, opaklik, m):
     alfa, once = a[..., 3], a[..., :3].copy()
-    dolu = alfa.min() == 255
-    if dolu:
+    az = alfa.min()
+    if not az and not alfa.max():
+        return
+    if az == 255:
         y = _renkler(once, d)
     else:
         al = np.maximum(alfa, 1)[..., None].astype(np.float32)
