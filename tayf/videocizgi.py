@@ -200,10 +200,10 @@ class Ekran(QWidget):
         self.cift.emit()
 
 
-def kucukler(yol, b):
+def kucukler(yol, b, medya=None):
     """(aralık saniye, [QImage]): zaman çizgisinde klibin içinde görünen küçük resimler."""
     aralik = max(0.5, b["sure"] / 60)
-    o = video.okuyucu_ac(yol, b, *video.sigdir(b["en"], b["boy"], KUCUK_BOY * 4, KUCUK_BOY * 2))
+    o = video.okuyucu_ac(yol, b, *video.sigdir(b["en"], b["boy"], KUCUK_BOY * 4, KUCUK_BOY * 2), medya=medya)
     try:
         L = []
         for i in range(1 if b.get("resim") else max(1, int(b["sure"] / aralik))):
@@ -272,6 +272,7 @@ class Cizgi(QWidget):
     kirpildi = pyqtSignal(int, int, int) # klip numarası, kenar (-1 baş, 1 son), kaç kare
     kaydi = pyqtSignal()                 # görünen yer ya da ölçek değişti
     menu_istendi = pyqtSignal(object)
+    cift = pyqtSignal(int)
     eklendi = pyqtSignal(int)            # Ctrl ile tıklanan öğe: seçime katılır ya da çıkar
     sinir_kaydi = pyqtSignal(int, int)   # klip numarası, öncekiyle sınırının kaydığı kare
     icerik_kaydi = pyqtSignal(int, int)  # klip numarası, içindeki görüntünün kaydığı kare
@@ -447,7 +448,7 @@ class Cizgi(QWidget):
         c.fillRect(ic, QColor(tema.KART))
         self._dalga(c, s, r, SES_BOY - 4)
         bas = max(r.left(), 0) + 7
-        ad = c.fontMetrics().elidedText(Path(s["yol"]).name, Qt.ElideMiddle, int(min(r.right(), self.width()) - bas - 5))
+        ad = c.fontMetrics().elidedText(video.adi(self.p["medya"], s["yol"]), Qt.ElideMiddle, int(min(r.right(), self.width()) - bas - 5))
         c.setPen(QColor(tema.YAZI))
         c.drawText(QPointF(bas, r.top() + 13), ad)
         c.restore()
@@ -487,7 +488,7 @@ class Cizgi(QWidget):
         if r.height() > UST_BOY:
             self._dalga(c, k, r, DALGA - 5, k["hiz"])
         if r.width() > 60:
-            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "Değişen hız  " if "hiz" in k["anahtar"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + ("Geriye  " if k["ters"] else "") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18))) if k["yol"] != video.AYAR else "Ayar katmanı"
+            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "Değişen hız  " if "hiz" in k["anahtar"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + ("Geriye  " if k["ters"] else "") + video.adi(self.p["medya"], k["yol"]), Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18))) if k["yol"] != video.AYAR else "Ayar katmanı"
             en = c.fontMetrics().horizontalAdvance(ad)
             if ad:
                 c.setPen(Qt.NoPen)
@@ -668,6 +669,10 @@ class Cizgi(QWidget):
             yeni -= yeni > eski
             if yeni != eski:
                 self.tasindi.emit(tut[1], yeni)
+
+    def mouseDoubleClickEvent(self, e):
+        k = self.oge(e.pos())
+        self.cift.emit(k.no) if k and e.button() == Qt.LeftButton else super().mouseDoubleClickEvent(e)
 
     def wheelEvent(self, e):
         d = e.angleDelta().y() or e.angleDelta().x()

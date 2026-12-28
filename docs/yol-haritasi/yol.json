@@ -215,7 +215,8 @@
   {"id": "videotitreme", "ad": "Video: titreme giderme", "m": "video", "d": "bitti", "bekler": ["videoses"], "not": "Elde çekilmiş videonun kamera hareketini yumuşatır.", "pr": 200},
   {"id": "videobaslik", "ad": "Video: Yeni geçişler, şekiller, hazır başlıklar", "m": "video", "d": "bitti", "bekler": ["videotitreme"], "pr": 201},
   {"id": "videoaktar", "ad": "Video: Dışa aktarma seçenekleri, ağır videoda hafif kopya", "m": "video", "d": "bitti", "bekler": ["videobaslik"], "pr": 202},
-  {"id": "videoileri", "ad": "Video: iç içe zaman çizgisi, çok kamera", "m": "video", "d": "simdi", "bekler": ["videoaktar"], "not": "Her biri ayrı eklenir."},
+  {"id": "videogrup", "ad": "Video: İç içe zaman çizgisi", "m": "video", "d": "bitti", "bekler": ["videoaktar"], "pr": 203},
+  {"id": "videoileri", "ad": "Video: çok kamera", "m": "video", "d": "simdi", "bekler": ["videogrup"], "not": "Her biri ayrı eklenir."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[
