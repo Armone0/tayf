@@ -14,7 +14,7 @@ SINIR = 5 * 1024 ** 3
 
 
 def agir(b):
-    return not any(b.get(a) for a in ("resim", "muzik", "ayar")) and b["en"] * b["boy"] * b["fps"] > AGIR
+    return not any(b.get(a) for a in ("resim", "muzik", "ayar", "sira")) and b["en"] * b["boy"] * b["fps"] > AGIR
 
 
 def yeri(klasor, yol):

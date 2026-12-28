@@ -24,6 +24,8 @@ import video as V
 import videociz
 import videodosya as D
 import videopencere
+import videodizi
+import videodosya
 import videoesit
 import videosahne
 from ses import BLOK, HIZ
@@ -1708,6 +1710,74 @@ def test_kadraj(d):
         assert (im[..., :3].max(2) > 20).all(), "boşluk yok"
     c.kapat()
     assert V.kadraj_izle(p, k, a, x, dur=lambda: True) is None
+
+
+def test_dizi(d):
+    """Numaralı resimler tek video olur, saydamlığı kalır; PNG dizisi, EDL ve XML yazılır, paketle taşınır."""
+    import xml.etree.ElementTree as ET
+    (d / "k").mkdir()
+    for i in range(12):
+        im = np.zeros((90, 160, 4), np.uint8)
+        im[:, :80] = (10, 20 * i, 200, 255)
+        cv2.imencode(".png", im)[1].tofile(str(d / "k" / f"kare_{i + 8:04d}.png"))
+    ilk = d / "k" / "kare_0008.png"
+    b = videodizi.bilgi(ilk, 10)
+    assert (b["sira"], b["sure"], b["en"], b["boy"]) == (12, 1.2, 160, 90)
+    for yol in (d / "k" / "kare_0019.png", d / "yok.png"):
+        try:
+            videodizi.bilgi(yol, 10)
+            assert False
+        except OSError:
+            pass
+    a = video_uret(d / "a.mp4", 160, 90, hz=440)
+    p = V.bos()
+    k = V.klip_ekle(p, a, V.bilgi(a))
+    u = V.ust_ekle(p, 6, ilk, b)
+    u.update(boyut=1.0, x=0.5, y=0.5, kare=36)
+    c = V.Cizer(160, 90)
+    for i in (6, 20, 41):  # 30 karelik videoda her resim 3 kare durur
+        im = c.kare(p, i)
+        assert abs(int(im[45, 40, 1]) - 20 * ((i - 6) // 3)) <= 1 and im[45, 40, 2] == 200 and im[45, 120, 2] < 200, (i, im[45, 40])
+    u["ters"] = True
+    assert abs(int(c.kare(p, 7)[45, 40, 1]) - 220) <= 1
+    u["ters"] = False
+
+    assert V.yaz(d / "cikti.png", p, {}, tur="png", ara=(5, 9)) and not V.yaz(d / "x.png", p, {}, tur="png", ilerle=lambda i, n: i < 3)
+    L = sorted(x.name for x in (d / "cikti").iterdir())
+    assert L == [f"cikti_{i:05d}.png" for i in range(1, 5)] and not list(d.glob("*x*yaziliyor*")) and not (d / "x").exists()
+    yazilan = cv2.imdecode(np.fromfile(str(d / "cikti" / L[2]), np.uint8), cv2.IMREAD_COLOR)
+    assert (yazilan == c.kare(p, 7)[..., :3]).all()
+    c.kapat()
+
+    V.klip_ekle(p, a, V.bilgi(a))
+    x, y = p["klipler"]
+    y.update(gecis="erime", gecis_sure=0.4, hiz=2.0, kare=k["kare"] // 2)
+    V.ses_ekle(p, 3, a, kare=20, ses=0.5)
+    metin = videodizi.edl(p, "Deneme")
+    assert "TITLE: Deneme" in metin and " D    012 " in metin and "M2   AX             060.0" in metin and "* TO CLIP NAME: a.mp4" in metin, metin
+    kok = ET.fromstring(videodizi.xml(p, "A & B"))
+    izler = kok.findall("sequence/media/video/track")
+    assert kok.find("sequence/name").text == "A & B" and int(kok.find("sequence/duration").text) == V.toplam(p) and len(izler) == 2
+    kl = izler[0].findall("clipitem")
+    assert [(z.find("start").text, z.find("end").text) for z in kl] == [("0", "-1"), ("-1", str(V.toplam(p)))] and len(izler[0].findall("transitionitem")) == 1
+    assert int(kl[1].find("out").text) - int(kl[1].find("in").text) == y["kare"] and kl[0].find("file/pathurl").text.startswith("file://localhost/") and len(kl[1].find("file")) == 0
+    assert len(kok.findall("sequence/media/audio/track")) == 4 * bool(p["medya"][str(a)]["ses"]) or not WIN
+    ic = videogrup_dene(p)
+    assert ET.fromstring(videodizi.xml(ic, "g")).find("sequence/media/video/track/clipitem/sequence") is not None
+
+    yol = videodosya.paketle(d / "paket", p, "proje")
+    (d / "k").rename(d / "k2")
+    (d / "paket").rename(d / "paket2")
+    q, eksik = V.proje_oku(d / "paket2" / yol.name)
+    y = next(y for y, b in q["medya"].items() if b.get("sira"))
+    assert not eksik and Path(y).parent.name == "kare_0008" and len(list(Path(y).parent.iterdir())) == 12 and q["medya"][y]["sira"] == 12
+
+
+def videogrup_dene(p):
+    import videogrup
+    q = json.loads(json.dumps(p))
+    videogrup.grupla(q, {q["klipler"][0]["no"]})
+    return q
 
 
 def test_ara_kare(d):

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import islem
 import video
+import videodizi
 import videogrup
 
 PARCA = 4 << 20  # kopyalarken bir kerede okunan bayt
@@ -27,7 +28,7 @@ def uyar_mi(yol, b):
     if b.get("muzik"):
         return None if Path(yol).suffix.lower() in video.SESLER else "ses dosyası değil"
     try:
-        y = video.bilgi(yol)
+        y = videodizi.bilgi(yol, b["fps"]) if b.get("sira") else video.bilgi(yol)
     except (OSError, ValueError) as e:
         return str(e)
     if bool(y.get("resim")) != bool(b.get("resim")):
@@ -70,7 +71,7 @@ def kullanilan(p):
 
 def boy(p):
     """Paketlenince tutacağı yer, bayt; bulunamayan dosyalar sayılmaz."""
-    return sum(os.path.getsize(y) for y in kullanilan(p) if Path(y).is_file())
+    return sum(os.path.getsize(f) for y in kullanilan(p) for f in videodizi.yollari(y, p["medya"][y]) if f.is_file())
 
 
 def _lutlar(p):
@@ -96,18 +97,22 @@ def paketle(klasor, p, ad, ilerle=lambda i, n: True):
         yeni, alinmis = {}, set()
         for y in dosyalar(p):
             f, j = Path(y), 1
-            hedef = medya / f.name
-            while hedef.name.lower() in alinmis:
+            dizi = videodizi.yollari(y, p["medya"][y])
+            hedef = medya / f.name if len(dizi) < 2 else medya / f.stem / f.name  # dizinin resimleri kendi klasöründe
+            while str(hedef.relative_to(medya)).lower() in alinmis:
                 j += 1
-                hedef = medya / f"{f.stem} ({j}){f.suffix}"
-            alinmis.add(hedef.name.lower())
-            with open(f, "rb") as a, open(hedef, "wb") as b:
-                while x := a.read(PARCA):
-                    b.write(x)
-                    i += len(x)
-                    if not ilerle(min(i, n), n):
-                        raise video._Vazgecildi
-            shutil.copystat(f, hedef)
+                hedef = medya / f"{f.stem} ({j}){f.suffix}" if len(dizi) < 2 else medya / f"{f.stem} ({j})" / f.name
+            alinmis.add(str(hedef.relative_to(medya)).lower())
+            hedef.parent.mkdir(exist_ok=True)
+            for f in dizi:
+                with open(f, "rb") as a, open(hedef.parent / f.name if len(dizi) > 1 else hedef, "wb") as b:
+                    while x := a.read(PARCA):
+                        b.write(x)
+                        i += len(x)
+                        if not ilerle(min(i, n), n):
+                            raise video._Vazgecildi
+                    yazilan = b.name
+                shutil.copystat(f, yazilan)
             yeni[y] = str(hedef)
         for ad_ in _lutlar(p):
             if islem.LUT_KLASOR and (islem.LUT_KLASOR / ad_).is_file():

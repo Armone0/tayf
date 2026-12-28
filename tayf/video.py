@@ -34,13 +34,13 @@ RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
 UZANTI = ".tvd"
 RESIM_SURESI = 5.0
-SURUM = 23
+SURUM = 24
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
 FPSLER = (23.976, 24, 25, 29.97, 30, 50, 59.94, 60)
 OKUYUCU_COK = 6
 EN_UZUN_HIZLI = HIZ * 60 * 20  # daha uzun videoda hız sesin perdesini de değiştirir
 BOYLAR = {"Özgün boy": None, "1080p": 1080, "720p": 720, "480p": 480}  # kısa kenar
-AKTARMALAR = {"mp4": ("MP4, H.264: her yerde açılır", ".mp4"), "hevc": ("MP4, HEVC: daha küçük dosya", ".mp4"), "gif": ("Hareketli GIF, sessiz", ".gif"), "ses": ("Yalnız ses", None)}
+AKTARMALAR = {"mp4": ("MP4, H.264: her yerde açılır", ".mp4"), "hevc": ("MP4, HEVC: daha küçük dosya", ".mp4"), "gif": ("Hareketli GIF, sessiz", ".gif"), "png": ("Resim dizisi, PNG: her kare ayrı resim", ".png"), "ses": ("Yalnız ses", None)}
 SES_BICIMLERI = {ad: ses.KAYIT[ad] for ad in ("MP3, 320 kbit/sn", "MP3, 192 kbit/sn", "WAV, 16 bit", "FLAC, kayıpsız")}
 GIF_BOYLARI, GIF_EN_COK = {"480p": 480, "360p": 360, "240p": 240, "720p": 720}, 1500  # en çok kare
 HEVC_ORANI = 0.6  # aynı görüntü için H.264'ün bit hızının bu kadarı yeter
@@ -127,7 +127,9 @@ class Okuyucu:
     """Bir videodan istenen andaki kareyi verir; ileri giderken sırayla okur, uzağa ya da geriye sarar."""
 
     def __init__(self, yol, b, en, boy):
-        if sys.platform == "win32":
+        if b.get("sira"):
+            from videodizi import Kareler
+        elif sys.platform == "win32":
             from videomf import Kareler
         else:
             Kareler = _CvKareler
@@ -1012,7 +1014,7 @@ class Cizer:
         im, a_ = videoefekt.don(im, k["don"], k["ayna"]), None
         if k["perde"]:
             a_, im = videoefekt.perde(im, k["perde_renk"], k["perde_guc"], k["perde_yumusak"])
-        resim = p["medya"][k["yol"]].get("resim")
+        resim = p["medya"][k["yol"]].get("resim") or p["medya"][k["yol"]].get("sira")  # ikisi de saydam olabilir
 
         def saydamla(x):
             x = x.copy() if x is im else x  # okuyucunun karesi değişmesin
@@ -1507,6 +1509,9 @@ def yaz(yol, p, sesler, kisa=None, ilerle=lambda i, n: True, tur="mp4", ara=None
     try:
         if tur == "gif":
             _gif_yaz(gecici, c, p, a, b, fps, ilerle)
+        elif tur == "png":
+            import videodizi
+            return videodizi.yaz(yol, c, p, a, b, ilerle)
         elif tur == "ses":
             if not sesli:
                 raise OSError("Bu videoda ses yok.")
@@ -1649,7 +1654,7 @@ def proje_coz(d, konum):
                 continue
             yeni[ad] = f = konum(ad)
             etiket = str(b.get("etiket", ""))[:60]
-            medya[f] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}, **({"etiket": etiket} if etiket else {})}
+            medya[f] = {"en": int(b["en"]), "boy": int(b["boy"]), "fps": float(b["fps"]), "sure": float(b["sure"]), "ses": bool(b["ses"]), "donus": int(b["donus"]), **{a: True for a in ("resim", "muzik") if b.get(a)}, **({"etiket": etiket} if etiket else {}), **({"sira": int(b["sira"])} if b.get("sira") else {})}
             if b.get("renk"):
                 medya[f]["renk"] = renk_farki(_renk_oku({a: type(KLIP[a])(b["renk"].get(a, KLIP[a])) for a in RENK}))
 
@@ -1680,7 +1685,7 @@ def proje_oku(yol):
     def konum(ad):
         """Dosyanın kendisi; yerinde yoksa projenin yanındaki ya da paketin içindeki."""
         f, adi_ = Path(ad), ad.replace("\\", "/").rsplit("/", 1)[-1]
-        f = next((y for y in (f, yol.parent / adi_, yol.parent / PAKET / adi_) if y.is_file()), f)
+        f = next((y for y in (f, yol.parent / adi_, yol.parent / PAKET / adi_, yol.parent / PAKET / Path(adi_).stem / adi_) if y.is_file()), f)
         if not f.is_file():
             eksik.append(f.name)
         return str(f)
