@@ -431,6 +431,20 @@ def video_egitimi(p):
     ])
 
 
+def cevir_egitimi(p):
+    """Kendi dosyalarıyla yapılır; bir şey yazılması çevir düğmesine kalır."""
+    Egitim(p, [
+        ("Alaz: dosya çevirici", "Burada dosyalarını topluca başka biçime çevirirsin. Asılları hiç değişmez, yenileri ayrı klasöre yazılır.", lambda: [], None, None),
+        ("Dosya ekle", "Dosyaları ya da bir klasörü buraya sürükle; <b>Dosya ekle</b> düğmesi de olur. Türleri karışık olabilir.",
+         lambda: [p.s, p.arac_cubugu], None, lambda: bool(p.isler)),
+        ("Ne olacağını seç", "Listede hangi tür varsa sağda onun kutusu çıkar: <b>Ne olsun?</b> altından biçimi seç. Kalite, boy ve kaydedilecek klasör de orada.",
+         lambda: [p.panel], None, None),
+        ("Tek PDF", "İki ve daha çok dosya PDF olacaksa <b>Hepsi tek PDF olsun</b> çıkar. Sıra listedeki sıradır, <b>Alt</b> ile ok tuşları değiştirir.", lambda: [p.panel], None, None),
+        ("Çevir", "Düğmeye bas; her dosyanın durumu yanında yazar. Birebir çevrilemeyen bir şey varsa o da orada yazar. Satıra çift tıklayınca klasörü açılır. Hepsi bu!",
+         lambda: [p.baslat_d], None, None),
+    ])
+
+
 def tahta_egitimi(p):
     """Boş tahtada ya da açık işin üstünde yapılır; her adım geri alınabilir."""
     if not p.b:

@@ -2,7 +2,7 @@
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay", "mockup": "Mockup"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen, Akana", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Akana", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
-  {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig"}},
+  {"id": "yazi", "ad": "Yazı", "alt": "Ulukayın, Bitig, Alaz", "renk": "#9ba3a1", "moduller": {"ulukayin": "Ulukayın", "pdf": "Bitig", "cevirici": "Alaz"}},
   {"id": "ses", "ad": "Ses ve video", "alt": "Korkut, Tepegöz", "renk": "#3a9fa8", "moduller": {"sesvideo": "Korkut", "video": "Tepegöz", "hareket": "Hareket"}}
 ],"fazlar":[
 {"id":"s1-0","no":"1.0","ad":"İlk sürüm","tarih":"22 Aralık 2026","ozet":"Tayf fotoğraf düzenleyerek başladı, yanında Katman Stüdyosu vardı.","isler":[
@@ -180,7 +180,7 @@
   {"id": "4.7", "ad": "Yazdırma", "m": "ortak", "d": "bitti", "pr": 237, "not": "Ctrl+P: kâğıda sığdırma, gerçek boy, bir yüze birkaç sayfa, kitapçık."},
   {"id": "4.8", "ad": "Matbaa için CMYK PDF ve ekranda baskı rengi", "m": "ulukayin", "d": "bitti", "pr": 240, "not": "Baskı rengi önizlemede de görülür."},
   {"id": "4.9", "ad": "Slayt notları, geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "bitti", "pr": 242, "bekler": ["3.3"], "not": "Notlar ikinci ekranda görünür, Umay'da da var."},
-  {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "pdf", "d": "plan", "ilgili": ["pdfmodul"], "not": "Görsel, PDF ve belgeleri topluca çevirir; ana menüde PDF modülünün altında olacak. Word belgesi için bilgisayarda Word ya da LibreOffice gerekir. Ses ve video sonra.", "onay": "başlama"}
+  {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "cevirici", "d": "simdi", "ilgili": ["pdfmodul"], "not": "Geçici adı Alaz. Görsel ve PDF çevirme, tek PDF yapma bitti; sırada Word belgesi, sonra ses ve video. Ek paket yok."}
 ]},
 {"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Beyaz tahta, video, SVG açma ve GIF bitti; sırada çizimin eksikleri var.","isler":[
   {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "pr": 158},
