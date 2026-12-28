@@ -20,7 +20,7 @@ ONDEN = 8  # çalarken önceden hazırlanan kare
 KUCUK_BOY = 46
 TEPE_HIZI = 50  # saniyede kaç ses tepesi saklanır
 CETVEL, SERIT, DALGA = 26, KUCUK_BOY, 34
-YAZI_BOY, SES_BOY, EN_COK_SIRA = 22, 34, 4
+YAZI_BOY, SES_BOY, UST_BOY, EN_COK_SIRA = 22, 34, 34, 4
 KENAR_PAYI = 8  # klibin ucundan tutulan genişlik
 ADIMLAR = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600)
 
@@ -150,8 +150,8 @@ class Ekran(QWidget):
             c.drawImage(r, self.resim)
             c.setPen(QPen(QColor(tema.VURGU), 1, Qt.DashLine))
             if self.cerceve:
-                s = self.cerceve
-                c.drawRect(QRectF(r.x() + s.x() * r.width(), r.y() + s.y() * r.height(), s.width() * r.width(), s.height() * r.height()))
+                c.setRenderHint(QPainter.Antialiasing)
+                c.drawPolygon(QPolygonF([QPointF(r.x() + x * r.width(), r.y() + y * r.height()) for x, y in self.cerceve]))
             if self.kilavuz[0]:
                 c.drawLine(QPointF(r.center().x(), r.top()), QPointF(r.center().x(), r.bottom()))
             if self.kilavuz[1]:
@@ -217,7 +217,7 @@ Yer = namedtuple("Yer", "tur no oge bas kare ust boy")
 
 
 def yerlestir(p):
-    """Zaman çizgisindeki öğelerin yerleri: üstte yazılar (üst üste binenler ayrı sırada), altında klipler, en altta müzikler."""
+    """Zaman çizgisindeki öğelerin yerleri: üstte yazılar (üst üste binenler ayrı sırada), altında üst katmanlar, klipler, en altta müzikler."""
     L, ust = [], CETVEL + 6
 
     def sirala(tur, ogeler, ust, boy):
@@ -231,6 +231,13 @@ def yerlestir(p):
             L.append(Yer(tur, y["no"], y, y["yer"], y["kare"], ust + i * (boy + 3), boy))
         return ust + len(siralar) * (boy + 3)
     ust = sirala("yazi", sorted(p["yazilar"], key=lambda y: (y["altyazi"], y["yer"])), ust, YAZI_BOY)
+    kat, siralar = [], 0  # üst katmanlar: önde duran, üst üste bindiklerinin yukarısındaki sırada
+    for u in p["ustler"]:
+        n = 1 + max((m for v, m in kat if v["yer"] < u["yer"] + u["kare"] and u["yer"] < v["yer"] + v["kare"]), default=-1)
+        kat.append((u, n))
+        siralar = max(siralar, n + 1)
+    L += [Yer("ust", u["no"], u, u["yer"], u["kare"], ust + (siralar - 1 - n) * (UST_BOY + 3), UST_BOY) for u, n in kat]
+    ust += siralar * (UST_BOY + 3)
     L += [Yer("klip", k["no"], k, n, k["kare"], ust, SERIT + DALGA) for k, n in video.baslangiclar(p)]
     sirala("ses", sorted(p["sesler"], key=lambda s: s["yer"]), ust + SERIT + DALGA + 4, SES_BOY)
     return L
@@ -350,7 +357,7 @@ class Cizgi(QWidget):
         for y in self.yerler:
             r = QRectF(self.x(y.bas), y.ust, y.kare * self.olcek, y.boy)
             if r.right() > 0 and r.left() < self.width():
-                {"klip": self._klip_ciz, "yazi": self._yazi_ciz, "ses": self._ses_ciz}[y.tur](c, y.oge, r)
+                {"klip": self._klip_ciz, "ust": self._klip_ciz, "yazi": self._yazi_ciz, "ses": self._ses_ciz}[y.tur](c, y.oge, r)
 
         for x, y in self._elmaslar():
             elmas(c, x, y, 5, True)
@@ -433,7 +440,8 @@ class Cizgi(QWidget):
                 t = k["bas"] + (x - r.left()) / sn * k["hiz"]
                 c.drawImage(QPointF(x, r.top()), L[min(len(L) - 1, max(0, int(t / aralik)))])
                 x += en
-        self._dalga(c, k, r, DALGA - 5, k["hiz"])
+        if r.height() > UST_BOY:
+            self._dalga(c, k, r, DALGA - 5, k["hiz"])
         if r.width() > 60:
             ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + Path(k["yol"]).name, Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18)))
             en = c.fontMetrics().horizontalAdvance(ad)

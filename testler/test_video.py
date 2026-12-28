@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import QMessageBox
 
 import uygulama
 import video as V
+import videociz  # noqa: F401  pencere uygulama.py üstünden açılır; sec.py bağı buradan görür
 from ses import BLOK, HIZ
 
 WIN = sys.platform == "win32"
@@ -396,6 +397,34 @@ def test_pencere(d):
         p.e_geri.trigger()
     assert not p.klip()["anahtar"] and p.klip()["x"] == 0.5
 
+    p.git(30)  # üst katman
+    p.bekleyen += 1
+    p.isci.ekle(("ust", str(b)), lambda: V.bilgi(b))
+    bekle(lambda: p.ust() and not p.bekleyen)
+    u = p.ust()
+    assert (u["yer"], u["kare"]) == (30, 60) and p.ust_kart.isVisibleTo(p.panel) and not p.gecis_kart.isVisibleTo(p.panel) and len(p.ekran.cerceve) == 4
+    p.git(45)
+    bekle(lambda: p.ekran.resim.width() == 960 and qdizi(p.ekran.resim)[140, 730, 2] > 180)
+    if cikti:
+        p.grab().save(str(cikti / "video-ust.png"))
+    r = p.ekran.kare_yeri()
+    p.sec(None)
+    basla = QPoint(int(r.x() + r.width() * 0.76), int(r.y() + r.height() * 0.26))
+    bit = basla - QPoint(int(r.width() * 0.5), 0)
+    QTest.mousePress(p.ekran, Qt.LeftButton, pos=basla)
+    p.ekran.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, bit, Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    QTest.mouseRelease(p.ekran, Qt.LeftButton, pos=bit)
+    assert p.ust() and abs(p.ust()["x"] - 0.26) < 0.01
+    p.e_uste.trigger()
+    assert not p.p["ustler"] and len(p.p["klipler"]) == 3 and p.e_uste.text() == "Üst katmana taşı"
+    p.e_uste.trigger()
+    p.klip_isleri[2].trigger()
+    p.klip_isleri[0].trigger()
+    p.oge_sil()
+    assert len(p.p["ustler"]) == 1
+    while p.p["ustler"] or len(p.p["klipler"]) > 2:
+        p.e_geri.trigger()
+
     import ses  # müzik ve seslendirme
     ses.yaz(d / "m.wav", np.full((2, 3 * HIZ), 0.25, np.float32), "WAV, 16 bit")
     p.git(15)
@@ -740,6 +769,78 @@ def test_anahtar(d):
     V.proje_yaz(d / "a.tvd", p)
     q, _ = V.proje_oku(d / "a.tvd")
     assert q["klipler"][0]["anahtar"] == k["anahtar"] and q["yazilar"][0]["anahtar"] == y["anahtar"] != {}
+
+
+def test_ust(d):
+    """Üst katman: yeri, saydamlığı, karışımı, sesi, kesilmesi ve alttaki klipler değişince yerinde kalması."""
+    import cv2
+    x = np.zeros((360, 640, 3), np.uint8)
+    x[:] = (200, 100, 50)
+    cv2.imwrite(str(d / "alt.png"), x)
+    y = np.zeros((200, 200, 4), np.uint8)
+    y[50:150, 50:150] = (0, 80, 240, 255)  # çevresi saydam logo
+    cv2.imwrite(str(d / "logo.png"), y)
+    p = V.bos()
+    for _ in range(2):
+        V.klip_ekle(p, d / "alt.png", V.bilgi(d / "alt.png"))
+    p.update(en=640, boy=360)
+    c = V.Cizer(640, 360)
+    u = V.ust_ekle(p, 200, d / "logo.png", V.bilgi(d / "logo.png"))
+    assert (u["yer"], u["kare"]) == (200, 100)
+    u.update(boyut=1.0, x=0.5, y=0.5, kare=60)
+    im = c.kare(p, 230)
+    assert tuple(im[180, 320, :3]) == (0, 80, 240) and tuple(im[20, 320, :3]) == tuple(im[180, 30, :3]) == (200, 100, 50), "logonun çevresi saydam"
+    assert tuple(c.kare(p, 199)[180, 320, :3]) == tuple(c.kare(p, 260)[180, 320, :3]) == (200, 100, 50)
+    u.update(isik=0, kontrast=-100)
+    assert tuple(c.kare(p, 230)[20, 320, :3]) == (200, 100, 50), "renk ayarı saydam yeri aydınlatmaz"
+    u.update(kontrast=0, belir=1.0)
+    assert 150 < c.kare(p, 206)[180, 320, 0] < 190 and c.kare(p, 230)[180, 320, 0] == 0
+    u["belir"] = 0.0
+    B, U = np.array((200, 100, 50)) / 255, np.array((0, 80, 240)) / 255
+    for ad, z in {"carp": B * U, "ekran": B + U - B * U, "topla": np.minimum(1, B + U), "koyu": np.minimum(B, U), "acik": np.maximum(B, U), "fark": abs(B - U), "ortus": np.where(B < 0.5, 2 * B * U, 1 - 2 * (1 - B) * (1 - U))}.items():
+        for opak in (1.0, 0.5):
+            u.update(mod=ad, opak=opak)
+            im = c.kare(p, 230)
+            olmali = np.minimum(1, B + U * opak) if ad == "topla" else z * opak + B * (1 - opak)
+            assert abs(im[180, 320, :3] - olmali * 255).max() <= 3, (ad, opak, im[180, 320, :3], olmali * 255)
+            assert tuple(im[20, 320, :3]) == (200, 100, 50), ad
+    u.update(mod="normal", opak=1.0, boyut=0.5, x=0.0)
+    K = V.koseler(p, u, 0, 640, 360)
+    assert np.allclose(K, [(-90, 90), (90, 90), (90, 270), (-90, 270)]), K
+    assert tuple(c.kare(p, 230)[180, 20, :3]) == (0, 80, 240)
+    u["x"] = 9.0
+    assert (c.kare(p, 230)[..., :3] == (200, 100, 50)).all(), "çerçevenin dışında"
+    u["x"] = 0.5
+
+    eski = json.loads(json.dumps(p))
+    V.kisalt(p, 1, 1, -50)
+    V.esle(eski, p)
+    assert u["yer"] == 150, "alttaki görüntüsünü izler"
+    q = V.oge_bol(p, u["no"], 160)
+    assert (u["kare"], q["yer"], q["kare"], [x["no"] for x in p["ustler"]]) == (10, 160, 50, [u["no"], q["no"]])
+    assert V.kisalt(p, q["no"], -1, -20) == -20 and (q["yer"], q["kare"]) == (140, 70)
+    p["ustler"].remove(q)
+    k = p["klipler"][1]
+    y = V.uste_al(p, k)
+    assert len(p["klipler"]) == 1 and y["yer"] == 99 and V.uste_al(p, p["klipler"][0]) is None
+    y["yer"] = 90
+    y = V.alta_al(p, y)
+    assert p["klipler"][1] is y and set(y) == set(p["klipler"][0]) and len(p["ustler"]) == 1
+    u.update(mod="ekran", kaybol=0.5)
+    V.proje_yaz(d / "u.tvd", p)
+    z, _ = V.proje_oku(d / "u.tvd")
+    for a, b in zip(p["klipler"] + p["ustler"], z["klipler"] + z["ustler"]):
+        b["no"] = a["no"]
+    assert z == p
+    c.kapat()
+
+    p = V.bos()
+    p["medya"] = {y: {"en": 640, "boy": 360, "fps": 30.0, "sure": 4.0, "ses": True, "donus": 0} for y in "ab"}
+    p["klipler"] = [{"no": 1, "yol": "a", "bas": 0.0, "kare": 90, **V.KLIP}]
+    u = V.ust_ekle(p, 60, "b", p["medya"]["b"])
+    u["kare"] = 120
+    x = V.karistir(p, {"a": np.zeros((4 * HIZ, 2), np.int16), "b": np.full((4 * HIZ, 2), 16384, np.int16)}, 0, 4 * HIZ)[0]
+    assert not x[:2 * HIZ].any() and abs(x[2 * HIZ + 9:3 * HIZ] - 0.5).max() < 1e-3 and not x[3 * HIZ:].any(), "sesi duyulur, videonun sonunda biter"
 
 
 def test_gecis_sesi(d):

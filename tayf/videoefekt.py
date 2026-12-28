@@ -76,33 +76,87 @@ def zemin(im, en, boy, sigdirma):
     return cv2.resize(cv2.convertScaleAbs(kucuk, alpha=0.7), (en, boy), interpolation=cv2.INTER_CUBIC)
 
 
-def donustur(im, en, boy, sigdirma, kay, x, y, boyut, aci, opak):
-    """Kareyi zemininin üstüne istenen yerde, boyda, açıda ve saydamlıkta koyar. aci saat yönünde derecedir."""
-    t = zemin(im, en, boy, sigdirma)
-    h, w = im.shape[:2]
-    if opak <= 0:
-        return t
+def matris(w, h, en, boy, sigdirma, kay, x, y, boyut, aci):
+    """w×h görüntünün noktasını çerçevedeki yerine götüren 2×3 matris."""
     # görüntünün noktası -> çerçevede yerleştiği yer (ortaya göre) -> büyütme ve dönme -> taşınan yer
     ox, oy = ((e - b) * (0.5 + kay / 200) if sigdirma == "doldur" else (e - b) / 2 for e, b in ((en, w), (boy, h)))
     r = math.radians(aci)
     c, s = math.cos(r) * boyut, math.sin(r) * boyut
     dx, dy = ox - en / 2, oy - boy / 2
-    m = np.array([[c, -s, c * dx - s * dy + x * en], [s, c, s * dx + c * dy + y * boy]], np.float64)
-    m[:, 2] += m[:, :2] @ (0.5, 0.5) - 0.5  # OpenCV noktanın ortasını tam sayı sayar
-    if im[0, 0, 3] != 255 or im[-1, -1, 3] != 255:
-        im = im.copy()
-    im[..., 3] = 255
+    return np.array([[c, -s, c * dx - s * dy + x * en], [s, c, s * dx + c * dy + y * boy]], np.float64)
+
+
+def koseler(w, h, *yer):
+    """Görüntünün dört köşesinin çerçevedeki yeri; yer: matris()'in kalanı."""
+    m = matris(w, h, *yer)
+    return [tuple(m @ (x, y, 1)) for x, y in ((0, 0), (w, 0), (w, h), (0, h))]
+
+
+def katman(im, en, boy, sigdirma, kay, x, y, boyut, aci, opak):
+    """Kareyi yerine koyar; (önceden çarpılmış BGRA, sol, üst) ya da görünen yeri yoksa None. aci saat yönünde derecedir."""
+    h, w = im.shape[:2]
+    yer = en, boy, sigdirma, kay, x, y, boyut, aci
+    K = koseler(w, h, *yer)
+    x0, y0 = (max(0, math.floor(min(k[i] for k in K)) - 1) for i in (0, 1))
+    x1, y1 = (min(b, math.ceil(max(k[i] for k in K)) + 1) for i, b in ((0, en), (1, boy)))
+    if x0 >= x1 or y0 >= y1 or opak <= 0:
+        return None
+    m = matris(w, h, *yer)
+    m[:, 2] += m[:, :2] @ (0.5, 0.5) - 0.5 - (x0, y0)  # OpenCV noktanın ortasını tam sayı sayar
     if boyut < 0.5:  # çok küçülünce titremesin
         o = max(boyut, 1 / min(h, w))
         yeni = max(1, round(w * o)), max(1, round(h * o))
         im = cv2.resize(im, yeni, interpolation=cv2.INTER_AREA)
         m = m @ np.array([[w / yeni[0], 0, (w / yeni[0] - 1) / 2], [0, h / yeni[1], (h / yeni[1] - 1) / 2], [0, 0, 1]])
-    ust = cv2.warpAffine(im, m, (en, boy), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
-    if opak < 1:
-        ust = cv2.convertScaleAbs(ust, alpha=opak)
-    if sigdirma != "bulanik":
-        return ust  # siyahın üstünde: önceden çarpılmış renk olduğu gibi kalır
-    return cv2.add(cv2.multiply(t, cv2.cvtColor(255 - ust[..., 3], cv2.COLOR_GRAY2BGRA), scale=1 / 255), ust)
+    ust = cv2.warpAffine(im, m, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    return cv2.convertScaleAbs(ust, alpha=opak) if opak < 1 else ust, x0, y0
+
+
+def opaklas(im):
+    """Çözücünün boş bıraktığı dördüncü kanalı doldurur; okuyucunun karesi değişmez."""
+    im = im.copy()
+    im[..., 3] = 255
+    return im
+
+
+def donustur(im, en, boy, sigdirma, kay, *yer):
+    """Kareyi zemininin üstüne istenen yerde, boyda, açıda ve saydamlıkta koyar."""
+    t = zemin(im, en, boy, sigdirma)
+    k = katman(opaklas(im), en, boy, sigdirma, kay, *yer)
+    if k:
+        karis(t, *k)
+    return t
+
+
+KARISIMLAR = {"normal": "Normal", "carp": "Koyulaştır (çarpma)", "ekran": "Aydınlat (ekran)", "ortus": "Kontrast (örtüşme)", "topla": "Işık ekle", "koyu": "Koyu olan", "acik": "Açık olan", "fark": "Fark"}
+
+
+def karis(alt, ust, x, y, tur="normal"):
+    """Önceden çarpılmış üst resmi alt'ın üstüne işler; x, y ve boyu alt'ın içindedir."""
+    h, w = ust.shape[:2]
+    yer = alt[y:y + h, x:x + w]
+    a = cv2.cvtColor(ust[..., 3], cv2.COLOR_GRAY2BGRA)
+    a[..., 3] = ust[..., 3]
+    kalan = cv2.multiply(yer, 255 - a, scale=1 / 255)
+    if tur == "normal":
+        x = ust
+    elif tur == "carp":
+        x = cv2.multiply(yer, ust, scale=1 / 255)
+    elif tur == "ekran":  # a·(B + C − BC)
+        x, kalan = cv2.subtract(ust, cv2.multiply(yer, ust, scale=1 / 255)), yer
+    elif tur == "topla":
+        x, kalan = ust, yer
+    elif tur == "koyu":
+        x = cv2.min(cv2.multiply(yer, a, scale=1 / 255), ust)
+    elif tur == "acik":
+        x = cv2.max(cv2.multiply(yer, a, scale=1 / 255), ust)
+    elif tur == "fark":
+        x = cv2.absdiff(cv2.multiply(yer, a, scale=1 / 255), ust)
+    else:  # örtüşme: altı koyuysa çarpma, açıksa ekran
+        koyu = cv2.multiply(yer, ust, scale=2 / 255)
+        acik = cv2.subtract(a, cv2.multiply(255 - yer, cv2.subtract(a, ust), scale=2 / 255))
+        x = np.where(yer < 128, koyu, acik)
+    yer[:] = cv2.add(kalan, x)
 
 
 def suzul(im, tur, o):

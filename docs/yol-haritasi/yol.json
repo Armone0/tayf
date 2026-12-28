@@ -204,7 +204,8 @@
   {"id": "videodevam", "ad": "Video: müzik ve seslendirme", "m": "video", "d": "bitti", "bekler": ["videogecis"], "ilgili": ["sesmodul"], "not": "Bilgisayardan ya da Korkut'tan; konuşma varken kısılır.", "pr": 189},
   {"id": "videoanahtar", "ad": "Video: zamanla değişen yer, boyut, açı ve saydamlık", "m": "video", "d": "bitti", "bekler": ["videodevam"], "not": "Anahtar kareler zaman çizgisinde sürüklenir.", "pr": 190},
   {"id": "videoseskare", "ad": "Video: zamanla değişen ses düzeyi", "m": "video", "d": "bitti", "bekler": ["videoanahtar"], "pr": 191},
-  {"id": "videoileri", "ad": "Video: üst katman, yeşil perde, efektler, maske, ses araçları", "m": "video", "d": "simdi", "bekler": ["videoseskare"], "not": "Her biri ayrı eklenir."},
+  {"id": "videoust", "ad": "Video: üst görüntü katmanı ve karışım biçimleri", "m": "video", "d": "bitti", "bekler": ["videoseskare"], "not": "Video üstüne video, fotoğraf ya da logo.", "pr": 192},
+  {"id": "videoileri", "ad": "Video: yeşil perde, efektler, maske, ses araçları", "m": "video", "d": "simdi", "bekler": ["videoust"], "not": "Her biri ayrı eklenir."},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[

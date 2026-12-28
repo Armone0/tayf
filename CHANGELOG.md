@@ -14,6 +14,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tepegöz, müzik:** müzik ve ses dosyaları kliplerin altında durur; taşınır, kısaltılır, bölünür, açılarak başlar, kısılarak biter. İstersen videoda konuşma varken kendiliğinden kısılır. Klibin sesi ayrılıp kendi başına düzenlenir. Ctrl+Shift+R mikrofondan seslendirme kaydeder.
 - **Tepegöz, anahtar kareler (keyframe):** klibin ve fotoğrafın yeri, boyutu, açısı ve saydamlığı, yazının yeri ve boyu zamanla değişir. Ayarın yanındaki elmasa basınca o karedeki değer tutulur; başka bir anda değiştirince arası kendiliğinden dolar (yumuşak, düz ya da birden). Elmaslar zaman çizgisinde sürüklenir. Klip görüntünün üstünde de sürüklenip taşınır.
 - **Tepegöz, zamanla değişen ses:** klibin ve müziğin sesi elmaslarla istediğin yerde yükselir, alçalır. Düzey dalganın üstünde çizgi olarak görünür.
+- **Tepegöz, üst katman:** videonun üstüne ikinci bir video, fotoğraf ya da saydam zeminli logo koyarsın (Ctrl+Shift+I); istediğin kadar katman olur. Görüntünün üstünde sürüklenir, boyu, açısı ve saydamlığı zamanla değişir, belirerek gelir. Sekiz karışım biçimi var. Sıradaki klip üst katmana taşınır, üstteki sıraya alınır.
 - **Korkut, Tepegöz'e gönder:** Dosya menüsünden şarkın açık videoya müzik olarak eklenir.
 
 ## [2.27] - 2026-12-27
