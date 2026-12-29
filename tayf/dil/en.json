@@ -6922,5 +6922,8 @@
 "Koyu yerleri gizle": "Hide dark areas",
 "Açık yerleri gizle": "Hide bright areas",
 "Yumuşak geçiş": "Soft transition",
-"Pikseller silinmez; kaydırıcılar sıfırlanınca hepsi geri gelir.": "No pixels are deleted; reset the sliders and everything comes back."
+"Pikseller silinmez; kaydırıcılar sıfırlanınca hepsi geri gelir.": "No pixels are deleted; reset the sliders and everything comes back.",
+"Mıknatıslı kement": "Magnetic lasso",
+"Kenara tıkla, çevresinde gez; çizgi kenara kendisi yapışır · Başa tıkla ya da Enter: kapat · Backspace: son noktayı sil · Shift: ekle · Alt: çıkar": "Click an edge and trace around it; the line snaps to the edge by itself · Click the start or press Enter: close · Backspace: remove the last point · Shift: add · Alt: subtract",
+"Kenar boyunca gez · Tıkla: tuttur · Backspace: son noktayı sil · Başa tıkla, çift tıkla ya da Enter: kapat · Esc: vazgeç": "Move along the edge · Click: pin · Backspace: remove the last point · Click the start, double-click or press Enter: close · Esc: cancel"
 }

@@ -52,7 +52,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Perspektif:** katmanı dört köşesinden çekip ekrana, tabelaya ya da kutuya oturtma (Ctrl+T); yazı yine düzenlenir
 - **Mockup:** tasarımını telefon, tabela, kupa, tişört ve kutu üstünde gösterme; kendi fotoğrafında da kırışığa ve gölgeye uydurma; Umay'ın sol menüsünde, Tulpar ve Ulukayın'ın **Gönder** menüsünde de var
 - Çökmeye karşı kendiliğinden yedek
-- Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
+- Hızlı seçim, kement, mıknatıslı kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı; çizim tabletinde kalem basıncı
 - **Photoshop dosyaları:** `.psd` ve `.psb` katmanlarıyla açılır, düz renkli şekiller ve yazılar düzenlenebilir gelir
 - **Yazı tipleri:** 8 hazır yazı tipi gelir, indirdiğini Windows'a kurmadan eklersin

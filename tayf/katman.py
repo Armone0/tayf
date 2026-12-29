@@ -43,6 +43,7 @@ import hareket
 import islem
 import klasor
 import kutucek
+import miknatis
 import sinir
 import tema
 import yaziefekt
@@ -62,20 +63,21 @@ CSS_KARISIM = dict(zip(KARISIM, ("normal", "multiply", "screen", "overlay", "sof
 TUVALLER = {"Instagram kare (1080 x 1080)": (1080, 1080), "Instagram dikey (1080 x 1350)": (1080, 1350),
             "Hikâye (1080 x 1920)": (1080, 1920), "YouTube kapak (1280 x 720)": (1280, 720),
             "A4 baskı (2480 x 3508)": (2480, 3508)}
-SECIMLER = ("dikdortgen", "elips", "kement", "degnek", "hizli")
+SECIMLER = ("dikdortgen", "elips", "kement", "miknatis", "degnek", "hizli")
 ARACLAR = [("tasi", "Taşı", "V"), ("dikdortgen", "Dikdörtgen seçim", "M"), ("elips", "Elips seçim", "O"),
-           ("kement", "Kement", "L"), ("degnek", "Sihirli değnek", "W"), ("hizli", "Hızlı seçim", "Q"),
+           ("kement", "Kement", "L"), ("miknatis", "Mıknatıslı kement", "Shift+L"), ("degnek", "Sihirli değnek", "W"), ("hizli", "Hızlı seçim", "Q"),
            ("firca", "Fırça", "B"), ("silgi", "Silgi", "E"), ("leke", "Leke silme", "J"),
            ("klon", "Klon damga", "S"), ("sivi", "Sıvılaştır", "Y"), ("yazi", "Yazı", "T"), ("sekil", "Şekil", "U"),
            ("kalem", "Kalem", "P"), ("vfirca", "Fırça", "B"), ("damlalik", "Damlalık", "I")]
 ARAC_AD = {k: ad for k, ad, _ in ARACLAR}
-ARAC_GRUBU = (("dikdortgen", "elips", "kement", "degnek", "hizli"), ("leke", "klon", "sivi"))  # soldaki şeritte tek düğme
+ARAC_GRUBU = (SECIMLER, ("leke", "klon", "sivi"))  # soldaki şeritte tek düğme
 CIZIM_ARACLARI = ("tasi", "kalem", "sekil", "yazi", "damlalik")
 IPUCU = {
     "tasi": "Sürükle: taşı (Ctrl: kılavuza yapışmaz) · Köşe: boyutlandır (Ctrl: yalnız o köşeyi çek) · Üstteki yuvarlak: döndür (düz açılara oturur, Ctrl: serbest, Shift: 15° adım)",
     "dikdortgen": "Sürükleyerek seç · Shift: ekle · Alt: çıkar · Boşa tıkla: seçimi kaldır",
     "elips": "Sürükleyerek seç · Shift: ekle · Alt: çıkar · Boşa tıkla: seçimi kaldır",
     "kement": "Nesnenin çevresini çiz, bırakınca kapanır · Shift: ekle · Alt: çıkar",
+    "miknatis": "Kenara tıkla, çevresinde gez; çizgi kenara kendisi yapışır · Başa tıkla ya da Enter: kapat · Backspace: son noktayı sil · Shift: ekle · Alt: çıkar",
     "degnek": "Bir renge tıkla, benzerleri seçilsin · Shift: ekle · Alt: çıkar · Az ya da çok seçerse Tolerans'ı değiştir",
     "hizli": "Nesnenin üstünü kabaca boya, bırakınca kenarını kendisi bulur · Shift: ekle · Alt: çıkar",
     "firca": "Seçili katmana boyar. Fotoğrafı bozmamak için önce yeni boş katman ekle.",
@@ -1655,7 +1657,7 @@ def proje_oku(yol, sinif=Katman):
 
 # ---------- tuval ----------
 
-class Sahne(QWidget):
+class Sahne(miknatis.Miknatisli, QWidget):
     bitti = pyqtSignal(str)         # geri alınabilir bir işlem tamamlandı
     mesaj = pyqtSignal(str)
     yazi_istendi = pyqtSignal(QPointF)
@@ -2032,8 +2034,14 @@ class Sahne(QWidget):
     def keyPressEvent(self, e):
         if self.kalem and not self.tut and e.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape):
             self.kalem_birak()
-        else:
+        elif not self._miknatis_tus(e.key()):
             super().keyPressEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        if self.miknatis and e.button() == Qt.LeftButton:
+            self._miknatis_kapat()
+        else:
+            super().mouseDoubleClickEvent(e)
 
     def _kalem_ciz(self, c, T):
         k = self._yol_katmani()
@@ -2214,8 +2222,11 @@ class Sahne(QWidget):
         elif self.arac == "sekil":
             self.tut, self.sekil = "sekil", [q, q]
         elif self.arac in SECIMLER:
-            self.kip = "ekle" if e.modifiers() & Qt.ShiftModifier else "cikar" if e.modifiers() & Qt.AltModifier else "yeni"
-            if self.arac != "degnek":
+            if self.miknatis is None:
+                self.kip = "ekle" if e.modifiers() & Qt.ShiftModifier else "cikar" if e.modifiers() & Qt.AltModifier else "yeni"
+            if self.arac == "miknatis":
+                self._miknatis_bas(q, lambda: dizi(birlestir(self.katmanlar, self.w, self.h))[:, :self.w])
+            elif self.arac != "degnek":
                 self.tut, self.sekil = "sec", [q]
             elif 0 <= q.x() < self.w and 0 <= q.y() < self.h:
                 QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -2275,7 +2286,10 @@ class Sahne(QWidget):
     def mouseMoveEvent(self, e):
         pos = self.fare = e.localPos()
         k = self.tutulan  # sürüklerken silme ya da geri alma seçili katmanı değiştirebilir
-        if self.tut == "el":
+        if self.miknatis and not self.tut:
+            q = self.tuvale(pos)
+            self.miknatis.git((q.x(), q.y()), self.olcek())
+        elif self.tut == "el":
             self.merkez -= (pos - self.son_ekran) / self.olcek()
             self.son_ekran = pos
             self.gorunum.emit()
@@ -2429,6 +2443,7 @@ class Sahne(QWidget):
                 r = QRectF(T.map(self.sekil[0]), T.map(self.sekil[-1])).normalized()
                 yol.addRect(r) if self.arac == "dikdortgen" else yol.addEllipse(r)
             self._karincalar(c, yol)
+        self._miknatis_ciz(c, T, VURGU)
         self._kalem_ciz(c, T)
         c.setPen(QPen(QColor("#ff4fa3"), 1))
         for e, v in self.kilavuz:
@@ -3279,7 +3294,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.kurtarma_sil()
         s = self.s
         s.w, s.h, s.katmanlar, s.aktif = w, h, katmanlar, len(katmanlar) - 1
-        s.oran = s.klon_kaynak = s.klon_fark = s.kalem = s.nokta = None
+        s.miknatis = s.oran = s.klon_kaynak = s.klon_fark = s.kalem = s.nokta = None
         s.sec(None)
         s.maskede = s.klasor = None
         s.birlikte = []
@@ -3673,7 +3688,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             katmanlar, self.s.aktif, secim = self.gecmis[self.sira]
             self.s.sec(secim)
             self.s.katmanlar = [k.kopya() for k in katmanlar]
-            self.s.klon_kaynak = self.s.klon_fark = self.s.kalem = self.s.nokta = None
+            self.s.miknatis = self.s.klon_kaynak = self.s.klon_fark = self.s.kalem = self.s.nokta = None
             k = self.s.katman()
             if suren and len(katmanlar) == n and k.vektor and not k.vektor["yollar"][0]["kapali"]:
                 self.s.kalem = k  # nokta geri alınınca çizim kaldığı yerden sürer
@@ -3893,6 +3908,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
 
     def _arac(self, ad):
         self.s.kalem_birak()
+        self.s.miknatis = None
         self.s.arac = ad
         self.e_arac[ad].setChecked(True)
         self.s.setCursor({"tasi": Qt.SizeAllCursor, "yazi": Qt.IBeamCursor}.get(ad, Qt.CrossCursor))
@@ -3929,7 +3945,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def _renk_adi(self):
         """Aynı renk her araçta başka işe yarar; seçim araçlarında Alt+Backspace bununla doldurur."""
         return {"yazi": "Yazı rengi", "sekil": "Şekil rengi", "kalem": "Şekil rengi",
-                **dict.fromkeys(("dikdortgen", "elips", "kement", "degnek", "hizli"), "Doldurma rengi")}.get(self.s.arac, self.RENK_ADI)
+                **dict.fromkeys(SECIMLER, "Doldurma rengi")}.get(self.s.arac, self.RENK_ADI)
 
     def _renk_yaz(self, r):
         r = QColor(r.red(), r.green(), r.blue())
