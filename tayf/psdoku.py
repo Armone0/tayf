@@ -355,9 +355,26 @@ def _stil(v, uyar):
             if e.get("Styl") == b"InsF":
                 uyar("içe çizilen dış çizgi (dışa çizildi)")
         s[tur] = k
-    for ad, yazi in (("GrFl", "renk geçişi kaplaması"), ("patternFill", "desen kaplaması"), ("ebbl", "kabartma"), ("IrGl", "iç parıltı"), ("ChFX", "saten")):
-        if isinstance(d.get(ad), dict) and d[ad].get("enab"):
-            uyar(yazi + " efekti")
+    def acik(ad):
+        return d[ad] if isinstance(d.get(ad), dict) and d[ad].get("enab") else None
+    if e := acik("IrGl"):
+        s["ic_parilti"] = {"ac": True, "renk": _renk_kodu(e.get("Clr")), "guc": e.get("Opct", 75), "yumusak": max(1, e.get("blur", 1))}
+    if e := acik("ChFX"):
+        s["saten"] = {"ac": True, "renk": _renk_kodu(e.get("Clr")), "guc": e.get("Opct", 50), "aci": e.get("lagl", 20) % 360, "uzaklik": max(1, e.get("Dstn", 1)), "yumusak": e.get("blur", 0)}
+    if e := acik("ebbl"):
+        s["kabartma"] = {"ac": True, "renk": _renk_kodu(e.get("hglC")), "guc": e.get("hglO", 75), "aci": e.get("lagl", 120) % 360, "boyut": max(1, e.get("blur", 1)), "yumusak": e.get("Sftn", 0)}
+        uyar("kabartma (yakını çizildi)")
+    if e := acik("GrFl"):
+        renkler = [_renk_kodu(x.get("Clr")) for x in (e.get("Grad") or {}).get("Clrs", [])]
+        if len(renkler) > 1 and renkler[0] and renkler[-1] and e.get("Type") in (None, b"Lnr ", b"Rdl "):
+            bas, son = (renkler[-1], renkler[0]) if e.get("Rvrs") else (renkler[0], renkler[-1])
+            s["gecis"] = {"ac": True, "renk": bas, "renk2": son, "aci": e.get("Angl", 90) % 360, "guc": e.get("Opct", 100), "daire": e.get("Type") == b"Rdl "}
+            if len(renkler) > 2:
+                uyar("çok renkli geçiş kaplaması (iki renge indi)")
+        else:
+            uyar("renk geçişi kaplaması efekti")
+    if acik("patternFill"):
+        uyar("desen kaplaması efekti")
     return efekt.stil(s) if s else None
 
 

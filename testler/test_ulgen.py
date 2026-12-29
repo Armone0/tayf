@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
-"""Ülgen'in katman etiketi, kilidi, araması. Çalıştır: python testler/test_ulgen.py [ekran görüntüsü klasörü [bölüm adları]]"""
+"""Ülgen'in katman etiketi, kilidi, araması ve sonradan gelen efektleri. Çalıştır: python testler/test_ulgen.py [ekran görüntüsü klasörü [bölüm adları]]"""
 import sys
 import tempfile
 from pathlib import Path
@@ -109,6 +109,80 @@ def test_etiket(d, cek):
     kapat(st)
 
 
+def test_yeni_efektler(d, cek):
+    """Kabartma, iç parıltı, saten, geçiş ve desen kaplama: yalnız katmanın içini boyar, görünüm kayınca yerinde durur, dosyada kalır."""
+    y, x = np.mgrid[0:300, 0:400]
+    im = K.bos(400, 300)
+    a = K.dizi(im)
+    a[(np.hypot(x - 200, y - 150) < 90)] = (128, 128, 128, 255)
+    k = K.Katman("daire", 200, 150, im)
+
+    def ciz(T=K.QTransform(), **stil):
+        k.stil = K.efekt.stil({t: {"ac": True, **e} for t, e in stil.items()})
+        r = K.bos(400, 300)
+        K.katmanlari_ciz(r, [k], T, None, lambda _: 1.0)
+        return K.dizi(r).astype(int)
+    duz = ciz()
+    for tur in ("gecis", "desen", "kabartma", "ic_parilti", "saten"):
+        b = ciz(**{tur: {}})
+        assert (b[..., 3] == duz[..., 3]).all() and (b[..., :3].max(2) <= b[..., 3]).all(), tur
+        assert np.abs(b - duz).max() > 40, f"{tur} görünmüyor"
+    b = ciz(kabartma={"aci": 180, "boyut": 12, "guc": 100})  # ışık soldan
+    assert b[150, 116, 0] > 200 and b[150, 284, 0] < 60 and abs(b[150, 200, 0] - 128) < 2
+    b = ciz(kabartma={"aci": 90, "boyut": 12, "guc": 100})
+    assert b[66, 200, 0] > 200 and b[234, 200, 0] < 60, "90 derece yukarıdan"
+    b = ciz(gecis={"renk": "#ff0000", "renk2": "#0000ff", "aci": 90})  # aşağıdan yukarı, dairenin kutusunda
+    assert b[238, 200, 2] > 245 and b[62, 200, 0] > 245 and abs(b[150, 200, 0] - b[150, 200, 2]) < 4
+    b = ciz(gecis={"renk": "#ff0000", "renk2": "#0000ff", "daire": True})
+    assert b[150, 200, 2] > 250 and b[150, 118, 0] > b[150, 200, 0] + 100
+    b = ciz(ic_parilti={"renk": "#ffffff", "yumusak": 20, "guc": 100})
+    assert b[150, 112, 0] > 220 and abs(b[150, 200, 0] - 128) < 3
+    # görünüm kayınca ve yakınlaşınca aynı yer aynı renkte
+    hepsi = dict(gecis={"guc": 50}, desen={"ad": "Dama", "guc": 100, "renk": "#00ff00"}, kabartma={}, saten={}, ic_parilti={})
+    b, c = ciz(**hepsi), ciz(K.QTransform.fromTranslate(-170, -20), **hepsi)
+    fark = np.abs(b[60:240, 220:280] - c[40:220, 50:110])
+    assert np.percentile(fark, 97) <= 12, np.percentile(fark, 97)
+    for ad in K.efekt.DESENLER:
+        assert np.ptp(ciz(desen={"ad": ad, "guc": 100})[100:200, 150:250, 0]) > 80, ad
+        assert np.ptp(ciz(desen={"ad": ad, "guc": 100, "olcek": 10})[100:200, 150:250]) >= 0, ad
+    import desen
+    import kaplama  # noqa: F401
+    assert K.efekt.DESENLER == tuple(desen.HAZIR)
+    # yarı saydam katman, bozuk değer
+    k.im.fill(QColor(200, 100, 50, 120))
+    k.degisti()
+    b = ciz(**hepsi)
+    assert (b[..., 3] == 120).all() and (b[..., :3].max(2) <= 120).all()
+    assert K.efekt.stil({"desen": {"ad": "Yok"}, "gecis": {"renk2": "?", "daire": 1}})["desen"]["ad"] == "Nokta"
+    assert K.efekt.stil({"gecis": {"renk2": "?", "daire": 1}})["gecis"] == K.efekt.stil()["gecis"]
+    # pencere: kapalı efektin ayarı gizli, dosyada kalır
+    zemin = kare("zemin", 200, 150, "#33506e", 400, 300)
+    yazi = K.Katman("Tayf", 200, 150, yazi={"metin": "TAYF", "font": "Montserrat", "boy": 130, "renk": "#c9a227", "kalin": True, "italik": False})
+    st, s = pencere([zemin, yazi])
+    s.aktif = 1
+    st._yenile()
+
+    def ayarla():
+        p = K.QApplication.activeModalWidget()
+        try:
+            assert p.ayarlar["kabartma"].isHidden() and p.height() <= 640
+            p._yaz("kabartma", "guc", 90)
+            p._yaz("saten", "guc", 50)
+            p.kutular["desen"].setChecked(True)
+            QTest.qWait(50)
+            assert not p.ayarlar["kabartma"].isHidden()
+            cek(p, "81_efekt_penceresi")
+        finally:
+            p.accept()
+    K.QTimer.singleShot(200, ayarla)
+    st.efektler()
+    assert {t for t, e in s.katman().stil.items() if e["ac"]} == {"kabartma", "saten", "desen"}
+    cek(st, "82_kabartma")
+    K.proje_yaz(d / "s.fdk", s.w, s.h, s.katmanlar)
+    assert K.proje_oku(d / "s.fdk")[2][1].stil == s.katman().stil
+    kapat(st)
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -119,7 +193,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)),):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

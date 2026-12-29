@@ -43,7 +43,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 <img src="ekran/studyo.jpg" alt="Ülgen: arka planı silinmiş bir fincan, gece şehir ışıklarının üstünde; solda afiş yazısı" width="100%">
 
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
-- Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
+- Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri, ayar katmanları
+- **Katman efektleri:** gölge, iç gölge, dış çizgi, parıltı, iç parıltı, kabartma, saten; renk, geçiş ve desen kaplama
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
 - **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
 - Sıvılaştırma, hizalama kılavuzları
@@ -284,5 +285,5 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
-- PSD'de iç içe klasörler tek klasör olur; eğriler, seviyeler gibi bizde olmayan ayar katmanları, desen ve kabartma efektleri gelmez. PSD olarak kaydetmez.
+- PSD'de iç içe klasörler tek klasör olur; eğriler, seviyeler gibi bizde olmayan ayar katmanları ve desen kaplama gelmez, kabartma yaklaşık çizilir. PSD olarak kaydetmez.
 - WebP'nin bir kenarı en çok 16383 piksel olabilir; daha uzun fotoğrafı WebP olarak kaydetmez, nedenini söyler.

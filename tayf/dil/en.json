@@ -6897,5 +6897,21 @@
 "Yalnız bu renkte etiketlileri göster": "Show only layers with this color label",
 "Etiket yok": "No label",
 "Katman kilitli. Kilidi açmak için Ctrl+Alt+L.": "The layer is locked. Press Ctrl+Alt+L to unlock it.",
-"Kilitli katman birleştirilmez. Kilidi açmak için Ctrl+Alt+L.": "Locked layers can't be merged. Press Ctrl+Alt+L to unlock."
+"Kilitli katman birleştirilmez. Kilidi açmak için Ctrl+Alt+L.": "Locked layers can't be merged. Press Ctrl+Alt+L to unlock.",
+"Geçiş kaplama": "Gradient overlay",
+"Desen kaplama": "Pattern overlay",
+"Kabartma": "Bevel",
+"Işığın açısı": "Light angle",
+"İç parıltı": "Inner glow",
+"Saten": "Satin",
+"Seçili katmana gölge, dış çizgi, parıltı, kabartma, saten, renk geçişi ya da desen ekler": "Adds a shadow, outline, glow, bevel, satin, gradient or pattern to the selected layer",
+"kabartma (yakını çizildi)": "bevel (drawn approximately)",
+"çok renkli geçiş kaplaması (iki renge indi)": "multicolor gradient overlay (reduced to two colors)",
+"renk geçişi kaplaması efekti": "gradient overlay effect",
+"desen kaplaması efekti": "pattern overlay effect",
+"Sftn": null,
+"Grad": null,
+"Clrs": null,
+"Rvrs": null,
+"Angl": null
 }
