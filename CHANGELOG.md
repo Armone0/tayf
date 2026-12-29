@@ -8,13 +8,18 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Tulpar'da yol üzerinde yazı:** bir yazı ile bir çizgiyi ya da şekli birlikte seç, sağdaki *Seçili yola oturt*'a bas. Harfler yolu izler; yoldaki yeri, uzaklığı ve hangi yanda durduğu ayarlanır. Metni de, yolun noktaları da (Kalem ile) sonradan değişir.
 - **Tulpar'da Fırça aracı (B):** elle çizdiğin iz, noktaları Kalem ile düzenlenen bir çizgi olur. Uç hazır kalınlıklardan ya da kaligrafi ucundan seçilir, çizim tabletinde basınç kalınlığı değiştirir; *Düzleştirme* elin titremesini alır.
-- **Değişken çizgi kalınlığı:** şekillerin ve çizgilerin kenarı uçlarda, başta, sonda ya da ortada incelebilir (Görünüm kartında).
+- **Değişken çizgi kalınlığı:** şekillerin ve çizgilerin kenarı uçlarda, başta, sonda ya da ortada incelebilir (*Diğer ayarlar* içinde).
 - **Tulpar'da desen dolgusu:** şeklin içine on iki hazır desenden biri ya da kendi yaptığın desen döşenir; boyu, boşluğu, açısı ve rengi ayarlanır. Kendi desenin için şekilleri seç: *Katman > Seçilenden desen yap*.
 - **Tulpar'da semboller:** *Katman > Seçilenden sembol yap* ile şekiller tek parça olur ve kitaplığa girer; istediğin kadar kopyasını koyarsın. Birini açıp değiştirir, aynı adla yeniden yaparsan bütün kopyalar değişir.
 - **Tulpar'da çalışma yüzeyleri:** *Katman > Çalışma yüzeyleri* ile bir çizimde afiş, hikâye ve kartvizit gibi ayrı boylar yan yana durur. Yüzey üstündekilerle birlikte çoğaltılır, taşınır ve silinir; dışa aktarınca her biri ayrı dosya olur.
 - **EPS kaydetme:** Tulpar'da *Dışa aktar* listesinde. Şekiller ve yazılar vektör kalır; EPS'te saydamlık olmadığı için yarı saydam ve gölgeli yerler resim olarak girer.
 - **Resmi vektöre çevirme:** Tulpar'da resmi seç, *Vektöre çevir* de. Logo, siyah beyaz çizim ya da fotoğraf için hazır ayarlar; renk sayısı, ayrıntı ve yumuşaklık değiştikçe önizleme yenilenir. Her renk noktaları düzenlenebilen bir şekil olur, resim gizli olarak kalır. İnternete bağlanmaz.
 - **Tulpar'da ağ geçişi (gradient mesh):** şeklin üstüne renk noktaları serilir, renkleri birbirine yumuşak karışır. Noktalar sürüklenir, çift tıklayınca rengi seçilir; satır ve sütun sayısı değişir.
+
+### Değiştirildi
+
+- **Tulpar'ın sağ paneli sadeleşti:** renkler hazır karelerle seçilir; düz renk, geçiş, desen, ağ ve fotoğraf tek *Dolgu* kartında yan yana durur. Yalnız seçilenin ayarları görünür, az kullanılanlar *Diğer ayarlar*'ın içindedir. Yazı efektleri küçük resimleriyle seçilir.
+- **Tulpar'ın Katman menüsü** alt menülere ayrıldı (Ekle, Döndür ve çevir, Yazı, Desen ve sembol); kısayollar aynı.
 
 ## [2.34] - 2026-12-28
 

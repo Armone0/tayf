@@ -687,16 +687,16 @@ def yenilik_cizim(p):
         ("Yazıyı kavisle", "<b>Yazı</b> aracını seç (T), sayfaya tıkla, metnini yaz ve <b>Kavis</b> değerini 40 yap.",
          lambda: [p.arac_dugmesi("yazi"), s], lambda: p._arac("yazi"),
          lambda: any(k.yazi and k.yazi.get("kavis") for k in s.katmanlar)),
-        ("İkon ekle", "<b>Katman</b> menüsünden <b>İkon ekle</b>'yi aç ve birini seç. İkon da şekildir: rengini ve noktalarını "
-         "değiştirebilirsin. Sağdaki <b>Renk geçişi</b> dolguyu iki renkli yapar.", lambda: _menu_yeri(p, "Katman"), sekil_say,
+        ("İkon ekle", "<b>Katman > Ekle</b> menüsünden <b>İkon ekle</b>'yi aç ve birini seç. İkon da şekildir: rengini ve noktalarını "
+         "değiştirebilirsin. Sağdaki <b>Geçiş</b> dolguyu iki renkli yapar.", lambda: _menu_yeri(p, "Katman"), sekil_say,
          lambda: len(s.katmanlar) > ilk[1]),
         ("SVG kaydet", "Dosya menüsündeki <b>SVG olarak kaydet</b>, çizimini web siteleri ve başka çizim programları için verir.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Fotoğrafa koy", "<b>Ülgen'e gönder</b> çizimini fotoğrafın üstüne ekler.", lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Birkaçını birden seç", "<b>Shift</b> ile tıkla, boş yerden sürükle ya da <b>Ctrl+A</b> bas. Seçtiklerin birlikte taşınır, "
-         "hizalanır, gruplanır (Ctrl+G) ve kopyalanır (Ctrl+C).", lambda: [p.yer_panel, s], lambda: p._arac("tasi"),
+         "hizalanır, gruplanır (Ctrl+G) ve kopyalanır (Ctrl+C).", lambda: [p.liste, s], lambda: p._arac("tasi"),
          lambda: len(s.secililer()) > 1),
-        ("QR kod", "Katman menüsündeki <b>QR kod</b> bağlantı, Wi-Fi ya da kişi kartı için kod koyar. Seçiliyken yeniden açarsan içeriği değişir.",
+        ("QR kod", "<b>Katman > Ekle</b> menüsündeki <b>QR kod</b> bağlantı, Wi-Fi ya da kişi kartı için kod koyar. Seçiliyken yeniden açarsan içeriği değişir.",
          lambda: _menu_yeri(p, "Katman"), None, None),
         ("Bir de Ulukayın var", "Dördüncü modül, <b>Ana menü</b>'den açılır: birkaç sayfalık broşür, dergi ya da sunum hazırlayıp PDF alırsın. Onun turu kendi "
          "Yardım menüsünde: <b>Sayfa eğitimi</b>. Tur bitti!", lambda: [p.menu_d], None, None),

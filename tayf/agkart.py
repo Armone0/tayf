@@ -4,11 +4,11 @@
 import numpy as np
 from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPen, QPolygonF
-from PyQt5.QtWidgets import QColorDialog, QPushButton
+from PyQt5.QtWidgets import QColorDialog, QPushButton, QVBoxLayout, QWidget
 
 import agrenk
 import tema
-from parcalar import Kaydirici, kart
+from parcalar import Kaydirici
 
 
 class AgTuvali:
@@ -95,23 +95,19 @@ class Agli:
     """Cizim'e karışır."""
 
     def _ag_kur(self):
-        d = kart(self.secili_ic, "Ağ geçişi")
-        self.ag_kart = d.parentWidget()
-        self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel) + 1, self.ag_kart)
-        self.ag_ekle_d, self.ag_duzenle_d, self.ag_renk_d, self.ag_sil_d = (QPushButton(ad) for ad in ("Ağ geçişi ekle", "Noktaları düzenle", " Noktanın rengi", "Ağı kaldır"))
-        self.ag_ekle_d.setToolTip("Şeklin üstüne renk noktaları serer; noktaların renkleri birbirine yumuşak karışır")
+        self.ag_kart = QWidget(objectName="bosluk")  # panelde Dolgu kartının içinde
+        d = QVBoxLayout(self.ag_kart)
+        d.setContentsMargins(0, 0, 0, 0)
+        self.ag_duzenle_d = QPushButton("Noktaları düzenle")
         self.ag_duzenle_d.setCheckable(True)
         self.ag_duzenle_d.setToolTip("Noktayı sürükle; rengi için çift tıkla. Şeklin dışına tıklayınca biter.")
         self.ag_en, self.ag_boy = Kaydirici("Sütun", 2, 8, 1, 4, arac=True), Kaydirici("Satır", 2, 8, 1, 4, arac=True)
-        self.ag_ekle_d.clicked.connect(lambda: self.ag_ekle())
         self.ag_duzenle_d.clicked.connect(self._ag_kipi)
-        self.ag_renk_d.clicked.connect(lambda: self._ag_rengi())
-        self.ag_sil_d.clicked.connect(lambda: self._vektor_yaz(ag=None))
         for o, ad in ((self.ag_en, "en"), (self.ag_boy, "boy")):
             o.degisti.connect(lambda v, ad=ad: self._ag_boyutla(ad, int(v)))
-        for o in (self.ag_ekle_d, self.ag_duzenle_d, self.ag_renk_d, self.ag_en, self.ag_boy, self.ag_sil_d):
+        for o in (self.ag_duzenle_d, self.ag_en, self.ag_boy):
             d.addWidget(o)
-        self.s.ag_secildi.connect(self._ag_goster)
+        self.s.ag_secildi.connect(self._yer_goster)
         self.s.ag_bitti.connect(self.adim)
         self.s.ag_renk.connect(self._ag_rengi)
 
@@ -123,25 +119,18 @@ class Agli:
             self.s.ag_kipi = False
         if not ag or (self.s.ag_nokta or 0) >= len(ag["n"]) or not self.s.ag_kipi:
             self.s.ag_nokta = None
-        self.ag_kart.setVisible(bool(v) and not v.get("sembol") and not v.get("yuzey") and any(y["kapali"] for y in v["yollar"]))
-        self.ag_ekle_d.setVisible(not ag)
-        for o in (self.ag_duzenle_d, self.ag_renk_d, self.ag_en, self.ag_boy, self.ag_sil_d):
-            o.setVisible(bool(ag))
+        self.ag_kart.setVisible(bool(ag))
         self.ag_duzenle_d.setChecked(self.s.ag_kipi)
         if ag:
-            i = self.s.ag_nokta
-            self.vektor_renk["dolgu"][1].setEnabled(False)  # renkler noktalarda
             self.ag_en.yaz(ag["en"])
             self.ag_boy.yaz(ag["boy"])
-            self.ag_renk_d.setEnabled(i is not None)
-            self.ag_renk_d.setIcon(tema.renk_simgesi(ag["n"][i][2] if i is not None else None))
 
     def _ag_kipi(self, ac):
         self.s.ag_kipi = ac
         if ac:
             self._arac("tasi")
             self.s.mesaj.emit("Ağ noktasını sürükle, rengi için çift tıkla. Bitince şeklin dışına tıkla.")
-        self._ag_goster()
+        self._yer_goster()
         self.s.update()
 
     def ag_ekle(self):
@@ -180,7 +169,7 @@ class Agli:
             self.s.ag_nokta = None
             self.s.update()
             self.bekle.start()
-            self._ag_goster()
+            self._yer_goster()
 
     def _ag_rengi(self):
         k, i = self.s.katman(), self.s.ag_nokta
