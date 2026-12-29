@@ -13,6 +13,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Tulpar'da semboller:** *Katman > Seçilenden sembol yap* ile şekiller tek parça olur ve kitaplığa girer; istediğin kadar kopyasını koyarsın. Birini açıp değiştirir, aynı adla yeniden yaparsan bütün kopyalar değişir.
 - **Tulpar'da çalışma yüzeyleri:** *Katman > Çalışma yüzeyleri* ile bir çizimde afiş, hikâye ve kartvizit gibi ayrı boylar yan yana durur. Yüzey üstündekilerle birlikte çoğaltılır, taşınır ve silinir; dışa aktarınca her biri ayrı dosya olur.
 - **EPS kaydetme:** Tulpar'da *Dışa aktar* listesinde. Şekiller ve yazılar vektör kalır; EPS'te saydamlık olmadığı için yarı saydam ve gölgeli yerler resim olarak girer.
+- **Resmi vektöre çevirme:** Tulpar'da resmi seç, *Vektöre çevir* de. Logo, siyah beyaz çizim ya da fotoğraf için hazır ayarlar; renk sayısı, ayrıntı ve yumuşaklık değiştikçe önizleme yenilenir. Her renk noktaları düzenlenebilen bir şekil olur, resim gizli olarak kalır. İnternete bağlanmaz.
 
 ## [2.34] - 2026-12-28
 
