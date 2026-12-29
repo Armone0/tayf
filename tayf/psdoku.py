@@ -16,6 +16,7 @@ from PyQt5.QtGui import QFontDatabase, QPainter, QPainterPath, QTransform
 
 import dosya
 import efekt
+import etiket
 import klasor
 from katman import BICIM, KARISIM, Katman, bos, dizi, maske_resmi, vektor_katmani, yoldan
 
@@ -654,6 +655,11 @@ class _Dosya:
         if b"iOpa" in E and len(E[b"iOpa"]):
             y.opaklik *= E[b"iOpa"][0] / 255
         y.karisim = self.karisim(k["kip"])
+        if len(E.get(b"lspf", b"")) >= 4:
+            n = _Oku(E[b"lspf"])("I")
+            y.kilit = bool(n >> 31 or n & 6 == 6)  # hepsi, ya da hem boya hem yer kilitli
+        if len(E.get(b"lclr", b"")) >= 2:
+            y.etiket = etiket.oku(_Oku(E[b"lclr"])("H"))  # renklerin sırası bizimkiyle aynı
         if not y.ayar and b"lfx2" in E:
             y.stil = self._dene(lambda: _stil(E[b"lfx2"], self.uyar), "katman efekti")
         return y

@@ -37,6 +37,7 @@ import dosya
 import efekt
 import egri
 import eklenti
+import etiket
 import gecis
 import hareket
 import islem
@@ -639,7 +640,7 @@ def _perspektif(P):
 
 
 _SURUM = itertools.count(1)
-_GORUNMEYEN = {"ad", "im", "maske", "bagli", "kilit", "grup", "hareket", "_kucuk"}  # tuvaldeki görüntüyü değiştirmez ya da ayrı bakılır
+_GORUNMEYEN = {"ad", "im", "maske", "bagli", "etiket", "kilit", "grup", "hareket", "_kucuk"}  # tuvaldeki görüntüyü değiştirmez ya da ayrı bakılır
 
 
 class Katman:
@@ -653,7 +654,8 @@ class Katman:
         self.stil = None   # gölge, dış çizgi, parıltı, kaplama (efekt.stil)
         self.kirp = False  # alttakine kırpılı: yalnız altındaki kırpılmamış katmanın dolu yerinde görünür
         self.bagli = None  # {"yol", "ayar"}: Fotoğraf bölümünden geldi, oradaki ayar değişince yenilenir
-        self.kilit = False  # Çizim ve Sayfa: yerinden oynamaz, silinmez
+        self.kilit = False  # yerinden oynamaz, silinmez; Ülgen'de boyanmaz da
+        self.etiket = 0     # Ülgen: listedeki renk etiketi (etiket.RENKLER sırası), 0 yok
         self.grup = 0       # Çizim ve Sayfa: aynı numaralılar birlikte seçilir; 0 grupsuz
         self.klasor = None  # Ülgen: içinde durduğu klasör (klasor.py)
         self.hareket = None  # Umay: giriş, çıkış ve sürekli hareket (hareket.oku)
@@ -668,7 +670,7 @@ class Katman:
         k.maske = QImage(self.maske) if self.maske else None
         k.ayar, k.stil, k.bagli = copy.deepcopy((self.ayar, self.stil, self.bagli))
         k.kirp, k.kilit, k.grup, k.klasor, k.hareket = self.kirp, self.kilit, self.grup, self.klasor, copy.copy(self.hareket)
-        k.pers = self.pers
+        k.pers, k.etiket = self.pers, self.etiket
         k._kucuk = {n: v for n, v in self._kucuk.items() if n != "yazi"}
         k.surum = self.surum
         return k
@@ -1406,6 +1408,8 @@ def proje_bayt(w, h, katmanlar, modul=1):
                 bilgi[-1]["klasor"] = k.klasor
             if k.pers:
                 bilgi[-1]["pers"] = k.pers
+            if k.etiket:
+                bilgi[-1]["etiket"] = k.etiket
             if k.im:
                 b = QBuffer()
                 b.open(QBuffer.WriteOnly)
@@ -1615,7 +1619,7 @@ def proje_oku(yol, sinif=Katman):
                     if len(k.pers) != 6 or abs(k._pers(*k.boyut()).determinant()) < 1e-9:
                         raise ValueError("perspektif geçersiz")
                 k.hareket = hareket.oku(b.get("hareket"))
-                k.klasor = klasor.oku(b.get("klasor"), KARISIM)
+                k.klasor, k.etiket = klasor.oku(b.get("klasor"), KARISIM), etiket.oku(b.get("etiket"))
                 sonuc.append(k)
             klasor.duzelt(sonuc)
     except (zipfile.BadZipFile, KeyError, TypeError, ValueError, OverflowError) as e:
@@ -1801,7 +1805,7 @@ class Sahne(QWidget):
         ust, orta = (kose[0] + kose[1]) / 2, self.gorunus().map(QPointF(k.x, k.y))
         d = ust - orta
         boy = math.hypot(d.x(), d.y()) or 1
-        return kose, {"boyut": kose, "dondur": [ust + d * (26 / boy)]}
+        return kose, {} if k.kilit and self.foto else {"boyut": kose, "dondur": [ust + d * (26 / boy)]}
 
     def _gorunen_yer(self):
         """Tutamaçların durabileceği ekran parçası."""
@@ -2039,9 +2043,12 @@ class Sahne(QWidget):
 
     # --- boyama ---
 
-    def _boyanabilir(self):
+    def _boyanabilir(self, kilide_uy=True):
         k = self.katman()
         if not k:
+            return None
+        if k.kilit and self.foto and kilide_uy and not self.klasor:
+            self.mesaj.emit("Katman kilitli. Kilidi açmak için Ctrl+Alt+L.")
             return None
         if self.klasor:
             self.mesaj.emit("Klasör boyanmaz. Sağdaki listeden içindeki bir katmanı seç.")
@@ -2196,6 +2203,9 @@ class Sahne(QWidget):
         elif self.arac == "tasi":
             k = next((x for x in self.birlikte if not x.ayar), None) if self.birlikte else self.katman()
             if not k or k.ayar:
+                return
+            if self.foto and any(x.kilit for x in self.birlikte or [k]):
+                self.mesaj.emit("Katman kilitli. Kilidi açmak için Ctrl+Alt+L.")
                 return
             self.birlikte_basla = [(x, x.x, x.y) for x in self.birlikte]
             self.tut = self._tutulan_yer(pos)
@@ -3003,6 +3013,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             E(y, "Şekilleri geri ayır", self.sekil_ayir)
         else:
             E(m, "Klasöre koy", self.klasore_koy, "Ctrl+G")
+            self.etiket_menu = m
+            y = self._renk_menusu(self.etiketle, m.addMenu("Renk etiketi"))
+            self.foto_araclari.extend(y.actions())
+            self.e_kilit = E(m, "Kilitle", self.kilitle, "Ctrl+Alt+L")
+            E(m, "Katman ara", self.katman_bul, "Ctrl+F")
             self.e_klasor_coz = E(m, "Klasörden çıkar ya da klasörü dağıt", self.klasoru_coz, "Ctrl+Shift+G")
             m.addSeparator()
             self.e_kirp = E(m, "Alttakine kırp", lambda _: self.alttakine_kirp(), "Ctrl+Alt+G", True)
@@ -3616,7 +3631,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 self.liste.addItem(self._klasor_satiri(k))
                 continue
             icerde = 18 if k.klasor and not self.CIZIM else 0
-            anahtar = k.imza(), icerde, tema.YAZI, tema.VURGU
+            anahtar = k.imza(), icerde, k.etiket, k.kilit, tema.YAZI, tema.VURGU
             simge = simgeler[anahtar] = simgeler.get(anahtar) or self.simgeler.get(anahtar) or self._satir_simgesi(k, icerde)
             i = QListWidgetItem(simge, k.ad)
             if k.kirp:
@@ -3636,9 +3651,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             for i, k in enumerate(self.satirlar):
                 self.liste.item(i).setSelected(any(k is x for x in s.birlikte))
         self.liste.blockSignals(False)
-        self._katman_goster()
+        if not self.CIZIM:
+            self._suz()
         for e in self.foto_araclari:
             e.setEnabled(var)
+        self._katman_goster()  # katmana uymayanları kapatır
         for e in self.secim_eylem:
             e.setEnabled(s.secim is not None)
         self.panel.setEnabled(var)
@@ -3677,7 +3694,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 c = QPainter(r)
                 c.drawPixmap(icerde, 0, sol)
                 c.end()
-            simge.addPixmap(r, kip)
+            simge.addPixmap(r if self.CIZIM else etiket.isaretle(r, k.etiket, k.kilit), kip)
         return simge
 
     @staticmethod
@@ -4248,10 +4265,10 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.bitisik.setChecked(False)
         self.statusBar().showMessage("Bir renge tıkla, resimdeki bütün benzerleri seçilsin. Az ya da çok seçerse Tolerans'ı değiştirip yeniden tıkla.")
 
-    def _secili_alan(self):
+    def _secili_alan(self, kilide_uy=True):
         """(katman, katman koordinatında maske, dolu dilim); işlem yapılamıyorsa None."""
         self._bekleyeni_yaz()
-        k = self.s._boyanabilir()
+        k = self.s._boyanabilir(kilide_uy)
         if not k:
             return None
         m = k.yerel(self.s.secim)
@@ -4287,7 +4304,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
 
     def secimden_katman(self, kes=False):
         """Seçili alanı kendi boyunda yeni katman yapar; ekrandaki yeri değişmez."""
-        alan = self._secili_alan()
+        alan = self._secili_alan(kilide_uy=kes)
         if not alan:
             return
         k, m, d = alan
@@ -4305,7 +4322,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         y = k.kopya()
         orta = k.matris().map(QPointF(d[1].start + w / 2, d[0].start + h / 2))
         y.ad, y.x, y.y, y.im = k.ad + " parça", orta.x(), orta.y(), QImage(parca.data, w, h, w * 4, BICIM).copy()
-        y.maske = y.bagli = None
+        y.maske, y.bagli, y.kilit = None, None, False
         y.degisti()
         if kes:
             k.bagli = None
@@ -4324,6 +4341,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         k = self.s.katman().kopya()
         k.ad += " kopya"
         k.bagli = None
+        if not self.CIZIM:
+            k.kilit = False
         self.katman_ekle(k)
 
     def sil(self):
@@ -4331,6 +4350,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             return self._klasor_sil()
         if len(self.s.katmanlar) <= self.s.en_az:
             self.statusBar().showMessage("Son katman silinemez.", 5000)
+            return
+        if not self.CIZIM and self._kilitli_mi():
             return
         self._bekleyeni_yaz()
         if not self.s.katman().kirp:
@@ -4393,6 +4414,9 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         if s.aktif < 1:
             self.statusBar().showMessage("Bunun altında katman yok.", 5000)
             return
+        if s.katmanlar[s.aktif - 1].kilit or self._kilitli_mi():
+            self.statusBar().showMessage("Kilitli katman birleştirilmez. Kilidi açmak için Ctrl+Alt+L.", 6000)
+            return
         self._bekleyeni_yaz()
         ust, alt = s.katmanlar[s.aktif], s.katmanlar[s.aktif - 1]
         if alt.ayar:
@@ -4418,6 +4442,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def _secileni_birlestir(self):
         """Klasörü ya da listede seçilen katmanları tek resim yapar."""
         s = self.s
+        if self._kilitli_mi():
+            return
         self._bekleyeni_yaz()
         L = [k for k in s.birlikte if k.gorunuyor()]
         if not any(not k.ayar for k in L):
@@ -4538,6 +4564,9 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def _yazi_duzenle(self, k):
         if not k.yazi:
             self.statusBar().showMessage("Seçili katman yazı değil.", 5000)
+            return
+        if k.kilit and not self.CIZIM:
+            self.statusBar().showMessage("Katman kilitli. Kilidi açmak için Ctrl+Alt+L.", 6000)
             return
         d = YaziPenceresi(self, k.yazi)
         if d.exec_() == QDialog.Accepted and d.deger()["metin"]:

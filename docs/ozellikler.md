@@ -43,7 +43,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 <img src="ekran/studyo.jpg" alt="Ülgen: arka planı silinmiş bir fincan, gece şehir ışıklarının üstünde; solda afiş yazısı" width="100%">
 
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
-- Katmanlar, katman klasörleri, 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
+- Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri, ayar katmanları, gölge, dış çizgi ve parıltı
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
 - **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
 - Sıvılaştırma, hizalama kılavuzları
