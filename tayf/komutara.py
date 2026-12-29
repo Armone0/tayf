@@ -5,7 +5,7 @@ from collections import namedtuple
 
 from PyQt5.QtCore import QEvent, QRect, QSize, Qt, QTimer
 from PyQt5.QtGui import QColor, QKeySequence, QPainter
-from PyQt5.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate, QVBoxLayout
+from PyQt5.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate, QStyleOption, QVBoxLayout
 
 import dil
 import tema
@@ -104,7 +104,6 @@ class KomutAra(QFrame):
         super().__init__(ebeveyn, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint, objectName="komutara")
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setAttribute(Qt.WA_TranslucentBackground)  # yuvarlak köşelerin dışı görünmesin
-        self.setAttribute(Qt.WA_StyledBackground)
         self.komutlar, self.oneri = komutlar, oneri
         d = QVBoxLayout(self)
         d.setContentsMargins(12, 12, 12, 10)
@@ -128,6 +127,12 @@ class KomutAra(QFrame):
             d.addWidget(o)
         self.setFixedWidth(min(EN, ebeveyn.width() - 40))
         self._suz("")
+
+    def paintEvent(self, _):
+        # saydam pencerede Qt stil dosyasındaki zemini kendisi çizmez; çizilmezse arkası yazıların içinden görünür
+        o = QStyleOption()
+        o.initFrom(self)
+        self.style().drawPrimitive(QStyle.PE_Widget, o, QPainter(self), self)
 
     def ac(self):
         p = self.parentWidget()
