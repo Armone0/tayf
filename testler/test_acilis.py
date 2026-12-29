@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
+DENENEN = "acilis.py", "uygulama.py"  # ayrı işlemde çalıştıkları için sec.py bağı buradan görür
 # Ana menü bunları beklemez; açılışta yüklenen biri çıkarsa uygulama.py'nin başındaki bir import onu getiriyordur
 GEC = {"katman", "cizim", "sayfa", "muzik", "motor", "belge_pdf", "pdf", "pikselciz", "tasarimciz", "tahtaciz", "video", "videociz", "cevir", "cevirpencere",
        "yapay", "canli", "coklu", "ayarpencere", "kutuphane", "guncelle", "ssl", "pypdfium2", "onnxruntime", "pedalboard", "rawpy"}

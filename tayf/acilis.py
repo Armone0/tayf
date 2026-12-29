@@ -106,7 +106,13 @@ class AcilisPenceresi(QWidget):
         f = QFont("Segoe UI")
         f.setPixelSize(boy)
         f.setWeight(agirlik)
-        f.setStyleStrategy(QFont.NoFontMerging)  # yoksa Qt ilk yazıda Windows'un bütün yazı tiplerini okur, pencere saniyelerce geç çıkabilir
+        # NoSubpixelAntialias: saydam pencerede harflerin kenarı renkli çıkmasın. NoFontMerging: yoksa Qt ilk yazıda Windows'un bütün yazı tiplerini okur, pencere saniyelerce geç çıkabilir
+        f.setStyleStrategy(QFont.NoFontMerging | QFont.NoSubpixelAntialias | QFont.PreferAntialias)
+        if boy > 30:  # Windows büyük harflerin eğrisini yumuşatmaz, şekil olarak çizilir
+            yol = QPainterPath()
+            yol.addText(QPointF(x, y), f, metin)
+            c.fillPath(yol, QColor(renk))
+            return
         c.setFont(f)
         c.setPen(QColor(renk))
         c.drawText(QPointF(x, y), metin)

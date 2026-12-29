@@ -8,6 +8,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Ülgen'de renk etiketi, kilit ve katman arama:** katmanlara ve klasörlere yedi renkten etiket konur (listede sağ tık ya da *Katman > Renk etiketi*). Kilitli katman taşınmaz, boyanmaz, silinmez (Ctrl+Alt+L). Ctrl+F katmanı adından ya da etiketinin renginden bulur. PSD dosyasındaki etiketler ve kilitler de gelir.
 
+### Düzeltildi
+
+- **Açılış penceresi:** "Tayf" yazısının kenarı tırtıklı ve hafif renkli görünüyordu.
+
 ## [2.36] - 2026-12-29
 
 ### Eklendi
