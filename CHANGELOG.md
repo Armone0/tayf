@@ -10,6 +10,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ülgen'de yeni katman efektleri:** kabartma, iç parıltı, saten, geçiş kaplama (iki renk, düz ya da daire) ve on iki hazır desenle desen kaplama. Efektler penceresinde yalnız açık olanların ayarları görünür. PSD'deki kabartma, iç parıltı, saten ve geçiş kaplaması da gelir.
 - **Ülgen'de parlaklığa göre karıştırma (Blend If):** katmanın kendi koyu ya da açık yerlerini, ya da yalnız altındakilerin koyu ya da açık yerlerinde katmanı gizler; geçiş yumuşar, piksel silinmez. Parlaklık yerine kırmızı, yeşil ya da mavi tona da bakar, ayar katmanında da çalışır. Katman > "Parlaklığa göre karıştır".
 - **Ülgen'de mıknatıslı kement (Shift+L):** nesnenin kenarına tıklayıp çevresinde gezince seçim çizgisi kenara kendisi oturur. Tıklamak noktayı tutturur, Backspace son noktayı siler, başa tıklamak, çift tıklamak ya da Enter seçimi kapatır.
+- **Ülgen'de saç kenarı inceltme:** Katman > "Saç kenarını incelt", arka planı silinen fotoğrafta maskenin kenarındaki saç ve tüyleri fotoğrafın renginden bulur, istersen kenara sızan arka plan rengini de temizler. Yeni model indirmez.
 
 ### Düzeltildi
 

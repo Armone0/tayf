@@ -326,6 +326,79 @@ def test_miknatis(d, cek):
     kapat(st)
 
 
+def test_sac(d, cek):
+    """Saç kenarı inceltme: kaba maske gerçek saydamlığa yaklaşır, renk temizlenir; benzer renkte maske bozulmaz; pencere ve vazgeçme."""
+    import cv2
+    rng = np.random.default_rng(2)
+    al = np.zeros((600, 800), np.uint8)
+    cv2.circle(al, (400, 300), 160, 255, -1)
+    for t in rng.uniform(0, 2 * np.pi, 300):
+        n = [np.array([400 + 150 * np.cos(t), 300 + 150 * np.sin(t)])]
+        for _ in range(12):
+            t += rng.normal(0, 0.12)
+            n.append(n[-1] + np.array([np.cos(t), np.sin(t)]) * rng.uniform(3, 5.5))
+        cv2.polylines(al, [np.array(n).round().astype(np.int32)], False, 255, 2, cv2.LINE_AA)
+    al = cv2.resize(al, (400, 300), interpolation=cv2.INTER_AREA)
+    y, x = np.mgrid[0:300, 0:400]
+    on = np.array([40, 60, 90.]) + rng.normal(0, 6, (300, 400, 1))
+    arka = np.stack([200 - x * 60 / 400, 190 - y * 40 / 300, 170 + x * 0.], -1) + rng.normal(0, 4, (300, 400, 3))
+    o = al[..., None] / 255
+    foto = np.clip(on * o + arka * (1 - o), 0, 255).astype(np.uint8)
+    kaba = cv2.GaussianBlur(cv2.morphologyEx(al, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)), (0, 0), 2)
+
+    def hata(m):
+        return np.abs(m.astype(int) - al).mean()
+    m, temiz = K.sac.incelt(foto, kaba, 22, 100, True)
+    assert hata(m) < 0.2 * hata(kaba), (hata(m), hata(kaba))
+    yari = (al > 90) & (al < 200) & (m > 60)
+    assert np.abs(temiz[yari].astype(int) - (40, 60, 90)).mean() < 0.5 * np.abs(foto[yari].astype(int) - (40, 60, 90)).mean()
+    assert (temiz[al == 255] == foto[al == 255]).mean() > 0.95
+    assert (K.sac.incelt(foto, kaba, 22, 0)[0] == kaba).mean() > 0.99
+    # konu ile arka plan aynı renkteyse ve kenar yoksa maske bozulmaz
+    duz = np.full((300, 400, 3), 120, np.uint8)
+    daire = np.zeros((300, 400), np.uint8)
+    cv2.circle(daire, (200, 150), 80, 255, -1)
+    assert np.abs(K.sac.incelt(duz, daire, 10)[0].astype(int) - daire).mean() < 3
+    for bos in (np.zeros_like(daire), np.full_like(daire, 255)):
+        assert (K.sac.incelt(foto, bos, 10, 100, True)[0] == bos).all()
+    # pencere
+    im = K.bos(400, 300)
+    K.dizi(im)[..., :3], K.dizi(im)[..., 3] = foto, 255
+    k = K.Katman("foto", 200, 150, im)
+    k.maske = K.maske_resmi(kaba)
+    st, s = pencere([kare("zemin", 200, 150, "#28c828", 400, 300), k])
+    s.aktif = 1
+    st._yenile()
+    e = next(e for e in st.maske_eylem if e.text().startswith("Saç"))
+    assert e.isEnabled()
+
+    def ayarla(tamam):
+        p = K.QApplication.activeModalWidget()
+        try:
+            assert hata(K.dizi(s.katman().maske)[:, :400]) < hata(kaba)
+            p.genis.yaz(22)
+            p.bekle.start()
+            QTest.qWait(250)
+            cek(p, "86_sac_penceresi")
+            cek(st, "87_sac")
+        finally:
+            p.accept() if tamam else p.reject()
+    adim = st.sira
+    for tamam in (False, True):
+        K.QTimer.singleShot(200, lambda: ayarla(tamam))
+        e.trigger()
+        assert (hata(K.dizi(s.katman().maske)[:, :400]) < 0.2 * hata(kaba)) == tamam
+        assert st.sira == adim + tamam and (K.dizi(s.katman().im) == K.dizi(im)).all() != tamam
+    st.git(-1)
+    assert (K.dizi(s.katman().im) == K.dizi(im)).all() and hata(K.dizi(s.katman().maske)[:, :400]) == hata(kaba)
+    k.maske = None
+    s.katmanlar[1].maske = None
+    st._yenile()
+    assert not e.isEnabled()
+    st.sac_incelt()  # maskesiz: yalnız ne yapılacağını yazar
+    kapat(st)
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -336,7 +409,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)
