@@ -21,6 +21,10 @@ MODULLER = (
 # Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı daha yapılmamış modül. Renkler logodaki sıradadır.
 DALLAR = (("Görsel", (1, 0, 7)), ("Çizim", (2, 6, 8, "Arayüz")), ("Yazı", (3, 5, 10)), ("Ses ve video", (4, 9, "Hareket")))
 
+# Ana pencere, video modülünü yüklemeden dosyanın onun olduğunu bilsin
+VIDEO_PROJE = ".tvd"
+VIDEOLAR = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm", ".3gp", ".mts", ".m2ts")
+
 
 def kanal(veri):
     """Açık Tayf'ın dinlediği yerel kanalın adı; veri klasörüne bağlı."""

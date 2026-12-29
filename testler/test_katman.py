@@ -1469,6 +1469,7 @@ def test_ortak_proje(d, cek):
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.kurtarma_baslat()
     try:
+        w.bolume_git(1)  # ara kaydın yeri modül ilk açılınca belli olur
         ikinci = uygulama.Pencere()
         eski = K.Studyo.kurtarma
         K.Studyo.kurtarma = None
@@ -1476,7 +1477,6 @@ def test_ortak_proje(d, cek):
         assert K.Studyo.kurtarma is None, "ikinci açılan Tayf ilkinin ara kaydına dokunmamalı"
         ikinci.close()
         K.Studyo.kurtarma = eski
-        w.bolume_git(1)
         st = w.studyo
         st.resimden_ac(K.qimage(np.full((100, 100, 3), 50, np.uint8)), "k")
         st.kurtarma_yaz()

@@ -45,6 +45,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 |---|---|
 | `islem.py` | Görüntü işleme. Önizleme ve dışa aktarma aynı yoldan geçer. |
 | `uygulama.py`, `parcalar.py`, `pencereler.py`, `onizle.py` | Ana pencere, parçaları ve önizleme |
+| `acilis.py` | Tayf başlarken ilk çalışan kısım; görüntü kitaplıklarını yüklemez. Modüller açılışta değil ilk istenişte yüklenir (`uygulama._sinif`), `test_acilis.py` bakar |
 | `menu.py` | Ana menü: modül seçme ve açık işlerin kartları |
 | `menuisik.py` | Ana menünün arkasında akan ışığın hesabı |
 | `yazdir.py` | Yazdırma penceresi ve kâğıda yerleşimin hesabı; sayfaları önizlemeyle aynı `_onizlenen()` yolundan alır |

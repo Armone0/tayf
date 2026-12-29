@@ -2643,7 +2643,6 @@ class Studyo(klasor.Klasorlu, AnaPencere):
               ("Bitig'deki PDF'e, yeni sayfa olarak", "pdf", "metin_duzenle"))
     UZANTI, TUR, SAHNE = ".fdk", "Katman projesi (*.fdk)", Sahne
     EK_UZANTI = (".psd", ".psb")  # resim açma penceresinde fotoğrafların yanında görünen, modülün kendi açtığı türler
-    VERI = None  # kullanıcının şablon ve eklenti klasörlerinin yeri; Fotoğraf penceresi verir
     kurtarma = None  # çökmeye karşı ara kaydın yeri; uygulama açılırken verir
     uygulamayi_kapat = None  # pencere kapatılınca bütün Tayf'ı kapatan işlev; Fotoğraf penceresi verir
     simgeler = {}  # listedeki küçük resimler; değişmeyen katmanınki yeniden çizilmez. Yerinde değiştirilmez

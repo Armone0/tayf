@@ -29,12 +29,13 @@ import videoefekt
 import videomaske
 import videosabit
 import videoses
+from moduller import VIDEO_PROJE, VIDEOLAR
 from ses import BLOK, HIZ
 
-UZANTILAR = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm", ".3gp", ".mts", ".m2ts")
+UZANTILAR = VIDEOLAR
 RESIMLER = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SESLER = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma")
-UZANTI = ".tvd"
+UZANTI = VIDEO_PROJE
 RESIM_SURESI = 5.0
 SURUM = 25
 PAKET = "Dosyalar"  # paketlenen projenin yanında, videoların durduğu klasör
