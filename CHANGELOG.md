@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Düzeltildi
+
+- **Komut arama (Ctrl+K):** kutunun zemini saydam kalıyordu, arkadaki ekran sonuçların içinden görünüyordu. Artık her modülde ve temada dolu.
+
 ## [2.35] - 2026-12-29
 
 ### Eklendi

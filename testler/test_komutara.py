@@ -8,13 +8,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PyQt5.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt
-from PyQt5.QtGui import QColor
+from PyQt5.QtGui import QColor, QImage
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtWidgets import QMessageBox, QWidget
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import katman as K
 import komutara
+import tema
 import uygulama
 import yuzen
 from test_uygulama import bekle
@@ -109,6 +110,15 @@ def main(d):
             cek(k, "komutara_" + (metin or "bos"))
             k.close()
         return L
+
+    # kutunun zemini dolu, yuvarlak köşesinin dışı saydam: arkadaki menü yazıların içinden görünmemeli
+    w.komut_ara()
+    k = m.findChildren(komutara.KomutAra)[-1]
+    r = QImage(k.size(), QImage.Format_ARGB32_Premultiplied)
+    r.fill(Qt.transparent)
+    k.render(r, flags=QWidget.DrawChildren)
+    assert r.pixelColor(6, k.height() // 2) == QColor(tema.CUBUK) and r.pixelColor(0, 0).alpha() == 0, "arama kutusunun zemini boş"
+    k.close()
 
     # ana menüden modüle, oradan komuta, oradan başka modüle
     assert ara("mergen")[0] == "Mergen modülüne geç" and w.ekrandaki() is w.piksel
