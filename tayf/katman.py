@@ -28,6 +28,7 @@ from PyQt5.QtWidgets import (
     QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox,
     QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
+import agrenk
 import arkaplan
 import akis
 import desen
@@ -228,6 +229,7 @@ KOSELER = {"yuvarlak": (Qt.RoundJoin, "round"), "kesik": (Qt.BevelJoin, "bevel")
 
 
 #          "profil": kalınlığın yol boyunca çarpanı (egri.PROFILLER gibi); "yassi": kaligrafi ucunun açısı. Biri varsa çizgi dolu şerit olarak çizilir.
+#          "ag": dolgu yerine geçen ağ geçişi (agrenk.py); noktaları şeklin koordinatındadır.
 #          "desen": dolgunun üstüne döşenen karo, "sembol": tek katman gibi duran şekiller (ikisi de desen.py); sembolün yolu yalnız kutusudur.
 #          "kural": "sar" ise üst üste binen parçalar delik olmaz (şekle çevrilen yazı).
 
@@ -340,6 +342,11 @@ def gecis_yeri(v):
 
 
 def dolgu_fircasi(v):
+    if v.get("ag"):
+        im, r = agrenk.resim(v["ag"], v["w"], v["h"])
+        b = QBrush(im)
+        b.setTransform(QTransform.fromTranslate(r.x(), r.y()).scale(r.width() / im.width(), r.height() / im.height()))
+        return b
     if not v.get("gecis"):
         return QBrush(QColor(v["dolgu"]))
     a, b = gecis_yeri(v)
@@ -357,7 +364,7 @@ def _boyalar(metin):
         T, v = k.matris(), k.vektor
         if v["dolgu"]:
             b = dolgu_fircasi(v)
-            b.setTransform(T)
+            b.setTransform(b.transform() * T)
             L.append((T.map(yol_kur(v)), b, k.opaklik))
         if v["cizgi"]:
             yol, uclar = cizgi_ve_uclar(v)
@@ -408,6 +415,8 @@ def vektor_aynala(v, i, boy):
         n[i], n[i + 2], n[i + 4] = boy - n[i], -n[i + 2], -n[i + 4]
     if v.get("yassi") is not None:
         v["yassi"] = -v["yassi"] % 180
+    for n in v["ag"]["n"] if v.get("ag") else ():
+        n[i] = boy - n[i]
     for d in (v.get("desen"), v.get("sembol")):
         for p in d["parcalar"] if d else ():
             p["yer"][i], p["yer"][3] = -p["yer"][i], -p["yer"][3] % 360
@@ -744,7 +753,7 @@ class Katman:
         if v["cizgi"] and any(v.get("uc") or ()):
             r = r.united(cizgi_ve_uclar(v)[1].boundingRect().adjusted(-1, -1, 1, 1))
         orta = self.matris().map(r.center())
-        for n in noktalar:
+        for n in [*noktalar, *(v["ag"]["n"] if v.get("ag") else ())]:
             n[0] -= r.x()
             n[1] -= r.y()
         if self.pers:  # orta kaydı: perspektif yeni ortaya göre yazılır
@@ -1290,7 +1299,11 @@ def _svg_sekil(v, i):
     d = "".join(_svg_yol(yol_kur({"yollar": [y]})) + "Z" * y["kapali"] for y in v["yollar"])
     cizgi, uclar = cizgi_ve_uclar(v) if v["cizgi"] else (None, QPainterPath())
     dolgu = v["dolgu"]
-    if dolgu and v.get("gecis"):
+    if dolgu and v.get("ag"):
+        im, r = agrenk.resim(v["ag"], v["w"], v["h"])
+        s.append(f'<pattern id="r{i}" patternUnits="userSpaceOnUse" x="{r.x():.3f}" y="{r.y():.3f}" width="{r.width():.3f}" height="{r.height():.3f}">{_svg_resim(im, r.width(), r.height(), "Ağ geçişi")}</pattern>')
+        dolgu = f"url(#r{i})"
+    elif dolgu and v.get("gecis"):
         a, b = gecis_yeri(v)
         tur, yer = (("radial", f'cx="{a.x():.3f}" cy="{a.y():.3f}" r="{(b - a).x():.3f}"') if v["gecis"]["daire"] else
                     ("linear", f'x1="{a.x():.3f}" y1="{a.y():.3f}" x2="{b.x():.3f}" y2="{b.y():.3f}"'))
@@ -1537,6 +1550,7 @@ def _vektor_oku(v, derin=0):
             **_cizgi_oku(v),
             **({"kural": "sar"} if v.get("kural") == "sar" else {}),
             **({ad: oku(v[ad], derin) for ad, oku in (("desen", desen_oku), ("sembol", sembol_oku)) if v.get(ad)} if derin < 6 else {}),
+            **({"ag": agrenk.oku(v["ag"], sayi, renk)} if v.get("ag") else {}),
             **({"yuzey": True} if v.get("yuzey") else {}),
             **({"qr": str(v["qr"])[:2000]} if v.get("qr") else {}),
             **({"barkod": b} if v.get("barkod") and (b := _barkod_oku(v["barkod"])) else {}),
@@ -3706,7 +3720,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 kutu_.setChecked(bool(v[alan]))
                 b.setEnabled(bool(v[alan]))
                 b.setIcon(tema.renk_simgesi(v[alan] or "#00000000"))
-            g = v["dolgu"] and v.get("gecis")
+            g = v.get("gecis") if v["dolgu"] and not v.get("ag") else None
+            self.gecis_ac.setVisible(not v.get("ag"))
             self.gecis_ac.setEnabled(bool(v["dolgu"]))
             self.gecis_ac.setChecked(bool(g))
             for o, var in ((self.gecis_renk, g), (self.gecis_daire, g), (self.gecis_aci, g and not g["daire"]), (self.vektor_kalin, v["cizgi"])):

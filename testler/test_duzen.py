@@ -1304,6 +1304,80 @@ def test_vektorle(cek):
     kapat(p)
 
 
+def test_ag_gecisi(d, cek):
+    """Ağın noktaları renklerini şekle yayar; sürüklenir, çoğaltılır, kaydedilir, çevrilir ve dışa aktarılır."""
+    import agrenk
+    import eps
+    p = kur(sinif=Cizim)
+    k = K.sekil_katmani("top", "elips", QPointF(200, 200), QPointF(600, 500), 1, True, QColor("#d64541"))
+    p.katman_ekle(k)
+    assert not p.ag_kart.isHidden() and not p.ag_ekle_d.isHidden() and p.ag_en.isHidden()
+    p.ag_ekle()
+
+    def ag():
+        return p.s.katman().vektor["ag"]
+
+    def yer_(i):
+        q = p.s.katman().matris().map(QPointF(*ag()["n"][i][:2]))
+        return q.x(), q.y()
+
+    def renk(L, x, y):
+        return QColor(K.birlestir(L, 1000, 800).pixel(round(x), round(y)))
+
+    def yakin(a, b, pay=40):
+        return max(abs(a.red() - b.red()), abs(a.green() - b.green()), abs(a.blue() - b.blue())) < pay
+    assert p.s.agli() and p.s.ag_nokta == 5 and p.gecis_ac.isHidden() and p.ag_duzenle_d.isChecked()
+    ag()["n"][5][2] = "#3f6fd8"
+    p.adim()
+    assert yakin(renk([p.s.katman()], *yer_(5)), QColor("#3f6fd8")) and yakin(renk([p.s.katman()], 400, 210), QColor("#d64541"))
+    assert K.birlestir([p.s.katman()], 1000, 800).pixelColor(205, 205).alpha() == 0, "şeklin dışına taşmaz"
+    eski, n = yer_(5), len(p.gecmis)
+    cek_birak(p, eski, (360, 330))
+    assert np.abs(np.subtract(yer_(5), (360, 330))).max() < 3 and len(p.gecmis) == n + 1 and p.s.ag_nokta == 5
+    assert yakin(renk([p.s.katman()], 360, 330), QColor("#3f6fd8"))
+    cek(p, "84_ag_gecisi")
+    # satır ve sütun eklemek görünüşü pek değiştirmez
+    once = K.dizi(K.birlestir([p.s.katman()], 1000, 800)).astype(int)
+    p.ag_en._yeni(7)
+    assert ag()["en"] == 7 and len(ag()["n"]) == 28
+    assert np.abs(K.dizi(K.birlestir([p.s.katman()], 1000, 800)).astype(int) - once).mean() < 3
+    p.adim()
+    # kaydetme, ayna, SVG, EPS
+    k = p.s.katman()
+    once = K.dizi(K.birlestir([k], 1000, 800)).astype(int)
+    K.proje_yaz(d / "ag.fdk", 1000, 800, [k])
+    assert np.abs(K.dizi(K.birlestir(K.proje_oku(d / "ag.fdk")[2], 1000, 800)).astype(int) - once).max() <= 1
+    k.x = 500
+    once = K.dizi(K.birlestir([k], 1000, 800)).astype(int)
+    p.ayna(True)
+    fark = np.abs(K.dizi(K.birlestir([p.s.katman()], 1000, 800)).astype(int)[:, ::-1] - once)
+    assert (fark > 40).mean() < 0.002
+    assert "<pattern" in K.svg([k], 1000, 800) and b"ImageType" in eps.yaz([k], 1000, 800)
+    # nokta oynatınca ağ şekilden kaymaz
+    k = p.s.katman()
+    once = yer_(3)
+    k.vektor["yollar"][0]["n"][0][0] -= 60
+    k.oturt()
+    assert np.abs(np.subtract(yer_(3), once)).max() < 0.01
+    # dışarı tıklamak bitirir, kaldırınca düz renk döner
+    bas(p, 950, 750)
+    assert not p.s.ag_kipi and not p.ag_duzenle_d.isChecked()
+    p.s.aktif = len(p.s.katmanlar) - 1
+    p._katman_goster()
+    p._vektor_yaz(ag=None)
+    assert yakin(renk([p.s.katman()], 400, 350), QColor("#d64541"), 4) and not p.gecis_ac.isHidden()
+    p._vektor_yaz(gecis={"renk": "#000000", "aci": 0, "daire": False})
+    p.ag_ekle()
+    assert ag()["n"][0][2] != ag()["n"][3][2] and not p.s.katman().vektor.get("gecis"), "renk geçişiyle başlar"
+    for boz in ({"en": 1}, {"n": []}, {"en": 40}):
+        try:
+            agrenk.oku({**ag(), **boz}, float, str)
+        except ValueError:
+            continue
+        raise AssertionError(boz)
+    kapat(p)
+
+
 def test_yazidan_sekil(cek):
     """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
     yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
@@ -1504,7 +1578,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yuzeyler", lambda: test_yuzeyler(Path(d), cek)), ("eps", lambda: test_eps(Path(d))), ("vektorle", lambda: test_vektorle(cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yuzeyler", lambda: test_yuzeyler(Path(d), cek)), ("eps", lambda: test_eps(Path(d))), ("vektorle", lambda: test_vektorle(cek)), ("ag_gecisi", lambda: test_ag_gecisi(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)
