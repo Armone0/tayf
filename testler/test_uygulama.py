@@ -21,9 +21,13 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QAction, QApplication, QMessageBox
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
+import coklu
 import dosya
 import islem
 import parcalar
+import pencereler
+import toplu
+import toplupencere
 import uygulama
 from test_islem import ornek
 
@@ -384,14 +388,14 @@ def main(cikti):
         try:
             w.renk_aktar()
             # gökyüzü değiştirme: özgün dosyaya dokunmaz, yanına yazar
-            ekle, degistir, isler = w.coklu_isci.ekle, uygulama.coklu.gokyuzu_degistir, []
-            w.coklu_isci.ekle, uygulama.coklu.gokyuzu_degistir = lambda *a: isler.append(a), lambda a, b: a if b.shape == (30, 40, 3) else None
+            ekle, degistir, isler = w.coklu_isci.ekle, coklu.gokyuzu_degistir, []
+            w.coklu_isci.ekle, coklu.gokyuzu_degistir = lambda *a: isler.append(a), lambda a, b: a if b.shape == (30, 40, 3) else None
             try:
                 w.gokyuzu_degistir()
                 (_, hedef), is_ = isler[0]
                 is_()
             finally:
-                w.coklu_isci.ekle, uygulama.coklu.gokyuzu_degistir = ekle, degistir
+                w.coklu_isci.ekle, coklu.gokyuzu_degistir = ekle, degistir
             assert hedef.parent == w.yol.parent and hedef != w.yol and hedef.stat().st_size
             hedef.unlink()
             w.bildirim.hide()
@@ -455,7 +459,7 @@ def main(cikti):
         # seçerek kopyala: yalnız işaretli kutular, istenince kırpma ve maske de gider; topluca geri alınır
         w._ayarla({**w.p, "kontrast": 33.0, "golge": 12.0, "vinyet": -20.0, "maskeler": [islem.yeni_maske("dairesel")]})
         w.p["kirp"]["kutu"] = [0.1, 0.1, 0.9, 0.9]
-        gercek, acilan = uygulama.KopyaPenceresi.exec_, []
+        gercek, acilan = pencereler.KopyaPenceresi.exec_, []
 
         def sec(*adlar, tamam=True):
             def exec_(pen):
@@ -466,7 +470,7 @@ def main(cikti):
                 if cikti:
                     pen.grab().save(str(cikti / "7_kopya.png"))
                 return uygulama.QDialog.Accepted if tamam else uygulama.QDialog.Rejected
-            uygulama.KopyaPenceresi.exec_ = exec_
+            pencereler.KopyaPenceresi.exec_ = exec_
             w.secerek_kopyala()
         w.pano = None
         sec("Işık", tamam=False)
@@ -510,7 +514,7 @@ def main(cikti):
             dosya.RAW, dosya.isik_matrisi = raw, matris
         w._ayarla({**w.p})
         assert not w.isik_menu.isEnabled()
-        uygulama.KopyaPenceresi.exec_ = gercek
+        pencereler.KopyaPenceresi.exec_ = gercek
 
         # önceki fotoğrafın ayarı: kırpma ve maske gelmez, Ctrl+Z geri alır
         w.serit.setCurrentRow(2)
@@ -555,22 +559,22 @@ def main(cikti):
         bekle(lambda: not w.aktar["kalan"])
         assert len(list(cik.glob("*.tif"))) <= 2 and not list(cik.glob("*.tmp"))
         # toplu iş: adımlar seçili bütün fotoğraflara, her birinin kendi Ayzıt ayarıyla uygulanır; asıllar değişmez
-        gercek, acilan = uygulama.TopluPenceresi.exec_, []
+        gercek, acilan = toplupencere.TopluPenceresi.exec_, []
 
         def exec_(pen):
             acilan.append(pen.yollar())
-            pen.ayarla(uygulama.toplu.temizle({"boyut": "kutu", "en": 320, "boy": 200, "klasor": str(cik)}))
+            pen.ayarla(toplu.temizle({"boyut": "kutu", "en": 320, "boy": 200, "klasor": str(cik)}))
             pen.accept()
             return uygulama.QDialog.Accepted
-        uygulama.TopluPenceresi.exec_ = exec_
+        toplupencere.TopluPenceresi.exec_ = exec_
         asil = {y: y.read_bytes() for y in w._secili()}
         w.e_toplu.trigger()
         bekle(lambda: not w.aktar["kalan"])
-        uygulama.TopluPenceresi.exec_ = gercek
+        toplupencere.TopluPenceresi.exec_ = gercek
         yeni = sorted(f.name for f in cik.glob("*(*).jpg") if Image.open(f).size == (320, 200))
         assert acilan == [list(asil)] and yeni == ["foto 0_duzenli (1).jpg", "foto 1_duzenli (3).jpg", "foto 1_duzenli (4).jpg"], (acilan, yeni)
         assert all(y.read_bytes() == b for y, b in asil.items()) and json.loads((uygulama.VERI / "toplu.json").read_text(encoding="utf-8"))["son"]["en"] == 320
-        pencere = uygulama.DisaAktarPenceresi(w, w.ayar, False, 3)
+        pencere = pencereler.DisaAktarPenceresi(w, w.ayar, False, 3)
         assert pencere.hepsi.isChecked() and "3" in pencere.hepsi.text()
         for uz, acik in ((".webp", True), (".png", False), (".jpg", True)):
             pencere.bicim.setCurrentIndex(pencere.bicim.findData(uz))
@@ -584,7 +588,7 @@ def main(cikti):
         bekle(lambda: w.istenen == w.yol and t.resim)
 
         # dışa aktarma penceresi: önizleme süsü gösterir, seçimler hatırlanır
-        class Sahte(uygulama.DisaAktarPenceresi):
+        class Sahte(pencereler.DisaAktarPenceresi):
             def exec_(self):
                 self.cerceve.setCurrentIndex(self.cerceve.findData("1:1"))
                 self.filigran.setCurrentIndex(self.filigran.findData("yazi"))
@@ -595,18 +599,18 @@ def main(cikti):
                 if cikti:
                     self.grab().save(str(cikti / "22_disa_aktar.png"))
                 return self.Accepted
-        gercek, uygulama.DisaAktarPenceresi = uygulama.DisaAktarPenceresi, Sahte
+        gercek, pencereler.DisaAktarPenceresi = pencereler.DisaAktarPenceresi, Sahte
         uygulama.QFileDialog.getSaveFileName = lambda *x: (str(cik / "suslu.jpg"), "")
         verilen, asil = [], dosya.disa_aktar
         dosya.disa_aktar = lambda *a: verilen.append(a[-1]) or asil(*a)
         w.disa_aktar()
         bekle(lambda: not w.aktar["kalan"])
         dosya.disa_aktar = asil
-        assert verilen == ["baski"] and uygulama.DisaAktarPenceresi(w, w.ayar, False, 1).keskin.currentData() == "baski"
+        assert verilen == ["baski"] and pencereler.DisaAktarPenceresi(w, w.ayar, False, 1).keskin.currentData() == "baski"
         r = Image.open(cik / "suslu.jpg")
         assert r.width == r.height and (cik / "suslu.jpg").stat().st_size <= 300_000
-        uygulama.DisaAktarPenceresi = gercek
-        assert uygulama.DisaAktarPenceresi(w, w.ayar, False, 1).sus()["yazi"] == "© Deneme"
+        pencereler.DisaAktarPenceresi = gercek
+        assert pencereler.DisaAktarPenceresi(w, w.ayar, False, 1).sus()["yazi"] == "© Deneme"
 
         # hazır ayarlar küçük resimle: tıklayınca uygulanır, kırpmaya dokunmaz
         w.p["kirp"]["kutu"] = [0.1, 0.1, 0.8, 0.9]
@@ -693,7 +697,7 @@ def main(cikti):
                 k.show()
                 k.grab().save(str(cikti / "25_kolaj.png"))
             return k.Accepted
-        uygulama.KolajPenceresi.exec_ = sor
+        pencereler.KolajPenceresi.exec_ = sor
         uygulama.QFileDialog.getSaveFileName = lambda *x: (str(cik / "kolaj.png"), "")
         w.kolaj()
         bekle(lambda: (cik / "kolaj.png").exists() and not w.aktar["kalan"])
@@ -712,7 +716,7 @@ def main(cikti):
                 k.show()
                 k.grab().save(str(cikti / "25_kolaj_16_9.png"))
             return k.Accepted
-        uygulama.KolajPenceresi.exec_ = sec
+        pencereler.KolajPenceresi.exec_ = sec
         varsayilan = {"sayfa": "Kare", "bosluk": 1, "renk": "#ffffff"}
         kaydet, uygulama.QFileDialog.getSaveFileName = uygulama.QFileDialog.getSaveFileName, lambda *x: ("", "")
         w.kolaj()
@@ -723,7 +727,7 @@ def main(cikti):
         assert gelen == [varsayilan, varsayilan]
         im = Image.open(cik / "genis.png")
         assert im.width * 9 == im.height * 16 and im.convert("RGB").getpixel((0, 0)) == (32, 64, 96)
-        uygulama.KolajPenceresi.exec_ = lambda k: gelen.append(k.secimler()) or k.Rejected
+        pencereler.KolajPenceresi.exec_ = lambda k: gelen.append(k.secimler()) or k.Rejected
         w.kolaj()
         bekle(lambda: len(gelen) == 3)
         assert gelen[-1] == yeni

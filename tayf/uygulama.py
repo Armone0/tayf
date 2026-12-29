@@ -2,13 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Tayf ana penceresi."""
 import copy
-import ctypes
-import hashlib
 import json
 import os
 import sys
 import traceback
 from contextlib import nullcontext
+from functools import cached_property
 from pathlib import Path
 
 if "--simge-halkasi" in sys.argv:  # masaüstündeki simgenin halkası: ayrı, az bellekli işlem
@@ -25,66 +24,43 @@ if "--eklenti" in sys.argv or "--eklenti-tara" in sys.argv:  # müzik modülün�
     import vst
     vst.ana(sys.argv)
 
+import acilis
+
+if __name__ == "__main__" and not {"--kontrol", "--mcp"} & set(sys.argv):
+    qt_uygulamasi = acilis.basla()  # aşağıdaki kitaplıklar yüklenmeden: Tayf zaten bekliyorsa boşuna yüklenmesin
+
 import cv2
 import numpy as np
-from PyQt5.QtCore import QLockFile, QProcess, QSettings, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QLockFile, QProcess, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter
 from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget,
-    QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QFileDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox,
     QPushButton, QScrollArea, QSizePolicy, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import arkaplan
-import coklu
 import dil
 import dosya
-import eklenti
 import gecis
-import guncelle
 import islem
-import komutara
 import menuisik
 import moduller
 import kutucek
 import simgehalka
 import tema
 import tepsi
-import toplu
-import video
-import yapay
-import zeka
-from belge_pdf import PdfPenceresi
-from cevirpencere import CevirPenceresi
-from canli import Canli
-from guncellepencere import GuncellePenceresi
-from karsilastir import Karsilastirma
-from cizim import Cizim
-from sayfa import Sayfa
-from egitim import ana_egitim, ornek_foto, yenilik_fotograf
-from katman import Studyo, proje_modulu, qimage, resim_oku
-from onizle import Onizleme
 from kisayol import AYARLAR, KOMUT_ARA
-from kutuphane import Kutuphane
-from ayarpencere import AyarPenceresi
 from menu import DALLAR, MODULLER, AnaMenu
-from muzik import Muzik
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, SimgeEtiketi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
-from pencereler import BuyutPenceresi, DisaAktarPenceresi, KolajPenceresi, KopyaPenceresi, KuyrukPenceresi
-from pikselciz import PikselPenceresi
-from tahtaciz import TahtaPenceresi
-from videociz import VideoPenceresi
-from tasarimciz import Tasarim
-from toplupencere import TopluPenceresi
 
 VERI = moduller.VERI
-BOYUTLAR = (90, 100, 115, 130, 150)  # arayüz boyutu, Windows ekran ölçeğine göre yüzde
-BOYUT = 100
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-PROJE = {".fdk": proje_modulu, ".psd": lambda _: 1, ".psb": lambda _: 1, ".svg": lambda _: 2, ".svgz": lambda _: 2, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
-         ".pptx": lambda _: 7, ".tht": lambda _: 8, ".excalidraw": lambda _: 8, **dict.fromkeys((video.UZANTI, *video.UZANTILAR), lambda _: 9),
+PROJE = {".fdk": lambda yol: _katman_modulu(yol), ".psd": lambda _: 1, ".psb": lambda _: 1, ".svg": lambda _: 2, ".svgz": lambda _: 2, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
+         ".pptx": lambda _: 7, ".tht": lambda _: 8, ".excalidraw": lambda _: 8, **dict.fromkeys((moduller.VIDEO_PROJE, *moduller.VIDEOLAR), lambda _: 9),
          **dict.fromkeys((".docx", ".html", ".htm", ".md"), lambda _: 10)}  # proje dosyası -> modülünü bulan işlev
+KURTARMA = {1: "studyo.fdk", 2: "cizim.fdk", 3: "sayfa.tsf", 4: "muzik.tmz", 5: "pdf.zip", 6: "piksel.tpx", 7: "tasarim.tds", 8: "tahta.tht", 9: "video.tvd"}  # modülün ara kaydı
 YENILIK = "2.10"  # bu sürümün turunu görmeyene açılışta bir kez haber verilir
 MASKE_SIMGE = {"firca": "firca", "dogrusal": "dogrusal", "dairesel": "maske", "renk": "damlalik", "parlaklik": "parlaklik"}
 PARCA_LISTE = {"ekle": "Eklenen", "cikar": "Çıkarılan", "kesis": "Ortak yer"}
@@ -103,6 +79,37 @@ for _i in range(3):
 HAZIR = islem.HAZIR
 
 
+def _katman_modulu(yol):
+    from katman import proje_modulu
+    return proje_modulu(yol)
+
+
+def _sinif(i):
+    """Modülün penceresi. Modüllerin dosyaları açılışta değil, ilk istenişte (ya da menü beklerken, Pencere.isin) yüklenir."""
+    if i == 1:
+        from katman import Studyo as sinif
+    elif i == 2:
+        from cizim import Cizim as sinif
+    elif i == 3:
+        from sayfa import Sayfa as sinif
+    elif i == 4:
+        from muzik import Muzik as sinif
+    elif i == 5:
+        from belge_pdf import PdfPenceresi as sinif
+    elif i == 6:
+        from pikselciz import PikselPenceresi as sinif
+    elif i == 7:
+        from tasarimciz import Tasarim as sinif
+    elif i == 8:
+        from tahtaciz import TahtaPenceresi as sinif
+        sinif.sekil_dosyasi = VERI / "tahta-sekiller.json"
+    elif i == 9:
+        from videociz import VideoPenceresi as sinif
+    else:
+        from cevirpencere import CevirPenceresi as sinif
+    return sinif
+
+
 # Görünüm > Çalışma alanı: açık duran panel bölümleri, ayar paneli ve fotoğraf şeridi görünsün mü
 ALANLAR = {"Renk": {"acik": ["Renk", "Ton eğrisi", "Renk karışımı (HSL)", "Renklendirme", "LUT (hazır renk tablosu)"], "panel": True, "serit": False},
            "Rötuş": {"acik": ["Leke silme", "Maskeler", "Detay ve efekt"], "panel": True, "serit": False},
@@ -113,12 +120,13 @@ class Pencere(AnaPencere):
     buyudu = pyqtSignal(float)  # büyütmenin biten oranı
 
     def __init__(self):
+        self.kurulum, self.kuruyor = self._parca_parca(), False  # tuval, panel ve menüler: Ayzıt ilk istenince ya da boşta kurulur
         super().__init__()
         self.setWindowTitle("Ayzıt")
         self.resize(1360, 850)
         self.setAcceptDrops(True)
         VERI.mkdir(exist_ok=True)
-        AnaPencere.VERI = Studyo.VERI = Muzik.VERI = VideoPenceresi.VERI = CevirPenceresi.VERI = VERI
+        AnaPencere.VERI = VERI
         self.ayar = ayarlar()
         self.yol = self.foto = None       # foto: {"tam", "orta", "kucuk", "exif"}
         self.p = islem.varsayilan()
@@ -146,7 +154,7 @@ class Pencere(AnaPencere):
         self.aktar_isci.hata.connect(self._aktarildi)
         self.studyo, self.studyo_isci, self.studyo_gelis = None, Isci(self, True), None
         self.menu, self.kapandi, self.ayar_pencere, self.ders_pencere, self.guncelleme = None, False, None, None, None
-        AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
+        AnaPencere.kurtarma_dk = acilis.tam(self.ayar, "kurtarma_dk", 1)
         self.cizim = self.sayfa = self.muzik = self.pdf = self.piksel = self.tasarim = self.tahta = self.video = self.cevirici = self.gelen_cizim = self.gonderilen = self.kilit = self.kutuphane = None
         self.studyo_isci.bitti.connect(self._gonderilen_geldi)
         self.bag_isci = Isci(self, True)  # Ulukayın'daki bağlı fotoğrafları yeniler
@@ -165,11 +173,18 @@ class Pencere(AnaPencere):
         for i in (self.ciz_isci, self.parca_isci, self.studyo_isci, self.hazir_isci, self.kopya_isci, self.bag_isci):
             i.hata.connect(lambda _, h: self.statusBar().showMessage("Görüntü işlenemedi: " + h, 10000))
 
-        self.canli = Canli(self, VERI)
+        self.kurtarma_yeri = None  # ara kayıtların klasörü; Tayf ikinci kez açıldıysa None kalır
+        self.yapay_bilgiler = []
         self.tepsi, self.acilanlar = tepsi.Tepsi(self, VERI), []  # acilanlar: modüllerin numaraları, en son kullanılan sonda
         self.bekle = QTimer(self, singleShot=True, interval=300, timeout=self._durdu)
         self.parca_bekle = QTimer(self, singleShot=True, interval=150, timeout=self._parca_iste)
+        if self.ayar.value("pencere"):
+            self.restoreGeometry(self.ayar.value("pencere"))
+        else:
+            self.setWindowState(Qt.WindowMaximized)
 
+    def _parca_parca(self):
+        """Ayzıt'ın görünen parçalarını adım adım kurar: ana menü bunları beklemeden açılır."""
         self.tuval = Tuval()
         self.tuval.duzenlendi.connect(self._tuval_duzenledi)
         self.tuval.gorunum.connect(self._gorunum_degisti)
@@ -181,24 +196,80 @@ class Pencere(AnaPencere):
         self.setCentralWidget(self.tuval)
         self._bos_kur()
         self._serit_kur()
-        self._panel_kur()
+        yield
+        yield from self._panel_kur()
+        yield
         self._menu_kur()
+        yield
         self._kisayol_kur()
         self._ayarlar_ekle(self, 0)
         self.bilgi, self.yakinlik = QLabel("  Fotoğraf yok"), QLabel()
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().addWidget(self.bilgi)
-        self.yapay_bilgiler = []
         self.yapay_bilgi = self._yapay_etiketi(self)
         self.statusBar().addPermanentWidget(self.yakinlik)
         self._arac("el")
         self._ekrani_yenile()
         self.ilk_alan = self._alan_oku()
         self._alan_uygula(self._alanlar().get(self.ayar.value("calisma_alani"), self.ilk_alan))
-        if self.ayar.value("pencere"):
-            self.restoreGeometry(self.ayar.value("pencere"))
-        else:
-            self.setWindowState(Qt.WindowMaximized)
+
+    def kur(self, adim=None):
+        """Ayzıt'ın eksik parçalarını tamamlar; adim verilirse o kadarını. False: kurulacak bir şey kalmadı."""
+        if self.kuruyor or not self.kurulum:
+            return False
+        self.kuruyor = True
+        try:
+            for _ in self.kurulum:
+                if adim is not None and (adim := adim - 1) <= 0:
+                    return True
+            self.kurulum = None
+        finally:
+            self.kuruyor = False
+        return False
+
+    def setVisible(self, acik):
+        if acik:
+            self.kur()  # görünen pencereye sonradan eklenen paneller gizli kalırdı
+        super().setVisible(acik)
+
+    def __getattr__(self, ad):
+        """Yalnız bulunamayan adlar buraya düşer: aranan parça daha kurulmamışsa önce kurulum biter."""
+        d = self.__dict__
+        if d.get("kurulum") and not d["kuruyor"]:
+            self.kur()
+            return getattr(self, ad)
+        return super().__getattr__(ad)
+
+    @cached_property
+    def canli(self):
+        """Yapay zekâ bağlantısı; açılışı beklettirmesin diye menü ekrana gelince kurulur."""
+        from canli import Canli
+        c = Canli(self, VERI)
+        c.one_geldi(self._moduller()[self.acilanlar[-1]] if self.acilanlar else self)
+        return c
+
+    def isin(self):
+        """Ana menü ekrandayken sırası gelecekleri azar azar yükler; seçilen modül beklemeden açılsın."""
+        def sira():
+            yield 300, lambda: self.canli
+            while self.kurulum:
+                yield 30, lambda: self.kur(1)
+            for i in range(1, len(MODULLER)):
+                yield 60, lambda i=i: _sinif(i)
+
+        def adim():
+            if self.kapandi:
+                return
+            is_[1]()
+            sonraki()
+
+        def sonraki():
+            nonlocal is_
+            is_ = next(isler, None)
+            if is_:
+                QTimer.singleShot(is_[0], adim)
+        is_, isler = None, sira()
+        sonraki()
 
     # ================= kurulum =================
 
@@ -375,9 +446,7 @@ class Pencere(AnaPencere):
         E(m, "Dersler...", self.dersler_ac, "Shift+F1", foto=False)
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
         E(m, "Kısayollar ve ipuçları", self._ipuclari, foto=False)
-        E(m, "Hakkında", lambda: QMessageBox.about(
-            self, "Tayf", f"<b>Tayf {guncelle.surum()}</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
-            "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır."), foto=False)
+        E(m, "Hakkında", self._hakkinda, foto=False)
 
         aktar = self.e_ust_aktar = self._ust_aktar(self.e_aktar)
         t = self.cubuk = self.addToolBar("Araç çubuğu")
@@ -420,6 +489,11 @@ class Pencere(AnaPencere):
         for e in t.actions() + self.ray.actions():
             if e.shortcut() and e not in self.e_panel.values():
                 e.setToolTip(f"{e.text().rstrip('.')} ({e.shortcut().toString(QKeySequence.NativeText)})")
+
+    def _hakkinda(self):
+        import guncelle
+        QMessageBox.about(self, "Tayf", f"<b>Tayf {guncelle.surum()}</b><br>Orijinal fotoğrafına dokunmaz; ayarların "
+                          "fotoğrafın yanındaki .duzen.json dosyasında durur. Her şey bu bilgisayarda çalışır.")
 
     def _bos_kur(self):
         """Fotoğraf yokken tuvalde duran karşılama alanı."""
@@ -648,6 +722,7 @@ class Pencere(AnaPencere):
         d.addSpacing(8)
         d.baslik.toggled.connect(lambda _: self._hazir_ciz())
 
+        yield
         # --- kırpma ---
         d = self.kirp_bolum = self._bolum("Kırpma", lambda p: p["kirp"] != islem.varsayilan()["kirp"], False)
         self.oran = QComboBox()
@@ -701,6 +776,7 @@ class Pencere(AnaPencere):
         d.addSpacing(6)
         d.addLayout(s)
 
+        yield
         # --- leke silme ---
         d = self.leke_bolum = self._bolum("Leke silme", lambda p: bool(p["lekeler"]), False)
         self.leke_boy = Kaydirici("Fırça boyutu", 1, 100, 1, 12, arac=True)
@@ -736,6 +812,7 @@ class Pencere(AnaPencere):
         self.leke_hepsi.clicked.connect(lambda: self._leke_kaldir(None))
         d.addWidget(self.leke_hepsi)
 
+        yield
         # --- maskeler ---
         d = self.maske_bolum = self._bolum("Maskeler", lambda p: bool(p["maskeler"]), False)
         self.maske_dugme = {}
@@ -895,6 +972,7 @@ class Pencere(AnaPencere):
                                                            self._maske_egri_yaz, self._maske_egri_sifirla)
         self.maske_teker = self._teker_kur(self.maske_ek["Renklendirme"][1], self._maske_teker_yaz)
 
+        yield
         # --- genel ayarlar ---
         for ad, tanim, dugme, islev in (("Işık", islem.ISIK, "Otomatik", self.otomatik),
                                         ("Renk", islem.RENK, "Beyaz ayarı: gri bir yere tıkla", lambda: self._arac("beyaz"))):
@@ -907,8 +985,10 @@ class Pencere(AnaPencere):
                 b.setCheckable(True)
                 self.beyaz_d = b  # damlalık eldeyken basılı
             self._ayar_ekle(d, tanim)
+        yield
         d = self.egri_bolum = self._bolum("Ton eğrisi", lambda p: p["egri"] != islem.varsayilan()["egri"], False)
         self.kanal, self.egri = self._egri_kur(d, self._egri_goster, self.degisti, self._egri_sifirla)
+        yield
         d = self.hsl_bolum = self._bolum("Renk karışımı (HSL)", lambda p: p["renkler"] or oynadi(sum(islem.HSL.values(), islem.KALIBRASYON))(p), False)
         sekme = self.hsl_sekme = QTabWidget()
         for tur, ad, ne in (("t", "Ton", "Rengi yanındaki renge kaydırır."), ("d", "Doygunluk", "Rengi soldurur ya da canlandırır."),
@@ -924,6 +1004,7 @@ class Pencere(AnaPencere):
         d.addWidget(sekme)
         self._nokta_kur(d)
         sekme.currentChanged.connect(self._hsl_sekmesi)
+        yield
         d = self.renk_bolum = self._bolum("Renklendirme", oynadi(islem.RENKLENDIRME), False)
         self.tekerler = self._teker_kur(d, self._teker)
         sekme = QTabWidget()
@@ -940,6 +1021,7 @@ class Pencere(AnaPencere):
         self._teker_sec(0)
         self._ayar_ekle(d, islem.RENKLENDIRME[-1:])
         self.kaydiricilar["rb_denge"].setToolTip("Sağa: daha çok yer parlak sayılır. Sola: daha çok yer gölge sayılır")
+        yield
         self._gruplar(self._bolum("Detay ve efekt", oynadi(islem.DETAY), False), ("Belirginlik", islem.DETAY[:3]),
                       ("Keskinlik", islem.DETAY[3:6]), ("Pürüz giderme", islem.DETAY[6:9]), ("Efekt", islem.DETAY[9:]))
         self.objektif_bolum = self._bolum("Objektif düzeltme", oynadi(islem.OBJEKTIF + islem.SACAK), False)
@@ -965,6 +1047,7 @@ class Pencere(AnaPencere):
         d.addSpacing(8)
         self._ayar_ekle(d, islem.LUT)
 
+        yield
         # --- kopyalar ---
         d = self.kopya_bolum = self._bolum("Kopyalar", lambda p: bool(p["kopyalar"]), False)
         self.kopya_ipucu = QLabel("Aynı fotoğrafın ikinci bir düzenlemesi.\nFotoğraf dosyası çoğalmaz.", objectName="ipucu")
@@ -992,6 +1075,7 @@ class Pencere(AnaPencere):
         d.addSpacing(8)
         d.baslik.toggled.connect(lambda _: self._kopyalari_ciz())
 
+        yield
         # --- geçmiş ---
         d = self.gecmis_bolum = self._bolum("Geçmiş", lambda p: False, False)
         self.gecmis_liste = QListWidget(objectName="maskeler")
@@ -1003,11 +1087,13 @@ class Pencere(AnaPencere):
         d.addWidget(self.gecmis_liste)
         d.baslik.toggled.connect(lambda _: self._gecmis_goster())
         self.panel.addStretch(1)
+        yield
 
         alan = QScrollArea(widgetResizable=True)
         alan.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         alan.setFrameShape(QScrollArea.NoFrame)
         alan.setWidget(ic)
+        yield
         self.panel_ic, self.panel_alan = ic, alan
         kap = QWidget()
         d = QVBoxLayout(kap)
@@ -1052,6 +1138,7 @@ class Pencere(AnaPencere):
             self.konum_ac(Path(yol))
 
     def kutuphane_ac(self):
+        from kutuphane import Kutuphane
         if not self.kutuphane:
             k = self.kutuphane = Kutuphane(self, VERI / "kutuphane.json")
             k.ac.connect(self._kutuphaneden)
@@ -1066,6 +1153,7 @@ class Pencere(AnaPencere):
 
     def _kutuphane_isi(self, ne, yollar):
         """Kütüphanede seçilenlerden kontakt baskı ya da moodboard; fotoğraflar düzenlenmiş hâliyle gelir."""
+        import coklu
         cok = {"kontakt": 500, "moodboard": 40}[ne]
         if len(yollar) > cok:
             QMessageBox.information(self.kutuphane, "Çok fazla fotoğraf", f"En çok {cok} fotoğraf seç.")
@@ -1666,6 +1754,7 @@ class Pencere(AnaPencere):
 
     def karsilastir_ac(self):
         """Şeritte seçili fotoğraflar arasında; seçili yoksa şeritte görünenler arasında."""
+        from karsilastir import Karsilastirma
         if self.istenen != self.yol:
             return
         gorunen = [i.data(Qt.UserRole) for i in map(self.serit.item, range(self.serit.count())) if not i.isHidden()]
@@ -1692,7 +1781,8 @@ class Pencere(AnaPencere):
             e[0].trigger()
 
     def tema_degisti(self):
-        self._suz_yaz()
+        if not self.kurulum:
+            self._suz_yaz()
 
     def _suz_yaz(self):
         """Şeridin solundaki huni: süzgeç açıksa dolu renkte durur, altında kaç fotoğrafın göründüğü yazar."""
@@ -1720,6 +1810,7 @@ class Pencere(AnaPencere):
         return {k: copy.deepcopy(v) for k, v in p.items() if k not in islem.YEREL}
 
     def secerek_kopyala(self):
+        from pencereler import KopyaPenceresi
         try:
             secili = json.loads(self.ayar.value("kopya", ""))
         except (ValueError, TypeError):
@@ -2353,6 +2444,7 @@ class Pencere(AnaPencere):
         return im if im.dtype == np.uint8 else (im >> 8).astype(np.uint8)
 
     def nesne_sec(self, birles=""):
+        import zeka
         if not all(f.exists() for f in zeka.TIKLA):
             QMessageBox.warning(self, "Maske yapılamadı", "Nesne bulma modeli eksik: " + ", ".join(f.name for f in zeka.TIKLA))
             return
@@ -2363,6 +2455,7 @@ class Pencere(AnaPencere):
         self.statusBar().showMessage("Fotoğrafta seçmek istediğin nesneye tıkla.", 15000)
 
     def _nesne_tikla(self, nokta, ekle):
+        import zeka
         h, w = self.foto["orta"].shape[:2]
         if not (0 <= nokta[0] <= w / max(h, w) and 0 <= nokta[1] <= h / max(h, w)):
             return
@@ -2452,6 +2545,7 @@ class Pencere(AnaPencere):
 
     def _maske_cogalt(self, ters=False):
         """Seçili maskeyi parçalarıyla kopyalar. ters: kopya, asıl maskenin dışında kalan yeri kaplar ve ayarsız başlar."""
+        import yapay
         grup = islem.maske_grubu(self.p["maskeler"], self._maske())
         yeni = islem.grup_tersi(grup) if ters else copy.deepcopy(grup)
         ad = (grup[0].get("ad") or islem.MASKE_AD[grup[0]["tur"]]).removeprefix(yapay.BENDEN)  # kopya kullanıcınındır
@@ -2514,6 +2608,7 @@ class Pencere(AnaPencere):
     # ================= dışa aktarma ve diğerleri =================
 
     def disa_aktar(self):
+        from pencereler import DisaAktarPenceresi
         self._durdu()
         secili = self._secili()
         d = DisaAktarPenceresi(self, self.ayar, bool(self.foto["exif"]), len(secili),
@@ -2570,6 +2665,8 @@ class Pencere(AnaPencere):
 
     def toplu_is(self):
         """Adımları bir kez sorar, seçili fotoğrafların hepsini dışa aktarma sırasına koyar."""
+        import toplu
+        from toplupencere import TopluPenceresi
         self._durdu()
         acik, acik_p = self.yol, copy.deepcopy(self.p)
 
@@ -2584,6 +2681,7 @@ class Pencere(AnaPencere):
         d.deleteLater()
 
     def kuyruk_ac(self):
+        from pencereler import KuyrukPenceresi
         self.kuyruk_pencere = self.kuyruk_pencere or KuyrukPenceresi(self, self.kuyruk, self._aktar_iptal)
         self._kuyruk_yenile()
         self.kuyruk_pencere.show()
@@ -2677,15 +2775,19 @@ class Pencere(AnaPencere):
         self.coklu_isci.ekle(("kolaj", yollar), is_)
 
     def hdr(self):
+        import coklu
         self._tek_kare("HDR birleştirme", 7, "HDR", coklu.hdr)
 
     def odak(self):
+        import coklu
         self._tek_kare("Netlik birleştirme", 12, "odak", coklu.odak)
 
     def uzun_pozlama(self):
+        import coklu
         self._tek_kare("Uzun pozlama", 200, "uzun", coklu.uzun_pozlama)
 
     def yildiz_izi(self):
+        import coklu
         self._tek_kare("Yıldız izi", 500, "yildiz", coklu.yildiz_izi)
 
     def _tek_kare(self, baslik, cok, ek, birlestir):
@@ -2700,6 +2802,7 @@ class Pencere(AnaPencere):
         self.coklu_isci.ekle((ek, hedef), is_)
 
     def buyut_sor(self):
+        from pencereler import BuyutPenceresi
         if self.buyuyen:
             self.buyut(1)  # süren iş durdurulsun mu diye sorar
             return
@@ -2710,6 +2813,7 @@ class Pencere(AnaPencere):
 
     def buyut(self, kat, temizle=False):
         """Açık fotoğrafı ayarları ve kırpmasıyla büyütüp (1: aynı boyda netleştirip) yanına yeni dosya yazar."""
+        import zeka
         if self.buyuyen:
             if QMessageBox.question(self, "Büyütme sürüyor", "Süren büyütme durdurulsun mu?") == QMessageBox.Yes:
                 self.buyutme_dur = True
@@ -2727,6 +2831,7 @@ class Pencere(AnaPencere):
 
     def gokyuzu_degistir(self):
         """Açık fotoğrafı ayarlarıyla işler, gökyüzünü seçilen fotoğrafınkiyle değiştirip yanına yeni dosya yazar."""
+        import coklu
         tur = " ".join("*" + u for u in sorted(dosya.UZANTILAR))
         secilen, _ = QFileDialog.getOpenFileName(self, "Gökyüzü alınacak fotoğraf", self.ayar.value("gok_klasor", str(self.yol.parent)), f"Fotoğraflar ({tur})")
         if not secilen:
@@ -2744,6 +2849,7 @@ class Pencere(AnaPencere):
         self.coklu_isci.ekle(("gokyuzu", hedef), is_)
 
     def panorama(self):
+        import coklu
         yollar = self._coklu_secili("Panorama", 12)
         if not yollar:
             return
@@ -2764,6 +2870,8 @@ class Pencere(AnaPencere):
             raise ValueError(f"{yol.name} açılamadı: {e}") from e
 
     def _coklu_bitti(self, etiket, sonuc):
+        import coklu
+        from pencereler import KolajPenceresi
         tur, veri = etiket
         self.bildirim.hide()
         kaynak = self.yol
@@ -2847,7 +2955,8 @@ class Pencere(AnaPencere):
         for o in (self.menu, *self._moduller()):
             if o and o is not p:
                 gecis.sessiz_gizle(o)
-        self.canli.one_geldi(p)
+        if "canli" in self.__dict__:
+            self.canli.one_geldi(p)
 
     def modulu_kapat(self, p):
         """Penceresinin çarpısına basılan modül kapanır. Arkada açık iş varsa en son kullanılana, yoksa ana menüye dönülür."""
@@ -2866,10 +2975,12 @@ class Pencere(AnaPencere):
 
     def _modul(self, i):
         """1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta, 9 video, 10 çevirici penceresi; ilk istenişte kurulur."""
-        ad, sinif = (("studyo", Studyo), ("cizim", Cizim), ("sayfa", Sayfa), ("muzik", Muzik), ("pdf", PdfPenceresi), ("piksel", PikselPenceresi),
-                      ("tasarim", Tasarim), ("tahta", TahtaPenceresi), ("video", VideoPenceresi), ("cevirici", CevirPenceresi))[i - 1]
+        ad = ("studyo", "cizim", "sayfa", "muzik", "pdf", "piksel", "tasarim", "tahta", "video", "cevirici")[i - 1]
         p = getattr(self, ad)
         if not p:
+            sinif = _sinif(i)
+            if self.kurtarma_yeri:
+                self._kurtarma_ver(sinif)
             p = sinif()
             setattr(self, ad, p)
             p.uygulamayi_kapat = self.close
@@ -2934,6 +3045,7 @@ class Pencere(AnaPencere):
         m.setEnabled(not m.isEmpty())
 
     def _son_komutlar(self, modul=None):
+        import komutara
         return [komutara.Komut(Path(y).name or y, f"{MODULLER[i][0]}  ·  {Path(y).parent}", tema.simge(MODULLER[i][1], tema.YAZI2), "", lambda y=y, i=i: self.son_ac(y, i))
                 for y, i in self.son_acilanlar() if modul in (None, i)]
 
@@ -2951,6 +3063,7 @@ class Pencere(AnaPencere):
 
     def komut_ara(self):
         """Ekrandaki pencerenin komutları, modüller ve son açılan dosyalar tek kutuda."""
+        import komutara
         p, K = self.ekrandaki(), komutara.Komut
         moduller = [K(f"{ad} modülüne geç", tur, tema.simge(simge, tema.YAZI2), "", lambda i=i: self._menuden(i)) for i, (ad, simge, tur, *_) in enumerate(MODULLER)
                     if p is self.menu or p is not self._moduller()[i]]
@@ -2971,6 +3084,7 @@ class Pencere(AnaPencere):
 
     def ayarlar_penceresi(self, bolum="gorunum", modul=-1):
         """Ayarlar ekrandaki pencerenin üstünde açılır; açıksa öne gelir."""
+        from ayarpencere import AyarPenceresi
         d = self.ayar_pencere
         if d is None:
             d = self.ayar_pencere = AyarPenceresi(self, self.ekrandaki(), self.ayarlari_uygula, bolum, modul)
@@ -2982,6 +3096,8 @@ class Pencere(AnaPencere):
         d.activateWindow()
 
     def guncelleme_penceresi(self):
+        import guncelle
+        from guncellepencere import GuncellePenceresi
         if self.guncelleme is None:
             self.guncelleme = GuncellePenceresi(self.guncelleme_icin_kapat, guncelle.klasor())
         self.guncelleme.denetle()
@@ -2993,6 +3109,7 @@ class Pencere(AnaPencere):
 
     def guncelleme_sonucu(self, sonuc):
         """Güncellemeden sonraki ilk açılış; sonuc: guncelle.acilis()."""
+        import guncelle
         oldu, neden = sonuc
         if oldu:
             guncelle.acildi(guncelle.klasor())
@@ -3009,7 +3126,7 @@ class Pencere(AnaPencere):
         tema_yukle(-1 if p is self.menu else self._moduller().index(p))
         if self.menu:
             self.menu.isik_ayarla()
-        AnaPencere.kurtarma_dk = _tam(self.ayar, "kurtarma_dk", 1)
+        AnaPencere.kurtarma_dk = acilis.tam(self.ayar, "kurtarma_dk", 1)
         self.simge_halkasi()
         for x in self._moduller()[1:]:
             if x and hasattr(x, "kurtarma_saat"):
@@ -3032,7 +3149,7 @@ class Pencere(AnaPencere):
 
     @staticmethod
     def arayuz_boylari():
-        return BOYUTLAR, arayuz_boyutu()
+        return acilis.BOYUTLAR, acilis.arayuz_boyutu(VERI)
 
     def son_klasorleri_temizle(self):
         self.ayar.remove("son")
@@ -3102,31 +3219,34 @@ class Pencere(AnaPencere):
 
     def kurtarma_baslat(self):
         """Çökmeye karşı ara kaydı açar; geçen seferden kalan varsa sorup geri getirir."""
-        TahtaPenceresi.sekil_dosyasi = VERI / "tahta-sekiller.json"
         d = VERI / "kurtarma"
         d.mkdir(exist_ok=True)
         self.kilit = QLockFile(str(d / "kilit"))
         self.kilit.setStaleLockTime(0)
         if not self.kilit.tryLock(0):
             return  # Tayf zaten açık: onun ara kaydına dokunma
-        Studyo.kurtarma, Cizim.kurtarma = d / "studyo.fdk", d / "cizim.fdk"
-        Sayfa.kurtarma, Muzik.kurtarma, PikselPenceresi.kurtarma = d / "sayfa.tsf", d / "muzik.tmz", d / "piksel.tpx"
-        Tasarim.kurtarma, TahtaPenceresi.kurtarma, PdfPenceresi.kurtarma = d / "tasarim.tds", d / "tahta.tht", d / "pdf.zip"
-        VideoPenceresi.kurtarma = d / "video.tvd"
-        kalan = [s for s in (Studyo, Cizim, Sayfa, Muzik, PikselPenceresi, Tasarim, TahtaPenceresi, PdfPenceresi, VideoPenceresi) if s.kurtarma.exists()]
+        self.kurtarma_yeri = d
+        for p in self._moduller()[1:]:
+            if p:
+                self._kurtarma_ver(type(p))
+        kalan = [i for i, ad in KURTARMA.items() if (d / ad).exists()]
         if not kalan:
             return
         if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
                                 "Hayır dersen silinir.") != QMessageBox.Yes:
-            for s in kalan:
-                s.kurtarma.unlink()
+            for i in kalan:
+                (d / KURTARMA[i]).unlink()
             return
-        for s in kalan:
+        for i in kalan:
             try:
-                self._modul(s.BOLUM).kurtar()
+                self._modul(i).kurtar()
             except (OSError, ValueError) as e:
                 QMessageBox.warning(self.ekrandaki(), "Kurtarılamadı", str(e))
         self.menu_goster()  # geri gelen işler kartlarında durur
+
+    def _kurtarma_ver(self, sinif):
+        if sinif.BOLUM in KURTARMA:
+            sinif.kurtarma = self.kurtarma_yeri / KURTARMA[sinif.BOLUM]
 
     def _cizim_goster(self):
         self._goster(self._modul(2))
@@ -3141,6 +3261,7 @@ class Pencere(AnaPencere):
 
     def _sayfayi_tazele(self):
         """Ulukayın'a gönderildikten sonra Ayzıt'ta ayarı değişen fotoğraflar arka planda yeniden işlenip bütün sayfalarda yenilenir."""
+        from katman import qimage
         isler = []
         for yol, eski in self.sayfa.bagli_fotograflar().items():
             y, acik = Path(yol), self.foto and yol == str(self.yol)
@@ -3208,6 +3329,7 @@ class Pencere(AnaPencere):
 
     def _cizim_geldi(self, w, h, katmanlar):
         """Çizimi stüdyodaki işin üstüne koyar; stüdyo boşsa açık fotoğrafın, o da yoksa boş tuvalin."""
+        from katman import qimage
         st = self.studyo
         if st and st.s.w:
             self._goster(st)
@@ -3369,6 +3491,7 @@ class Pencere(AnaPencere):
         self._geldi(self.studyo, "Fotoğraf yeni katman olarak eklendi. Ayzıt'taki ayarı değişirse yenilenir.")
 
     def _gonder(self, tazele, ad, varis):
+        from katman import qimage
         self._durdu()
         im, p = self.foto["tam"], copy.deepcopy(self.p)
         etiket = self.yol, (tazele, self._ayarlar()), varis  # sonuç kendi gittiği yeri taşır: art arda gönderilenler karışmaz
@@ -3377,17 +3500,20 @@ class Pencere(AnaPencere):
 
     def onizle(self):
         """Fotoğrafı bütün ayarlarıyla, tam boyda işleyip tam ekran gösterir."""
+        from onizle import Onizleme
         if QApplication.activeModalWidget():  # önizlemeler üst üste açılıp kapanmıyor gibi görünmesin
             return
         Onizleme(self, *self._onizlenen()).exec_()
 
     def _onizlenen(self):
+        from katman import qimage
         self._durdu()
         im, p = self.foto["tam"], copy.deepcopy(self.p)
         return self.yol.name, lambda _: qimage(islem.isle(im, p, tur=np.uint8))
 
     def _basilacak(self):
         """Şeritte birkaç fotoğraf seçiliyse hepsi, her biri bir sayfa."""
+        from katman import qimage
         ad, acik = self._onizlenen()
         yollar = self._secili()
         if len(yollar) < 2:
@@ -3420,6 +3546,7 @@ class Pencere(AnaPencere):
 
     @staticmethod
     def _ornek():
+        from egitim import ornek_foto
         yol = VERI / "ornek" / "ornek manzara.jpg"
         if not yol.exists():
             ornek_foto(yol)
@@ -3427,6 +3554,7 @@ class Pencere(AnaPencere):
 
     def egitim_ac(self, i):
         """Modülün eğitimini açar; -1 yenilikler turu, -2 Ayzıt dersleri."""
+        from katman import resim_oku
         if i == -2:
             return self.dersler_ac()
         if i < 1:
@@ -3467,10 +3595,12 @@ class Pencere(AnaPencere):
         self.ders_pencere.activateWindow()
 
     def yenilikler(self):
+        from egitim import yenilik_fotograf
         self.ayar.setValue("yenilik_goruldu", YENILIK)
         self._egitim_baslat(yenilik_fotograf)
 
     def egitim(self):
+        from egitim import ana_egitim
         self._egitim_baslat(ana_egitim)
 
     # ================= çalışma alanı =================
@@ -3607,7 +3737,8 @@ class Pencere(AnaPencere):
             self.kutuphane.yazilani_kaydet()
         for p in moduller:
             p.belge_birak()
-        self.canli.bitir()
+        if "canli" in self.__dict__:
+            self.canli.bitir()
         self._durdu()
         self.buyutme_dur = True  # dakikalarca beklenmesin
         self.ayar.setValue("pencere", self.ekrandaki().saveGeometry())
@@ -3651,21 +3782,7 @@ def _hata_penceresi(deger):
 
 
 def ayarlar():
-    VERI.mkdir(exist_ok=True)
-    return QSettings(str(VERI / "ayarlar.ini"), QSettings.IniFormat)
-
-
-def _tam(s, ad, yoksa):
-    """Tam sayı ayar; dosya elle bozulduysa varsayılanı."""
-    try:
-        return int(s.value(ad, yoksa))
-    except (TypeError, ValueError):
-        return yoksa
-
-
-def arayuz_boyutu():
-    y = _tam(ayarlar(), "arayuz_boyutu", BOYUT)
-    return y if y in BOYUTLAR else BOYUT
+    return acilis.ayarlar(VERI)
 
 
 DAL_VURGU = "amber", "zumrut", "tas", "turkuaz"  # "Modül rengine uy" açıkken menu.DALLAR'ın vurguları
@@ -3677,10 +3794,10 @@ def tema_yukle(modul=-1):
     ad, vurgu = s.value("tema", "obsidyen"), s.value("vurgu", "amber")
     if s.value("modul_rengi", False, bool) and modul >= 0:
         vurgu = next(v for v, (_, dal) in zip(DAL_VURGU, DALLAR) if modul in dal)
-    notr = tema.NOTR[_tam(s, "notr_ton", 0) == 1] if s.value("notr_tuval", True, bool) else None
+    notr = tema.NOTR[acilis.tam(s, "notr_ton", 0) == 1] if s.value("notr_tuval", True, bool) else None
     gecis.ANIMASYON = {"acik": True, "kapali": False}.get(s.value("animasyon", ""))
     menuisik.ACIK = s.value("menu_isigi", True, bool)
-    arkaplan.CEKIRDEK = max(1, (os.cpu_count() or 2) // 2) if _tam(s, "yapay_cekirdek", 0) else 0
+    arkaplan.CEKIRDEK = max(1, (os.cpu_count() or 2) // 2) if acilis.tam(s, "yapay_cekirdek", 0) else 0
     yeni = str(VERI), ad if ad in tema.TEMALAR else "obsidyen", vurgu if vurgu in tema.VURGULAR else "amber", notr
     if yeni != tema_yukle.son:
         tema_yukle.son = yeni
@@ -3698,14 +3815,7 @@ tema_yukle.son = None
 
 
 def uygulama():
-    os.environ.setdefault("QT_SCALE_FACTOR", str(arayuz_boyutu() / 100))  # QApplication'dan önce verilmeli
-    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
-    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
-    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
-    if sys.platform == "win32":  # görev çubuğunda Python'un değil uygulamanın simgesi görünsün
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Tayf")
-    a = QApplication(sys.argv)
-    a.setStyle("Fusion")
+    a = acilis.qt(VERI)
     VERI.mkdir(exist_ok=True)
     dil.kur(dil.secili(ayarlar().value("dil", "")))
     tema.yazi_tiplerini_yukle(VERI)
@@ -3718,6 +3828,9 @@ def uygulama():
 
 def kontrol():
     """exe_yap.py paketin eksiksiz olduğunu bununla sınar (pencere açılmaz, çıkış kodu 0 = sağlam)."""
+    import coklu
+    import eklenti
+    import zeka
     import rawpy
     assert rawpy.libraw_version
     im = np.full((60, 80, 3), 90, np.uint8)
@@ -3765,15 +3878,6 @@ def kontrol():
     assert arkaplan.konu_maskesi(im) is None  # model ve onnxruntime pakette, Qt'den sonra da yükleniyor
 
 
-def _modul_secimi():
-    """Masaüstü halkasında seçilen modül: Tayf.exe --modul 8"""
-    if "--modul" in sys.argv[:-1]:
-        i = sys.argv[sys.argv.index("--modul") + 1]
-        if i.isdigit() and int(i) < len(MODULLER):
-            return int(i)
-    return None
-
-
 if __name__ == "__main__":
     if "--kontrol" in sys.argv:
         kontrol()
@@ -3781,13 +3885,12 @@ if __name__ == "__main__":
     if "--mcp" in sys.argv:
         import yapay
         sys.exit(yapay.calistir(sys.argv[sys.argv.index("--mcp") + 1:]))
-    guncelleme = guncelle.acilis(sys.argv)
+    guncelleme = None
+    if any(x.startswith("--guncelle") for x in sys.argv):
+        import guncelle
+        guncelleme = guncelle.acilis(sys.argv)
     a = uygulama()
-    modul = _modul_secimi()
-    if modul is not None and simgehalka.gonder(modul):
-        sys.exit(0)  # Tayf açıkmış, modül orada geldi
-    if modul is None and not guncelleme and tepsi.uyandir(VERI, Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ""):
-        sys.exit(0)  # saatin yanında bekleyen Tayf açıldı
+    modul = acilis.modul_secimi()
     sys.excepthook = hata_goster
     p = Pencere()
     if modul is not None:
@@ -3798,7 +3901,7 @@ if __name__ == "__main__":
     else:
         p.menu_goster()
         if p.ayar.value("baslangic") == "son":
-            son = _tam(p.ayar, "son_modul", -1)
+            son = acilis.tam(p.ayar, "son_modul", -1)
             if 0 <= son < len(MODULLER):
                 p.bolume_git(son)
         if p.ayar.value("yenilik_goruldu") != YENILIK:
@@ -3810,4 +3913,5 @@ if __name__ == "__main__":
     if guncelleme:
         QTimer.singleShot(0, lambda: p.guncelleme_sonucu(guncelleme))
     p.kurtarma_baslat()
+    p.isin()
     sys.exit(a.exec_())

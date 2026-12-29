@@ -18,6 +18,8 @@ import katman as K
 import onizle
 import sablon
 import uygulama
+from cizim import Cizim
+from sayfa import Sayfa
 from test_uygulama import bekle
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -100,7 +102,7 @@ def main(d):
     del onizle.Onizleme.setWindowState
     onizle.Onizleme.exec_ = exec_
 
-    for sinif in (uygulama.Studyo, uygulama.Cizim):
+    for sinif in (K.Studyo, Cizim):
         s = sinif()
         s.belge_ac(3000, 2000, [K.sekil_katmani("Elips", "elips", QPointF(500, 500), QPointF(2500, 1500), 6, True, QColor("#e07a5f"))], "logo")
         s.onizle()
@@ -115,7 +117,7 @@ def main(d):
         cek(o, f"96_onizle_{sinif.__name__}")
         o.reject()
 
-    p = uygulama.Sayfa()
+    p = Sayfa()
     p.bos_belge()
     p.katman_ekle(K.sekil_katmani("Taşan", "dikdortgen", QPointF(-30, -30), QPointF(2510, 900), 6, True, QColor("#14213d")))
     p.katman_ekle(sablon._kutulu("KIRMIZIDA", 200, 1200, 2000, 500, 300, kalin=True))

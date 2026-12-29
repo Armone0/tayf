@@ -13,11 +13,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-import numpy as np
-
 
 def yeni_kitaplik():
     """numpy'nin getirdiği msvcp140 dosyası, yoksa None."""
+    import numpy as np  # hazır pakette gerekmez, açılışı beklettirmesin
     return next((Path(np.__file__).parent.parent / "numpy.libs").glob("msvcp140-*.dll"), None)
 
 

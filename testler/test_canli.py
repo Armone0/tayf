@@ -23,7 +23,9 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import canli
 import islem
 import katman as K
+import sayfa
 import uygulama
+from cizim import Cizim
 from test_uygulama import bekle
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -63,6 +65,7 @@ def main(d):
     def surum(metin):
         return re.search(r"surum: (\w{8})", metin)[1]
 
+    assert w.canli  # program açılırken menüden hemen sonra kurulur (Pencere.isin)
     assert "açık ama izin verilmemiş" in arac("pencere_bak", True), "izin varsayılan olarak kapalı"
     w.e_yapay.trigger()
     assert w.e_yapay.isChecked() and w.yapay_bilgi.isVisibleTo(w)
@@ -152,10 +155,10 @@ def main(d):
     print("tamam foto")
 
     assert "açık belge yok" in arac("pencere_bak", True, bolum="sayfa")
-    goster = uygulama.Sayfa.show
-    uygulama.Sayfa.show = lambda s: (s.setAttribute(Qt.WA_DontShowOnScreen), goster(s))
+    goster = sayfa.Sayfa.show
+    sayfa.Sayfa.show = lambda s: (s.setAttribute(Qt.WA_DontShowOnScreen), goster(s))
     w._sayfa_goster()
-    del uygulama.Sayfa.show
+    del sayfa.Sayfa.show
     p = w.sayfa
     p.katman_ekle(K.sekil_katmani("Çerçeve", "dikdortgen", QPointF(200, 200), QPointF(1200, 1200), 6, True, QColor("#336699")))
     p.katman_ekle(K.sekil_katmani("Kilitli", "elips", QPointF(1500, 200), QPointF(2200, 900), 6, True, QColor("#993333")))
@@ -221,8 +224,7 @@ def main(d):
     # Ülgen ve Tulpar: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
     assert "Ülgen boş" in arac("pencere_bak", True, bolum="studyo")
     for bolum in ("studyo", "cizim"):
-        ad = {"studyo": "Studyo", "cizim": "Cizim"}[bolum]
-        sinif = getattr(uygulama, ad)
+        sinif = {"studyo": K.Studyo, "cizim": Cizim}[bolum]
         goster = sinif.show
         sinif.show = lambda s, g=goster: (s.setAttribute(Qt.WA_DontShowOnScreen), g(s))
         w.bolume_git(("studyo", "cizim").index(bolum) + 1)

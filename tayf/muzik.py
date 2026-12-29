@@ -318,7 +318,7 @@ def satir(ad, *o):
 
 class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, Yardimcili, Sahneli, AnaPencere):
     AD, BOLUM = "Korkut", 4
-    VERI = kurtarma = uygulamayi_kapat = None
+    kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
     ilerledi = pyqtSignal(float)
     videoya_gonderildi = pyqtSignal(str)

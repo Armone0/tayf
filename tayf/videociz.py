@@ -226,7 +226,7 @@ SUZGECLER = {"": "Hepsi", "video": "Videolar", "resim": "Fotoğraflar", "muzik":
 
 class VideoPenceresi(AnaPencere):
     AD, BOLUM = "Tepegöz", 9
-    VERI = kurtarma = uygulamayi_kapat = None
+    kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
     resim_gonderildi = pyqtSignal(str, QImage, str)
     ilerledi = pyqtSignal(float)
