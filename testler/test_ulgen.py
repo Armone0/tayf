@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from PyQt5.QtCore import QPoint, QPointF, Qt
-from PyQt5.QtGui import QColor
+from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt5.QtGui import QColor, QMouseEvent
 from PyQt5.QtTest import QTest
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
@@ -261,6 +261,71 @@ def test_sinir(d, cek):
     kapat(st)
 
 
+def test_miknatis(d, cek):
+    """Mıknatıslı kement: kabaca gezilen kenara oturur; tuşlar, kapatma, ekleme, geri alma."""
+    rng = np.random.default_rng(3)
+    y, x = np.mgrid[0:300, 0:400]
+    aci = np.arctan2(y - 150, x - 200)
+    ic = np.hypot(x - 200, y - 150) < 90 * (1 + 0.1 * np.sin(5 * aci))
+    im = K.bos(400, 300)
+    a = K.dizi(im)
+    a[..., :3] = np.clip(np.where(ic[..., None], (60, 90, 160), (120, 150, 110)) + rng.normal(0, 6, (300, 400, 3)), 0, 255)
+    a[..., 3] = 255
+    st, s = pencere([K.Katman("foto", 200, 150, im)])
+    st._arac("miknatis")
+    assert st.arac_dugmesi("miknatis").defaultAction() is st.e_arac["miknatis"]
+
+    def yer(t, sap=0):
+        r = 90 * (1 + 0.1 * np.sin(5 * t)) + sap
+        return s.gorunus().map(QPointF(200 + r * np.cos(t), 150 + r * np.sin(t))).toPoint()
+
+    def gez(son=2 * np.pi):
+        for t in np.linspace(0, son, 60)[1:]:
+            q = QPointF(yer(t, rng.normal(0, 2)))
+            K.QApplication.sendEvent(s, QMouseEvent(QEvent.MouseMove, q, Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+
+    def basla(tus=Qt.NoModifier):
+        QTest.mouseClick(s, Qt.LeftButton, tus, yer(0))
+        assert s.miknatis is not None
+
+    def oran():
+        return ((s.secim > 127) & ic).sum() / ((s.secim > 127) | ic).sum()
+    basla()
+    gez(4)
+    cek(st, "85_miknatis")
+    n = len(s.miknatis.parcalar)
+    assert n >= 3
+    QTest.keyClick(s, Qt.Key_Backspace)
+    assert len(s.miknatis.parcalar) == n - 1
+    QTest.keyClick(s, Qt.Key_Escape)
+    assert s.miknatis is None and s.secim is None
+    basla()
+    gez()
+    QTest.mouseClick(s, Qt.LeftButton, Qt.NoModifier, yer(0))  # başa tıkla
+    assert s.miknatis is None and oran() > 0.97, oran()
+    adim = st.sira
+    basla(Qt.AltModifier)
+    gez()
+    QTest.keyClick(s, Qt.Key_Return)
+    assert s.secim is None or (s.secim > 127).sum() < 0.03 * ic.sum()
+    st.git(-1)
+    assert st.sira == adim and oran() > 0.97
+    s.sec(None)
+    basla()
+    gez(5.5)
+    QTest.mouseDClick(s, Qt.LeftButton, Qt.NoModifier, yer(5.5))
+    assert s.miknatis is None and oran() > 0.9, oran()
+    # araç değişince ve geri alınca yarım kalan silinir; tek renkte ve kenarda çökmez
+    basla()
+    st._arac("firca")
+    assert s.miknatis is None
+    k = K.miknatis.Kement(np.full((40, 60, 4), 255, np.uint8), (0, 0), 1.0)
+    for q in ((59, 39), (500, -20), (0, 0)):
+        k.tikla(q, 1.0)
+    assert np.isfinite(k.kapat()).all() and k.geri()
+    kapat(st)
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -271,7 +336,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

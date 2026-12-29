@@ -239,7 +239,7 @@ class Canli(QObject):
             for k in L:
                 k.grup = 0  # stüdyoda grubu çözecek menü yok
         s.katmanlar, s.ek, s.aktif = L, [], min(s.aktif, len(L) - 1) if s.aktif >= 0 else len(L) - 1
-        s.nokta = s.tutulan = s.sekil = s.toplu = s.lastik = s.maskede = None
+        s.nokta = s.tutulan = s.sekil = s.miknatis = s.toplu = s.lastik = s.maskede = None
         p.adim()
         self._yazildi(bolum, p, once)
         return self._tuval_yaniti(bolum)
