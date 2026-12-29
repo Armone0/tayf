@@ -2946,7 +2946,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.yazi_kenar_renk.clicked.connect(self._yazi_kenar_rengi)
         self.yazi_golge.clicked.connect(lambda ac: self._yazi_gor_yaz(lambda y: {"golge": ac}))
         self.yazi_golge.setToolTip("Hafif, siyah gölge. Rengi ve uzaklığı ayarlanan gölge için efektlerden Gölge'yi seç.")
-        cevir = QPushButton(tema.simge("sekil"), " Şekle çevir")
+        cevir = self.sekle_cevir_d = QPushButton(tema.simge("sekil"), " Şekle çevir")
         cevir.setToolTip("Harfler noktalarıyla düzenlenen şekle döner; metni artık değiştirilemez")
         cevir.clicked.connect(lambda: self.yaziyi_cevir())
         for o in (self.yazi_kenar, self.yazi_kenar_renk, self.yazi_golge, cevir):

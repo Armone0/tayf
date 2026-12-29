@@ -683,7 +683,9 @@ def test_cizgi(d, cek):
     c = kur(K.vektor_katmani("eğri", K.yoldan(yol), None, "#cc0000", 12), sinif=Cizim)
     k = c.s.katman()
     en = k.vektor["w"]
-    assert c.uclar[0].isVisible() and c.kesik.isVisible() and c.kesik.currentData() is None
+    assert c.uclar[0].isHidden() and c.cizgi_tur.isVisible() and c.kesik.currentData() is None and c.dolgu_tur.isHidden()
+    c.diger_d.click()
+    assert c.uclar[0].isVisible() and c.profil.isVisible() and c.yer_panel.isVisible()
     for o, deger in ((c.uclar[1], "ok"), (c.uclar[0], "daire"), (c.kesik, "kesik")):
         o.setCurrentIndex(o.findData(deger))
         o.activated.emit(o.currentIndex())
@@ -700,7 +702,7 @@ def test_cizgi(d, cek):
     assert v["uc"] == ["daire", "daire"] and v["kesik"] == "kesik"
     assert K._cizgi_oku({"kesik": "yok", "uc": ["x", 5], "kap": 3}) == {"uc": ["", ""]} and K._cizgi_oku({"kesik": [0, 0]}) == {}
     c.katman_ekle(kare("kapalı", 100, 100))
-    assert c.kesik.isHidden() and c.uclar[0].isHidden()
+    assert c.cizgi_tur.isHidden() and c.uclar[0].isHidden()
     kapat(c)
 
 
@@ -883,6 +885,8 @@ def test_yazi_gorunusu(d, cek):
         k = tur("y", p.s.w / 2, p.s.h / 2, yazi={**(S.KUTU if tur is S.Metin else {}), **yazi})
         p.katman_ekle(k)
         orta = k.x, k.y
+        if isinstance(p, Cizim):
+            p.diger_d.click()
         assert not p.yazi_gor_panel.isHidden() and not p.yazi_golge.isHidden() and p.yazi_kenar_renk.isHidden()
         p.efekt_tur.setCurrentIndex(p.efekt_tur.findData("gecis"))
         p.efekt_tur.activated.emit(p.efekt_tur.currentIndex())
@@ -1043,11 +1047,12 @@ def test_firca(d, cek):
     p._profil_yaz("Ortası ince")
     assert kalinlik(k, 110) > 30 and kalinlik(k, 500) < 25
     p._profil_yaz("Kaligrafi ucu")
-    assert k.vektor["profil"] is None and not p.yassi.isHidden() and p.kesik.isHidden()
+    p.diger_d.click()
+    assert k.vektor["profil"] is None and not p.yassi.isHidden() and p.cizgi_tur.isHidden()
     p.yassi._yeni(0)  # yatay uç yatay çizgiyi inceltir
     assert kalinlik(k, 500) < 30
     p._profil_yaz("Düzgün kalınlık")
-    assert not K.degisken(k.vektor) and not p.kesik.isHidden() and p.yassi.isHidden()
+    assert not K.degisken(k.vektor) and not p.cizgi_tur.isHidden() and p.yassi.isHidden()
     b = vurus(400, lambda t: 0.1 + 0.9 * t)
     assert p.profil.currentText() == "Elle çizilmiş" and kalinlik(b, 200) < kalinlik(b, 500) < kalinlik(b, 850)
     # kaydetme, SVG ve şekil işlemi kalınlığı korur
@@ -1086,13 +1091,13 @@ def test_desen_sembol(d, cek):
         assert K.desen_oku(json.loads(json.dumps(x))) == x and not DP.desen_simgesi(x).isNull()
     k = K.sekil_katmani("kutu", "elips", QPointF(100, 100), QPointF(500, 500), 1, True, QColor("#ffffff"))
     p.katman_ekle(k)
-    assert not p.desen_kart.isHidden() and p.desen_olcek.isHidden()
+    assert not p.dolgu_tur.isHidden() and p.desen_kart.isHidden()
     p.desen_uygula(desen.hazir("Nokta", renk.name()))
     k = p.s.katman()
     a = resim([k])
     kirmizi = (a[..., 2] > 150) & (a[..., 1] < 90) & (a[..., 3] > 200)
     assert 0.03 < kirmizi[100:500, 100:500].mean() < 0.12 and not a[:98].any() and not a[105:130, 105:130].any(), "desen şeklin dışına taşmaz"
-    assert not p.desen_olcek.isHidden() and p.desen_tugla.isChecked()
+    assert not p.desen_kart.isHidden() and p.dolgu_tur.d["desen"].isChecked() and p.desen_tugla.isChecked()
     p.desen_olcek._yeni(5)
     k.vektor["desen"]["olcek"] = 1
     assert len(desen.yerler(k.vektor["desen"], 400, 400)) < 1.3 * desen.EN_COK, "çok sık desen kasmaz"
@@ -1304,6 +1309,59 @@ def test_vektorle(cek):
     kapat(p)
 
 
+def test_sade_panel(d, cek):
+    """Tulpar'ın sağ paneli: dolgunun türü, renk kareleri, "Diğer ayarlar" ve alt menülere ayrılan Katman menüsü."""
+    import desen
+    p = kur(sinif=Cizim)
+    assert p.secili_panel.isHidden() and not p.zemin_renk.isHidden()
+    p.zemin_renk.d[2].click()
+    assert nokta(p, 5, 5) == p.zemin_renk.L[2]
+    for x in (100, 500):
+        p.katman_ekle(kare(f"k{x}", x, 100, 300, 300))
+    a, b = p.s.katmanlar[-2:]
+    assert p.ozet_kart.isHidden() and p.yer_panel.isHidden() and p.karisim_kart.isHidden() and not p.islem_kart.isHidden()
+    p.dolgu_renk.d[6].click()
+    assert b.vektor["dolgu"] == p.dolgu_renk.L[6] and a.vektor["dolgu"] == "#cc0000"
+    p.dolgu_tur.d["gecis"].click()
+    p.gecis_renk2.d[0].click()
+    assert b.vektor["gecis"]["renk"] == p.gecis_renk2.L[0] and b.vektor["dolgu"] == p.dolgu_renk.L[6] and not p.gecis_aci.isHidden()
+    p.desen_uygula(desen.hazir("Nokta", "#ffffff"))
+    assert p.dolgu_tur.d["desen"].isChecked() and p.gecis_renk2.isHidden() and p.gecis_aci.isHidden() and not p.desen_kart.isHidden() and p.desen_aci.isHidden()
+    p.dolgu_tur.d["ag"].click()
+    assert b.vektor["ag"] and not b.vektor["desen"] and p.desen_kart.isHidden()
+    p.dolgu_renk.d[3].click()
+    assert b.vektor["ag"]["n"][5][2] == p.dolgu_renk.L[3], "ağda renk kareleri seçili noktayı boyar"
+    p.dolgu_tur.d["duz"].click()
+    assert not any(b.vektor.get(x) for x in ("ag", "desen", "gecis"))
+    p.dolgu_renk.d[0].click()
+    assert b.vektor["dolgu"] is None and not p.dolgu_tur.isHidden()
+    p.cizgi_renk.d[1].click()
+    p.cizgi_tur.d["kesik"].click()
+    assert b.vektor["cizgi"] == p.cizgi_renk.L[1] and b.vektor["kesik"] == "kesik" and p.cizgi_tur.d["kesik"].isChecked()
+    # çoklu seçim: yer ve hizalama kendiliğinden açılır; tür değişince renkler karışmaz
+    p.hepsini_sec()
+    assert not p.yer_panel.isHidden()
+    a.vektor["dolgu"], b.vektor["dolgu"] = "#111111", "#222222"
+    p.dolgu_turu_sec("gecis")
+    assert (a.vektor["dolgu"], b.vektor["dolgu"]) == ("#111111", "#222222") and a.vektor["gecis"] and b.vektor["gecis"]
+    p.diger_d.click()
+    assert not p.karisim_kart.isHidden()
+    p.diger_d.click()
+    k = K.Katman("Aa", 400, 600, yazi={"metin": "Aa", "font": "Montserrat", "boy": 80, "renk": "#ff0000", "kalin": True, "italik": False})
+    p.katman_ekle(k)
+    assert p.vektor_panel.isHidden() and p.yazi_kenar.isHidden()
+    p.yazi_renk.d[5].click()
+    next(x for x in p.efekt_izgara.kutucuklar if x.tur == "neon").click()
+    assert k.yazi["renk"] == p.yazi_renk.L[5] and k.yazi["efekt"]["tur"] == "neon"
+    # menü kısaldı, her eylem duruyor
+    m = next(x.menu() for x in p.menuBar().actions() if x.text() == "&Katman")
+    adlar = {x.text() for x in m.findChildren(QAction)} | {x.text() for x in p.findChildren(QAction)}
+    assert len(m.actions()) < 22 and {"Barkod...", "Yatay çevir", "Semboller...", "Grupla"} <= adlar
+    p._bekleyeni_yaz()
+    cek(p, "85_sade_panel")
+    kapat(p)
+
+
 def test_ag_gecisi(d, cek):
     """Ağın noktaları renklerini şekle yayar; sürüklenir, çoğaltılır, kaydedilir, çevrilir ve dışa aktarılır."""
     import agrenk
@@ -1311,8 +1369,9 @@ def test_ag_gecisi(d, cek):
     p = kur(sinif=Cizim)
     k = K.sekil_katmani("top", "elips", QPointF(200, 200), QPointF(600, 500), 1, True, QColor("#d64541"))
     p.katman_ekle(k)
-    assert not p.ag_kart.isHidden() and not p.ag_ekle_d.isHidden() and p.ag_en.isHidden()
-    p.ag_ekle()
+    assert p.ag_kart.isHidden()
+    p.dolgu_tur.d["ag"].click()
+    assert not p.ag_kart.isHidden()
 
     def ag():
         return p.s.katman().vektor["ag"]
@@ -1326,7 +1385,7 @@ def test_ag_gecisi(d, cek):
 
     def yakin(a, b, pay=40):
         return max(abs(a.red() - b.red()), abs(a.green() - b.green()), abs(a.blue() - b.blue())) < pay
-    assert p.s.agli() and p.s.ag_nokta == 5 and p.gecis_ac.isHidden() and p.ag_duzenle_d.isChecked()
+    assert p.s.agli() and p.s.ag_nokta == 5 and p.gecis_renk2.isHidden() and p.ag_duzenle_d.isChecked()
     ag()["n"][5][2] = "#3f6fd8"
     p.adim()
     assert yakin(renk([p.s.katman()], *yer_(5)), QColor("#3f6fd8")) and yakin(renk([p.s.katman()], 400, 210), QColor("#d64541"))
@@ -1365,7 +1424,7 @@ def test_ag_gecisi(d, cek):
     p.s.aktif = len(p.s.katmanlar) - 1
     p._katman_goster()
     p._vektor_yaz(ag=None)
-    assert yakin(renk([p.s.katman()], 400, 350), QColor("#d64541"), 4) and not p.gecis_ac.isHidden()
+    assert yakin(renk([p.s.katman()], 400, 350), QColor("#d64541"), 4) and p.dolgu_tur.d["duz"].isChecked() and p.ag_kart.isHidden()
     p._vektor_yaz(gecis={"renk": "#000000", "aci": 0, "daire": False})
     p.ag_ekle()
     assert ag()["n"][0][2] != ag()["n"][3][2] and not p.s.katman().vektor.get("gecis"), "renk geçişiyle başlar"
@@ -1578,7 +1637,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yuzeyler", lambda: test_yuzeyler(Path(d), cek)), ("eps", lambda: test_eps(Path(d))), ("vektorle", lambda: test_vektorle(cek)), ("ag_gecisi", lambda: test_ag_gecisi(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yuzeyler", lambda: test_yuzeyler(Path(d), cek)), ("eps", lambda: test_eps(Path(d))), ("vektorle", lambda: test_vektorle(cek)), ("sade_panel", lambda: test_sade_panel(Path(d), cek)), ("ag_gecisi", lambda: test_ag_gecisi(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

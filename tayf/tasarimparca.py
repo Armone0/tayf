@@ -7,7 +7,8 @@ from PyQt5.QtWidgets import QAbstractButton, QApplication, QGridLayout, QLabel, 
 
 import dil
 import tema
-from katman import bos, katmanlari_ciz
+import yaziefekt
+from katman import Katman, bos, katmanlari_ciz
 from parcalar import VURGU, kart
 
 TASI = "application/x-tayf-malzeme"  # soldan tuvale sürüklenen; ne olduğu Kutucuk.tasinan'da
@@ -100,6 +101,13 @@ class Kutucuk(QAbstractButton):
         s.exec_(Qt.CopyAction)
         Kutucuk.tasinan = None
         self.update()
+
+
+def efekt_ornegi(tur):
+    """Yazı efektinin küçük resmi."""
+    renk = "#ff2bd6" if tur == "neon" else "#eceaf4" if tema.KOYU else "#2747c9"
+    k = Katman("Aa", 100, 66, yazi={"metin": "Aa", "font": "Montserrat", "boy": 92, "renk": renk, "kalin": True, "italik": False, "efekt": yaziefekt.yeni(tur, renk) if tur else None})
+    return ciz([k], 200, 132, 62, 41, zemin="#15171c" if tur == "neon" else tema.DUGME if not tema.KOYU else "#4c4c56" if tur in ("golge", "kalkik") else "#2c2c31")
 
 
 class Izgara(QWidget):

@@ -15,6 +15,7 @@ import egri
 import halka
 import tema
 from agkart import Agli, AgTuvali
+from cizimpanel import SadePanel
 from desenpencere import Desenli
 from duzen import DuzenStudyo, DuzenTuvali, kutusu
 from katman import CIZIM_ARACLARI, IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
@@ -101,7 +102,7 @@ class CizimTuvali(AgTuvali, DuzenTuvali):
             c.restore()
 
 
-class Cizim(Yuzeyli, Agli, Desenli, Vektorleyen, DuzenStudyo):
+class Cizim(SadePanel, Yuzeyli, Agli, Desenli, Vektorleyen, DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
@@ -148,6 +149,7 @@ class Cizim(Yuzeyli, Agli, Desenli, Vektorleyen, DuzenStudyo):
         self._desen_kur()
         self._ag_kur()
         self._vektorle_kur()
+        self._sade_kur()
 
     def _menu_kur(self):
         super()._menu_kur()
@@ -156,6 +158,7 @@ class Cizim(Yuzeyli, Agli, Desenli, Vektorleyen, DuzenStudyo):
         self._desen_menusu(m)
         self._eylem(m, "Resmi vektöre çevir...", self.vektore_cevir)
         self._eylem(m, "Çalışma yüzeyleri...", self.yuzeyleri_duzenle)
+        self._menuyu_topla(m)
 
     def _secenek_kur(self):
         super()._secenek_kur()
@@ -199,6 +202,7 @@ class Cizim(Yuzeyli, Agli, Desenli, Vektorleyen, DuzenStudyo):
             self.yol_bas.yaz(d["bas"])
             self.yol_uzak.yaz(d["uzak"])
             self.yol_ters.setChecked(d["ters"])
+        self._sade_goster()
 
     # --- yol üzerinde yazı ---
 

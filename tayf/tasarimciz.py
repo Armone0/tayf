@@ -26,7 +26,7 @@ from sayfa import EN_COK, KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
 from tasarimmockup import MockupBolumu
-from tasarimparca import TASI, Izgara, Kutucuk, Solma, ciz
+from tasarimparca import TASI, Izgara, Kutucuk, Solma, ciz, efekt_ornegi
 from tasarimsablon import SABLONLAR
 
 PANEL_EN = 300
@@ -448,14 +448,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, MockupBolumu, Sayfa):
         self.y_kavis.degisti.connect(lambda v: self._yazi_yaz(kavis=round(v)))
         f.addWidget(self.y_harf)
         f.addWidget(self.y_kavis)
-
-        def ornek(tur):
-            k = T.yazi("Aa", 0, 0, 200, 92, "#ff2bd6" if tur == "neon" else "#eceaf4" if tema.KOYU else "#2747c9", kalin=True)
-            k.y = 66
-            k.yazi["efekt"] = yaziefekt.yeni(tur, k.yazi["renk"]) if tur else None
-            k.degisti()
-            return ciz([k], 200, 132, 62, 41, zemin="#15171c" if tur == "neon" else tema.DUGME if not tema.KOYU else "#4c4c56" if tur in ("golge", "kalkik") else "#2c2c31")
-        self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 66, 43, True, pay=0, birak=False), tur)
+        self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: efekt_ornegi(t), lambda _, t=tur: self.efekt_sec(t), 66, 43, True, pay=0, birak=False), tur)
                                                 for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 6, kartli=False)
         f.addWidget(self.efekt_izgara)
         f.addWidget(self.efekt_panel)  # öbür modüllerin Yazı görünüşü kartından
