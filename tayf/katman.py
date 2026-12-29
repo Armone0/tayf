@@ -42,6 +42,7 @@ import gecis
 import hareket
 import islem
 import klasor
+import klonpers
 import kutucek
 import miknatis
 import sac
@@ -1658,7 +1659,7 @@ def proje_oku(yol, sinif=Katman):
 
 # ---------- tuval ----------
 
-class Sahne(miknatis.Miknatisli, QWidget):
+class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
     bitti = pyqtSignal(str)         # geri alınabilir bir işlem tamamlandı
     mesaj = pyqtSignal(str)
     yazi_istendi = pyqtSignal(QPointF)
@@ -2130,7 +2131,8 @@ class Sahne(miknatis.Miknatisli, QWidget):
             yama = bos(w, h)
             d = QPainter(yama)
             if self.arac == "klon":
-                d.drawImage(QPointF(round(-x - self.klon_fark.x()), round(-y - self.klon_fark.y())), self.once)
+                fark = QPointF() if self.klon_pers else self.klon_fark  # perspektifte once önceden kaydırıldı
+                d.drawImage(QPointF(round(-x - fark.x()), round(-y - fark.y())), self.once)
                 d.setCompositionMode(QPainter.CompositionMode_DestinationIn)
             d.translate(-x, -y)
             d.fillRect(kare, g)
@@ -2249,7 +2251,7 @@ class Sahne(miknatis.Miknatisli, QWidget):
             if self.tut == "boyut" and self.foto and (self.kose_kipi or e.modifiers() & Qt.ControlModifier):
                 uzak = [(x - pos).manhattanLength() for x in self.tutamaclar()[1]["boyut"]]
                 self.tut, self.kose = "kose", (uzak.index(min(uzak)), k.koseler())
-        else:
+        elif not self._klon_kose_tut(pos):
             k = self._boyanabilir()
             if not k:
                 return
@@ -2267,8 +2269,11 @@ class Sahne(miknatis.Miknatisli, QWidget):
                     self.mesaj.emit("Önce Alt + tıkla ile kopyalanacak yeri seç.")
                     return
                 if self.klon_fark is None:
-                    self.klon_fark = self.klon_kaynak - p
+                    self.klon_fark = self._klon_farki(k, p)
                 self.once = QImage(k.im)
+                if self.klon_pers:
+                    w = k.im.width()
+                    dizi(self.once)[:, :w] = klonpers.kaydir(dizi(k.im)[:, :w], self._klon_matrisi(k), self.klon_fark)
             self.tut, self.tutulan, self.son, self.son_basinc = "boya", k, p, self.basinc
             self.secim_yerel = None if self.secim is None else k.yerel(self.secim)
             if self.arac == "leke":
@@ -2305,6 +2310,8 @@ class Sahne(miknatis.Miknatisli, QWidget):
                     uz = max(abs(d.x()), abs(d.y()))
                     q = a + QPointF(math.copysign(uz, d.x()), math.copysign(uz, d.y()))
             self.sekil = [a, q]
+        elif self.tut == "klon_kose":
+            self._klon_kose_cek(self.tuvale(pos))
         elif self.tut in KALEM:
             self._kalem_surukle(k, pos, bool(e.modifiers() & Qt.AltModifier))
         elif self.tut == "sec":
@@ -2445,6 +2452,7 @@ class Sahne(miknatis.Miknatisli, QWidget):
                 yol.addRect(r) if self.arac == "dikdortgen" else yol.addEllipse(r)
             self._karincalar(c, yol)
         self._miknatis_ciz(c, T, VURGU)
+        self._klon_izgara_ciz(c, T, VURGU)
         self._kalem_ciz(c, T)
         c.setPen(QPen(QColor("#ff4fa3"), 1))
         for e, v in self.kilavuz:
@@ -2483,7 +2491,7 @@ class Sahne(miknatis.Miknatisli, QWidget):
         if self.arac == "klon" and k and self.klon_kaynak is not None:
             q = self.klon_kaynak
             if self.klon_fark is not None and self.fare.x() >= 0:
-                q = k.matris().inverted()[0].map(self.tuvale(self.fare)) + self.klon_fark
+                q = self._klon_yeri(k, k.matris().inverted()[0].map(self.tuvale(self.fare)))
             q = (k.matris() * T).map(q)
             c.setPen(QPen(VURGU, 1.6))
             c.drawLine(q - QPointF(8, 0), q + QPointF(8, 0))
@@ -3108,7 +3116,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             self.maske_eylem = [E(m, "Saç kenarını incelt...", self.sac_incelt), E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
             m.addSeparator()
             self.tek_katman += [E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir), E(m, "Alttaki yüzeye uydur (kırışık, gölge)...", self.yuzeye_uydur),
-                                E(m, "Parlaklığa göre karıştır (Blend If)...", self.sinirla)]
+                                E(m, "Kukla bükme...", self.kukla_buk), E(m, "Parlaklığa göre karıştır (Blend If)...", self.sinirla)]
             self.eklenti_menu = m.addMenu("Eklentiler")
             self.eklenti_menu.aboutToShow.connect(self._eklenti_menu_doldur)
         m.addSeparator()
@@ -3211,15 +3219,17 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         s.setSpacing(12)
         self.kose_ac = QCheckBox("Köşelerinden çek", toolTip="Köşeler tek tek çekilir: tasarımı ekrana, tabelaya ya da kutuya oturt (Ctrl+T)", visible=False)
         self.kose_ac.clicked.connect(lambda ac: self._kose_kipi(ac))
+        self.klon_ac = QCheckBox("Perspektif", toolTip="Izgaranın köşelerini yere, duvara ya da yola oturt; kopya uzaklaştıkça küçülür, yakınlaştıkça büyür", visible=False)
+        self.klon_ac.toggled.connect(self.s.klon_perspektif)
         for o in (self.boy, self.yumusak, self.tolerans, self.kalinlik):
             o.ad.setMinimumWidth(0)
             o.ad.setMaximumWidth(108)
             o.cubuk.setMinimumWidth(48)
             o.setMaximumWidth(270)
-        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.boy, self.yumusak, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk, self.kose_ac):
+        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.boy, self.yumusak, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk, self.kose_ac, self.klon_ac):
             s.addWidget(o, 100 if isinstance(o, Kaydirici) else 0)
         s.addStretch(1)
-        for o in (self.sekil_tur, self.bitisik, self.dolu, self.renk, self.kose_ac):
+        for o in (self.sekil_tur, self.bitisik, self.dolu, self.renk, self.kose_ac, self.klon_ac):
             o.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         t.addWidget(kap)
 
@@ -3295,6 +3305,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.kurtarma_sil()
         s = self.s
         s.w, s.h, s.katmanlar, s.aktif = w, h, katmanlar, len(katmanlar) - 1
+        s.klon_duzlem = None
+        s.klon_perspektif(s.klon_pers)
         s.miknatis = s.oran = s.klon_kaynak = s.klon_fark = s.kalem = s.nokta = None
         s.sec(None)
         s.maskede = s.klasor = None
@@ -3924,6 +3936,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.tolerans.setVisible(ad == "degnek")
         self.kose_ac.setVisible(ad == "tasi" and not self.CIZIM)
         self.bitisik.setVisible(ad == "degnek")
+        self.klon_ac.setVisible(ad == "klon")
         for o in (self.sekil_tur, self.kalinlik, self.dolu):
             o.setVisible(ad == "sekil")
         self.statusBar().showMessage(KOSE_IPUCU if ad == "tasi" and self.s.kose_kipi else IPUCU[ad])
@@ -4643,6 +4656,53 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         else:
             s.katmanlar, s.aktif, k.gorunur = eski, sira, True
             self._yenile()
+
+    def kukla_buk(self):
+        """Seçili katmanın iğnelerle bükülmüş resmini üstüne koyar; aslı gizlenir."""
+        import bukme
+        s, k = self.s, self.s.katman()
+        if k.ayar or not k.gorunuyor():
+            self.statusBar().showMessage("Ayar katmanı bükülmez." if k.ayar else "Önce katmanı görünür yap.", 6000)
+            return
+        self._bekleyeni_yaz()
+        yerinde, hazir = bool(k.im and not k.pers), []  # kendi pikselinde bükülürse küçültülmüş fotoğrafın ayrıntısı kaybolmaz
+        T = k.matris() if yerinde else QTransform()
+
+        def hazirla():
+            if yerinde:
+                a = dizi(k.im)[:, :k.im.width()]
+                a = carp(a, dizi(k.maske)[:, :k.im.width()]) if k.maske else a
+            else:
+                d = k.kopya()
+                d.opaklik, d.karisim, d.stil, d.sinir, d.klasor, d.kirp = 1.0, "Normal", None, None, None, False
+                a = dizi(birlestir([d], s.w, s.h))[:, :s.w]
+            hazir.append(bukme.Kukla(a))
+            oteki = [x.kopya() for x in s.katmanlar]
+            oteki[s.aktif].gorunur = False
+            o = min(1.0, 1200 / max(s.w, s.h))
+            arka = bos(max(1, round(s.w * o)), max(1, round(s.h * o)))
+            katmanlari_ciz(arka, oteki, QTransform.fromScale(o, o), None, lambda _: o)
+            hazir.extend((arka, QTransform.fromScale(1 / o, 1 / o) * T.inverted()[0]))
+        if not self._dene("Bükülemedi", hazirla):
+            return
+        kukla, sonuc = hazir[0], []
+        if bukme.BukmePenceresi(self, *hazir).exec_() != QDialog.Accepted or not any((abs(a - b) > 0.01).any() for a, b in kukla.igneler) \
+                or not self._dene("Bükülemedi", lambda: sonuc.append(kukla.sonuc())):
+            return
+        a, (x, y) = sonuc[0]
+        yeni = k.kopya()
+        yeni.ad, yeni.yazi, yeni.vektor, yeni.maske, yeni.bagli, yeni.pers = f"{k.ad} (bükülmüş)", None, None, None, None, None
+        if not yerinde:
+            yeni.olcek, yeni.aci = 1.0, 0.0
+        h, w = a.shape[:2]
+        yeni.im = QImage(a.tobytes(), w, h, w * 4, BICIM).copy()
+        q = T.map(QPointF(x + w / 2, y + h / 2))
+        yeni.x, yeni.y = q.x(), q.y()
+        yeni.degisti()
+        s.katmanlar = [*s.katmanlar[:s.aktif + 1], yeni, *s.katmanlar[s.aktif + 1:]]
+        s.aktif, k.gorunur = s.aktif + 1, False
+        self.adim()
+        self.bildir("✓ Bükülmüş hâli yeni katmanda; aslı altında gizli duruyor")
 
     def ayna(self, yatay):
         k = self.s.katman()
