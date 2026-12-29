@@ -2066,14 +2066,11 @@ class TahtaPenceresi(AnaPencere):
         E, cubuk = self._eylem, self.menuBar()
         m = cubuk.addMenu("&Dosya")
         yeni = E(m, "Yeni tahta", self.yeni_sor, "Ctrl+N", foto=False)
-        g = self.hazir_menu = m.addMenu("Hazır tahta ekle")
-        for ad, ipucu, kur in tahtasekil.TAHTALAR:
-            E(g, ad, lambda k=kur: self.hazir_tahta(k)).setToolTip(ipucu)
         ac = E(m, "Aç...", self.ac_sor, "Ctrl+O", foto=False)
-        E(m, "Resim ekle...", self.resim_sor, "Ctrl+Shift+O")
         m.addSeparator()
         kaydet = E(m, "Kaydet", self.kaydet, "Ctrl+S")
         E(m, "Farklı kaydet...", lambda: self.kaydet(True), "Ctrl+Shift+S")
+        m.addSeparator()
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         g = self._gonder_menusu(m)
@@ -2081,47 +2078,59 @@ class TahtaPenceresi(AnaPencere):
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self.gonder(h))
             self.e_gonderler[hedef].setIcon(tema.simge(r))
         m.addSeparator()
+        ayar_yeri = m.addSeparator()  # Ayarlar iki çizginin arasına girer
         E(m, "Kapat ve ana menüye dön", self.belgeyi_kapat, "Ctrl+W", foto=False)
         E(m, "Çıkış", self.close, "Ctrl+Q", foto=False)
         m = self.duzen_menu = cubuk.addMenu("Dü&zen")
         self.e_geri = E(m, "Geri al", lambda: self.git(-1), "Ctrl+Z")
         self.e_ileri = E(m, "İleri al", lambda: self.git(1), "Ctrl+Y")
         m.addSeparator()
-        E(m, "Kes", lambda: self.kopyala(True), "Ctrl+X")
-        E(m, "Kopyala", self.kopyala, "Ctrl+C")
-        E(m, "Yapıştır", self.yapistir, "Ctrl+V")
-        E(m, "Çoğalt", self.cogalt, "Ctrl+D")
-        E(m, "Sil", self.sil, "Delete")
-        E(m, "Hepsini seç", lambda: self.s.sec({o.id for o in self.b.ogeler if not o.kilitli}), "Ctrl+A")
+        self.e_pano = [E(m, "Kes", lambda: self.kopyala(True), "Ctrl+X"), E(m, "Kopyala", self.kopyala, "Ctrl+C"), E(m, "Yapıştır", self.yapistir, "Ctrl+V"),
+                       E(m, "Çoğalt", self.cogalt, "Ctrl+D"), E(m, "Sil", self.sil, "Delete")]
         m.addSeparator()
-        E(m, "Biçimi kopyala", self.bicim_kopyala, "Ctrl+Alt+C")
-        self.e_bicim = E(m, "Biçimi yapıştır", self.bicim_yapistir, "Ctrl+Alt+V")
+        E(m, "Hepsini seç", lambda: self.s.sec({o.id for o in self.b.ogeler if not o.kilitli}), "Ctrl+A")
+        E(m, "Tahtada ara...", self.ara, "Ctrl+F")
+        m = self.oge_menu = cubuk.addMenu("&Öğe")
         k = self.sekil_menu = m.addMenu("Şekli değiştir")
         for t in T.SEKILLER:
             E(k, next(x[1] for x in ARACLAR if x and x[0] == t), lambda t=t: self.sekil_degistir(t)).setIcon(tema.simge(SIMGE.get(t, t)))
         self.e_sekle = E(m, "Kalem izini şekle çevir", self.sekle_cevir, "Shift+S")
-        k = self.hiza_menu = m.addMenu("Hizala ve dağıt")
-        for r, ad, eksen, *oran in (*HIZALA, *DAGIT):
-            E(k, ad, lambda e=eksen, o=oran: self.hizala(e, *o)).setIcon(tema.simge(r))
-        k = m.addMenu("Çevir")
-        E(k, "Yatay çevir", lambda: self.cevir(0), "Shift+H").setIcon(tema.simge("ayna_x"))
-        E(k, "Dikey çevir", lambda: self.cevir(1), "Shift+V").setIcon(tema.simge("ayna_y"))
-        E(m, "Yer ve ölçü...", self.olcu_sor, "Ctrl+Alt+O")
-        self.e_baglanti = E(m, "Bağlantı...", self.baglanti_sor, "Ctrl+Shift+K")
-        self.e_baglanti_git = E(m, "Bağlantıyı aç", lambda: self.baglantiya_git(next(iter(self.s.secim))))
         self.e_kirp = E(m, "Resmi kırp", lambda: self.s.kirpmaya_basla(next(iter(self.s.secim))))
         self.e_kirpma = E(m, "Kırpmayı geri al", lambda: self.adim(T.degistir(self.b, [T.kirpmasiz(o) for o in self.s.secililer() if o.kirp])))
         m.addSeparator()
-        E(m, "Grupla", self.grupla, "Ctrl+G")
-        E(m, "Grubu çöz", lambda: self.grupla(True), "Ctrl+Shift+G")
+        k = self.sira_menu = m.addMenu("Sırala")
+        for ad, yon, tus in (("En öne getir", 2, "Ctrl+Shift+]"), ("Öne getir", 1, "Ctrl+]"), ("Arkaya gönder", -1, "Ctrl+["), ("En arkaya gönder", -2, "Ctrl+Shift+[")):
+            E(k, ad, lambda y=yon: self.sirala(y), tus)
+        k = self.hiza_menu = m.addMenu("Hizala ve dağıt")
+        for r, ad, eksen, *oran in (*HIZALA, *DAGIT):
+            E(k, ad, lambda e=eksen, o=oran: self.hizala(e, *o)).setIcon(tema.simge(r))
+        k = self.cevir_menu = m.addMenu(dil.c("Çevir", "ayna"))
+        E(k, "Yatay çevir", lambda: self.cevir(0), "Shift+H").setIcon(tema.simge("ayna_x"))
+        E(k, "Dikey çevir", lambda: self.cevir(1), "Shift+V").setIcon(tema.simge("ayna_y"))
+        self.e_olcu = E(m, "Yer ve ölçü...", self.olcu_sor, "Ctrl+Alt+O")
+        m.addSeparator()
+        self.e_grupla = E(m, "Grupla", self.grupla, "Ctrl+G")
+        self.e_coz = E(m, "Grubu çöz", lambda: self.grupla(True), "Ctrl+Shift+G")
         self.e_kilitle = E(m, "Kilitle", self.kilitle, "Ctrl+Alt+L")
         self.e_kilitler = E(m, "Bütün kilitleri aç", self.kilitleri_ac)
         m.addSeparator()
-        for ad, yon, tus in (("En öne getir", 2, "Ctrl+Shift+]"), ("Öne getir", 1, "Ctrl+]"), ("Arkaya gönder", -1, "Ctrl+["), ("En arkaya gönder", -2, "Ctrl+Shift+[")):
-            E(m, ad, lambda y=yon: self.sirala(y), tus)
-        m.addSeparator()
-        E(m, "Tahtada ara...", self.ara, "Ctrl+F")
+        self.e_bicim_al = E(m, "Biçimi kopyala", self.bicim_kopyala, "Ctrl+Alt+C")
+        self.e_bicim = E(m, "Biçimi yapıştır", self.bicim_yapistir, "Ctrl+Alt+V")
+        self.e_baglanti = E(m, "Bağlantı...", self.baglanti_sor, "Ctrl+Shift+K")
+        self.e_baglanti_git = E(m, "Bağlantıyı aç", lambda: self.baglantiya_git(next(iter(self.s.secim))))
+        self.e_oge_yok = QAction("Önce bir öğe seç.", self, enabled=False)
+        m.aboutToShow.connect(self._oge_menusu)
+        m.aboutToHide.connect(self._oge_menusu_kapandi)
         m = self.arac_menu = cubuk.addMenu("&Araçlar")
+        araclar = m.addMenu("Araç seç")
+        m.addSeparator()
+        E(m, "Resim ekle...", self.resim_sor, "Ctrl+Shift+O")
+        e = self.e_sekiller = E(m, "Hazır şekiller...", self.sekilleri_ac, "S")
+        e.setIcon(tema.simge("sekil"))
+        e.setToolTip("Hazır şekiller (S)\nAkış şeması, ekran taslağı, simgeler ve kendi şekillerin")
+        g = self.hazir_menu = m.addMenu("Hazır tahta ekle")
+        for ad, ipucu, kur in tahtasekil.TAHTALAR:
+            E(g, ad, lambda k=kur: self.hazir_tahta(k)).setToolTip(ipucu)
         g = QActionGroup(self)
         ray = self.arac_cubugu = QToolBar("Araçlar")
         ray.setObjectName("ray")
@@ -2133,51 +2142,45 @@ class TahtaPenceresi(AnaPencere):
         for x in ARACLAR:
             if not x:
                 ray.addSeparator()
-                m.addSeparator()
+                araclar.addSeparator()
                 continue
             k, ad, tus, ipucu = x
-            e = self.e_arac[k] = E(m, ad, lambda _, k=k: self._arac(k), tus, True, grup=g)
+            e = self.e_arac[k] = E(araclar, ad, lambda _, k=k: self._arac(k), tus, True, grup=g)
             e.setToolTip(f"{ad} ({tus})\n{ipucu}")
             e.setIcon(tema.simge(SIMGE.get(k, k)))
             ray.addAction(e)
         m.addSeparator()
         E(m, "Fosforlu kalem", lambda: self._arac("kalem", True), "Shift+P").setIcon(tema.simge("vurgu"))
         self.e_duzelt = E(m, "Çizerken şekli düzelt", self._duzelt_ac, "Shift+D", True)
-        e = self.e_sekiller = E(m, "Hazır şekiller...", self.sekilleri_ac, "S")
-        e.setIcon(tema.simge("sekil"))
-        e.setToolTip("Hazır şekiller (S)\nAkış şeması, ekran taslağı, simgeler ve kendi şekillerin")
-        ray.addAction(e)
+        ray.addAction(self.e_sekiller)
         ray.addSeparator()
-        m.addSeparator()
         self.e_kilit = E(m, "Aracı bırakma", lambda _: None, "Q", True)
         self.e_kilit.setIcon(tema.simge("igne"))  # kilit simgesi öğeyi kilitlemenin
         self.e_kilit.setToolTip("Aracı bırakma (Q)\nAçıkken arka arkaya çizersin; kapalıyken her şekilden sonra Seç aracına döner.")
         ray.addAction(self.e_kilit)
-        m = gorunum = cubuk.addMenu("&Görünüm")
+        m = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
         self.e_sunum = E(m, "Sunumu başlat", self.sunum, "Shift+F5")
         self.e_sunum.setToolTip("Sunumu başlat (Shift+F5)\nÇerçeveler sırayla tam ekran gösterilir; çerçeve yoksa tahtanın tamamı")
-        self.e_izgara = E(m, "Noktalı zemin", self._izgara, "Ctrl+'", True)
+        m.addSeparator()
+        yakinlik, izgara, paneller = (m.addMenu(ad) for ad in ("Yakınlık", "Izgara ve kılavuzlar", "Paneller"))
+        self.e_izgara = E(izgara, "Noktalı zemin", self._izgara, "Ctrl+'", True)
         self.e_izgara.setChecked(True)
         self.s.izgara = True  # dışa aktarılan resme girmez
-        self.e_oturt = E(m, "Izgaraya oturt", self._oturt, "Ctrl+Shift+'", True)
-        self.e_kilavuz = E(m, "Hizalama kılavuzları", self._kilavuz, "Alt+S", True)
+        self.e_oturt = E(izgara, "Izgaraya oturt", self._oturt, "Ctrl+Shift+'", True)
+        self.e_kilavuz = E(izgara, "Hizalama kılavuzları", self._kilavuz, "Alt+S", True)
         self.e_kilavuz.setChecked(True)
-        self.e_liste = E(m, "Öğe listesi", self._liste_ac, None, True)
-        self.e_liste.setChecked(True)
-        self.e_harita = E(m, "Küçük harita", self.harita.ac, "M", True)
-        self.e_harita.setChecked(True)
-        self._yuzen_kur(m)
-        e = E(m, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
+        e = E(yakinlik, "Hepsini sığdır", self.s.sigdir, "Ctrl+0")
         d = QMenu(self.tahta_diger)
         d.addActions((self.e_izgara, self.e_oturt, d.addSeparator(), e))
         self.tahta_diger.setMenu(d)
-        E(m, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
-        E(m, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
-        E(m, "Yakınlaştır", lambda: self.s.yakinlas(1.25), "Ctrl++")
-        E(m, "Uzaklaştır", lambda: self.s.yakinlas(0.8), "Ctrl+-")
+        E(yakinlik, "Seçileni sığdır", lambda: self.s.sigdir(self.s.secililer()), "Ctrl+2")
+        E(yakinlik, "Gerçek boy", lambda: self.s.yakinlas(0), "Ctrl+1")
+        E(yakinlik, "Yakınlaştır", lambda: self.s.yakinlas(1.25), "Ctrl++")
+        E(yakinlik, "Uzaklaştır", lambda: self.s.yakinlas(0.8), "Ctrl+-")
         m = cubuk.addMenu("&Yardım")
         E(m, "Beyaz tahta eğitimi", self.egitim, "F1", foto=False)
+        self.ortak_yer = (cubuk.actions()[0].menu(), ayar_yeri), m  # Ayarlar ve Komut ara: Düzen kısa kalsın
         aktar = self._ust_aktar(aktar)
         t = self.addToolBar("Hızlı düğmeler")
         t.setMovable(False)
@@ -2208,7 +2211,13 @@ class TahtaPenceresi(AnaPencere):
             e.setIconVisibleInMenu(False)
         self.ust_cubuk, self.ust_ana = t, t.widgetForAction(aktar)
         self.ust_ana.setObjectName("ana")
-        self._panel_dugmeleri(gorunum, t)
+        self._panel_dugmeleri(paneller, t)
+        paneller.addSeparator()
+        self.e_liste = E(paneller, "Öğe listesi", self._liste_ac, None, True)
+        self.e_liste.setChecked(True)
+        self.e_harita = E(paneller, "Küçük harita", self.harita.ac, "M", True)
+        self.e_harita.setChecked(True)
+        self._yuzen_kur(paneller)
 
     def _yuzen_kur(self, m):
         c = self.yuzen = yuzen.YuzenCubuk(self.s, self._yuzen_yeri, self._yuzen_duzenle)
@@ -2252,6 +2261,28 @@ class TahtaPenceresi(AnaPencere):
         for k in ("cizgi", "dolgu"):
             c.renk_yaz(k, next((getattr(o, k) for o in S if ilgili(k, o)), None))
 
+    def _oge_isleri(self):
+        """Öğe menüsünün seçime uyan satırları."""
+        S = self.s.secililer() if self.b else []
+        oynar = bool(S) and not any(o.kilitli for o in S)
+        durum = {self.sira_menu.menuAction(): S, self.e_kilitle: S, self.e_bicim_al: S, self.cevir_menu.menuAction(): oynar, self.e_olcu: oynar,
+                 self.e_grupla: oynar and len(T.birimler(self.b, self.s.secim)) > 1, self.e_coz: oynar and any(o.grup for o in S)}
+        return [e for e in self.oge_menu.actions() if not e.isSeparator() and e.isEnabled() and durum.get(e, True)]
+
+    def _oge_menusu(self):
+        gorunen = self._oge_isleri()
+        for e in self.oge_menu.actions():
+            if not e.isSeparator():
+                e.setVisible(e in gorunen)
+        if not self.s.secim:
+            self.oge_menu.insertAction(self.oge_menu.actions()[0], self.e_oge_yok)
+
+    def _oge_menusu_kapandi(self):
+        """Gizli eylemin kısayolu çalışmaz, komut arama da onu bulmaz: menü kapanınca hepsi geri gelir."""
+        self.oge_menu.removeAction(self.e_oge_yok)
+        for e in self.oge_menu.actions():
+            e.setVisible(True)
+
     def _sag_tik(self, yer):
         if not self.b or self.s.is_:
             return
@@ -2260,13 +2291,16 @@ class TahtaPenceresi(AnaPencere):
         o = T.bul(self.b, self.s.tahtada(QPointF(yer)), self.s._pay(), True)
         if o and o.id not in self.s.secim:
             self.s.sec((o.id,))
-        m = QMenu(self)  # Düzen menüsünün yalnız şu an işe yarayan satırları
+        m = QMenu(self)  # pano ve Öğe menüsünün yalnız şu an işe yarayan satırları
         m.setAttribute(Qt.WA_DeleteOnClose)
-        for e in self.duzen_menu.actions():
-            if e.isSeparator() and m.actions() and not m.actions()[-1].isSeparator() or e.isEnabled() and not e.isSeparator() and e.shortcut().toString() != kisayol.AYARLAR:
+        gorunen = self._oge_isleri()
+        for e in (*self.e_pano, None, *self.oge_menu.actions()):
+            if e is None or e.isSeparator():
+                m.addSeparator()  # boşta kalan çizgiyi Qt göstermez
+            elif e in gorunen or e in self.e_pano and self.s.secim:
                 m.addAction(e)
-        if m.actions()[-1].isSeparator():
-            m.removeAction(m.actions()[-1])
+        if not self.s.secim:
+            m.addActions(self.duzen_menu.actions())
         m.popup(self.s.mapToGlobal(yer))
 
     def kalem_halkasi(self, q, basili=False):

@@ -6951,5 +6951,11 @@
 "Akana'da açık tahta yok. Kullanıcıdan Tayf'ın ana menüsünden Akana'yı açmasını iste.": null,
 "Kullanıcı şu an tahtada çiziyor ya da yazıyor. Birazdan yeniden dene.": null,
 "Açık Akana tahtası: {}. surum: {}\n{}": null,
-"Tahta son bakışından beri değişmiş. Önce pencere_bak bolum=tahta ile bak.": null
+"Tahta son bakışından beri değişmiş. Önce pencere_bak bolum=tahta ile bak.": null,
+"Sırala": "Arrange",
+"Araç seç": "Choose tool",
+"Yakınlık": "Zoom",
+"Izgara ve kılavuzlar": "Grid and guides",
+"Paneller": "Panels",
+"Çevir¦ayna": "Flip"
 }

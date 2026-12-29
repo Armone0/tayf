@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Akana'nın menüleri kısaldı:** Düzen menüsü 30 satırdan 9'a indi. Seçilen öğeyle ilgili işler yeni *Öğe* menüsünde ve yalnız o öğeye uyanlar görünür; araçlar, yakınlık, ızgara ve paneller alt menülerde. Ayarlar Dosya'da, Komut ara Yardım'da. Sağ tık menüsü de aynı kurala uyar. Kısayolların hepsi aynı, kendi verdiklerin de korunur.
+
 ## [2.38] - 2026-12-29
 
 ### Eklendi

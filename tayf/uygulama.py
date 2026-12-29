@@ -3027,17 +3027,23 @@ class Pencere(AnaPencere):
         self._yapay_etiketi(p)
 
     def _ayarlar_ekle(self, p, i):
-        """Düzen menüsünün sonuna Ayarlar'ı koyar."""
+        """Düzen menüsünün sonuna, ya da pencerenin `ortak_yer`inde yazan yere, Komut ara'yı ve Ayarlar'ı koyar."""
         p.ayarlari_ac = lambda bolum="gorunum": self.ayarlar_penceresi(bolum, i)
         m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Düzen")
-        m.addSeparator()
-        p._eylem(m, "Komut ara...", self.komut_ara, KOMUT_ARA, foto=False).setIcon(tema.simge("ara"))
+        yer = getattr(p, "ortak_yer", None)
+        if not yer:
+            m.addSeparator()
+        p._eylem(yer[1] if yer else m, "Komut ara...", self.komut_ara, KOMUT_ARA, foto=False).setIcon(tema.simge("ara"))
         if i:  # Ayzıt'ta "Son klasörler" var
             dosya_m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Dosya")
             son = QMenu("Son açılanlar", dosya_m)
             dosya_m.insertMenu(next(e for e in dosya_m.actions() if e.isSeparator()), son)
             dosya_m.aboutToShow.connect(lambda: self._son_isler_doldur(son, i))
-        p._eylem(m, "Ayarlar...", lambda: p.ayarlari_ac(), AYARLAR, foto=False).setIcon(tema.simge("ayarlar"))
+        e = p._eylem(m, "Ayarlar...", lambda: p.ayarlari_ac(), AYARLAR, foto=False)
+        e.setIcon(tema.simge("ayarlar"))
+        if yer:
+            m.removeAction(e)
+            yer[0][0].insertAction(yer[0][1], e)
         m = next(a.menu() for a in p.menuBar().actions() if a.text().replace("&", "") == "Yardım")
         p._eylem(m, "Güncellemeleri denetle...", self.guncelleme_penceresi, foto=False).setIcon(tema.simge("guncelle"))
 
