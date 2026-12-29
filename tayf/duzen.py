@@ -455,6 +455,7 @@ class DuzenStudyo(Studyo):
             s.addWidget(e)
             s.addWidget(o, 1)
             d.addLayout(s)
+            o.ad = e
         self.ozet_boyut, self.ozet_renk = QLabel(), QPushButton(" Renk")
         self.ozet_boyut.setWordWrap(True)
         self.ozet_renk.setAccessibleName("Arka plan rengi")
@@ -470,6 +471,7 @@ class DuzenStudyo(Studyo):
         d.addLayout(s)
         s = QHBoxLayout()
         s.setSpacing(4)
+        self.ozet_ekle = []
         for ad, simge, f, ipucu in (("Yazı", "yazi", lambda: self._arac("yazi"), "Yazı aracını seçer; tuvale tıklayıp yaz"),
                                     ("Şekil", "sekil", lambda: self._arac("sekil"), "Şekil aracını seçer; tuvalde sürükle"),
                                     ("Resim", "ac", self.resim_ekle, "Diskten resim ekler")):
@@ -477,6 +479,7 @@ class DuzenStudyo(Studyo):
             b.setToolTip(ipucu)
             b.clicked.connect(lambda _, f=f: f())
             s.addWidget(b, 1)
+            self.ozet_ekle.append(b)
         d.addSpacing(4)
         d.addLayout(s)
         self.ozet_kart.hide()

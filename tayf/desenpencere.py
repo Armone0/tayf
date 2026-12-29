@@ -5,7 +5,7 @@ import copy
 
 from PyQt5.QtCore import QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap, QTransform
-from PyQt5.QtWidgets import QCheckBox, QColorDialog, QDialog, QDialogButtonBox, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout
+from PyQt5.QtWidgets import QCheckBox, QColorDialog, QDialog, QDialogButtonBox, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 import desen
 import tema
@@ -107,15 +107,14 @@ class Desenli:
     son_sembol = ""
 
     def _desen_kur(self):
-        d = kart(self.secili_ic, "Desen")
-        self.desen_kart = d.parentWidget()
-        self.secili_ic.insertWidget(self.secili_ic.indexOf(self.vektor_panel) + 1, self.desen_kart)
-        self.desen_d, self.desen_renk_d, self.desen_sil_d = QPushButton("Desen seç..."), QPushButton(" Desenin rengi"), QPushButton("Deseni kaldır")
+        self.desen_kart = QWidget(objectName="bosluk")  # panelde Dolgu kartının içinde
+        d = QVBoxLayout(self.desen_kart)
+        d.setContentsMargins(0, 0, 0, 0)
+        self.desen_d, self.desen_renk_d = QPushButton("Desen seç..."), QPushButton(" Desenin rengi")
         self.desen_d.setToolTip("Şeklin içine döşenir; dolgu rengi arkasında kalır")
         self.desen_renk_d.setToolTip("Bütün deseni tek renk yapar")
         self.desen_d.clicked.connect(lambda: self.desen_sec())
         self.desen_renk_d.clicked.connect(lambda: self._desen_rengi())
-        self.desen_sil_d.clicked.connect(lambda: self._vektor_yaz(desen=None))
         self.desen_olcek = Kaydirici("Boy", 5, 400, 1, 100, arac=True, birim="%")
         self.desen_bosluk = Kaydirici("Boşluk", -50, 200, 1, 0, arac=True, birim="%")
         self.desen_aci = Kaydirici("Açı", 0, 359, 1, 0, arac=True, birim="°")
@@ -123,8 +122,8 @@ class Desenli:
         for ad, o in (("olcek", self.desen_olcek), ("bosluk", self.desen_bosluk), ("aci", self.desen_aci)):
             o.degisti.connect(lambda v, ad=ad: self._desen_yaz(**{ad: v}))
         self.desen_tugla.clicked.connect(lambda v: self._desen_yaz(tugla=v))
-        self.desen_ayar = self.desen_renk_d, self.desen_olcek, self.desen_bosluk, self.desen_aci, self.desen_tugla, self.desen_sil_d
-        for o in (self.desen_d, *self.desen_ayar):
+        self.desen_diger = self.desen_bosluk, self.desen_aci, self.desen_tugla
+        for o in (self.desen_d, self.desen_renk_d, self.desen_olcek, *self.desen_diger):
             d.addWidget(o)
         d = kart(self.secili_ic, "Sembol")
         self.sembol_kart = d.parentWidget()
@@ -145,12 +144,12 @@ class Desenli:
         k = self.s.katman() if self.s.w else None
         v = (k and k.vektor) or {}
         d, b = v.get("desen"), v.get("sembol")
-        self.desen_kart.setVisible(bool(v) and not b and any(y["kapali"] for y in v["yollar"]))
+        self.desen_kart.setVisible(bool(d) and not v.get("ag"))
         self.sembol_kart.setVisible(bool(b))
-        self.desen_d.setText(d["ad"] + "..." if d else "Desen seç...")
-        for o in self.desen_ayar:
-            o.setVisible(bool(d))
+        for o in self.desen_diger:
+            o.setVisible(self.diger_acik)
         if d:
+            self.desen_d.setText(d["ad"] + "...")
             for ad, o in (("olcek", self.desen_olcek), ("bosluk", self.desen_bosluk), ("aci", self.desen_aci)):
                 o.yaz(d[ad])
             self.desen_tugla.setChecked(d["tugla"])
@@ -227,7 +226,7 @@ class Desenli:
         r = kutusu(L)
         d = desen.yeni(ad, r.width(), r.height(), [desen.parca(k, r.center()) for k in L])
         if self._dene("Kaydedilemedi", lambda: self._kitap("desenler", desen_oku).yaz(ad, d)):
-            self.s.mesaj.emit(f'"{ad}" kaydedildi. Bir şekil seç, sağdaki Desen seç düğmesinden uygula.')
+            self.s.mesaj.emit(f'"{ad}" kaydedildi. Bir şekil seç, sağdaki Dolgu kartından Desen türünü seç.')
 
     # --- sembol ---
 
