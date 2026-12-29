@@ -141,7 +141,7 @@
   {"id": "videokurgu", "ad": "Video: bölme ve kısaltma", "m": "video", "d": "bitti", "bekler": ["videomodul"], "pr": 186},
   {"id": "videogecis", "ad": "Video: geçiş, hız, renk, dikey video, fotoğraf", "m": "video", "d": "bitti", "bekler": ["videoyazi"], "not": "Kareyi dondurma ve hazır görünümler de var.", "pr": 188},
   {"id": "videoyazi", "ad": "Video: yazı ve altyazı", "m": "video", "d": "bitti", "bekler": ["videokurgu"], "pr": 187, "not": "Hazır biçimler, hareketli yazı, SRT dosyası."},
-  {"id": "hiz", "ad": "Hızlandırma", "m": "ortak", "d": "bitti", "ilgili": ["videohiz"], "not": "Büyük ekranda yavaş kalan tuvaller: Ülgen, Tulpar, Ulukayın, Umay, Akana, Mergen.", "pr": 221},
+  {"id": "hiz", "ad": "Hızlandırma", "m": "ortak", "d": "bitti", "ilgili": ["videohizlandirma"], "not": "Büyük ekranda yavaş kalan tuvaller: Ülgen, Tulpar, Ulukayın, Umay, Akana, Mergen.", "pr": 221},
   {"id": "menuisik", "ad": "Ana menüde akan ışık ve animasyonlar", "m": "ortak", "d": "bitti", "ilgili": ["anamenu", "hiz"], "not": "Logonun renklerinde ışık; sırayla gelen, kalkan kartlar. Ayarlar'dan kapanır.", "pr": 229},
   {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
@@ -238,7 +238,7 @@
   {"id": "videokadraj", "ad": "Video: Kadrajın seçilen şeyi izlemesi", "m": "video", "d": "bitti", "bekler": ["videokilit"], "pr": 215},
   {"id": "videodizi", "ad": "Video: Resim dizisi ve başka programa aktarma", "m": "video", "d": "bitti", "bekler": ["videokadraj"], "not": "XML ve EDL kesmeleri, sırayı, hızı ve ses düzeyini taşır; renk, efekt ve yazılar taşınmaz", "pr": 216},
   {"id": "videokarisim", "ad": "Video: İkinci ekranda önizleme, ayrı ses düğmeleri", "m": "video", "d": "bitti", "bekler": ["videodizi"], "pr": 217},
-  {"id": "videohiz", "ad": "Video: Hızlandırma", "m": "video", "d": "bitti", "bekler": ["videokarisim"], "not": "Ağır efektler ve dışa aktarma işlemcinin çekirdeklerine bölünür", "pr": 218},
+  {"id": "videohizlandirma", "ad": "Video: Hızlandırma", "m": "video", "d": "bitti", "bekler": ["videokarisim"], "not": "Ağır efektler ve dışa aktarma işlemcinin çekirdeklerine bölünür", "pr": 218},
   {"id": "5.8", "ad": "Hareketli gönderi: GIF ve kısa MP4", "m": "tasarim", "d": "bitti", "ilgili": ["tasarimmodul"], "not": "Hazır giriş, çıkış ve sürekli hareketler, sayfa geçişi, tuvalde önizleme. MP4 sessizdir.", "pr": 142}
 ]},
 {"id":"faz6","no":"Faz 6","ad":"Ayzıt ve kütüphane","tarih":"","ozet":"Öne alındı ve neredeyse bitti; geriye RAW'ı daha çok gerçek dosyayla denemek kaldı.","isler":[
