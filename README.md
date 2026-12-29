@@ -11,7 +11,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
 [![License](https://img.shields.io/badge/license-GPL--3.0-3DA66B)](LICENSE)
 
-<img src="docs/screenshots/demo.gif" alt="A tour of Tayf: the main menu, then its ten modules for photos, layers, design, vector drawing, pixel art, whiteboards, pages, PDF, music and video" width="100%">
+<img src="docs/screenshots/demo.gif" alt="A tour of Tayf: the main menu, then its eleven modules for photos, layers, design, vector drawing, pixel art, whiteboards, pages, PDF, music, file conversion and video" width="100%">
 
 [All features](docs/features.md) · [Use it with AI assistants](docs/ai-assistants.md) · [Roadmap (Turkish)](https://armone0.github.io/tayf/yol-haritasi/) · **[Türkçe](README.tr.md)**
 
@@ -22,7 +22,7 @@
 
 ## What is it?
 
-Tayf (Turkish for "spectrum") puts ten creative tools in one app. You pick one from the main menu and only that one opens. **Gönder** (Send) moves your work to another module, for example from the photo editor to a poster, or from a song to a video.
+Tayf (Turkish for "spectrum") puts eleven creative tools in one app. You pick one from the main menu and only that one opens. **Gönder** (Send) moves your work to another module, for example from the photo editor to a poster, or from a song to a video.
 
 The modules take their names from Turkic mythology, epics and old texts:
 
@@ -37,6 +37,7 @@ The modules take their names from Turkic mythology, epics and old texts:
 | **Ulukayın** | Pages: magazines, brochures, CMYK PDF for print | The world tree that joins earth and sky |
 | **Bitig** | PDF: edit text, sign, merge, redact | The Old Turkic word for "writing, book" |
 | **Korkut** | Music: patterns, piano roll, mixer, VST3 | Dede Korkut, the legendary father of the kopuz lute |
+| **Alaz** | Converter: images, documents, PDF, sound and video in bulk | Alaz Khan, the spirit of fire, which turns whatever it touches into something else |
 | **Tepegöz** | Video: cutting, titles, color, MP4 | The one-eyed giant of the Dede Korkut stories |
 
 <table>
@@ -72,6 +73,8 @@ Or install it by hand:
 1. Open the [latest release](https://github.com/Armone0/tayf/releases/latest) and download the file that ends in `-windows.zip`. It is about 500 MB because the AI models are included. You do not need Python.
 2. Extract the zip to a folder.
 3. Run `Tayf.exe`.
+
+Later versions: **Yardım > Güncellemeleri denetle** (Help > Check for updates).
 
 > Windows may warn you because the app is not digitally signed. To continue, choose **More info > Run anyway**, or run Tayf from source instead.
 

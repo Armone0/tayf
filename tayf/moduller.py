@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 
 VERI = Path.home() / ".foto_duzenleyici"
-# Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta, 9 video. (ad, simge, tür, ne işe yarar, adı nereden)
+# Sırası her yerde aynıdır: 0 fotoğraf, 1 stüdyo, 2 çizim, 3 sayfa, 4 müzik, 5 PDF, 6 piksel, 7 tasarım, 8 beyaz tahta, 9 video, 10 çevirici. (ad, simge, tür, ne işe yarar, adı nereden)
 MODULLER = (
     ("Ayzıt", "ayarlar", "Fotoğraf", "Işık, renk, maske ve onarım", "Adını güzellik tanrıçasından alır."),
     ("Ülgen", "katmanlar", "Katmanlar", "Fotoğraf birleştirme, afiş, arka plan silme", "Adını kat kat göğün yaratıcısından alır."),
@@ -16,9 +16,10 @@ MODULLER = (
     ("Mergen", "pikseller", "Piksel", "Piksel çizim: simge, karakter, oyun resmi", "Adını okunu şaşırmayan bilge nişancıdan alır."),
     ("Umay", "tasarim", "Tasarım", "Hazır şablonla gönderi, hikâye, afiş", "Adını bereket tanrıçası Umay'dan alır."),
     ("Akana", "tahta", "Beyaz tahta", "Akış şeması, kroki, not: elle çizilmiş gibi", "Adını sonsuz sudan çıkıp yaratma ilhamı veren Ak Ana'dan alır."),
-    ("Tepegöz", "video", "Video", "Kes, yazı ve müzik ekle, MP4 kaydet", "Adını Dede Korkut'un tek gözlü devinden alır: kamera gibi."))
+    ("Tepegöz", "video", "Video", "Kes, yazı ve müzik ekle, MP4 kaydet", "Adını Dede Korkut'un tek gözlü devinden alır: kamera gibi."),
+    ("Alaz", "cevir", "Çevirici", "Görsel, PDF, Word, ses ve videoyu başka biçime çevir", "Adını ateşin ruhu Alaz Han'dan alır: ateş, değdiğini başka bir şeye çevirir."))
 # Soldan sağa dallar, yukarıdan aşağı kartları: sayı MODULLER'deki sıradır, yazı daha yapılmamış modül. Renkler logodaki sıradadır.
-DALLAR = (("Görsel", (1, 0, 7, "Mockup")), ("Çizim", (2, 6, 8, "Arayüz")), ("Yazı", (3, 5)), ("Ses ve video", (4, 9, "Hareket")))
+DALLAR = (("Görsel", (1, 0, 7)), ("Çizim", (2, 6, 8, "Arayüz")), ("Yazı", (3, 5, 10)), ("Ses ve video", (4, 9, "Hareket")))
 
 
 def kanal(veri):

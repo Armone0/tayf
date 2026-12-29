@@ -4,11 +4,11 @@
 
 The interface is in Turkish for now, so menu names on this page are given in Turkish with their meaning.
 
-[Main menu](#main-menu-and-shared-features) · [Ayzıt: photo](#ayzıt-photo) · [Ülgen: layers](#ülgen-layers) · [Umay: design](#umay-design) · [Tulpar: vector](#tulpar-vector) · [Mergen: pixel art](#mergen-pixel-art) · [Akana: whiteboard](#akana-whiteboard) · [Ulukayın: pages](#ulukayın-pages) · [Bitig: PDF](#bitig-pdf) · [Korkut: music](#korkut-music) · [Tepegöz: video](#tepegöz-video)
+[Main menu](#main-menu-and-shared-features) · [Ayzıt: photo](#ayzıt-photo) · [Ülgen: layers](#ülgen-layers) · [Umay: design](#umay-design) · [Tulpar: vector](#tulpar-vector) · [Mergen: pixel art](#mergen-pixel-art) · [Akana: whiteboard](#akana-whiteboard) · [Ulukayın: pages](#ulukayın-pages) · [Bitig: PDF](#bitig-pdf) · [Korkut: music](#korkut-music) · [Alaz: converter](#alaz-converter) · [Tepegöz: video](#tepegöz-video)
 
 ## Main menu and shared features
 
-<img src="ekran/menu.jpg" alt="The main menu: ten modules on four branches" width="100%">
+<img src="ekran/menu.jpg" alt="The main menu: eleven modules on four branches" width="100%">
 
 - Only the module you pick opens. **Ana menü** (Main menu, `Ctrl+Home`) takes you back, and open work waits for you.
 - **Gönder** (Send) moves work between modules.
@@ -72,11 +72,17 @@ The interface is in Turkish for now, so menu names on this page are given in Tur
 
 - Draw corners and curves with the pen, and edit the points later
 - Unite, subtract and intersect shapes
+- **Text on a path:** text follows a curve or the edge of a shape, and both stay editable
+- **Brushes and variable width:** strokes stay editable lines, with tapered ends, a calligraphy tip or pen pressure
+- **Patterns and symbols:** fill shapes with patterns, including your own. Change a symbol and all its copies change
+- **Gradient mesh:** colors placed inside a shape blend into each other
+- **Artboards:** several sizes side by side in one drawing, each exported to its own file
+- **Image to vector:** turn a logo, a signature or a photo into editable shapes
 - Text effects such as gradient, shadow, outline and neon, curved text, and text to shapes
 - Multiple selection, groups, locking, alignment, even spacing, grid and rulers
 - Ready-made icons, two-color gradients, photos inside shapes, dashed lines and arrowheads
 - Right-click an empty spot to open tools and colors in a ring around the cursor
-- Opens SVG with editable shapes, text and groups. Saves SVG, PNG and JPEG
+- Opens SVG with editable shapes, text and groups. Saves SVG, EPS, PNG and JPEG
 
 ## Mergen: pixel art
 
@@ -143,6 +149,18 @@ The PDF you open is never changed. Saving makes a new file.
 - Automation, audio clips, microphone recording, MIDI keyboards and VST3 plugins
 - Your computer keyboard works as a piano
 - Opens and saves WAV, MP3, FLAC, OGG and MIDI, and exports each mixer track separately
+
+## Alaz: converter
+
+<img src="ekran/cevirici.jpg" alt="Alaz: files sorted by type, with a choice of what to do for each type" width="100%">
+
+- Drop in files or a folder. Tayf sorts them by type, and you choose what happens to each type. The originals never change
+- **Images:** open JPEG, PNG, WebP, TIFF, BMP, GIF, ICO, SVG and RAW. Save as JPEG, PNG, WebP, TIFF, BMP, ICO or PDF
+- **Documents:** Word (DOCX), HTML, Markdown and plain text to PDF, DOCX, HTML, Markdown, text or page images. You do not need Word. Anything that could not be converted exactly is listed
+- **PDF:** to images, Word or plain text, or a smaller PDF
+- **Sound:** open MP3, WAV, FLAC, OGG, M4A, AAC and WMA. Save as MP3, WAV, FLAC or OGG
+- **Video:** convert to MP4, make it smaller, turn it into a GIF or keep only the sound
+- **One PDF:** combine images, documents and PDFs in the order you choose
 
 ## Tepegöz: video
 

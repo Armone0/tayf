@@ -431,6 +431,20 @@ def video_egitimi(p):
     ])
 
 
+def cevir_egitimi(p):
+    """Kendi dosyalarıyla yapılır; bir şey yazılması çevir düğmesine kalır."""
+    Egitim(p, [
+        ("Alaz: dosya çevirici", "Burada dosyalarını topluca başka biçime çevirirsin. Asılları hiç değişmez, yenileri ayrı klasöre yazılır.", lambda: [], None, None),
+        ("Dosya ekle", "Dosyaları ya da bir klasörü buraya sürükle; <b>Dosya ekle</b> düğmesi de olur. Türleri karışık olabilir.",
+         lambda: [p.s], None, lambda: bool(p.isler)),
+        ("Ne olacağını seç", "Dosyaların türüne göre raflara ayrılır. Her rafta <b>Ne olsun?</b> yanından biçimi seç; kalitesi ve boyu rafın sağ üstünde. Kaydedilecek yer altta.",
+         lambda: [p.alan], None, None),
+        ("Tek PDF", "İki ve daha çok dosya PDF olacaksa <b>Hepsi tek PDF olsun</b> çıkar: hepsi tek rafta toplanır. Sırasını raftaki oklar ya da <b>Alt</b> ile ok tuşları değiştirir.", lambda: [p.serit], None, None),
+        ("Çevir", "Düğmeye bas; her dosyanın durumu altında yazar. Birebir çevrilemeyen bir şey varsa rafının altına yazılır. Dosyaya çift tıklayınca klasörü açılır. Hepsi bu!",
+         lambda: [p.baslat_d], None, None),
+    ])
+
+
 def tahta_egitimi(p):
     """Boş tahtada ya da açık işin üstünde yapılır; her adım geri alınabilir."""
     if not p.b:
@@ -492,7 +506,7 @@ def tasarim_egitimi(p):
         ("Sayfa ekle", "Alttaki <b>+</b> yeni sayfa açar; kaydırmalı gönderi ve sunum böyle hazırlanır.",
          lambda: [p.sayfa_kap], basla("sablon"), lambda: len(p.sayfalar) > ilk["sayfa"]),
         ("Boyutu değiştir", "Üstteki <b>Boyut</b>, gönderini hikâyeye ya da afişe uyarlar.", lambda: [p.ust_ana], None, None),
-        ("Paylaş", "<b>Dışa aktar</b> PNG, JPEG ya da PDF yapar. <b>Gönder</b> tasarımı öbür modüllere taşır. Hepsi bu!",
+        ("Paylaş", "<b>Dışa aktar</b> PNG, JPEG ya da PDF yapar. <b>Gönder</b> tasarımı öbür modüllere taşır, soldaki <b>Mockup</b> ürünün üstünde gösterir. Hepsi bu!",
          lambda: [p.ust_ana], None, None),
     ])
 

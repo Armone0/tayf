@@ -87,8 +87,8 @@ def _yazi(k, sigdir):
 def _vektor(k):
     """Vektör katmanın öğeleri; tahtanın çizemeyeceği bir şeyse None."""
     v = k.vektor
-    if v.get("gecis") or len(v["yollar"]) > 1 and v["dolgu"] and _ic_ice(v["yollar"]):
-        return None  # renk geçişi ve ortası delik şekil tahtada yok
+    if any(v.get(a) for a in ("gecis", "ag", "desen", "sembol", "profil")) or v.get("yassi") is not None or len(v["yollar"]) > 1 and v["dolgu"] and _ic_ice(v["yollar"]):
+        return None  # renk geçişi, desen, sembol, değişken kalınlık ve ortası delik şekil tahtada yok
     M, L = k.matris(), []
     kesik = v.get("kesik")
     stil = "duz" if not kesik or not v["cizgi"] else kesik if isinstance(kesik, str) else "nokta" if kesik[0] < 0.6 else "kesik"

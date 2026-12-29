@@ -1,31 +1,111 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Çizim bölümü. Belge, katman, geçmiş ve dışa aktarma Katman Stüdyosu ile ortaktır."""
+import itertools
+import re
 from pathlib import Path
 
+import numpy as np
 from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor
-from PyQt5.QtWidgets import QColorDialog, QFileDialog
+from PyQt5.QtGui import QBrush, QColor, QTransform
+from PyQt5.QtWidgets import QCheckBox, QColorDialog, QComboBox, QFileDialog, QMessageBox, QPushButton, QSizePolicy
 
 import dosya
+import egri
 import halka
 import tema
-from duzen import DuzenStudyo, kutusu
-from katman import IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban
+from agkart import Agli, AgTuvali
+from desenpencere import Desenli
+from duzen import DuzenStudyo, DuzenTuvali, kutusu
+from katman import CIZIM_ARACLARI, IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
+from parcalar import Kaydirici, kart
+from vektorlepencere import Vektorleyen
+from yuzey import Yuzeyli, kes, yuzey_cerceveleri, yuzeyler
 
 
 # Halkadaki araçlar: (araç, şekil türü, ad, simge)
-HALKA_ARACLARI = (("kalem", "", "Kalem", "kalem"), ("sekil", "cizgi", "Çizgi", "cizgi"), ("sekil", "ok", "Ok", "ok"), ("sekil", "dikdortgen", "Dikdörtgen", "kutu"),
+HALKA_ARACLARI = (("kalem", "", "Kalem", "kalem"), ("vfirca", "", "Fırça", "firca"), ("sekil", "cizgi", "Çizgi", "cizgi"), ("sekil", "ok", "Ok", "ok"), ("sekil", "dikdortgen", "Dikdörtgen", "kutu"),
                   ("sekil", "elips", "Elips", "daire"), ("yazi", "", "Yazı", "yazi"), ("damlalik", "", "Damlalık", "damlalik"), ("tasi", "", "Taşı", "tasi"))
 RENKLER = (("#16141c", "Siyah"), ("#ffffff", "Beyaz"), ("#8c8a92", "Gri"), ("#d64541", "Kırmızı"), ("#e8a33d", "Turuncu"), ("#f6d25a", "Sarı"),
            ("#35a66f", "Yeşil"), ("#2e8c94", "Turkuaz"), ("#3f6fd8", "Mavi"), ("#8a4aa8", "Mor"), ("#f06fa4", "Pembe"))
 
 
-class Cizim(DuzenStudyo):
+def firca_izi(iz, kalinlik, renk, profil, yassi, pay):
+    """Elle çizilen iz -> şekil katmanı. iz: [(yer, basınç)]; basınç değiştiyse kalınlığı o belirler. pay: düzleştirirken en çok sapma, piksel."""
+    n, basinc = np.array([[q.x(), q.y()] for q, _ in iz], float), np.array([b for _, b in iz])
+    uz = np.r_[0, np.cumsum(np.hypot(*np.diff(n, axis=0).T))]
+    if uz[-1] < 0.5:  # tıklama: nokta
+        k = sekil_katmani("Fırça", "elips", iz[0][0] - QPointF(kalinlik, kalinlik) / 2, iz[0][0] + QPointF(kalinlik, kalinlik) / 2, 1, True, renk)
+        return k
+    if basinc.min() < 0.999:
+        yer = np.linspace(0, 1, 25)
+        profil = [[round(float(t), 3), round(float(b), 3)] for t, b in zip(yer, np.interp(yer * uz[-1], uz, basinc))]
+    if len(n) > 4:  # elin titremesi
+        ic = np.pad(n, ((2, 2), (0, 0)), mode="edge")
+        n[1:-1] = sum(ic[i:i + len(n)] for i in range(5))[1:-1] / 5
+    k = vektor_katmani("Fırça", [egri.uydur(n, pay)], None, renk.name(), kalinlik)
+    k.vektor.update(profil=profil, yassi=yassi, kose="yuvarlak")
+    k.oturt()
+    return k
+
+
+class CizimTuvali(AgTuvali, DuzenTuvali):
+    firca_cizildi = pyqtSignal(list)
+    yuzeyli = False
+    iz = None  # süren fırça vuruşu: [(tuvaldeki yer, basınç)]
+    profil, yassi, duzlestir = egri.PROFILLER["Sivri uçlar"], None, 40
+
+    def mousePressEvent(self, e):
+        if self.arac == "vfirca" and e.button() == Qt.LeftButton and self.w and not self.tut:
+            self.iz = [(self.tuvale(e.localPos()), self.basinc)]
+            self.update()
+        else:
+            super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self.iz and self.tut != "el":
+            self.fare = e.localPos()
+            self.iz.append((self.tuvale(self.fare), self.basinc))
+            self.update()
+        else:
+            super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if self.iz and e.button() == Qt.LeftButton:
+            iz, self.iz = self.iz, None
+            self.firca_cizildi.emit(iz)
+        else:
+            super().mouseReleaseEvent(e)
+
+    @property
+    def kareli(self):
+        """Tuvalin zemini; yüzeylerin arası masanın kendisidir."""
+        return QBrush(QColor(tema.TUVAL)) if self.yuzeyli else self._kareli
+
+    @kareli.setter
+    def kareli(self, b):
+        self._kareli = b
+
+    def firca_katmani(self, iz):
+        return firca_izi(iz, self.kalinlik, self.renk, self.profil, self.yassi, (0.6 + self.duzlestir / 100 * 6) / self.olcek())
+
+    def ust_ciz(self, c, T):
+        super().ust_ciz(c, T)
+        self.ag_ciz(c, T)
+        yuzey_cerceveleri(c, T, self.katmanlar, self.katman())
+        if self.iz:
+            c.save()
+            c.setRenderHint(c.Antialiasing)
+            c.setTransform(T, True)
+            self.firca_katmani(self.iz).ciz(c)
+            c.restore()
+
+
+class Cizim(Yuzeyli, Agli, Desenli, Vektorleyen, DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
-    EK_UZANTI = (".svg", ".svgz")
+    EK_UZANTI, SAHNE, SERIT = (".svg", ".svgz"), CizimTuvali, (*CIZIM_ARACLARI, "vfirca")
     gonderildi = pyqtSignal(int, int, list)
     sayfaya_gonderildi = pyqtSignal(int, int, list)
 
@@ -33,11 +113,143 @@ class Cizim(DuzenStudyo):
         super().__init__()
         self._renk_yaz(QColor(tema.VURGU))
         self._arac("tasi")
+        self.s.firca_cizildi.connect(self.firca_ekle)
         self.s.halka_istendi.connect(lambda q: self.kalem_halkasi(q, True))
 
     def _arac(self, ad):
+        self.s.iz = None
+        self.s.ag_kipi = self.s.ag_kipi and ad == "tasi"
         super()._arac(ad)
+        self.kalinlik.setVisible(ad in ("sekil", "vfirca"))
+        for o in (self.uc_profil, self.uc_duz):
+            o.setVisible(ad == "vfirca")
         self.statusBar().showMessage(IPUCU[ad] + (" · Boş yere sağ tık: araçlar ve renkler" if ad == "kalem" else " · Sağ tık: araçlar ve renkler"))
+
+    def _panel_kur(self):
+        super()._panel_kur()
+        d = kart(self.secili_ic, "Yol üzerinde yazı")
+        self.yol_kart = d.parentWidget()
+        self.secili_ic.insertWidget(1, self.yol_kart)
+        self.yola_d, self.yoldan_d = QPushButton(tema.simge("yazi"), " Seçili yola oturt"), QPushButton("Yoldan ayır")
+        self.yola_d.setToolTip("Yazıyı birlikte seçili çizginin ya da şeklin kenarına dizer; yazı da yol da sonradan düzenlenir")
+        self.yoldan_d.setToolTip("Yazı düz olur; oturduğu çizgi ayrı katman olarak geri gelir")
+        self.yola_d.clicked.connect(lambda: self.yola_oturt())
+        self.yoldan_d.clicked.connect(lambda: self.yoldan_ayir())
+        self.yol_bas = Kaydirici("Yoldaki yeri", 0, 100, 0.1, 50, arac=True, birim="%")
+        self.yol_uzak = Kaydirici("Yoldan uzaklık", -200, 200, 1, 0, arac=True, birim="%")
+        self.yol_uzak.setToolTip("Yazı boyunun yüzdesi; eksi: yolun öbür yanına geçer")
+        self.yol_ters = QCheckBox("Yolun öbür yanında")
+        self.yol_ters.setToolTip("Yazı ters yönde ilerler: çemberin dışından içine geçer")
+        self.yol_bas.degisti.connect(lambda v: self._yol_yaz(bas=v))
+        self.yol_uzak.degisti.connect(lambda v: self._yol_yaz(uzak=v))
+        self.yol_ters.clicked.connect(lambda ac: self._yol_yaz(ters=ac, bas=100 - self.yol_bas.deger()))
+        for o in (self.yola_d, self.yol_bas, self.yol_uzak, self.yol_ters, self.yoldan_d):
+            d.addWidget(o)
+        self._desen_kur()
+        self._ag_kur()
+        self._vektorle_kur()
+
+    def _menu_kur(self):
+        super()._menu_kur()
+        m = next(x.menu() for x in self.menuBar().actions() if x.text() == "&Katman")
+        self._eylem(m, "Yazıyı seçili yola oturt", self.yola_oturt)
+        self._desen_menusu(m)
+        self._eylem(m, "Resmi vektöre çevir...", self.vektore_cevir)
+        self._eylem(m, "Çalışma yüzeyleri...", self.yuzeyleri_duzenle)
+
+    def _secenek_kur(self):
+        super()._secenek_kur()
+        self.uc_profil, self.uc_duz = QComboBox(), Kaydirici("Düzleştirme", 0, 100, 1, CizimTuvali.duzlestir, arac=True, birim="%")
+        for ad in ("Düzgün kalınlık", *egri.PROFILLER, "Kaligrafi ucu"):
+            self.uc_profil.addItem(ad)
+        self.uc_profil.setAccessibleName("Fırçanın ucu")
+        self.uc_profil.setCurrentText("Sivri uçlar")
+        self.uc_profil.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.uc_profil.currentTextChanged.connect(self._uc_sec)
+        self.uc_duz.setToolTip("Yükseldikçe elin titremesi gider, çizgi az noktayla yumuşar")
+        self.uc_duz.degisti.connect(lambda v: setattr(self.s, "duzlestir", v))
+        self.uc_duz.ad.setMinimumWidth(0)
+        self.uc_duz.cubuk.setMinimumWidth(48)
+        self.uc_duz.setMaximumWidth(270)
+        i = self.arac_ic.indexOf(self.kalinlik)
+        self.arac_ic.insertWidget(i, self.uc_profil)
+        self.arac_ic.insertWidget(i + 2, self.uc_duz, 100)
+
+    def _uc_sec(self, ad):
+        self.s.profil, self.s.yassi = egri.PROFILLER.get(ad), egri.YASSI if ad == "Kaligrafi ucu" else None
+
+    def firca_ekle(self, iz):
+        k, adlar = self.s.firca_katmani(iz), {k.ad for k in self.s.katmanlar}
+        k.ad = next(a for n in itertools.count(1) if (a := f"Fırça {n}" if n > 1 else "Fırça") not in adlar)
+        self.katman_ekle(k)
+
+    def _yer_goster(self):
+        super()._yer_goster()
+        self._desen_goster()
+        self._ag_goster()
+        self._vektorle_goster()
+        y, yol = self._yazi_ve_yol()
+        yolda = bool(y and y.yazi.get("yol"))
+        self.yol_kart.setVisible(bool(y and (yol or yolda)))
+        self.yola_d.setVisible(bool(yol))
+        for o in (self.yol_bas, self.yol_uzak, self.yol_ters, self.yoldan_d):
+            o.setVisible(yolda)
+        if yolda:
+            d = y.yazi["yol"]
+            self.yol_bas.yaz(d["bas"])
+            self.yol_uzak.yaz(d["uzak"])
+            self.yol_ters.setChecked(d["ters"])
+
+    # --- yol üzerinde yazı ---
+
+    def _yazi_ve_yol(self):
+        """Seçimdeki tek yazı ve tek şekil; olmayan None."""
+        s = self.s.oynayan() if self.s.w else []
+        y, v = [k for k in s if k.yazi], [k for k in s if k.vektor]
+        return y[0] if len(y) == 1 else None, v[0] if len(v) == 1 and len(y) == 1 else None
+
+    def yola_oturt(self):
+        """Açık çizgi yazının yolu olur, kapalı şekil yerinde kalır. Yolun noktaları Kalem ile düzenlenir."""
+        self.s.kalem_birak()
+        self._bekleyeni_yaz()
+        k, v = self._yazi_ve_yol()
+        if not v:
+            self.s.mesaj.emit("Bir yazı ile bir çizgi ya da şekli birlikte seç: Shift ile tıkla.")
+            return
+        T = v.matris()
+        yer = T.map(yol_kur(v.vektor))
+        bas, ters = egri.yazi_yeri(yer)
+        k.x, k.y, k.aci = v.x, v.y, 0.0
+        T = T * QTransform.fromTranslate(-k.x, -k.y) * QTransform.fromScale(1 / k.olcek, 1 / k.olcek)
+        k.yazi = {**k.yazi, "kavis": 0, "yol": {"yollar": egri.tasi(v.vektor["yollar"], T), "bas": bas, "ters": ters, "uzak": 8, "kok": [0.0, 0.0]}}
+        k.oturt()
+        if not all(y["kapali"] for y in v.vektor["yollar"]):
+            self.s.katmanlar = [x for x in self.s.katmanlar if x is not v]
+        self.s.aktif, self.s.ek = next(i for i, x in enumerate(self.s.katmanlar) if x is k), []
+        k.grup = 0
+        self.adim()
+        self.s.mesaj.emit("Yazı yola oturdu. Yolun noktalarını Kalem ile çekebilirsin.")
+
+    def _yol_yaz(self, **d):
+        k = self._yazi_ve_yol()[0]
+        if k and k.yazi.get("yol"):
+            self._yazi_uygula(k, {"yol": {**k.yazi["yol"], **d}})
+            self.s.update()
+            self.bekle.start()
+            self._yer_goster()
+
+    def yoldan_ayir(self):
+        self._bekleyeni_yaz()
+        k = self._yazi_ve_yol()[0]
+        if not k or not k.yazi.get("yol"):
+            return
+        yollar = egri.tasi(k.yollar(), k.yol_matrisi())
+        k.yazi = {a: v for a, v in k.yazi.items() if a != "yol"}
+        k.degisti()
+        if not all(y["kapali"] for y in yollar):  # kapalı şekil zaten yerinde kalmıştı
+            self.s.katmanlar.insert(self.s.aktif, vektor_katmani("Yol", yollar, None, k.yazi["renk"], self.s.kalinlik))
+            self.s.aktif += 1
+        self.adim()
 
     # --- kalem halkası ---
 
@@ -157,15 +369,47 @@ class Cizim(DuzenStudyo):
             self.svg_yaz(yol)
 
     def svg_yaz(self, yol):
-        yol = yol if yol.lower().endswith(".svg") else yol + ".svg"
+        self._aktar(yol if yol.lower().endswith(".svg") else yol + ".svg")
+
+    def _aktar(self, yol):
+        """Birden çok yüzey varsa her biri kendi adıyla ayrı dosya olur."""
         self.s.kalem_birak()
-        if self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, svg(self.s.katmanlar, self.s.w, self.s.h).encode())):
-            self.bildir(f"✓ Kaydedildi: {Path(yol).name}", Path(yol))
+        self._bekleyeni_yaz()
+        yol, Y, L = Path(yol), yuzeyler(self.s.katmanlar), []
+        for no, y in enumerate(Y if len(Y) > 1 else Y or [None]):
+            ad = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", y.ad).strip(" .") if len(Y) > 1 else ""
+            p = yol.with_name(f"{yol.stem} - {ad or no + 1}{yol.suffix}") if len(Y) > 1 else yol
+            L.append((p if not any(p == q for q, _ in L) else p.with_name(f"{p.stem} {no + 1}{p.suffix}"), y))
+        if len(L) > 1 and (var := sum(p.exists() for p, _ in L)) and QMessageBox.question(
+                self, "Dışa aktar", f"Bu adlarla {var} dosya zaten var. Değiştirilsin mi?") != QMessageBox.Yes:
+            return
+
+        def yaz():
+            for p, y in L:
+                w, h, katmanlar = self._cikti(y)
+                if p.suffix.lower() == ".svg":
+                    dosya.bayt_yaz(str(p), svg(katmanlar, w, h).encode())
+                elif p.suffix.lower() == ".eps":
+                    import eps
+                    dosya.bayt_yaz(str(p), eps.yaz(katmanlar, w, h))
+                else:
+                    self.resim_yaz(str(p), birlestir(katmanlar, w, h))
+        if self._dene("Dışa aktarılamadı", yaz):
+            self._aktarildi(str(L[0][0]), len(L))
+
+    def _onizlenen(self):
+        self._bekleyeni_yaz()
+        Y = yuzeyler(self.s.katmanlar)
+        if not Y:
+            return super()._onizlenen()
+        L, etkin = self.s.katmanlar, self._etkin_yuzey()
+        return self.ad, lambda no: birlestir(*(b := kes(L, Y[no]))[2:], *b[:2]), len(Y), next(i for i, y in enumerate(Y) if y is etkin)
 
     def gonder(self, sayfaya=False):
         self._bekleyeni_yaz()
         self.s.kalem_birak()
-        k, hepsi = [], self.s.katmanlar
+        w, h, hepsi = self._cikti()
+        k = []
         for i, x in enumerate(hepsi):
             t = taban(hepsi, i) if x.kirp else None
             if x.gorunur and (not x.im or t is not None and hepsi[t].vektor) and (t is None or hepsi[t].gorunur):
@@ -173,24 +417,26 @@ class Cizim(DuzenStudyo):
                 k[-1].kilit, k[-1].grup = False, 0  # stüdyoda bunları açacak menü yok
                 k[-1].kirp = t is not None and not hepsi[t].im  # tabanı gitmeyen, stüdyoda başka katmana kırpılmasın
         if k:
-            (self.sayfaya_gonderildi if sayfaya else self.gonderildi).emit(self.s.w, self.s.h, k)
+            (self.sayfaya_gonderildi if sayfaya else self.gonderildi).emit(w, h, k)
         else:
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
 
     def _tek_resim(self):
         """Tahtaya giden resim: arka plan kâğıdı gelmez, yalnız çizimin kapladığı yer."""
-        L = [k for k in self.s.katmanlar if k.gorunur]
+        w, h, L = self._cikti()
+        L = [k for k in L if k.gorunur]
         if L and L[0].im and L[0].ad == "Arka plan":
             del L[0]
-        r = kutusu(L).toAlignedRect().intersected(QRect(0, 0, self.s.w, self.s.h)) if L else QRect()
+        r = kutusu(L).toAlignedRect().intersected(QRect(0, 0, w, h)) if L else QRect()
         if r.isEmpty():
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
             return None
-        return birlestir(L, self.s.w, self.s.h).copy(r)
+        return birlestir(L, w, h).copy(r)
 
     def _butun_resim(self):
         """Mockup'a çizimin bütünü gider, kâğıdıyla: telefonun ekranı boş kalmasın. Kupa ve tişörtte kâğıdın beyazını Mockup gizler."""
-        return birlestir(self.s.katmanlar, self.s.w, self.s.h)
+        w, h, L = self._cikti()
+        return birlestir(L, w, h)
 
     def ornek_sekil(self):
         w, h = self.s.w, self.s.h
