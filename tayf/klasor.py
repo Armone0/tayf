@@ -1,12 +1,13 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Ülgen'in katman klasörleri. Klasör ayrı bir nesne değildir: üyeleri art arda duran katmanlardır ve hepsinin
-Katman.klasor alanı aynı bilgiyi taşır: {"no", "ad", "gorunur", "opaklik", "karisim", "acik"}. Sözlük yerinde
+Katman.klasor alanı aynı bilgiyi taşır: {"no", "ad", "gorunur", "opaklik", "karisim", "acik"} ve isteğe bağlı "etiket". Sözlük yerinde
 değiştirilmez, yenisi konur: geçmişteki adımlar eskisini paylaşır."""
-from PyQt5.QtCore import QEvent, QPoint, Qt
+from PyQt5.QtCore import QEvent, QPoint, QSize, Qt
 from PyQt5.QtGui import QIcon, QPainter, QPixmap
 from PyQt5.QtWidgets import QAbstractItemView, QListWidgetItem, QStyle, QStyleOptionViewItem
 
+import etiket
 import tema
 
 GECIRGEN = "Geçirgen"  # klasör yokmuş gibi: içindekiler alttakilerle doğrudan karışır
@@ -24,7 +25,8 @@ def oku(d, karisimlar):
     o = d.get("opaklik")
     return {"no": d["no"], "ad": str(d.get("ad") or "Klasör")[:200], "gorunur": d.get("gorunur") is not False,
             "opaklik": min(max(float(o), 0.0), 1.0) if type(o) in (int, float) and o == o else 1.0,
-            "karisim": d["karisim"] if d.get("karisim") in karisimlar else GECIRGEN, "acik": d.get("acik") is not False}
+            "karisim": d["karisim"] if d.get("karisim") in karisimlar else GECIRGEN, "acik": d.get("acik") is not False,
+            **({"etiket": n} if (n := etiket.oku(d.get("etiket"))) else {})}
 
 
 def no(k):
@@ -104,13 +106,15 @@ def birim(katmanlar, i):
     return bas, son
 
 
-class Klasorlu:
+class Klasorlu(etiket.Etiketli):
     """Ülgen penceresinin klasör işleri: listede klasör satırı, çoklu seçim, klasöre koyma ve çıkarma."""
 
     def _klasor_kur(self):
         self.liste.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.liste.itemSelectionChanged.connect(self._coklu_secildi)
         self.liste.viewport().installEventFilter(self)
+        self.liste.setIconSize(QSize(111, 24))  # renk çubuğu ve kilit de sığsın
+        self._etiket_kur()
 
     # --- liste ---
 
@@ -122,7 +126,7 @@ class Klasorlu:
         for bilgi, uye in reversed(parcalar(L)):
             if bilgi:
                 S.append(bilgi["no"])
-            if not bilgi or bilgi["acik"]:
+            if not bilgi or bilgi["acik"] or self._araniyor():
                 S += reversed(uye)
         return S
 
@@ -136,7 +140,7 @@ class Klasorlu:
             c.drawPixmap(0, 6, tema.simge("ok_asagi" if b["acik"] else "ok_sag", renk).pixmap(12, 12))
             c.drawPixmap(16, 3, tema.simge("klasor", renk).pixmap(18, 18))
             c.end()
-            simge.addPixmap(r, kip)
+            simge.addPixmap(etiket.isaretle(r, b.get("etiket", 0), False), kip)
         o = QListWidgetItem(simge, b["ad"])
         o.setToolTip("Klasör: oka tıkla, aç ya da kapat · Çift tık: adını değiştir")
         o.setData(Qt.AccessibleDescriptionRole, "Klasör, açık" if b["acik"] else "Klasör, kapalı")
@@ -206,8 +210,14 @@ class Klasorlu:
             self.karisim.insertItem(0, GECIRGEN)
         elif not n and i >= 0:
             self.karisim.removeItem(i)
+        kilitli = any(k.kilit for k in self._secilenler())
         for e in self.tek_katman:
-            e.setEnabled(bool(s.w) and not s.birlikte)
+            e.setEnabled(bool(s.w) and not s.birlikte and not kilitli)
+        for e in self.maske_eylem:
+            e.setEnabled(e.isEnabled() and not kilitli)
+        for o in (self.maske_ekle_d, self.maske_sil_d, self.arka_sil_d):
+            o.setEnabled(not kilitli)
+        self.e_kilit.setText("Kilidi aç" if kilitli and all(k.kilit for k in self._secilenler()) else "Kilitle")
         self.e_klasor_coz.setEnabled(any(k.klasor for k in s.birlikte or [s.katman()] if k))
         if not n:
             if s.birlikte:
@@ -298,6 +308,8 @@ class Klasorlu:
         if len(giden) > len(s.katmanlar) - s.en_az:
             self.statusBar().showMessage("Bütün katmanlar silinemez; en az biri kalır.", 5000)
             return
+        if self._kilitli_mi():
+            return
         self._bekleyeni_yaz()
         i = min(i for i, k in enumerate(s.katmanlar) if id(k) in giden)
         L = s.katmanlar
@@ -318,7 +330,7 @@ class Klasorlu:
         yeni_ = {**b, "no": yeni(s.katmanlar)["no"], "ad": b["ad"] + " kopya"}
         L = [k.kopya() for k in uyeler(s.katmanlar, s.klasor)]
         for k in L:
-            k.klasor, k.bagli = yeni_, None
+            k.klasor, k.bagli, k.kilit = yeni_, None, False
         s.katmanlar[son:son] = L
         s.aktif, s.klasor = son + len(L) - 1, yeni_["no"]
         self.adim()

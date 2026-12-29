@@ -6892,5 +6892,10 @@
 "Orta sağ": "Middle right",
 "notun için N": "N for your note",
 "Sağ tık: araçlar ve renkler": "Right-click: tools and colors",
-"Boş yere sağ tık: araçlar ve renkler": "Right-click an empty spot: tools and colors"
+"Boş yere sağ tık: araçlar ve renkler": "Right-click an empty spot: tools and colors",
+"Katman ara": "Search layers",
+"Yalnız bu renkte etiketlileri göster": "Show only layers with this color label",
+"Etiket yok": "No label",
+"Katman kilitli. Kilidi açmak için Ctrl+Alt+L.": "The layer is locked. Press Ctrl+Alt+L to unlock it.",
+"Kilitli katman birleştirilmez. Kilidi açmak için Ctrl+Alt+L.": "Locked layers can't be merged. Press Ctrl+Alt+L to unlock."
 }

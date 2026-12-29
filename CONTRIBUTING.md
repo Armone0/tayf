@@ -57,7 +57,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `guncelle.py`, `guncellepencere.py` | Uygulama içinden güncelleme: indirme, doğrulama ve klasörü değiştiren betik; penceresi. Sürüm numarası `CHANGELOG.md`'nin en üstünden okunur |
 | `tepsi.py` | Ana menü kapatılınca saatin yanında bekleme; ikinci kez başlatılan Tayf bekleyeni uyandırır |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
-| `klasor.py`, `psdoku.py` | Ülgen'in katman klasörleri; PSD ve PSB açma |
+| `klasor.py`, `etiket.py`, `psdoku.py` | Ülgen'in katman klasörleri; renk etiketi, kilit ve katman arama; PSD ve PSB açma |
 | `mockup.py`, `mockuppencere.py`, `mockuplar/` | Tasarımı ürüne ve alttaki yüzeye oturtmanın hesabı; penceresi; ürün görselleri (kendimiz çizdik: `docs/mockup/`) |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
 | `dil.py`, `dil/en.json` | Arayüzün dili: Türkçe yazıların İngilizcesi ve Qt'ye giderken çevrilmesi |

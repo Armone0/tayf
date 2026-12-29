@@ -232,7 +232,7 @@ class Canli(QObject):
             raise Hata("Kullanıcı şu an çizim yapıyor. Birazdan yeniden dene.")
         p._bekleyeni_yaz()
         once, L = p.gecmis[p.sira], [k.kopya() for k in s.katmanlar]
-        yapay.islemleri_uygula(self._belge(bolum)[1], L, islemler, bolum != "studyo")  # stüdyoda kilit yok
+        yapay.islemleri_uygula(self._belge(bolum)[1], L, islemler, True)
         if len(L) < s.en_az:
             raise Hata("Son katman silinemez. Hiçbir değişiklik yapılmadı.")
         if bolum == "studyo":
