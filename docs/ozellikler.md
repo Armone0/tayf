@@ -43,6 +43,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 <img src="ekran/studyo.jpg" alt="Ülgen: arka planı silinmiş bir fincan, gece şehir ışıklarının üstünde; solda afiş yazısı" width="100%">
 
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
+- **Saç kenarı inceltme:** maskenin kenarındaki saç ve tüyleri renginden bulur, kenara sızan arka plan rengini temizler
 - Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri, ayar katmanları
 - **Katman efektleri:** gölge, iç gölge, dış çizgi, parıltı, iç parıltı, kabartma, saten; renk, geçiş ve desen kaplama
 - **Parlaklığa göre karıştırma (Blend If):** katmanın ya da altındakilerin koyu, açık yerlerini piksel silmeden gizler

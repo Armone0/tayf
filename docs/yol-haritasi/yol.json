@@ -261,7 +261,7 @@
   {"id": "7.1", "ad": "Katman klasörleri, renk etiketi, kilit, arama", "m": "ulgen", "d": "bitti", "ilgili": ["pulgen"], "pr": 277},
   {"id": "7.2", "ad": "Kabartma, iç parıltı, saten, geçiş ve desen kaplama", "m": "ulgen", "d": "bitti", "ilgili": ["ayarkatman"], "pr": 278},
   {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "bitti", "pr": 280},
-  {"id": "7.4", "ad": "Saç kenarı inceltme", "m": "ulgen", "d": "plan", "ilgili": ["arkaplan"]},
+  {"id": "7.4", "ad": "Saç kenarı inceltme", "m": "ulgen", "d": "bitti", "ilgili": ["arkaplan"], "pr": 281},
   {"id": "7.5", "ad": "Kukla bükme, perspektifli klon", "m": "ulgen", "d": "plan", "bekler": ["2.1"]},
   {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "bitti", "pr": 279},
   {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "bitti", "not": "Gerçek tabletle denenmedi.", "pr": 161},

@@ -44,6 +44,7 @@ import islem
 import klasor
 import kutucek
 import miknatis
+import sac
 import sinir
 import tema
 import yaziefekt
@@ -3104,7 +3105,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             m.addSeparator()
             self.tek_katman = [self.e_kirp, E(m, "Arka planı sil", self.arka_plan_sil, "Ctrl+Shift+B"),
                                E(m, "Maske ekle (seçim varsa ondan)", self.maske_ekle)]  # klasör ya da birden çok katman seçiliyken kapalı
-            self.maske_eylem = [E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
+            self.maske_eylem = [E(m, "Saç kenarını incelt...", self.sac_incelt), E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
             m.addSeparator()
             self.tek_katman += [E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir), E(m, "Alttaki yüzeye uydur (kırışık, gölge)...", self.yuzeye_uydur),
                                 E(m, "Parlaklığa göre karıştır (Blend If)...", self.sinirla)]
@@ -4298,7 +4299,43 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         k.maske = maske_resmi(bulunan[0])
         k.degisti()
         self.adim()
-        self.bildir("✓ Arka plan gizlendi. Saydam kaydetmek için PNG seç.")
+        self.bildir("✓ Arka plan gizlendi. Saydam kaydetmek için PNG seç. Saçta pürüz kaldıysa: Katman > Saç kenarını incelt")
+
+    def sac_incelt(self):
+        """Maskenin kenarındaki saç, tüy gibi ince yerleri fotoğrafın renginden bulur."""
+        k = self.s.katman()
+        if not k.im or not k.maske:
+            self.statusBar().showMessage("Bu, maskesi olan resim katmanında çalışır. Önce Arka planı sil ya da Maske ekle.", 6000)
+            return
+        self._bekleyeni_yaz()
+        im, maske, bagli = k.im, k.maske, k.bagli
+        w = im.width()
+        a = dizi(im.convertToFormat(QImage.Format_ARGB32))[:, :w]
+        renk, alfa, m = a[..., :3].copy(), a[..., 3:].copy(), dizi(maske)[:, :w].copy()
+
+        def dene(r, guc, temizle):
+            def f():
+                yeni, temiz = sac.incelt(renk, m, r, guc, temizle)
+                k.im, k.bagli = im, bagli
+                if temiz is not None:
+                    k.im, k.bagli = QImage(im), None
+                    b = dizi(k.im)[:, :w]
+                    b[..., :3] = temiz if alfa.min() == 255 else (temiz.astype(np.uint16) * alfa + 127) // 255
+                k.maske = maske_resmi(yeni)
+                k.degisti()
+                self.s.update()
+            self._dene("Saç kenarı inceltilemedi", f)
+        p = sac.SacPenceresi(self, sac.genislik(*k.boyut()), not bagli, bool(bagli), dene)
+        p.uygula()
+        if p.exec_() == QDialog.Accepted:
+            if p.bekle.isActive():
+                p.uygula()
+            self.adim()
+        else:
+            p.bekle.stop()
+            k.im, k.maske, k.bagli = im, maske, bagli
+            k.degisti()
+            self.s.update()
 
     def _maskeyi_boya(self, ac):
         self.s.maskede = self.s.aktif if ac else None

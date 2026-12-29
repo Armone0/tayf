@@ -41,6 +41,7 @@ The interface is available in English and Turkish. Tayf follows the Windows lang
 <img src="ekran/studyo.jpg" alt="Ülgen: a cut-out coffee cup over city lights, with poster text" width="100%">
 
 - **One-click background removal** with an AI model that runs on your computer
+- **Hair edge refinement:** recovers hair and fur along a mask from the photo's own colors and removes background color spill
 - Layers, layer groups, color labels, locking and layer search (`Ctrl+F`), 10 blend modes, layer masks, adjustment layers
 - **Layer effects:** shadow, inner shadow, outline, glow, inner glow, bevel, satin, and color, gradient and pattern overlays
 - **Blend If:** hide a layer by its own or the underlying brightness without deleting pixels
