@@ -25,6 +25,7 @@ import islem
 import katman as K
 import sayfa
 import uygulama
+from cizim import Cizim
 from test_uygulama import bekle
 
 CIKTI = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -223,8 +224,7 @@ def main(d):
     # Ülgen ve Tulpar: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
     assert "Ülgen boş" in arac("pencere_bak", True, bolum="studyo")
     for bolum in ("studyo", "cizim"):
-        ad = {"studyo": "Studyo", "cizim": "Cizim"}[bolum]
-        sinif = getattr(uygulama, ad)
+        sinif = {"studyo": K.Studyo, "cizim": Cizim}[bolum]
         goster = sinif.show
         sinif.show = lambda s, g=goster: (s.setAttribute(Qt.WA_DontShowOnScreen), g(s))
         w.bolume_git(("studyo", "cizim").index(bolum) + 1)
