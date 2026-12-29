@@ -10,6 +10,7 @@ import numpy as np
 from PyQt5.QtCore import QRectF, Qt
 from PyQt5.QtGui import QColor, QTransform
 
+import agrenk
 import desen
 from katman import (bos, cizgi_kalemi, cizgi_seridi, cizgi_ve_uclar, degisken, desen_boyalari, dizi, gecis_yeri, katmanlari_ciz,
                     kesik_boylari, kirpma_gizli, parcadan, yazidan_sekil, yol_kirpmasi, yol_kur)
@@ -68,7 +69,10 @@ def _sekil(v):
         return [x for k in parcadan(v["sembol"]["parcalar"], QTransform.fromTranslate(v["w"] / 2, v["h"] / 2)) for x in ("q", _matris(k.matris()), *_sekil(k.vektor), "Q")]
     s, yol = [], yol_kur(v)
     if v["dolgu"]:
-        if v.get("gecis"):
+        if v.get("ag"):
+            im, r = agrenk.resim(v["ag"], v["w"], v["h"])
+            s += [f"q {_yol(yol)} {'clip' if _sar(yol) else 'eoclip'} n", *_resim(im, r), "Q"]
+        elif v.get("gecis"):
             s.append(_gecis(yol, *gecis_yeri(v), (v["dolgu"], v["gecis"]["renk"]), v["gecis"]["daire"]))
         else:
             s.append(_doldur(yol, v["dolgu"]))
@@ -106,7 +110,7 @@ def _resim(im, r):
 def _duz(v):
     """Şeklin parçalarında da saydamlık ve karışım yok mu?"""
     return all(p["opaklik"] == 1 and p["karisim"] == "Normal" and _duz(p["vektor"]) for ad in ("sembol", "desen") if v.get(ad) for p in v[ad]["parcalar"]) \
-        and not (v.get("desen") and any(p["vektor"].get("gecis") for p in v["desen"]["parcalar"]))
+        and not (v.get("desen") and any(p["vektor"].get("gecis") or p["vektor"].get("ag") for p in v["desen"]["parcalar"]))
 
 
 def _vektorleri(k):

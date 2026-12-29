@@ -14,6 +14,7 @@ import dosya
 import egri
 import halka
 import tema
+from agkart import Agli, AgTuvali
 from desenpencere import Desenli
 from duzen import DuzenStudyo, DuzenTuvali, kutusu
 from katman import CIZIM_ARACLARI, IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
@@ -48,7 +49,7 @@ def firca_izi(iz, kalinlik, renk, profil, yassi, pay):
     return k
 
 
-class CizimTuvali(DuzenTuvali):
+class CizimTuvali(AgTuvali, DuzenTuvali):
     firca_cizildi = pyqtSignal(list)
     yuzeyli = False
     iz = None  # süren fırça vuruşu: [(tuvaldeki yer, basınç)]
@@ -90,6 +91,7 @@ class CizimTuvali(DuzenTuvali):
 
     def ust_ciz(self, c, T):
         super().ust_ciz(c, T)
+        self.ag_ciz(c, T)
         yuzey_cerceveleri(c, T, self.katmanlar, self.katman())
         if self.iz:
             c.save()
@@ -99,7 +101,7 @@ class CizimTuvali(DuzenTuvali):
             c.restore()
 
 
-class Cizim(Yuzeyli, Desenli, Vektorleyen, DuzenStudyo):
+class Cizim(Yuzeyli, Agli, Desenli, Vektorleyen, DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
@@ -116,6 +118,7 @@ class Cizim(Yuzeyli, Desenli, Vektorleyen, DuzenStudyo):
 
     def _arac(self, ad):
         self.s.iz = None
+        self.s.ag_kipi = self.s.ag_kipi and ad == "tasi"
         super()._arac(ad)
         self.kalinlik.setVisible(ad in ("sekil", "vfirca"))
         for o in (self.uc_profil, self.uc_duz):
@@ -143,6 +146,7 @@ class Cizim(Yuzeyli, Desenli, Vektorleyen, DuzenStudyo):
         for o in (self.yola_d, self.yol_bas, self.yol_uzak, self.yol_ters, self.yoldan_d):
             d.addWidget(o)
         self._desen_kur()
+        self._ag_kur()
         self._vektorle_kur()
 
     def _menu_kur(self):
@@ -182,6 +186,7 @@ class Cizim(Yuzeyli, Desenli, Vektorleyen, DuzenStudyo):
     def _yer_goster(self):
         super()._yer_goster()
         self._desen_goster()
+        self._ag_goster()
         self._vektorle_goster()
         y, yol = self._yazi_ve_yol()
         yolda = bool(y and y.yazi.get("yol"))

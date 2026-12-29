@@ -93,6 +93,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Yol üzerinde yazı:** çizdiğin eğriyi ya da şeklin kenarını izler; yolu da metni de sonradan değişir
 - **Fırça ve değişken kalınlık:** elle çizilen iz düzenlenebilir bir çizgi olur; uçları incelir, kaligrafi ucuyla ya da tablet kaleminin basıncıyla kalınlaşır
 - **Desen ve sembol:** hazır desenler ya da kendi şekillerinden yaptığın desen şeklin içine döşenir; sembolün bütün kopyaları birlikte değişir
+- **Ağ geçişi (gradient mesh):** şeklin içindeki noktaların renkleri birbirine karışır; ışık, gölge ve hacim verir
 - **Çalışma yüzeyleri:** bir çizimde birden çok boy yan yana; her biri PNG, JPEG, SVG ya da EPS olarak ayrı dosyaya yazılır
 - **Resmi vektöre çevirme:** logo, imza ya da fotoğraf düzenlenebilen şekillere döner
 - **Yazı görünüşü:** renk geçişi, gölge, dış çizgi, neon ve benzeri efektler; Ülgen ve Ulukayın'da da var

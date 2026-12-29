@@ -146,7 +146,7 @@
   {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Umay'ın Mockup bölümü ve Faz 4'teki dosya çevirici bitti, daha yayınlanmadı.","isler":[
+{"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Umay'ın Mockup bölümü, Faz 4'teki dosya çevirici ve Faz 5'teki Tulpar araçları bitti, daha yayınlanmadı.","isler":[
   {"id": "guncelle", "ad": "Uygulama içinden güncelleme", "m": "ortak", "d": "bitti", "pr": 253, "not": "Yardım menüsünden; indirir, dener, kurar. Olmazsa eski sürüme döner."},
   {"id": "mockupkart", "ad": "Umay'da Mockup bölümü", "m": "tasarim", "d": "bitti", "ilgili": ["2.2", "tasarimmodul"], "not": "Açık sayfa ürünlerin üstünde görünür. Ana menüdeki kartın yerine geçti.", "pr": 255}
 ]},
@@ -183,14 +183,14 @@
   {"id": "4.9", "ad": "Slayt notları, geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "bitti", "pr": 242, "bekler": ["3.3"], "not": "Notlar ikinci ekranda görünür, Umay'da da var."},
   {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "cevirici", "d": "bitti", "ilgili": ["pdfmodul"], "not": "Geçici adı Alaz. Görsel, PDF, Word, HTML, Markdown, ses ve video çevirir. Ek paket yok."}
 ]},
-{"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Beyaz tahta, video, SVG açma ve GIF bitti; sırada çizimin eksikleri var.","isler":[
+{"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Bitti: beyaz tahta, video ve GIF 2.31.1'de yayınlandı; Tulpar'ın yeni çizim araçları sıradaki sürümde.","isler":[
   {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "pr": 158},
   {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "bitti", "pr": 261},
   {"id": "5.3", "ad": "Serbest yol üzerinde yazı", "m": "tulpar", "d": "bitti", "pr": 257},
   {"id": "5.4", "ad": "Vektör fırça", "m": "tulpar", "d": "bitti", "pr": 258},
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "bitti", "ilgili": ["3.7"], "pr": 259},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "bitti", "pr": 260},
-  {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
+  {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "bitti", "pr": 263},
   {"id": "tahtamodul", "ad": "Yeni modül: beyaz tahta", "m": "tahta", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Akana. Sonsuz tahta, elle çizilmiş görünüm, şekillere bağlanan oklar, yazı, kalem, PNG ve SVG. Ana menüde Çizim dalında.", "pr": 71},
   {"id": "tahtahiza", "ad": "Tahtada hizalama kılavuzu ve ızgaraya oturtma", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 122},
   {"id": "tahtadikok", "ad": "Tahtada dik açılı ok", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "pr": 123},
