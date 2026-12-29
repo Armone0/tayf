@@ -185,7 +185,7 @@
 ]},
 {"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Beyaz tahta, video, SVG açma ve GIF bitti; sırada çizimin eksikleri var.","isler":[
   {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "pr": 158},
-  {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "plan"},
+  {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "bitti", "pr": 261},
   {"id": "5.3", "ad": "Serbest yol üzerinde yazı", "m": "tulpar", "d": "bitti", "pr": 257},
   {"id": "5.4", "ad": "Vektör fırça", "m": "tulpar", "d": "bitti", "pr": 258},
   {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "bitti", "ilgili": ["3.7"], "pr": 259},

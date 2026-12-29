@@ -1254,6 +1254,56 @@ def test_eps(d):
         assert (fark > 60).mean() < 0.006, (fark > 60).mean()
 
 
+def test_vektorle(cek):
+    """Resim az noktalı şekillere çevrilir: renkler, köşeler ve delik yerinde; beyaz zemin alınmaz, sonuç resmin üstüne oturur."""
+    import vektorle
+    import vektorlepencere as VP
+    Q = QPointF
+    L = [K.sekil_katmani("kutu", "dikdortgen", Q(40, 40), Q(300, 240), 1, True, QColor("#2e8c94")), K.sekil_katmani("daire", "elips", Q(200, 120), Q(420, 340), 1, True, QColor("#e8a33d")),
+         K.sekil_katmani("beyaz", "elips", Q(260, 180), Q(330, 250), 1, True, QColor("#ffffff")), K.sekil_katmani("çizgi", "cizgi", Q(450, 60), Q(600, 200), 5, False, QColor("#8a4aa8"))]
+    zemin = K.bos(640, 400)
+    zemin.fill(Qt.white)
+    im = K.birlestir([K.Katman("z", 320, 200, zemin), *L], 640, 400)
+    k = K.Katman("resim", 320, 200, im)
+    S = vektorle.cevir(VP.resmi(k))
+    renkler = [QColor(r) for r, _ in S]
+    assert len(S) == 4 and all(min(abs(a.red() - b.red()) + abs(a.green() - b.green()) + abs(a.blue() - b.blue()) for a in renkler) < 12
+                               for b in map(QColor, ("#2e8c94", "#e8a33d", "#8a4aa8", "#ffffff"))), [r for r, _ in S]
+    assert sum(len(y["n"]) for _, yollar in S for y in yollar) < 110
+    kose = [n[:2] for _, yollar in S for y in yollar for n in y["n"]]
+    for q in ((40, 40), (300, 40), (40, 240)):
+        assert min(np.hypot(n[0] - q[0], n[1] - q[1]) for n in kose) < 0.8, (q, "köşe keskin kalır")
+    siyah = vektorle.cevir(VP.resmi(k), siyah=True, esik=80)
+    assert [r for r, _ in siyah] == ["#000000"]
+    assert vektorle.cevir(np.zeros((20, 20, 4), np.uint8)) == [] and len(vektorle.cevir(np.full((30, 30, 4), 255, np.uint8), zemin=False)) == 1
+
+    # pencere ve çizime koyma: döndürülmüş resmin üstüne oturur
+    p = kur(sinif=Cizim)
+    assert p.vektorle_d.isHidden()
+    k.x, k.y, k.aci, k.olcek = 500, 400, 20, 1.2
+    p.katman_ekle(k)
+    k = p.s.katman()
+    assert not p.vektorle_d.isHidden()
+    once = K.dizi(K.birlestir(p.s.katmanlar, 1000, 800)).astype(int)
+    w = VP.VektorlePenceresi(p, VP.resmi(k))
+    bekle(lambda: w.tamam.isEnabled())
+    assert "4 renk" in w.bilgi.text() and not w.renk.isHidden() and w.esik.isHidden()
+    w.show()
+    cek(w, "82_vektorle_pencere")
+    p.vektorleri_koy(k, w.katmanlar(k.matris()))
+    w.tur.setCurrentIndex(1)
+    w._tur_sec()
+    assert not w.tamam.isEnabled() and w.renk.isHidden() and not w.esik.isHidden()
+    bekle(lambda: w.tamam.isEnabled())
+    assert w.sonuc[0][0] == "#000000"
+    w.reject()
+    fark = np.abs(K.dizi(K.birlestir(p.s.katmanlar, 1000, 800)).astype(int) - once)[..., :3].max(2)
+    assert (fark > 80).mean() < 0.004, (fark > 80).mean()
+    assert not p.s.katmanlar[1].gorunur and len(p.s.secililer()) == 4 and len({x.grup for x in p.s.secililer()}) == 1
+    cek(p, "83_vektorle")
+    kapat(p)
+
+
 def test_yazidan_sekil(cek):
     """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
     yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
@@ -1454,7 +1504,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yuzeyler", lambda: test_yuzeyler(Path(d), cek)), ("eps", lambda: test_eps(Path(d))), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yuzeyler", lambda: test_yuzeyler(Path(d), cek)), ("eps", lambda: test_eps(Path(d))), ("vektorle", lambda: test_vektorle(cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)
