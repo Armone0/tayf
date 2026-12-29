@@ -503,7 +503,29 @@ def leke_sil(a, m, kayma=None):
         return None if k.shape[2] == 4 and (k[..., 3][genis] < ust).any() else k[..., :3].astype(np.float32)
 
     k = yama(y0 + kayma[0], x0 + kayma[1]) if kayma else None
-    if k is None and halka.any():
+    n = math.ceil(max(bh, bw) / 500)  # büyük lekede aday aramak ve renk farkını yaymak küçültülmüş kopyada yapılır
+    kucuk = max(1, bw // n), max(1, bh // n)
+
+    def kucult(x):
+        return cv2.resize(x, kucuk, interpolation=cv2.INTER_AREA)
+
+    if k is None and n > 1 and halka.any():
+        hedef_k, halka_k, genis_k = kucult(hedef), halka[::n, ::n][:kucuk[1], :kucuk[0]], genis[::n, ::n][:kucuk[1], :kucuk[0]]
+        adaylar = []
+        for r in (0.7, 1.05, 1.5, 2.2) if halka_k.any() else ():
+            for aci in np.linspace(0, 2 * math.pi, 16, endpoint=False):
+                dy, dx = round(math.sin(aci) * r * bh), round(math.cos(aci) * r * bw)
+                y, x = y0 + dy, x0 + dx
+                if y < 0 or x < 0 or y + bh > H or x + bw > W or m[y:y + bh:n, x:x + bw:n][:kucuk[1], :kucuk[0]][genis_k].any():
+                    continue
+                aday = kucult(a[y:y + bh, x:x + bw, :3]).astype(np.float32)
+                adaylar.append((float(((aday - hedef_k)[halka_k] ** 2).mean()), dy, dx))
+        for _, dy, dx in sorted(adaylar):
+            k = yama(y0 + dy, x0 + dx)  # saydam ya da lekeli yer tam boyda aranır
+            if k is not None:
+                kayma = dy, dx
+                break
+    elif k is None and halka.any():
         en_iyi = None
         for r in (0.7, 1.05, 1.5, 2.2):
             for aci in np.linspace(0, 2 * math.pi, 16, endpoint=False):
@@ -522,7 +544,12 @@ def leke_sil(a, m, kayma=None):
     # Kenardaki renk farkını içeri doğru yumuşakça yay: yama çevrenin tonuna oturur.
     s = max(2.0, max(np.ptp(ys), np.ptp(xs)) / 3)
     h = halka.astype(np.float32)
-    fark = cv2.GaussianBlur((hedef - k) * h[..., None], (0, 0), s) / (cv2.GaussianBlur(h, (0, 0), s) + 1e-6)[..., None]
+    fark = (hedef - k) * h[..., None]
+    if n > 1:
+        fark = cv2.GaussianBlur(kucult(fark), (0, 0), s / n) / (cv2.GaussianBlur(kucult(h), (0, 0), s / n) + 1e-6)[..., None]
+        fark = cv2.resize(fark, (bw, bh), interpolation=cv2.INTER_LINEAR)
+    else:
+        fark = cv2.GaussianBlur(fark, (0, 0), s) / (cv2.GaussianBlur(h, (0, 0), s) + 1e-6)[..., None]
     yarim = max(1, kalin // 2)
     gecis = cv2.dilate(ic, np.ones((2 * yarim + 1,) * 2, np.uint8)).astype(np.float32)
     gecis = np.maximum(cv2.GaussianBlur(gecis, (0, 0), max(0.6, yarim / 2)), ic)[..., None]
