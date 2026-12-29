@@ -128,7 +128,7 @@ def oku(bayt, sigdir):
         k, son = katmanlar[i], i + 1
         while son < len(katmanlar) and katmanlar[son].kirp:  # alttakinin biçimine kırpılanlar onunla tek resim olur
             son += 1
-        ozel = son > i + 1 or k.maske is not None or k.stil or k.karisim != "Normal" or k.ayar
+        ozel = son > i + 1 or k.maske is not None or k.stil or k.sinir or k.karisim != "Normal" or k.ayar
         L = None if ozel else [_yazi(k, sigdir)] if k.yazi and k.yazi["metin"].strip() and not k.yazi.get("kavis") else _vektor(k) if k.vektor else None
         if L is None:
             L = [_resim(katmanlar[i:son])]

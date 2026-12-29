@@ -2254,7 +2254,7 @@
 "Açık ok": "Open arrow",
 "Yuvarlak": "Round",
 "{} katmanı kaydedilemedi.": "The layer {} could not be saved.",
-"Ayar katmanı, katman efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.": "A layer clipped to anything other than an adjustment layer, a layer effect or a plain shape can't be written to SVG. Hide these layers or export as PNG.",
+"Ayar katmanı, katman efekti, parlaklığa göre karıştırma ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.": "Adjustment layers, layer effects, Blend If and layers clipped to anything other than a plain shape can't be written to SVG. Hide these layers or export as PNG.",
 "<{}Gradient id=\"r{}\" gradientUnits=\"userSpaceOnUse\" {}><stop offset=\"0\" stop-color=\"{}\"/><stop offset=\"1\" stop-color=\"{}\"/></{}Gradient>": null,
 "{}m.png": null,
 "metin kutusu geçersiz": "invalid text box",
@@ -6913,5 +6913,14 @@
 "Grad": null,
 "Clrs": null,
 "Rvrs": null,
-"Angl": null
+"Angl": null,
+"Parlaklığa göre karıştır (Blend If)...": "Blend If...",
+"Parlaklığa göre karıştır": "Blend If",
+"Bakılacak ton": "Tone to check",
+"Bu katman": "This layer",
+"Altındaki katmanlar": "Underlying layers",
+"Koyu yerleri gizle": "Hide dark areas",
+"Açık yerleri gizle": "Hide bright areas",
+"Yumuşak geçiş": "Soft transition",
+"Pikseller silinmez; kaydırıcılar sıfırlanınca hepsi geri gelir.": "No pixels are deleted; reset the sliders and everything comes back."
 }

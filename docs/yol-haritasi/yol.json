@@ -263,7 +263,7 @@
   {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "plan"},
   {"id": "7.4", "ad": "Saç kenarı inceltme", "m": "ulgen", "d": "plan", "ilgili": ["arkaplan"]},
   {"id": "7.5", "ad": "Kukla bükme, perspektifli klon", "m": "ulgen", "d": "plan", "bekler": ["2.1"]},
-  {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "plan"},
+  {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "bitti", "pr": 279},
   {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "bitti", "not": "Gerçek tabletle denenmedi.", "pr": 161},
   {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "bitti", "ilgili": ["7.1"], "not": "Paket gerekmedi, okuyucusu kendimizin.", "pr": 161}
 ]},
