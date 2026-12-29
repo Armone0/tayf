@@ -832,6 +832,7 @@ def test_cerceve_adi():
     assert T.bul(p.b, (r.right() - 5, r.center().y()), 4) == o, "adın her yerinden tutulur"
     eski = T.oku(T.yaz(T.Belge((o._replace(metin="ANOVA\n\n\n\n"),))))
     assert eski.ogeler[0].metin == "ANOVA", "eskiden kaydedilmiş bozuk ad açılınca düzelir"
+    kapat(w, p)
 
 
 def test_cerceve_ekrani(d):
