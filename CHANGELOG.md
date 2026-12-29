@@ -2,12 +2,6 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
-
-### Düzeltildi
-
-- **Akana'da yazarken görünüm:** yazı yazılırken küçük ve düz görünüyor, asıl hâli bitince çıkıyordu. Artık yazarken de el yazısı, boyu, rengi ve yeri bittiğindekiyle aynı; şekil yazdıkça büyür, okun çizgisi yazıya yer açar.
-
 ## [2.38] - 2026-12-29
 
 ### Eklendi
@@ -17,6 +11,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Düzeltildi
 
 - **Akana'da çerçeve adı:** Enter alt satıra iniyor, ad yarım görünüyor ve yeniden düzenlenemiyordu. Artık Enter adı bitirir, çerçeveden uzun ad kesilmez, adın her yerine çift tıklanabilir. Eskiden böyle kaydedilmiş adlar tahta açılınca düzelir.
+- **Akana'da yazarken görünüm:** yazı yazılırken küçük ve düz görünüyor, asıl hâli bitince çıkıyordu. Artık yazarken de el yazısı, boyu, rengi ve yeri bittiğindekiyle aynı; şekil yazdıkça büyür, okun çizgisi yazıya yer açar.
 
 ## [2.37] - 2026-12-29
 
