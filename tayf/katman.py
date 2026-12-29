@@ -43,6 +43,7 @@ import hareket
 import islem
 import klasor
 import kutucek
+import sinir
 import tema
 import yaziefekt
 import zeka
@@ -652,6 +653,7 @@ class Katman:
         self.maske = None  # im ile aynı boyda Alpha8 görüntü; 0 olan yer gizli
         self.ayar = None   # ayar katmanı (efekt.ayar): altındakilerin rengini değiştirir, kendi görüntüsü yoktur
         self.stil = None   # gölge, dış çizgi, parıltı, kaplama (efekt.stil)
+        self.sinir = None  # parlaklığa göre karıştırma (sinir.py)
         self.kirp = False  # alttakine kırpılı: yalnız altındaki kırpılmamış katmanın dolu yerinde görünür
         self.bagli = None  # {"yol", "ayar"}: Fotoğraf bölümünden geldi, oradaki ayar değişince yenilenir
         self.kilit = False  # yerinden oynamaz, silinmez; Ülgen'de boyanmaz da
@@ -668,7 +670,7 @@ class Katman:
                    copy.deepcopy(self.vektor))
         k.gorunur, k.opaklik, k.karisim, k.olcek, k.aci = self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci
         k.maske = QImage(self.maske) if self.maske else None
-        k.ayar, k.stil, k.bagli = copy.deepcopy((self.ayar, self.stil, self.bagli))
+        k.ayar, k.stil, k.sinir, k.bagli = copy.deepcopy((self.ayar, self.stil, self.sinir, self.bagli))
         k.kirp, k.kilit, k.grup, k.klasor, k.hareket = self.kirp, self.kilit, self.grup, self.klasor, copy.copy(self.hareket)
         k.pers, k.etiket = self.pers, self.etiket
         k._kucuk = {n: v for n, v in self._kucuk.items() if n != "yazi"}
@@ -1100,7 +1102,7 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
         if not k.gorunur or k.kirp and taban(katmanlar, i) is not None:  # kırpılanları tabanı çizer
             continue
         ustundekiler = [] if k.kirp or k.ayar else [x for x in katmanlar[i + 1:grup_sonu(katmanlar, i)] if x.gorunur]
-        if not (k.ayar or k.stil or ustundekiler):
+        if not (k.ayar or k.stil or k.sinir or ustundekiler):
             k.ciz(c, oran(k))
             continue
         c.end()  # efektler pikselin kendisinde çalışır
@@ -1112,6 +1114,9 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
                 c.drawImage(QPointF(0, 0), k.maske)
                 c.end()
                 m = dizi(ara)[:, :w, 3]
+            if k.sinir:
+                n = sinir.maske(None, dizi(im)[:, :w], k.sinir)
+                m = n if m is None else cv2.multiply(np.ascontiguousarray(m), n, scale=1 / 255)
             efekt.ayar_uygula(dizi(im)[:, :w], k.ayar, k.opaklik, m)
             basla(im)
             continue
@@ -1123,7 +1128,7 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
         basla(ara, T1, None)  # sınırsız: tuvalin dışında kalan parçanın gölgesi içeri düşebilir
         duz.ciz(c, oran(k))
         c.end()
-        if not k.stil and not any(x.ayar or x.stil for x in ustundekiler):  # yalnız tabanın dolu yeri işlenir: çerçevedeki fotoğraf bütün ekran kadar iş çıkarmasın
+        if not (k.stil or k.sinir) and not any(x.ayar or x.stil for x in ustundekiler):  # yalnız tabanın dolu yeri işlenir: çerçevedeki fotoğraf bütün ekran kadar iş çıkarmasın
             x, y, gw, gh = cv2.boundingRect(cv2.extractChannel(dizi(ara), 3))
             if gw:
                 ara = ara.copy(x, y, gw, gh)
@@ -1151,6 +1156,9 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
         else:
             kirpilanlar(a)
         ara = ara.copy(1, 1, w, im.height())
+        if k.sinir:
+            b = dizi(ara)
+            b[:] = carp(b, sinir.maske(b, dizi(im)[:, :w], k.sinir))
         basla(im)
         c.save()
         c.resetTransform()
@@ -1255,8 +1263,8 @@ def yol_kirpmasi(katmanlar, i):
     """i. katman düz bir şekle kırpılıysa şeklin tuvaldeki yolu: PDF ve SVG'de vektör kırpma olur. Kırpma yola inmiyorsa None."""
     k, t = katmanlar[i], taban(katmanlar, i) if katmanlar[i].kirp else None
     b = None if t is None else katmanlar[t]
-    if b and b.vektor and b.vektor["dolgu"] and not b.vektor["cizgi"] and not b.vektor.get("desen") and not b.stil and b.opaklik == 1 and b.karisim == "Normal" \
-            and not k.ayar and not k.stil and k.karisim == "Normal":
+    if b and b.vektor and b.vektor["dolgu"] and not b.vektor["cizgi"] and not b.vektor.get("desen") and not b.stil and not b.sinir and b.opaklik == 1 and b.karisim == "Normal" \
+            and not k.ayar and not k.stil and not k.sinir and k.karisim == "Normal":
         return b.matris().map(yol_kur(b.vektor))
 
 
@@ -1358,14 +1366,14 @@ def svg(katmanlar, w, h):
         if not k.gorunur or kirpma_gizli(katmanlar, i):
             continue
         kirpma = yol_kirpmasi(katmanlar, i)
-        if k.pers and not (k.ayar or k.stil or k.kirp):  # SVG'de perspektif yok: iki kat büyük resim olarak girer
+        if k.pers and not (k.ayar or k.stil or k.sinir or k.kirp):  # SVG'de perspektif yok: iki kat büyük resim olarak girer
             d, im = k.kopya(), bos(2 * w, 2 * h)
             d.opaklik, d.karisim = 1.0, "Normal"
             katmanlari_ciz(im, [d], QTransform.fromScale(2, 2))
             s.append(f'<g opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM[k.karisim]}">{_svg_resim(im, w, h, k.ad)}</g>')
             continue
-        if k.ayar or k.stil or k.kirp and kirpma is None:
-            raise ValueError("Ayar katmanı, katman efekti ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
+        if k.ayar or k.stil or k.sinir or k.kirp and kirpma is None:
+            raise ValueError("Ayar katmanı, katman efekti, parlaklığa göre karıştırma ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
         if kirpma is not None:
             s.append(f'<clipPath id="k{i}"><path d="{_svg_yol(kirpma)}" clip-rule="{'nonzero' if kirpma.fillRule() == Qt.WindingFill else 'evenodd'}"/></clipPath><g clip-path="url(#k{i})">')
         s.append(f'<g transform="{_svg_matris(k.matris())}" '
@@ -1423,6 +1431,8 @@ def proje_bayt(w, h, katmanlar, modul=1):
                 bilgi[-1]["pers"] = k.pers
             if k.etiket:
                 bilgi[-1]["etiket"] = k.etiket
+            if k.sinir:
+                bilgi[-1]["sinir"] = k.sinir
             if k.im:
                 b = QBuffer()
                 b.open(QBuffer.WriteOnly)
@@ -1633,6 +1643,7 @@ def proje_oku(yol, sinif=Katman):
                         raise ValueError("perspektif geçersiz")
                 k.hareket = hareket.oku(b.get("hareket"))
                 k.klasor, k.etiket = klasor.oku(b.get("klasor"), KARISIM), etiket.oku(b.get("etiket"))
+                k.sinir = sinir.oku(b.get("sinir"))
                 sonuc.append(k)
             klasor.duzelt(sonuc)
     except (zipfile.BadZipFile, KeyError, TypeError, ValueError, OverflowError) as e:
@@ -3080,7 +3091,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                                E(m, "Maske ekle (seçim varsa ondan)", self.maske_ekle)]  # klasör ya da birden çok katman seçiliyken kapalı
             self.maske_eylem = [E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
             m.addSeparator()
-            self.tek_katman += [E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir), E(m, "Alttaki yüzeye uydur (kırışık, gölge)...", self.yuzeye_uydur)]
+            self.tek_katman += [E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir), E(m, "Alttaki yüzeye uydur (kırışık, gölge)...", self.yuzeye_uydur),
+                                E(m, "Parlaklığa göre karıştır (Blend If)...", self.sinirla)]
             self.eklenti_menu = m.addMenu("Eklentiler")
             self.eklenti_menu.aboutToShow.connect(self._eklenti_menu_doldur)
         m.addSeparator()
@@ -3759,7 +3771,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         o = min(30 / max(r.width(), 1), 22 / max(r.height(), 1)) * oran
         im = bos(32 * oran, 24 * oran)
         gorunen = k.kopya()
-        gorunen.gorunur, gorunen.kirp, gorunen.stil, gorunen.klasor = True, False, None, None
+        gorunen.gorunur, gorunen.kirp, gorunen.stil, gorunen.sinir, gorunen.klasor = True, False, None, None, None
         katmanlari_ciz(im, [gorunen], QTransform.fromTranslate(-r.center().x(), -r.center().y()) * QTransform.fromScale(o, o)
                        * QTransform.fromTranslate(16 * oran, 12 * oran), None, lambda _: o)
         p = QPixmap.fromImage(im)
@@ -4201,6 +4213,22 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 x.stil = eski
             self.s.update()
 
+    def sinirla(self):
+        """Katmanın kendi ya da altındakilerin parlaklığına göre gizlenen yerleri."""
+        k = self.s.katman()
+        self._bekleyeni_yaz()
+        once = k.sinir
+
+        def dene(d):
+            k.sinir = d
+            self.s.update()
+        p = sinir.SinirPenceresi(self, once, bool(k.ayar), dene)
+        tamam = p.exec_() == QDialog.Accepted
+        p.bekle.stop()
+        dene(p.deger() if tamam else once)
+        if k.sinir != once:
+            self.adim()
+
     def secim_icerik(self):
         """Seçili nesneyi siler, yerini çevresine göre doldurur."""
         alan = self._secili_alan()
@@ -4486,7 +4514,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         a, ust = alt.kopya(), ust.kopya()
         a.karisim, a.klasor, ust.klasor = "Normal", None, None
         if ust.kirp and not alt.kirp:  # efekt ve opaklık gruba uygulanır; pişirilirse kalan kırpılılar gölgeye de taşar
-            k.stil, k.opaklik, a.stil, a.opaklik = alt.stil, alt.opaklik, None, 1.0
+            k.stil, k.sinir, k.opaklik, a.stil, a.sinir, a.opaklik = alt.stil, alt.sinir, alt.opaklik, None, None, 1.0
         k.im = birlestir([a, ust], s.w, s.h)
         s.katmanlar[s.aktif - 1:s.aktif + 1] = [k]
         s.aktif -= 1
@@ -4526,7 +4554,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             self.statusBar().showMessage("Ayar katmanı resme çevrilmez; alttakiyle birleştir." if k.ayar else "Bu zaten bir resim katmanı.", 5000)
             return
         d = k.kopya()
-        d.opaklik, d.karisim, d.gorunur, d.stil, d.klasor = 1.0, "Normal", True, None, None  # efekti canlı kalır; gölgesine de kırpılmasın
+        d.opaklik, d.karisim, d.gorunur, d.stil, d.sinir, d.klasor = 1.0, "Normal", True, None, None, None  # efekti canlı kalır; gölgesine de kırpılmasın
         k.im, k.yazi, k.vektor = birlestir([d], self.s.w, self.s.h), None, None
         k.x, k.y, k.olcek, k.aci, k.pers = self.s.w / 2, self.s.h / 2, 1.0, 0.0, None
         self.adim()
@@ -4541,7 +4569,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             return
         self._bekleyeni_yaz()
         d = k.kopya()
-        d.opaklik, d.karisim, d.stil, d.klasor, d.kirp = 1.0, "Normal", None, None, False
+        d.opaklik, d.karisim, d.stil, d.sinir, d.klasor, d.kirp = 1.0, "Normal", None, None, None, False
         yuzey = []
         if not self._dene("Uydurulamadı", lambda: yuzey.append(Yuzey(dizi(birlestir([d], s.w, s.h))[:, :s.w], dizi(birlestir(alt, s.w, s.h))[:, :s.w]))):
             return

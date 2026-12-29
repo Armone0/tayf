@@ -45,6 +45,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Tek tıkla arka plan silme:** yapay zekâ modeli bilgisayarında çalışır, fotoğrafın hiçbir yere gönderilmez
 - Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri, ayar katmanları
 - **Katman efektleri:** gölge, iç gölge, dış çizgi, parıltı, iç parıltı, kabartma, saten; renk, geçiş ve desen kaplama
+- **Parlaklığa göre karıştırma (Blend If):** katmanın ya da altındakilerin koyu, açık yerlerini piksel silmeden gizler
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
 - **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
 - Sıvılaştırma, hizalama kılavuzları

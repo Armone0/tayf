@@ -8,6 +8,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 - **Ülgen'de renk etiketi, kilit ve katman arama:** katmanlara ve klasörlere yedi renkten etiket konur (listede sağ tık ya da *Katman > Renk etiketi*). Kilitli katman taşınmaz, boyanmaz, silinmez (Ctrl+Alt+L). Ctrl+F katmanı adından ya da etiketinin renginden bulur. PSD dosyasındaki etiketler ve kilitler de gelir.
 - **Ülgen'de yeni katman efektleri:** kabartma, iç parıltı, saten, geçiş kaplama (iki renk, düz ya da daire) ve on iki hazır desenle desen kaplama. Efektler penceresinde yalnız açık olanların ayarları görünür. PSD'deki kabartma, iç parıltı, saten ve geçiş kaplaması da gelir.
+- **Ülgen'de parlaklığa göre karıştırma (Blend If):** katmanın kendi koyu ya da açık yerlerini, ya da yalnız altındakilerin koyu ya da açık yerlerinde katmanı gizler; geçiş yumuşar, piksel silinmez. Parlaklık yerine kırmızı, yeşil ya da mavi tona da bakar, ayar katmanında da çalışır. Katman > "Parlaklığa göre karıştır".
 
 ### Düzeltildi
 

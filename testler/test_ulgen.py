@@ -183,6 +183,84 @@ def test_yeni_efektler(d, cek):
     kapat(st)
 
 
+def test_sinir(d, cek):
+    """Parlaklığa göre karıştırma: kendi ve alttakinin tonu, yumuşak geçiş, ayar katmanı, dosya, pencere."""
+    S = K.sinir
+    assert S.oku({"ust": [0, 255, 40], "alt": [0, 255, 9]}) is None and S.oku("x") is None
+    assert S.oku({"kanal": "?", "ust": [300, float("nan"), 1], "alt": [-5, 100, 7]}) == {"kanal": "gri", "ust": S.DUZ, "alt": [0, 100, 7]}
+    t = S.tablo(100, 200, 20)
+    assert t[100] == t[200] == 255 and t[79] == t[221] == 0 and 120 < t[90] < 135 and S.tablo(0, 255, 0).min() == 255
+
+    def gecisli(dikey):
+        im = K.bos(256, 256)
+        r = np.arange(256, dtype=np.uint8)
+        K.dizi(im)[..., :3] = r[:, None, None] if dikey else r[None, :, None]
+        K.dizi(im)[..., 3] = 255
+        return im
+    alt, ust = K.Katman("alt", 128, 128, gecisli(True)), K.Katman("üst", 128, 128, gecisli(False))
+    K.dizi(ust.im)[..., 0] = 255  # mavisi hep dolu: hangi katmanın göründüğü anlaşılsın
+    ust.degisti()
+
+    def ciz(L=(alt, ust)):
+        return K.dizi(K.birlestir(list(L), 256, 256)).astype(int)
+    ust.sinir = {"kanal": "k", "ust": [100, 255, 0], "alt": [0, 255, 0]}
+    b = ciz()
+    assert (b[:, :99, 0] == np.arange(256)[:, None]).all() and (b[:, 101:, 0] == 255).all()
+    ust.sinir = {"kanal": "gri", "ust": [0, 255, 0], "alt": [0, 150, 40]}
+    b = ciz()
+    assert (b[:150, :, 0] == 255).all() and (b[192:, 5, 0] == np.arange(192, 256)).all() and b[170, 5, 0] in range(200, 225)
+    ust.opaklik = 0.5
+    assert abs(ciz()[50, 5, 0] - (255 + 50) / 2) <= 2
+    ust.opaklik = 1.0
+    b = ciz([ust])  # altında bir şey yoksa alttakinin sınırı işlemez
+    assert (b[..., 3] == 255).all()
+    # yarı saydam yerde gerçek renge bakılır
+    y = K.Katman("yarı", 128, 128, K.bos(256, 256))
+    y.im.fill(QColor(200, 200, 200, 100))
+    y.sinir = {"kanal": "gri", "ust": [150, 255, 0], "alt": [0, 255, 0]}
+    assert (ciz([y])[..., 3] == 100).all()
+    # ayar katmanı yalnız alttakinin koyularına, kırpma içinde de
+    ayar = K.Katman("ayar", 128, 128)
+    ayar.ayar = K.efekt.ayar("isik", 256, 256, {"parlaklik": 80})
+    ayar.sinir = {"kanal": "gri", "ust": [0, 255, 0], "alt": [0, 100, 0]}
+    b = ciz([alt, ayar])
+    assert (b[50, :, 0] > 60).all() and (b[102:, 0, 0] == np.arange(102, 256)).all()
+    taban = K.Katman("taban", 128, 128, gecisli(True))
+    ust.kirp = True
+    b = ciz([taban, ust])
+    assert (b[:150, :, 0] == 255).all() and (b[192:, 5, 0] == np.arange(192, 256)).all()
+    ust.kirp = False
+    # pencere: canlı, vazgeçince eski hali; dosyada kalır
+    ust.sinir = None
+    st, s = pencere([alt, ust], 256, 256)
+    s.aktif = 1
+    st._yenile()
+
+    def ayarla(tamam):
+        p = K.QApplication.activeModalWidget()
+        try:
+            p.kaydirici["alt"][1].yaz(105)
+            p.kaydirici["ust"][0].yaz(60)
+            p.bekle.start()
+            QTest.qWait(80)
+            assert s.katman().sinir == {"kanal": "gri", "ust": [60, 255, 40], "alt": [0, 150, 40]}
+            cek(p, "83_sinir_penceresi")
+            cek(st, "84_sinir")
+        finally:
+            p.accept() if tamam else p.reject()
+    for tamam in (False, True):
+        K.QTimer.singleShot(200, lambda: ayarla(tamam))
+        st.sinirla()
+        assert (s.katman().sinir is not None) == tamam
+    assert s.katman().kopya().sinir == s.katman().sinir
+    K.proje_yaz(d / "b.fdk", s.w, s.h, s.katmanlar)
+    L = K.proje_oku(d / "b.fdk")[2]
+    assert L[1].sinir == s.katman().sinir and L[0].sinir is None
+    st.git(-1)
+    assert s.katman().sinir is None
+    kapat(st)
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -193,7 +271,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

@@ -43,6 +43,7 @@ The interface is available in English and Turkish. Tayf follows the Windows lang
 - **One-click background removal** with an AI model that runs on your computer
 - Layers, layer groups, color labels, locking and layer search (`Ctrl+F`), 10 blend modes, layer masks, adjustment layers
 - **Layer effects:** shadow, inner shadow, outline, glow, inner glow, bevel, satin, and color, gradient and pattern overlays
+- **Blend If:** hide a layer by its own or the underlying brightness without deleting pixels
 - **Object removal:** select it, press `Shift+F5`, and AI fills the gap
 - Stays linked to the photo: change its light later and your text and shapes stay in place
 - Quick selection, lasso, magic wand, rectangle and ellipse selection
