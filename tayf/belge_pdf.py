@@ -1156,9 +1156,7 @@ class PdfPenceresi(AnaPencere):
         self.gecmis, self.sira, self.kayitli, self.anahtar = [()], 0, 0, None
         self.pano, self.e_gonderler, self.kurtarilan, self.kurtar_isci, self.parola = None, {}, None, None, None
         if self.kurtarma:
-            self.kurtar_isci = Isci(self, True)
-            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            self._kurtarma_saati()
+            self.kurtarma_kur()
         self.s = Gorunum()
         self.setCentralWidget(self.s)
         self.s.degisti.connect(self.adim)

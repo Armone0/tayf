@@ -258,9 +258,7 @@ class VideoPenceresi(AnaPencere):
         self.cizilen, self.maske_tut, self.izlenen = None, None, None  # kalemle çizilen noktalar; sürüklenen maske; süren izlemeyi durduran
         self.olculen, self.kapaniyor = None, threading.Event()  # titremesi ölçülen parça
         if self.kurtarma:
-            self.kurtar_isci = Isci(self, True)
-            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            self._kurtarma_saati()
+            self.kurtarma_kur()
         self.depo, self.calinan, self.calar = video.SesDeposu(), video.Calinan(), None
         self.calinan.sesler = self.depo.sesler
         self.kare_isci = KareIsci(self)

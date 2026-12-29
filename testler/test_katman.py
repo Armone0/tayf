@@ -1490,6 +1490,27 @@ def test_ortak_proje(d, cek):
         st.kayitli = st.sira
         w.close()
         assert not eski.exists(), "düzgün kapanınca ara kayıt kalmamalı"
+        # dosyayla açılan modül ara kayıttan önce kurulur; eskiden orada ara kayıt hiç çalışmıyordu
+        K.Studyo.kurtarma = None
+        w = uygulama.Pencere()
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.bolume_git(1)
+        st = w.studyo
+        st.resimden_ac(K.qimage(np.full((100, 100, 3), 50, np.uint8)), "k")
+        st.ayar_ekle("isik")
+        eski.write_bytes(b"kalan")
+        sorulan, soru = [], uygulama.QMessageBox.question
+        uygulama.QMessageBox.question = lambda *_: sorulan.append((st.kurtar_isci, eski.read_bytes())) or uygulama.QMessageBox.No
+        try:
+            w.kurtarma_baslat()
+        finally:
+            uygulama.QMessageBox.question = soru
+        assert sorulan == [(None, b"kalan")] and not eski.exists(), "cevap gelmeden kalan işe dokunulmamalı"
+        assert st.kurtarma_saat.isActive()
+        st.kurtarma_yaz()
+        bekle(eski.exists)
+        st.kayitli = st.sira
+        w.close()
     finally:
         K.Studyo.kurtarma = Cizim.kurtarma = Sayfa.kurtarma = None
 

@@ -106,7 +106,10 @@ class AnaPencere(Kisayollu, QMainWindow):
         yeni = [str(yol), self.BOLUM]
         self._ini("son_isler", [yeni, *([y, i] for y, i in self.son_acilanlar() if y != yeni[0])][:SON_COK])
 
-    def _kurtarma_saati(self):
+    def kurtarma_kur(self):
+        """Ara kaydı başlatır. Modül kurulurken yeri belliyse kendisi çağırır; dosyayla açılan modülde sonradan Pencere.kurtarma_baslat."""
+        self.kurtar_isci = Isci(self, True)
+        self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
         self.kurtarma_saat = QTimer(self, timeout=self.kurtarma_yaz)
         self.kurtarma_araligi(self.kurtarma_dk)
 

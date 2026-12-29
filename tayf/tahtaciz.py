@@ -31,7 +31,7 @@ import yuzen
 from duzen import DAGIT, HIZALA
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
-from parcalar import AnaPencere, Isci, Kaydirici, bos_karti_gizle, kart
+from parcalar import AnaPencere, Kaydirici, bos_karti_gizle, kart
 
 ARACLAR = [("sec", "Seç", "V", "Tıkla ya da çevresini çiz. Shift ekler, Alt ile sürükleyince kopyası taşınır. Çift tıkla: içine yaz. Ctrl hizalamayı bırakır."),
            ("kement", "Serbest seçim", "K", "Seçeceklerinin çevresini elle çiz; yarısından çoğu içeride kalan öğeler seçilir. Shift öncekilere ekler."),
@@ -1874,9 +1874,7 @@ class TahtaPenceresi(AnaPencere):
         self.bicim = None  # kopyalanan renk, çizgi ve yazı ayarları
         self.e_gonderler, self.kurtarilan, self.kurtar_isci = {}, None, None
         if self.kurtarma:
-            self.kurtar_isci = Isci(self, True)
-            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            self._kurtarma_saati()
+            self.kurtarma_kur()
         self.s = Tahta()
         self.arama = Arama(self.s)
         self.harita = tahtaharita.Harita(self.s, oge_ciz)
