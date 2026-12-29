@@ -20,7 +20,7 @@ import pikselarac as A
 import tema
 from katman import BICIM, Studyo, _dugmeler
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, _Cubuk, kart
+from parcalar import VURGU, AnaPencere, Kaydirici, _Cubuk, kart
 from pikseldonus import Donusturme
 from pikselcesit import Cesitler
 from pikselfilm import Filmler, film_oku
@@ -1074,9 +1074,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Ha
         self.agir = []  # geçmişteki her adımın getirdiği yeni piksellerin baytı
         self.pano, self.e_gonderler, self.kurtarilan, self.kurtar_isci = None, {}, None, None
         if self.kurtarma:
-            self.kurtar_isci = Isci(self, True)
-            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            self._kurtarma_saati()
+            self.kurtarma_kur()
         self.s = Tuval()
         self.setCentralWidget(self.s)
         self.s.degisti.connect(self.adim)

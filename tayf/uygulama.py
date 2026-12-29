@@ -3230,16 +3230,13 @@ class Pencere(AnaPencere):
         if not self.kilit.tryLock(0):
             return  # Tayf zaten açık: onun ara kaydına dokunma
         self.kurtarma_yeri = d
-        for p in self._moduller()[1:]:
-            if p:
-                self._kurtarma_ver(type(p))
         kalan = [i for i, ad in KURTARMA.items() if (d / ad).exists()]
-        if not kalan:
-            return
-        if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
-                                "Hayır dersen silinir.") != QMessageBox.Yes:
-            for i in kalan:
-                (d / KURTARMA[i]).unlink()
+        geri = bool(kalan) and self._kalan_sor(kalan)
+        for p in self._moduller()[1:]:  # dosyayla ya da --modul ile açılan modül bundan önce kuruldu; cevaptan sonra başlar ki kalan işin üstüne yazmasın
+            if p and p.BOLUM in KURTARMA:
+                self._kurtarma_ver(type(p))
+                p.kurtarma_kur()
+        if not geri:
             return
         for i in kalan:
             try:
@@ -3247,6 +3244,15 @@ class Pencere(AnaPencere):
             except (OSError, ValueError) as e:
                 QMessageBox.warning(self.ekrandaki(), "Kurtarılamadı", str(e))
         self.menu_goster()  # geri gelen işler kartlarında durur
+
+    def _kalan_sor(self, kalan):
+        """Çökmeden kalan ara kayıtlar geri getirilsin mi? Hayır denirse siler."""
+        if QMessageBox.question(self.ekrandaki(), "Kurtarılan iş var", "Tayf geçen sefer düzgün kapanmadı. Kaydedilmemiş iş geri getirilsin mi?\n"
+                                "Hayır dersen silinir.") != QMessageBox.Yes:
+            for i in kalan:
+                (self.kurtarma_yeri / KURTARMA[i]).unlink()
+            return False
+        return True
 
     def _kurtarma_ver(self, sinif):
         if sinif.BOLUM in KURTARMA:

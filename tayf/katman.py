@@ -46,7 +46,7 @@ import tema
 import yaziefekt
 import zeka
 from onizle import Onizleme
-from parcalar import VURGU, AnaPencere, Isci, Kaydirici, SimgeEtiketi, YerliMenu, kart
+from parcalar import VURGU, AnaPencere, Kaydirici, SimgeEtiketi, YerliMenu, kart
 
 BICIM = QImage.Format_ARGB32_Premultiplied
 KARISIM = {
@@ -2652,9 +2652,7 @@ class Studyo(klasor.Klasorlu, AnaPencere):
         self.kurtar_isci = self.kurtarilan = None
         self.e_gonderler = {}
         if self.kurtarma:
-            self.kurtar_isci = Isci(self, True)
-            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            self._kurtarma_saati()
+            self.kurtarma_kur()
         self.setWindowTitle(self.AD)
         self.resize(1280, 820)
         self.setAcceptDrops(True)

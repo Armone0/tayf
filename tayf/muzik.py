@@ -344,9 +344,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         self._klip_kur()
         self.kurtar_isci = None
         if self.kurtarma:
-            self.kurtar_isci = Isci(self, True)
-            self.kurtar_isci.hata.connect(lambda _, m: self.statusBar().showMessage(f"Ara kayıt yazılamadı: {m}", 8000))
-            self._kurtarma_saati()
+            self.kurtarma_kur()
         self._eklenti_kur()
         self.aktar_isci = Isci(self, False)
         self.aktar_isci.bitti.connect(self._aktarildi)
