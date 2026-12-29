@@ -783,7 +783,7 @@ def test_kalem_halkasi():
         QTest.qWait(350)
         return h, {d.ad: no for no, d, *_ in h._dilimler()}
     h, no = ac(600, 600)
-    assert len(no) == 8 + 12 + 4
+    assert len(no) == 9 + 12 + 4
     h.sec(no["Kırmızı"])  # Taşı'da seçili şekle de uygulanır
     assert s.katman().vektor["dolgu"] == "#d64541" == s.renk.name() and h.dilim(no["Kırmızı"]).secili and not h.kapaniyor
     h.sec(no["Ok"])
@@ -1014,6 +1014,61 @@ def test_yolda_yazi(d, cek):
     kapat(p)
 
 
+def test_firca(d, cek):
+    """Elle çizilen iz az noktalı bir çizgi olur; kalınlığı uca, basınca ya da yöne göre değişir ve her yerde aynı çizilir."""
+    p = kur(sinif=Cizim)
+    p._arac("vfirca")
+    assert not p.uc_profil.isHidden() and not p.kalinlik.isHidden()
+    p.kalinlik._yeni(40)
+
+    def vurus(y, basinc=lambda t: 1.0):
+        iz = [(QPointF(100 + 8 * i, y + 40 * np.sin(i / 16)), basinc(i / 100)) for i in range(101)]
+        p.s.firca_cizildi.emit(iz)
+        return p.s.katman()
+
+    def kalinlik(k, x):
+        """Kapladığı yerin x sütunundaki yüksekliği."""
+        im = K.dizi(K.birlestir([k], 1000, 800))
+        return (im[:, x, 3] > 127).sum()
+    n = len(p.s.katmanlar)
+    cek_birak(p, (100, 700), (900, 700))
+    k = p.s.katman()
+    assert len(p.s.katmanlar) == n + 1 and k.ad == "Fırça" and len(k.vektor["yollar"][0]["n"]) == 2, "düz çizgi iki nokta"
+    p.git(-1)
+    k = vurus(400)
+    assert len(k.vektor["yollar"][0]["n"]) < 12
+    assert kalinlik(k, 110) < 16 and kalinlik(k, 500) > 34 and kalinlik(k, 890) < 16
+    p.profil.setCurrentText("Ortası ince")
+    p._profil_yaz("Ortası ince")
+    assert kalinlik(k, 110) > 30 and kalinlik(k, 500) < 25
+    p._profil_yaz("Kaligrafi ucu")
+    assert k.vektor["profil"] is None and not p.yassi.isHidden() and p.kesik.isHidden()
+    p.yassi._yeni(0)  # yatay uç yatay çizgiyi inceltir
+    assert kalinlik(k, 500) < 30
+    p._profil_yaz("Düzgün kalınlık")
+    assert not K.degisken(k.vektor) and not p.kesik.isHidden() and p.yassi.isHidden()
+    b = vurus(400, lambda t: 0.1 + 0.9 * t)
+    assert p.profil.currentText() == "Elle çizilmiş" and kalinlik(b, 200) < kalinlik(b, 500) < kalinlik(b, 850)
+    # kaydetme, SVG ve şekil işlemi kalınlığı korur
+    K.proje_yaz(d / "firca.fdk", 1000, 800, [b])
+    y = K.proje_oku(d / "firca.fdk")[2][0]
+    assert y.vektor["profil"] == b.vektor["profil"]
+    im = K.bos(1000, 800)
+    c = QPainter(im)
+    QSvgRenderer(K.svg([b], 1000, 800).encode()).render(c)
+    c.end()
+    fark = np.abs(K.dizi(im).astype(int) - K.dizi(K.birlestir([b], 1000, 800)))[..., 3]
+    assert (fark > 60).mean() < 0.001, (fark > 60).mean()
+    # dokunma nokta bırakır, araç değişince yarım iz kalmaz
+    p.s.firca_cizildi.emit([(QPointF(300, 200), 1.0)])
+    assert p.s.katman().vektor["dolgu"] and abs(kalinlik(p.s.katman(), 300) - 40) < 3
+    p.s.iz = [(QPointF(1, 1), 1.0)]
+    p._arac("tasi")
+    assert p.s.iz is None and p.uc_profil.isHidden()
+    cek(p, "79_firca")
+    kapat(p)
+
+
 def test_yazidan_sekil(cek):
     """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
     yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
@@ -1214,7 +1269,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)
