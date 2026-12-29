@@ -13,7 +13,7 @@ pip install -r requirements.txt
 python uygulama.py
 ```
 
-Arka plan ve nesne silme modellerini indirmek isteğe bağlı, komutları [README](README.md#kaynaktan-çalıştırma) içinde. Model yoksa o özelliğin testi atlanır.
+Arka plan ve nesne silme modellerini indirmek isteğe bağlı, komutları [README](README.tr.md#kaynaktan-çalıştırma) içinde. Model yoksa o özelliğin testi atlanır.
 
 ## Testler
 
