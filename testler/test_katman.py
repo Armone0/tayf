@@ -1501,7 +1501,7 @@ def test_bolumler(d, cek):
     w.show()
     w.bolume_git(2)
     c = w.cizim
-    assert c.s.w == 1920 and set(c.e_arac) == set(K.CIZIM_ARACLARI) and c.s.arac == "tasi"
+    assert c.s.w == 1920 and set(c.e_arac) == {*K.CIZIM_ARACLARI, "vfirca"} and c.s.arac == "tasi"
     assert not c.maske_ekle_d.isVisible() and not c.arka_sil_d.isVisible() and not c.boy.isVisible()
     assert c.isVisible() and not w.isVisible(), "ekranda yalnız seçilen modül durur"
     c.gonder()  # boş sayfada gönderecek bir şey yok
