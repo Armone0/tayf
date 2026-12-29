@@ -32,6 +32,7 @@ import arkaplan
 import akis
 import dosya
 import efekt
+import egri
 import eklenti
 import gecis
 import hareket
@@ -387,6 +388,16 @@ def _kavis_yolu(metin, aile, boy, kalin, italik, kavis, harf):
     return yol.translated(-k.x(), -k.y())
 
 
+@lru_cache(64)
+def _yol_yazisi(metin, aile, boy, kalin, italik, harf, yol):
+    """Yola oturan yazı: (kutusu (0, 0)'dan başlayan yol, kutunun köşesinin yolun koordinatındaki yeri). yol: yazi["yol"], JSON olarak."""
+    y = json.loads(yol)
+    f = Katman("", 0, 0, yazi={"font": aile, "boy": boy, "kalin": kalin, "italik": italik, "harf": harf})._font()
+    p = egri.yola_yaz(metin, f, yol_kur(y), y["bas"], y["ters"], y["uzak"] / 100 * boy)
+    k = p.boundingRect()
+    return p.translated(-k.x(), -k.y()), (k.x(), k.y())
+
+
 def _kavis_egrisi(boy, duz, r, yuk):
     """_kavis_yolu'nun az noktalı hâli: kenarlar kısa doğrulara bölünmez, eğri kalır. Yazı şekle çevrilince noktaları elle düzenlenebilsin."""
     def f(p, *yonler):
@@ -456,9 +467,9 @@ def _binenleri_birlestir(yol):
 def yazidan_sekil(k):
     """Yazı katmanı -> aynı yerde, aynı görünen şekil katmanları, alttan üste; en üstteki harflerin kendisi. Bulanık gölge ve ışık gelmez (yaziefekt.stil)."""
     y, (w, h), yol, sonuc = k.yazi, k.boyut(), k._yazi_yolu(), []
-    if y.get("kavis"):
-        egri = _kavis_egrisi(y["boy"], *_kavis_duzu(*(y[a] for a in ("metin", "font", "boy", "kalin", "italik", "kavis")), y.get("harf", 0)))
-        yol = egri.translated(yol.boundingRect().center() - egri.boundingRect().center())
+    if y.get("kavis") and not y.get("yol"):
+        egri_ = _kavis_egrisi(y["boy"], *_kavis_duzu(*(y[a] for a in ("metin", "font", "boy", "kalin", "italik", "kavis")), y.get("harf", 0)))
+        yol = egri_.translated(yol.boundingRect().center() - egri_.boundingRect().center())
     parcalar = yaziefekt.sekiller(yol, y, k._satir_kutulari())
     for p, dolgu, cizgi, kalin, opak in parcalar:
         yollar = _binenleri_birlestir(yol) if p is parcalar[-1][0] and cizgi else yoldan(p)
@@ -599,14 +610,49 @@ class Katman:
             return self.vektor["w"], self.vektor["h"]
         if self.ayar:
             return self.ayar["w"], self.ayar["h"]
-        if self.yazi.get("kavis"):
+        if self.egrili():
             r, pay = self._kavisli().boundingRect(), self._pay()
             return r.width() + self.yazi["boy"] * 0.4 + 2 * pay, r.height() + 2 * pay
         r, pay = QFontMetricsF(self._font()).boundingRect(QRectF(0, 0, 1e5, 1e5), Qt.AlignHCenter, self.yazi["metin"]), self._pay()
         return r.width() + self.yazi["boy"] * 0.4 + 2 * pay, r.height() + 2 * pay
 
+    def egrili(self):
+        """Yazı kavisli mi ya da bir yola mı oturuyor?"""
+        return bool(self.yazi and (self.yazi.get("kavis") or self.yazi.get("yol")))
+
+    def yollar(self):
+        """Kalemle düzenlenen noktalar: şeklin ya da yazının oturduğu yolun; yoksa None."""
+        return self.vektor["yollar"] if self.vektor else self.yazi["yol"]["yollar"] if self.yazi and self.yazi.get("yol") else None
+
+    def yol_matrisi(self):
+        """yollar() noktalarını tuvale taşır."""
+        return self.matris() if self.vektor else QTransform.fromTranslate(*self._yol_kayma()) * self.matris()
+
+    def _yolda(self):
+        y = self.yazi
+        return _yol_yazisi(*(y[a] for a in ("metin", "font", "boy", "kalin", "italik")), y.get("harf", 0), json.dumps({a: v for a, v in y["yol"].items() if a != "kok"}))
+
+    def _yol_kayma(self):
+        y = self.yazi
+        kose = self._yolda()[1]
+        return self._pay() + y["boy"] * 0.2 - kose[0], self._pay() - kose[1]
+
+    def _yola_oturt(self):
+        """Yazı değişince kutusu da değişir; yolu tuvalde yerinden oynamasın."""
+        y, (w, h), (x, z) = self.yazi["yol"], self.boyut(), self._yol_kayma()
+        yeni, eski = [x - w / 2, z - h / 2], y.get("kok")
+        if eski:
+            fark = self._dis().map(QPointF(*eski)) - self._dis().map(QPointF(*yeni))
+            self.x, self.y = self.x + fark.x(), self.y + fark.y()
+        y["kok"] = yeni
+
     def oturt(self):
         """Noktalar değişince katmanın kutusunu şekle uydurur; şekil tuvalde yerinden oynamaz."""
+        if self.yazi:
+            self.degisti()
+            if self.yazi.get("yol"):
+                self._yola_oturt()
+            return
         v = self.vektor
         noktalar = [n for y in v["yollar"] for n in y["n"]]
         r = yol_kur(v).boundingRect() if len(noktalar) > 1 else QRectF(*(noktalar[0][:2] if noktalar else (0, 0)), 0, 0)  # basılıp sürüklenmemiş şekil boştur
@@ -639,10 +685,12 @@ class Katman:
 
     def _kavisli(self):
         y = self.yazi
+        if y.get("yol"):
+            return self._yolda()[0]
         return _kavis_yolu(y["metin"], y["font"], y["boy"], y["kalin"], y["italik"], y["kavis"], y.get("harf", 0))
 
     def _yazi_yolu(self):
-        if self.yazi.get("kavis"):
+        if self.egrili():
             return self._kavisli().translated(self._pay() + self.yazi["boy"] * 0.2, self._pay())
         f = self._font()
         olcu, yol = QFontMetricsF(f), QPainterPath()
@@ -653,8 +701,8 @@ class Katman:
         return yol
 
     def _satir_kutulari(self):
-        """Satırların kapladığı dikdörtgenler, katmanın kendi koordinatında; kavislide None."""
-        if self.yazi.get("kavis"):
+        """Satırların kapladığı dikdörtgenler, katmanın kendi koordinatında; kavislide ve yola oturanda None."""
+        if self.egrili():
             return None
         olcu, orta = QFontMetricsF(self._font()), self.boyut()[0] / 2
         return [QRectF(orta - en / 2, self._pay() + i * olcu.lineSpacing(), en, olcu.height())
@@ -669,6 +717,9 @@ class Katman:
             x, y = math.floor(p.x()), math.floor(p.y())
             return self.im.valid(x, y) and self.im.pixelColor(x, y).alpha() > 0
         if self.yazi:
+            if self.yazi.get("yol") and QRectF(0, 0, w, h).contains(p):  # çemberin içi boştur; harflere yakın olan yer sayılır
+                r = self.yazi["boy"] * 0.4
+                return self._yazi_yolu().intersects(QRectF(p.x() - r, p.y() - r, 2 * r, 2 * r))
             return QRectF(0, 0, w, h).contains(p)
         yol, v, cizgi = yol_kur(self.vektor), self.vektor, QPainterPathStroker()
         cizgi.setWidth(max(v["kalinlik"] if v["cizgi"] else 0, 2 * pay / self.olcek))
@@ -838,7 +889,7 @@ class Katman:
                 c.drawImage(QPointF(0, 0), ara)
             else:
                 self._vektor_ciz(c)
-        elif self._pay() or self.yazi.get("kavis"):
+        elif self._pay() or self.egrili():
             s, im = self._yazi_resmi(ekran_orani * self.buyutme())
             c.drawImage(QRectF(0, 0, im.width() / s, im.height() / s), im)
         else:
@@ -1309,11 +1360,23 @@ def _cizelge_oku(c):
     return cizelge.oku(c)
 
 
-def _vektor_oku(v, derin=0):
-    sayi, renk = _sayi_oku, _renk_oku
-    yollar = [{"kapali": bool(y["kapali"]), "n": [[sayi(x) for x in n] for n in y["n"]]} for y in v["yollar"]]
+def _yollar_oku(L):
+    yollar = [{"kapali": bool(y["kapali"]), "n": [[_sayi_oku(x) for x in n] for n in y["n"]]} for y in L]
     if not yollar or any(not y["n"] or any(len(n) != 6 for n in y["n"]) for y in yollar):
         raise ValueError("şeklin noktaları eksik")
+    return yollar
+
+
+def _yazi_yolu_oku(y):
+    """Yazının oturduğu yol: {"yollar", "bas": ortasının yeri (yüzde), "ters", "uzak": yoldan uzaklık (yazı boyunun yüzdesi), "kok"}."""
+    d = {"yollar": _yollar_oku(y["yollar"]), "bas": min(max(_sayi_oku(y["bas"]), 0), 100), "ters": bool(y["ters"]), "uzak": min(max(_sayi_oku(y["uzak"]), -300), 300)}
+    if len(y.get("kok") or ()) == 2:
+        d["kok"] = [_sayi_oku(x) for x in y["kok"]]
+    return d
+
+
+def _vektor_oku(v, derin=0):
+    sayi, renk, yollar = _sayi_oku, _renk_oku, _yollar_oku(v["yollar"])
     g = v.get("gecis")
     return {"yollar": yollar, "dolgu": renk(v["dolgu"]), "cizgi": renk(v["cizgi"]),
             "kalinlik": min(max(sayi(v["kalinlik"]), 0.01), 5000), "w": sayi(v["w"]), "h": sayi(v["h"]),
@@ -1353,6 +1416,8 @@ def proje_oku(yol, sinif=Katman):
                     y.update(metin_kutusu(b["yazi"]))
                     if y.get("en") and b["yazi"].get("akis") and (a := akis.oku(b["yazi"]["akis"])):
                         y["akis"] = a
+                    if b["yazi"].get("yol"):
+                        y["yol"] = _yazi_yolu_oku(b["yazi"]["yol"])
                     if e := yaziefekt.oku(b["yazi"].get("efekt")):
                         y["efekt"] = e
                 else:
@@ -1613,7 +1678,7 @@ class Sahne(QWidget):
 
     def _yol_katmani(self):
         k = self.katman()
-        return k if self.arac == "kalem" and k and k.vektor and k.gorunur else None
+        return k if self.arac == "kalem" and k and k.yollar() and k.gorunur else None
 
     def _suren(self):
         """Çizimi süren yol; katman değiştiyse, silindiyse ya da yol bittiyse None."""
@@ -1624,7 +1689,7 @@ class Sahne(QWidget):
         k = self._yol_katmani()
         if k and self.nokta:
             i, j = self.nokta
-            y = k.vektor["yollar"]
+            y = k.yollar()
             if i < len(y) and j < len(y[i]["n"]):
                 return y[i]["n"][j]
         return None
@@ -1634,7 +1699,7 @@ class Sahne(QWidget):
         k = self._yol_katmani()
         if not k:
             return None
-        T, yollar = k.matris() * self.gorunus(), k.vektor["yollar"]
+        T, yollar = k.yol_matrisi() * self.gorunus(), k.yollar()
 
         def yakin(x, y):
             return (T.map(QPointF(x, y)) - pos).manhattanLength() < 11
@@ -1654,7 +1719,7 @@ class Sahne(QWidget):
         self.oynadi = False
         if bulunan:
             tur, i, j = bulunan
-            y, self.nokta = self._yol_katmani().vektor["yollar"][i], (i, j)
+            y, self.nokta = self._yol_katmani().yollar()[i], (i, j)
             self.tut, self.tutulan = tur, self._yol_katmani()
             if k and tur == "nokta" and j == 0 and len(y["n"]) > 1:
                 y["kapali"], self.kalem, self.oynadi = True, None, True
@@ -1689,10 +1754,10 @@ class Sahne(QWidget):
         k = self._yol_katmani()
         if not k:
             return False
-        p = k.matris().inverted()[0].map(q)
+        p = k.yol_matrisi().inverted()[0].map(q)
         p, en_iyi = np.array([p.x(), p.y()]), (6 / (self.olcek() * k.olcek), None)
         t = np.linspace(0, 1, 201)[1:-1, None]
-        for i, y in enumerate(k.vektor["yollar"]):
+        for i, y in enumerate(k.yollar()):
             n = y["n"]
             for j in range(len(n) - (not y["kapali"])):
                 a, b = n[j], n[(j + 1) % len(n)]
@@ -1714,7 +1779,7 @@ class Sahne(QWidget):
             m = B[0] + (B[1] - B[0]) * t
             a[4:], b[2:4] = (A[0] - P[0]).tolist(), (A[2] - P[3]).tolist()
             yeni = [*m, *(B[0] - m), *(B[1] - m)]
-        k.vektor["yollar"][i]["n"].insert(j + 1, [float(v) for v in yeni])
+        k.yollar()[i]["n"].insert(j + 1, [float(v) for v in yeni])
         k.oturt()
         self.nokta, self.tut, self.tutulan, self.oynadi = (i, j + 1), "nokta", k, True
         return True
@@ -1726,7 +1791,7 @@ class Sahne(QWidget):
         if (pos - self.son_ekran).manhattanLength() < 4 and not self.surukluyor:
             return
         self.surukluyor = self.oynadi = True
-        p = k.matris().inverted()[0].map(self.tuvale(pos))
+        p = k.yol_matrisi().inverted()[0].map(self.tuvale(pos))
         if self.tut == "nokta":
             n[:2] = p.x(), p.y()
         else:
@@ -1746,7 +1811,7 @@ class Sahne(QWidget):
         if not b or b[0] != "nokta":
             return False
         k, (_, i, j) = self._yol_katmani(), b
-        n = k.vektor["yollar"][i]["n"]
+        n = k.yollar()[i]["n"]
         if len(n) < 3:
             self.mesaj.emit("Şekilde en az iki nokta kalmalı. Hepsini kaldırmak için katmanı sil.")
             return True
@@ -1776,11 +1841,10 @@ class Sahne(QWidget):
         k = self._yol_katmani()
         if not k:
             return
-        T = k.matris() * T
+        T, yollar = k.yol_matrisi() * T, k.yollar()
         c.setBrush(Qt.NoBrush)
         c.setPen(QPen(VURGU, 1.2))
-        c.drawPath(T.map(yol_kur(k.vektor)))
-        yollar = k.vektor["yollar"]
+        c.drawPath(T.map(yol_kur({"yollar": yollar})))
         if self._suren() and not self.tut and self.fare.x() >= 0:
             son = yollar[0]["n"][-1]
             yol = QPainterPath(T.map(QPointF(*son[:2])))
@@ -2239,7 +2303,8 @@ class YaziPenceresi(QDialog):
         self.kavis = QSpinBox()
         self.kavis.setRange(-100, 100)
         self.kavis.setValue(y.get("kavis", 0))
-        self.kavis.setToolTip("0: düz · artı: yukarı kavis · eksi: aşağı kavis · 100: çembere yakın")
+        self.kavis.setEnabled(not y.get("yol"))
+        self.kavis.setToolTip("Yazı bir yola oturuyor; önce yoldan ayır" if y.get("yol") else "0: düz · artı: yukarı kavis · eksi: aşağı kavis · 100: çembere yakın")
         self.harf = QSpinBox()
         self.harf.setRange(-20, 200)
         self.harf.setValue(y.get("harf", 0))
@@ -2278,7 +2343,8 @@ class YaziPenceresi(QDialog):
             except (OSError, ValueError) as h:
                 QMessageBox.warning(self, "Yazı tipi eklenemedi", str(h))
         if aile:
-            _kavis_yolu.cache_clear()  # eksik yazı tipiyle çizilmiş kavisli yazılar yenilensin
+            _kavis_yolu.cache_clear()
+            _yol_yazisi.cache_clear()  # eksik yazı tipiyle çizilmiş kavisli ve yola oturan yazılar yenilensin
             self.font_.setCurrentFont(QFont(aile))
 
     def _renk_dugmesi(self, ad, alan, baslik):
@@ -3725,7 +3791,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def _yazi_uygula(self, k, d):
         """Yazının alanlarını değiştirir; ortası yerinde kalır."""
         k.yazi = {**k.yazi, **d}
-        k.degisti()
+        k.oturt()
 
     def _yazi_gor_yaz(self, f):
         """Seçili yazılara f(yazı) alanlarını yazar."""
@@ -4257,7 +4323,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def _yazi_tikla(self, q):
         for i in reversed(range(len(self.s.katmanlar))):
             k = self.s.katmanlar[i]
-            if k.yazi and k.gorunuyor() and QRectF(0, 0, *k.boyut()).contains(k.matris().inverted()[0].map(q)):
+            if k.yazi and k.gorunuyor() and k.isabet(q, 0):
                 self.s.aktif = i
                 self._yazi_duzenle(k)
                 return
@@ -4277,7 +4343,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         d = YaziPenceresi(self, k.yazi)
         if d.exec_() == QDialog.Accepted and d.deger()["metin"]:
             k.yazi = {**k.yazi, **d.deger()}
-            k.degisti()
+            k.oturt()
             k.ad = k.yazi["metin"].split("\n")[0][:24]
             self.adim()
 

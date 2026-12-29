@@ -4,14 +4,16 @@
 from pathlib import Path
 
 from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor
-from PyQt5.QtWidgets import QColorDialog, QFileDialog
+from PyQt5.QtGui import QColor, QTransform
+from PyQt5.QtWidgets import QCheckBox, QColorDialog, QFileDialog, QPushButton
 
 import dosya
+import egri
 import halka
 import tema
 from duzen import DuzenStudyo, kutusu
-from katman import IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban
+from katman import IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
+from parcalar import Kaydirici, kart
 
 
 # Halkadaki araçlar: (araç, şekil türü, ad, simge)
@@ -38,6 +40,97 @@ class Cizim(DuzenStudyo):
     def _arac(self, ad):
         super()._arac(ad)
         self.statusBar().showMessage(IPUCU[ad] + (" · Boş yere sağ tık: araçlar ve renkler" if ad == "kalem" else " · Sağ tık: araçlar ve renkler"))
+
+    def _panel_kur(self):
+        super()._panel_kur()
+        d = kart(self.secili_ic, "Yol üzerinde yazı")
+        self.yol_kart = d.parentWidget()
+        self.secili_ic.insertWidget(1, self.yol_kart)
+        self.yola_d, self.yoldan_d = QPushButton(tema.simge("yazi"), " Seçili yola oturt"), QPushButton("Yoldan ayır")
+        self.yola_d.setToolTip("Yazıyı birlikte seçili çizginin ya da şeklin kenarına dizer; yazı da yol da sonradan düzenlenir")
+        self.yoldan_d.setToolTip("Yazı düz olur; oturduğu çizgi ayrı katman olarak geri gelir")
+        self.yola_d.clicked.connect(lambda: self.yola_oturt())
+        self.yoldan_d.clicked.connect(lambda: self.yoldan_ayir())
+        self.yol_bas = Kaydirici("Yoldaki yeri", 0, 100, 0.1, 50, arac=True, birim="%")
+        self.yol_uzak = Kaydirici("Yoldan uzaklık", -200, 200, 1, 0, arac=True, birim="%")
+        self.yol_uzak.setToolTip("Yazı boyunun yüzdesi; eksi: yolun öbür yanına geçer")
+        self.yol_ters = QCheckBox("Yolun öbür yanında")
+        self.yol_ters.setToolTip("Yazı ters yönde ilerler: çemberin dışından içine geçer")
+        self.yol_bas.degisti.connect(lambda v: self._yol_yaz(bas=v))
+        self.yol_uzak.degisti.connect(lambda v: self._yol_yaz(uzak=v))
+        self.yol_ters.clicked.connect(lambda ac: self._yol_yaz(ters=ac, bas=100 - self.yol_bas.deger()))
+        for o in (self.yola_d, self.yol_bas, self.yol_uzak, self.yol_ters, self.yoldan_d):
+            d.addWidget(o)
+
+    def _menu_kur(self):
+        super()._menu_kur()
+        m = next(x.menu() for x in self.menuBar().actions() if x.text() == "&Katman")
+        self._eylem(m, "Yazıyı seçili yola oturt", self.yola_oturt)
+
+    def _yer_goster(self):
+        super()._yer_goster()
+        y, yol = self._yazi_ve_yol()
+        yolda = bool(y and y.yazi.get("yol"))
+        self.yol_kart.setVisible(bool(y and (yol or yolda)))
+        self.yola_d.setVisible(bool(yol))
+        for o in (self.yol_bas, self.yol_uzak, self.yol_ters, self.yoldan_d):
+            o.setVisible(yolda)
+        if yolda:
+            d = y.yazi["yol"]
+            self.yol_bas.yaz(d["bas"])
+            self.yol_uzak.yaz(d["uzak"])
+            self.yol_ters.setChecked(d["ters"])
+
+    # --- yol üzerinde yazı ---
+
+    def _yazi_ve_yol(self):
+        """Seçimdeki tek yazı ve tek şekil; olmayan None."""
+        s = self.s.oynayan() if self.s.w else []
+        y, v = [k for k in s if k.yazi], [k for k in s if k.vektor]
+        return y[0] if len(y) == 1 else None, v[0] if len(v) == 1 and len(y) == 1 else None
+
+    def yola_oturt(self):
+        """Açık çizgi yazının yolu olur, kapalı şekil yerinde kalır. Yolun noktaları Kalem ile düzenlenir."""
+        self.s.kalem_birak()
+        self._bekleyeni_yaz()
+        k, v = self._yazi_ve_yol()
+        if not v:
+            self.s.mesaj.emit("Bir yazı ile bir çizgi ya da şekli birlikte seç: Shift ile tıkla.")
+            return
+        T = v.matris()
+        yer = T.map(yol_kur(v.vektor))
+        bas, ters = egri.yazi_yeri(yer)
+        k.x, k.y, k.aci = v.x, v.y, 0.0
+        T = T * QTransform.fromTranslate(-k.x, -k.y) * QTransform.fromScale(1 / k.olcek, 1 / k.olcek)
+        k.yazi = {**k.yazi, "kavis": 0, "yol": {"yollar": egri.tasi(v.vektor["yollar"], T), "bas": bas, "ters": ters, "uzak": 8, "kok": [0.0, 0.0]}}
+        k.oturt()
+        if not all(y["kapali"] for y in v.vektor["yollar"]):
+            self.s.katmanlar = [x for x in self.s.katmanlar if x is not v]
+        self.s.aktif, self.s.ek = next(i for i, x in enumerate(self.s.katmanlar) if x is k), []
+        k.grup = 0
+        self.adim()
+        self.s.mesaj.emit("Yazı yola oturdu. Yolun noktalarını Kalem ile çekebilirsin.")
+
+    def _yol_yaz(self, **d):
+        k = self._yazi_ve_yol()[0]
+        if k and k.yazi.get("yol"):
+            self._yazi_uygula(k, {"yol": {**k.yazi["yol"], **d}})
+            self.s.update()
+            self.bekle.start()
+            self._yer_goster()
+
+    def yoldan_ayir(self):
+        self._bekleyeni_yaz()
+        k = self._yazi_ve_yol()[0]
+        if not k or not k.yazi.get("yol"):
+            return
+        yollar = egri.tasi(k.yollar(), k.yol_matrisi())
+        k.yazi = {a: v for a, v in k.yazi.items() if a != "yol"}
+        k.degisti()
+        if not all(y["kapali"] for y in yollar):  # kapalı şekil zaten yerinde kalmıştı
+            self.s.katmanlar.insert(self.s.aktif, vektor_katmani("Yol", yollar, None, k.yazi["renk"], self.s.kalinlik))
+            self.s.aktif += 1
+        self.adim()
 
     # --- kalem halkası ---
 

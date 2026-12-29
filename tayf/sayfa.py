@@ -78,7 +78,7 @@ class Metin(Katman):
         return f
 
     def kutulu(self):
-        return bool(self.yazi and self.yazi.get("en") and not self.yazi.get("kavis"))
+        return bool(self.yazi and self.yazi.get("en") and not self.egrili())
 
     def _izgara_bak(self):
         """Izgaraya oturan kutunun satırları sayfadaki yerine bağlıdır: kutu taşındıysa eski dizilişi bırakır."""
@@ -150,7 +150,7 @@ class Metin(Katman):
     def ciz(self, c, ekran_orani=1.0):
         self._izgara_bak()
         y, kutulu = self.yazi, self.kutulu()
-        ozel = y and (self._pay() or y.get("kavis"))  # tuvalde görüntü olarak çizilir
+        ozel = y and (self._pay() or self.egrili())  # tuvalde görüntü olarak çizilir
         # PDF'te kenarlı ve kavisli yazı da vektör kalır; gölge bulanık, yarı saydam kenar ise üst üste bindiği için resim olur
         vektor = ozel and isinstance(c.device(), QPdfWriter) and not y.get("golge") and (y.get("efekt") or {"tur": "gecis"})["tur"] == "gecis" and (self.opaklik == 1 or not y.get("kenar"))
         if not vektor and (ozel or not kutulu):
@@ -1442,7 +1442,7 @@ class Sayfa(DuzenStudyo):
             self.kutu_izgara.setChecked(bool(y.get("izgara")))
             for o in (self.kutu_izgara, self.kutu_yuk, self.kutu_hiza, self.kutu_aralik, self.kutu_uydur):
                 o.setEnabled(kutulu)
-            self.kutu_en.setEnabled(not y.get("kavis"))
+            self.kutu_en.setEnabled(not k.egrili())
             self.kutu_tasti.setVisible(k.tasti())
             no = self.s.akis_no.get(id(k))
             self.akis_d.setText(f" Akan yazı: {no}. kutu" if no else " Akan yazı")
@@ -1474,6 +1474,10 @@ class Sayfa(DuzenStudyo):
 
     @staticmethod
     def _kutu_uygula(k, d):
+        if k.yazi.get("yol"):
+            k.yazi = {**k.yazi, **d}
+            k.oturt()
+            return
         once = k.matris().map(QPointF(k._pay(), k._pay()))
         k.yazi = {**KUTU, **k.yazi, **d}
         k.degisti()
