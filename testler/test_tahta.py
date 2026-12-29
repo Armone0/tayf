@@ -814,6 +814,26 @@ def test_duzen_ekrani():
     kapat(w, p)
 
 
+def test_cerceve_adi():
+    w, p, s = ac()
+    p.adim(T.Belge((O(1, "cerceve", 100, 100, 60, 200, metin="Ad", boy=14.0),)))
+    s.sec({1})
+    QTest.keyClick(s, Qt.Key_Return)
+    QTest.keyClicks(s.yazan["kutu"], "ANOVA")
+    QTest.keyClick(s.yazan["kutu"], Qt.Key_Return)
+    assert s.yazan is None and p.b.ogeler[0].metin == "ANOVA", "Enter adı bitirir, alt satıra inmez"
+    QTest.keyClick(s, Qt.Key_Return)
+    s.yazan["kutu"].setPlainText("Çok uzun\n\nbir çerçeve adı\n")  # yapıştırılan yazı
+    s.yazmayi_bitir()
+    o = p.b.ogeler[0]
+    assert o.metin == "Çok uzun bir çerçeve adı"
+    r = C.yazi_yeri(o)[1].translated(o.x, o.y)
+    assert r.right() > o.x + o.w + 40 and C._boyali(o).contains(r) and C._alan([o]).contains(r), "çerçeveden uzun ad kesilmez"
+    assert T.bul(p.b, (r.right() - 5, r.center().y()), 4) == o, "adın her yerinden tutulur"
+    eski = T.oku(T.yaz(T.Belge((o._replace(metin="ANOVA\n\n\n\n"),))))
+    assert eski.ogeler[0].metin == "ANOVA", "eskiden kaydedilmiş bozuk ad açılınca düzelir"
+
+
 def test_cerceve_ekrani(d):
     w, p, s = ac()
     im = QImage(40, 20, QImage.Format_RGB32)
