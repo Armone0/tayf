@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QButtonGroup, 
                              QDockWidget, QFileDialog, QFontComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                              QPlainTextEdit, QProgressDialog, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QToolBar, QVBoxLayout, QWidget)
 
+import dil
 import dosya
 import tasarim as T
 import tasarimal
@@ -24,7 +25,8 @@ from parcalar import VURGU, Kaydirici, kart
 from sayfa import EN_COK, KUTU, Metin, Sayfa, SayfaTuvali, belge_oku
 from tasarimhareket import HareketBolumu
 from tasarimmarka import MarkaBolumu
-from tasarimparca import TASI, Izgara, Kutucuk, Solma, ciz
+from tasarimmockup import MockupBolumu
+from tasarimparca import TASI, Izgara, Kutucuk, Solma, ciz, efekt_ornegi
 from tasarimsablon import SABLONLAR
 
 PANEL_EN = 300
@@ -323,7 +325,7 @@ def yuksekligi_uydur(k):
 
 # ---------- pencere ----------
 
-class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
+class Tasarim(MarkaBolumu, HareketBolumu, MockupBolumu, Sayfa):
     AD, BOLUM = "Umay", 7
     UZANTI, TUR, SAHNE = ".tds", "Tasarım (*.tds)", TasarimTuvali
     VARSAYILAN, CIKTI = T.bilgi(1080, 1350), ("png", "jpg", "pdf")
@@ -334,7 +336,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     BOS_LISTE = "Henüz öğe yok."
     BOLUMLER = (("sablon", "Şablon", "sablon"), ("oge", "Öğe", "ogeler"), ("yazi", "Yazı", "yazi"), ("foto", "Fotoğraf", "ac"),
                 ("zemin", "Zemin", "zemin"), ("renk", "Renk", "palet"),
-                ("marka", "Marka", "bayrak"), ("hareket", "Hareket", "cal"))
+                ("marka", "Marka", "bayrak"), ("hareket", "Hareket", "cal"), ("mockup", "Mockup", "mockup"))
 
     # --- paneller ---
 
@@ -413,7 +415,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
             b.setAccessibleName(ipucu)
             s.addWidget(b)
             return b
-        self.y_kalin, self.y_italik = dugme("K", None, "Kalın"), dugme("İ", None, "İtalik")
+        self.y_kalin, self.y_italik = dugme(dil.c("K", "kalin"), None, "Kalın"), dugme(dil.c("İ", "italik"), None, "İtalik")
         for b, alan in ((self.y_kalin, "kalin"), (self.y_italik, "italik")):
             y = b.font()
             y.setBold(True)
@@ -446,14 +448,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.y_kavis.degisti.connect(lambda v: self._yazi_yaz(kavis=round(v)))
         f.addWidget(self.y_harf)
         f.addWidget(self.y_kavis)
-
-        def ornek(tur):
-            k = T.yazi("Aa", 0, 0, 200, 92, "#ff2bd6" if tur == "neon" else "#eceaf4" if tema.KOYU else "#2747c9", kalin=True)
-            k.y = 66
-            k.yazi["efekt"] = yaziefekt.yeni(tur, k.yazi["renk"]) if tur else None
-            k.degisti()
-            return ciz([k], 200, 132, 62, 41, zemin="#15171c" if tur == "neon" else tema.DUGME if not tema.KOYU else "#4c4c56" if tur in ("golge", "kalkik") else "#2c2c31")
-        self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: ornek(t), lambda _, t=tur: self.efekt_sec(t), 66, 43, True, pay=0, birak=False), tur)
+        self.efekt_izgara = Izgara("Efekt", 4, [self._turlu(Kutucuk(ad, lambda t=tur: efekt_ornegi(t), lambda _, t=tur: self.efekt_sec(t), 66, 43, True, pay=0, birak=False), tur)
                                                 for tur, ad in ((None, "Yok"), *((t, a[0]) for t, a in yaziefekt.TURLER.items()))], 6, kartli=False)
         f.addWidget(self.efekt_izgara)
         f.addWidget(self.efekt_panel)  # öbür modüllerin Yazı görünüşü kartından
@@ -569,6 +564,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.e_bolum[kod].setChecked(True)
         if kod == "renk":
             self._renkleri_goster()
+        elif kod == "mockup":
+            self._mockuplari_ciz()
 
     def _baslik(self, d, metin, aciklama=None):
         s = QVBoxLayout()
@@ -675,7 +672,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
 
         def ara(metin):
             m = duz(metin.strip())
-            self.oge_yok.setVisible(not sum([z.suz(lambda k: m in duz(k.ad)) for z in self.oge_izgara]))
+            self.oge_yok.setVisible(not sum([z.suz(lambda k: m in duz(dil.ikisi(k.ad))) for z in self.oge_izgara]))
         self.oge_ara.textChanged.connect(ara)
 
     # --- görselden çıkarılan öğeler ---
@@ -988,7 +985,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
     def _metin_koy(self, y, q):
         en, (x, orta) = self.s.w * 0.8, self._yer(q)
         ek = {a: v for a, v in y.items() if a not in ("metin", "boy", "renk", "font", "kalin")}
-        k = T.yazi(y["metin"], x - en / 2, 0, en, max(4, round(y["boy"])), y.get("renk") or T.yazi_rengi(self.s.katmanlar), y["font"], y["kalin"], **ek)
+        k = T.yazi(dil.c(y["metin"]), x - en / 2, 0, en, max(4, round(y["boy"])), y.get("renk") or T.yazi_rengi(self.s.katmanlar), y["font"], y["kalin"], **ek)
         k.y = orta
         self._koy([k])
         self._metne_gec()
@@ -1013,7 +1010,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         """Yazıya çift tıklayınca sağdaki metin kutusuna geçilir; Yazı aracıyla boş yere tıklamak yeni yazı koyar."""
         i = next((i for i in reversed(range(len(self.s.katmanlar))) if (k := self.s.katmanlar[i]).yazi and k.gorunur and not k.kilit and k.isabet(q, 0)), None)
         if i is None:
-            self._metin_koy({"metin": "Metin", "boy": 0.05 * min(self.s.w, self.s.h), "kalin": False, "font": "Montserrat"}, q)
+            self._metin_koy({"metin": dil.c("Metin"), "boy": 0.05 * min(self.s.w, self.s.h), "kalin": False, "font": "Montserrat"}, q)
             return
         self._arac("tasi")
         self.s.tiklandi.emit(i)
@@ -1276,6 +1273,8 @@ class Tasarim(MarkaBolumu, HareketBolumu, Sayfa):
         self.yigin.setEnabled(bool(self.s.w))
         if self.acik_bolum == "renk":
             self._renkleri_goster()
+        elif self.acik_bolum == "mockup":
+            self.mockup_bekle.start()
 
     def _sayfa_listesi(self):
         super()._sayfa_listesi()

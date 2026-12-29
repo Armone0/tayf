@@ -431,6 +431,20 @@ def video_egitimi(p):
     ])
 
 
+def cevir_egitimi(p):
+    """Kendi dosyalarıyla yapılır; bir şey yazılması çevir düğmesine kalır."""
+    Egitim(p, [
+        ("Alaz: dosya çevirici", "Burada dosyalarını topluca başka biçime çevirirsin. Asılları hiç değişmez, yenileri ayrı klasöre yazılır.", lambda: [], None, None),
+        ("Dosya ekle", "Dosyaları ya da bir klasörü buraya sürükle; <b>Dosya ekle</b> düğmesi de olur. Türleri karışık olabilir.",
+         lambda: [p.s], None, lambda: bool(p.isler)),
+        ("Ne olacağını seç", "Dosyaların türüne göre raflara ayrılır. Her rafta <b>Ne olsun?</b> yanından biçimi seç; kalitesi ve boyu rafın sağ üstünde. Kaydedilecek yer altta.",
+         lambda: [p.alan], None, None),
+        ("Tek PDF", "İki ve daha çok dosya PDF olacaksa <b>Hepsi tek PDF olsun</b> çıkar: hepsi tek rafta toplanır. Sırasını raftaki oklar ya da <b>Alt</b> ile ok tuşları değiştirir.", lambda: [p.serit], None, None),
+        ("Çevir", "Düğmeye bas; her dosyanın durumu altında yazar. Birebir çevrilemeyen bir şey varsa rafının altına yazılır. Dosyaya çift tıklayınca klasörü açılır. Hepsi bu!",
+         lambda: [p.baslat_d], None, None),
+    ])
+
+
 def tahta_egitimi(p):
     """Boş tahtada ya da açık işin üstünde yapılır; her adım geri alınabilir."""
     if not p.b:
@@ -492,7 +506,7 @@ def tasarim_egitimi(p):
         ("Sayfa ekle", "Alttaki <b>+</b> yeni sayfa açar; kaydırmalı gönderi ve sunum böyle hazırlanır.",
          lambda: [p.sayfa_kap], basla("sablon"), lambda: len(p.sayfalar) > ilk["sayfa"]),
         ("Boyutu değiştir", "Üstteki <b>Boyut</b>, gönderini hikâyeye ya da afişe uyarlar.", lambda: [p.ust_ana], None, None),
-        ("Paylaş", "<b>Dışa aktar</b> PNG, JPEG ya da PDF yapar. <b>Gönder</b> tasarımı öbür modüllere taşır. Hepsi bu!",
+        ("Paylaş", "<b>Dışa aktar</b> PNG, JPEG ya da PDF yapar. <b>Gönder</b> tasarımı öbür modüllere taşır, soldaki <b>Mockup</b> ürünün üstünde gösterir. Hepsi bu!",
          lambda: [p.ust_ana], None, None),
     ])
 
@@ -673,16 +687,16 @@ def yenilik_cizim(p):
         ("Yazıyı kavisle", "<b>Yazı</b> aracını seç (T), sayfaya tıkla, metnini yaz ve <b>Kavis</b> değerini 40 yap.",
          lambda: [p.arac_dugmesi("yazi"), s], lambda: p._arac("yazi"),
          lambda: any(k.yazi and k.yazi.get("kavis") for k in s.katmanlar)),
-        ("İkon ekle", "<b>Katman</b> menüsünden <b>İkon ekle</b>'yi aç ve birini seç. İkon da şekildir: rengini ve noktalarını "
-         "değiştirebilirsin. Sağdaki <b>Renk geçişi</b> dolguyu iki renkli yapar.", lambda: _menu_yeri(p, "Katman"), sekil_say,
+        ("İkon ekle", "<b>Katman > Ekle</b> menüsünden <b>İkon ekle</b>'yi aç ve birini seç. İkon da şekildir: rengini ve noktalarını "
+         "değiştirebilirsin. Sağdaki <b>Geçiş</b> dolguyu iki renkli yapar.", lambda: _menu_yeri(p, "Katman"), sekil_say,
          lambda: len(s.katmanlar) > ilk[1]),
         ("SVG kaydet", "Dosya menüsündeki <b>SVG olarak kaydet</b>, çizimini web siteleri ve başka çizim programları için verir.",
          lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Fotoğrafa koy", "<b>Ülgen'e gönder</b> çizimini fotoğrafın üstüne ekler.", lambda: _menu_yeri(p, "Dosya"), None, None),
         ("Birkaçını birden seç", "<b>Shift</b> ile tıkla, boş yerden sürükle ya da <b>Ctrl+A</b> bas. Seçtiklerin birlikte taşınır, "
-         "hizalanır, gruplanır (Ctrl+G) ve kopyalanır (Ctrl+C).", lambda: [p.yer_panel, s], lambda: p._arac("tasi"),
+         "hizalanır, gruplanır (Ctrl+G) ve kopyalanır (Ctrl+C).", lambda: [p.liste, s], lambda: p._arac("tasi"),
          lambda: len(s.secililer()) > 1),
-        ("QR kod", "Katman menüsündeki <b>QR kod</b> bağlantı, Wi-Fi ya da kişi kartı için kod koyar. Seçiliyken yeniden açarsan içeriği değişir.",
+        ("QR kod", "<b>Katman > Ekle</b> menüsündeki <b>QR kod</b> bağlantı, Wi-Fi ya da kişi kartı için kod koyar. Seçiliyken yeniden açarsan içeriği değişir.",
          lambda: _menu_yeri(p, "Katman"), None, None),
         ("Bir de Ulukayın var", "Dördüncü modül, <b>Ana menü</b>'den açılır: birkaç sayfalık broşür, dergi ya da sunum hazırlayıp PDF alırsın. Onun turu kendi "
          "Yardım menüsünde: <b>Sayfa eğitimi</b>. Tur bitti!", lambda: [p.menu_d], None, None),

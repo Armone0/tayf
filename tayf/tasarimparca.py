@@ -5,8 +5,10 @@ from PyQt5.QtCore import QEvent, QMimeData, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QDrag, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PyQt5.QtWidgets import QAbstractButton, QApplication, QGridLayout, QLabel, QVBoxLayout, QWidget
 
+import dil
 import tema
-from katman import bos, katmanlari_ciz
+import yaziefekt
+from katman import Katman, bos, katmanlari_ciz
 from parcalar import VURGU, kart
 
 TASI = "application/x-tayf-malzeme"  # soldan tuvale sürüklenen; ne olduğu Kutucuk.tasinan'da
@@ -67,7 +69,7 @@ class Kutucuk(QAbstractButton):
             c.drawRoundedRect(alan.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         if self.adi:
             c.setPen(QColor(tema.YAZI if ustunde or self.secili else tema.YAZI2))
-            c.drawText(QRectF(0, self.height() - 18, self.width(), 18), Qt.AlignCenter, self.fontMetrics().elidedText(self.ad, Qt.ElideRight, self.width()))
+            c.drawText(QRectF(0, self.height() - 18, self.width(), 18), Qt.AlignCenter, self.fontMetrics().elidedText(dil.c(self.ad), Qt.ElideRight, self.width()))
 
     def enterEvent(self, e):
         self.update()
@@ -99,6 +101,13 @@ class Kutucuk(QAbstractButton):
         s.exec_(Qt.CopyAction)
         Kutucuk.tasinan = None
         self.update()
+
+
+def efekt_ornegi(tur):
+    """Yazı efektinin küçük resmi."""
+    renk = "#ff2bd6" if tur == "neon" else "#eceaf4" if tema.KOYU else "#2747c9"
+    k = Katman("Aa", 100, 66, yazi={"metin": "Aa", "font": "Montserrat", "boy": 92, "renk": renk, "kalin": True, "italik": False, "efekt": yaziefekt.yeni(tur, renk) if tur else None})
+    return ciz([k], 200, 132, 62, 41, zemin="#15171c" if tur == "neon" else tema.DUGME if not tema.KOYU else "#4c4c56" if tur in ("golge", "kalkik") else "#2c2c31")
 
 
 class Izgara(QWidget):

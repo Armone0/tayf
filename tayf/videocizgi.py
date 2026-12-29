@@ -14,6 +14,7 @@ from PyQt5.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPaint
 from PyQt5.QtWidgets import QSizePolicy, QWidget
 
 import anahtar
+import dil
 import gecis
 import tema
 import video
@@ -220,6 +221,7 @@ class Ekran(QWidget):
                 o = min(y.width() / im.width(), y.height() / im.height())
                 c.drawImage(QRectF(y.center().x() - im.width() * o / 2, y.center().y() - im.height() * o / 2, im.width() * o, im.height() * o), im)
                 for yer, yazi in ((y, self.yan[1]), (r, "Şimdiki")):
+                    yazi = dil.c(yazi)
                     k = QRectF(c.fontMetrics().boundingRect(yazi)).adjusted(-7, -3, 7, 3)
                     k.moveTopLeft(yer.topLeft() + QPointF(8, 8))
                     c.fillRect(k, QColor(0, 0, 0, 170))
@@ -555,7 +557,7 @@ class Cizgi(QWidget):
         c.setBrush(QColor(tema.LOGO[2 if y["altyazi"] else 1]))
         c.drawRoundedRect(r.adjusted(1, 1, -1, -1) if secili else r, 4, 4)
         bas = max(r.left(), 0) + 7
-        ad = c.fontMetrics().elidedText(" ".join(y["yazi"].split()) or videoyazi.SEKILLER.get(y["sekil"], "Boş yazı"), Qt.ElideRight, int(min(r.right(), self.width()) - bas - 5))
+        ad = c.fontMetrics().elidedText(" ".join(y["yazi"].split()) or dil.c(videoyazi.SEKILLER.get(y["sekil"], "Boş yazı")), Qt.ElideRight, int(min(r.right(), self.width()) - bas - 5))
         c.setPen(QColor("#101010"))
         c.drawText(QPointF(bas, r.top() + 15), ad)
 
@@ -580,7 +582,7 @@ class Cizgi(QWidget):
         if r.height() > UST_BOY:
             self._dalga(c, k, r, DALGA - 5, k["hiz"])
         if r.width() > 60:
-            ad = c.fontMetrics().elidedText(("Donuk  " if not k["hiz"] else "Değişen hız  " if "hiz" in k["anahtar"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + ("Geriye  " if k["ters"] else "") + video.adi(self.p["medya"], k["yol"]), Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18))) if k["yol"] != video.AYAR else "Ayar katmanı"
+            ad = c.fontMetrics().elidedText(dil.c("Donuk  " if not k["hiz"] else "Değişen hız  " if "hiz" in k["anahtar"] else "" if k["hiz"] == 1 else f"{k['hiz']:.4g}x  ") + dil.c("Geriye  " if k["ters"] else "") + video.adi(self.p["medya"], k["yol"]), Qt.ElideMiddle, int(min(240, gor1 - max(gor0, r.left()) - 18))) if k["yol"] != video.AYAR else dil.c("Ayar katmanı")
             en = c.fontMetrics().horizontalAdvance(ad)
             if ad:
                 c.setPen(Qt.NoPen)

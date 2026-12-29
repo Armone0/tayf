@@ -168,8 +168,12 @@ def test_pencere(d, cek):
     yol = d / "tasarım ğ.png"
     a = dort_renk()
     assert K.QImage(a.tobytes(), 600, 800, 2400, K.QImage.Format_RGBA8888).save(str(yol))
-    w.dosyadan(str(yol))
-    assert w.ac_d.isEnabled() and w.ad == "tasarım ğ"
+    sor, mockuppencere.QFileDialog.getOpenFileName = mockuppencere.QFileDialog.getOpenFileName, lambda *a: (str(yol), "")
+    try:
+        QTest.mouseClick(w.on, Qt.LeftButton)  # tasarım yokken ürüne tıklamak dosya sorar
+    finally:
+        mockuppencere.QFileDialog.getOpenFileName = sor
+    assert not w.on.bos and w.ac_d.isEnabled() and w.ad == "tasarım ğ"
     for i, ad in enumerate(mockup.URUNLER):
         w.liste.setCurrentRow(i)
         w.on.im = None

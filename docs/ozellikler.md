@@ -4,9 +4,9 @@
 
 ## Ana menü ve ortak özellikler
 
-<img src="ekran/menu.jpg" alt="Tayf'ın ana menüsü: dört dalda on modül" width="100%">
+<img src="ekran/menu.jpg" alt="Tayf'ın ana menüsü: dört dalda on bir modül" width="100%">
 
-Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini ya da masaüstündeki simgesine Ctrl + sağ tıklayınca modüllerin halka hâlinde açılmasını seçersin. Ctrl+P işi yazıcıya gönderir: kâğıda sığdırarak, gerçek boyunda ya da kitapçık olarak. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir.
+Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. Sol üstteki **Ana menü** düğmesi (Ctrl+Home) geri götürür, açık işlerin orada seni bekler. Ctrl+K her yerde komutları, modülleri ve son açtığın dosyaları arar. Her modülün sağ üstündeki **Gönder** düğmesi işi öbür modüllere taşır; fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a gider. Üst çubuğun iki ucundaki simgeler yan panelleri gizler (F8 sol, F7 sağ), iş ortada büyür. Çarpı yalnız o modülü kapatır; istersen Ayarlar'dan, ana menü kapanınca Tayf'ın saatin yanında beklemesini ya da masaüstündeki simgesine Ctrl + sağ tıklayınca modüllerin halka hâlinde açılmasını seçersin. Arayüz Türkçe ve İngilizcedir; Windows'un diline uyar, Ayarlar'da Genel ve Dosyalar bölümünden değiştirilir. Ctrl+P işi yazıcıya gönderir: kâğıda sığdırarak, gerçek boyunda ya da kitapçık olarak. Sayı kutularını basılı tutup sağa sola çekerek de ayarlarsın: Shift hızlandırır, Ctrl inceltir.
 
 ## Ayzıt: fotoğraf
 
@@ -48,7 +48,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Nesne silme:** seç, Shift+F5; yerini yapay zekâ doldurur
 - Sıvılaştırma, hizalama kılavuzları
 - **Perspektif:** katmanı dört köşesinden çekip ekrana, tabelaya ya da kutuya oturtma (Ctrl+T); yazı yine düzenlenir
-- **Mockup:** tasarımını telefon, tabela, kupa, tişört ve kutu üstünde gösterme; kendi fotoğrafında da kırışığa ve gölgeye uydurma; Tulpar, Ulukayın ve Umay'dan **Gönder** ile de açılır
+- **Mockup:** tasarımını telefon, tabela, kupa, tişört ve kutu üstünde gösterme; kendi fotoğrafında da kırışığa ve gölgeye uydurma; Umay'ın sol menüsünde, Tulpar ve Ulukayın'ın **Gönder** menüsünde de var
 - Çökmeye karşı kendiliğinden yedek
 - Hızlı seçim, kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
 - Fırça, silgi, klon damga, leke silme, yazı; çizim tabletinde kalem basıncı
@@ -65,6 +65,12 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 
 - Kalem ile köşe ve eğri çizme; noktalar sonradan düzenlenir, büyütünce bozulmaz
 - Şekilleri birleştirme, çıkarma, kesiştirme; kavisli yazı
+- **Yol üzerinde yazı:** çizdiğin eğriyi ya da şeklin kenarını izler; yolu da metni de sonradan değişir
+- **Fırça ve değişken kalınlık:** elle çizilen iz düzenlenebilir bir çizgi olur; uçları incelir, kaligrafi ucuyla ya da tablet kaleminin basıncıyla kalınlaşır
+- **Desen ve sembol:** hazır desenler ya da kendi şekillerinden yaptığın desen şeklin içine döşenir; sembolün bütün kopyaları birlikte değişir
+- **Ağ geçişi (gradient mesh):** şeklin içindeki noktaların renkleri birbirine karışır; ışık, gölge ve hacim verir
+- **Çalışma yüzeyleri:** bir çizimde birden çok boy yan yana; her biri PNG, JPEG, SVG ya da EPS olarak ayrı dosyaya yazılır
+- **Resmi vektöre çevirme:** logo, imza ya da fotoğraf düzenlenebilen şekillere döner
 - **Yazı görünüşü:** renk geçişi, gölge, dış çizgi, neon ve benzeri efektler; Ülgen ve Ulukayın'da da var
 - **Yazıyı şekle çevirme:** harfler noktalarından çekilip değiştirilir
 - Birkaç şekli birlikte seçme, gruplama, kilitleme, hizalama ve aralık eşitleme; ızgara ve cetvel
@@ -189,6 +195,18 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Klavyeyle çalma:** bilgisayarın klavyesi piyano olur, çaldığın notalar desene yazılır
 - **Otomasyon:** düğmeleri zamanla oynatan eğriler; kayıt açıkken çalarken oynattığın düğmeler de eğri olur
 - **Dosyalar:** WAV, MP3, FLAC ve OGG aç, kaydet; mikser izlerini ayrı ayrı ver; MIDI al, MIDI ver
+
+## Alaz: dosya çevirici
+
+<img src="ekran/cevirici.jpg" alt="Alaz: dosyalar türüne göre raflarda, her rafta ne yapılacağını seçen düğmeler" width="100%">
+
+- Dosyaları ya da klasörü sürükle; türüne göre raflara ayrılır, her rafta ne olacağını bir düğmeyle seçersin. Asıl dosya hiç değişmez, yenisi ayrı klasöre yazılır
+- **Görsel:** JPEG, PNG, WebP, TIFF, BMP, GIF, ICO, SVG ve RAW aç; JPEG, PNG, WebP, TIFF, BMP, ICO ya da PDF yap. Saydamlık ve çekim bilgisi korunur, uzun kenar küçültülebilir
+- **Belge:** Word (DOCX), HTML, Markdown ve düz yazıyı PDF, DOCX, HTML, Markdown, düz yazı ya da sayfa resmi yap. Word kurulu olması gerekmez; birebir çevrilemeyen yerler rafın altında yazar
+- **PDF:** sayfaları resim, Word belgesi ya da düz yazı yap, PDF'i küçült
+- **Ses:** MP3, WAV, FLAC, OGG, M4A, AAC ve WMA aç; MP3, WAV, FLAC ya da OGG yap (44,1 kHz, stereo)
+- **Video:** MP4 yap, boyunu küçült, GIF'e çevir ya da yalnız sesini al
+- **Tek PDF:** görselleri, belgeleri ve PDF'leri raftaki sırayla tek belgede birleştir
 
 ## Tepegöz: video
 

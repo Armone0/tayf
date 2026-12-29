@@ -12,6 +12,7 @@ from PyQt5.QtGui import QColor, QKeySequence, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFileSystemModel, QHBoxLayout, QLabel, QListWidget, QMenu, QPushButton, QScrollBar, QShortcut, QSpinBox, QToolButton,
                              QTreeView, QVBoxLayout, QWidget)
 
+import dil
 import beste
 import calgi
 import derin
@@ -559,7 +560,7 @@ class Klipli:
         self.c_kay = {}
         for ad, etiket in (("duzey", "Düzey"), ("pan", "Yön"), ("perde", "Perde (yarım ses)"), ("hiz", "Hız (%)"), ("giris", "Açılma (ms)"), ("cikis", "Kısılma (ms)")):
             az, cok, ilk = klip.AYARLAR[ad]
-            o = self.c_kay[ad] = Kaydirici(etiket, az, 4000 if ad in ("giris", "cikis") else cok, 1, ilk, arac=ad in ("duzey", "giris", "cikis", "hiz"))
+            o = self.c_kay[ad] = Kaydirici(dil.c(etiket, "ses"), az, 4000 if ad in ("giris", "cikis") else cok, 1, ilk, arac=ad in ("duzey", "giris", "cikis", "hiz"))
             o.degisti.connect(lambda x, ad=ad: self.klip_yaz(ad, int(x)))
             d.addWidget(o)
         self.c_isaret = {}

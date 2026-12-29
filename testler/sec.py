@@ -22,19 +22,20 @@ GRUPLAR = [
     ["test_uygulama.py"],
     ["test_islem.py", "test_coklu.py"],
     ["test_yapay.py", "test_canli.py"],
-    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py", "test_yazdir.py"],
+    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py", "test_yazdir.py", "test_dil.py"],
 ]
 
 # Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
 # yoksa bir modül değişince hepsinin testi çalışırdı. Ana pencere aynı zamanda Ayzıt'tır: test_uygulama.py
 # onun kullandıklarını da dener, şu ayrı modüller dışında. Buraya yazılmayan modülde fazladan test çalışır, eksik değil.
-MODULLER = {"simgehalka", "ders", "ayzitders", "katman", "klasor", "psdoku", "mockup", "mockuppencere", "cizim", "svgal", "sayfa", "akis", "matbaa", "barkod", "cizelge", "slayt", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "gercek", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf", "pdfparola", "tarama", "taramapencere",
+MODULLER = {"simgehalka", "guncelle", "guncellepencere", "ders", "ayzitders", "katman", "klasor", "psdoku", "mockup", "mockuppencere", "cizim", "egri", "desen", "desenpencere", "agrenk", "agkart", "cizimpanel", "yuzey", "eps", "vektorle", "vektorlepencere", "svgal", "sayfa", "akis", "matbaa", "barkod", "cizelge", "slayt", "sablon", "yapay", "canli", "muzik", "beste", "besteci", "otomasyon", "midigiris", "muzikoto", "muzikses", "klip", "kayitli", "gercek", "muzikkit", "muzikefekt", "olcum", "muzikolcum", "derin", "muzikderin", "vst", "muzikeklenti", "modul", "muzikmodul", "oneri", "muzikyardim", "sahne", "muziksahne", "yapaymuzik", "makam", "muzikmakam", "motor", "ses", "seshizmet", "pdf", "belge_pdf", "pdfparola", "tarama", "taramapencere",
             "piksel", "pikselciz", "pikselkare", "pikseltablo", "pikselyazi", "pikselfoto", "pikselarac", "pikseldonus", "pikselkaro", "pikselfilm", "pikselcesit", "pikselhazir",
-            "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimyapay", "hareket",
+            "tasarim", "tasarimsablon", "tasarimciz", "tasarimal", "tasarimmarka", "tasarimparca", "tasarimhareket", "tasarimmockup", "tasarimyapay", "hareket",
             "tahta", "tahtaciz", "tahtasekil", "tahtakatman", "tahtasvg", "tahtasunum", "tahtatani", "tahtaharita", "yuzen",
-            "video", "videomf", "videociz", "videocizgi", "videoyazi", "videoefekt", "videomaske", "videoses", "videosabit", "videohafif", "videogrup", "videokamera", "videodosya", "videosahne", "videodizi", "videomuzik", "videoakis", "videoesit", "videokaynak", "videopencere", "anahtar"}
+            "video", "videomf", "videociz", "videocizgi", "videoyazi", "videoefekt", "videomaske", "videoses", "videosabit", "videohafif", "videogrup", "videokamera", "videodosya", "videosahne", "videodizi", "videomuzik", "videoakis", "videoesit", "videokaynak", "videopencere", "anahtar",
+            "cevir", "cevirpencere", "cevirresim", "belgeoku", "belgeyaz"}
 # Ana pencereyi yalnız kendi modülünü açmak için kullanan uzun testler; uygulama.py değişince çalışmaz.
-KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen", "test_video"}
+KENDI_PENCERESI = {"test_katman", "test_sayfa", "test_duzen", "test_video", "test_cevir"}
 
 
 def belge(yol):
@@ -90,6 +91,9 @@ def sec(degisen):
             yol = "tayf/mockup.py"
         if yol.startswith("tayf/ders_foto/"):  # yalnız ders.py okur
             yol = "tayf/ders.py"
+        if yol.startswith("tayf/dil/"):  # sözlük
+            secilen.add("test_dil.py")
+            continue
         if belge(yol):
             continue
         if duzen(yol):
@@ -99,6 +103,8 @@ def sec(degisen):
         if not bagli:
             return set(bag)
         secilen |= bagli
+        if yol.startswith("tayf/") and yol.endswith(".py"):  # yeni yazının İngilizcesi de var mı
+            secilen.add("test_dil.py")
     return secilen
 
 

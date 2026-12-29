@@ -26,7 +26,7 @@ python testler/sec.py canli                                     # değişikliği
 Get-ChildItem testler/test_*.py | ForEach-Object { python $_ }  # hepsi
 ```
 
-`test_uygulama.py`, `test_arsiv.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tarama.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py`, `test_yazdir.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
+`test_uygulama.py`, `test_arsiv.py`, `test_cevir.py`, `test_menu.py`, `test_mockup.py`, `test_muzik.py`, `test_pdf.py`, `test_piksel.py`, `test_tahta.py`, `test_tarama.py`, `test_tasarim.py`, `test_toplu.py`, `test_video.py`, `test_yazdir.py` ve `test_katman.py` bir klasör adı alırsa ekran görüntülerini oraya kaydeder.
 
 GitHub'da testler gruplar hâlinde yan yana çalışır:
 
@@ -53,11 +53,19 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `gecis.py` | Pencere geçişi ve animasyonu, yumuşak tekerlek, panel, menü ve düğme geçişleri, koyu başlık çubuğu |
 | `kutucek.py` | Sayı kutularını fareyle çekerek ayarlama; geçmişe yazan işlev `kutucek.ertele` ile çekişin bitmesini bekler |
 | `ders.py`, `ayzitders.py` | Dersler penceresi; Ayzıt derslerinin metinleri, örnek ayarları ve uygulama adımları |
+| `guncelle.py`, `guncellepencere.py` | Uygulama içinden güncelleme: indirme, doğrulama ve klasörü değiştiren betik; penceresi. Sürüm numarası `CHANGELOG.md`'nin en üstünden okunur |
 | `tepsi.py` | Ana menü kapatılınca saatin yanında bekleme; ikinci kez başlatılan Tayf bekleyeni uyandırır |
 | `katman.py`, `efekt.py` | Ülgen; belge, katman ve geçmiş altyapısı |
 | `klasor.py`, `psdoku.py` | Ülgen'in katman klasörleri; PSD ve PSB açma |
 | `mockup.py`, `mockuppencere.py`, `mockuplar/` | Tasarımı ürüne ve alttaki yüzeye oturtmanın hesabı; penceresi; ürün görselleri (kendimiz çizdik: `docs/mockup/`) |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
+| `dil.py`, `dil/en.json` | Arayüzün dili: Türkçe yazıların İngilizcesi ve Qt'ye giderken çevrilmesi |
+| `egri.py` | Yolun üzerinde yürüme, yola oturan yazı, kalınlığı değişen çizgi ve noktalardan eğri uydurma hesabı |
+| `desen.py`, `desenpencere.py` | Desenin döşenmesi, hazır desenler, desen ve sembol kitaplığı; Tulpar'daki kartları ve penceresi |
+| `agrenk.py`, `agkart.py` | Ağ geçişinin (gradient mesh) hesabı; Tulpar'daki kartı ve noktaların tuvalde sürüklenmesi |
+| `cizimpanel.py` | Tulpar'ın sade sağ paneli: Dolgu ve Çizgi kartları, "Diğer ayarlar", alt menülere ayrılan Katman menüsü |
+| `yuzey.py`, `eps.py` | Tulpar'da birden çok çalışma yüzeyi ve listesi; çizimi EPS (PostScript) olarak yazma |
+| `vektorle.py`, `vektorlepencere.py` | Resmi renklerine ayırıp şekillere çevirme; önizlemeli penceresi |
 | `svgal.py` | SVG dosyasını Tulpar'ın düzenlenebilen katmanlarına çevirme; dosyanın dışına ve ağa bakmaz |
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `barkod.py` | Barkodların hesabı, çizimi ve penceresi |
@@ -67,7 +75,10 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `sayfa.py` | Ulukayın: çok sayfalı belge ve PDF, aynı altyapıyı kullanır |
 | `akis.py`, `matbaa.py` | Ulukayın: kutudan kutuya akan yazının bölünmesi; PDF'in CMYK'ye çevrilmesi |
 | `pikselciz.py`, `pikselkare.py`, `pikseltablo.py`, `pikselyazi.py`, `pikselfoto.py`, `pikseldonus.py`, `pikselkaro.py`, `pikselfilm.py`, `pikselcesit.py`, `pikselhazir.py`, `pikselarac.py`, `piksel.py` | Mergen: piksel çizim penceresi; animasyon şeridi ve oynatma; sprite tablosu; piksel yazı tipleri; fotoğrafı piksele çevirme; tuvalde döndürme, çokgen ve eğri; karo seti ve harita; çizim videosu; renk çeşitleri; hazır hareketler; büyük araçların hesabı; araçların ve karelerin hesabı, paletler ve dosyası |
+| `cevir.py`, `cevirpencere.py`, `cevirresim.py` | Alaz: dosya çevirmenin kendisi, raflı penceresi ve küçük resimler |
+| `belgeoku.py`, `belgeyaz.py` | DOCX, HTML, Markdown, düz yazı ve PDF'i belge olarak açma; belgeyi PDF, DOCX, HTML, Markdown, düz yazı yazma |
 | `tasarimal.py` | Umay'ın PPTX ve PDF içe aktarması |
+| `tasarimmockup.py` | Umay'ın Mockup bölümü: açık sayfa ürünlerin üstünde, küçük resimleri arka planda çizilir |
 | `tasarimciz.py`, `tasarim.py`, `tasarimsablon.py` | Umay: tasarım penceresi, `sayfa.py` üstüne kurulu; öğeler, paletler ve boyuta uyarlama; hazır şablonlar |
 | `belge_pdf.py`, `pdf.py`, `pdfparola.py` | Bitig: PDF penceresi; PDF'i okuyan, çizen ve yazan motor; açılış parolası |
 | `tarama.py`, `taramapencere.py` | Bitig'in belge taraması: köşe bulma, düzeltme ve gölge temizlemenin hesabı; penceresi |
@@ -118,9 +129,12 @@ pip install pyinstaller
 python exe_yap.py
 ```
 
+Uygulama içinden güncelleme sürümde `Tayf-<numara>-windows.zip` adlı dosyayı arar; içindeki `Tayf` klasörü `dist/Tayf`'tır.
+
 ## Kod nasıl yazılıyor?
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
+- Yeni ya da değişen arayüz metninin İngilizcesi `tayf/dil/en.json` dosyasına eklenir; `python testler/dil_topla.py` eksikleri listeler, `test_dil.py` eksik kalanda düşer. Qt'ye verilen yazılar kendiliğinden çevrilir; `QPainter` ile çizilen ya da belgeye konan yazı `dil.c("...")` ile çevrilir. Metin parçalardan birleştirilmez, bütün cümle f-string olarak yazılır.
 - `islem.py`, `coklu.py`, `mockup.py`, `dosya.py`, `toplu.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
 - `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py`, `tasarimsablon.py`, `video.py`, `videoefekt.py` ve `videomf.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.

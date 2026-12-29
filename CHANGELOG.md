@@ -2,6 +2,56 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [2.35] - 2026-12-29
+
+### Eklendi
+
+- **İngilizce arayüz (English interface):** bütün modüller, menüler, ipuçları, eğitimler, dersler ve hazır şablonlar İngilizce de kullanılabilir. *Ayarlar > Genel ve Dosyalar > Dil* bölümünden seçilir, Tayf yeniden açılınca değişir. Seçmezsen Windows'un diline uyar: Türkçe Windows'ta Türkçe, öbürlerinde İngilizce açılır. Komut arama iki dilde de bulur. Projelerin ve fotoğrafların değişmez.
+- **Tulpar'da yol üzerinde yazı:** bir yazı ile bir çizgiyi ya da şekli birlikte seç, sağdaki *Seçili yola oturt*'a bas. Harfler yolu izler; yoldaki yeri, uzaklığı ve hangi yanda durduğu ayarlanır. Metni de, yolun noktaları da (Kalem ile) sonradan değişir.
+- **Tulpar'da Fırça aracı (B):** elle çizdiğin iz, noktaları Kalem ile düzenlenen bir çizgi olur. Uç hazır kalınlıklardan ya da kaligrafi ucundan seçilir, çizim tabletinde basınç kalınlığı değiştirir; *Düzleştirme* elin titremesini alır.
+- **Değişken çizgi kalınlığı:** şekillerin ve çizgilerin kenarı uçlarda, başta, sonda ya da ortada incelebilir (*Diğer ayarlar* içinde).
+- **Tulpar'da desen dolgusu:** şeklin içine on iki hazır desenden biri ya da kendi yaptığın desen döşenir; boyu, boşluğu, açısı ve rengi ayarlanır. Kendi desenin için şekilleri seç: *Katman > Seçilenden desen yap*.
+- **Tulpar'da semboller:** *Katman > Seçilenden sembol yap* ile şekiller tek parça olur ve kitaplığa girer; istediğin kadar kopyasını koyarsın. Birini açıp değiştirir, aynı adla yeniden yaparsan bütün kopyalar değişir.
+- **Tulpar'da çalışma yüzeyleri:** *Katman > Çalışma yüzeyleri* ile bir çizimde afiş, hikâye ve kartvizit gibi ayrı boylar yan yana durur. Yüzey üstündekilerle birlikte çoğaltılır, taşınır ve silinir; dışa aktarınca her biri ayrı dosya olur.
+- **EPS kaydetme:** Tulpar'da *Dışa aktar* listesinde. Şekiller ve yazılar vektör kalır; EPS'te saydamlık olmadığı için yarı saydam ve gölgeli yerler resim olarak girer.
+- **Resmi vektöre çevirme:** Tulpar'da resmi seç, *Vektöre çevir* de. Logo, siyah beyaz çizim ya da fotoğraf için hazır ayarlar; renk sayısı, ayrıntı ve yumuşaklık değiştikçe önizleme yenilenir. Her renk noktaları düzenlenebilen bir şekil olur, resim gizli olarak kalır. İnternete bağlanmaz.
+- **Tulpar'da ağ geçişi (gradient mesh):** şeklin üstüne renk noktaları serilir, renkleri birbirine yumuşak karışır. Noktalar sürüklenir, çift tıklayınca rengi seçilir; satır ve sütun sayısı değişir.
+
+### Değiştirildi
+
+- **Tulpar'ın sağ paneli sadeleşti:** renkler hazır karelerle seçilir; düz renk, geçiş, desen, ağ ve fotoğraf tek *Dolgu* kartında yan yana durur. Yalnız seçilenin ayarları görünür, az kullanılanlar *Diğer ayarlar*'ın içindedir. Yazı efektleri küçük resimleriyle seçilir.
+- **Tulpar'ın Katman menüsü** alt menülere ayrıldı (Ekle, Döndür ve çevir, Yazı, Desen ve sembol); kısayollar aynı.
+
+## [2.34] - 2026-12-28
+
+### Değiştirildi
+
+- **Mockup, Umay'ın sol menüsünde:** açık sayfan telefon, tabela, kupa, tişört ve kutunun üstünde hazır görünür, sen değiştirdikçe yenilenir. Ürüne tıklayınca pencere Umay'ın üstünde açılır. Ana menüdeki *Mockup* kartı kalktı; Ülgen'deki *Dosya > Mockup* ve öbür modüllerdeki *Gönder* yerinde.
+- **Alaz'ın yeni ekranı:** dosyalar türüne göre raflara ayrılır ve küçük resimleriyle görünür: ilk sayfa, videodan bir kare, ses dalgası. Ne olacakları raftaki düğmelerle seçilir, her rafın kalitesi ve boyu ayrıdır. Tek PDF'e girecekler numaralı tek rafta toplanır. Çevrilince eski ve yeni boyut yan yana yazar.
+
+### Düzeltildi
+
+- Güncelleme penceresinde yeniliklerdeki bağlantı koyu temalarda okunmuyordu; indirilen paket eksikse ham hata yerine anlaşılır bir yazı çıkıyor.
+
+## [2.33] - 2026-12-28
+
+### Eklendi
+
+- **Uygulama içinden güncelleme:** *Yardım > Güncellemeleri denetle* (her modülde) ve ana menünün sağ üstündeki düğme. Yeni sürüm varsa yeniliklerini gösterir, sen çalışırken indirir, doğrular ve bu bilgisayarda dener. *Şimdi kur* deyince Tayf kapanıp yeni sürümle açılır; kaydedilmemiş iş varsa önce sorulur. Eski sürüm yanındaki `.eski` klasöründe kalır, yenisi açılmazsa geri gelir. Kendiliğinden denetlemez.
+
+### Düzeltildi
+
+- README'deki indirme bağlantısı eski bir sürümü gösteriyordu; artık her zaman son sürümün sayfasına gider.
+
+## [2.32] - 2026-12-28
+
+### Eklendi
+
+- **Alaz, dosya çevirici:** ana menüde Bitig'in altında yeni modül. Görselleri ve PDF'leri topluca başka biçime çevirir: JPEG, PNG, WebP, TIFF, BMP, ICO, PDF, düz yazı. Seçilen dosyaları tek PDF'te birleştirir, PDF'i küçültür. Asıl dosyalar değişmez.
+- **Alaz'da belge çevirme:** Word (DOCX), HTML, Markdown ve düz yazı dosyaları PDF, DOCX, HTML, Markdown, düz yazı ya da sayfa resmi olur; PDF de Word belgesine çevrilir. Word kurulu olması gerekmez. Birebir çevrilemeyen yerler dosyanın satırında yazar.
+- **Alaz'da ses ve video:** MP3, WAV, FLAC ve OGG arasında çevirme, videodan MP4, GIF, MP3 ve WAV yapma.
+- **Ana menüden Mockup:** *Mockup* kartı pencereyi doğrudan açar. Ülgen'de açık iş varsa onunla başlar; yoksa ürüne tıklayıp tasarımını seçer ya da resmi üstüne bırakırsın. Ctrl+K ile de bulunur.
+
 ## [2.31.1] - 2026-12-28
 
 ### Değiştirildi

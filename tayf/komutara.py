@@ -7,6 +7,7 @@ from PyQt5.QtCore import QEvent, QRect, QSize, Qt, QTimer
 from PyQt5.QtGui import QColor, QKeySequence, QPainter
 from PyQt5.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate, QVBoxLayout
 
+import dil
 import tema
 
 EN, SATIR, GORUNEN, COK = 560, 36, 10, 80  # genişlik, satır boyu, bir bakışta görünen satır, listeye giren en çok sonuç
@@ -29,14 +30,14 @@ def menudekiler(cubuk):
         for e in m.actions():
             ad = e.text().replace("&", "").strip()
             if e.menu():
-                topla(e.menu(), f"{yer} › {ad}")
+                topla(e.menu(), f"{yer} › {dil.c(ad)}")
             elif ad and not e.isSeparator() and e.isVisible() and id(e) not in gorulen:
                 gorulen.add(id(e))
                 isaret = "✓ " if e.isCheckable() and e.isChecked() else ""
-                L.append(Komut(isaret + ad, yer, e.icon(), e.shortcut().toString(QKeySequence.NativeText), e.trigger, e.isEnabled()))
+                L.append(Komut(isaret + dil.c(ad), yer, e.icon(), e.shortcut().toString(QKeySequence.NativeText), e.trigger, e.isEnabled()))
     for a in cubuk.actions():
         if a.menu():
-            topla(a.menu(), a.text().replace("&", ""))
+            topla(a.menu(), dil.c(a.text().replace("&", "")))
     return L
 
 

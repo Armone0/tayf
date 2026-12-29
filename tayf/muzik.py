@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplicati
                              QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
                              QStackedWidget, QToolBar, QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
+import dil
 import beste
 import besteci
 import calgi
@@ -76,16 +77,16 @@ class AyarPaneli(QWidget):
                 continue
             if ad in GRUPLAR.get(tur, {}):
                 d.addSpacing(6)
-                d.addWidget(QLabel(GRUPLAR[tur][ad], objectName="grup"))
+                d.addWidget(QLabel(dil.c(GRUPLAR[tur][ad], "ses"), objectName="grup"))
             if isinstance(g[0], tuple):
                 o = QComboBox()
                 o.addItems(g[0])
                 o.activated[str].connect(lambda v, ad=ad: self.degisti.emit(ad, v))
-                d.addLayout(satir(etiket, o))
+                d.addLayout(satir(dil.c(etiket, "secim"), o))
             else:
                 az, cok, ilk = g
                 b = BIRIM.get(etiket, "")
-                o = Kaydirici(etiket.split(" (")[0] if b else etiket, az, cok, 1, ilk, arac=not az < 0 < cok, birim=b,
+                o = Kaydirici(dil.c(etiket.split(" (")[0] if b else etiket, "ses"), az, cok, 1, ilk, arac=not az < 0 < cok, birim=b,
                               bolen=(calgi.BOLEN.get(tur) or getattr(sesefekt.EFEKTLER.get(tur), "BOLEN", {})).get(ad, 1))
                 o.degisti.connect(lambda v, ad=ad: self.degisti.emit(ad, int(v)))
                 if menu:
@@ -655,7 +656,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         d = kart(dis, "KANAL")
         self.k_kay = {}
         for ad, etiket, az, cok, ilk in (("duzey", "Düzey", 0, 125, 78), ("pan", "Yön", -100, 100, 0), ("perde", "Perde (yarım ses)", -48, 48, 0), ("salinim", "Salınım payı", 0, 200, 100)):
-            o = self.k_kay[ad] = Kaydirici(etiket, az, cok, 1, ilk, arac=ad == "duzey")
+            o = self.k_kay[ad] = Kaydirici(dil.c(etiket, "ses"), az, cok, 1, ilk, arac=ad == "duzey")
             o.degisti.connect(lambda x, ad=ad: self._kanal_yaz(ad, int(x)))
             if ad in otomasyon.SESLER:
                 o.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -714,7 +715,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         s, b = QHBoxLayout(), MenuDugmesi(tema.simge("yeni"), "Efekt ekle")
         m = QMenu(b)
         for grup, turler in sesefekt.GRUPLAR:
-            z = m.addMenu(grup)  # hepsi tek listede ekrana sığmıyor
+            z = m.addMenu(dil.c(grup, "ses"))  # hepsi tek listede ekrana sığmıyor
             for tur in turler:
                 z.addAction(sesefekt.EFEKTLER[tur].AD, lambda tur=tur: self.efekt_ekle(tur))
         m.addSeparator()
@@ -2188,7 +2189,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         m.addAction("Adını değiştir...", lambda: self.mikser_adlandir(i))
         m.addAction("Düzeyini ve yönünü sıfırla", lambda: (z.update(duzey=80, pan=0), self.degisti(notalar=False)))
         for ad, (etiket, *_) in otomasyon.SESLER.items():
-            m.addAction(f"{etiket} otomasyonu ve bağları...", lambda ad=ad: self.ayar_menusu(["iz", i, ad], yer))
+            m.addAction(f"{dil.c(etiket, 'ses')} otomasyonu ve bağları...", lambda ad=ad: self.ayar_menusu(["iz", i, ad], yer))
         m.addAction("Efektlerini kaldır", lambda: (z.update(efekt=[]), self.degisti(notalar=False), self._iz_goster()))
         m.addSeparator()
         m.addAction("Mikser izi ekle", self._mikser_ekle)

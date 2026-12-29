@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import egitim
 import hareket as H
+import mockup
 import ogecikar
 import sayfa as S
 import tasarim as T
@@ -27,6 +28,7 @@ import uygulama
 import yaziefekt as Y
 import zeka
 from katman import birlestir, bos, dizi, qimage
+from mockuppencere import MockupPenceresi
 from sayfa import Metin, belge_oku, belge_yaz
 from tasarimsablon import SABLONLAR
 from test_uygulama import bekle, suruk
@@ -48,6 +50,7 @@ def pencere(bilgi=None):
 
 def kapat(p):
     p.kayitli = p.sira
+    p.bitir()
     p.close()
 
 
@@ -683,6 +686,45 @@ def test_her_sayfada(d):
         kapat(p)
 
 
+def test_mockup():
+    """Ürünler açık sayfayla görünür, sayfa değişince yenilenir; tıklanan ürün Umay'ın üstünde açılır, sonuç açılınca Ülgen'e geçilir."""
+    w = uygulama.Pencere()
+    w.setAttribute(Qt.WA_DontShowOnScreen)
+    w.menu_goster()
+    w.bolume_git(7)
+    p, asil, gelen = w.tasarim, MockupPenceresi.exec_, []
+    p.sablon_koy(SABLON["İndirim"](), "İndirim")
+
+    def ac(tikla, kapat_):
+        def exec_(m):
+            gelen.append((m.urun, m.ad, m.tasarim))
+            assert m.parent() is p and w.ekrandaki() is p
+            kapat_(m)
+            return m.result()
+        MockupPenceresi.exec_ = exec_
+        tikla()
+        return gelen.pop()
+    try:
+        p.bolum_ac("mockup")
+        assert [k.ad for k in p.mockup_izgara.kutucuklar] == [u["ad"] for u in mockup.URUNLER.values()]
+        bekle(lambda: len(p.mockup_resim) == len(mockup.URUNLER))
+        eski = p.mockup_resim["telefon"].toImage()
+        p.zemin_koy("#00ff00")
+        bekle(lambda: p.mockup_resim["telefon"].toImage() != eski)
+        urun, ad, t = ac(lambda: QTest.mouseClick(kutucuk(p, "Kupa"), Qt.LeftButton), lambda m: m.reject())
+        assert urun == "kupa" and ad == Path(p.ad).stem and t.shape[:2] == (p.s.h, p.s.w) and w.ekrandaki() is p and not w.studyo.s.w
+        # Gönder menüsü son ürünle açar; her sayfada duranlar düzenlenirken sayfaya döner
+        p.sayfaya_git(-1)
+        assert ac(lambda: p.e_gonderler["mockup"].trigger(), lambda m: m.ulgende_ac())[0] == "kupa"
+        assert p.yer == 0 and w.ekrandaki() is w.studyo and [k.ad for k in w.studyo.s.katmanlar] == ["Kupa", "Tasarım"]
+    finally:
+        MockupPenceresi.exec_ = asil
+        for x in w._moduller()[1:]:
+            if x:
+                x.kayitli = x.sira
+        w.close()
+
+
 def test_uygulama(klasor):
     """Ana menüden açılır, Gönder iki yöne çalışır, eğitim baştan sona yapılır."""
     p = uygulama.Pencere()
@@ -724,7 +766,7 @@ if __name__ == "__main__":
         a, cevap = uygulama.uygulama(), {}
         QFileDialog.getSaveFileName = staticmethod(lambda *_, **__: cevap["hedef"])
         QMessageBox.question = staticmethod(lambda *_, **__: QMessageBox.Yes)
-        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici)), lambda: test_hareket(Path(gecici)), lambda: test_her_sayfada(Path(gecici))):
+        for f in (test_malzeme, test_sablon, test_yazi, test_uzayan_yazi, lambda: test_efekt(Path(gecici)), test_tuvalde_yazma, test_akici, lambda: test_oge_cikar(Path(gecici)), test_fare, test_renk_zemin, test_foto, lambda: test_marka(Path(gecici)), lambda: test_hareket(Path(gecici)), lambda: test_her_sayfada(Path(gecici)), test_mockup):
             f()
             print("tamam", f.__name__)
         test_dosya(cevap)

@@ -7,6 +7,7 @@ from pathlib import Path
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
+import dil
 import tema
 import videodosya
 import videoses
@@ -54,7 +55,7 @@ class KayipDosyalar(QDialog):
         self.isci = Isci(self, False)
         self.isci.bitti.connect(self._arandi)
         self.isci.hata.connect(lambda _, m: self._arandi(None, {}, m))
-        self.ilerledi.connect(lambda k: self.bilgi.setText(self.bilgi.fontMetrics().elidedText(f"Aranıyor: {k}", Qt.ElideMiddle, self.width() - 40)))
+        self.ilerledi.connect(lambda k: self.bilgi.setText(self.bilgi.fontMetrics().elidedText(dil.c(f"Aranıyor: {k}"), Qt.ElideMiddle, self.width() - 40)))
         self._goster()
 
     def _goster(self):

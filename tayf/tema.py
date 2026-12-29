@@ -164,6 +164,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "ayarlar": "M3 6h5 M11 6h6 M9.5 4v4 M3 14h9 M15 14h2 M13.5 12v4",
     "katmanlar": "M10 3l7.5 4-7.5 4-7.5-4z M2.5 10.5l7.5 4 7.5-4 M2.5 14l7.5 4 7.5-4",
     "tasi": "M10 2v16 M2 10h16 M7.5 4.5L10 2l2.5 2.5 M7.5 15.5L10 18l2.5-2.5 M4.5 7.5L2 10l2.5 2.5 M15.5 7.5L18 10l-2.5 2.5",
+    "vfirca": "M17 3l-6 6 M11 9l2 2 M11 9c-3-1-5 1-5 3.500 0 2-1.500 3-3.500 3.500 3.500 1.500 8.500 1 9.500-2.500.5-2-.2-3.500-1-4.500z",
     "firca": "M17 3l-7.5 7.5 M8 11c-2.5 0-3 2-3 3.5 0 1-1 2-2 2.5 3 .5 7 0 7-4z",
     "silgi": "M3 13l8.5-8.5 5 5L11 15H5z M8 8l5 5 M9 17h8",
     "leke": "M13 3.3a2.6 2.6 0 0 1 3.7 3.7L7 16.7a2.6 2.6 0 0 1-3.7-3.7z M7 9.3l3.7 3.7 M9.3 7l3.7 3.7 M10 10h.01",
@@ -181,6 +182,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "asagi": "M10 4v12 M5 11l5 5 5-5",
     "one": "M3 3h9v9H3z M4.500 4.500h6v6h-6z M6 6h3v3H6z M7.500 7v1 M15 8h2v9H8v-2",
     "arkaya": "M12 5.500V3H3v9h2.500 M3.500 4.500h7 M3.500 6h2.500 M4.500 4v7 M8 8h9v9H8z",
+    "guncelle": "M10 3v9.500 M6.500 9L10 12.500 13.500 9 M4 13v4h12v-4",
     "ok_asagi": "M4 7l6 6 6-6",
     "ok_yukari": "M4 13l6-6 6 6",
     "ok_sag": "M7 4l6 6-6 6",
@@ -214,6 +216,7 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "panel_sol_acik": "M3 4h14v12H3z M8 4v12 M4.500 4v12 M5.500 4v12 M6.700 4v12",
     "panel_sag_acik": "M3 4h14v12H3z M12 4v12 M13.300 4v12 M14.500 4v12 M15.500 4v12",
     "menu": "M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z",
+    "cevir": "M3 8.500a5 5 0 0 1 5-5h8 M13 .800l3 2.700-3 2.700 M17 11.500a5 5 0 0 1-5 5H4 M7 13.800l-3 2.700 3 2.700",
     "metin_duzenle": "M2.500 5V3h10v2 M7.500 3v9.500 M5.500 12.500h4 M11 17.500l.7-2.900 4.800-4.800 2.200 2.200-4.800 4.800z",
     "metin_sec": "M7 3c1.800 0 3 .6 3 1.800v10.400c0 1.200-1.200 1.800-3 1.800 M13 3c-1.800 0-3 .6-3 1.800 M13 17c-1.800 0-3-.6-3-1.800 M8 10h4",
     "not": "M3.500 3.500h13v8.500l-4.500 4.500h-8.500z M16.500 12h-4.500v4.500",
@@ -300,6 +303,8 @@ YOLLAR = {  # 20 x 20 ızgara, 1.5 çizgi
     "gam": "M3 16h3v-3h3v-3h3V7h3V4h2.500",
     "acma": "M10 3v6.500 M6.200 5.200a6.200 6.200 0 1 0 7.600 0",
     "koma": "M3 15.500V8 M6.500 15.500v-4 M10 15.500V6 M13.500 15.500v-4 M17 15.500V8 M10 3v.01",
+    "resim": "M3 4h14v12H3z M3 13.500l4-4 3.500 3.500 2.500-2.500 4 4 M12.800 7.500h.01",
+    "belge": "M5 2.500h6.500L15.500 6.500v11H5z M11.500 2.500v4h4 M7.500 10.500h5 M7.500 13.500h5",
     "guc": "M4 17v-4 M8 17V9 M12 17V5 M16 17v-7",
     "zar": "M4 4h12v12H4z M7.500 7.500h.01 M12.500 12.500h.01 M12.500 7.500h.01 M7.500 12.500h.01 M10 10h.01",
     "davul": "M10 4c4 0 7 1.300 7 3s-3 3-7 3-7-1.300-7-3 3-3 7-3z M3 7v6.500c0 1.700 3 3 7 3s7-1.300 7-3V7",
@@ -525,6 +530,15 @@ QPushButton[dilim="orta"] {{ border-radius: 0; border-left: none; }}
 QPushButton[dilim="son"] {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }}
 QPushButton[dilim]:checked {{ background: {UZERI}; color: {VURGU}; border-color: {KENAR}; border-bottom: 2px solid {VURGU}; padding-bottom: 3px; }}
 QPushButton#hap {{ border-radius: 15px; padding: 7px 16px; }} QPushButton#hap[menulu="true"] {{ padding-right: 22px; }}
+QPushButton#bicim {{ background: {DUGME}; border: 1px solid {DUGME}; border-radius: 7px; color: {YAZI2}; padding: 5px 11px; }}
+QPushButton#bicim:hover {{ background: {DUGME_UZERI}; color: {YAZI}; }} QPushButton#bicim:focus {{ border-color: {VURGU}; }}
+QPushButton#bicim:checked {{ background: {VURGU}; border-color: {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }} QPushButton#bicim:checked:focus {{ border: 1px solid {YAZI}; }}
+QPushButton#bicim:disabled {{ background: {PANEL}; border-color: {PANEL}; color: {KAPALI}; }} QPushButton#bicim:checked:disabled {{ background: {SECILI}; color: {YAZI2}; }}
+QPushButton#rafayar {{ background: transparent; border: 1px solid transparent; color: {YAZI3}; padding: 4px 8px; }} QPushButton#rafayar:hover {{ background: {UZERI}; color: {YAZI}; }}
+QPushButton#rafayar:focus {{ border-color: {VURGU}; }} QPushButton#rafayar:disabled {{ color: {KAPALI}; }}
+QPushButton#bicim[menulu="true"], QPushButton#yer {{ text-align: center; padding-right: 24px; }}
+QListWidget#rafliste {{ background: transparent; border: none; padding: 0; }} QListWidget#rafliste::item {{ padding: 0; border: none; }}
+QLabel#rafadi {{ font-size: 14px; font-weight: 600; }} QWidget#altserit {{ background: {CUBUK}; border-top: 1px solid {CIZGI}; }}
 QPushButton#ana, QToolButton#ana {{ background: {VURGU}; border: 1px solid {VURGU}; color: {VURGU_YAZI}; font-weight: 600; }}
 QPushButton#ana:hover, QToolButton#ana:hover {{ background: {VURGU_UZERI}; border-color: {VURGU_UZERI}; }}
 QPushButton#ana:pressed, QToolButton#ana:pressed {{ background: {VURGU_BASILI}; }}
@@ -573,6 +587,7 @@ QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {V
 QListWidget {{ background: {GIRDI}; border: 1px solid {KART_KENAR}; border-radius: 8px; outline: 0; }}
 QTreeView#agac {{ background: {GIRDI}; border: 1px solid {KENAR}; border-radius: 6px; outline: 0; }}
 QListWidget::item {{ color: {YAZI2}; padding: 5px 6px; border: 1px solid transparent; border-radius: 5px; }}
+QHeaderView {{ background: transparent; }} QHeaderView::section {{ background: transparent; color: {YAZI3}; border: none; border-bottom: 1px solid {KENAR}; padding: 6px 4px; font-weight: 600; }}
 QTreeWidget::item {{ color: {YAZI2}; padding: 4px 2px; border: 0; }}
 QTreeWidget::item:hover {{ background: {CUBUK}; }}
 QTreeWidget::item:selected {{ background: {SECILI}; color: {YAZI}; }}

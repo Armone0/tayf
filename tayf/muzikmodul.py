@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QP
 
 import beste
 import calgi
+import dil
 import modul
 import otomasyon
 import sesefekt
@@ -225,7 +226,7 @@ class ModulPaneli(QWidget):
         var = {int(k["ayar"]["no"]) for k in g["kutu"] if k["tur"] == "makro"}
         for i, ad in enumerate(g["makro"], 1):
             o = self.o[f"m{i}"]
-            o.ad.setText(o.ad.fontMetrics().elidedText(ad, Qt.ElideRight, 104))
+            o.ad.setText(o.ad.fontMetrics().elidedText(dil.c(ad), Qt.ElideRight, 104))
             o.ad.setToolTip(ad)
             o.yaz(ayar[f"m{i}"])
             o.setVisible(i in var)

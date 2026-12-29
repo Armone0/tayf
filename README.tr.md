@@ -11,7 +11,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
 [![Lisans](https://img.shields.io/badge/lisans-GPL--3.0-3DA66B)](LICENSE)
 
-<img src="docs/screenshots/demo.gif" alt="Tayf turu: ana menü, sonra fotoğraf, katman, tasarım, çizim, piksel, beyaz tahta, sayfa, PDF, müzik ve video modülleri" width="100%">
+<img src="docs/screenshots/demo.gif" alt="Tayf turu: ana menü, sonra fotoğraf, katman, tasarım, çizim, piksel, beyaz tahta, sayfa, PDF, müzik, dosya çevirme ve video modülleri" width="100%">
 
 [Bütün özellikler](docs/ozellikler.md) · [Yapay zekâyla kullanma](docs/yapay-zeka.md) · [Animasyonlu yol haritası](https://armone0.github.io/tayf/yol-haritasi/) · **[English](README.md)**
 
@@ -20,6 +20,8 @@
 ## Neler yapıyor?
 
 Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. **Gönder** düğmesi işini öbür modüllere taşır: fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a, şarkı Korkut'tan Tepegöz'e gider.
+
+Arayüz Türkçe ve İngilizce. Tayf, Windows'un diline uyar; dili **Ayarlar > Genel ve Dosyalar > Dil** bölümünden değiştirirsin.
 
 Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
@@ -34,6 +36,7 @@ Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden al
 | **Ulukayın** | Çok sayfalı belgeler | Yerle göğü bağlayan, yapraklı dünya ağacı |
 | **Bitig** | Hazır PDF'i düzenleme, imzalama, birleştirme | Eski Türkçede “yazı, kitap”; Irk Bitig adlı fal kitabından |
 | **Korkut** | Müzik: ritim, ezgi, mikser | Kopuzun atası sayılan Dede Korkut |
+| **Alaz** | Dosyaları topluca başka biçime çevirme | Ateşin ruhu Alaz Han: ateş, değdiğini başka bir şeye çevirir |
 | **Tepegöz** | Video: kesme, geçiş, yazı, müzik, sesli MP4 | Dede Korkut'un tek gözlü devi: kamera gibi |
 
 <table>
@@ -69,6 +72,8 @@ Elle kurmak istersen:
 1. **[Son sürümün sayfasını](https://github.com/Armone0/tayf/releases/latest)** aç, *Assets* altındaki `-windows.zip` ile biten dosyayı indir. Python gerekmez, yapay zekâ modelleri içindedir.
 2. Zip'i bir klasöre çıkar. Zip'in içinden doğrudan açma.
 3. `Tayf.exe`'yi çalıştır. Bir modülü ilk açtığında kısa bir eğitim önerir.
+
+Sonraki sürümlere *Yardım > Güncellemeleri denetle* ile geçersin.
 
 > Windows "bilgisayarınızı korudu" uyarısı gösterebilir, çünkü uygulama dijital olarak imzalı değil. Devam etmek istersen **Ek bilgi > Yine de çalıştır**. İçin rahat etmezse aşağıdaki gibi kaynaktan çalıştırabilirsin.
 
