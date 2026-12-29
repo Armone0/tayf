@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Düzeltildi
+
+- **Akana'da yazarken görünüm:** yazı yazılırken küçük ve düz görünüyor, asıl hâli bitince çıkıyordu. Artık yazarken de el yazısı, boyu, rengi ve yeri bittiğindekiyle aynı; şekil yazdıkça büyür, okun çizgisi yazıya yer açar.
+
 ## [2.38] - 2026-12-29
 
 ### Eklendi

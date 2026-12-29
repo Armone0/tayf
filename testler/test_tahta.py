@@ -1355,6 +1355,57 @@ def test_sunum():
     kapat(w, p)
 
 
+def test_yazarken_son_hali():
+    """Yazı yazılırken, bittiğinde duracağı yerde ve boyda görünür."""
+    w, p, s = ac()
+    M = "#ff00ff"
+
+    def murekkep():
+        im = s.grab().toImage().convertToFormat(QImage.Format_RGB32)
+        d = np.frombuffer(im.constBits().asstring(im.sizeInBytes()), np.uint8).reshape(im.height(), im.width(), 4).astype(int)
+        y, x = np.nonzero((d[..., 2] > 200) & (d[..., 0] > 200) & (d[..., 1] < 110))
+        assert len(x), "yazı görünmüyor"
+        return [v / s.devicePixelRatioF() for v in (x.min(), y.min(), x.max(), y.max())]
+
+    not_ = O(7, x=100, y=100, w=200, h=80, cizgi=M, metin="a", kagit=True)
+    ogeler = [O(1, "yazi", 100, 100, metin="a", cizgi=M, boy=64.0, tip=t, hiza=h) for t in T.YAZI_TIPLERI for h in T.HIZALAR]
+    ogeler += [O(2, "yazi", 100, 100, 260, metin="a", cizgi=M, sarma=260.0, hiza=h) for h in T.HIZALAR]
+    ogeler += [O(3, t, 100, 100, 240, 160, metin="a", cizgi=M, boy=30.0, dikey=d) for t in C.ORAN for d in T.DIKEYLER] + [not_]
+    ogeler += [ok(4, (100, 200), (500, 200), metin="a", cizgi=M), O(5, "cerceve", 100, 200, 300, 200, metin="a", cizgi=M)]
+    for o in ogeler:
+        for n in (0.7, 1.0, 1.3):
+            p.adim(T.Belge((C.sigdir(o),)))
+            s.resize(1100, 700)
+            kay = QPointF(-450 if o.id == 1 and o.hiza != "sol" else -40, 0)
+            s.kay = QPointF(kay)
+            s.n = n
+            s.yazmaya_basla(p.b.ogeler[0])
+            k = s.yazan["kutu"]
+            k.setPlainText("Değer" if o.tur == "cerceve" else "7 Değer\nşu uzunca ikinci satır")
+            k.setCursorWidth(0)
+            s.b = s.yazan["b1"] = T.Belge(tuple(x._replace(cizgi="#000000") for x in s.b.ogeler))  # yalnız yazı sayılsın
+            canli = murekkep()
+            s.b = s.yazan["b1"] = s.yazan["b0"]
+            s.yazmayi_bitir()
+            s.sec(())
+            QTest.qWait(1)  # biten kutu kalksın
+            r = C.yazi_yeri(p.b.ogeler[0])[1].translated(p.b.ogeler[0].x, p.b.ogeler[0].y)
+            r = QRectF((r.topLeft() - kay) * n, r.size() * n)
+            son = r.getCoords()
+            pay = 8 + 0.03 * r.width()
+            assert canli[0] > son[0] - pay and canli[2] < son[2] + pay and canli[1] > son[1] - pay and canli[3] < son[3] + pay, (o, n, canli, son)
+            assert canli[2] - canli[0] > (son[2] - son[0]) * 0.85 and canli[3] - canli[1] > (son[3] - son[1]) * 0.5, (o, n, canli, son)
+    p._arac("yazi")
+    s.n = 3.0
+    tikla(s, (200, 200))
+    k = s.yazan["kutu"]
+    QTest.keyClicks(k, "7 Deger")
+    assert k.fontInfo().pixelSize() == round(s.stil["boy"] * 3) and k.fontInfo().family() == T.YAZI_TIPLERI["el"]
+    s.yakinlas(0.5)
+    assert k.fontInfo().pixelSize() == round(s.stil["boy"] * 1.5), "yakınlaşınca yazılan da ölçeklenir"
+    kapat(w, p)
+
+
 def test_yapiskan_not():
     w, p, s = ac()
     p.yeni()
