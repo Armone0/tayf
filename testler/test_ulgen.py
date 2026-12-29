@@ -399,6 +399,154 @@ def test_sac(d, cek):
     kapat(st)
 
 
+def test_klon_perspektif(d, cek):
+    """Perspektifli klon: yoldaki kare uzağa kopyalanınca oranı düzlemdeki gibi küçülür; ızgara köşesi çekilir, içe göçmez."""
+    import cv2
+    P = cv2.getPerspectiveTransform(np.float32([[0, 0], [100, 0], [100, 100], [0, 100]]), np.float32([[160, 80], [240, 80], [380, 290], [20, 290]]))
+    duz = np.zeros((100, 100, 4), np.uint8)
+    duz[:] = (90, 90, 90, 255)
+    duz[70:80, 20:30] = (30, 30, 220, 255)
+    im = K.bos(400, 300)
+    K.dizi(im)[:] = cv2.warpPerspective(duz, P, (400, 300), flags=cv2.INTER_NEAREST, borderValue=(200, 160, 120, 255))
+    st, s = pencere([K.Katman("yol", 200, 150, im)])
+    st._arac("klon")
+    assert not st.klon_ac.isHidden()
+    st.klon_ac.setChecked(True)
+    s.boy, s.yumusak = 200, 0
+
+    def yer(x, y):  # düzlem -> ekran
+        n = P @ (x, y, 1)
+        return s.gorunus().map(QPointF(n[0] / n[2], n[1] / n[2])).toPoint()
+    # ızgarayı yola oturt; içe göçen köşe reddedilir
+    for i, (x, y) in enumerate(((160, 80), (240, 80), (380, 290), (20, 290))):
+        QTest.mousePress(s, Qt.LeftButton, Qt.NoModifier, s.gorunus().map(s.klon_duzlem[i]).toPoint())
+        suruk(s, s.gorunus().map(QPointF(x, y)))
+        QTest.mouseRelease(s, Qt.LeftButton)
+        assert (s.klon_duzlem[i] - QPointF(x, y)).manhattanLength() < 2, i
+    once = list(s.klon_duzlem)
+    s.klon_tutulan = 0
+    s._klon_kose_cek(QPointF(300, 280))
+    assert s.klon_duzlem == once
+    adim = st.sira
+    QTest.mouseClick(s, Qt.LeftButton, Qt.AltModifier, yer(25, 75))
+    s.boy = 60
+    QTest.mouseClick(s, Qt.LeftButton, Qt.NoModifier, yer(65, 25))
+    assert st.sira == adim + 1
+    cek(st, "88_klon_perspektif")
+    son = K.dizi(s.katman().im)[:, :400]
+    b = cv2.warpPerspective(son.copy(), np.linalg.inv(P), (100, 100), flags=cv2.INTER_LINEAR)
+    kirmizi = b[..., 2].astype(int) - b[..., 1] > 90
+    y, x = np.nonzero(kirmizi[:50])
+    assert abs(x.mean() - 64.5) < 1.6 and abs(y.mean() - 24.5) < 1.6 and 70 < len(x) < 135, (x.mean(), y.mean(), len(x))
+    ekranda = son[..., 2].astype(int) - son[..., 1] > 90
+    assert ekranda[:150].sum() < 0.4 * ekranda[150:].sum(), "uzaktaki kopya küçülmeli"
+    # ufkun ötesi boyanmaz, sonuç hep önceden çarpılmış kalır
+    k = s.katman()
+    b = K.klonpers.kaydir(son.copy(), s._klon_matrisi(k), QPointF(0, 5))
+    assert (b[:18, :, 3] == 0).all() and (b[..., :3].max(2) <= b[..., 3]).all()
+    # kapatınca düz klon
+    st.klon_ac.setChecked(False)
+    QTest.mouseClick(s, Qt.LeftButton, Qt.AltModifier, yer(25, 75))
+    QTest.mouseClick(s, Qt.LeftButton, Qt.NoModifier, s.gorunus().map(QPointF(60, 40)).toPoint())
+    a = K.dizi(s.katman().im)[:, :400]
+    assert a[40, 60, 2].astype(int) - a[40, 60, 1] > 90
+    kapat(st)
+
+
+def test_bukme(d, cek):
+    """Kukla bükme: iğneler yerinde kalır, parça ezilmeden döner, alan korunur; sonuç yeni katmandır, aslı değişmez."""
+    import bukme
+    import cv2
+    a = np.zeros((300, 500, 4), np.uint8)
+    a[120:180, 40:460] = (60, 120, 220, 255)
+    a[120:180, 420:424] = 255
+    k = bukme.Kukla(a)
+    assert k.igne_koy((250, 20)) is None and not k.igneler, "boş yere iğne konmaz"
+    b, (x, y) = k.sonuc()
+    assert (x, y) == (40, 120) and (np.abs(b.astype(int) - a[120:180, 40:460]) <= 1).all(), "iğnesiz hâli aynı"
+    for q in ((60, 150), (250, 150), (440, 150)):
+        assert k.igne_koy(q) is not None
+    for t in np.linspace(0, 1, 15)[1:]:
+        k.cek(2, (440 - 110 * t, 150 - 130 * t))
+    b, (x, y) = k.sonuc()
+    for q in ((60, 150), (330, 20)):
+        assert b[q[1] - y, q[0] - x, 3] == 255
+    i, w = k._ucgende(k.ilk, (60, 150))
+    assert np.hypot(*(w @ k.son[k.ucgen[i]] - (60, 150))) < 1
+    assert abs((b[..., 3] > 127).sum() / (420 * 60) - 1) < 0.06
+    beyaz = cv2.minAreaRect(cv2.findNonZero((b[..., 0] > 200).astype(np.uint8)))[1]
+    assert abs(max(beyaz) - 60) < 6 and min(beyaz) < 9, beyaz  # çizgi eni ve boyu korunur
+    k.igne_sil(2)
+    k.sifirla()
+    assert (k.son == k.ilk).all()
+    # iki ayrı parça: iğnesiz olan yerinde kalır; bir pikselde çökmez
+    c = np.zeros((100, 200, 4), np.uint8)
+    c[20:80, 10:60] = c[20:80, 140:190] = 255
+    k = bukme.Kukla(c)
+    k.cek(k.igne_koy((30, 50)), (30, 70))
+    k.coz(60)
+    sag = k.ilk[:, 0] > 100
+    assert np.abs(k.son - k.ilk)[sag].max() < 0.5 and np.abs((k.son - k.ilk)[~sag] - (0, 20)).max() < 0.5
+    c[:] = 0
+    c[50, 50] = 255
+    bukme.Kukla(c).sonuc()
+    try:
+        bukme.Kukla(c * 0)
+        raise AssertionError("boş katman")
+    except ValueError:
+        pass
+    # katman: ölçekli, dönük, maskeli resim; vazgeçince değişmez
+    im = K.bos(500, 300)
+    K.dizi(im)[:] = a
+    kol = K.Katman("kol", 200, 150, im)
+    kol.olcek, kol.aci = 0.5, 30
+    st, s = pencere([kare("zemin", 200, 150, "#33506e", 400, 300), kol])
+    s.aktif = 1
+    st._yenile()
+    once = K.dizi(K.birlestir([kol], 400, 300)).copy()
+
+    def ayarla(cekilen, tamam):
+        p = K.QApplication.activeModalWidget()
+        try:
+            g = p.g
+
+            def ekran(x, y):
+                o, dx, dy = g.donusum()
+                return QPoint(round(x * o + dx), round(y * o + dy))
+            for q in ((60, 150), (250, 150), (440, 150)):
+                QTest.mouseClick(g, Qt.LeftButton, Qt.NoModifier, ekran(*q))
+            assert len(g.k.igneler) == 3
+            if cekilen:
+                QTest.mousePress(g, Qt.LeftButton, Qt.NoModifier, ekran(440, 150))
+                for t in range(1, 11):
+                    suruk(g, ekran(440 - 9 * t, 150 - 11 * t))
+                QTest.mouseRelease(g, Qt.LeftButton, Qt.NoModifier, ekran(350, 40))
+                cek(p, "89_bukme_penceresi")
+            else:
+                QTest.mouseClick(g, Qt.RightButton, Qt.NoModifier, ekran(250, 150))
+                QTest.keyClick(g, Qt.Key_Delete)
+                assert len(g.k.igneler) == 2
+        finally:
+            p.accept() if tamam else p.reject()
+    for cekilen, tamam in ((True, False), (False, True)):
+        K.QTimer.singleShot(200, lambda: ayarla(cekilen, tamam))
+        st.kukla_buk()
+        assert len(s.katmanlar) == 2 and kol.gorunur
+    K.QTimer.singleShot(200, lambda: ayarla(True, True))
+    st.kukla_buk()
+    assert [x.ad for x in s.katmanlar] == ["zemin", "kol", "kol (bükülmüş)"] and s.aktif == 2 and not s.katmanlar[1].gorunur
+    yeni = s.katman()
+    assert yeni.olcek == 0.5 and yeni.aci == 30
+    b = K.dizi(K.birlestir([yeni], 400, 300)).astype(int)
+    sabit = kol.matris().map(QPointF(80, 150)).toPoint()
+    fark = np.abs(b - once)[sabit.y() - 8:sabit.y() + 8, sabit.x() - 8:sabit.x() + 8]
+    assert np.percentile(fark, 90) <= 40 and np.abs(b - once).max() > 200
+    cek(st, "90_bukme")
+    st.git(-1)
+    assert len(s.katmanlar) == 2 and s.katmanlar[1].gorunur
+    kapat(st)
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -409,7 +557,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

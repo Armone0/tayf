@@ -11,6 +11,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ülgen'de parlaklığa göre karıştırma (Blend If):** katmanın kendi koyu ya da açık yerlerini, ya da yalnız altındakilerin koyu ya da açık yerlerinde katmanı gizler; geçiş yumuşar, piksel silinmez. Parlaklık yerine kırmızı, yeşil ya da mavi tona da bakar, ayar katmanında da çalışır. Katman > "Parlaklığa göre karıştır".
 - **Ülgen'de mıknatıslı kement (Shift+L):** nesnenin kenarına tıklayıp çevresinde gezince seçim çizgisi kenara kendisi oturur. Tıklamak noktayı tutturur, Backspace son noktayı siler, başa tıklamak, çift tıklamak ya da Enter seçimi kapatır.
 - **Ülgen'de saç kenarı inceltme:** Katman > "Saç kenarını incelt", arka planı silinen fotoğrafta maskenin kenarındaki saç ve tüyleri fotoğrafın renginden bulur, istersen kenara sızan arka plan rengini de temizler. Yeni model indirmez.
+- **Ülgen'de kukla bükme:** Katman > "Kukla bükme" ile katmana iğneler koyulur; biri çekilince o yer bükülür, öteki iğneler yerinde kalır. Sonuç yeni katman olur, aslı gizli durur.
+- **Klon damgada perspektif:** ızgaranın dört köşesi yere, duvara ya da yola oturtulur; kopyalanan yer uzaklaştıkça küçülür, yakınlaştıkça büyür.
 
 ### Düzeltildi
 

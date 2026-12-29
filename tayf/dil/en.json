@@ -6933,5 +6933,18 @@
 "Maskenin kenarının iki yanında bakılan yer, piksel. Dışarı taşan saç tellerini içine alacak kadar büyüt": "How far to look on both sides of the mask edge, in pixels. Make it large enough to include stray hairs",
 "Kenara sızan arka plan rengini temizle": "Remove background color spill from the edge",
 "Saç, tüy ve kumaş kenarında işe yarar; arka plan düz ve konudan farklı renkteyse en iyi sonucu verir.": "Useful for hair, fur and fabric edges; works best when the background is plain and differs in color from the subject.",
-"Renk temizlenirse katmanın fotoğrafla bağı kopar.": "Cleaning the color breaks the layer's link to the photo."
+"Renk temizlenirse katmanın fotoğrafla bağı kopar.": "Cleaning the color breaks the layer's link to the photo.",
+"Izgaranın köşelerini yere, duvara ya da yola oturt; kopya uzaklaştıkça küçülür, yakınlaştıkça büyür": "Fit the grid corners to a floor, wall or road; the copy shrinks with distance and grows up close",
+"Perspektif": "Perspective",
+"Kukla bükme...": "Puppet warp...",
+"Kukla bükme": "Puppet warp",
+"Ayar katmanı bükülmez.": "Adjustment layers can't be warped.",
+"Bükülemedi": "Couldn't warp",
+"✓ Bükülmüş hâli yeni katmanda; aslı altında gizli duruyor": "✓ The warped version is on a new layer; the original is hidden below it",
+"Tıkla: iğne koy · İğneyi çek: o yer bükülür, öteki iğneler yerinde kalır · Sağ tık ya da Delete: iğneyi sil · Tekerlek: yakınlaş": "Click: add a pin · Drag a pin: that part bends, the other pins stay put · Right-click or Delete: remove the pin · Wheel: zoom",
+"Ağı göster": "Show mesh",
+"İğneleri eski yerine al": "Move pins back",
+"Katman boş.": "The layer is empty.",
+"Resim çok uzağa çekildi. İğneleri biraz yaklaştır.": "The image was dragged too far. Move the pins a little closer.",
+"{} (bükülmüş)": "{} (warped)"
 }
