@@ -18,7 +18,7 @@ For apps that use a settings file:
 
 ## Work in the open window
 
-Turn on **Araçlar > Yapay zekâ bu pencerede çalışabilsin** (Tools > Let AI work in this window). The assistant can then see and edit the work you have open in Ayzıt, Ülgen, Tulpar, Ulukayın, Umay and Korkut while you watch.
+Turn on **Tools > Let AI work in this window**. The assistant can then see and edit the work you have open in Ayzıt, Ülgen, Tulpar, Ulukayın, Umay and Korkut while you watch.
 
 - One **Ctrl+Z** undoes each change. The exception is improving photo quality, which writes a new file next to the photo.
 - Photo settings are saved next to the photo as usual. In Ülgen, Tulpar and Ulukayın, saving is up to you.

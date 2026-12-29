@@ -21,6 +21,8 @@
 
 Tayf açılınca ana menü ne yapmak istediğini sorar; yalnız seçtiğin modül açılır. **Gönder** düğmesi işini öbür modüllere taşır: fotoğraf Ayzıt'tan Ülgen'e, afiş Ülgen'den Ulukayın'a, şarkı Korkut'tan Tepegöz'e gider.
 
+Arayüz Türkçe ve İngilizce. Tayf, Windows'un diline uyar; dili **Ayarlar > Genel ve Dosyalar > Dil** bölümünden değiştirirsin.
+
 Modüller adını Türk mitolojisinden, destanlarından ve eski metinlerinden alır:
 
 | Modül | Ne işe yarar | Adı nereden |

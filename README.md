@@ -18,11 +18,11 @@
 </div>
 
 > [!NOTE]
-> The interface is in Turkish for now. An English interface is being worked on.
+> The interface is in English and Turkish. Tayf follows the language of Windows; you can change it in **Settings > General and Files > Language**. The screenshots show the Turkish interface.
 
 ## What is it?
 
-Tayf (Turkish for "spectrum") puts eleven creative tools in one app. You pick one from the main menu and only that one opens. **Gönder** (Send) moves your work to another module, for example from the photo editor to a poster, or from a song to a video.
+Tayf (Turkish for "spectrum") puts eleven creative tools in one app. You pick one from the main menu and only that one opens. **Send** moves your work to another module, for example from the photo editor to a poster, or from a song to a video.
 
 The modules take their names from Turkic mythology, epics and old texts:
 
@@ -74,7 +74,7 @@ Or install it by hand:
 2. Extract the zip to a folder.
 3. Run `Tayf.exe`.
 
-Later versions: **Yardım > Güncellemeleri denetle** (Help > Check for updates).
+Later versions: **Help > Check for updates**.
 
 > Windows may warn you because the app is not digitally signed. To continue, choose **More info > Run anyway**, or run Tayf from source instead.
 
