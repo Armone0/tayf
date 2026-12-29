@@ -16,12 +16,21 @@ t = [time.perf_counter()]
 olc = lambda ad: (t.append(time.perf_counter()), sure.__setitem__(ad, round((t[-1] - t[-2]) * 1000)))
 sure = {}
 import json, os, sys
+import cProfile, pstats, io
+PR = cProfile.Profile()
 sys.path.insert(0, sys.argv.pop(1))
 import uygulama as u
 olc("yükleme")
 a = u.uygulama()
 olc("tema ve yazılar")
+PR.enable()
 p = u.Pencere()
+PR.disable()
+f = io.StringIO()
+st = pstats.Stats(PR, stream=f)
+st.sort_stats('tottime').print_stats(25)
+st.sort_stats('cumtime').print_stats(45)
+print(f.getvalue())
 olc("pencere")
 p.menu_goster()
 a.processEvents()
@@ -40,6 +49,9 @@ def ac(ev):
     ortam = {**os.environ, "USERPROFILE": str(ev), "HOME": str(ev), "PYTHONUTF8": "1", "TAYF_DIL": "tr"}
     r = subprocess.run([sys.executable, "-c", COCUK, str(KOK / "tayf")], env=ortam, capture_output=True, encoding="utf-8", timeout=120)
     assert r.returncode == 0, r.stderr
+    if not hasattr(ac, 'n'):
+        ac.n = 1
+        print(r.stdout)
     return json.loads(r.stdout.splitlines()[-1])
 
 
