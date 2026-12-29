@@ -38,6 +38,8 @@ import rehber
 import sablon
 import sahne
 import sayfa as belgeler
+import tahta
+import tahtasekil
 import tasarim
 import tasarimsablon
 import tema
@@ -55,6 +57,7 @@ ACIKLAMA = """Tayf, bu bilgisayardaki fotoğraf düzenleme, katman, çizim ve sa
 Fotoğraf konumları 0 ile 1 arasında orandır (sol üst köşe 0, 0). Belge konumları pikseldir.
 pencere_ ile başlayan araçlar kullanıcının açık Tayf penceresinde, onun gözü önünde çalışır: önce pencere_bak, sonraki istekte hep son yanıttaki surum değerini ver.
 Pencerenin bölümleri: fotograf (adı Ayzıt: ışık ve renk), studyo (adı Ülgen, katmanlar: fotoğraf üstüne yazı, şekil, efekt; afiş), cizim (adı Tulpar, vektör: logo, ikon), sayfa (adı Ulukayın: çok sayfalı belge), tasarim (adı Umay: hazır şablonlu gönderi, hikâye, kapak, sunum, davetiye; pencere_tasarim ile şablon, palet, öğe ve hareket verilir). Kullanıcıyla konuşurken bu adları kullan. Ekranda tek bölüm durur: öbürlerinde açık işe bakabilirsin ama yalnız ekrandakini değiştirebilirsin; kullanıcı bölümü ana menüden (Ctrl+Home) seçer.
+Akana (bolum tahta) beyaz tahtadır: akış şeması, zihin haritası, not, plan. pencere_bak bolum=tahta ile bakılır, pencere_tahta ile değiştirilir.
 Korkut müzik stüdyosudur; onun için pencere_muzik_bak ve pencere_muzik_degistir kullanılır, geri alma pencere_geri_al bolum=muzik iledir.
 Her bölümün çalışma rehberi o bölüme ilk baktığında yanıta eklenir; işi ona göre yap. Rehber artık önünde değilse rehber aracıyla yeniden oku.
 Fotoğraf düzenlemeden önce rehber aracının konu alanıyla o tür fotoğrafın bilgisini de oku (portre, manzara, yemek, eski_foto gibi).
@@ -834,7 +837,7 @@ def pencereye(ad):
 # ---------- rehber ----------
 
 VERILEN = set()  # bu bağlantıda rehberi verilen bölümler
-PENCERE_ADI = {"fotograf": "Açık fotoğraf:", "studyo": "Açık Ülgen belgesi", "cizim": "Açık Tulpar belgesi", "sayfa": "Açık Ulukayın belgesi", "tasarim": "Açık Umay belgesi"}
+PENCERE_ADI = {"fotograf": "Açık fotoğraf:", "studyo": "Açık Ülgen belgesi", "cizim": "Açık Tulpar belgesi", "sayfa": "Açık Ulukayın belgesi", "tasarim": "Açık Umay belgesi", "tahta": "Açık Akana tahtası"}
 
 
 def arac_bolumu(ad):
@@ -935,7 +938,7 @@ MASKELER = {"type": "array", "maxItems": 10, "description": "Yalnız bir bölgey
 HAZIR = metin("Hazır görünüm: ayarları sıfırlayıp bununla başlar, ayar içindekiler üstüne gelir", enum=list(islem.HAZIR))
 ISLEM_LISTESI = {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "object", "anyOf": [s for _, s in ISLEMLER.values()]}}
 SURUM = metin("Son yanıttaki surum. Fotoğrafta başka fotoğrafa geçilince ya da kırpma değişince, öteki bölümlerde öğe listesi değişince yenilenir")
-BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa", "tasarim"])
+BOLUM = metin(enum=["fotograf", "studyo", "cizim", "sayfa", "tasarim", "tahta"])
 
 # Umay'ın işlemleri; yapanlar tasarimyapay.py'de
 HAREKET = metin(enum=["Yok", *hareket.GIRISLER])
@@ -957,6 +960,52 @@ UMAY = {
     "sayfa": nesne(("ne",), ne=metin("ekle: boş sayfa, cogalt: açık sayfanın kopyası, sil: açık sayfa, git: no sayfasına", enum=["ekle", "cogalt", "sil", "git"]), no=sayi(1, 500, "", "integer")),
 }
 for ad, s in UMAY.items():
+    s["properties"] = {"is": {"type": "string", "const": ad}, **s["properties"]}
+    s["required"] = ["is", *s["required"]]
+
+# Akana'nın işlemleri; yapanlar yapaytahta.py'de
+T_NO = metin("Öğenin listedeki numarası (yazı olarak: \"12\") ya da bu istekte verdiğin ad", maxLength=40)
+T_NOLAR = {"type": "array", "items": T_NO, "minItems": 1, "maxItems": 500}
+T_AD = metin("Aynı istekteki sonraki işlemlerde bu öğeyi göstermek için geçici ad; tahtada görünmez", maxLength=40)
+T_X, T_Y = sayi(-100000, 100000, "Sol kenarı, tahta birimi"), sayi(-100000, 100000, "Üst kenarı; aşağı doğru artar")
+T_EN, T_YUK = sayi(4, 20000, "Genişliği"), sayi(4, 20000, "Yüksekliği; şekil yazısına dar gelirse kendisi uzar")
+T_METIN = metin("Yazısı; satır sonu olabilir", maxLength=5000)
+T_YAZI = dict(boy=sayi(4, 1000, "Harf boyu; boşsa 28"), yazi_tipi=metin("el: el yazısı, duz: düz, kitap: tırnaklı", enum=list(tahta.YAZI_TIPLERI)), hiza=metin(enum=list(tahta.HIZALAR)))
+T_CIZGI = dict(renk=metin("Çizginin ve yazının rengi, #rrggbb; boşsa zeminde okunan koyu ya da açık renk"), kalinlik=sayi(0.5, 40, "Çizgi kalınlığı; 1 ince, 2 orta, 4 kalın"),
+               cizgi_stili=metin(enum=list(tahta.STILLER)), puruz=sayi(0, 3, "Elle çizilmiş görünüm: 0 cetvelle çizilmiş gibi, 1 olağan", "integer"), opaklik=sayi(5, 100, "Boşsa 100"))
+T_DOLGU = dict(dolgu=metin(f"İçinin rengi, #rrggbb; boş yazı kaldırır. Tahtanın kendi açık renkleri: {', '.join(tahta.DOLGULAR)}"), doku=metin("Dolgunun dokusu; boşsa duz", enum=list(tahta.DOKULAR)))
+T_UCLAR = dict(uc_bas=metin("Başındaki uç; boş yazı uçsuz", enum=list(tahta.UCLAR)), uc_son=metin("Sonundaki uç; okta boşsa ok", enum=list(tahta.UCLAR)))
+T_NOKTALAR = {"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "array", "items": sayi(-100000, 100000), "minItems": 2, "maxItems": 2},
+              "description": "[x, y] tahtadaki noktalar, baştan sona. Bağlı uç buraya yazılmaz: iki ucu bağlı okta gerekmez, verilirse aradaki dönüş noktalarıdır"}
+T_BAS, T_SON = {**T_NO, "description": "Başının bağlandığı şekil: numarası ya da adı"}, {**T_NO, "description": "Sonunun bağlandığı şekil: numarası ya da adı"}
+T_YUVARLAK = dogru("Şekilde yumuşak köşe, çizgide yumuşak eğri")
+TAHTA = {
+    "sekil": nesne(("x", "y", "en", "yuk"), ad=T_AD, tur=metin("Boşsa kutu; akış şemasında karar için baklava", enum=list(tahta.SEKILLER)), x=T_X, y=T_Y, en=T_EN, yuk=T_YUK, metin=T_METIN, **T_DOLGU, **T_CIZGI, **T_YAZI,
+                   dikey=metin("Yazının yukarıdan aşağı yeri", enum=list(tahta.DIKEYLER)), yuvarlak=T_YUVARLAK),
+    "not": nesne(("x", "y", "metin"), ad=T_AD, x=T_X, y=T_Y, metin=T_METIN, en=sayi(40, 20000, "Boşsa 200"), yuk=sayi(40, 20000, "Boşsa 200; yazı uzunsa kendisi büyür"), kagit=metin("Kâğıdın rengi, #rrggbb; boşsa sarı"), **T_YAZI),
+    "yazi": nesne(("x", "y", "metin"), ad=T_AD, x=T_X, y=T_Y, metin=T_METIN, en=sayi(20, 20000, "Verilirse satır bu genişlikte bölünür"), renk=T_CIZGI["renk"], **T_YAZI),
+    "ok": nesne(ad=T_AD, bas=T_BAS, son=T_SON, noktalar=T_NOKTALAR, metin=metin("Okun ortasındaki kısa yazı: Evet, Hayır", maxLength=200), dik=dogru("Yalnız yatay ve dikey gider, aradaki şekillerin çevresinden dolaşır; akış şeması için"),
+                **T_UCLAR, **T_CIZGI, boy=T_YAZI["boy"], yuvarlak=T_YUVARLAK),
+    "cizgi": nesne(ad=T_AD, bas=T_BAS, son=T_SON, noktalar=T_NOKTALAR, kapali=dogru("Son noktayı ilkine bağla: içi boyanabilen serbest şekil olur, en az 3 nokta"), metin=T_METIN, **T_DOLGU, **T_CIZGI, boy=T_YAZI["boy"], yuvarlak=T_YUVARLAK),
+    "cerceve": nesne(("metin",), ad=T_AD, metin=metin("Üstünde yazan ad", maxLength=200), icine={**T_NOLAR, "description": "Bu öğeleri saracak boyda kurulur; verilirse x, y, en, yuk yazılmaz"}, x=T_X, y=T_Y, en=T_EN, yuk=T_YUK),
+    "hazir_sekil": nesne(("sekil", "x", "y"), ad=T_AD, sekil=metin("Hazır çizim", enum=[a for _, L in tahtasekil.SEKILLER for a, _ in L]), x=T_X, y=T_Y, en=sayi(10, 20000, "Genişliği; boşsa kendi boyu"), metin=T_METIN, renk=T_CIZGI["renk"], dolgu=T_DOLGU["dolgu"]),
+    "hazir_tahta": nesne(("tahta",), tahta=metin("Örnek yazılarıyla gelir, tahta doluysa sağına konur; yazılarını sonra degistir ile değiştir", enum=[a for a, *_ in tahtasekil.TAHTALAR])),
+    "resim": nesne(("yol", "x", "y", "en"), ad=T_AD, yol=FOTO, x=T_X, y=T_Y, en=T_EN),
+    "degistir": nesne(("no",), no=T_NO, x=T_X, y=T_Y, en=T_EN, yuk=T_YUK, aci=sayi(-360, 360, "Döndürme, derece"), metin={**T_METIN, "description": "Yeni yazısı; çerçevede adı"}, **T_DOLGU, **T_CIZGI, **T_YAZI,
+                      dikey=metin(enum=list(tahta.DIKEYLER)), yuvarlak=T_YUVARLAK, **T_UCLAR, dik=dogru("Yalnız okta"), bas=T_BAS, son=T_SON,
+                      baglanti=metin("Tıklanınca gidilen yer: https adresi ya da oge:numara (tahtadaki başka öğe); boş yazı kaldırır", maxLength=2000)),
+    "tasi": nesne(("nolar", "dx", "dy"), nolar={**T_NOLAR, "description": "Grubu ve çerçevenin içindekiler birlikte gelir, bağlı oklar uyar"}, dx=sayi(-100000, 100000, "Sağa"), dy=sayi(-100000, 100000, "Aşağı")),
+    "sil": nesne(("nolar",), nolar={**T_NOLAR, "description": "Çerçeve silinince içindekiler kalır, silinen şekle bağlı ok da kalır"}),
+    "sirala": nesne(("nolar", "yer"), nolar=T_NOLAR, yer=metin(enum=["on", "arka"])),
+    "hizala": nesne(("nolar", "kenar"), nolar=T_NOLAR, kenar=metin("yatay_orta: ortaları aynı dikey çizgide; dikey_orta: aynı yatay çizgide", enum=["sol", "yatay_orta", "sag", "ust", "dikey_orta", "alt"])),
+    "dagit": nesne(("nolar", "yon"), nolar={**T_NOLAR, "description": "Uçtakiler kalır, aralar eşitlenir"}, yon=metin(enum=["yatay", "dikey"])),
+    "diz": nesne(("bicim",), bicim=metin("Dağınık öğeleri düzene sokar. izgara: okunuş sırasıyla satır satır; akis: okların yönüne göre basamak basamak (akış şeması, ağaç)", enum=["izgara", "akis"]),
+                 nolar={**T_NOLAR, "description": "Boşsa kilitsiz bütün şekiller, notlar ve yazılar; çerçeve içindekilerle tek parça sayılır"},
+                 sutun=sayi(1, 200, "izgara: yan yana kaç öğe; boşsa kareye yakın", "integer"), yon=metin("akis: okların gittiği yön; boşsa asagi", enum=["asagi", "sag"]), aralik=sayi(0, 2000, "Öğelerin arası; boşsa izgarada 40, akışta 90")),
+    "grupla": nesne(("nolar",), nolar=T_NOLAR, coz=dogru("Grubu çöz")),
+    "zemin": nesne(("renk",), renk=metin("Tahtanın rengi, #rrggbb; açıktan koyuya geçince hazır renkler de uyar")),
+}
+for ad, s in TAHTA.items():
     s["properties"] = {"is": {"type": "string", "const": ad}, **s["properties"]}
     s["required"] = ["is", *s["required"]]
 
@@ -1055,8 +1104,8 @@ ARACLAR = {
                              satirlar={"type": "array", "minItems": 1, "maxItems": belgeler.EN_COK, "items": {"type": "object"}, "description": "Dosya yoksa: [{\"Ad\": \"Ayşe\"}, ...]"})),
     "belge_aktar": (belge_aktar, False, "Belgeyi PDF (bütün sayfalar) ya da resim (tek sayfa: .png, .jpg) olarak kaydeder.",
                     nesne(("yol", "hedef"), yol=BELGE, hedef=HEDEF, sayfa=SAYFA, saydam=dogru("PNG'de kâğıt saydam kalsın"))),
-    "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı, Ülgen'i, Tulpar'ı ya da Ulukayın'daki belgenin, Umay'daki tasarımın açık sayfasını, ayarları veya öğeleriyle gösterir.",
-                    nesne(bolum={**BOLUM, "description": "Boşsa kullanıcının en son kullandığı"}, bolge={**KUTU4, "description": "Yakından bak: küçük bölge gerçek piksellerle gelir, gren ve netliği böyle denetle"}, izgara=dogru("Fotoğrafa oranlı ızgara çiz"),
+    "pencere_bak": (pencereye("pencere_bak"), True, "Kullanıcının açık Tayf penceresindeki fotoğrafı, Ülgen'i, Tulpar'ı ya da Ulukayın'daki belgenin, Umay'daki tasarımın açık sayfasını ya da Akana'daki tahtayı, ayarları veya öğeleriyle gösterir.",
+                    nesne(bolum={**BOLUM, "description": "Boşsa kullanıcının en son kullandığı"}, bolge={**KUTU4, "description": "Yakından bak: küçük bölge gerçek piksellerle gelir, gren ve netliği böyle denetle. Tahtada yalnız oradaki öğeler listelenir"}, izgara=dogru("Fotoğrafa oranlı ızgara çiz"),
                           maske=sayi(1, 1000, "Bu numaralı maskenin yerini kırmızı göster", "integer"), karsilastir=dogru("Fotoğrafın ayarsız hâlini de göster"))),
     "pencere_duzenle": (pencereye("pencere_duzenle"), False,
                         "Açık penceredeki fotoğrafın ayarlarını değiştirir. Verilmeyen ayar kullanıcının bıraktığı gibi kalır, verilen yeni değer eskinin yerine geçer; yanıttaki listeden maskelerinin yerini denetle. Dönüş, aynalama ve kırpma o an görünene uygulanır. "
@@ -1075,6 +1124,11 @@ ARACLAR = {
                         "Umay'da açık tasarıma hazır şablon, öğe, yazı takımı, zemin, palet, marka ve hareket verir, boyutunu ve sayfalarını değiştirir. İşlemler sırayla uygulanır, biri hatalıysa hiçbiri uygulanmaz. "
                         "Tek tek öğeleri ve yazıları pencere_degistir ile düzenle. Kaydetmek ve GIF, MP4 almak kullanıcıya kalır.",
                         nesne(("surum", "islemler"), surum=SURUM, islemler={"type": "array", "minItems": 1, "maxItems": 60, "items": {"type": "object", "anyOf": list(UMAY.values())}})),
+    "pencere_tahta": (pencereye("pencere_tahta"), False,
+                      "Akana'da açık beyaz tahtaya şekil, yapışkan not, yazı, ok, çerçeve, hazır şekil ve resim ekler; var olanları değiştirir, taşır, siler, hizalar, dizer. Önce pencere_bak bolum=tahta ile bak. "
+                      "İşlemler sırayla uygulanır, sonraki işlem yeni eklenene verdiğin adla başvurabilir; biri hatalıysa hiçbiri uygulanmaz. Öğe numaraları kalıcıdır. "
+                      "Yanıt değişen öğeleri, varsa üst üste binenleri ve sığmayan yazıları yazar. Kilitli öğeye dokunamazsın. Kullanıcı Ctrl+Z ile geri alabilir; kaydetmek ona kalır.",
+                      nesne(("surum", "islemler"), surum=metin("Son yanıttaki surum"), islemler={"type": "array", "minItems": 1, "maxItems": 300, "items": {"type": "object", "anyOf": list(TAHTA.values())}})),
     "pencere_geri_al": (pencereye("pencere_geri_al"), False, "Açık pencerede son adım senin değişikliğinse geri alır.", nesne(("bolum",), bolum=metin(enum=[*BOLUM["enum"], "muzik"]))),
     "pencere_muzik_bak": (pencereye("pencere_muzik_bak"), True, "Kullanıcının Korkut'ta (müzik stüdyosu) açık projesini yazıyla anlatır: kanallar, desenler, düzen, mikser. desen verilirse notalarını da; liste verilirse seçilebilecek adları yazar.",
                           nesne(desen=NO, liste=metin("Proje yerine adları göster", enum=["sesler", "efektler", "ritimler", "makamlar", "hedefler"]))),

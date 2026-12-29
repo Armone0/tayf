@@ -275,7 +275,8 @@
   {"id": "8.5", "ad": "Kenarlardan genişletme", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "onay": "model"},
   {"id": "8.6", "ad": "İçerikle arama", "m": "ayzit", "d": "plan", "bekler": ["8.1"], "ilgili": ["kutuphane"], "onay": "model"},
   {"id": "8.7", "ad": "Taranmış yazıyı metne çevirme", "m": "ulukayin", "d": "plan", "bekler": ["4.3"], "onay": "model"},
-  {"id": "8.8", "ad": "Yapay zekâ nesneyi noktayla seçer", "m": "ortak", "d": "plan", "bekler": ["nesne"], "ilgili": ["mcp"], "not": "Bir tasarımın farklı hâllerini de üretecek."}
+  {"id": "8.8", "ad": "Yapay zekâ nesneyi noktayla seçer", "m": "ortak", "d": "plan", "bekler": ["nesne"], "ilgili": ["mcp"], "not": "Bir tasarımın farklı hâllerini de üretecek."},
+  {"id": "yztahta", "ad": "Yapay zekâ Akana'da çalışır", "m": "tahta", "d": "bitti", "ilgili": ["mcp", "canliyz", "tahtamodul"], "not": "Şema ve not çıkarır, dağınık tahtayı düzenler.", "pr": 285}
 ]},
 {"id":"faz9","no":"Faz 9","ad":"Tayf 3.0: genel kullanım","tarih":"","ozet":"Bütün modülleri birleştiren rahatlıklar, en sonda da dersler ve kurslar.","isler":[
   {"id": "9.1", "ad": "Komut arama", "m": "ortak", "d": "bitti", "not": "Ctrl+K ile her modülde.", "pr": 161},

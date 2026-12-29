@@ -24,6 +24,7 @@ from egitim import Egitim
 from yapay import Hata
 
 BOLUMLER = {"studyo": "Ülgen", "cizim": "Tulpar", "sayfa": "Ulukayın", "tasarim": "Umay"}  # Pencere'deki adı: görünen adı
+ADLAR = {"fotograf": "Ayzıt", **BOLUMLER, "tahta": "Akana"}
 EN_BUYUK = 5_000_000  # bir isteğin bayt sınırı
 
 
@@ -40,7 +41,7 @@ class Canli(QObject):
     def __init__(self, pencere, veri):
         super().__init__(pencere)
         self.p, self.kanal, self.bolum = pencere, yapay.kanal(veri), "fotograf"  # bolum: en son kullanılan
-        self.adimlar = {b: [] for b in ("fotograf", "muzik", *BOLUMLER)}  # yapay zekânın geçmişte bıraktığı adımlar
+        self.adimlar = {b: [] for b in (*ADLAR, "muzik")}  # yapay zekânın geçmişte bıraktığı adımlar
         self.sunucu = QLocalServer(self)
         self.sunucu.setSocketOptions(QLocalServer.UserAccessOption)
         self.sunucu.newConnection.connect(self._baglandi)
@@ -70,7 +71,7 @@ class Canli(QObject):
         self.bolum = next((b for b, p in self._pencereler() if p is pencere), self.bolum)
 
     def _pencereler(self):
-        return [("fotograf", self.p), *((b, p) for b in BOLUMLER if (p := getattr(self.p, b)))]
+        return [("fotograf", self.p), *((b, p) for b in (*BOLUMLER, "tahta") if (p := getattr(self.p, b)))]
 
     def _baglandi(self):
         s = self.sunucu.nextPendingConnection()
@@ -112,7 +113,7 @@ class Canli(QObject):
     def _ekranda(self, bolum):
         """Kullanıcının görmediği iş değiştirilmez."""
         if not dict(self._pencereler())[bolum].isVisible():
-            ad = BOLUMLER.get(bolum, "Ayzıt")
+            ad = ADLAR[bolum]
             raise Hata(f"{ad} şu an ekranda değil. Kullanıcıdan Tayf'ın ana menüsünden {ad} modülünü açmasını iste.")
 
     def _tuval(self, bolum):
@@ -186,12 +187,16 @@ class Canli(QObject):
                     return b
             except Hata:
                 pass  # bu bölüm kapalı
+        if self.p.tahta and self.p.tahta.b and surum == self._tahta_surumu():
+            raise Hata("Bu sürüm Akana'nın. Tahtayı pencere_tahta ile değiştir.")
         raise Hata("Tuval son bakışından beri değişmiş ya da kapanmış, öğe numaraları kaymış olabilir. Önce pencere_bak ile bak.")
 
     # --- araçlar ---
 
     def bak(self, bolum=None, bolge=None, izgara=False, maske=None, karsilastir=False):
         bolum = bolum or self.bolum
+        if bolum == "tahta":
+            return self._tahta_yaniti(bolge)
         if bolum != "fotograf":
             return self._tuval_yaniti(bolum, bolge)
         return self._foto_yaniti(self._foto(), bolge, izgara, maske, karsilastir)
@@ -257,6 +262,49 @@ class Canli(QObject):
         self._yazildi("tasarim", p, once)
         return self._tuval_yaniti("tasarim")
 
+    # --- Akana ---
+
+    def _tahta(self):
+        p = self.p.tahta
+        if not p or not p.b:
+            raise Hata("Akana'da açık tahta yok. Kullanıcıdan Tayf'ın ana menüsünden Akana'yı açmasını iste.")
+        return p
+
+    def _tahta_yaz(self):
+        """Ekrandaki Akana, değiştirilmeye hazır."""
+        p = self._tahta()
+        self._ekranda("tahta")
+        if p.s.is_ or p.s.yazan:
+            raise Hata("Kullanıcı şu an tahtada çiziyor ya da yazıyor. Birazdan yeniden dene.")
+        return p
+
+    def _tahta_surumu(self):
+        b = self.p.tahta.b
+        return ozet(repr((b.zemin, [o._replace(resim=hash(o.resim)) for o in b.ogeler])))
+
+    def _tahta_yaniti(self, bolge=None, degisen=None, adlar=None):
+        import yapaytahta  # Akana açılmadan yüklenmesin
+        p = self._tahta()
+        s = p.s
+        gorunen = (*s.tahtada(s.rect().topLeft()), *s.tahtada(s.rect().bottomRight())) if p.isVisible() else None
+        metin, resim = yapaytahta.oku(p.b, bolge, degisen, adlar, s.secim, gorunen)
+        return yapay.yanit(f"Açık Akana tahtası: {p.ad}. surum: {self._tahta_surumu()}\n{metin}", *([] if resim is None else [resim]))
+
+    def tahta_degistir(self, surum, islemler):
+        import yapaytahta
+        p = self._tahta_yaz()
+        if surum != self._tahta_surumu():
+            raise Hata("Tahta son bakışından beri değişmiş. Önce pencere_bak bolum=tahta ile bak.")
+        once, eski = p.gecmis[p.sira], p.b
+        b, adlar = yapaytahta.uygula(eski, islemler)
+        p.adim(b)
+        self._yazildi("tahta", p, once)
+        ilk = {o.id: o for o in eski.ogeler}
+        degisen = {o.id for o in b.ogeler if ilk.get(o.id) != o}
+        if L := [o for o in b.ogeler if o.id in degisen]:
+            p.s.yapilani_goster(L)
+        return self._tahta_yaniti(degisen=degisen, adlar=adlar)
+
     # --- Korkut ---
 
     def _muzik(self):
@@ -298,6 +346,12 @@ class Canli(QObject):
                 raise Hata("Son adım senin değil, kullanıcının; onu yalnız kullanıcı geri alır.")
             p.gecmise_git(-1)
             return self.muzik_bak()
+        if bolum == "tahta":
+            p = self._tahta_yaz()
+            if not any(p.gecmis[p.sira] is a for a in self.adimlar["tahta"]):
+                raise Hata("Son adım senin değil, kullanıcının; onu yalnız kullanıcı geri alır.")
+            p.git(-1)
+            return self._tahta_yaniti()
         p = self._foto() if bolum == "fotograf" else self._tuval(bolum)
         self._ekranda(bolum)
         p._durdu() if bolum == "fotograf" else p._bekleyeni_yaz()
@@ -307,5 +361,5 @@ class Canli(QObject):
         return self._foto_yaniti(p) if bolum == "fotograf" else self._tuval_yaniti(bolum)
 
 
-ISLEVLER = {"pencere_bak": Canli.bak, "pencere_duzenle": Canli.duzenle, "pencere_degistir": Canli.degistir, "pencere_geri_al": Canli.geri_al, "pencere_tasarim": Canli.tasarla,
+ISLEVLER = {"pencere_bak": Canli.bak, "pencere_duzenle": Canli.duzenle, "pencere_degistir": Canli.degistir, "pencere_geri_al": Canli.geri_al, "pencere_tasarim": Canli.tasarla, "pencere_tahta": Canli.tahta_degistir,
             "pencere_buyut": Canli.buyut, "pencere_muzik_bak": Canli.muzik_bak, "pencere_muzik_degistir": Canli.muzik_degistir}

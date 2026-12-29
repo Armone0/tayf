@@ -6946,5 +6946,10 @@
 "İğneleri eski yerine al": "Move pins back",
 "Katman boş.": "The layer is empty.",
 "Resim çok uzağa çekildi. İğneleri biraz yaklaştır.": "The image was dragged too far. Move the pins a little closer.",
-"{} (bükülmüş)": "{} (warped)"
+"{} (bükülmüş)": "{} (warped)",
+"Bu sürüm Akana'nın. Tahtayı pencere_tahta ile değiştir.": null,
+"Akana'da açık tahta yok. Kullanıcıdan Tayf'ın ana menüsünden Akana'yı açmasını iste.": null,
+"Kullanıcı şu an tahtada çiziyor ya da yazıyor. Birazdan yeniden dene.": null,
+"Açık Akana tahtası: {}. surum: {}\n{}": null,
+"Tahta son bakışından beri değişmiş. Önce pencere_bak bolum=tahta ile bak.": null
 }

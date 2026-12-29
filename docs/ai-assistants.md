@@ -18,12 +18,13 @@ For apps that use a settings file:
 
 ## Work in the open window
 
-Turn on **Tools > Let AI work in this window**. The assistant can then see and edit the work you have open in Ayzıt, Ülgen, Tulpar, Ulukayın, Umay and Korkut while you watch.
+Turn on **Tools > Let AI work in this window**. The assistant can then see and edit the work you have open in Ayzıt, Ülgen, Tulpar, Ulukayın, Umay, Akana and Korkut while you watch.
 
 - One **Ctrl+Z** undoes each change. The exception is improving photo quality, which writes a new file next to the photo.
-- Photo settings are saved next to the photo as usual. In Ülgen, Tulpar and Ulukayın, saving is up to you.
+- Photo settings are saved next to the photo as usual. In Ülgen, Tulpar, Ulukayın and Akana, saving is up to you.
 - Permission is off every time Tayf starts. Until you turn it on, AI tools on your computer can only tell that Tayf is open.
 - The assistant cannot move or delete locked items.
+- In Akana it draws flowcharts, mind maps and notes, connects shapes with arrows, and tidies up a messy board.
 - In Korkut it adds channels, notes, rhythms, arrangement and effects, but it cannot hear the sound. You have to tell it how the music sounds.
 
 ## What to know

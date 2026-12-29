@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Yapay zekâ Akana'da:** izin verdiğin yapay zekâ açık tahtayı görür; şekil, yapışkan not, yazı, bağlı ok, çerçeve, hazır şekil ve resim koyar, dağınık öğeleri hizalar ya da okların yönüne göre dizer. Her isteği tek Ctrl+Z ile geri alınır, kilitli öğelere dokunamaz, sen çizerken ya da yazarken araya girmez.
+
 ### Düzeltildi
 
 - **Akana'da çerçeve adı:** Enter alt satıra iniyor, ad yarım görünüyor ve yeniden düzenlenemiyordu. Artık Enter adı bitirir, çerçeveden uzun ad kesilmez, adın her yerine çift tıklanabilir. Eskiden böyle kaydedilmiş adlar tahta açılınca düzelir.
