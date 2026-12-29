@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Çizim bölümü. Belge, katman, geçmiş ve dışa aktarma Katman Stüdyosu ile ortaktır."""
 import itertools
+import re
 from pathlib import Path
 
 import numpy as np
 from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QTransform
-from PyQt5.QtWidgets import QCheckBox, QColorDialog, QComboBox, QFileDialog, QPushButton, QSizePolicy
+from PyQt5.QtGui import QBrush, QColor, QTransform
+from PyQt5.QtWidgets import QCheckBox, QColorDialog, QComboBox, QFileDialog, QMessageBox, QPushButton, QSizePolicy
 
 import dosya
 import egri
@@ -17,6 +18,7 @@ from desenpencere import Desenli
 from duzen import DuzenStudyo, DuzenTuvali, kutusu
 from katman import CIZIM_ARACLARI, IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
 from parcalar import Kaydirici, kart
+from yuzey import Yuzeyli, kes, yuzey_cerceveleri, yuzeyler
 
 
 # Halkadaki araçlar: (araç, şekil türü, ad, simge)
@@ -47,6 +49,7 @@ def firca_izi(iz, kalinlik, renk, profil, yassi, pay):
 
 class CizimTuvali(DuzenTuvali):
     firca_cizildi = pyqtSignal(list)
+    yuzeyli = False
     iz = None  # süren fırça vuruşu: [(tuvaldeki yer, basınç)]
     profil, yassi, duzlestir = egri.PROFILLER["Sivri uçlar"], None, 40
 
@@ -72,11 +75,21 @@ class CizimTuvali(DuzenTuvali):
         else:
             super().mouseReleaseEvent(e)
 
+    @property
+    def kareli(self):
+        """Tuvalin zemini; yüzeylerin arası masanın kendisidir."""
+        return QBrush(QColor(tema.TUVAL)) if self.yuzeyli else self._kareli
+
+    @kareli.setter
+    def kareli(self, b):
+        self._kareli = b
+
     def firca_katmani(self, iz):
         return firca_izi(iz, self.kalinlik, self.renk, self.profil, self.yassi, (0.6 + self.duzlestir / 100 * 6) / self.olcek())
 
     def ust_ciz(self, c, T):
         super().ust_ciz(c, T)
+        yuzey_cerceveleri(c, T, self.katmanlar, self.katman())
         if self.iz:
             c.save()
             c.setRenderHint(c.Antialiasing)
@@ -85,7 +98,7 @@ class CizimTuvali(DuzenTuvali):
             c.restore()
 
 
-class Cizim(Desenli, DuzenStudyo):
+class Cizim(Yuzeyli, Desenli, DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
@@ -135,6 +148,7 @@ class Cizim(Desenli, DuzenStudyo):
         m = next(x.menu() for x in self.menuBar().actions() if x.text() == "&Katman")
         self._eylem(m, "Yazıyı seçili yola oturt", self.yola_oturt)
         self._desen_menusu(m)
+        self._eylem(m, "Çalışma yüzeyleri...", self.yuzeyleri_duzenle)
 
     def _secenek_kur(self):
         super()._secenek_kur()
@@ -346,15 +360,47 @@ class Cizim(Desenli, DuzenStudyo):
             self.svg_yaz(yol)
 
     def svg_yaz(self, yol):
-        yol = yol if yol.lower().endswith(".svg") else yol + ".svg"
+        self._aktar(yol if yol.lower().endswith(".svg") else yol + ".svg")
+
+    def _aktar(self, yol):
+        """Birden çok yüzey varsa her biri kendi adıyla ayrı dosya olur."""
         self.s.kalem_birak()
-        if self._dene("Kaydedilemedi", lambda: dosya.bayt_yaz(yol, svg(self.s.katmanlar, self.s.w, self.s.h).encode())):
-            self.bildir(f"✓ Kaydedildi: {Path(yol).name}", Path(yol))
+        self._bekleyeni_yaz()
+        yol, Y, L = Path(yol), yuzeyler(self.s.katmanlar), []
+        for no, y in enumerate(Y if len(Y) > 1 else Y or [None]):
+            ad = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", y.ad).strip(" .") if len(Y) > 1 else ""
+            p = yol.with_name(f"{yol.stem} - {ad or no + 1}{yol.suffix}") if len(Y) > 1 else yol
+            L.append((p if not any(p == q for q, _ in L) else p.with_name(f"{p.stem} {no + 1}{p.suffix}"), y))
+        if len(L) > 1 and (var := sum(p.exists() for p, _ in L)) and QMessageBox.question(
+                self, "Dışa aktar", f"Bu adlarla {var} dosya zaten var. Değiştirilsin mi?") != QMessageBox.Yes:
+            return
+
+        def yaz():
+            for p, y in L:
+                w, h, katmanlar = self._cikti(y)
+                if p.suffix.lower() == ".svg":
+                    dosya.bayt_yaz(str(p), svg(katmanlar, w, h).encode())
+                elif p.suffix.lower() == ".eps":
+                    import eps
+                    dosya.bayt_yaz(str(p), eps.yaz(katmanlar, w, h))
+                else:
+                    self.resim_yaz(str(p), birlestir(katmanlar, w, h))
+        if self._dene("Dışa aktarılamadı", yaz):
+            self._aktarildi(str(L[0][0]), len(L))
+
+    def _onizlenen(self):
+        self._bekleyeni_yaz()
+        Y = yuzeyler(self.s.katmanlar)
+        if not Y:
+            return super()._onizlenen()
+        L, etkin = self.s.katmanlar, self._etkin_yuzey()
+        return self.ad, lambda no: birlestir(*(b := kes(L, Y[no]))[2:], *b[:2]), len(Y), next(i for i, y in enumerate(Y) if y is etkin)
 
     def gonder(self, sayfaya=False):
         self._bekleyeni_yaz()
         self.s.kalem_birak()
-        k, hepsi = [], self.s.katmanlar
+        w, h, hepsi = self._cikti()
+        k = []
         for i, x in enumerate(hepsi):
             t = taban(hepsi, i) if x.kirp else None
             if x.gorunur and (not x.im or t is not None and hepsi[t].vektor) and (t is None or hepsi[t].gorunur):
@@ -362,24 +408,26 @@ class Cizim(Desenli, DuzenStudyo):
                 k[-1].kilit, k[-1].grup = False, 0  # stüdyoda bunları açacak menü yok
                 k[-1].kirp = t is not None and not hepsi[t].im  # tabanı gitmeyen, stüdyoda başka katmana kırpılmasın
         if k:
-            (self.sayfaya_gonderildi if sayfaya else self.gonderildi).emit(self.s.w, self.s.h, k)
+            (self.sayfaya_gonderildi if sayfaya else self.gonderildi).emit(w, h, k)
         else:
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
 
     def _tek_resim(self):
         """Tahtaya giden resim: arka plan kâğıdı gelmez, yalnız çizimin kapladığı yer."""
-        L = [k for k in self.s.katmanlar if k.gorunur]
+        w, h, L = self._cikti()
+        L = [k for k in L if k.gorunur]
         if L and L[0].im and L[0].ad == "Arka plan":
             del L[0]
-        r = kutusu(L).toAlignedRect().intersected(QRect(0, 0, self.s.w, self.s.h)) if L else QRect()
+        r = kutusu(L).toAlignedRect().intersected(QRect(0, 0, w, h)) if L else QRect()
         if r.isEmpty():
             self.statusBar().showMessage("Gönderilecek görünür şekil ya da yazı yok.", 6000)
             return None
-        return birlestir(L, self.s.w, self.s.h).copy(r)
+        return birlestir(L, w, h).copy(r)
 
     def _butun_resim(self):
         """Mockup'a çizimin bütünü gider, kâğıdıyla: telefonun ekranı boş kalmasın. Kupa ve tişörtte kâğıdın beyazını Mockup gizler."""
-        return birlestir(self.s.katmanlar, self.s.w, self.s.h)
+        w, h, L = self._cikti()
+        return birlestir(L, w, h)
 
     def ornek_sekil(self):
         w, h = self.s.w, self.s.h

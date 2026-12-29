@@ -1160,6 +1160,100 @@ def test_desen_sembol(d, cek):
     kapat(p)
 
 
+def test_yuzeyler(d, cek):
+    """Bir çizimde birden çok yüzey: üstündekiler yüzeyiyle gider, boy geri alınır, her yüzey ayrı dosya olur."""
+    import yuzey as Y
+    from PyQt5.QtWidgets import QMessageBox
+    p = kur(kare("a", 100, 100), kare("b", 300, 100), sinif=Cizim)
+    s = p.s
+    bir = K.dizi(K.birlestir(s.katmanlar, 1000, 800)).copy()
+    w = Y.YuzeyListesi(p, p._yuzey_listesi())
+    assert [(x["ad"], x["w"], x["h"], x["renk"]) for x in w.L] == [("Yüzey 1", 1000, 800, "#ffffff")] and not w.sil_d.isEnabled()
+    p.yuzeyleri_yaz(w.L)
+    assert not Y.yuzeyler(s.katmanlar), "değişmeyen liste belgeye dokunmaz"
+    w.ekle()
+    w._hazir_sec(3)
+    w.saydam.click()
+    w.ad.setText("Hikâye: 1")
+    w._yaz()
+    w.liste.setCurrentRow(0)
+    w.cogalt()
+    p.yuzeyleri_yaz(w.L)
+    L = Y.yuzeyler(s.katmanlar)
+    assert [k.ad for k in L] == ["Yüzey 1", "Yüzey 3", "Hikâye: 1"] and [Y.yeri(k).width() for k in L] == [1000, 1000, 1080]
+    assert s.h == 1920 and s.w == Y.yeri(L[2]).right() + 1 and [k.ad for k in s.katmanlar[3:]] == ["a", "b", "a", "b"]
+    for k in L[:2]:
+        en, boy, icinde = Y.kes(s.katmanlar, k)
+        assert (en, boy) == (1000, 800) and np.abs(K.dizi(K.birlestir(icinde, en, boy)).astype(int) - bir).max() <= 1
+    p.git(-1)
+    assert (s.w, s.h) == (1000, 800) and not s.yuzeyli
+    p.git(1)
+    assert s.h == 1920 and s.yuzeyli
+    cek(p, "81_yuzeyler")
+    # yüzey yerinden oynamaz, kilidi açılmaz; yeni öğe seçilinin yüzeyine gelir
+    s.aktif = 2
+    p.kilitle()
+    assert s.katman().kilit and Y.yuzeyler([s.katman()])
+    p.ikon_ekle("Yıldız")
+    assert Y.sahipler(s.katmanlar)[id(s.katman())].ad == "Hikâye: 1"
+    # öndeki yüzey küçülünce sonrakiler kayar, üstündekiler de
+    L = p._yuzey_listesi()
+    x0, eski = Y.yeri(L[2]["k"]).x(), s.katman().x
+    L[0]["w"] = 500
+    p.yuzeyleri_yaz(L)
+    yeni = Y.yuzeyler(s.katmanlar)
+    assert Y.yeri(yeni[2]).x() == x0 - 500 and abs(next(k for k in s.katmanlar if k.ad == "Yıldız").x - (eski - 500)) < 0.01
+    # kaydetme ve aktarma
+    K.proje_yaz(d / "yuzey.fdk", s.w, s.h, s.katmanlar)
+    o = K.proje_oku(d / "yuzey.fdk")
+    assert [k.ad for k in Y.yuzeyler(o[2])] == [k.ad for k in yeni] and all(k.kilit for k in Y.yuzeyler(o[2]))
+    cikti, soru = d / "yuzeyler", []
+    cikti.mkdir()
+    for uz in ("png", "svg", "eps"):
+        p._aktar(str(cikti / f"is.{uz}"))
+    assert sorted(f.name for f in cikti.iterdir()) == sorted(f"is - {ad}.{u}" for ad in ("Yüzey 1", "Yüzey 3", "Hikâye_ 1") for u in ("png", "svg", "eps"))
+    im = QImage(str(cikti / "is - Hikâye_ 1.png"))
+    assert (im.width(), im.height()) == (1080, 1920) and im.pixelColor(5, 5).alpha() == 0 and im.pixelColor(540, 960).alpha() == 255
+    sor, QMessageBox.question = QMessageBox.question, lambda *a: soru.append(a[2]) or QMessageBox.No
+    p._aktar(str(cikti / "is.png"))
+    QMessageBox.question = sor
+    assert len(soru) == 1 and "3 dosya" in soru[0]
+    assert p._onizlenen()[2] == 3 and p._onizlenen()[1](1).width() == 1000
+    p.belge_birak()
+    p.bos_sayfa(640, 480)
+    assert (s.w, s.h) == (640, 480)
+    kapat(p)
+
+
+def test_eps(d):
+    """EPS'te şekil ve yazı vektör kalır, saydam olanın yeri resme döner; gs varsa görüntü de karşılaştırılır."""
+    import desen
+    import eps
+    import shutil
+    import subprocess
+    Q = QPointF
+    a = K.sekil_katmani("a", "elips", Q(50, 50), Q(350, 350), 1, True, QColor("#2e8c94"))
+    a.vektor.update(gecis={"renk": "#f6d25a", "aci": 90, "daire": False}, cizgi="#16141c", kalinlik=8, kesik=[2, 2])
+    a.oturt()
+    b = K.sekil_katmani("b", "dikdortgen", Q(400, 50), Q(650, 300), 1, True, QColor("#fff0d8"))
+    b.vektor["desen"], b.aci = desen.hazir("Yıldız", "#c0392b"), 10
+    y = K.Katman("y", 300, 560, yazi={"metin": "Işığ", "font": "Montserrat", "boy": 110, "renk": "#3f6fd8", "kalin": True, "italik": False, "kenar": 6})
+    f = K.vektor_katmani("f", [{"kapali": False, "n": [[700, 100, 0, 0, 80, 80], [950, 400, -150, 0, 0, 0]]}], None, "#8a4aa8", 30)
+    f.vektor["profil"] = [[0, 0], [0.5, 1], [1, 0]]
+    zemin = K.sekil_katmani("z", "dikdortgen", Q(0, 0), Q(1000, 800), 1, True, QColor("#ffffff"))
+    L = [zemin, a, b, y, f]
+    v = eps.yaz(L, 1000, 800)
+    assert v.startswith(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 750 600\n") and b"ImageType" not in v and v.count(b"shfill") == 1
+    a.opaklik = 0.6
+    v = eps.yaz(L, 1000, 800)
+    assert v.count(b"ImageType") == 1
+    if gs := shutil.which("gs"):
+        (d / "a.eps").write_bytes(v)
+        subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dEPSCrop", "-sDEVICE=png16m", "-r96", "-dGraphicsAlphaBits=4", f"-sOutputFile={d / 'a.png'}", str(d / "a.eps")], check=True)
+        fark = np.abs(K.dizi(QImage(str(d / "a.png")).convertToFormat(K.BICIM)).astype(int) - K.dizi(K.birlestir(L, 1000, 800)))[..., :3].max(2)
+        assert (fark > 60).mean() < 0.006, (fark > 60).mean()
+
+
 def test_yazidan_sekil(cek):
     """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
     yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
@@ -1360,7 +1454,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yuzeyler", lambda: test_yuzeyler(Path(d), cek)), ("eps", lambda: test_eps(Path(d))), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)
