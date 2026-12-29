@@ -437,15 +437,25 @@ class YaziKutusu(QPlainTextEdit):
         super().__init__(tuval)
         self.tek = o.tur == "cerceve"  # tek satırlık ad: Enter bitirir
         self.setFrameShape(QPlainTextEdit.NoFrame)
-        self.setLineWrapMode(QPlainTextEdit.WidgetWidth if o.tur in ORAN or o.sarma else QPlainTextEdit.NoWrap)
+        self.setLineWrapMode(QPlainTextEdit.WidgetWidth if _satir_eni(o) else QPlainTextEdit.NoWrap)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setFont(_font(o.tip, max(6, o.boy * tuval.n)))
-        self.setStyleSheet(f"QPlainTextEdit {{ background: transparent; border: 1px dashed {tema.VURGU}; border-radius: 0; padding: 0; color: {T.yazi_rengi(o)}; }}")
+        renk = QColor(T.yazi_rengi(o))
+        self.renk, self.boy = f"rgba({renk.red()}, {renk.green()}, {renk.blue()}, {round(255 * o.opaklik)})", 0
+        self.boyla(o, tuval.n)
         self.document().setDocumentMargin(0)
         self.setAccessibleName("Yazı")
         self.setPlainText(o.metin)
         self.selectAll()
+
+    def boyla(self, o, n):
+        """Yazı tipi biçimden verilir: programın genel biçimi setFont ile verileni ezer, yazı küçük ve düz görünürdü."""
+        f = _font(o.tip, max(6, o.boy * n))
+        if f.pixelSize() != self.boy:
+            self.boy = f.pixelSize()
+            self.setFont(f)
+            self.setStyleSheet(f"QPlainTextEdit {{ background: transparent; border: 1px dashed {tema.VURGU}; border-radius: 0; padding: 1px; color: {self.renk}; "
+                               f"font-family: '{f.family()}'; font-size: {self.boy}px; }}")
 
     def focusOutEvent(self, e):
         super().focusOutEvent(e)
@@ -1326,7 +1336,7 @@ class Tahta(QWidget):
         self.yazan = {"id": o.id, "o": o, "yeni": yeni, "kutu": k, "b0": self.b, "b1": self.b}
         k.document().contentsChanged.connect(self._kutuyu_yerlestir)
         k.bitti.connect(self.yazmayi_bitir)
-        hiza = {"sol": Qt.AlignLeft, "orta": Qt.AlignHCenter, "sag": Qt.AlignRight}[o.hiza if o.tur in ORAN else "sol"]
+        hiza = {"sol": Qt.AlignLeft, "orta": Qt.AlignHCenter, "sag": Qt.AlignRight}[o.hiza]
         secenek = k.document().defaultTextOption()
         secenek.setAlignment(hiza)
         k.document().setDefaultTextOption(secenek)
@@ -1336,24 +1346,28 @@ class Tahta(QWidget):
         self.update()
 
     def _kutuyu_yerlestir(self):
-        o, k = self.yazan["o"], self.yazan["kutu"]
-        if o.kagit and self.b is self.yazan["b1"]:  # not, yazarken büyür
-            o = sigdir(o._replace(metin=k.toPlainText()))
-            self.b = self.yazan["b1"] = T.degistir(self.yazan["b0"], [o])
+        y, k = self.yazan, self.yazan["kutu"]
+        metin = k.toPlainText()
+        o = sigdir(y["o"]._replace(metin=metin or "A"))._replace(metin=metin)
+        if not y["yeni"] and self.b is y["b1"]:  # şekil yazarken büyür, okun çizgisi yazıya yer açar
+            self.b = y["b1"] = T.degistir(y["b0"], [o])
             self.update()
-        k.setFont(_font(o.tip, max(6, o.boy * self.n)))
+        k.boyla(o, self.n)
         en = _satir_eni(o)
-        _, w, h = yazi_yolu(k.toPlainText() or "A", o.tip, o.boy, o.hiza, en)
-        w, h = (max(en, w) if o.tur in ORAN or T.kapali(o) or o.sarma else w + o.boy) * self.n + 4, h * self.n + 4
+        _, w, h = yazi_yolu(metin or "A", o.tip, o.boy, o.hiza, en)
+        ek = 0 if en else o.boy  # bölünmeyen satırda imlece yer kalsın
+        kay = {"sol": 0, "orta": ek / 2, "sag": ek}[o.hiza]
         if o.tur == "yazi":
-            q = self.ekranda((o.x, o.y)) - QPointF(2, 2)
+            x, ust = -kay, 0
         elif o.tur == "cerceve":
-            q = self.ekranda((o.x + 2, o.y - 2)) - QPointF(2, h - 2)
+            x, ust = 2 - kay, -h - 2
+        elif T.cizgi_mi(o):
+            m = T.yol_ortasi(o)
+            x, ust = m[0] - w / 2 - {"sol": 0, "orta": (en - w) / 2, "sag": en - w}[o.hiza], m[1] - h / 2
         else:
-            m = T.yol_ortasi(o) if T.cizgi_mi(o) else (o.w / 2, o.h / 2)
-            ust = m[1] - (h - 4) / self.n / 2 if T.cizgi_mi(o) else _yazi_ust(o, (h - 4) / self.n)
-            q = self.ekranda((o.x + m[0], o.y + ust)) - QPointF(w / 2, 2)
-        k.setGeometry(round(q.x()), round(q.y()), math.ceil(w), math.ceil(h))
+            x, ust = (o.w - en) / 2, _yazi_ust(o, h)
+        q = self.ekranda((o.x + x, o.y + ust)) - QPointF(2, 2)
+        k.setGeometry(round(q.x()), round(q.y()), math.ceil((en or w + ek) * self.n) + 4, math.ceil(h * self.n) + 4)
 
     def yazmayi_bitir(self):
         y, self.yazan = self.yazan, None
