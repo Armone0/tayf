@@ -5,6 +5,7 @@ from PyQt5.QtCore import QEvent, QMimeData, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QDrag, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PyQt5.QtWidgets import QAbstractButton, QApplication, QGridLayout, QLabel, QVBoxLayout, QWidget
 
+import dil
 import tema
 from katman import bos, katmanlari_ciz
 from parcalar import VURGU, kart
@@ -67,7 +68,7 @@ class Kutucuk(QAbstractButton):
             c.drawRoundedRect(alan.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         if self.adi:
             c.setPen(QColor(tema.YAZI if ustunde or self.secili else tema.YAZI2))
-            c.drawText(QRectF(0, self.height() - 18, self.width(), 18), Qt.AlignCenter, self.fontMetrics().elidedText(self.ad, Qt.ElideRight, self.width()))
+            c.drawText(QRectF(0, self.height() - 18, self.width(), 18), Qt.AlignCenter, self.fontMetrics().elidedText(dil.c(self.ad), Qt.ElideRight, self.width()))
 
     def enterEvent(self, e):
         self.update()

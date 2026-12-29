@@ -8,9 +8,15 @@ from datetime import date
 from PyQt5.QtCore import QRectF
 from PyQt5.QtGui import QPainterPath
 
+import dil
 from duzen import cerceveye_koy
 from katman import Katman
-from tasarim import CIZGILER, FOTO_YERI, IKON_OGE, SEKILLER, SUSLER, bilgi, desen, oge, ornek_resim, sekil, yazi, zemin
+from tasarim import CIZGILER, FOTO_YERI, IKON_OGE, SEKILLER, SUSLER, bilgi, desen, oge, ornek_resim, sekil, zemin
+from tasarim import yazi as _yazi
+
+
+def yazi(metin, *a, **k):
+    return _yazi(dil.c(metin), *a, **k)
 
 
 def _s(ad, x, y, en, renk, boy=None, aci=0, saydam=1.0):

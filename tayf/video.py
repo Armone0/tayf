@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image
 
 import anahtar
+import dil
 import ses
 import videoakis
 import videoefekt
@@ -859,6 +860,7 @@ def baslik_ekle(p, i, ad):
     son, L = i + round(4 * p["fps"]), []
     son = max(min(son, toplam(p)), i + round(1.5 * p["fps"]))
     for yazi, b, gec in BASLIKLAR[ad]:
+        yazi = dil.c(yazi)
         yer = i + round(gec * p["fps"])
         y = yazi_ekle(p, yer, yazi, kare=max(1, son - yer), **{a: v for a, v in b.items() if a != "_sol"})
         if "_sol" in b:

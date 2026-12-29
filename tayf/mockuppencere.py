@@ -10,6 +10,7 @@ from PyQt5.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath, QPixmap
 from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
                              QVBoxLayout, QWidget)
 
+import dil
 import dosya
 import mockup
 import tema
@@ -56,7 +57,7 @@ class Onizleme(QWidget):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         if not self.im:
             c.setPen(QColor(tema.YAZI2))
-            c.drawText(self.rect(), Qt.AlignCenter, "Hazırlanıyor...")
+            c.drawText(self.rect(), Qt.AlignCenter, dil.c("Hazırlanıyor..."))
             return
         r, _ = self.yer()
         yol = QPainterPath()

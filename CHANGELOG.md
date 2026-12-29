@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
+- **İngilizce arayüz (English interface):** bütün modüller, menüler, ipuçları, eğitimler, dersler ve hazır şablonlar İngilizce de kullanılabilir. *Ayarlar > Genel ve Dosyalar > Dil* bölümünden seçilir, Tayf yeniden açılınca değişir. Seçmezsen Windows'un diline uyar: Türkçe Windows'ta Türkçe, öbürlerinde İngilizce açılır. Komut arama iki dilde de bulur. Projelerin ve fotoğrafların değişmez.
 - **Tulpar'da yol üzerinde yazı:** bir yazı ile bir çizgiyi ya da şekli birlikte seç, sağdaki *Seçili yola oturt*'a bas. Harfler yolu izler; yoldaki yeri, uzaklığı ve hangi yanda durduğu ayarlanır. Metni de, yolun noktaları da (Kalem ile) sonradan değişir.
 - **Tulpar'da Fırça aracı (B):** elle çizdiğin iz, noktaları Kalem ile düzenlenen bir çizgi olur. Uç hazır kalınlıklardan ya da kaligrafi ucundan seçilir, çizim tabletinde basınç kalınlığı değiştirir; *Düzleştirme* elin titremesini alır.
 - **Değişken çizgi kalınlığı:** şekillerin ve çizgilerin kenarı uçlarda, başta, sonda ya da ortada incelebilir (Görünüm kartında).

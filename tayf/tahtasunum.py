@@ -8,6 +8,8 @@ from PyQt5.QtCore import QPointF, QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QCursor, QFont, QPainter, QPen, QPixmap, QRadialGradient
 from PyQt5.QtWidgets import QDialog
 
+import dil
+
 ARKA, LAZER = "#111214", "#ff3b30"
 OMUR = 1.1  # lazer izinin saniye olarak ömrü
 ILERI = (Qt.Key_Right, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter)
@@ -100,7 +102,7 @@ class Sunum(QDialog):
                     c.setPen(QPen(r, max(1.0, kalinlik * n), Qt.SolidLine, uc))
                     c.drawLine(a, b)
         if self.bilgi_sure.isActive():
-            yazi = f"{self.no + 1} / {len(self.sayfalar)}" + (f"   ·   {self.IPUCU}" if self.ipucu else "")
+            yazi = f"{self.no + 1} / {len(self.sayfalar)}" + (f"   ·   {dil.c(self.IPUCU)}" if self.ipucu else "")
             f = QFont(self.font())
             f.setPixelSize(15)
             c.setFont(f)

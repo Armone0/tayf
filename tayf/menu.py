@@ -9,6 +9,7 @@ from PyQt5.QtCore import QElapsedTimer, QEvent, QPointF, QRect, QRectF, QSize, Q
 from PyQt5.QtGui import QBrush, QColor, QCursor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient, QRegion
 from PyQt5.QtWidgets import QAbstractButton, QHBoxLayout, QPushButton, QToolButton, QWidget
 
+import dil
 import gecis
 import menuisik
 import tema
@@ -34,6 +35,7 @@ def _karis(a, b, o):
 
 
 def _yazi(c, r, metin, boy, renk, kalin=False, hiza=Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap):
+    metin = dil.c(metin)
     f = QFont("Segoe UI")
     f.setPixelSize(boy)
     f.setWeight(QFont.DemiBold if kalin else QFont.Normal)

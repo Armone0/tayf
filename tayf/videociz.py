@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDockWidget, QFileDi
 import cv2
 import numpy as np
 
+import dil
 import anahtar
 import dosya
 import islem
@@ -399,7 +400,7 @@ class VideoPenceresi(AnaPencere):
         self.kamera_kart, self.kamera_yer, self.kamera_dugmeler = k.parentWidget(), QGridLayout(), []
         self.kamera_yer.setSpacing(6)
         k.addLayout(self.kamera_yer)
-        self.kamera_ince = Kaydirici("Eşlemeyi düzelt", -30, 30, 1, 0, arac=True, birim=" kare")
+        self.kamera_ince = Kaydirici("Eşlemeyi düzelt", -30, 30, 1, 0, arac=True, birim=dil.c(" kare", "video"))
         self.kamera_ince.setToolTip("Görünen kameranın görüntüsü sesten birkaç kare ilerideyse ya da gerideyse kaydır")
         self.kamera_ince.degisti.connect(self._kamera_duzelt)
         k.addWidget(self.kamera_ince)
@@ -656,7 +657,7 @@ class VideoPenceresi(AnaPencere):
             o.degisti.connect(lambda v, a=ad: self._klip_yaz(**{a: int(v)}))
             s.addWidget(o)
         k.addWidget(self.perde_ayar)
-        k = bolum(d, "Geçiş")
+        k = bolum(d, dil.c("Geçiş", "video"))
         self.gecis_kart = k.kart
         self.klip_kartlari.append(self.gecis_kart)
         self.gecis_ipucu = QLabel(objectName="ipucu")
@@ -665,7 +666,7 @@ class VideoPenceresi(AnaPencere):
         self.gecis_k.degisti.connect(lambda v: self._klip_yaz(gecis_sure=v / 10))
         self.gecis_hepsi = QPushButton("Bütün kliplere uygula")
         self.gecis_hepsi.clicked.connect(self._gecis_hepsine)
-        for o in (kutu(videoefekt.GECISLER, "gecis", "Geçiş"), self.gecis_k, self.gecis_hepsi, self.gecis_ipucu):
+        for o in (kutu(videoefekt.GECISLER, "gecis", dil.c("Geçiş", "video")), self.gecis_k, self.gecis_hepsi, self.gecis_ipucu):
             k.addWidget(o)
         k = bolum(d, "Görüntü")
         self.goruntu_kart = k.kart

@@ -8,6 +8,7 @@ from PyQt5.QtCore import QRectF, Qt, QTime, QTimer
 from PyQt5.QtGui import QColor, QFont, QPainter, QPixmap
 from PyQt5.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QSizePolicy, QVBoxLayout
 
+import dil
 import hareket as H
 from sayfa import sayfada
 from tahtasunum import ARKA, Sunum
@@ -116,11 +117,11 @@ class Slayt(Sunum):
             f.setPixelSize(max(18, self.height() // 40))
             c.setFont(f)
             en = min(self.width() - 80, 1200)
-            r = QRectF(c.boundingRect(QRectF(0, 0, en, self.height() * 0.45), Qt.TextWordWrap, metin or "Bu sayfanın notu yok."))
+            r = QRectF(c.boundingRect(QRectF(0, 0, en, self.height() * 0.45), Qt.TextWordWrap, metin or dil.c("Bu sayfanın notu yok.")))
             r = QRectF((self.width() - en) / 2, self.height() - r.height() - 90, en, r.height())
             c.fillRect(r.adjusted(-20, -14, 20, 14), QColor(0, 0, 0, 205))
             c.setPen(QColor("#ffffff"))
-            c.drawText(r, Qt.TextWordWrap, metin or "Bu sayfanın notu yok.")
+            c.drawText(r, Qt.TextWordWrap, metin or dil.c("Bu sayfanın notu yok."))
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_N:
@@ -184,7 +185,7 @@ class Sunucu(QDialog):
             else:
                 o.setText("Son sayfa")
         self.no.setText(f"{s.no + 1} / {n}")
-        self.metin.setPlainText(s.notlar[s.no] or "Bu sayfanın notu yok.")
+        self.metin.setPlainText(s.notlar[s.no] or dil.c("Bu sayfanın notu yok."))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

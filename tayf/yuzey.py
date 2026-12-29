@@ -10,6 +10,7 @@ from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                              QPushButton, QSpinBox, QVBoxLayout)
 
+import dil
 import tema
 from duzen import kutusu
 from katman import TUVALLER, Katman, bos, dizi, taban, vektor_katmani, yol_kur
@@ -317,5 +318,5 @@ def yuzey_cerceveleri(c, T, katmanlar, secili):
         c.setPen(QColor(tema.VURGU if k is secili else tema.KENAR))
         c.drawRect(r)
         c.setPen(QColor(tema.YAZI2))
-        c.drawText(QPointF(r.x(), math.floor(r.y()) - 6), k.ad)
+        c.drawText(QPointF(r.x(), math.floor(r.y()) - 6), dil.c(k.ad))
 

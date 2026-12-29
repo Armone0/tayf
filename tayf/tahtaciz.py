@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QCheckBox, QCo
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import coklu
+import dil
 import dosya
 import gecis
 import halka
@@ -740,7 +741,7 @@ class Tahta(QWidget):
             c.setPen(QColor("#9aa0a8"))
             f = _font("el", 30)
             c.setFont(f)
-            c.drawText(self.rect(), int(Qt.AlignCenter), "Soldan bir araç seç ve çizmeye başla.\nBir şekle çift tıklarsan içine yazarsın.")
+            c.drawText(self.rect(), int(Qt.AlignCenter), dil.c("Soldan bir araç seç ve çizmeye başla.\nBir şekle çift tıklarsan içine yazarsın."))
         mavi = QColor(tema.VURGU)
         for _, m in self.rozetler():
             c.setPen(QPen(mavi, 1.4))
@@ -1914,17 +1915,17 @@ class TahtaPenceresi(AnaPencere):
         def uclar(bas):
             return [(u, ad, cizgi_simgesi(1.6, uc=u, bas=bas)) for u, ad in (("", "Yok"), ("ok", "Ok"), ("ucgen", "Üçgen"), ("daire", "Daire"), ("cubuk", "Çubuk"), ("baklava", "Eşkenar dörtgen"))]
         self.p = {"cizgi": Renkler("Çizgi rengi", T.KOYULAR), "dolgu": Renkler("Dolgu", ("", *T.DOLGULAR)),
-                  "doku": Secenekler("Dolgunun dokusu", [("tarama", "Tarama", None), ("capraz", "Çapraz", None), ("duz", "Düz", None)]),
+                  "doku": Secenekler("Dolgunun dokusu", [("tarama", "Tarama", None), ("capraz", "Çapraz", None), ("duz", dil.c("Düz", "cizgi"), None)]),
                   "kalinlik": Secenekler("Kalınlık", [(v, ad, cizgi_simgesi(k)) for v, ad, k in KALINLIKLAR]),
-                  "stil": Secenekler("Çizgi", [(v, ad, cizgi_simgesi(2, v)) for v, ad in (("duz", "Düz"), ("kesik", "Kesik"), ("nokta", "Noktalı"))]),
+                  "stil": Secenekler("Çizgi", [(v, ad, cizgi_simgesi(2, v)) for v, ad in (("duz", dil.c("Düz", "cizgi")), ("kesik", "Kesik"), ("nokta", "Noktalı"))]),
                   "puruz": Secenekler("El titremesi", [(0, "Yok", None), (1, "Az", None), (2, "Çok", None)]),
                   "yuvarlak": Secenekler("Köşeler", [(False, "Keskin", None), (True, "Yumuşak", None)]),
-                  "dik": Secenekler("Okun yolu", [(False, "Düz", cizgi_simgesi(1.6, uc="ok")), (True, "Dik açılı", cizgi_simgesi(1.6, "dik", "ok"))]),
+                  "dik": Secenekler("Okun yolu", [(False, dil.c("Düz", "ok"), cizgi_simgesi(1.6, uc="ok")), (True, "Dik açılı", cizgi_simgesi(1.6, "dik", "ok"))]),
                   "uc_bas": Secenekler("Okun başı", uclar(True)), "uc_son": Secenekler("Okun sonu", uclar(False)),
-                  "tip": Secenekler("Yazı tipi", [("el", "El yazısı", None), ("duz", "Düz", None), ("kitap", "Kitap", None)]),
+                  "tip": Secenekler("Yazı tipi", [("el", "El yazısı", None), ("duz", dil.c("Düz", "yazi"), None), ("kitap", "Kitap", None)]),
                   "boy": Secenekler("Yazı boyu", [(20.0, "Küçük", None), (28.0, "Orta", None), (40.0, "Büyük", None), (64.0, "Dev", None)]),
                   "hiza": Secenekler("Hiza", [("sol", "Sola", "metin_sol"), ("orta", "Ortaya", "metin_orta"), ("sag", "Sağa", "metin_sag")]),
-                  "dikey": Secenekler("Dikey hiza", [("ust", "Üst", None), ("orta", "Orta", None), ("alt", "Alt", None)])}
+                  "dikey": Secenekler("Dikey hiza", [("ust", "Üst", None), ("orta", dil.c("Orta", "yer"), None), ("alt", "Alt", None)])}
         bolum = {}
         for ad, L in (("Renk", ("cizgi", "dolgu", "doku", "opaklik")), ("Çizgi", ("kalinlik", "stil", "puruz", "yuvarlak", "dik", "uc_bas", "uc_son")),
                       ("Yazı", ("tip", "boy", "hiza", "dikey"))):
@@ -1945,7 +1946,7 @@ class TahtaPenceresi(AnaPencere):
         self.diger_d, self.diger_acik = QPushButton(), self._ini("tahta_diger") is True
         self.diger_d.clicked.connect(self._diger_ac)
         d.addWidget(self.diger_d)
-        dis, d = d, kart(d, "Düzen")
+        dis, d = d, kart(d, dil.c("Düzen", "yer"))
         self.kartlar.append(d.parentWidget())
         self.isler, self.is_d = QWidget(objectName="bosluk"), {}
         s = QHBoxLayout(self.isler)

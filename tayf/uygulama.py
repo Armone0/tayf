@@ -36,6 +36,7 @@ from PyQt5.QtWidgets import (
 
 import arkaplan
 import coklu
+import dil
 import dosya
 import eklenti
 import gecis
@@ -3706,6 +3707,7 @@ def uygulama():
     a = QApplication(sys.argv)
     a.setStyle("Fusion")
     VERI.mkdir(exist_ok=True)
+    dil.kur(dil.secili(ayarlar().value("dil", "")))
     tema.yazi_tiplerini_yukle(VERI)
     tema_yukle.son = None
     tema_yukle()

@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QAbstractSpinBox, QAction, QActionGroup, QApplicati
                              QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu,
                              QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
+import dil
 import dosya
 import gecis
 import halka
@@ -1809,7 +1810,7 @@ class PikselPenceresi(Kareler, Tablolar, Fotolar, Karolar, Filmler, Cesitler, Ha
 
     def _renk_yenile(self):
         r = self.s.renkler
-        for i, (b, x, ad) in enumerate(zip(self.renk_d, r, ("Sol", "Sağ"))):  # kaydırıcılar çerçeveli olanı ayarlar
+        for i, (b, x, ad) in enumerate(zip(self.renk_d, r, (dil.c("Sol", "yan"), "Sağ"))):  # kaydırıcılar çerçeveli olanı ayarlar
             b.setText(f"{ad}  {x}")
             yazi = "#000000" if QColor(x).lightness() > 130 else "#ffffff"
             b.setStyleSheet(f"QPushButton {{ background: {x}; color: {yazi}; border: {1 if i else 2}px solid {tema.KENAR if i else tema.VURGU}; }}")
