@@ -1,4 +1,4 @@
-{"guncelleme":"2026-12-29","simdi":"menu","kollar":[
+{"guncelleme":"2026-12-29","simdi":"s2-35","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen, Akana", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Akana", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
@@ -129,7 +129,7 @@
   {"id": "muzikkayit2", "ad": "Daha çok gerçek çalgı", "m": "sesvideo", "d": "bitti", "ilgili": ["muzikkayit"], "not": "Yaylılar, üflemeliler, org ve vurmalılar; ardından elektro gitarlar geldi.", "pr": 153},
   {"id": "yayin219", "ad": "2.19'u yayınlama", "m": "ortak", "d": "bitti", "pr": 162}
 ]},
-{"id":"s2-31","no":"2.31.1","ad":"Video modülü ve akıcı ekran","tarih":"28 Aralık 2026","ozet":"Video modülü, kalem halkası ve animasyonlar. Faz 2, 3 ve 4'ün biten işleriyle Ayzıt dersleri de bu sürümde. GitHub'da yayında olan son sürüm.","isler":[
+{"id":"s2-31","no":"2.31.1","ad":"Video modülü ve akıcı ekran","tarih":"28 Aralık 2026","ozet":"Video modülü, kalem halkası ve animasyonlar. Faz 2, 3 ve 4'ün biten işleriyle Ayzıt dersleri de bu sürümde. GitHub'da yayınlandı.","isler":[
   {"id": "otokayit", "ad": "Korkut'ta şarkı ve sahne çalarken otomasyon kaydı, yapay zekâya makam, otomasyon ve sahne", "m": "sesvideo", "d": "bitti", "ilgili": ["muzik5"], "pr": 163},
   {"id": "modulhalka", "ad": "Masaüstü simgesinde modül halkası", "m": "ortak", "d": "bitti", "ilgili": ["anamenu"], "not": "Simgeye Ctrl + sağ tıklayınca modüller masaüstünde açılır, Tayf seçilenle başlar. Deneysel: açılışı ileride hızlandırılacak.", "pr": 169},
   {"id": "kalemhalka", "ad": "Kalem halkası", "m": "tahta", "d": "bitti", "ilgili": ["modulhalka"], "not": "Sağ tık: renk, kalınlık, araçlar ve fosforlu kalem imlecin çevresinde.", "pr": 166},
@@ -146,7 +146,8 @@
   {"id": "yumusak", "ad": "Yumuşak yakınlaştırma ve kaydırma", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "menuisik"], "not": "Bütün modüllerde tekerlek zıplamadan akar.", "pr": 230},
   {"id": "gecisler", "ad": "Panel, menü ve düğme geçişleri", "m": "ortak", "d": "bitti", "ilgili": ["yumusak"], "not": "Kayan paneller, açılan bölümler, beliren menüler.", "pr": 231}
 ]},
-{"id":"menu","no":"Şimdi","ad":"Sıradaki sürüm","tarih":"","ozet":"Umay'ın Mockup bölümü, Faz 4'teki dosya çevirici ve Faz 5'teki Tulpar araçları bitti, daha yayınlanmadı.","isler":[
+{"id":"s2-35","no":"2.35","ad":"İngilizce arayüz ve dosya çevirici","tarih":"29 Aralık 2026","ozet":"Tayf artık İngilizce de kullanılıyor. Faz 4'teki dosya çevirici ve Faz 5'teki Tulpar araçları da bu sürümde. GitHub'da yayında olan son sürüm.","isler":[
+  {"id":"ingilizce","ad":"İngilizce arayüz","m":"ortak","d":"bitti","pr":266,"not":"Bütün modüller, dersler ve şablonlar. Windows'un diline uyar, Ayarlar'dan değişir."},
   {"id": "guncelle", "ad": "Uygulama içinden güncelleme", "m": "ortak", "d": "bitti", "pr": 253, "not": "Yardım menüsünden; indirir, dener, kurar. Olmazsa eski sürüme döner."},
   {"id": "mockupkart", "ad": "Umay'da Mockup bölümü", "m": "tasarim", "d": "bitti", "ilgili": ["2.2", "tasarimmodul"], "not": "Açık sayfa ürünlerin üstünde görünür. Ana menüdeki kartın yerine geçti.", "pr": 255},
   {"id": "tulparsade", "ad": "Tulpar'ın sade sağ paneli", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "not": "Renk kareleri, tek dolgu kartı, az kullanılanlar Diğer ayarlar'da.", "pr": 265}
@@ -172,7 +173,7 @@
   {"id": "3.8", "ad": "Ayzıt'ta değişen fotoğraf Ulukayın'da yenilenir", "m": "ulukayin", "d": "bitti", "ilgili": ["gonder"], "not": "Bütün sayfalardaki kopyalar birlikte yenilenir, çerçeveleri değişmez.", "pr": 228},
   {"id": "3.9", "ad": "Fotoğraftan renk paleti çıkarma", "m": "tasarim", "d": "bitti", "ilgili": ["3.1"], "pr": 142}
 ]},
-{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"Tarama, tablo ve grafik, barkod, yazdırma, kitap düzeni, baskı rengi ve sunum 2.31.1 ile yayınlandı. Dosya çevirici de bitti, sıradaki sürümde.","isler":[
+{"id":"faz4","no":"Faz 4","ad":"PDF ve belge","tarih":"","ozet":"Tarama, tablo ve grafik, barkod, yazdırma, kitap düzeni, baskı rengi ve sunum 2.31.1 ile yayınlandı. Dosya çevirici 2.35 ile geldi.","isler":[
   {"id": "4.1", "ad": "PDF açma, birleştirme, bölme", "m": "pdf", "d": "bitti", "bekler": ["pdfmodul"], "pr": 53},
   {"id": "4.2", "ad": "İmza, damga ve küçültme", "m": "pdf", "d": "bitti", "bekler": ["4.1"], "pr": 53},
   {"id": "4.3", "ad": "Belge tarama ve düzeltme", "m": "pdf", "d": "bitti", "pr": 238, "bekler": ["2.1"], "not": "Kâğıdın fotoğrafından: köşeleri bulur, düzeltir, gölgeyi siler. PDF modülünde."},
@@ -184,7 +185,7 @@
   {"id": "4.9", "ad": "Slayt notları, geçişleri ve tam ekran sunum", "m": "ulukayin", "d": "bitti", "pr": 242, "bekler": ["3.3"], "not": "Notlar ikinci ekranda görünür, Umay'da da var."},
   {"id": "cevirici", "ad": "Yeni modül: dosya çevirici", "m": "cevirici", "d": "bitti", "ilgili": ["pdfmodul"], "not": "Geçici adı Alaz. Görsel, PDF, Word, HTML, Markdown, ses ve video çevirir. Ek paket yok."}
 ]},
-{"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Bitti: beyaz tahta, video ve GIF 2.31.1'de yayınlandı; Tulpar'ın yeni çizim araçları sıradaki sürümde.","isler":[
+{"id":"faz5","no":"Faz 5","ad":"Tulpar ve hareket","tarih":"","ozet":"Bitti: beyaz tahta, video ve GIF 2.31.1'de yayınlandı; Tulpar'ın yeni çizim araçları 2.35 ile yayınlandı.","isler":[
   {"id": "5.1", "ad": "SVG açıp noktalarını düzenleme", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "pr": 158},
   {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "bitti", "pr": 261},
   {"id": "5.3", "ad": "Serbest yol üzerinde yazı", "m": "tulpar", "d": "bitti", "pr": 257},
