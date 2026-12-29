@@ -85,6 +85,11 @@ def _cevir(s):
     y, tamam = _kaliptan(s)
     if tamam:
         return y
+    for ayrac in _AYRAC:  # sözlükteki bir yazının ardına başka yazı eklenmişse ayrıcın her yerine bakılır
+        for m in ayrac.finditer(s):
+            sol, sag = s[:m.start()], s[m.end():]
+            if sol and sag and (a := _tam.get(sol)) and (b := _bak(sag)):
+                return a + m[0] + b
     for ayrac in _AYRAC:
         p = ayrac.split(s, 1)
         if len(p) > 1 and any(p[::2]) and (not y or all(map(_tamam, p[::2]))):  # yarım kalıptansa bütünü çevrilen parçalar

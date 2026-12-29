@@ -23,8 +23,9 @@ _TEKNIK = re.compile(r"""\S*</?(?!(?:b|i|u|p|br|h\d|a|ul|ol|li|td|tr|table|small
 
 # Parçaları kodda ayrı duran, ekranda birleşen yazılar
 EK = {"{} makamı": "makam.py", "Düz yazı": "cevir.py", "{} dikey": "uygulama.py", "{} yatay": "uygulama.py", "Çizginin başı": "katman.py", "Çizginin sonu": "katman.py",
-      "Kalite {}": "cevirpencere.py", "gizli": "uygulama.py", "İlerlemek için tıkla, lazer için basılı tutup çiz, çıkmak için Esc, notun için N": "tahtasunum.py", "VST3 efektleri": "muzik.py",
-      **{f"{a} {b}": "parcalar.py" for a in ("Sağ paneli", "Sol paneli", "Araç çubuğunu") for b in ("gizle", "göster")}}
+      "Kalite {}": "cevirpencere.py", "gizli": "uygulama.py", "Kare {}/{}": "pikselciz.py", " kat": "pikselyazi.py", "notun için N": "tahtasunum.py", "Sağ tık: araçlar ve renkler": "cizim.py", "Boş yere sağ tık: araçlar ve renkler": "cizim.py", "VST3 efektleri": "muzik.py",
+      **{f"{a} {b}": "parcalar.py" for a in ("Sağ paneli", "Sol paneli", "Araç çubuğunu") for b in ("gizle", "göster")},
+      **{f"{a} {b}": "pikselciz.py" for a in ("Üst", "Orta", "Alt") for b in ("sol", "orta", "sağ")}}
 
 
 def benziyor(s):
