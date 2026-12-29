@@ -2,7 +2,7 @@
 
 [Türkçe](ozellikler.md) · [Home](../README.md) · [AI assistants](ai-assistants.md) · [Known limits](#known-limits)
 
-The interface is available in English and Turkish. Tayf follows the Windows language; to change it, open **Settings > General and Files > Language**. Menu names on this page are given in Turkish with their meaning.
+The interface is available in English and Turkish. Tayf follows the Windows language; to change it, open **Settings > General and Files > Language**. The screenshots show the Turkish interface.
 
 [Main menu](#main-menu-and-shared-features) · [Ayzıt: photo](#ayzıt-photo) · [Ülgen: layers](#ülgen-layers) · [Umay: design](#umay-design) · [Tulpar: vector](#tulpar-vector) · [Mergen: pixel art](#mergen-pixel-art) · [Akana: whiteboard](#akana-whiteboard) · [Ulukayın: pages](#ulukayın-pages) · [Bitig: PDF](#bitig-pdf) · [Korkut: music](#korkut-music) · [Alaz: converter](#alaz-converter) · [Tepegöz: video](#tepegöz-video)
 
@@ -10,8 +10,8 @@ The interface is available in English and Turkish. Tayf follows the Windows lang
 
 <img src="ekran/menu.jpg" alt="The main menu: eleven modules on four branches" width="100%">
 
-- Only the module you pick opens. **Ana menü** (Main menu, `Ctrl+Home`) takes you back, and open work waits for you.
-- **Gönder** (Send) moves work between modules.
+- Only the module you pick opens. **Main menu** (`Ctrl+Home`) takes you back, and open work waits for you.
+- **Send** moves work between modules.
 - `Ctrl+K` searches commands, modules and recent files.
 - `F8` and `F7` hide the left and right panels.
 - `Ctrl+P` prints: fit to paper, actual size or as a booklet (not in Korkut and Tepegöz).
