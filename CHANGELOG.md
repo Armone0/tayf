@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Tulpar'da yol üzerinde yazı:** bir yazı ile bir çizgiyi ya da şekli birlikte seç, sağdaki *Seçili yola oturt*'a bas. Harfler yolu izler; yoldaki yeri, uzaklığı ve hangi yanda durduğu ayarlanır. Metni de, yolun noktaları da (Kalem ile) sonradan değişir.
+
 ## [2.34] - 2026-12-28
 
 ### Değiştirildi

@@ -932,6 +932,88 @@ def test_yazi_gorunusu(d, cek):
         kapat(p)
 
 
+def test_yolda_yazi(d, cek):
+    """Yazı çizginin ve şeklin kenarına oturur; yazısı da yolu da değişince yol tuvalde yerinde kalır."""
+    yazi = {"metin": "HHHH", "font": "Montserrat", "boy": 40, "renk": "#ff0000", "kalin": True, "italik": False}
+    p = kur(sinif=Cizim)
+    assert p.yol_kart.isHidden()
+    cizgi = K.vektor_katmani("cizgi", [{"kapali": False, "n": [[700, 100, 0, 0, 0, 0], [700, 700, 0, 0, 0, 0]]}], None, "#000000", 4)
+    p.katman_ekle(cizgi)
+    p.katman_ekle(K.Katman("HHHH", 200, 100, yazi=dict(yazi)))
+    p.yola_oturt()
+    assert len(p.s.katmanlar) == 3, "çizgi seçili değilken bir şey olmaz"
+    p.s.ek = [cizgi, p.s.katman()]
+    p._yer_goster()
+    assert not p.yola_d.isHidden() and p.yol_bas.isHidden()
+    p.s.katman().olcek = 2.0
+    p.yola_oturt()
+    k = p.s.katman()
+    assert len(p.s.katmanlar) == 2 and k.yazi["yol"]["bas"] == 50 and not p.yol_bas.isHidden() and p.yola_d.isHidden()
+
+    def kutu():
+        return k.matris().map(k._yazi_yolu()).boundingRect()
+
+    def uclar():
+        T = k.yol_matrisi()
+        return [((q := T.map(QPointF(*n[:2]))).x(), q.y()) for n in k.yollar()[0]["n"]]
+    r = kutu()  # aşağı inen yolda yazı da aşağı iner, tabanı yolun soluna değil sağına bakar
+    assert r.height() > 2.5 * r.width() and 700 < r.left() < 712 and abs(r.center().y() - 400) < 6, r
+    ilk = uclar()
+    assert np.abs(np.subtract(ilk, [(700, 100), (700, 700)])).max() < 0.01
+    assert not k.isabet(QPointF(700, 120), 5) and k.isabet(r.center(), 5)
+    for deg in ({"metin": "HH\nHHHHHH"}, {"boy": 60}, {"kenar": 8}):
+        p._yazi_uygula(k, deg)
+        assert np.abs(np.subtract(uclar(), ilk)).max() < 0.01, deg
+    p._yazi_uygula(k, {**yazi, "kenar": 0})
+    p.yol_bas._yeni(25)
+    assert abs(kutu().center().y() - 250) < 6
+    p.yol_ters.click()
+    assert k.yazi["yol"]["ters"] and kutu().right() < 700 and abs(kutu().center().y() - 250) < 6, "öbür yana geçince yeri değişmez"
+    p.adim()
+    # Kalem yazının yolunu düzenler
+    p._arac("kalem")
+    cek_birak(p, (700, 700), (900, 600))
+    k = p.s.katman()
+    assert np.abs(np.subtract(uclar(), [(700, 100), (900, 600)])).max() < 3 and len(p.s.katmanlar) == 2
+    p.git(-1)
+    k = p.s.katman()
+    assert np.abs(np.subtract(uclar(), ilk)).max() < 0.01
+    # kayıt, SVG, Ulukayın'ın yazısı ve PDF
+    once = K.dizi(K.birlestir([k], 1000, 800)).astype(int)
+    K.proje_yaz(d / "yol.fdk", 1000, 800, [k])
+    for tur in (K.Katman, S.Metin):
+        o = K.proje_oku(d / "yol.fdk", tur)[2][0]
+        assert np.abs(K.dizi(K.birlestir([o], 1000, 800)).astype(int) - once).max() <= 2, tur
+    s = K.svg([k], 1000, 800)
+    assert "<image" not in s and "<text" not in s
+    sekil = K.yazidan_sekil(k)[0]
+    assert np.abs(K.dizi(K.birlestir([sekil], 1000, 800)).astype(int) - once).mean() < 0.5
+    p._arac("tasi")
+    p.yoldan_ayir()
+    assert [bool(x.vektor) for x in p.s.katmanlar] == [False, True, False] and not p.s.katman().yazi.get("yol") and p.yol_kart.isHidden()
+    # kapalı şekil: en üstünde, düz okunur ve şekil yerinde kalır
+    daire = K.sekil_katmani("daire", "elips", QPointF(200, 200), QPointF(600, 600), 1, True, QColor("#00aa00"))
+    p.katman_ekle(daire)
+    p.katman_ekle(K.Katman("HHHH", 200, 100, yazi=dict(yazi)))
+    n, p.s.ek = len(p.s.katmanlar), [daire, p.s.katman()]
+    p.yola_oturt()
+    k = p.s.katman()
+    r = kutu()
+    assert len(p.s.katmanlar) == n and abs(r.center().x() - 400) < 4 and 140 < r.top() < 200 and k.aci == 0
+    assert not k.isabet(QPointF(400, 400), 5), "çemberin içine tıklamak yazıyı seçmez"
+    cek(p, "78_yolda_yazi")
+    for boz in ({"yollar": []}, {"bas": float("nan")}, {"uzak": "x"}):
+        b = k.kopya()
+        b.yazi["yol"].update(boz)
+        K.proje_yaz(d / "bozuk.fdk", 100, 100, [b])
+        try:
+            K.proje_oku(d / "bozuk.fdk")
+        except ValueError:
+            continue
+        raise AssertionError(boz)
+    kapat(p)
+
+
 def test_yazidan_sekil(cek):
     """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
     yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
@@ -1132,7 +1214,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

@@ -59,6 +59,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `klasor.py`, `psdoku.py` | Ülgen'in katman klasörleri; PSD ve PSB açma |
 | `mockup.py`, `mockuppencere.py`, `mockuplar/` | Tasarımı ürüne ve alttaki yüzeye oturtmanın hesabı; penceresi; ürün görselleri (kendimiz çizdik: `docs/mockup/`) |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
+| `egri.py` | Yolun üzerinde yürüme ve yola oturan yazının hesabı |
 | `svgal.py` | SVG dosyasını Tulpar'ın düzenlenebilen katmanlarına çevirme; dosyanın dışına ve ağa bakmaz |
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `barkod.py` | Barkodların hesabı, çizimi ve penceresi |
