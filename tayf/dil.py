@@ -436,7 +436,8 @@ def _dosya_sor(asil):
 
 def kur(kod):
     """Dili seçer; Türkçe değilse Qt sınıflarını bir kez sarar. Pencereler kurulmadan önce çağrılır."""
-    yukle(kod)
+    if kod != KOD or kod != "tr" and not _tam:  # açılış penceresi yüklemiş olabilir
+        yukle(kod)
     from PyQt5 import QtWidgets as W
     from PyQt5.QtCore import QObject, Qt
     if kod == "tr" or hasattr(W, "_tayf_dil"):

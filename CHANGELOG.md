@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Açılış penceresi:** Tayf'ı başlatınca sürümü ve ilerlemeyi gösteren küçük bir pencere hemen çıkar, ana menü gelince kapanır. Renkleri seçtiğin temadan gelir.
+
 ### Değiştirildi
 
 - **Tayf daha hızlı açılır:** ana menü artık bütün modüllerin yüklenmesini beklemez; onlar menü ekrandayken arkada hazırlanır. Tayf saatin yanında bekliyorsa yeniden açmak da daha çabuk.

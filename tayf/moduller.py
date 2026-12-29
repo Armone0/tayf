@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Modüllerin adları ve dalları, veri klasörü, yerel kanalın adı. Masaüstü halkası az bellekle çalışsın diye başka hiçbir şey yüklemez."""
 import hashlib
+import re
 from pathlib import Path
 
 VERI = Path.home() / ".foto_duzenleyici"
@@ -29,3 +30,11 @@ VIDEOLAR = (".mp4", ".mov", ".m4v", ".mkv", ".avi", ".wmv", ".webm", ".3gp", ".m
 def kanal(veri):
     """Açık Tayf'ın dinlediği yerel kanalın adı; veri klasörüne bağlı."""
     return "tayf-" + hashlib.sha256(str(veri).lower().encode()).hexdigest()[:16]
+
+
+def surum(kok=None):
+    """Değişiklik listesindeki en üst sürüm. Numara başka yere yazılmaz ki sürüm çıkarken unutulmasın."""
+    kod = Path(__file__).resolve().parent
+    yol = Path(kok) / "CHANGELOG.md" if kok else next(y for y in (kod / "CHANGELOG.md", kod.parent / "CHANGELOG.md") if y.exists())
+    with open(yol, encoding="utf-8") as f:
+        return next(m[1] for s in f if (m := re.match(r"## \[(\d[\d.]*)\]", s)))

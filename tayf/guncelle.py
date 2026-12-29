@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
+from moduller import surum
+
 SON_SURUM = "https://api.github.com/repos/Armone0/tayf/releases/latest"
 INDIRME = "https://github.com/Armone0/tayf/releases/download/"
 SAYFA = "https://github.com/Armone0/tayf/releases/latest"
@@ -50,14 +52,6 @@ class Surum(NamedTuple):
 
 
 # --- sürüm numarası ---
-
-def surum(kok=None):
-    """Değişiklik listesindeki en üst sürüm. Numara başka yere yazılmaz ki sürüm çıkarken unutulmasın."""
-    kod = Path(__file__).resolve().parent
-    yol = Path(kok) / "CHANGELOG.md" if kok else next(y for y in (kod / "CHANGELOG.md", kod.parent / "CHANGELOG.md") if y.exists())
-    with open(yol, encoding="utf-8") as f:
-        return next(m[1] for s in f if (m := re.match(r"## \[(\d[\d.]*)\]", s)))
-
 
 def _sayi(no):
     L = [int(x) for x in no.split(".")]

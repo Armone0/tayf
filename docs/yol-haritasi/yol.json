@@ -153,7 +153,8 @@
   {"id": "tulparsade", "ad": "Tulpar'ın sade sağ paneli", "m": "tulpar", "d": "bitti", "ilgili": ["cizim"], "not": "Renk kareleri, tek dolgu kartı, az kullanılanlar Diğer ayarlar'da.", "pr": 265}
 ]},
 {"id":"menu","no":"Şimdi","ad":"Daha hızlı açılış","tarih":"","ozet":"Yapılıyor, daha yayınlanmadı.","isler":[
-  {"id": "hizliacilis", "ad": "Ana menü modülleri beklemeden açılır", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "anamenu"], "not": "Modüller menü ekrandayken arkada hazırlanır.", "pr": 272}
+  {"id": "hizliacilis", "ad": "Ana menü modülleri beklemeden açılır", "m": "ortak", "d": "bitti", "ilgili": ["hiz", "anamenu"], "not": "Modüller menü ekrandayken arkada hazırlanır.", "pr": 272},
+  {"id": "acilispencere", "ad": "Sürümü gösteren açılış penceresi", "m": "ortak", "d": "bitti", "ilgili": ["hizliacilis"], "not": "Tayf başlarken hemen çıkar, ana menü gelince kapanır.", "pr": 273}
 ]},
 {"id":"karar","no":"Karar","ad":"Karar bekleyenler","tarih":"","ozet":"Karar verilmeden bunlara başlanmaz.","isler":[
   {"id": "xd", "ad": "Yeni modül: arayüz tasarımı", "m": "arayuz", "d": "karar", "ilgili": ["cizim", "anadal"], "not": "Birden çok ekran ve tıklanabilir prototip. Ana menüde Tulpar'ın altında yeri var, sırası belli değil."},

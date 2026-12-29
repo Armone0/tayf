@@ -29,8 +29,10 @@ import acilis
 if __name__ == "__main__" and not {"--kontrol", "--mcp"} & set(sys.argv):
     qt_uygulamasi = acilis.basla()  # aşağıdaki kitaplıklar yüklenmeden: Tayf zaten bekliyorsa boşuna yüklenmesin
 
-import cv2
 import numpy as np
+acilis.ilerle(0.25)
+import cv2
+acilis.ilerle(0.45)
 from PyQt5.QtCore import QLockFile, QProcess, QSize, QStandardPaths, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFontDatabase, QIcon, QImage, QKeySequence, QPainter
 from PyQt5.QtWidgets import (
@@ -41,6 +43,7 @@ from PyQt5.QtWidgets import (
 import arkaplan
 import dil
 import dosya
+acilis.ilerle(0.55)
 import gecis
 import islem
 import menuisik
@@ -53,6 +56,7 @@ from kisayol import AYARLAR, KOMUT_ARA
 from menu import DALLAR, MODULLER, AnaMenu
 from parcalar import AnaPencere, Baslik, Egri, Histogram, Isci, Kaydirici, RenkTekeri, ResimIzgarasi, SimgeEtiketi, Tuval, ayrac, klasorde_goster, qresim, resim_simgesi
 
+acilis.ilerle(0.65)
 VERI = moduller.VERI
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
@@ -3892,6 +3896,7 @@ if __name__ == "__main__":
     a = uygulama()
     modul = acilis.modul_secimi()
     sys.excepthook = hata_goster
+    acilis.ilerle(0.85)
     p = Pencere()
     if modul is not None:
         p.menu_goster()
@@ -3908,6 +3913,7 @@ if __name__ == "__main__":
             if p.ayar.value("egitim_goruldu") and p.ayar.value("yenilik_haber", True, bool):  # ilk kez açan için her şey yeni
                 p.menu.ipucu = "Yeni özellikler geldi: Eğitim düğmesinden Yenilikler turu'nu aç."
             p.ayar.setValue("yenilik_goruldu", YENILIK)
+    acilis.bitir()
     p.tepsi.dinle(VERI)
     p.simge_halkasi()
     if guncelleme:

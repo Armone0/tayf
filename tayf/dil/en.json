@@ -2115,6 +2115,8 @@
 "Yenilikler": "What's new",
 "İlerleme": "Progress",
 "Sürüm sayfası": "Release page",
+"Sürüm {}": "Version {}",
+"Ana menü hazırlanıyor": "Preparing the main menu",
 "Güncellemeler denetleniyor...": "Checking for updates...",
 "Tayf {} kurulmaya hazır": "Tayf {} is ready to install",
 "Tayf kapanıp yeni sürümle açılacak. Kaydedilmemiş işin varsa önce sorulur. Ayarlarına ve projelerine dokunulmaz.": "Tayf will close and open with the new version. If you have unsaved work, you'll be asked first. Your settings and projects are not touched.",
