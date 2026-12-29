@@ -62,10 +62,38 @@ sys.stdout.flush()
 os._exit(0)
 """
 
+# Tayf'ın kendisi başlar; açılış penceresi görüntü kitaplıklarından önce çizilmeli, menü gelince gitmeli
+PENCERE = """
+import time
+bas = time.perf_counter()
+import json, os, runpy, sys
+kok = sys.argv.pop(1)
+sys.path.insert(0, kok)
+import acilis
+from PyQt5.QtWidgets import QApplication
+gecen = lambda: round((time.perf_counter() - bas) * 1000)
+P, kareler = acilis.AcilisPenceresi, []
+class Olcen(P):
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        kareler.append((gecen(), self.oran, "cv2" in sys.modules))
+P = acilis.AcilisPenceresi = Olcen
+def bitti(*_):
+    sys.excepthook = sys.__excepthook__  # uygulamanınki hatayı günlüğe yazar, burada görünmez
+    acik = [type(w).__name__ for w in QApplication.topLevelWidgets() if w.isVisible()]
+    assert acilis.AcilisPenceresi.acik is None and "Olcen" not in acik and "AnaMenu" in acik, acik
+    print("açılış penceresi (ms)", kareler[0][0], "ana menü (ms)", gecen(), "adımlar", [k[1] for k in kareler])
+    print(json.dumps(kareler))
+    sys.stdout.flush()
+    os._exit(0)
+QApplication.exec_ = bitti
+runpy.run_path(os.path.join(kok, "uygulama.py"), run_name="__main__")
+"""
 
-def ac(ev, *ek):
+
+def ac(ev, *ek, kod=COCUK):
     ortam = {**os.environ, "USERPROFILE": str(ev), "HOME": str(ev), "PYTHONUTF8": "1", "TAYF_DIL": "tr"}
-    r = subprocess.run([sys.executable, "-c", COCUK, str(KOK / "tayf"), *ek], env=ortam, capture_output=True, encoding="utf-8", timeout=120)
+    r = subprocess.run([sys.executable, "-c", kod, str(KOK / "tayf"), *ek], env=ortam, capture_output=True, encoding="utf-8", timeout=120)
     assert r.returncode == 0, r.stderr
     print(*r.stdout.splitlines()[:-1], sep="\n")
     return json.loads(r.stdout.splitlines()[-1])
@@ -78,4 +106,8 @@ if __name__ == "__main__":
             print("açılış (ms)", sure)
             assert not GEC & set(yuklenen), GEC & set(yuklenen)
             assert not {"cv2", "PIL", "islem"} & set(erken), "acilis.py görüntü kitaplıklarını yüklememeli"
+        for _ in range(2):
+            kareler = ac(Path(d), kod=PENCERE)
+            assert not kareler[0][2], "pencere cv2'den önce çizilmeli"
+            assert kareler[-1][1] == 0.85 and [k[1] for k in kareler] == sorted(k[1] for k in kareler), kareler
     print("tamam açılış")
