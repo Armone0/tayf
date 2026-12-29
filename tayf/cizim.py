@@ -1,33 +1,94 @@
 # Copyright (c) 2026 Armone0
 # SPDX-License-Identifier: GPL-3.0-only
 """Çizim bölümü. Belge, katman, geçmiş ve dışa aktarma Katman Stüdyosu ile ortaktır."""
+import itertools
 from pathlib import Path
 
+import numpy as np
 from PyQt5.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QTransform
-from PyQt5.QtWidgets import QCheckBox, QColorDialog, QFileDialog, QPushButton
+from PyQt5.QtWidgets import QCheckBox, QColorDialog, QComboBox, QFileDialog, QPushButton, QSizePolicy
 
 import dosya
 import egri
 import halka
 import tema
-from duzen import DuzenStudyo, kutusu
-from katman import IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
+from duzen import DuzenStudyo, DuzenTuvali, kutusu
+from katman import CIZIM_ARACLARI, IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
 from parcalar import Kaydirici, kart
 
 
 # Halkadaki araçlar: (araç, şekil türü, ad, simge)
-HALKA_ARACLARI = (("kalem", "", "Kalem", "kalem"), ("sekil", "cizgi", "Çizgi", "cizgi"), ("sekil", "ok", "Ok", "ok"), ("sekil", "dikdortgen", "Dikdörtgen", "kutu"),
+HALKA_ARACLARI = (("kalem", "", "Kalem", "kalem"), ("vfirca", "", "Fırça", "firca"), ("sekil", "cizgi", "Çizgi", "cizgi"), ("sekil", "ok", "Ok", "ok"), ("sekil", "dikdortgen", "Dikdörtgen", "kutu"),
                   ("sekil", "elips", "Elips", "daire"), ("yazi", "", "Yazı", "yazi"), ("damlalik", "", "Damlalık", "damlalik"), ("tasi", "", "Taşı", "tasi"))
 RENKLER = (("#16141c", "Siyah"), ("#ffffff", "Beyaz"), ("#8c8a92", "Gri"), ("#d64541", "Kırmızı"), ("#e8a33d", "Turuncu"), ("#f6d25a", "Sarı"),
            ("#35a66f", "Yeşil"), ("#2e8c94", "Turkuaz"), ("#3f6fd8", "Mavi"), ("#8a4aa8", "Mor"), ("#f06fa4", "Pembe"))
+
+
+def firca_izi(iz, kalinlik, renk, profil, yassi, pay):
+    """Elle çizilen iz -> şekil katmanı. iz: [(yer, basınç)]; basınç değiştiyse kalınlığı o belirler. pay: düzleştirirken en çok sapma, piksel."""
+    n, basinc = np.array([[q.x(), q.y()] for q, _ in iz], float), np.array([b for _, b in iz])
+    uz = np.r_[0, np.cumsum(np.hypot(*np.diff(n, axis=0).T))]
+    if uz[-1] < 0.5:  # tıklama: nokta
+        k = sekil_katmani("Fırça", "elips", iz[0][0] - QPointF(kalinlik, kalinlik) / 2, iz[0][0] + QPointF(kalinlik, kalinlik) / 2, 1, True, renk)
+        return k
+    if basinc.min() < 0.999:
+        yer = np.linspace(0, 1, 25)
+        profil = [[round(float(t), 3), round(float(b), 3)] for t, b in zip(yer, np.interp(yer * uz[-1], uz, basinc))]
+    if len(n) > 4:  # elin titremesi
+        ic = np.pad(n, ((2, 2), (0, 0)), mode="edge")
+        n[1:-1] = sum(ic[i:i + len(n)] for i in range(5))[1:-1] / 5
+    k = vektor_katmani("Fırça", [egri.uydur(n, pay)], None, renk.name(), kalinlik)
+    k.vektor.update(profil=profil, yassi=yassi, kose="yuvarlak")
+    k.oturt()
+    return k
+
+
+class CizimTuvali(DuzenTuvali):
+    firca_cizildi = pyqtSignal(list)
+    iz = None  # süren fırça vuruşu: [(tuvaldeki yer, basınç)]
+    profil, yassi, duzlestir = egri.PROFILLER["Sivri uçlar"], None, 40
+
+    def mousePressEvent(self, e):
+        if self.arac == "vfirca" and e.button() == Qt.LeftButton and self.w and not self.tut:
+            self.iz = [(self.tuvale(e.localPos()), self.basinc)]
+            self.update()
+        else:
+            super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self.iz and self.tut != "el":
+            self.fare = e.localPos()
+            self.iz.append((self.tuvale(self.fare), self.basinc))
+            self.update()
+        else:
+            super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if self.iz and e.button() == Qt.LeftButton:
+            iz, self.iz = self.iz, None
+            self.firca_cizildi.emit(iz)
+        else:
+            super().mouseReleaseEvent(e)
+
+    def firca_katmani(self, iz):
+        return firca_izi(iz, self.kalinlik, self.renk, self.profil, self.yassi, (0.6 + self.duzlestir / 100 * 6) / self.olcek())
+
+    def ust_ciz(self, c, T):
+        super().ust_ciz(c, T)
+        if self.iz:
+            c.save()
+            c.setRenderHint(c.Antialiasing)
+            c.setTransform(T, True)
+            self.firca_katmani(self.iz).ciz(c)
+            c.restore()
 
 
 class Cizim(DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
-    EK_UZANTI = (".svg", ".svgz")
+    EK_UZANTI, SAHNE, SERIT = (".svg", ".svgz"), CizimTuvali, (*CIZIM_ARACLARI, "vfirca")
     gonderildi = pyqtSignal(int, int, list)
     sayfaya_gonderildi = pyqtSignal(int, int, list)
 
@@ -35,10 +96,15 @@ class Cizim(DuzenStudyo):
         super().__init__()
         self._renk_yaz(QColor(tema.VURGU))
         self._arac("tasi")
+        self.s.firca_cizildi.connect(self.firca_ekle)
         self.s.halka_istendi.connect(lambda q: self.kalem_halkasi(q, True))
 
     def _arac(self, ad):
+        self.s.iz = None
         super()._arac(ad)
+        self.kalinlik.setVisible(ad in ("sekil", "vfirca"))
+        for o in (self.uc_profil, self.uc_duz):
+            o.setVisible(ad == "vfirca")
         self.statusBar().showMessage(IPUCU[ad] + (" · Boş yere sağ tık: araçlar ve renkler" if ad == "kalem" else " · Sağ tık: araçlar ve renkler"))
 
     def _panel_kur(self):
@@ -66,6 +132,32 @@ class Cizim(DuzenStudyo):
         super()._menu_kur()
         m = next(x.menu() for x in self.menuBar().actions() if x.text() == "&Katman")
         self._eylem(m, "Yazıyı seçili yola oturt", self.yola_oturt)
+
+    def _secenek_kur(self):
+        super()._secenek_kur()
+        self.uc_profil, self.uc_duz = QComboBox(), Kaydirici("Düzleştirme", 0, 100, 1, CizimTuvali.duzlestir, arac=True, birim="%")
+        for ad in ("Düzgün kalınlık", *egri.PROFILLER, "Kaligrafi ucu"):
+            self.uc_profil.addItem(ad)
+        self.uc_profil.setAccessibleName("Fırçanın ucu")
+        self.uc_profil.setCurrentText("Sivri uçlar")
+        self.uc_profil.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.uc_profil.currentTextChanged.connect(self._uc_sec)
+        self.uc_duz.setToolTip("Yükseldikçe elin titremesi gider, çizgi az noktayla yumuşar")
+        self.uc_duz.degisti.connect(lambda v: setattr(self.s, "duzlestir", v))
+        self.uc_duz.ad.setMinimumWidth(0)
+        self.uc_duz.cubuk.setMinimumWidth(48)
+        self.uc_duz.setMaximumWidth(270)
+        i = self.arac_ic.indexOf(self.kalinlik)
+        self.arac_ic.insertWidget(i, self.uc_profil)
+        self.arac_ic.insertWidget(i + 2, self.uc_duz, 100)
+
+    def _uc_sec(self, ad):
+        self.s.profil, self.s.yassi = egri.PROFILLER.get(ad), egri.YASSI if ad == "Kaligrafi ucu" else None
+
+    def firca_ekle(self, iz):
+        k, adlar = self.s.firca_katmani(iz), {k.ad for k in self.s.katmanlar}
+        k.ad = next(a for n in itertools.count(1) if (a := f"Fırça {n}" if n > 1 else "Fırça") not in adlar)
+        self.katman_ekle(k)
 
     def _yer_goster(self):
         super()._yer_goster()

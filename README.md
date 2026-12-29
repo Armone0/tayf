@@ -91,6 +91,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - Kalem ile köşe ve eğri çizme; noktalar sonradan düzenlenir, büyütünce bozulmaz
 - Şekilleri birleştirme, çıkarma, kesiştirme; kavisli yazı
 - **Yol üzerinde yazı:** çizdiğin eğriyi ya da şeklin kenarını izler; yolu da metni de sonradan değişir
+- **Fırça ve değişken kalınlık:** elle çizilen iz düzenlenebilir bir çizgi olur; uçları incelir, kaligrafi ucuyla ya da tablet kaleminin basıncıyla kalınlaşır
 - **Yazı görünüşü:** renk geçişi, gölge, dış çizgi, neon ve benzeri efektler; Ülgen ve Ulukayın'da da var
 - **Yazıyı şekle çevirme:** harfler noktalarından çekilip değiştirilir
 - Birkaç şekli birlikte seçme, gruplama, kilitleme, hizalama ve aralık eşitleme; ızgara ve cetvel

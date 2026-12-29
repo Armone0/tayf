@@ -7,6 +7,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 ### Eklendi
 
 - **Tulpar'da yol üzerinde yazı:** bir yazı ile bir çizgiyi ya da şekli birlikte seç, sağdaki *Seçili yola oturt*'a bas. Harfler yolu izler; yoldaki yeri, uzaklığı ve hangi yanda durduğu ayarlanır. Metni de, yolun noktaları da (Kalem ile) sonradan değişir.
+- **Tulpar'da Fırça aracı (B):** elle çizdiğin iz, noktaları Kalem ile düzenlenen bir çizgi olur. Uç hazır kalınlıklardan ya da kaligrafi ucundan seçilir, çizim tabletinde basınç kalınlığı değiştirir; *Düzleştirme* elin titremesini alır.
+- **Değişken çizgi kalınlığı:** şekillerin ve çizgilerin kenarı uçlarda, başta, sonda ya da ortada incelebilir (Görünüm kartında).
 
 ## [2.34] - 2026-12-28
 
