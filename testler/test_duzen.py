@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Çizim ve Sayfa'nın ortak düzenleme araçları. Çalıştır: python testler/test_duzen.py [görüntü klasörü]"""
 import io
+import json
 import math
 import sys
 import tempfile
@@ -1069,6 +1070,96 @@ def test_firca(d, cek):
     kapat(p)
 
 
+def test_desen_sembol(d, cek):
+    """Desen şeklin içine döşenir, sembolün kopyaları birlikte değişir; ikisi de kaydedilir, SVG'ye vektör yazılır, çevrilince doğru görünür."""
+    import desen
+    import desenpencere as DP
+    p = kur(sinif=Cizim)
+    p.VERI = d / "desen"
+    renk, adlar = QColor("#c03028"), []
+    p._ad_sor = lambda *a: adlar.pop()
+
+    def resim(L):
+        return K.dizi(K.birlestir(L, 1000, 800)).astype(int)
+    for ad in desen.HAZIR:
+        x = desen.hazir(ad, renk.name())
+        assert K.desen_oku(json.loads(json.dumps(x))) == x and not DP.desen_simgesi(x).isNull()
+    k = K.sekil_katmani("kutu", "elips", QPointF(100, 100), QPointF(500, 500), 1, True, QColor("#ffffff"))
+    p.katman_ekle(k)
+    assert not p.desen_kart.isHidden() and p.desen_olcek.isHidden()
+    p.desen_uygula(desen.hazir("Nokta", renk.name()))
+    k = p.s.katman()
+    a = resim([k])
+    kirmizi = (a[..., 2] > 150) & (a[..., 1] < 90) & (a[..., 3] > 200)
+    assert 0.03 < kirmizi[100:500, 100:500].mean() < 0.12 and not a[:98].any() and not a[105:130, 105:130].any(), "desen şeklin dışına taşmaz"
+    assert not p.desen_olcek.isHidden() and p.desen_tugla.isChecked()
+    p.desen_olcek._yeni(5)
+    k.vektor["desen"]["olcek"] = 1
+    assert len(desen.yerler(k.vektor["desen"], 400, 400)) < 1.3 * desen.EN_COK, "çok sık desen kasmaz"
+    p._desen_yaz(olcek=150, aci=20)
+    k.vektor["dolgu"] = None
+    assert k.isabet(QPointF(300, 300), 2), "boş yerine tıklamak da seçer"
+    # yazılı sembol ve ondan desen
+    daire = K.sekil_katmani("daire", "elips", QPointF(600, 100), QPointF(800, 300), 1, True, QColor("#2e8c94"))
+    p.katman_ekle(daire)
+    p.katman_ekle(K.Katman("AB", 700, 200, yazi={"metin": "AB", "font": "Montserrat", "boy": 60, "renk": "#ffffff", "kalin": True, "italik": False}))
+    p.s.ek = [daire]
+    once, n = resim(p.s.katmanlar), len(p.s.katmanlar)
+    adlar[:] = ["Rozet"]
+    p.desen_yap()
+    adlar[:] = ["Rozet"]
+    p.sembol_yap()
+    s = p.s.katman()
+    assert len(p.s.katmanlar) == n - 1 and s.vektor["sembol"]["ad"] == "Rozet" and (np.abs(resim(p.s.katmanlar) - once) > 60).mean() < 0.0005
+    assert not p.sembol_kart.isHidden() and p.vektor_panel.isHidden() and p.desen_kart.isHidden() and s.yollar() is None
+    assert s.isabet(QPointF(700, 120), 2) and not s.isabet(QPointF(605, 105), 2)
+    p.sembol_koy(p._kitap("semboller", K.sembol_oku).ogeler["Rozet"])
+    s2 = p.s.katman()
+    s2.x, s2.y, s2.aci, s2.olcek, s2.opaklik = 750, 600, 30, 0.7, 0.5
+    p.adim()
+    s2 = p.s.katman()
+    # kaydetme ve SVG (Qt SVG'de kırpma bilmediği için desenlisi metinden bakılır)
+    K.proje_yaz(d / "sembol.fdk", 1000, 800, p.s.katmanlar)
+    o = K.proje_oku(d / "sembol.fdk")[2]
+    assert np.abs(resim(o) - resim(p.s.katmanlar)).max() <= 1
+    im, s2.opaklik = K.bos(1000, 800), 1.0  # Qt'nin SVG okuyucusu grubun opaklığını parçalara ayrı ayrı uygular
+    c = QPainter(im)
+    QSvgRenderer(K.svg([s, s2], 1000, 800).encode()).render(c)
+    c.end()
+    assert (np.abs(K.dizi(im).astype(int) - resim([s, s2]))[..., 3] > 60).mean() < 0.001
+    metin = K.svg([k], 1000, 800)
+    assert "<clipPath" in metin and metin.count("<use") == len(desen.yerler(k.vektor["desen"], *k.boyut())) and "<image" not in metin
+    # çevirmek görüntüyü aynalar
+    for i in [next(i for i, y in enumerate(p.s.katmanlar) if y is x) for x in (s2, k)]:
+        x, p.s.aktif = p.s.katmanlar[i], i
+        x.x, x.y, x.aci = 500, 400, 0
+        once = resim([x])
+        p.ayna(True)
+        assert (np.abs(resim([p.s.katman()]) - once[:, ::-1])[..., 3] > 60).mean() < 0.002, x.ad
+        p.git(-1)
+    # açıp değiştirip aynı adla yapınca öbür kopya da değişir
+    p.s.aktif = next(i for i, y in enumerate(p.s.katmanlar) if y.vektor and y.vektor.get("sembol"))
+    n = len(p.s.katmanlar)
+    p.sembol_ac()
+    assert len(p.s.katmanlar) == n + 1 and p.son_sembol == "Rozet" and len(p.s.secililer()) == 2
+    next(x for x in p.s.secililer() if x.ad == "daire").vektor["dolgu"] = "#00ff00"
+    adlar[:] = ["Rozet"]
+    p.sembol_yap()
+    L = p._kopyalar("Rozet")
+    assert len(L) == 2 and all(any(q["vektor"]["dolgu"] == "#00ff00" for q in x.vektor["sembol"]["parcalar"]) for x in L)
+    adlar[:] = ["Rozet"]
+    p.sembol_yap()
+    assert adlar == [] and len(p._kopyalar("Rozet")) == 2 and "içine" in p.statusBar().currentMessage(), "kendi içine girmez"
+    cek(p, "80_desen_sembol")
+    w = DP.KitapPenceresi(p, "Desen seç", "", {}, p._kitap("desenler", K.desen_oku), DP.desen_simgesi, "Uygula")
+    assert w.liste.count() == 1 and w.secilen["ad"] == "Rozet" and not w.sil_d.isHidden()
+    w.kitap.yaz("Rozet")
+    assert not p._kitap("desenler", K.desen_oku).ogeler
+    (p.VERI / "semboller.json").write_text('{"a": 5, "b": {"ad": "b"}}', encoding="utf-8")
+    assert p._kitap("semboller", K.sembol_oku).ogeler == {}
+    kapat(p)
+
+
 def test_yazidan_sekil(cek):
     """Şekle çevrilen yazı aynı yerde ve aynı görünür, noktaları düzenlenir; her efektin parçaları gruplu gelir."""
     yazi = {"metin": "Işığ&\n8 öB", "font": "Montserrat", "boy": 150, "renk": "#c03028", "kalin": True, "italik": False, "kenar_renk": "#103060"}
@@ -1269,7 +1360,7 @@ if __name__ == "__main__":
                       ("hizala", test_hizala), ("sirala", test_sirala), ("pano", lambda: test_pano(cek)), ("izgara", lambda: test_izgara(cek)),
                       ("cizim", lambda: test_cizim(cek)), ("sablon", test_sablon), ("cerceve", lambda: test_cerceve(Path(d), cek)),
                       ("gecis", lambda: test_gecis(Path(d), cek)), ("cizgi", lambda: test_cizgi(Path(d), cek)), ("svg_ac", lambda: test_svg_ac(Path(d), cek)), ("kalem_halkasi", test_kalem_halkasi), ("kutu_cek", test_kutu_cek),
-                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
+                       ("harf", lambda: test_harf(Path(d))), ("yazi_gorunusu", lambda: test_yazi_gorunusu(Path(d), cek)), ("yolda_yazi", lambda: test_yolda_yazi(Path(d), cek)), ("firca", lambda: test_firca(Path(d), cek)), ("desen_sembol", lambda: test_desen_sembol(Path(d), cek)), ("yazidan_sekil", lambda: test_yazidan_sekil(cek)), ("ikon", lambda: test_ikon(cek)),
                       ("gonder", lambda: test_gonder(Path(d)))):
             f()
             print("tamam", ad)

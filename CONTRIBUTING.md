@@ -60,6 +60,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `mockup.py`, `mockuppencere.py`, `mockuplar/` | Tasarımı ürüne ve alttaki yüzeye oturtmanın hesabı; penceresi; ürün görselleri (kendimiz çizdik: `docs/mockup/`) |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
 | `egri.py` | Yolun üzerinde yürüme, yola oturan yazı, kalınlığı değişen çizgi ve noktalardan eğri uydurma hesabı |
+| `desen.py`, `desenpencere.py` | Desenin döşenmesi, hazır desenler, desen ve sembol kitaplığı; Tulpar'daki kartları ve penceresi |
 | `svgal.py` | SVG dosyasını Tulpar'ın düzenlenebilen katmanlarına çevirme; dosyanın dışına ve ağa bakmaz |
 | `duzen.py` | Tulpar ve Ulukayın'ın ortak araçları: çoklu seçim, grup, kilit, hizalama, pano, ızgara, cetvel |
 | `barkod.py` | Barkodların hesabı, çizimi ve penceresi |

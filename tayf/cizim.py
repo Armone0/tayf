@@ -13,6 +13,7 @@ import dosya
 import egri
 import halka
 import tema
+from desenpencere import Desenli
 from duzen import DuzenStudyo, DuzenTuvali, kutusu
 from katman import CIZIM_ARACLARI, IPUCU, Katman, birlestir, bos, sekil_katmani, svg, taban, vektor_katmani, yol_kur
 from parcalar import Kaydirici, kart
@@ -84,7 +85,7 @@ class CizimTuvali(DuzenTuvali):
             c.restore()
 
 
-class Cizim(DuzenStudyo):
+class Cizim(Desenli, DuzenStudyo):
     """Vektör bölümü: yalnız kalem, şekil ve yazı. Piksel araçları, maske ve seçim stüdyoda kalır."""
     AD, BOLUM, RENK_ADI, CIZIM = "Tulpar", 2, "Çizim rengi", True
     GONDER = (("Akana'daki tahtaya, resim olarak", "tahta", "tahta"), ("Mockup'a: ürünün üstünde göster", "mockup", "mockup"))  # öbürlerine şekiller resme dönmeden, katman olarak gider
@@ -127,11 +128,13 @@ class Cizim(DuzenStudyo):
         self.yol_ters.clicked.connect(lambda ac: self._yol_yaz(ters=ac, bas=100 - self.yol_bas.deger()))
         for o in (self.yola_d, self.yol_bas, self.yol_uzak, self.yol_ters, self.yoldan_d):
             d.addWidget(o)
+        self._desen_kur()
 
     def _menu_kur(self):
         super()._menu_kur()
         m = next(x.menu() for x in self.menuBar().actions() if x.text() == "&Katman")
         self._eylem(m, "Yazıyı seçili yola oturt", self.yola_oturt)
+        self._desen_menusu(m)
 
     def _secenek_kur(self):
         super()._secenek_kur()
@@ -161,6 +164,7 @@ class Cizim(DuzenStudyo):
 
     def _yer_goster(self):
         super()._yer_goster()
+        self._desen_goster()
         y, yol = self._yazi_ve_yol()
         yolda = bool(y and y.yazi.get("yol"))
         self.yol_kart.setVisible(bool(y and (yol or yolda)))
