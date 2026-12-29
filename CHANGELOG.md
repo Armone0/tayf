@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değiştirildi
+
+- **Tayf daha hızlı açılır:** ana menü artık bütün modüllerin yüklenmesini beklemez; onlar menü ekrandayken arkada hazırlanır. Tayf saatin yanında bekliyorsa yeniden açmak da daha çabuk.
+
 ## [2.35.1] - 2026-12-29
 
 ### Düzeltildi
