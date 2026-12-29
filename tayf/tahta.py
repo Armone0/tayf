@@ -259,7 +259,7 @@ def degdi(o, p, pay):
     if cizgi_mi(o):
         L = ornekle(o)
         return 2 * (min((_uzaklik(q, a, b) for a, b in zip(L, L[1:])), default=math.dist(q, L[0])) <= pay + o.kalinlik)
-    if o.tur == "cerceve" and o.metin and 0 <= q[0] <= min(o.w, len(o.metin) * o.boy * 0.7) and -o.boy * 1.7 <= q[1] <= 0:
+    if o.tur == "cerceve" and o.metin and 0 <= q[0] <= len(o.metin) * o.boy * 0.7 and -o.boy * 1.7 <= q[1] <= 0:
         return 2  # adı
     if not (-pay <= q[0] <= o.w + pay and -pay <= q[1] <= o.h + pay):
         return 0
@@ -1203,7 +1203,7 @@ def _duzelt(o):
                    boy=_sayi(o.boy, 1, 5000), hiza=sec(o.hiza, HIZALAR, "hiza"), grup=int(o.grup), dik=bool(o.dik) and o.tur == "ok", dirsek=_sayi(o.dirsek),
                    dikey=sec(o.dikey, DIKEYLER, "dikey"), sarma=_sayi(o.sarma, 0), kilitli=bool(o.kilitli), kirp=_kirp_oku(o.kirp) if o.tur == "resim" else (), kagit=bool(o.kagit) and o.tur == "kutu", adres=adres_oku(o.adres))
     if o.tur == "cerceve":
-        o = o._replace(aci=0.0)
+        o = o._replace(aci=0.0, metin=tek_satir(o.metin))
     if o.tur in CIZGILER:
         L = _noktalar(o.noktalar)
         if len(L) < 2 and o.tur != "kalem":
@@ -1247,8 +1247,13 @@ def resim_turu(veri):
     return "jpeg" if veri[:2] == b"\xff\xd8" else "webp" if veri[8:12] == b"WEBP" else "gif" if veri[:3] == b"GIF" else "png"
 
 
+def tek_satir(ad):
+    """Çerçevenin adı: satır sonları boşluk olur."""
+    return " ".join(ad.split())
+
+
 def _cerceve(o, ad):
-    return o._replace(metin=ad, cizgi=CERCEVE, dolgu="", kalinlik=1.5, opaklik=1.0, tip="duz", boy=14.0, hiza="sol")
+    return o._replace(metin=tek_satir(ad), cizgi=CERCEVE, dolgu="", kalinlik=1.5, opaklik=1.0, tip="duz", boy=14.0, hiza="sol")
 
 
 EX_UCLAR = {None: "", "triangle": "ucgen", "triangle_outline": "ucgen", "dot": "daire", "circle": "daire", "circle_outline": "daire",

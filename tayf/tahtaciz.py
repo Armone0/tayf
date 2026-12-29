@@ -254,7 +254,12 @@ def _boyali(o):
     """Öğenin ekranda boyayabileceği en geniş alan."""
     x0, y0, x1, y1 = T.kutusu(o)
     p = 30 + o.kalinlik + (260 if o.metin and T.cizgi_mi(o) else 0)
-    return QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p)
+    return _adiyla(o, QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p))
+
+
+def _adiyla(o, r):
+    """r'ye çerçevenin üstünde duran, çerçeveden geniş de olabilen adını katar."""
+    return r.united(yazi_yeri(o)[1].translated(o.x, o.y).adjusted(-2, -2, 2, 2)) if o.tur == "cerceve" and o.metin else r
 
 
 KENAR = 24  # dışa aktarılan resimde çizimin çevresindeki boşluk
@@ -268,7 +273,10 @@ def kutu_alani(o):
 def _alan(ogeler):
     x0, y0, x1, y1 = T.kapsam(ogeler)
     p = KENAR + max(o.kalinlik for o in ogeler)
-    return QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p)
+    r = QRectF(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p)
+    for o in ogeler:
+        r = _adiyla(o, r)
+    return r
 
 
 def resme(ogeler, zemin=None, kat=1.0, alan=None):
@@ -422,11 +430,12 @@ def resim_cevir(veri, i):
 # ---------- tuval ----------
 
 class YaziKutusu(QPlainTextEdit):
-    """Tahtanın üstünde yazı yazılan kutu; dışına tıklayınca ya da Esc ile biter."""
+    """Tahtanın üstünde yazı yazılan kutu; dışına tıklayınca ya da Esc ile, çerçevenin adında Enter ile de biter."""
     bitti = pyqtSignal()
 
     def __init__(self, tuval, o):
         super().__init__(tuval)
+        self.tek = o.tur == "cerceve"  # tek satırlık ad: Enter bitirir
         self.setFrameShape(QPlainTextEdit.NoFrame)
         self.setLineWrapMode(QPlainTextEdit.WidgetWidth if o.tur in ORAN or o.sarma else QPlainTextEdit.NoWrap)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -444,7 +453,7 @@ class YaziKutusu(QPlainTextEdit):
             self.bitti.emit()
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Escape or (e.key() in (Qt.Key_Return, Qt.Key_Enter) and e.modifiers() & Qt.ControlModifier):
+        if e.key() == Qt.Key_Escape or (e.key() in (Qt.Key_Return, Qt.Key_Enter) and (self.tek or e.modifiers() & Qt.ControlModifier)):
             self.bitti.emit()
         else:
             super().keyPressEvent(e)
@@ -1342,7 +1351,7 @@ class Tahta(QWidget):
         if not y:
             return
         metin = y["kutu"].toPlainText()
-        metin = metin if metin.strip() else ""
+        metin = T.tek_satir(metin) if y["o"].tur == "cerceve" else metin if metin.strip() else ""
         y["kutu"].bitti.disconnect()
         y["kutu"].deleteLater()
         self.setFocus()
@@ -1377,7 +1386,7 @@ class Tahta(QWidget):
         elif t == Qt.Key_Escape:
             if not self.vazgec():
                 self.sec(()) if self.secim else self.arac_bitti.emit()
-        elif t in (Qt.Key_Return, Qt.Key_Enter) and len(self.secim) == 1 and not self.kilitli() and (o := self.secililer()[0]).tur != "kalem":
+        elif t in (Qt.Key_Return, Qt.Key_Enter) and not e.isAutoRepeat() and len(self.secim) == 1 and not self.kilitli() and (o := self.secililer()[0]).tur != "kalem":
             self.kirpmaya_basla(o.id) if o.tur == "resim" else self.yazmaya_basla(o)
         elif t in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down) and self.secim and not self.is_ and not self.kilitli():
             yan = {Qt.Key_Left: "sol", Qt.Key_Right: "sag", Qt.Key_Up: "ust", Qt.Key_Down: "alt"}[t]
