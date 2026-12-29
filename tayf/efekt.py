@@ -24,7 +24,15 @@ STIL = {
     "kontur": ("Dış çizgi", "#ffffff", [("kalinlik", "Kalınlık", 1, 100, 8)]),
     "parilti": ("Parıltı", "#ffcc44", [("yumusak", "Yayılma", 1, 200, 25), ("guc", "Güç", 0, 100, 80)]),
     "kaplama": ("Renk kaplama", "#ff3b30", [("guc", "Güç", 0, 100, 100)]),
+    "gecis": ("Geçiş kaplama", "#ff7a18", [("aci", "Açı", 0, 359, 90), ("guc", "Güç", 0, 100, 100)]),
+    "desen": ("Desen kaplama", "#ffffff", [("olcek", "Boyut", 10, 500, 100), ("guc", "Güç", 0, 100, 60)]),
+    "kabartma": ("Kabartma", "#ffffff", [("boyut", "Boyut", 1, 200, 12), ("yumusak", "Yumuşaklık", 0, 100, 4), ("aci", "Işığın açısı", 0, 359, 120), ("guc", "Derinlik", 0, 100, 70)]),
+    "ic_parilti": ("İç parıltı", "#fff2b3", [("yumusak", "Yayılma", 1, 200, 25), ("guc", "Güç", 0, 100, 75)]),
+    "saten": ("Saten", "#000000", [("uzaklik", "Uzaklık", 1, 200, 20), ("yumusak", "Yumuşaklık", 0, 100, 20), ("aci", "Açı", 0, 359, 20), ("guc", "Güç", 0, 100, 45)]),
 }
+DESENLER = ("Nokta", "Halka", "Çizgi", "Kareli", "Dama", "Artı", "Zikzak", "Dalga", "Üçgen", "Baklava", "Yıldız", "Pul")  # desen.HAZIR
+# Sayı olmayan alanlar: (anahtar, ad, "renk", "ac" ya da seçenekler, başlangıç)
+STIL_EK = {"gecis": [("renk2", "İkinci renk", "renk", "#7a2ff7"), ("daire", "Daire", "ac", False)], "desen": [("ad", "Desen", DESENLER, "Nokta")]}
 
 
 def _renk(r, yedek):
@@ -57,7 +65,8 @@ def stil(d=None):
     for tur, (_, renk, alanlar) in STIL.items():
         e = d.get(tur) if isinstance(d.get(tur), dict) else {}
         y[tur] = {"ac": e.get("ac") is True, "renk": _renk(e.get("renk"), renk),
-                  **{k: _sayi(e.get(k), az, cok, s) for k, _, az, cok, s in alanlar}}
+                  **{k: _sayi(e.get(k), az, cok, s) for k, _, az, cok, s in alanlar},
+                  **{k: _renk(e.get(k), s) if t == "renk" else e.get(k) is True if t == "ac" else e[k] if e.get(k) in t else s for k, _, t, s in STIL_EK.get(tur, ())}}
     return y
 
 
@@ -115,8 +124,9 @@ def _ust_uste(ust, alt):
     return cv2.add(ust, ((alt.astype(np.uint16) * (255 - ust[..., 3:].astype(np.uint16)) + 127) // 255).astype(np.uint8))
 
 
-def stil_uygula(a, d, s, ustune=None):
+def stil_uygula(a, d, s, ustune=None, kutu=None):
     """Katmanın içine ve çevresine efekt ekler; a değişebilir. s: tuval pikseli başına görüntü pikseli.
+    kutu: katmanın dolu yerinin a'daki (x, y, en, boy) yeri; geçiş ve desen buna oturur, görünüm kayınca yerinden oynamaz.
     ustune(a): kaplamadan sonra, öteki efektlerden önce çağrılır; katmana kırpılanları çizer."""
     alfa, h, w = a[..., 3].copy(), *a.shape[:2]
 
@@ -127,18 +137,56 @@ def stil_uygula(a, d, s, ustune=None):
     def yay(m, r):
         return cv2.GaussianBlur(m, (0, 0), r * s / 2, borderType=cv2.BORDER_REPLICATE) if r * s > 0.4 else m
 
+    x, y, en, boy = cv2.boundingRect(alfa)
+    dolu = slice(y, y + boy), slice(x, x + en)  # içe işleyen efektler boş yerde hesaplanmaz
+    kutu = kutu or (x, y, en, boy)
+
     def ic_boya(guc, renk):  # saydamlık aynı kalır, yalnız renk değişir
-        a[:] = (a + (boya(alfa, renk).astype(np.float32) - a) * guc).round()
+        p = a[dolu]
+        p[:] = (p + (boya(alfa[dolu], renk).astype(np.float32) - p) * (guc[dolu] if guc.ndim else guc)).round()
+
+    def yon(e):
+        return math.cos(math.radians(e["aci"])), -math.sin(math.radians(e["aci"]))
+    if en and (d["desen"]["ac"] or d["gecis"]["ac"]):
+        import kaplama  # yalnız kullanılınca yüklenir
+        yer, p = (kutu[0] - x, kutu[1] - y, *kutu[2:]), a[dolu]
+        m = alfa[dolu][..., None].astype(np.float32) / 255
+        if d["desen"]["ac"]:
+            e = d["desen"]
+            k = kaplama.doseme(en, boy, yer, e["ad"], e["renk"], e["olcek"] / 100 * s) * (m * (e["guc"] / 100))
+            p[..., :3] = (p[..., :3] * (1 - k[..., 3:] / np.maximum(m * 255, 1e-6)) + k[..., :3]).round()
+        if d["gecis"]["ac"]:
+            e = d["gecis"]
+            r = kaplama.gecis(en, boy, yer, bgr(e["renk"]), bgr(e["renk2"]), e["aci"], e["daire"])
+            p[..., :3] = (p[..., :3] + (r * m - p[..., :3]) * np.float32(e["guc"] / 100)).round()
     if d["kaplama"]["ac"]:
         ic_boya(np.float32(d["kaplama"]["guc"] / 100), d["kaplama"]["renk"])
     if ustune:
         ustune(a)
+    if d["saten"]["ac"]:
+        e = d["saten"]
+        kx, ky = (v * e["uzaklik"] * s for v in yon(e))
+        p, q = (yay(cv2.warpAffine(alfa, np.float32([[1, 0, t * kx], [0, 1, t * ky]]), (w, h), borderMode=cv2.BORDER_REPLICATE), e["yumusak"]) for t in (1, -1))
+        ic_boya((255 - cv2.absdiff(p, q))[..., None].astype(np.float32) * (e["guc"] / 25500), e["renk"])
+    if d["ic_parilti"]["ac"]:
+        e = d["ic_parilti"]
+        ic_boya(np.minimum(yay(255 - alfa, e["yumusak"])[..., None].astype(np.float32) * 2, 255) * (e["guc"] / 25500), e["renk"])
     if d["ic_golge"]["ac"]:
         # shortcut: yarı saydam yer yarı "dışarı" sayılır, orada iç gölge hafifçe her yere düşer; rahatsız ederse alfayı eşiklemek gerekir
         e = d["ic_golge"]
         k = e["uzaklik"] * s * math.sqrt(0.5)
         m = cv2.warpAffine(255 - alfa, np.float32([[1, 0, k], [0, 1, k]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
         ic_boya(yay(m, e["yumusak"])[..., None].astype(np.float32) * (e["guc"] / 25500), e["renk"])
+    if d["kabartma"]["ac"] and en:
+        # Kenardan içe doğru yükselen bir yamaç: ışığa bakan yanı açılır, ötekisi koyulaşır
+        e = d["kabartma"]
+        r = max(e["boyut"] * s, 1)
+        yuk = np.minimum(cv2.distanceTransform((alfa > 127).astype(np.uint8), cv2.DIST_L2, 5), r)
+        yuk = cv2.GaussianBlur(yuk, (0, 0), max(0.7, e["yumusak"] * s / 2), borderType=cv2.BORDER_REPLICATE)
+        (lx, ly), g = yon(e), e["guc"] / 100
+        isik = (cv2.Scharr(yuk, cv2.CV_32F, 1, 0) * lx + cv2.Scharr(yuk, cv2.CV_32F, 0, 1) * ly) * (-g / 32)
+        ic_boya(np.clip(isik, 0, 1)[..., None], e["renk"])
+        ic_boya(np.clip(-isik, 0, 1)[..., None], "#000000")
     sonuc = a
     if d["kontur"]["ac"]:
         e = d["kontur"]

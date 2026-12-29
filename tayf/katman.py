@@ -933,6 +933,18 @@ class Katman:
         P = self._pers(w, h)
         return self.olcek * math.sqrt(abs(P.determinant()) / (1 - abs(P.m13()) * w / 2 - abs(P.m23()) * h / 2) ** 3)
 
+    def dolu_yer(self):
+        """Katmanın kendi koordinatında, boş kenarları dışında kalan yeri: fotoğraftan kesilen nesnenin kutusu."""
+        if not self.im:
+            return QRectF(0, 0, *self.boyut())
+        if "dolu" not in self._kucuk:
+            w, h = self.im.width(), self.im.height()
+            m = cv2.extractChannel(dizi(self.im)[:, :w], 3)
+            if self.maske:
+                m = cv2.min(m, np.ascontiguousarray(dizi(self.maske)[:, :w]))
+            self._kucuk["dolu"] = cv2.boundingRect(m)
+        return QRectF(*self._kucuk["dolu"])
+
     def koseler(self):
         w, h = self.boyut()
         T = self.matris()
@@ -1134,7 +1146,8 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
             if ustundekiler:
                 _kirpilanlari_ciz(a, ara, ustundekiler, T1, oran)
         if k.stil:
-            a[:] = efekt.stil_uygula(a, k.stil, math.hypot(T.m11(), T.m12()) * o, kirpilanlar)
+            r = (k.matris() * T1).mapRect(k.dolu_yer()) if k.stil["gecis"]["ac"] or k.stil["desen"]["ac"] else None
+            a[:] = efekt.stil_uygula(a, k.stil, math.hypot(T.m11(), T.m12()) * o, kirpilanlar, r and [v * o for v in r.getRect()])
         else:
             kirpilanlar(a)
         ara = ara.copy(1, 1, w, im.height())
@@ -2546,30 +2559,70 @@ class YaziPenceresi(QDialog):
 
 
 class EfektPenceresi(QDialog):
-    """Her değişiklikte dene(stil) çağrılır; tuval arkada canlı güncellenir."""
+    """Her değişiklikte dene(stil) çağrılır; tuval arkada canlı güncellenir. Kapalı efektin ayarları gizli durur."""
 
     def __init__(self, ebeveyn, d, dene):
         super().__init__(ebeveyn)
         self.setWindowTitle("Katman efektleri")
-        self.setFixedWidth(360)
-        self.d, self.dene, self.kutular = d, dene, {}
-        f = QVBoxLayout(self)
+        self.setFixedWidth(380)
+        self.d, self.dene, self.kutular, self.ayarlar = d, dene, {}, {}
+        dis, ic = QVBoxLayout(self), QWidget(objectName="bosluk")
+        f = QVBoxLayout(ic)
+        f.setContentsMargins(0, 0, 8, 0)
         for tur, (ad, _, alanlar) in efekt.STIL.items():
             e, kutu_ = d[tur], QCheckBox(ad)
             kutu_.setChecked(e["ac"])
             renk = QPushButton(tema.renk_simgesi(e["renk"]), " Renk")
+            renk.setAccessibleName(f"{ad} rengi")
             renk.clicked.connect(lambda _, t=tur, b=renk: self._renk(t, b))
             s = QHBoxLayout()
             s.addWidget(kutu_, 1)
             s.addWidget(renk)
             f.addLayout(s)
-            kutu_.toggled.connect(lambda v, t=tur: self._yaz(t, "ac", v))
+            kutu_.toggled.connect(lambda v, t=tur: self._ac(t, v))
             self.kutular[tur] = kutu_
+            kap = self.ayarlar[tur] = QWidget(objectName="bosluk", visible=e["ac"])
+            g = QVBoxLayout(kap)
+            g.setContentsMargins(0, 0, 0, 4)
+            for alan, ad2, t, _ in efekt.STIL_EK.get(tur, ()):
+                g.addWidget(self._ek(tur, alan, ad2, t))
             for alan, ad2, az, cok, _ in alanlar:
                 k = Kaydirici(ad2, az, cok, 1, e[alan], arac=True)
                 k.degisti.connect(lambda v, t=tur, a=alan: self._yaz(t, a, v))
-                f.addWidget(k)
-        f.addWidget(_dugmeler(self))
+                g.addWidget(k)
+            f.addWidget(kap)
+        f.addStretch(1)
+        self.kaydir = QScrollArea(widgetResizable=True)
+        self.kaydir.setFrameShape(QScrollArea.NoFrame)
+        self.kaydir.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.kaydir.setWidget(ic)
+        dis.addWidget(self.kaydir)
+        dis.addWidget(_dugmeler(self))
+        self.resize(380, 560)
+
+    def _ek(self, tur, alan, ad, t):
+        """Sayı olmayan ayar: ikinci renk, açık kapalı ya da listeden seçme."""
+        v = self.d[tur][alan]
+        if t == "renk":
+            o = QPushButton(tema.renk_simgesi(v), f" {ad}")
+            o.clicked.connect(lambda _: self._renk(tur, o, alan))
+        elif t == "ac":
+            o = QCheckBox(ad, checked=v)
+            o.toggled.connect(lambda v: self._yaz(tur, alan, v))
+        else:
+            o = QComboBox()
+            for x in t:
+                o.addItem(x, x)
+            o.setCurrentIndex(o.findData(v))
+            o.setAccessibleName(ad)
+            o.activated.connect(lambda _: self._yaz(tur, alan, o.currentData()))
+        return o
+
+    def _ac(self, tur, v):
+        self.ayarlar[tur].setVisible(v)
+        if v:  # açılan ayarlar görünsün
+            QTimer.singleShot(0, lambda: self.kaydir.ensureWidgetVisible(self.ayarlar[tur]))
+        self._yaz(tur, "ac", v)
 
     def _yaz(self, tur, alan, v):
         self.d[tur][alan] = v
@@ -2577,11 +2630,11 @@ class EfektPenceresi(QDialog):
             self.kutular[tur].setChecked(True)  # ayarını oynatan onu görmek ister
         self.dene(copy.deepcopy(self.d))
 
-    def _renk(self, tur, b):
-        r = QColorDialog.getColor(QColor(self.d[tur]["renk"]), self, "Renk")
+    def _renk(self, tur, b, alan="renk"):
+        r = QColorDialog.getColor(QColor(self.d[tur][alan]), self, "Renk")
         if r.isValid():
             b.setIcon(tema.renk_simgesi(r.name()))
-            self._yaz(tur, "renk", r.name())
+            self._yaz(tur, alan, r.name())
 
 
 class SecimPenceresi(QDialog):
@@ -2867,7 +2920,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.arka_sil_d.clicked.connect(lambda: self.arka_plan_sil())
         self.ayar_ekle_d, self.efekt_d = QPushButton(tema.simge("ayarlar"), " Ayar katmanı"), QPushButton(tema.simge("degnek"), " Efektler...")
         self.ayar_ekle_d.setToolTip("Altındaki bütün katmanların rengini değiştirir; istediğin an düzeltir ya da silersin")
-        self.efekt_d.setToolTip("Seçili katmana gölge, iç gölge, dış çizgi, parıltı ya da renk kaplama ekler")
+        self.efekt_d.setToolTip("Seçili katmana gölge, dış çizgi, parıltı, kabartma, saten, renk geçişi ya da desen ekler")
         m = QMenu(self)
         for tur, (ad, _) in efekt.AYARLAR.items():
             m.addAction(ad, lambda t=tur: self.ayar_ekle(t))

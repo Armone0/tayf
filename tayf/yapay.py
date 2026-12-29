@@ -660,7 +660,7 @@ def _degistir(b, L, oge, x=None, y=None, en=None, yuk=None, aci=None, opaklik=No
     if efekt:
         s = stil_oku(oge.stil)
         for tur, d in efekt.items():
-            s[tur].update({"ac": True, **d, **({"renk": renk_oku(d["renk"])} if "renk" in d else {})})
+            s[tur].update({"ac": True, **d, **{a: renk_oku(d[a]) for a in ("renk", "renk2") if a in d}})
         oge.stil = s if any(e["ac"] for e in s.values()) else None
     if gorunur is not None:
         oge.gorunur = gorunur
@@ -885,7 +885,8 @@ RENK_ADLARI = ", ".join(f"{i} {ad}" for i, (ad, _) in enumerate(islem.RENKLER))
 
 YAZI_ALAN = dict(metin=metin(), boy=sayi(1, 5000, "Harf boyu, piksel", "integer"), renk=RENK, kalin=dogru("Kalın"), italik=dogru("İtalik"),
                  hiza=metin(enum=list(HIZALAR)), font=metin(f"Yazı tipi adı. Tayf'la gelenler: {', '.join(tema.HAZIR_YAZI)}. Windows'takiler de olur. Bahnschrift'in kalınını kullanma: Windows bazı harflerini ince çiziyor"), harf=sayi(-20, 200, "Harf aralığı, harf boyunun yüzdesi", "integer"))
-EFEKT = {**nesne(**{tur: {**nesne(ac=dogru("false: kaldır"), renk=RENK, **{a: sayi(az, cok, ad) for a, ad, az, cok, _ in alanlar}), "description": baslik}
+EFEKT = {**nesne(**{tur: {**nesne(ac=dogru("false: kaldır"), renk=RENK, **{a: sayi(az, cok, ad) for a, ad, az, cok, _ in alanlar},
+                                        **{a: RENK if t == "renk" else dogru(ad) if t == "ac" else metin(ad, enum=list(t)) for a, ad, t, _ in efekt.STIL_EK.get(tur, ())}), "description": baslik}
                    for tur, (baslik, _, alanlar) in efekt.STIL.items()}), "description": "Yalnız Ülgen. Yazdığın efekt açılır, ötekiler kalır"}
 KATMAN_AYAR = {**nesne(**{a: sayi(az, cok, ad) for t in ("isik", "renk") for a, ad, az, cok, _ in efekt.AYARLAR[t][1]},
                        koyu=metin("Koyu yerlerin rengi, #rrggbb"), acik=metin("Açık yerlerin rengi, #rrggbb")), "description": "Ayar katmanının değerleri; türüne uymayan alan hata verir"}
