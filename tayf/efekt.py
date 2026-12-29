@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Ayar katmanları ve katman efektleri. Görüntüler önceden çarpılmış BGRA, uint8."""
 import math
+from functools import lru_cache
 
 import cv2
 import numpy as np
@@ -97,7 +98,7 @@ def _renkler(a, d):
 def ayar_uygula(a, d, opaklik, m=None):
     """a'yı yerinde değiştirir. m: 0..255 maske; None ise her yer. Hesap piksel piksel olduğundan karelere bölünür:
     boş kare atlanır, dolu karede saydamlık hesabı yapılmaz."""
-    x, y, w, h = cv2.boundingRect(np.ascontiguousarray(a[..., 3]))
+    x, y, w, h = cv2.boundingRect(cv2.extractChannel(a, 3))
     kareler = [(slice(j, min(j + KARE, y + h)), slice(i, min(i + KARE, x + w))) for j in range(y, y + h, KARE) for i in range(x, x + w, KARE)]
     list(_havuz.map(lambda k: _kareye_uygula(a[k], d, opaklik, None if m is None else m[k]), kareler))
 
@@ -120,89 +121,129 @@ def _kareye_uygula(a, d, opaklik, m):
         a[..., :3] = (once + (y.astype(np.float32) - once) * k).round()
 
 
+def _boya(m, renk):
+    """uint8 maskenin renkli, önceden çarpılmış BGRA'sı."""
+    return cv2.LUT(cv2.merge([m] * 4), _boya_tablosu(renk))
+
+
+@lru_cache(64)
+def _boya_tablosu(renk):
+    x = np.arange(256, dtype=np.float32)
+    return np.dstack([x * (k / 255) for k in bgr(renk)] + [x]).round().astype(np.uint8)
+
+
 def _ust_uste(ust, alt):
-    return cv2.add(ust, ((alt.astype(np.uint16) * (255 - ust[..., 3:].astype(np.uint16)) + 127) // 255).astype(np.uint8))
+    return cv2.add(ust, cv2.multiply(alt, cv2.merge([255 - cv2.extractChannel(ust, 3)] * 4), scale=1 / 255))
+
+
+def menzil(d, s):
+    """Efektlerin en çok kaç piksel öteye baktığı ya da taştığı; s: tuval pikseli başına görüntü pikseli."""
+    def r(tur, *alanlar):
+        return sum(d[tur][a] * kat for a, kat in alanlar) * s if d[tur]["ac"] else 0
+    ic = max(r("saten", ("uzaklik", 1), ("yumusak", 1.5)), r("ic_parilti", ("yumusak", 1.5)), r("ic_golge", ("uzaklik", 0.71), ("yumusak", 1.5)),
+             r("kabartma", ("boyut", 1), ("yumusak", 2)))
+    dis = r("kontur", ("kalinlik", 1)) + r("parilti", ("yumusak", 1.5)) + r("golge", ("uzaklik", 0.71), ("yumusak", 1.5))
+    return math.ceil(max(ic, dis)) + 8
 
 
 def stil_uygula(a, d, s, ustune=None, kutu=None):
     """Katmanın içine ve çevresine efekt ekler; a değişebilir. s: tuval pikseli başına görüntü pikseli.
     kutu: katmanın dolu yerinin a'daki (x, y, en, boy) yeri; geçiş ve desen buna oturur, görünüm kayınca yerinden oynamaz.
     ustune(a): kaplamadan sonra, öteki efektlerden önce çağrılır; katmana kırpılanları çizer."""
-    alfa, h, w = a[..., 3].copy(), *a.shape[:2]
-
-    def boya(m, renk):
-        m = m.astype(np.float32)
-        return np.dstack([m * (k / 255) for k in bgr(renk)] + [m]).round().astype(np.uint8)
+    H, W = a.shape[:2]
+    alfa = cv2.extractChannel(a, 3)
+    x, y, en, boy = cv2.boundingRect(alfa)
+    if not en:
+        if ustune:
+            ustune(a)
+        return a
+    # Hesap yalnız dolu yerin çevresinde yapılır. Kayıp bulanan maske dışarıda da sürer; ötekilere bir piksel yeter.
+    kapali = {"ac": False}
+    pay = menzil({**d, **dict.fromkeys(("ic_parilti", "kabartma", "kontur", "parilti", "golge"), kapali)}, s) if d["saten"]["ac"] or d["ic_golge"]["ac"] else 1
+    ic = slice(max(0, y - pay), min(H, y + boy + pay)), slice(max(0, x - pay), min(W, x + en + pay))
+    m, p = alfa[ic], a[ic]
 
     def yay(m, r):
         return cv2.GaussianBlur(m, (0, 0), r * s / 2, borderType=cv2.BORDER_REPLICATE) if r * s > 0.4 else m
 
-    x, y, en, boy = cv2.boundingRect(alfa)
-    dolu = slice(y, y + boy), slice(x, x + en)  # içe işleyen efektler boş yerde hesaplanmaz
-    kutu = kutu or (x, y, en, boy)
+    def kaydir(m, dx, dy, **k):
+        return cv2.warpAffine(m, np.float32([[1, 0, dx], [0, 1, dy]]), m.shape[::-1], **k)
 
-    def ic_boya(guc, renk):  # saydamlık aynı kalır, yalnız renk değişir
-        p = a[dolu]
-        p[:] = (p + (boya(alfa[dolu], renk).astype(np.float32) - p) * (guc[dolu] if guc.ndim else guc)).round()
+    def ic_boya(guc, renk):  # saydamlık aynı kalır, yalnız renk değişir; guc: sayı ya da float32 dizi
+        r = _boya(m, renk)
+        p[:] = cv2.blendLinear(r, p, guc, 1 - guc) if isinstance(guc, np.ndarray) else cv2.addWeighted(r, guc, p, 1 - guc, 0)
+
+    def tablo(kat, guc):
+        """Bulanık maske (0..255) -> boyama gücü (0..1)."""
+        return (np.minimum(np.arange(256, dtype=np.float32) * kat, 255) * np.float32(guc / 25500))[None]
 
     def yon(e):
         return math.cos(math.radians(e["aci"])), -math.sin(math.radians(e["aci"]))
-    if en and (d["desen"]["ac"] or d["gecis"]["ac"]):
+    if d["desen"]["ac"] or d["gecis"]["ac"]:
         import kaplama  # yalnız kullanılınca yüklenir
-        yer, p = (kutu[0] - x, kutu[1] - y, *kutu[2:]), a[dolu]
-        m = alfa[dolu][..., None].astype(np.float32) / 255
+        kutu = kutu or (x, y, en, boy)
+        yer, (h, w) = (kutu[0] - ic[1].start, kutu[1] - ic[0].start, *kutu[2:]), m.shape
+        cok = cv2.merge([m] * 4)
         if d["desen"]["ac"]:
             e = d["desen"]
-            k = kaplama.doseme(en, boy, yer, e["ad"], e["renk"], e["olcek"] / 100 * s) * (m * (e["guc"] / 100))
-            p[..., :3] = (p[..., :3] * (1 - k[..., 3:] / np.maximum(m * 255, 1e-6)) + k[..., :3]).round()
+            k = kaplama.doseme(w, h, yer, e["ad"], e["renk"], e["olcek"] / 100 * s)
+            kalan = 255 - cv2.convertScaleAbs(cv2.extractChannel(k, 3), alpha=e["guc"] / 100)
+            p[..., :3] = cv2.add(cv2.multiply(p[..., :3], cv2.merge([kalan] * 3), scale=1 / 255), cv2.multiply(k, cok, scale=e["guc"] / 25500)[..., :3])
         if d["gecis"]["ac"]:
             e = d["gecis"]
-            r = kaplama.gecis(en, boy, yer, bgr(e["renk"]), bgr(e["renk2"]), e["aci"], e["daire"])
-            p[..., :3] = (p[..., :3] + (r * m - p[..., :3]) * np.float32(e["guc"] / 100)).round()
+            r = cv2.convertScaleAbs(kaplama.gecis(w, h, yer, bgr(e["renk"]), bgr(e["renk2"]), e["aci"], e["daire"]))
+            r = cv2.multiply(r, cok[..., :3], scale=1 / 255)
+            p[..., :3] = cv2.addWeighted(r, e["guc"] / 100, p[..., :3], 1 - e["guc"] / 100, 0)
     if d["kaplama"]["ac"]:
-        ic_boya(np.float32(d["kaplama"]["guc"] / 100), d["kaplama"]["renk"])
+        ic_boya(d["kaplama"]["guc"] / 100, d["kaplama"]["renk"])
     if ustune:
         ustune(a)
     if d["saten"]["ac"]:
         e = d["saten"]
         kx, ky = (v * e["uzaklik"] * s for v in yon(e))
-        p, q = (yay(cv2.warpAffine(alfa, np.float32([[1, 0, t * kx], [0, 1, t * ky]]), (w, h), borderMode=cv2.BORDER_REPLICATE), e["yumusak"]) for t in (1, -1))
-        ic_boya((255 - cv2.absdiff(p, q))[..., None].astype(np.float32) * (e["guc"] / 25500), e["renk"])
+        q = [yay(kaydir(m, t * kx, t * ky, borderMode=cv2.BORDER_REPLICATE), e["yumusak"]) for t in (1, -1)]
+        ic_boya(cv2.LUT(255 - cv2.absdiff(*q), tablo(1, e["guc"])), e["renk"])
     if d["ic_parilti"]["ac"]:
         e = d["ic_parilti"]
-        ic_boya(np.minimum(yay(255 - alfa, e["yumusak"])[..., None].astype(np.float32) * 2, 255) * (e["guc"] / 25500), e["renk"])
+        ic_boya(cv2.LUT(yay(255 - m, e["yumusak"]), tablo(2, e["guc"])), e["renk"])
     if d["ic_golge"]["ac"]:
         # shortcut: yarı saydam yer yarı "dışarı" sayılır, orada iç gölge hafifçe her yere düşer; rahatsız ederse alfayı eşiklemek gerekir
         e = d["ic_golge"]
         k = e["uzaklik"] * s * math.sqrt(0.5)
-        m = cv2.warpAffine(255 - alfa, np.float32([[1, 0, k], [0, 1, k]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
-        ic_boya(yay(m, e["yumusak"])[..., None].astype(np.float32) * (e["guc"] / 25500), e["renk"])
-    if d["kabartma"]["ac"] and en:
+        ic_boya(cv2.LUT(yay(kaydir(255 - m, k, k, borderMode=cv2.BORDER_REPLICATE), e["yumusak"]), tablo(1, e["guc"])), e["renk"])
+    if d["kabartma"]["ac"]:
         # Kenardan içe doğru yükselen bir yamaç: ışığa bakan yanı açılır, ötekisi koyulaşır
         e = d["kabartma"]
         r = max(e["boyut"] * s, 1)
-        yuk = np.minimum(cv2.distanceTransform((alfa > 127).astype(np.uint8), cv2.DIST_L2, 5), r)
+        yuk = cv2.min(cv2.distanceTransform(cv2.threshold(m, 127, 1, cv2.THRESH_BINARY)[1], cv2.DIST_L2, 5), r)
         yuk = cv2.GaussianBlur(yuk, (0, 0), max(0.7, e["yumusak"] * s / 2), borderType=cv2.BORDER_REPLICATE)
         (lx, ly), g = yon(e), e["guc"] / 100
-        isik = (cv2.Scharr(yuk, cv2.CV_32F, 1, 0) * lx + cv2.Scharr(yuk, cv2.CV_32F, 0, 1) * ly) * (-g / 32)
-        ic_boya(np.clip(isik, 0, 1)[..., None], e["renk"])
-        ic_boya(np.clip(-isik, 0, 1)[..., None], "#000000")
-    sonuc = a
+        isik = cv2.addWeighted(cv2.Scharr(yuk, cv2.CV_32F, 1, 0), -g / 32 * lx, cv2.Scharr(yuk, cv2.CV_32F, 0, 1), -g / 32 * ly, 0)
+        ic_boya(np.clip(isik, 0, 1), e["renk"])
+        ic_boya(np.clip(-isik, 0, 1), "#000000")
+    if not (d["kontur"]["ac"] or d["parilti"]["ac"] or d["golge"]["ac"]):
+        return a
+    pay = menzil({**d, **dict.fromkeys(("saten", "ic_parilti", "ic_golge", "kabartma"), kapali)}, s)
+    dis = slice(max(0, y - pay), min(H, y + boy + pay)), slice(max(0, x - pay), min(W, x + en + pay))
+    sonuc, m = a[dis], alfa[dis]
     if d["kontur"]["ac"]:
         e = d["kontur"]
-        if (alfa > 127).any():
-            uzak = cv2.distanceTransform((alfa <= 127).astype(np.uint8), cv2.DIST_L2, 5)
-            sonuc = _ust_uste(sonuc, boya(np.clip(e["kalinlik"] * s + 0.5 - uzak, 0, 1) * 255, e["renk"]))
+        yok = cv2.threshold(m, 127, 1, cv2.THRESH_BINARY_INV)[1]
+        if not yok.all():
+            uzak = cv2.distanceTransform(yok, cv2.DIST_L2, 5)
+            k = np.clip(e["kalinlik"] * s + 0.5 - uzak, 0, 1)
+            sonuc = _ust_uste(sonuc, _boya(cv2.convertScaleAbs(k, alpha=255), e["renk"]))
     if d["parilti"]["ac"]:
         e = d["parilti"]
-        m = np.minimum(yay(alfa, e["yumusak"]).astype(np.float32) * 2, 255) * (e["guc"] / 100)
-        sonuc = _ust_uste(sonuc, boya(m, e["renk"]))
+        t = (np.minimum(np.arange(256) * 2, 255) * (e["guc"] / 100)).round().astype(np.uint8)
+        sonuc = _ust_uste(sonuc, _boya(cv2.LUT(yay(m, e["yumusak"]), t), e["renk"]))
     if d["golge"]["ac"]:
         e = d["golge"]
         k = e["uzaklik"] * s * math.sqrt(0.5)
-        m = cv2.warpAffine(sonuc[..., 3], np.float32([[1, 0, k], [0, 1, k]]), (w, h))
-        sonuc = _ust_uste(sonuc, boya(yay(m, e["yumusak"]).astype(np.float32) * (e["guc"] / 100), e["renk"]))
-    return sonuc
+        t = (np.arange(256) * (e["guc"] / 100)).round().astype(np.uint8)
+        sonuc = _ust_uste(sonuc, _boya(cv2.LUT(yay(kaydir(cv2.extractChannel(sonuc, 3), k, k), e["yumusak"]), t), e["renk"]))
+    a[dis] = sonuc
+    return a
 
 
 def it(a, x, y, dx, dy, r, secim=None):

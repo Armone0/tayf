@@ -214,7 +214,7 @@ def secim_genislet(m, n):
 
 def carp(a, m):
     """BGRA (önceden çarpılmış) görüntüyü ya da tek kanallı maskeyi m ile çarpar."""
-    return ((a.astype(np.uint16) * (m[..., None] if a.ndim == 3 else m) + 127) // 255).astype(np.uint8)
+    return cv2.multiply(a, cv2.merge([m] * a.shape[2]) if a.ndim == 3 else m, scale=1 / 255)
 
 
 def maske_resmi(m):
@@ -693,6 +693,11 @@ class Katman:
         d = {a: v for a, v in vars(self).items() if a not in _GORUNMEYEN}
         return pickle.dumps(d), self.im and self.im.cacheKey(), self.maske and self.maske.cacheKey()
 
+    def efekt_imzasi(self):
+        """imza() gibi, ama yeri, opaklığı ve alttakilerle karışması dışında: efektleri uygulanmış hâli bunlarla değişmez."""
+        d = {a: v for a, v in vars(self).items() if a not in _GORUNMEYEN and a not in ("x", "y", "opaklik", "karisim", "sinir", "kirp", "klasor", "gorunur")}
+        return pickle.dumps(d), self.im and self.im.cacheKey(), self.maske and self.maske.cacheKey()
+
     def _font(self):
         f = QFont(self.yazi["font"])
         f.setPixelSize(self.yazi["boy"])
@@ -1065,25 +1070,99 @@ def _kirpilanlari_ciz(a, ara, katmanlar, T, oran):
     a[:] = carp(dizi(opak), alfa)
 
 
-def katmanlari_ciz(im, katmanlar, T, alan=None, oran=lambda k: 1.0):
-    """Görünür katmanları im üstüne sırayla çizer. T: tuval -> im, alan: çizimin sınırı (im koordinatı)."""
+class EfektBellegi:
+    """Efektli katmanların çizilmiş hâli. Katmanın kendisi değişmedikçe (yalnız taşınır, opaklığı ya da altındakiler değişirse) yeniden hesaplanmaz."""
+    SINIR = 300_000_000
+
+    def __init__(self):
+        self.d, self.kayan = {}, set()  # kayan: sürüklenen katmanların kimliği; bunlar tam piksele oturtulur, bırakılınca kesin yeri çizilir
+
+    def al(self, anahtar, cx, cy, kayan):
+        """(görüntü, x, y, geçerli yer) ya da None; cx, cy: katmanın ortasının yeri."""
+        v = self.d.pop(anahtar, None)
+        if not v:
+            return None
+        self.d[anahtar] = v  # en son kullanılan sona
+        im, x, y, yer, ex, ey = v
+        dx, dy = round(cx - ex), round(cy - ey)
+        if not kayan and max(abs(cx - ex - dx), abs(cy - ey - dy)) > 1e-3:
+            return None
+        return im, x + dx, y + dy, yer.translated(dx, dy)
+
+    def koy(self, anahtar, *v):
+        self.d.pop(anahtar, None)
+        self.d[anahtar] = v
+        while len(self.d) > 1 and sum(x[0].sizeInBytes() for x in self.d.values()) > self.SINIR:
+            del self.d[next(iter(self.d))]
+
+
+def _efektli(k, ustundekiler, T, oran, o, hedef, bellek):
+    """Katman (ona kırpılanlarla) kendi yüzeyinde, efektleri uygulanmış: (görüntü, x, y) ya da görünmüyorsa None. hedef: çizilecek yer, piksel.
+    Yüzey yalnız katmanın hedefte görünen yeri ile efektlerin baktığı çevre kadardır."""
+    M, s, kayan = k.matris() * T, math.hypot(T.m11(), T.m12()) * o, bool(bellek) and id(k) in bellek.kayan
+    en_uzak = efekt.menzil(k.stil, s) if k.stil else 8
+    pay = min(en_uzak, 1000)
+    r, orta = M.mapRect(QRectF(0, 0, *k.boyut())), T.map(QPointF(k.x, k.y)) * o
+    tas = en_uzak + (k.yazi["boy"] * k.buyutme() * s * 0.4 if k.yazi else 0)  # eğik harf kutusundan taşabilir
+    dis = QRectF(r.x() * o, r.y() * o, r.width() * o, r.height() * o).adjusted(-tas, -tas, tas, tas)
+    if not dis.intersects(QRectF(hedef)):
+        return None
+    dis = (dis & QRectF(hedef).adjusted(-1e5, -1e5, 1e5, 1e5)).toAlignedRect()
+    gorunen, anahtar = dis & hedef, None
+    if bellek:
+        anahtar = k.efekt_imzasi(), oran(k), o, T.m11(), T.m12(), T.m21(), T.m22(), tuple((x.imza(), x.x - k.x, x.y - k.y) for x in ustundekiler)
+        hazir = bellek.al(anahtar, orta.x(), orta.y(), kayan)
+        if hazir and hazir[3].contains(gorunen):
+            return hazir[:3]
+    gecerli = gorunen
+    if kayan:  # sürüklerken görüş alanına girecek yer de şimdiden çizilir
+        ek = max(hedef.width(), hedef.height()) // 3
+        gecerli = dis & hedef.adjusted(-ek, -ek, ek, ek)
+    yer = dis & gecerli.adjusted(-pay, -pay, pay, pay)
+    x, y, w, h = yer.getRect()
+    ara, T1 = bos(w, h), T * QTransform.fromTranslate(-x / o, -y / o)
+    ara.setDevicePixelRatio(o)
+    duz = copy.copy(k)
+    duz.opaklik, duz.karisim = 1.0, "Normal"
+    c = QPainter(ara)
+    c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform | QPainter.TextAntialiasing)
+    c.setTransform(T1, True)
+    duz.ciz(c, oran(k))
+    c.end()
+    a = dizi(ara)
+
+    def kirpilanlar(a):
+        if ustundekiler:
+            _kirpilanlari_ciz(a, ara, ustundekiler, T1, oran)
+    if k.stil:
+        r = (k.matris() * T1).mapRect(k.dolu_yer()) if k.stil["gecis"]["ac"] or k.stil["desen"]["ac"] else None
+        efekt.stil_uygula(a, k.stil, s, kirpilanlar, r and [v * o for v in r.getRect()])
+    else:
+        kirpilanlar(a)
+    if bellek:
+        bellek.koy(anahtar, ara, x, y, gecerli, orta.x(), orta.y())
+    return ara, x, y
+
+
+def katmanlari_ciz(im, katmanlar, T, alan=None, oran=lambda k: 1.0, bellek=None):
+    """Görünür katmanları im üstüne sırayla çizer. T: tuval -> im, alan: çizimin sınırı (im koordinatı), bellek: EfektBellegi."""
     if not any(k.klasor for k in katmanlar):
-        return _duz_ciz(im, katmanlar, T, alan, oran)
+        return _duz_ciz(im, katmanlar, T, alan, oran, bellek)
     for bilgi, L in klasor.parcalar(katmanlar):
         gecirgen = not bilgi or bilgi["karisim"] == klasor.GECIRGEN
         if bilgi and (not bilgi["gorunur"] or not bilgi["opaklik"]):
             continue
         if gecirgen and (not bilgi or bilgi["opaklik"] == 1):
-            _duz_ciz(im, L, T, alan, oran)
+            _duz_ciz(im, L, T, alan, oran, bellek)
         elif gecirgen:  # içindekiler alttakilerle karışır, sonuç opaklık kadar görünür
             ara = im.copy()
             ara.setDevicePixelRatio(im.devicePixelRatioF())
-            _duz_ciz(ara, L, T, alan, oran)
+            _duz_ciz(ara, L, T, alan, oran, bellek)
             a, w = dizi(im), im.width()
             a[:, :w] = cv2.addWeighted(dizi(ara)[:, :w], bilgi["opaklik"], a[:, :w], 1 - bilgi["opaklik"], 0)
         else:
             ara = _yuzey(im)
-            _duz_ciz(ara, L, T, alan, oran)
+            _duz_ciz(ara, L, T, alan, oran, bellek)
             c = QPainter(im)
             c.setOpacity(bilgi["opaklik"])
             c.setCompositionMode(KARISIM[bilgi["karisim"]])
@@ -1091,7 +1170,7 @@ def katmanlari_ciz(im, katmanlar, T, alan=None, oran=lambda k: 1.0):
             c.end()
 
 
-def _duz_ciz(im, katmanlar, T, alan, oran):
+def _duz_ciz(im, katmanlar, T, alan, oran, bellek=None):
     """Klasör bilgisine bakmadan çizer."""
     c, w = QPainter(), im.width()
 
@@ -1111,8 +1190,9 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
             continue
         c.end()  # efektler pikselin kendisinde çalışır
         if k.ayar:
-            ara, m = _yuzey(im), None
+            m = None
             if k.maske:
+                ara = _yuzey(im)
                 basla(ara)
                 c.setTransform(k.matris(), True)
                 c.drawImage(QPointF(0, 0), k.maske)
@@ -1124,52 +1204,41 @@ def _duz_ciz(im, katmanlar, T, alan, oran):
             efekt.ayar_uygula(dizi(im)[:, :w], k.ayar, k.opaklik, m)
             basla(im)
             continue
-        duz = copy.copy(k)
-        duz.opaklik, duz.karisim = 1.0, "Normal"
-        # Çevrede bir piksel pay: iç gölge, katman tuvalin kenarında bitiyor mu sürüyor mu oradan anlar.
-        ara, o = _yuzey(im, 1), im.devicePixelRatioF()
-        T1 = T * QTransform.fromTranslate(1 / o, 1 / o)
-        basla(ara, T1, None)  # sınırsız: tuvalin dışında kalan parçanın gölgesi içeri düşebilir
-        duz.ciz(c, oran(k))
-        c.end()
+        o = im.devicePixelRatioF()
         if not (k.stil or k.sinir) and not any(x.ayar or x.stil for x in ustundekiler):  # yalnız tabanın dolu yeri işlenir: çerçevedeki fotoğraf bütün ekran kadar iş çıkarmasın
+            duz = copy.copy(k)
+            duz.opaklik, duz.karisim = 1.0, "Normal"
+            ara, T1 = _yuzey(im, 1), T * QTransform.fromTranslate(1 / o, 1 / o)
+            basla(ara, T1, None)
+            duz.ciz(c, oran(k))
+            c.end()
             x, y, gw, gh = cv2.boundingRect(cv2.extractChannel(dizi(ara), 3))
+            sonuc = None
             if gw:
                 ara = ara.copy(x, y, gw, gh)
                 ara.setDevicePixelRatio(o)
                 _kirpilanlari_ciz(dizi(ara), ara, ustundekiler, T1 * QTransform.fromTranslate(-x / o, -y / o), oran)
-                ara.setDevicePixelRatio(1)
-            basla(im)
-            if gw:
-                c.save()
-                c.resetTransform()
-                c.scale(1 / o, 1 / o)
-                c.setOpacity(k.opaklik)
-                c.setCompositionMode(KARISIM[k.karisim])
-                c.drawImage(x - 1, y - 1, ara)
-                c.restore()
-            continue
-        a = dizi(ara)
-
-        def kirpilanlar(a):
-            if ustundekiler:
-                _kirpilanlari_ciz(a, ara, ustundekiler, T1, oran)
-        if k.stil:
-            r = (k.matris() * T1).mapRect(k.dolu_yer()) if k.stil["gecis"]["ac"] or k.stil["desen"]["ac"] else None
-            a[:] = efekt.stil_uygula(a, k.stil, math.hypot(T.m11(), T.m12()) * o, kirpilanlar, r and [v * o for v in r.getRect()])
+                sonuc = ara, x - 1, y - 1
         else:
-            kirpilanlar(a)
-        ara = ara.copy(1, 1, w, im.height())
-        if k.sinir:
+            sonuc = _efektli(k, ustundekiler, T, oran, o, im.rect(), bellek)
+        if sonuc and k.sinir:
+            ara, x, y = sonuc
+            yer = QRect(x, y, ara.width(), ara.height()) & im.rect()
+            x, y, gw, gh = yer.getRect()
+            ara = ara.copy(yer.translated(-sonuc[1], -sonuc[2]))
             b = dizi(ara)
-            b[:] = carp(b, sinir.maske(b, dizi(im)[:, :w], k.sinir))
+            b[:] = carp(b, sinir.maske(b, dizi(im)[y:y + gh, x:x + gw], k.sinir))
+            sonuc = ara, x, y
         basla(im)
-        c.save()
-        c.resetTransform()
-        c.setOpacity(k.opaklik)
-        c.setCompositionMode(KARISIM[k.karisim])
-        c.drawImage(QPointF(0, 0), ara)
-        c.restore()
+        if sonuc:
+            ara, x, y = sonuc
+            c.save()
+            c.resetTransform()
+            c.setOpacity(k.opaklik)
+            c.setCompositionMode(KARISIM[k.karisim])
+            ara.setDevicePixelRatio(o)
+            c.drawImage(QPointF(x / o, y / o), ara)
+            c.restore()
     c.end()
 
 
@@ -1178,9 +1247,12 @@ class Birlesim:
     hazır resimden gelir, boyarken yalnız fırçanın değdiği yer yeniden çizilir."""
 
     def __init__(self):
+        self.efektler = EfektBellegi()
         self.birak()
 
-    def birak(self):
+    def birak(self, efektler=True):
+        if efektler:
+            self.efektler.d.clear()
         self.ortam = self.im = self.alt = self.ara = self.kagit = self.boyanan = None
         self.imzalar, self.kesim = [], 0  # alt: ilk kesim tane katmanın resmi; ara: her çizimde yeniden kullanılan yüzey; kagit: zemin
 
@@ -1198,14 +1270,15 @@ class Birlesim:
             i -= 1
         return i
 
-    def al(self, katmanlar, T, alan, boy, o, olcek, zemin, kagit, boyanan=None, kirli=None):
+    def al(self, katmanlar, T, alan, boy, o, olcek, zemin, kagit, boyanan=None, kirli=None, kayan=()):
         """boy: ekran pikseli (en, boy), o: pikselin mantıksal piksele oranı. boyanan: süren vuruşun katmanı, tam boydan çizilir.
-        kirli: son çizimden beri boyanan yer, katmanın kendi koordinatında; bilinmiyorsa None."""
+        kirli: son çizimden beri boyanan yer, katmanın kendi koordinatında; bilinmiyorsa None. kayan: sürüklenen katmanlar."""
         ortam = boy, o, olcek, T.m11(), T.m12(), T.m21(), T.m22(), T.dx(), T.dy(), alan.getRect(), zemin.rgba()
         if ortam != self.ortam:
-            self.birak()
+            self.birak(False)  # görünüm kayınca efektler yerinde durur
             self.ortam = ortam
-        imzalar = [(k.imza(), k is boyanan) for k in katmanlar]
+        self.efektler.kayan = {id(k) for k in kayan if k.stil or k.sinir}
+        imzalar = [(k.imza(), k is boyanan, id(k) in self.efektler.kayan) for k in katmanlar]
         if self.im and imzalar == self.imzalar:
             return self.im
         eski, i = self.imzalar, 0
@@ -1213,7 +1286,7 @@ class Birlesim:
             i += 1
 
         def ciz(im, L, dx=0, dy=0):
-            katmanlari_ciz(im, L, T * QTransform.fromTranslate(-dx / o, -dy / o), alan.translated(-dx / o, -dy / o), lambda k: 1.0 if k is boyanan else olcek)
+            katmanlari_ciz(im, L, T * QTransform.fromTranslate(-dx / o, -dy / o), alan.translated(-dx / o, -dy / o), lambda k: 1.0 if k is boyanan else olcek, self.efektler)
 
         def yuzey(kaynak=None):
             im = QImage(kaynak) if kaynak else bos(*boy)
@@ -1228,9 +1301,11 @@ class Birlesim:
             self.kesim = kesim
         yer = None
         if kirli is not None and self.im and boyanan is self.boyanan and len(eski) == len(imzalar) and eski[i][0][0] == imzalar[i][0][0] \
-                and eski[i][1] and imzalar[i][1] and eski[i + 1:] == imzalar[i + 1:] and not any(k.stil for k in katmanlar[self.kesim:]):  # efekt çevre piksellere bakar
+                and eski[i][1] and imzalar[i][1] and eski[i + 1:] == imzalar[i + 1:]:
             r = (boyanan.matris() * T).mapRect(kirli)
-            yer = QRectF(r.x() * o, r.y() * o, r.width() * o, r.height() * o).toAlignedRect().adjusted(-3, -3, 3, 3) & self.im.rect()
+            yer = QRectF(r.x() * o, r.y() * o, r.width() * o, r.height() * o).toAlignedRect()
+            n = 3 + (efekt.menzil(boyanan.stil, math.hypot(T.m11(), T.m12()) * o) if boyanan.stil else 0)  # efekt çevre piksellere bakar
+            yer = yer.adjusted(-n, -n, n, n) & self.im.rect()
         if yer is None:
             yer = QRect(0, 0, *boy)
             if not self.im:
@@ -1673,7 +1748,9 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
 
     def __init__(self):
         super().__init__()
-        self.tekerlek = gecis.Akici(self, lambda adim, yer: self.yakinlas(self.olcek() * 1.25 ** adim, yer))
+        self.tekerlek = gecis.Akici(self, self._tekerle)
+        self.netles = QTimer(self, singleShot=True, interval=120, timeout=self.update)
+        self.cizilen = None             # hazır görüntünün çizildiği görünüş ve kaç saniye sürdüğü
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.w = self.h = 0
@@ -1765,11 +1842,26 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
                 if len(n) > 2:
                     yol.addPolygon(QPolygonF([QPointF(x + 0.5, y + 0.5) for x, y in n[:, 0]]))
                     yol.closeSubpath()
-            self._sinir = anahtar, yol
+            self._sinir = anahtar, yol if yol.elementCount() < 6000 else self._cok_parcali(m)
         return self._sinir[1]
 
     @staticmethod
+    def _cok_parcali(m):
+        """Binlerce parçalı seçimin (renk aralığı) sınırı: çizgi olarak çizmek saniyeler sürerdi, sınır pikselleri dört renk adımıyla hazırlanır."""
+        ic = (m > 127).astype(np.uint8)
+        y, x = np.nonzero(ic - cv2.erode(ic, np.ones((3, 3), np.uint8), borderType=cv2.BORDER_REPLICATE))
+        kareler = []
+        for adim in range(8):
+            im = bos(m.shape[1], m.shape[0])
+            dizi(im)[y, x] = np.where(((x + y - adim) % 8 < 4)[:, None], np.uint8([255] * 4), np.uint8([0, 0, 0, 255]))
+            kareler.append(im)
+        return kareler
+
+    @staticmethod
     def _karincalar(c, yol):
+        if isinstance(yol, list):
+            c.drawImage(QPointF(0, 0), yol[int(time.monotonic() * 5) % len(yol)])
+            return
         c.setBrush(Qt.NoBrush)
         c.setPen(QPen(Qt.black, 1))
         c.drawPath(yol)
@@ -1810,6 +1902,15 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
         self.update()
         self.gorunum.emit()
 
+    def _tekerle(self, adim, yer):
+        self._gorunus_kayiyor()
+        self.yakinlas(self.olcek() * 1.25 ** adim, yer)
+
+    def _gorunus_kayiyor(self):
+        """Çizimi uzun süren belgede yakınlaştırırken ve kaydırırken arada hazır görüntü gösterilir; kısa aralıkla netleşir."""
+        if self.cizilen and self.cizilen[1] > 0.08 and (self.cizilen[1] > 0.2 or not self.netles.isActive()):  # çok ağır belge yalnız durunca netleşir
+            self.netles.start()
+
     def wheelEvent(self, e):
         if self.w:
             self.tekerlek.ekle(e.angleDelta().y() / 120, QPointF(e.pos()), abs(e.angleDelta().y()) < 60)
@@ -1818,6 +1919,10 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
         self.gorunum.emit()
 
     # --- taşıma tutamaçları ---
+
+    def _kayanlar(self):
+        """Şu an fareyle taşınan katmanlar."""
+        return () if self.tut != "tasi" else [k for k, _, _ in self.birlikte_basla] or [self.tutulan]
 
     def _tutamaclar(self):
         k = self.katman()
@@ -2296,6 +2401,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
             q = self.tuvale(pos)
             self.miknatis.git((q.x(), q.y()), self.olcek())
         elif self.tut == "el":
+            self._gorunus_kayiyor()
             self.merkez -= (pos - self.son_ekran) / self.olcek()
             self.son_ekran = pos
             self.gorunum.emit()
@@ -2430,7 +2536,17 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
         alan = T.mapRect(self.alan())
         boyanan = self.katman() if self.tut == "boya" else None  # küçük kopyası her harekette yeniden üretilmesin
         boy = math.ceil(self.width() * o), math.ceil(self.height() * o)
-        c.drawImage(QPointF(0, 0), self.birlesim.al(self.cizilecek(), T, alan, boy, o, self.olcek() * o, zemin, self.kareli, boyanan, self.kirli))
+        if self.netles.isActive() and self.cizilen and self.birlesim.im and not boyanan:
+            c.fillRect(self.rect(), zemin)
+            c.save()
+            c.setTransform(self.cizilen[0].inverted()[0] * T, True)
+            c.drawImage(QPointF(0, 0), self.birlesim.im)
+            c.restore()
+        else:
+            once, ortam = time.perf_counter(), self.birlesim.ortam
+            c.drawImage(QPointF(0, 0), self.birlesim.al(self.cizilecek(), T, alan, boy, o, self.olcek() * o, zemin, self.kareli, boyanan, self.kirli, self._kayanlar()))
+            if ortam is not self.birlesim.ortam:  # görünüş değişti, hepsi baştan çizildi
+                self.cizilen = T, time.perf_counter() - once
         self.kirli = QRectF() if boyanan else None
         self.yan_ciz(c, T)
         c.setRenderHint(QPainter.Antialiasing)

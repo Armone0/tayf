@@ -2028,6 +2028,105 @@ def test_birlesim():
     print("tuval (ms):", ", ".join(f"{ad} {np.median(v):.0f}" for ad, v in sureler.items()))
 
 
+def test_efekt_bellegi():
+    """Efektli katmanlar hazır tutulur: taşırken, altları boyanırken ve kaydırırken sonuç baştan çizilenle aynı kalır."""
+    r = np.random.default_rng(5)
+    foto = cv2.resize(r.integers(0, 255, (12, 18, 3), np.uint8), (1800, 1200), interpolation=cv2.INTER_CUBIC)
+    s = K.Sahne()
+    s.resize(1100, 760)
+    L = [K.Katman("zemin", 900.0, 600.0, K.qimage(foto))]
+    for i, (tur, x) in enumerate((("golge", 250.0), ("kontur", 700.0), ("kabartma", 1100.0), ("ic_golge", 1500.0))):
+        k = K.sekil_katmani(tur, "elips", QPointF(x - 170, 300), QPointF(x + 170, 800), 5, True, QColor.fromHsv(i * 70, 200, 230))
+        k.stil = K.efekt.stil({tur: {"ac": True}, "desen": {"ac": i == 1}, "parilti": {"ac": i == 2}})
+        L.append(k)
+    icinde = K.Katman("içinde", 1500.0, 500.0, K.qimage(foto[:500, :300]))
+    icinde.kirp = True
+    L.append(icinde)
+    boyali = K.Katman("boyalı", 900.0, 900.0, K.qimage(foto[:300, :500]))
+    boyali.stil = K.efekt.stil({"golge": {"ac": True}, "kontur": {"ac": True}})
+    L.append(boyali)
+    s.w, s.h, s.katmanlar, s.aktif = 1800, 1200, L, 1
+
+    def resim():
+        im = K.QImage(s.size(), K.QImage.Format_RGB32)
+        s.render(im)
+        return K.dizi(im)[..., :3].astype(int)
+
+    def ayni(ad, pay=0):
+        yeni = resim()
+        s.birlesim.birak()
+        fark = np.abs(yeni - resim())
+        assert fark.max() <= pay, (ad, fark.max())
+    resim()
+    sayi, asil = [], K.efekt.stil_uygula
+    K.efekt.stil_uygula = lambda *a: (sayi.append(1), asil(*a))[1]
+    try:
+        for degis in (lambda: setattr(L[1], "opaklik", 0.5), lambda: setattr(L[2], "karisim", "Çarp (koyulaştır)"), lambda: setattr(L[0], "y", 610.0)):
+            degis()
+            resim()
+        assert not sayi, "opaklık, karışım ya da alttaki değişince efekt yeniden hesaplanmaz"
+        ayni("bellekten")
+        # taşırken bir kez hesaplanır, bırakınca kesin yerine çizilir
+        sayi.clear()
+        orta = s.gorunus().map(QPointF(L[2].x, L[2].y)).toPoint()
+        s.aktif = 2
+        QTest.mousePress(s, Qt.LeftButton, pos=orta)
+        for i in range(5):
+            suruk(s, orta + QPoint(9 * i + 5, 4 * i + 3))
+            resim()
+        assert len(sayi) <= 2, len(sayi)
+        QTest.mouseRelease(s, Qt.LeftButton, pos=orta + QPoint(41, 19))
+        ayni("bırakınca")
+        # altı ve kendisi boyanırken
+        for sira in (0, L.index(boyali)):
+            s.aktif, s.arac, s.boy = sira, "firca", 60
+            q = s.gorunus().map(QPointF(800, 900)).toPoint()
+            QTest.mousePress(s, Qt.LeftButton, pos=q)
+            resim()
+            for i in range(4):
+                suruk(s, q + QPoint(20 * i, 8 * i))
+                resim()
+            yeni = resim()
+            s.birlesim.birak()
+            fark = np.abs(yeni - resim())
+            assert fark.max() <= 2, (sira, fark.max())
+            QTest.mouseRelease(s, Qt.LeftButton, pos=q + QPoint(60, 24))
+            s.fare = QPointF(-1, -1)
+            ayni("boyayınca")
+    finally:
+        K.efekt.stil_uygula = asil
+    s.yakinlas(2.5, QPointF(300, 300))
+    ayni("yakında")
+    # ağır belgede tekerlekle yakınlaşırken hazır görüntü gösterilir, durunca netleşir
+    s.cizilen = s.cizilen[0], 0.5
+    s._tekerle(0.5, QPointF(300, 300))
+    once = s.birlesim.ortam
+    resim()
+    assert s.netles.isActive() and s.birlesim.ortam is once
+    s.netles.stop()
+    resim()
+    assert s.birlesim.ortam is not once
+    ayni("netleşince")
+    # binlerce parçalı seçim
+    s.sec((r.integers(0, 2, (1200, 1800), np.uint8) * 255))
+    resim()
+    assert isinstance(s._secim_cizgisi(s.gorunus()), list)
+    s.sec(None)
+
+
+def test_buyuk_leke():
+    """Büyük lekede doku küçültülmüş kopyada aranır; yer yine çevresine uyar."""
+    y, x = np.mgrid[0:2400, 0:3200]
+    a = np.dstack([(x / 16).astype(np.uint8), (y / 12).astype(np.uint8), np.full(x.shape, 90, np.uint8)])
+    a = cv2.add(a, np.random.default_rng(1).integers(0, 12, a.shape, np.uint8))
+    asil, m = a.copy(), np.zeros(x.shape, np.uint8)
+    cv2.circle(m, (1600, 1200), 420, 255, -1)
+    a[m > 0] = 255
+    K.islem.leke_sil(a, m)
+    fark = np.abs(a.astype(int) - asil)
+    assert fark[m == 0].max() <= 13 and fark[m > 0].mean() < 16, (fark[m == 0].max(), fark[m > 0].mean())
+
+
 def test_ayar_kareleri():
     """Ayar katmanı kare kare hesaplanır; sonuç bütünüyle hesaplanandan ayırt edilmemeli."""
     r = np.random.default_rng(0)
@@ -2066,7 +2165,7 @@ if __name__ == "__main__":
                       ("kalem", lambda: test_kalem(Path(d), cek)), ("efekt", lambda: test_efekt(Path(d), cek)), ("klasor", lambda: test_klasor(Path(d), cek)), ("psd", lambda: test_psd(Path(d), cek)), ("basinc", test_basinc), ("kirpma", lambda: test_kirpma(Path(d), cek)),
                       ("ic_efekt", lambda: test_ic_efekt(cek)), ("hizli", lambda: test_hizli_secim(cek)), ("sivi", lambda: test_sivi_kilavuz_kavis(Path(d), cek)), ("yenilik", lambda: test_yenilik(Path(d), cek)), ("kutuphane", lambda: test_kutuphane(Path(d), cek)), ("ortak", lambda: test_ortak_proje(Path(d), cek)), ("svg", lambda: test_svg_ve_tiklama(Path(d), cek)), ("bolumler", lambda: test_bolumler(Path(d), cek)), ("arkaplan", lambda: test_arkaplan(Path(d), cek)),
                       ("dar", lambda: (test_dar_pencere(cek), test_secenek_seridi())), ("egitim", lambda: (egitim_dar(cek), test_egitim(cek))),
-                      ("perspektif", lambda: test_perspektif(Path(d), cek)), ("birlesim", lambda: (test_birlesim(), test_ayar_kareleri())))):
+                      ("perspektif", lambda: test_perspektif(Path(d), cek)), ("birlesim", lambda: (test_birlesim(), test_ayar_kareleri(), test_efekt_bellegi())), ("buyuk_leke", test_buyuk_leke))):
             if i % kac == parca - 1 and (not sys.argv[2:] or ad in sys.argv[2:]):
                 f()
                 print("tamam", ad)

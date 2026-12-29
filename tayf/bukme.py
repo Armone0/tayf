@@ -6,8 +6,8 @@ Dolu yer kare bir ağla örtülür. Her düğümün çevresi olabildiğince yaln
 ağın üçgenleri yeni yerlerine taşınır."""
 import cv2
 import numpy as np
-from PyQt5.QtCore import QPointF, Qt
-from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QTransform
+from PyQt5.QtCore import QLineF, QPointF, Qt
+from PyQt5.QtGui import QColor, QImage, QPainter, QPen, QPixmap, QTransform
 from PyQt5.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 import tema
@@ -174,7 +174,7 @@ class _Gorunum(QWidget):
 
     def __init__(self, kukla, arka, arka_T):
         super().__init__()
-        self.k, self.arka, self.arka_T = kukla, arka, arka_T
+        self.k, self.arka, self.arka_T, self.arka_hazir = kukla, arka, arka_T, (None, None)
         self.ag, self.tut, self.secili, self.el = True, None, None, None
         self.yakin, self.kay = 1.0, QPointF()
         h, w = kukla.a.shape[:2]
@@ -206,12 +206,20 @@ class _Gorunum(QWidget):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         s, x, y = self.donusum()
         if self.arka is not None:
-            c.save()
-            c.setTransform(self.arka_T * QTransform(s, 0, 0, s, x, y))
-            c.setOpacity(0.35)
-            c.drawImage(QPointF(0, 0), self.arka)
-            c.restore()
-        o = self.devicePixelRatioF()
+            anahtar, o = (s, x, y, self.width(), self.height()), self.devicePixelRatioF()
+            if self.arka_hazir[0] != anahtar:  # iğne çekerken değişmez
+                r = QPixmap(round(self.width() * o), round(self.height() * o))
+                r.setDevicePixelRatio(o)
+                r.fill(QColor(tema.TUVAL))
+                d = QPainter(r)
+                d.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+                d.setTransform(self.arka_T * QTransform(s, 0, 0, s, x, y), True)
+                d.setOpacity(0.35)
+                d.drawImage(QPointF(0, 0), self.arka)
+                d.end()
+                self.arka_hazir = anahtar, r
+            c.drawPixmap(0, 0, self.arka_hazir[1])
+        o = self.devicePixelRatioF() * (0.5 if self.tut is not None else 1)  # iğne çekilirken yarı ayrıntı yeter; bırakınca netleşir
         w, h = round(self.width() * o), round(self.height() * o)
         a = self.k.ciz(w, h, (s * o, x * o, y * o), self.kucuk, self.oran)
         im = QImage(a.data, w, h, w * 4, QImage.Format_ARGB32_Premultiplied)
@@ -222,8 +230,7 @@ class _Gorunum(QWidget):
             r = QColor(tema.VURGU_QT)
             r.setAlpha(90)
             c.setPen(QPen(r, 1))
-            for i, j in self.k.kenar[self.k.agirlik >= 0.5]:
-                c.drawLine(QPointF(*n[i]), QPointF(*n[j]))
+            c.drawLines([QLineF(*a, *b) for a, b in n[self.k.kenar[self.k.agirlik >= 0.5]].tolist()])  # tek tek çizmek çekerken takılıyordu
         for i, g in enumerate(self.k.igneler):
             q = QPointF(g[1][0] * s + x, g[1][1] * s + y)
             c.setPen(QPen(Qt.white, 4))

@@ -2,6 +2,17 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Değişti
+
+- **Ülgen büyük fotoğrafta kasmıyor:** gölge, dış çizgi, kabartma gibi efektler yaklaşık beş kat hızlı hesaplanır ve katman değişmedikçe hazır tutulur. Efektli katmanı sürüklemek, altındaki fotoğrafı boyamak ve opaklığını değiştirmek artık takılmaz; ağır belgede yakınlaşırken görüntü hemen gelir, durunca netleşir.
+- **Büyük lekeyi silmek saniyeler sürmez**, sonuç aynıdır. Çok parçalı (renk aralığı) seçim tuvali dondurmaz; sihirli değnek, mıknatıslı kement ve kukla bükme de hızlandı.
+
+### Düzeltildi
+
+- **Ülgen'de ekranın kenarındaki gölge:** yakınlaşınca katmanın görünmeyen parçasından gelen gölge ve parıltı eksik çiziliyordu.
+
 ## [2.39] - 2026-12-29
 
 ### Değişti
