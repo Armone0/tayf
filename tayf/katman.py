@@ -32,6 +32,7 @@ import agrenk
 import arkaplan
 import akis
 import desen
+import dil
 import dosya
 import efekt
 import egri
@@ -2743,7 +2744,7 @@ class Studyo(klasor.Klasorlu, AnaPencere):
         kartlar, v = v, kart(v, "Görünüm")
         self.vektor_renk = {}
         for alan, ad in (("dolgu", "Dolgu"), ("cizgi", "Kenar")):
-            kutu_, b = QCheckBox(ad), QPushButton(" Renk")
+            kutu_, b = QCheckBox(dil.c(ad, "sekil")), QPushButton(" Renk")
             kutu_.clicked.connect(lambda ac, a=alan: self._vektor_yaz(**{a: self.s.renk.name() if ac else None}))
             b.setAccessibleName(f"{ad} rengi")
             b.clicked.connect(lambda _, a=alan, t=f"{ad} rengi": self._vektor_renk(a, t))
@@ -4528,7 +4529,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
                 self.s.aktif = i
                 self._yazi_duzenle(k)
                 return
-        d = YaziPenceresi(self, {"metin": "Yazı", "font": "Segoe UI", "boy": max(12, round(self.s.h / 12)),
+        d = YaziPenceresi(self, {"metin": dil.c("Yazı"), "font": "Segoe UI", "boy": max(12, round(self.s.h / 12)),
                                  "renk": self.s.renk.name(), "kalin": True, "italik": False})
         if d.exec_() == QDialog.Accepted and d.deger()["metin"]:
             self.yazi_ekle(d.deger(), q)

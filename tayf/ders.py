@@ -12,6 +12,7 @@ from PyQt5.QtCore import QPoint, QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QPainter, QPen, QPixmap
 from PyQt5.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+import dil
 import dosya
 import islem
 import tema
@@ -62,6 +63,7 @@ class Karsi(QWidget):
         c.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         x, tam = self.yer * self.width(), QRectF(self.rect())
         for (ad, im), alan, sag in zip(self.resimler, (QRectF(0, 0, x, tam.height()), QRectF(x, 0, tam.width() - x, tam.height())), (False, True)):
+            ad = dil.c(ad)
             c.save()
             c.setClipRect(alan)
             c.drawImage(tam, im)

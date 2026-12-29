@@ -11,6 +11,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QCursor, QFont, QPixmap
 from PyQt5.QtWidgets import QColorDialog, QComboBox, QFontComboBox, QHBoxLayout, QInputDialog, QMenu, QMessageBox, QPushButton
 
+import dil
 import dosya
 import tasarim as T
 import tema
@@ -308,7 +309,7 @@ class MarkaBolumu:
         self._stilleri_goster()
 
         def es(a, b):
-            ust, alt = T.yazi(a, 0, 0, 500, 54 if len(a) > 12 else 74, tema.YAZI, a), T.yazi(f"{b} ile", 0, 0, 500, 40, tema.YAZI2, b)
+            ust, alt = T.yazi(a, 0, 0, 500, 54 if len(a) > 12 else 74, tema.YAZI, a), T.yazi(dil.c(f"{b} ile"), 0, 0, 500, 40, tema.YAZI2, b)
             ust.y, alt.y = 72, 170  # satır yüksekliği yazı tipine göre değişir, ortaları aynı çizgide durur
             return ciz([ust, alt], 500, 224, 116, 52)
         d.addWidget(Izgara("Yakışan yazı tipleri", 2, [Kutucuk(f"{a} ve {b}", lambda a=a, b=b: es(a, b), lambda _, a=a, b=b: self.esi_uygula(a, b), 128, 62, birak=False)
@@ -348,7 +349,7 @@ class MarkaBolumu:
         yazilar = [k for k in self._hedefler() if k.yazi and not k.kilit] if self.s.katman() else []
         if not yazilar:
             y = T.stil_yazisi(s, self.s.w, self.s.h)
-            self._metin_koy({**y, "metin": "Yazın"}, None)
+            self._metin_koy({**y, "metin": dil.c("Yazın")}, None)
             return
         self._bekleyeni_yaz()
         for k in yazilar:

@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QAbstractSp
                              QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
                              QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
+import dil
 import dosya
 import gecis
 import pdf
@@ -598,7 +599,7 @@ class Gorunum(QAbstractScrollArea):
             if j is not None and self.sayfalar[i].ekler[j]["tur"] == "yazi":
                 self.sec((i, j))
             else:
-                y = pdf.yazi_olc(pdf.ek("yazi", metin="Yazı", **self.stil["yazi"]))
+                y = pdf.yazi_olc(pdf.ek("yazi", metin=dil.c("Yazı"), **self.stil["yazi"]))
                 r = _dondur(QPointF(y["en"] / 2, 0), -self.sayfalar[i].aci) + q
                 self.ek_koy(i, {**y, "x": r.x() - y["en"] / 2, "y": r.y() - y["boy"] / 2, "aci": -self.sayfalar[i].aci % 360})
             self.yazi_eklendi.emit()
@@ -830,7 +831,7 @@ class ImzaTuvali(QWidget):
             pdf.ek_ciz(c, self.ek())
         else:
             c.setPen(QColor("#8a8a8a"))
-            c.drawText(self.rect(), Qt.AlignCenter, "Buraya fareyle imzanı at")
+            c.drawText(self.rect(), Qt.AlignCenter, dil.c("Buraya fareyle imzanı at"))
 
 
 class ImzaPenceresi(QDialog):
@@ -1340,7 +1341,7 @@ class PdfPenceresi(AnaPencere):
         for k, ad in (("sol", "Sola yasla"), ("orta", "Ortala"), ("sag", "Sağa yasla")):
             self.y_hiza.addItem(ad, k)
         self.y_hiza.activated.connect(lambda _: self._oz(hiza=self.y_hiza.currentData()))
-        self.y_kalin, self.y_italik = QPushButton("K", checkable=True), QPushButton("İ", checkable=True)
+        self.y_kalin, self.y_italik = QPushButton(dil.c("K", "kalin"), checkable=True), QPushButton(dil.c("İ", "italik"), checkable=True)
         for b, ad in ((self.y_kalin, "Kalın"), (self.y_italik, "İtalik")):
             f = b.font()
             f.setBold(True)

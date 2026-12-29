@@ -2,7 +2,7 @@
 
 [Türkçe](ozellikler.md) · [Home](../README.md) · [AI assistants](ai-assistants.md) · [Known limits](#known-limits)
 
-The interface is in Turkish for now, so menu names on this page are given in Turkish with their meaning.
+The interface is available in English and Turkish. Tayf follows the Windows language; to change it, open **Settings > General and Files > Language**. Menu names on this page are given in Turkish with their meaning.
 
 [Main menu](#main-menu-and-shared-features) · [Ayzıt: photo](#ayzıt-photo) · [Ülgen: layers](#ülgen-layers) · [Umay: design](#umay-design) · [Tulpar: vector](#tulpar-vector) · [Mergen: pixel art](#mergen-pixel-art) · [Akana: whiteboard](#akana-whiteboard) · [Ulukayın: pages](#ulukayın-pages) · [Bitig: PDF](#bitig-pdf) · [Korkut: music](#korkut-music) · [Alaz: converter](#alaz-converter) · [Tepegöz: video](#tepegöz-video)
 
@@ -16,6 +16,7 @@ The interface is in Turkish for now, so menu names on this page are given in Tur
 - `F8` and `F7` hide the left and right panels.
 - `Ctrl+P` prints: fit to paper, actual size or as a booklet (not in Korkut and Tepegöz).
 - Five themes, five accent colors, and shortcuts you can change.
+- English and Turkish interface.
 
 ## Ayzıt: photo
 
@@ -56,7 +57,7 @@ The interface is in Turkish for now, so menu names on this page are given in Tur
 
 <img src="ekran/tasarim.jpg" alt="Umay: a concert poster, with templates on the left and text settings on the right" width="100%">
 
-- **52 templates:** posts, stories, video covers, slides, invitations, posters, business cards, résumés, menus, calendars, wallpapers, album and book covers. Template text is in Turkish
+- **52 templates:** posts, stories, video covers, slides, invitations, posters, business cards, résumés, menus, calendars, wallpapers, album and book covers. Template text follows the interface language
 - **More than 160 elements:** shapes, photo frames, stickers, lines, ornaments and icons
 - **Cut an element out of a photo:** click an object and it becomes a separate element with a transparent background
 - **Text:** ready-made text sets, 9 effects such as shadow, neon and outline, curved text, font pairs

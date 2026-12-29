@@ -18,6 +18,7 @@ from PyQt5.QtGui import QCursor, QGuiApplication
 from PyQt5.QtNetwork import QLocalServer, QLocalSocket
 from PyQt5.QtWidgets import QApplication
 
+import dil
 import gecis
 import halka
 import tema
@@ -273,6 +274,9 @@ class Bekci(QObject):
         s = QSettings(str(self.veri / "ayarlar.ini"), QSettings.IniFormat)
         ad, vurgu = s.value("tema", "obsidyen"), s.value("vurgu", "amber")
         tema.uygula(ad if ad in tema.TEMALAR else "obsidyen", vurgu if vurgu in tema.VURGULAR else "amber")
+        k = dil.secili(s.value("dil", ""))
+        if k != dil.KOD:
+            dil.yukle(k)
         gecis.ANIMASYON = {"acik": True, "kapali": False}.get(s.value("animasyon", ""))
         q = q or QCursor.pos()
         ekran = (QGuiApplication.screenAt(q) or QGuiApplication.primaryScreen()).availableGeometry()

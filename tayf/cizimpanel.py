@@ -3,6 +3,7 @@
 """Tulpar'ın sağ paneli: yalnız seçili olana yarayan ayarlar görünür, az kullanılanlar "Diğer ayarlar"ın içindedir (Akana ile aynı düzen)."""
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton
 
+import dil
 import tema
 import yaziefekt
 from parcalar import Kaydirici, kart
@@ -35,7 +36,7 @@ class SadePanel:
         d = kart(v, "Dolgu")
         self.dolgu_renk = Renkler("Renk", ("", *PALET))
         self.dolgu_renk.secildi.connect(self._dolgu_yaz)
-        self.dolgu_tur = Secenekler("Tür", (("duz", "Düz", None), ("gecis", "Geçiş", None), ("desen", "Desen", None), ("ag", "Ağ", None), ("foto", "Foto", None)))
+        self.dolgu_tur = Secenekler("Tür", (("duz", dil.c("Düz", "cizgi"), None), ("gecis", "Geçiş", None), ("desen", "Desen", None), ("ag", "Ağ", None), ("foto", "Foto", None)))
         for tur, ipucu in (("duz", "Tek renk"), ("gecis", "Bir renkten ötekine yumuşak geçiş"), ("desen", "Hazır ya da kendi desenin"),
                            ("ag", "Ağ geçişi: şeklin üstündeki renk noktaları birbirine karışır"), ("foto", self.foto_d.toolTip())):
             self.dolgu_tur.d[tur].setToolTip(ipucu)

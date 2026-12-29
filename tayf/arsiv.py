@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+import dil
 import dosya
 
 EN_COK = 20000
@@ -154,7 +155,7 @@ def an(k):
 
 
 def _ay(k):
-    return f"{AYLAR[int(an(k)[5:7]) - 1]} {an(k)[:4]}"
+    return f"{dil.c(AYLAR[int(an(k)[5:7]) - 1])} {an(k)[:4]}"
 
 
 SIRALAR = [  # (ad, sıralama anahtarı, büyükten küçüğe mi, grup başlığı)

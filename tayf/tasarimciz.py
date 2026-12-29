@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QAction, QActionGroup, QApplication, QButtonGroup, 
                              QDockWidget, QFileDialog, QFontComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                              QPlainTextEdit, QProgressDialog, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QToolBar, QVBoxLayout, QWidget)
 
+import dil
 import dosya
 import tasarim as T
 import tasarimal
@@ -414,7 +415,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, MockupBolumu, Sayfa):
             b.setAccessibleName(ipucu)
             s.addWidget(b)
             return b
-        self.y_kalin, self.y_italik = dugme("K", None, "Kalın"), dugme("İ", None, "İtalik")
+        self.y_kalin, self.y_italik = dugme(dil.c("K", "kalin"), None, "Kalın"), dugme(dil.c("İ", "italik"), None, "İtalik")
         for b, alan in ((self.y_kalin, "kalin"), (self.y_italik, "italik")):
             y = b.font()
             y.setBold(True)
@@ -671,7 +672,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, MockupBolumu, Sayfa):
 
         def ara(metin):
             m = duz(metin.strip())
-            self.oge_yok.setVisible(not sum([z.suz(lambda k: m in duz(k.ad)) for z in self.oge_izgara]))
+            self.oge_yok.setVisible(not sum([z.suz(lambda k: m in duz(dil.ikisi(k.ad))) for z in self.oge_izgara]))
         self.oge_ara.textChanged.connect(ara)
 
     # --- görselden çıkarılan öğeler ---
@@ -984,7 +985,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, MockupBolumu, Sayfa):
     def _metin_koy(self, y, q):
         en, (x, orta) = self.s.w * 0.8, self._yer(q)
         ek = {a: v for a, v in y.items() if a not in ("metin", "boy", "renk", "font", "kalin")}
-        k = T.yazi(y["metin"], x - en / 2, 0, en, max(4, round(y["boy"])), y.get("renk") or T.yazi_rengi(self.s.katmanlar), y["font"], y["kalin"], **ek)
+        k = T.yazi(dil.c(y["metin"]), x - en / 2, 0, en, max(4, round(y["boy"])), y.get("renk") or T.yazi_rengi(self.s.katmanlar), y["font"], y["kalin"], **ek)
         k.y = orta
         self._koy([k])
         self._metne_gec()
@@ -1009,7 +1010,7 @@ class Tasarim(MarkaBolumu, HareketBolumu, MockupBolumu, Sayfa):
         """Yazıya çift tıklayınca sağdaki metin kutusuna geçilir; Yazı aracıyla boş yere tıklamak yeni yazı koyar."""
         i = next((i for i in reversed(range(len(self.s.katmanlar))) if (k := self.s.katmanlar[i]).yazi and k.gorunur and not k.kilit and k.isabet(q, 0)), None)
         if i is None:
-            self._metin_koy({"metin": "Metin", "boy": 0.05 * min(self.s.w, self.s.h), "kalin": False, "font": "Montserrat"}, q)
+            self._metin_koy({"metin": dil.c("Metin"), "boy": 0.05 * min(self.s.w, self.s.h), "kalin": False, "font": "Montserrat"}, q)
             return
         self._arac("tasi")
         self.s.tiklandi.emit(i)

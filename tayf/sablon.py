@@ -7,6 +7,7 @@ from PyQt5.QtCore import QPointF, QSize, Qt
 from PyQt5.QtGui import QColor, QIcon, QImage, QPainter, QPixmap, QTransform
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QLabel, QListWidget, QListWidgetItem, QMessageBox, QVBoxLayout
 
+import dil
 import ikon
 from katman import Katman, bos, katmanlari_ciz, sekil_katmani, vektor_katmani, yoldan
 from sayfa import BILGI, KUTU, NUMARA, Metin, sayfa_katmanlari
@@ -35,6 +36,7 @@ def _ikon(ad, x, y, boy, renk):
 
 
 def _yazi(metin, x, y, boy, renk, kalin=False, sinif=Katman, **ek):
+    metin = metin if metin == NUMARA else dil.c(metin)
     return sinif(metin.split("\n")[0][:24], x, y,
                  yazi={"metin": metin, "font": "Segoe UI", "boy": boy, "renk": renk, "kalin": kalin, "italik": False, **ek})
 

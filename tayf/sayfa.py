@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (QAction, QCheckBox, QComboBox, QDialog, QDialogButt
                              QVBoxLayout, QWidget)
 
 import akis
+import dil
 import dosya
 import hareket
 import matbaa
@@ -1513,7 +1514,7 @@ class Sayfa(DuzenStudyo):
         if any(k.yazi and k.gorunur and k.isabet(q, 0) for k in self.s.katmanlar):
             super()._yazi_tikla(q)
             return
-        d = YaziPenceresi(self, {"metin": "Yazı", "font": "Segoe UI", "boy": max(4, round(self.s.w / 50)),
+        d = YaziPenceresi(self, {"metin": dil.c("Yazı"), "font": "Segoe UI", "boy": max(4, round(self.s.w / 50)),
                                  "renk": self.s.renk.name(), "kalin": False, "italik": False})
         if d.exec_() == QDialog.Accepted and d.deger()["metin"]:
             self.yazi_ekle(d.deger(), q)

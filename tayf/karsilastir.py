@@ -5,6 +5,7 @@ from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QKeySequence, QPainter, QPen
 from PyQt5.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QShortcut, QVBoxLayout, QWidget
 
+import dil
 import gecis
 import islem
 import tema
@@ -81,7 +82,7 @@ class Goz(QWidget):
             c.drawImage(k, resim, QRectF(resim.rect()))
         else:
             c.setPen(QColor(tema.YAZI2))
-            c.drawText(self.rect(), Qt.AlignCenter | Qt.TextWordWrap, self.yazi)
+            c.drawText(self.rect(), Qt.AlignCenter | Qt.TextWordWrap, dil.c(self.yazi))
         c.setPen(QPen(QColor(tema.VURGU if self.etkin else tema.KENAR), 2))
         c.drawRect(self.rect().adjusted(1, 1, -1, -1))
 

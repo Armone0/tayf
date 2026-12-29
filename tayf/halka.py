@@ -11,6 +11,7 @@ from PyQt5.QtCore import QElapsedTimer, QEvent, QPointF, QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QRadialGradient
 from PyQt5.QtWidgets import QApplication, QWidget
 
+import dil
 import gecis
 import tema
 
@@ -44,6 +45,7 @@ def dilim_yolu(r0, r1, a0, a1):
 
 
 def yazi(c, r, metin, boy, renk, kalin=False):
+    metin = dil.c(metin)
     f = QFont("Segoe UI")
     f.setPixelSize(boy)
     f.setWeight(QFont.DemiBold if kalin else QFont.Normal)

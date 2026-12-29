@@ -4,6 +4,7 @@
 import json
 import math
 
+import dil
 import tahta as T
 
 SARI, MAVI, YESIL, PEMBE = T.DOLGULAR[1], T.DOLGULAR[4], T.DOLGULAR[2], T.DOLGULAR[0]
@@ -158,7 +159,7 @@ def tahta_kur(kur, zemin):
     L = kur()
     if len({o.id for o in L}) < len(L):
         L = [o._replace(id=i) for i, o in enumerate(L, 1)]
-    return [o._replace(tohum=o.id * 7919, cizgi=T.uyan(o.cizgi, zemin), dolgu=T.uyan(o.dolgu, zemin)) for o in L]
+    return [o._replace(metin=dil.c(o.metin), tohum=o.id * 7919, cizgi=T.uyan(o.cizgi, zemin), dolgu=T.uyan(o.dolgu, zemin)) for o in L]
 
 
 def hazirla(ogeler, stil, zemin):
@@ -168,7 +169,7 @@ def hazirla(ogeler, stil, zemin):
         d = {k: stil[k] for k in ("cizgi", "kalinlik", "stil", "puruz", "opaklik") if getattr(o, k) == V[k]}
         if not o.dolgu and not T.cizgi_mi(o) and o.w * o.h > 0.4 * ogeler[0].w * ogeler[0].h:  # ekrandaki düğme gibi küçük parçalar boş kalır
             d.update(dolgu=stil["dolgu"], doku=stil["doku"])
-        o = o._replace(id=i, tohum=i * 7919, tip=stil["tip"], grup=1 if len(ogeler) > 1 else 0, **d)
+        o = o._replace(id=i, metin=dil.c(o.metin), tohum=i * 7919, tip=stil["tip"], grup=1 if len(ogeler) > 1 else 0, **d)
         L.append(o._replace(cizgi=T.uyan(o.cizgi, zemin), dolgu=T.uyan(o.dolgu, zemin)))
     return L
 

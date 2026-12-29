@@ -6,6 +6,7 @@ from PyQt5.QtGui import QColor, QPen, QPolygonF
 from PyQt5.QtWidgets import QComboBox, QMenu, QPushButton
 
 import beste
+import dil
 import sahne
 import tema
 from muzikparca import Resimli, Sor, nota_adi
@@ -55,7 +56,7 @@ class SahneGorunumu(Resimli):
             if var:
                 self._ucgen(c, r.x() + 13, r.center().y(), tema.YAZI)
             c.setPen(QColor(tema.YAZI if var else tema.YAZI3))
-            c.drawText(r.adjusted(24, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, c.fontMetrics().elidedText(s["adlar"].get(str(j)) or f"Sahne {j + 1}", Qt.ElideRight, int(r.width() - 28)))
+            c.drawText(r.adjusted(24, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, c.fontMetrics().elidedText(dil.c(s["adlar"].get(str(j)) or f"Sahne {j + 1}"), Qt.ElideRight, int(r.width() - 28)))
         for i in range(sahne.SATIR):
             r = self.kutu(i, 0)
             r = QRectF(8, r.y(), self.SOL - 14, r.height())
@@ -66,7 +67,7 @@ class SahneGorunumu(Resimli):
             c.drawRect(QRectF((r.x() + 9) if s["satirlar"] else r.center().x() - 4, r.center().y() - 4, 8, 8))
             if ad := s["satirlar"].get(str(i)):
                 c.setPen(QColor(tema.YAZI))
-                c.drawText(r.adjusted(24, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, c.fontMetrics().elidedText(ad, Qt.ElideRight, int(r.width() - 28)))
+                c.drawText(r.adjusted(24, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, c.fontMetrics().elidedText(dil.c(ad), Qt.ElideRight, int(r.width() - 28)))
             for j in range(sahne.SUTUN):
                 r, h = self.kutu(i, j), dolu.get((i, j))
                 ust = self.uzerinde == (i, j)
@@ -89,7 +90,7 @@ class SahneGorunumu(Resimli):
                 ek = {1: "bir kez", 2: "sonra sıradaki"}.get(h["bitince"], "")
                 if h.get("nota") is not None:
                     ek = f"{nota_adi(h['nota'])}{', ' + ek if ek else ''}"
-                m = c.fontMetrics()
+                ad, ek, m = dil.c(ad), dil.c(ek), c.fontMetrics()
                 if r.height() < 40 or not ek:
                     c.drawText(r.adjusted(24, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, m.elidedText(ad + (f" · {ek}" if ek else ""), Qt.ElideRight, int(r.width() - 28)))
                 else:

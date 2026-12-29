@@ -12,6 +12,7 @@ from PyQt5.QtGui import QColor, QFont, QIcon, QImage, QKeySequence, QLinearGradi
 from PyQt5.QtWidgets import (QAction, QApplication, QDockWidget, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QListWidget, QMainWindow, QMenu, QPushButton, QSizePolicy,
                              QSlider, QStyledItemDelegate, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
+import dil
 import gecis
 import islem
 import tema
@@ -125,7 +126,7 @@ class AnaPencere(Kisayollu, QMainWindow):
         b, m = self.bildirim, self.centralWidget().geometry()
         b.yol, b.islev = yol, dugme and dugme[1]
         b.goster.setText(dugme[0] if dugme else "Klasörde göster")
-        b.yazi.setText(b.yazi.fontMetrics().elidedText(metin, Qt.ElideMiddle, max(120, m.width() - 220)))
+        b.yazi.setText(b.yazi.fontMetrics().elidedText(dil.c(metin), Qt.ElideMiddle, max(120, m.width() - 220)))
         b.goster.setVisible(bool(yol or dugme))
         b.adjustSize()
         b.move(m.center().x() - b.width() // 2, m.top() + 16)
@@ -339,7 +340,7 @@ def kart(d, baslik="", *sagda):
     k.setContentsMargins(10, 8, 9, 10)
     k.setSpacing(5)
     if baslik:
-        w.baslik = b = QLabel(baslik.replace("i", "İ").upper(), objectName="kartbaslik")
+        w.baslik = b = QLabel((baslik if dil.KOD != "tr" and dil.c(baslik) == baslik else baslik.replace("i", "İ")).upper(), objectName="kartbaslik")
         b.setAccessibleName(baslik)
         f = b.font()
         f.setLetterSpacing(QFont.AbsoluteSpacing, 1)
@@ -1216,7 +1217,7 @@ class Tuval(QWidget):
             c.setBrush(QColor(0, 0, 0, 150))
             c.drawRoundedRect(r, 4, 4)
             c.setPen(Qt.white)
-            c.drawText(r, Qt.AlignCenter, ad)
+            c.drawText(r, Qt.AlignCenter, dil.c(ad))
         c.setBrush(Qt.NoBrush)
 
     def _leke_ciz(self, c):

@@ -7,6 +7,7 @@ from PyQt5.QtCore import QSettings, Qt
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+import dil
 import tema
 
 AYARLAR, KOMUT_ARA = "Ctrl+,", "Ctrl+K"  # her modülde aynıdır, değiştirilmez
@@ -151,7 +152,7 @@ class Kisayollar(QWidget):
             var = False
             for j in range(g.childCount()):
                 o = g.child(j)
-                o.setHidden(m not in o.text(0).casefold())
+                o.setHidden(m not in dil.ikisi(o.text(0)).casefold())
                 var |= not o.isHidden()
             g.setHidden(not var)
 

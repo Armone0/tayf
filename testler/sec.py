@@ -22,7 +22,7 @@ GRUPLAR = [
     ["test_uygulama.py"],
     ["test_islem.py", "test_coklu.py"],
     ["test_yapay.py", "test_canli.py"],
-    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py", "test_yazdir.py"],
+    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py", "test_yazdir.py", "test_dil.py"],
 ]
 
 # Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
@@ -91,6 +91,9 @@ def sec(degisen):
             yol = "tayf/mockup.py"
         if yol.startswith("tayf/ders_foto/"):  # yalnız ders.py okur
             yol = "tayf/ders.py"
+        if yol.startswith("tayf/dil/"):  # sözlük
+            secilen.add("test_dil.py")
+            continue
         if belge(yol):
             continue
         if duzen(yol):
@@ -100,6 +103,8 @@ def sec(degisen):
         if not bagli:
             return set(bag)
         secilen |= bagli
+        if yol.startswith("tayf/") and yol.endswith(".py"):  # yeni yazının İngilizcesi de var mı
+            secilen.add("test_dil.py")
     return secilen
 
 

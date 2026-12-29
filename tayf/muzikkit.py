@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel
 
 import beste
 import calgi
+import dil
 import dosya
 import vst
 import kayitli
@@ -114,7 +115,7 @@ class PedPaneli(QWidget):
         tema.menu_tak(self.ses, P._hazir_menusu(QMenu(self.ses), self.ses_sec, True, kit=False))
         d.addWidget(self.ses)
         for ad, etiket, az, cok, ilk in (("duzey", "Düzey", 0, 125, 100), ("pan", "Yön", -100, 100, 0), ("perde", "Perde (yarım ses)", -48, 48, 0)):
-            o = self.o[ad] = Kaydirici(etiket, az, cok, 1, ilk, arac=ad == "duzey")
+            o = self.o[ad] = Kaydirici(dil.c(etiket, "ses"), az, cok, 1, ilk, arac=ad == "duzey")
             o.degisti.connect(lambda x, ad=ad: self._yaz(ad, int(x)))
             d.addWidget(o)
         self.grup = QComboBox()
@@ -247,7 +248,7 @@ class _Liste(QDialog):
         sozler, etiket = self.ara.text().replace("I", "ı").replace("İ", "i").lower().split(), self.etiket.currentText() if self.etiket.currentIndex() > 0 else None
         self.liste.clear()
         for yazi, e, veri in self.satirlar:
-            m = f"{yazi} {e}".replace("I", "ı").replace("İ", "i").lower()
+            m = f"{dil.ikisi(yazi)} {dil.ikisi(e)}".replace("I", "ı").replace("İ", "i").lower()
             if all(s in m for s in sozler) and etiket in (None, e):
                 i = QListWidgetItem(yazi if etiket or not e else f"{yazi}   ·   {e}")
                 i.setData(Qt.UserRole, veri)

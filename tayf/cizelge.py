@@ -12,6 +12,7 @@ from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QKeySequence, QPainter, QP
 from PyQt5.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout,
                              QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QShortcut, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
+import dil
 import tema
 from katman import bos, katmanlari_ciz, vektor_katmani, yoldan
 from yaziefekt import _acik
@@ -25,6 +26,11 @@ EN_COK_HARF = 4000  # yazı vektördür, fazlası tuvali yavaşlatır
 EN_COK_GRUP = 60  # grafikte
 ORNEK = {"tablo": [["Ürün", "Adet", "Fiyat"], ["Defter", "12", "45,00"], ["Kalem", "30", "12,50"], ["Silgi", "8", "7,00"]],
          "": [["Ay", "2025", "2026"], ["Ocak", "120", "150"], ["Şubat", "90", "135"], ["Mart", "140", "180"]]}
+
+
+def ornek(tur):
+    """Yeni tablo ve grafik bununla açılır; yazıları arayüzün dilindedir."""
+    return [[dil.c(x) for x in s] for s in ORNEK[tur]]
 
 
 def sayi(s):
@@ -520,8 +526,8 @@ class CizelgePenceresi(QDialog):
         tablo = self.tur.currentData() == "tablo"
         self.sayilar["yuk"].setEnabled(not tablo)  # tablonun yüksekliği satırlarından gelir
         self.deger_.setEnabled(not tablo)
-        if not self.elle and self.veri() in ORNEK.values():
-            self._doldur(ORNEK["tablo" if tablo else ""])
+        if not self.elle and self.veri() in map(ornek, ORNEK):
+            self._doldur(ornek("tablo" if tablo else ""))
         self.bekle.start()
 
     def _doldur(self, veri):
@@ -563,7 +569,7 @@ class CizelgePenceresi(QDialog):
         if not y:
             self.durum.setText("Panoda yazı yok.")
             return
-        if not self.elle and self.veri() in ORNEK.values() and len(y) > 1:
+        if not self.elle and self.veri() in map(ornek, ORNEK) and len(y) > 1:
             self._doldur(y)
         else:
             v, i0, j0 = self.veri(), max(0, self.hucre.currentRow()), max(0, self.hucre.currentColumn())

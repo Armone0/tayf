@@ -59,6 +59,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `klasor.py`, `psdoku.py` | Ülgen'in katman klasörleri; PSD ve PSB açma |
 | `mockup.py`, `mockuppencere.py`, `mockuplar/` | Tasarımı ürüne ve alttaki yüzeye oturtmanın hesabı; penceresi; ürün görselleri (kendimiz çizdik: `docs/mockup/`) |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |
+| `dil.py`, `dil/en.json` | Arayüzün dili: Türkçe yazıların İngilizcesi ve Qt'ye giderken çevrilmesi |
 | `egri.py` | Yolun üzerinde yürüme, yola oturan yazı, kalınlığı değişen çizgi ve noktalardan eğri uydurma hesabı |
 | `desen.py`, `desenpencere.py` | Desenin döşenmesi, hazır desenler, desen ve sembol kitaplığı; Tulpar'daki kartları ve penceresi |
 | `agrenk.py`, `agkart.py` | Ağ geçişinin (gradient mesh) hesabı; Tulpar'daki kartı ve noktaların tuvalde sürüklenmesi |
@@ -133,6 +134,7 @@ Uygulama içinden güncelleme sürümde `Tayf-<numara>-windows.zip` adlı dosyay
 ## Kod nasıl yazılıyor?
 
 - Adlar, yorumlar ve arayüz metinleri Türkçe.
+- Yeni ya da değişen arayüz metninin İngilizcesi `tayf/dil/en.json` dosyasına eklenir; `python testler/dil_topla.py` eksikleri listeler, `test_dil.py` eksik kalanda düşer. Qt'ye verilen yazılar kendiliğinden çevrilir; `QPainter` ile çizilen ya da belgeye konan yazı `dil.c("...")` ile çevrilir. Metin parçalardan birleştirilmez, bütün cümle f-string olarak yazılır.
 - `islem.py`, `coklu.py`, `mockup.py`, `dosya.py`, `toplu.py` ve `arkaplan.py` arayüzü bilmez. Görüntü işlemeyi buraya, düğmeleri pencerelere koy.
 - `ses.py`, `calgi.py`, `sesefekt.py`, `olcum.py`, `beste.py`, `piksel.py`, `tahta.py`, `tahtasekil.py`, `tasarim.py`, `tasarimsablon.py`, `video.py`, `videoefekt.py` ve `videomf.py` de öyle. Çalma ve dışa aktarma aynı `Motor.uret()` yolundan geçer.
 - Önizleme ve dışa aktarma aynı `islem.isle()` yolundan geçer. İkisi farklı sonuç verirse hatadır.

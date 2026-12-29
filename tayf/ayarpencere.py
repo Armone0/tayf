@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QAbstractButton, QButtonGroup, QCheckBox, QComboBox
                              QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 import arkaplan
+import dil
 import dosya
 import tema
 from kisayol import Kisayollar
@@ -22,7 +23,7 @@ from parcalar import kart, klasorde_goster
 BOLUMLER = (
     ("gorunum", "Görünüm ve Tema", "palet", "Renkler, yazıların boyu ve geçişler. Bütün modüllerde aynıdır.",
      ("tema", "vurgu", "modul_rengi", "notr_tuval", "notr_ton", "arayuz_boyutu", "animasyon", "menu_isigi")),
-    ("genel", "Genel ve Dosyalar", "klasor", "Tayf'ın açılışı, ara kayıtlar ve klasörler.", ("baslangic", "yenilik_haber", "tepside", "simge_halkasi", "kurtarma_dk")),
+    ("genel", "Genel ve Dosyalar", "klasor", "Dil, Tayf'ın açılışı, ara kayıtlar ve klasörler.", ("dil", "baslangic", "yenilik_haber", "tepside", "simge_halkasi", "kurtarma_dk")),
     ("kisayol", "Kısayollar", "adimlar", "Menülerdeki komutların tuşları. Modülü seç, komuta tıkla, yeni tuşa bas.", ()),
     ("yapay", "Performans ve Yapay Zekâ", "otomatik", "Hepsi bu bilgisayarda çalışır, internete bir şey gönderilmez.", ("yapay_cekirdek",)),
     ("ses", "Ses (Korkut)", "nota", "Müzik modülünün ses çıkışı.", ("muzik/ses",)),
@@ -30,6 +31,7 @@ BOLUMLER = (
 MODEL_AD = {"isnet-general-use": "Arka plan silme ve konu seçme", "kisi": "Kişiyi seçme", "manzara": "Manzaradan seçme", "derinlik": "Uzaklığa göre seçme",
             "nesne": "Nesneyi silme", "buyut": "Netleştirip büyütme", "tikla-kodlayici": "Tıklayarak seçme", "tikla-cozucu": "Tıklayarak seçme (ikinci parça)"}
 YEDEKSIZ = "kurtarma", "ornek", "eklenti_izin.json", "hata.log"  # eklenti izni başka bilgisayara taşınmaz, orada yeniden sorulur
+DIL_DEGISTI = "Dil, Tayf yeniden açılınca değişir. The language changes when Tayf is reopened."
 KALAN = "egitim_goruldu", "yenilik_goruldu", "ornek_sarki"  # sıfırlanınca eğitimler baştan önerilmesin
 
 
@@ -79,7 +81,7 @@ class _Secenek(QAbstractButton):
 
     def _yazi(self, c, y):
         c.setPen(QColor(tema.VURGU if self.isChecked() else tema.YAZI if self.underMouse() or self.hasFocus() else tema.YAZI2))
-        c.drawText(QRectF(0, y, self.width(), 18), Qt.AlignCenter, self.text())
+        c.drawText(QRectF(0, y, self.width(), 18), Qt.AlignCenter, dil.c(self.text()))
 
     def enterEvent(self, _):
         self.update()
@@ -319,7 +321,7 @@ class AyarPenceresi(QDialog):
                 o.setAccessibleName(ad)
             s.addWidget(o, alignment=Qt.AlignVCenter)
         d.addWidget(w)
-        self.satirlar[self.no].append((w, _sade(f"{ad} {aciklama} {ara}")))
+        self.satirlar[self.no].append((w, _sade(" ".join(map(dil.ikisi, (ad, aciklama, ara))))))
         return w
 
     def _yaz(self, anahtar, deger):
@@ -365,7 +367,7 @@ class AyarPenceresi(QDialog):
         w.setLayout(s)
         s.setContentsMargins(0, 0, 0, 0)
         k.addWidget(w)
-        self.satirlar[self.no].append((w, _sade("tema renk koyu açık gece gündüz " + " ".join(t["ad"] for t in tema.TEMALAR.values()))))
+        self.satirlar[self.no].append((w, _sade(dil.ikisi("tema renk koyu açık gece gündüz") + " " + " ".join(dil.ikisi(t["ad"]) for t in tema.TEMALAR.values()))))
 
         k = self._kart(d, "Vurgu rengi")
         s, self.vurgu_grup = QHBoxLayout(), QButtonGroup(self)
@@ -384,7 +386,7 @@ class AyarPenceresi(QDialog):
         w = QWidget(objectName="satir")
         w.setLayout(s)
         k.addWidget(w)
-        self.satirlar[self.no].append((w, _sade("vurgu rengi " + " ".join(tema.VURGULAR[v]["ad"] for v in tema.SABIT_VURGULAR))))
+        self.satirlar[self.no].append((w, _sade(dil.ikisi("vurgu rengi") + " " + " ".join(dil.ikisi(tema.VURGULAR[v]["ad"]) for v in tema.SABIT_VURGULAR))))
         self._satir(k, modul_rengi, "Görsel amber, Çizim zümrüt, Yazı taş, Ses turkuaz olur.")
 
         k = self._kart(d, "Fotoğrafın arkası")
@@ -412,6 +414,10 @@ class AyarPenceresi(QDialog):
         next(b for b in self.tema_grup.buttons() if b.tema == ad).setChecked(True)
 
     def _genel_kur(self, d):
+        k = self._kart(d, "Dil")
+        secili = self._secim("dil", (("Windows'a uy", ""), ("Türkçe", "tr"), ("English", "en")), "")
+        secili.activated.connect(lambda _: self._yeniden_goster(DIL_DEGISTI))
+        self._satir(k, "Arayüz dili (Language)", "Menüler, düğmeler, dersler ve hazır yazılar. Projelerin ve fotoğrafların etkilenmez.", secili, ara="dil language türkçe ingilizce english")
         k = self._kart(d, "Açılış")
         self._satir(k, "Tayf açılınca", "", self._secim("baslangic", (("Ana menüyü göster", "menu"), ("Son modülle başla", "son")), "menu"), ara="başlangıç")
         self._satir(k, self._onay("yenilik_haber", "Yeni sürümde yenilikler turunu haber ver", True))
@@ -444,7 +450,7 @@ class AyarPenceresi(QDialog):
         d.addSpacing(8)
         self.k_yer = QVBoxLayout()
         d.addLayout(self.k_yer, 1)
-        self.satirlar[self.no].append((self.k_modul, _sade("kısayol tuş klavye komut")))
+        self.satirlar[self.no].append((self.k_modul, _sade(dil.ikisi("kısayol tuş klavye komut"))))
 
     def _kisayol_goster(self):
         """Açılmamış modülün menüleri de görünsün diye penceresi arkada kurulur."""
@@ -477,7 +483,7 @@ class AyarPenceresi(QDialog):
 
     def _ses_kur(self, d):
         self.ses_kart, self.ses = self._kart(d, "Ses çıkışı"), None
-        self.satirlar[self.no].append((self.ses_kart.parentWidget(), _sade("ses çıkışı hoparlör kulaklık gecikme tampon çıtırtı")))
+        self.satirlar[self.no].append((self.ses_kart.parentWidget(), _sade(dil.ikisi("ses çıkışı hoparlör kulaklık gecikme tampon çıtırtı"))))
 
     def _ses_goster(self):
         """Ses aygıtları bölüm açılınca aranır; pencerenin açılışını bekletmesin."""
@@ -562,11 +568,11 @@ class AyarPenceresi(QDialog):
         if self.P.muzik:
             self.P.muzik.ses_ayari(ses_ayari(self.P._ini))
         self._yenile()
-        self._yeniden_goster("Arayüz boyutu Tayf yeniden açılınca ilk hâline döner.")
+        self._yeniden_goster("Arayüz boyutu ve dil Tayf yeniden açılınca ilk hâline döner.")
 
     def _bolumu_sifirla(self):
         i = self.liste.currentRow()
-        boyut = self.ayar.value("arayuz_boyutu")
+        boyut, eski_dil = self.ayar.value("arayuz_boyutu"), self.ayar.value("dil", "")
         for a in BOLUMLER[i][4]:
             self.ayar.remove(a)
         if BOLUMLER[i][0] == "ses" and self.P.muzik:
@@ -576,6 +582,8 @@ class AyarPenceresi(QDialog):
         self._sayfa(i)
         if boyut is not None and BOLUMLER[i][0] == "gorunum":
             self._yeniden_goster("Arayüz boyutu Tayf yeniden açılınca değişir.")
+        if eski_dil and "dil" in BOLUMLER[i][4]:
+            self._yeniden_goster(DIL_DEGISTI)
 
     def _yenile(self):
         self.uygula()

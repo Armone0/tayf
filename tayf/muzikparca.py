@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import QInputDialog, QLabel, QMenu, QPushButton, QScrollBar
 import beste
 import besteci
 import calgi
+import dil
 import gecis
 import makam
 import klip
@@ -49,6 +50,7 @@ def cizgi():
 
 
 def _yaz(c, r, metin, boy=11, renk=None, hiza=Qt.AlignLeft | Qt.AlignVCenter, kalin=False):
+    metin = dil.c(metin)
     f = _font(boy, kalin)
     c.setFont(f)
     c.setPen(QColor(renk or tema.YAZI2))
@@ -490,7 +492,7 @@ class MenuDugmesi(QPushButton):
 
     def sizeHint(self):
         b = super().sizeHint()
-        b.setWidth(10 + (self.iconSize().width() + 6) * (not self.icon().isNull()) + self.fontMetrics().horizontalAdvance(self.text().strip()) + 34)
+        b.setWidth(10 + (self.iconSize().width() + 6) * (not self.icon().isNull()) + self.fontMetrics().horizontalAdvance(dil.c(self.text().strip())) + 34)
         return b
 
     def minimumSizeHint(self):
@@ -508,7 +510,7 @@ class MenuDugmesi(QPushButton):
             x += b.width() + 6
         c.setPen(QColor(tema.YAZI if self.isEnabled() else tema.KAPALI))
         en = self.width() - x - 26
-        c.drawText(QRect(x, 0, en + 4, h), Qt.AlignVCenter | Qt.AlignLeft, self.fontMetrics().elidedText(self.text().strip(), Qt.ElideRight, en + 4))
+        c.drawText(QRect(x, 0, en + 4, h), Qt.AlignVCenter | Qt.AlignLeft, self.fontMetrics().elidedText(dil.c(self.text().strip()), Qt.ElideRight, en + 4))
         c.setRenderHint(QPainter.Antialiasing)
         c.setPen(QPen(QColor(tema.YAZI2 if self.isEnabled() else tema.KAPALI), 1.3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         x, y = self.width() - 15, h / 2 + 0.5

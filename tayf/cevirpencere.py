@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QActionGroup, QCheckBox, QFileDi
 
 import cevir
 import cevirresim
+import dil
 import tema
 from katman import Studyo
 from parcalar import AnaPencere, Isci, SimgeEtiketi, kart, klasorde_goster
@@ -123,7 +124,7 @@ class DosyaCizer(QStyledItemDelegate):
             c.drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 6, 6)
             tema.simge("yeni", tema.YAZI2).paint(c, QRect(r.center().x() - 10, r.y() + 18, 20, 20))
             c.setPen(QColor(tema.YAZI3))
-            c.drawText(QRect(r.x(), r.y() + 42, r.width(), 26), Qt.AlignCenter, "Bırak ya da seç")
+            c.drawText(QRect(r.x(), r.y() + 42, r.width(), 26), Qt.AlignCenter, dil.c("Bırak ya da seç"))
             c.restore()
             return
         self.p.resim_iste(x)
@@ -172,7 +173,7 @@ class DosyaCizer(QStyledItemDelegate):
                 tema.simge("uyari" if sorunlu else "tik", tema.HATA if x.durum == OLMADI else tema.VURGU if sorunlu else tema.LOGO[1]).paint(c, QRect(alt.x(), alt.y() + 1, 14, 14))
                 alt.setLeft(alt.x() + 18)
             c.setPen(QColor(tema.HATA if x.durum == OLMADI else tema.YAZI3))
-            c.drawText(alt, Qt.AlignLeft | Qt.AlignVCenter, c.fontMetrics().elidedText(x.altyazi(), Qt.ElideRight, alt.width()))
+            c.drawText(alt, Qt.AlignLeft | Qt.AlignVCenter, c.fontMetrics().elidedText(dil.c(x.altyazi()), Qt.ElideRight, alt.width()))
         c.restore()
 
 
@@ -323,7 +324,7 @@ class Raf(QWidget):
 
     def _ayar_yazisi(self, k, v):
         ad = next((x for x, y in AYARLAR[k][1] if y == v), str(v)).split(",")[0]
-        return f"kalite {ad.lower()}" if k == "kalite" else "boy aynı" if not v else ad
+        return f"kalite {ad.replace("İ", "i").lower()}" if k == "kalite" else "boy aynı" if not v else ad
 
     def yenile(self, isler, ekleme, etkin):
         """isler: raftaki dosyalar; ekleme: sonda ekleme karesi olsun mu."""
