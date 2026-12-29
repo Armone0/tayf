@@ -11,6 +11,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Değişken çizgi kalınlığı:** şekillerin ve çizgilerin kenarı uçlarda, başta, sonda ya da ortada incelebilir (Görünüm kartında).
 - **Tulpar'da desen dolgusu:** şeklin içine on iki hazır desenden biri ya da kendi yaptığın desen döşenir; boyu, boşluğu, açısı ve rengi ayarlanır. Kendi desenin için şekilleri seç: *Katman > Seçilenden desen yap*.
 - **Tulpar'da semboller:** *Katman > Seçilenden sembol yap* ile şekiller tek parça olur ve kitaplığa girer; istediğin kadar kopyasını koyarsın. Birini açıp değiştirir, aynı adla yeniden yaparsan bütün kopyalar değişir.
+- **Tulpar'da çalışma yüzeyleri:** *Katman > Çalışma yüzeyleri* ile bir çizimde afiş, hikâye ve kartvizit gibi ayrı boylar yan yana durur. Yüzey üstündekilerle birlikte çoğaltılır, taşınır ve silinir; dışa aktarınca her biri ayrı dosya olur.
+- **EPS kaydetme:** Tulpar'da *Dışa aktar* listesinde. Şekiller ve yazılar vektör kalır; EPS'te saydamlık olmadığı için yarı saydam ve gölgeli yerler resim olarak girer.
 
 ## [2.34] - 2026-12-28
 
