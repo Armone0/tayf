@@ -1538,6 +1538,59 @@ def test_serbest_secim():
     kapat(w, p)
 
 
+def test_menuler():
+    w, p, s = ac()
+    p.yeni()
+    m = p.oge_menu
+
+    def satirlar(menu=m):
+        """Menü açıkken görünenler."""
+        menu.aboutToShow.emit()
+        L = [e.text() for e in menu.actions() if e.isVisible() and not e.isSeparator()]
+        menu.aboutToHide.emit()
+        return L
+    assert satirlar() == ["Önce bir öğe seç."]
+    p.adim(T.Belge((O(1), O(2, "elips", 200), T.noktali(T.Oge(3, "kalem"), [(0, 200), (50, 260), (90, 210)]), O(4, x=400, kilitli=True))))
+    assert satirlar() == ["Önce bir öğe seç.", "Bütün kilitleri aç"]
+    s.sec((3,))
+    L = satirlar()
+    assert "Kalem izini şekle çevir" in L and "Sırala" in L and not {"Resmi kırp", "Şekli değiştir", "Hizala ve dağıt", "Grupla", "Grubu çöz", "Biçimi yapıştır", "Önce bir öğe seç."} & set(L), L
+    assert all(e.isVisible() for e in m.actions()) and p.e_oge_yok not in m.actions(), "kapanınca kısayollar ve komut arama hepsini görür"
+    s.sec((1, 2))
+    L = satirlar()
+    assert {"Şekli değiştir", "Hizala ve dağıt", "Grupla"} <= set(L) and "Kalem izini şekle çevir" not in L, L
+    p.e_grupla.trigger()
+    L = satirlar()
+    assert "Grubu çöz" in L and "Grupla" not in L, L
+    s.sec((4,))
+    assert satirlar() == ["Sırala", "Kilidi aç", "Bütün kilitleri aç", "Biçimi kopyala"], satirlar()
+    # menü açıkken gizlenen satırın durumu değişirse kapanınca doğru gelir
+    m.aboutToShow.emit()
+    s.sec((3,))
+    m.aboutToHide.emit()
+    assert p.e_sekle.isEnabled() and not p.e_kirp.isEnabled()
+    # eski menü yerine yazılmış kısayol taşınan komutta da geçerli
+    p._ini(p.KISAYOL, {"Düzen/Grupla": "Ctrl+Alt+G"})
+    for k, t in p.ilk_kisayol.items():
+        p.komutlar[k].setShortcut(t)
+    p._kisayol_kur()
+    assert p.komutlar["Öğe/Grupla"].shortcut().toString() == "Ctrl+Alt+G"
+    p._ini(p.KISAYOL, {})
+    p.kisayollari_sifirla()
+    adlar = {k.split("/", 1)[1] for k in p.komutlar}
+    assert {"Ayarlar", "Komut ara", "Resim ekle", "Tahtada ara", "Gerçek boy", "Sağ panel", "Seçimin üstünde araç çubuğu"} <= adlar
+    for a in p.menuBar().actions():
+        assert len(satirlar(a.menu())) <= 12, a.text()
+    # sağ tık: pano işleri ve öğeye uyanlar
+    p.s.sec((3,))
+    p._sag_tik(s.ekranda((50, 260)).toPoint())
+    g = next(x for x in p.findChildren(C.QMenu) if x.isVisible())
+    L = [e.text() for e in g.actions() if not e.isSeparator()]
+    assert L[:5] == ["Kes", "Kopyala", "Yapıştır", "Çoğalt", "Sil"] and "Sırala" in L and "Resmi kırp" not in L and len(L) == len(set(L)), L
+    g.close()
+    kapat(w, p)
+
+
 def test_hazir_tahtalar():
     w, p, s = ac()
     p.yeni()

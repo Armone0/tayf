@@ -636,11 +636,12 @@ def ayarlar(w, d):
     assert tema.AKTIF_VURGU == "zumrut", "modül rengine uy"
     for i in range(len(MODULLER)):
         w.bolume_git(i)
-        m = next(x.menu() for x in w.ekrandaki().menuBar().actions() if x.text().replace("&", "") == "Düzen")
-        assert m.actions()[-1].shortcut().toString() == "Ctrl+,"
+        m = next(x.menu() for x in w.ekrandaki().menuBar().actions() if x.text().replace("&", "") == ("Dosya" if i == 8 else "Düzen"))  # Akana'nın Düzen'i kısa
+        ayarlar = next(e for e in m.actions() if e.shortcut().toString() == "Ctrl+,")
+        assert i == 8 or ayarlar is m.actions()[-1]
         y = next(x.menu() for x in w.ekrandaki().menuBar().actions() if x.text().replace("&", "") == "Yardım")
         assert y.actions()[-1].text() == "Güncellemeleri denetle...", MODULLER[i][0]
-    m.actions()[-1].trigger()
+    ayarlar.trigger()
     assert w.ayar_pencere.isVisible()
     w.ayar_pencere.close()
 

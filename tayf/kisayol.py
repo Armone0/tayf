@@ -46,6 +46,9 @@ class Kisayollu:
                 topla(a.menu(), a.text().replace("&", ""))
         self.ilk_kisayol = {k: e.shortcut().toString() for k, e in self.komutlar.items()}
         for k, t in (self._ini(self.KISAYOL) or {}).items():
+            if k not in self.komutlar:  # komut başka menüye taşındıysa kullanıcının verdiği kısayol kaybolmasın
+                L = [x for x in self.komutlar if x.split("/", 1)[1] == k.split("/", 1)[-1]]
+                k = L[0] if len(L) == 1 else k
             if k in self.komutlar and isinstance(t, str) and t != KOMUT_ARA:
                 self._tus_ver(k, t)
 
