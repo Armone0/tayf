@@ -2,22 +2,17 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
-## [Yayınlanmadı]
+## [2.39] - 2026-12-29
 
 ### Değişti
 
+- **Akana'nın menüleri kısaldı:** Düzen menüsü 30 satırdan 9'a indi. Seçilen öğeyle ilgili işler yeni *Öğe* menüsünde ve yalnız o öğeye uyanlar görünür; araçlar, yakınlık, ızgara ve paneller alt menülerde. Ayarlar Dosya'da, Komut ara Yardım'da. Sağ tık menüsü de aynı kurala uyar. Kısayolların hepsi aynı, kendi verdiklerin de korunur.
 - **Ülgen büyük fotoğrafta kasmıyor:** gölge, dış çizgi, kabartma gibi efektler yaklaşık beş kat hızlı hesaplanır ve katman değişmedikçe hazır tutulur. Efektli katmanı sürüklemek, altındaki fotoğrafı boyamak ve opaklığını değiştirmek artık takılmaz; ağır belgede yakınlaşırken görüntü hemen gelir, durunca netleşir.
 - **Büyük lekeyi silmek saniyeler sürmez**, sonuç aynıdır. Çok parçalı (renk aralığı) seçim tuvali dondurmaz; sihirli değnek, mıknatıslı kement ve kukla bükme de hızlandı.
 
 ### Düzeltildi
 
 - **Ülgen'de ekranın kenarındaki gölge:** yakınlaşınca katmanın görünmeyen parçasından gelen gölge ve parıltı eksik çiziliyordu.
-
-## [2.39] - 2026-12-29
-
-### Değişti
-
-- **Akana'nın menüleri kısaldı:** Düzen menüsü 30 satırdan 9'a indi. Seçilen öğeyle ilgili işler yeni *Öğe* menüsünde ve yalnız o öğeye uyanlar görünür; araçlar, yakınlık, ızgara ve paneller alt menülerde. Ayarlar Dosya'da, Komut ara Yardım'da. Sağ tık menüsü de aynı kurala uyar. Kısayolların hepsi aynı, kendi verdiklerin de korunur.
 
 ## [2.38] - 2026-12-29
 
