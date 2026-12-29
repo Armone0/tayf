@@ -221,6 +221,82 @@ def main(d):
     assert not u.s.katmanlar and len(u.sayfalar) == 1 and (u.s.w, u.s.h) == (1080, 1350)
     print("tamam tasarim")
 
+    # Akana: çizer, bağlar, dizer; kullanıcının tahtası, seçimi ve kilidi korunur
+    from tahtaciz import TahtaPenceresi
+    assert "açık tahta yok" in arac("pencere_bak", True, bolum="tahta")
+    TahtaPenceresi.show, goster = lambda s, g=TahtaPenceresi.show: (s.setAttribute(Qt.WA_DontShowOnScreen), g(s)), TahtaPenceresi.show
+    w.bolume_git(8)
+    TahtaPenceresi.show = goster
+    q = w.tahta
+    assert w.e_yapay in q.arac_menu.actions()
+    if not q.b:
+        q.yeni()
+
+    def tahta(hata=False, islemler=(), resimsiz=False):
+        return arac("pencere_tahta", hata, resimsiz, surum=surum(arac("pencere_bak", resimsiz=True)), islemler=list(islemler))
+    bul = lambda metin: next(o for o in q.b.ogeler if o.metin == metin)
+    m = arac("pencere_bak", resimsiz=True)  # en son bu modül açıldı
+    assert "Açık Akana tahtası" in m and "Tahta boş" in m
+    n, v = len(q.gecmis), surum(m)
+    m = tahta(islemler=[
+        {"is": "sekil", "ad": "bas", "x": 0, "y": 0, "en": 200, "yuk": 80, "metin": "Sipariş geldi", "dolgu": "#bfe3c8"},
+        {"is": "sekil", "ad": "karar", "tur": "baklava", "x": 900, "y": 40, "en": 240, "yuk": 150, "metin": "Stokta var mı?"},
+        {"is": "sekil", "ad": "evet", "x": 30, "y": 500, "en": 200, "yuk": 80, "metin": "Kargola"}, {"is": "sekil", "ad": "hayir", "x": 60, "y": 520, "en": 200, "yuk": 80, "metin": "Tedarik et"},
+        {"is": "ok", "bas": "bas", "son": "karar", "dik": True}, {"is": "ok", "bas": "karar", "son": "evet", "metin": "Evet", "dik": True}, {"is": "ok", "bas": "karar", "son": "hayir", "metin": "Hayır", "dik": True},
+        {"is": "ok", "bas": "hayir", "son": "karar"}])
+    assert len(q.gecmis) == n + 1 and len(q.b.ogeler) == 8 and '"ad": "karar"' in m and "kısmen üst üste" in m, m
+    assert "Yapay zekâ" in q.bildirim.yazi.text() and "değişmiş" in arac("pencere_tahta", True, surum=v, islemler=[{"is": "zemin", "renk": "#ffffff"}])
+    m = tahta(islemler=[{"is": "diz", "bicim": "akis"}, {"is": "cerceve", "metin": "Sipariş", "icine": [str(o.id) for o in q.b.ogeler]}])
+    a, k, e, h = map(bul, ("Sipariş geldi", "Stokta var mı?", "Kargola", "Tedarik et"))
+    assert a.y + a.h < k.y and k.y + k.h < min(e.y, h.y) and abs(e.y - h.y) < 1 and (e.x + e.w < h.x or h.x + h.w < e.x), "geri dönen ok olsa da basamak basamak"
+    assert "üst üste" not in m and all(o.bas and o.son for o in q.b.ogeler if o.tur == "ok")
+    if CIKTI:
+        QTest.qWait(300)
+        q.grab().save(str(CIKTI / "93_canli_tahta.png"))
+    c = bul("Sipariş")
+    m = tahta(islemler=[{"is": "degistir", "no": str(c.id), "x": c.x + 500}, {"is": "degistir", "no": str(a.id), "metin": "Yeni sipariş", "dolgu": "", "boy": 30, "baglanti": f"oge:{e.id}"},
+                        {"is": "not", "ad": "n1", "x": -600, "y": 0, "metin": "Uzun bir not " * 30}, {"is": "not", "x": -650, "y": 900, "metin": "İkinci"}, {"is": "yazi", "ad": "y", "x": -600, "y": -200, "metin": "Notlar", "boy": 44, "hiza": "orta"},
+                        {"is": "hazir_sekil", "sekil": "Ampul", "ad": "ampul", "x": -900, "y": 0, "en": 180}, {"is": "cizgi", "kapali": True, "noktalar": [[-900, 500], [-700, 500], [-800, 350]], "dolgu": "#f8dd9e"},
+                        {"is": "ok", "bas": "ampul", "son": "n1"}, {"is": "ok", "noktalar": [[-900, 800], [-700, 700], [-680, 900]], "uc_bas": "daire"}])
+    a2, not1, yazi = bul("Yeni sipariş"), next(o for o in q.b.ogeler if o.metin.startswith("Uzun")), bul("Notlar")
+    assert abs(a2.x - a.x - 500) < 1 and not a2.dolgu and a2.adres == f"oge:{e.id}" and not1.h > 200 and abs(yazi.x + 600) < 0.01 and yazi.hiza == "orta", "çerçevenin içindekiler de gelir"
+    m = tahta(islemler=[{"is": "hizala", "nolar": [str(not1.id), str(bul("İkinci").id)], "kenar": "sol"}, {"is": "sirala", "nolar": [str(yazi.id)], "yer": "on"}])
+    assert bul("İkinci").x == bul(not1.metin).x and q.b.ogeler[-1].metin == "Notlar"
+    q.s.sec((a2.id,))
+    m = arac("pencere_bak", bolum="tahta", bolge=[0.4, 0, 1, 1])
+    assert '"secili": true' in m and "Yeni sipariş" in m and "Notlar" not in m and "Kullanıcının ekranında görünen yer" in m
+    q.kilitle()
+    q.s.sec(())
+    n, once, no = len(q.gecmis), q.b, str(a2.id)
+    for kotu, soz in (({"is": "sil", "nolar": [no]}, "kilitlemiş"), ({"is": "tasi", "nolar": [str(c.id)], "dx": 5, "dy": 0}, "kilitlemiş"), ({"is": "degistir", "no": no, "metin": "x"}, "kilitlemiş"), ({"is": "sil", "nolar": ["9999"]}, "Öğe yok"),
+                      ({"is": "ok", "bas": no}, "iki ucu"), ({"is": "ok", "bas": no, "son": no}, "aynı şekilden"), ({"is": "cerceve", "metin": "A", "x": 1}, "icine"), ({"is": "degistir", "no": str(c.id), "dolgu": "#ffffff"}, "işe yaramaz"),
+                      ({"is": "sekil", "x": 0, "y": 0, "en": 50, "yuk": 50, "dolgu": "yeşil"}, "rrggbb"), ({"is": "degistir", "no": str(e.id), "baglanti": "dosya:C:\\a.exe"}, "https"), ({"is": "degistir", "no": str(e.id), "baglanti": "javascript:1"}, "https"),
+                      ({"is": "resim", "yol": str(d / "a.jpg"), "x": 0, "y": 0, "en": 100}, "izin yok"), ({"is": "yok"}, "şunlardan biri")):
+        assert soz in tahta(True, [{"is": "zemin", "renk": "#22252b"}, kotu]), kotu
+    assert len(q.gecmis) == n and q.b == once, "biri hatalıysa hiçbiri uygulanmaz"
+    assert "Akana'nın" in arac("pencere_degistir", True, surum=surum(arac("pencere_bak")), islemler=[{"is": "sil", "oge": 0}])
+    Image.fromarray(im).save(izinli / "c.jpg")
+    q.s.yazmaya_basla(q.s.oge(e.id))
+    assert "yazıyor" in tahta(True, [{"is": "zemin", "renk": "#22252b"}])
+    q.s.yazmayi_bitir()
+    m = tahta(islemler=[{"is": "resim", "yol": "c.jpg", "x": 3000, "y": 0, "en": 300}, {"is": "hazir_tahta", "tahta": "Zihin haritası"}, {"is": "zemin", "renk": "#22252b"}])
+    assert next(o for o in q.b.ogeler if o.resim).h == 200 and bul("Dal 1").x > 3300 and bul("Kargola").cizgi != e.cizgi
+    if CIKTI:
+        q.s.sigdir()
+        q.grab().save(str(CIKTI / "94_canli_tahta.png"))
+    arac("pencere_geri_al", bolum="tahta")
+    assert q.b == once
+    assert "senin değil" in arac("pencere_geri_al", True, bolum="tahta"), "kilitleme kullanıcınındı"
+    # Tahta boş değilken dağınık notlar: kalemle çizilen iz yerinde kalır
+    import tahta as T
+    q._baslat(T.Belge((*(T.Oge(i, "kutu", (i * 137) % 700, (i * 211) % 600, 200, 200, metin=f"N{i}", kagit=True, dolgu="#f8dd9e") for i in range(1, 9)),
+                       T.noktali(T.Oge(20, "kalem"), [(0, 0), (50, 80), (90, 20)]))), "Dağınık")
+    m = tahta(islemler=[{"is": "diz", "bicim": "izgara", "sutun": 4}])
+    N = [o for o in q.b.ogeler if o.kagit]
+    assert len({o.x for o in N}) == 4 and len({o.y for o in N}) == 2 and q.b.ogeler[-1].x == 0 and "ile" not in m.split("Denetle:")[-1].replace("20 ile", "").replace("ile 20", "")
+    q.kayitli = q.b
+    print("tamam tahta")
+
     # Ülgen ve Tulpar: kullanıcının düz yazısı, resmi ve ayar katmanı dururken
     assert "Ülgen boş" in arac("pencere_bak", True, bolum="studyo")
     for bolum in ("studyo", "cizim"):

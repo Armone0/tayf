@@ -13,7 +13,7 @@ from pathlib import Path
 KOK = Path(__file__).resolve().parent.parent
 SOZLUK = KOK / "tayf" / "dil" / "en.json"
 # Ekrana yazmayanlar: yapay zekânın okuduğu araç tanımları ve bilgisi
-DISARIDA = {"yapay.py", "yapaymuzik.py", "rehber.py", "bilgi.py", "dil.py"}
+DISARIDA = {"yapay.py", "yapaymuzik.py", "yapaytahta.py", "rehber.py", "bilgi.py", "dil.py"}
 _YER = re.compile(r"\{[A-Za-z_]\w*(?:[!:][^{}]*)?\}")
 
 # Ekrana çıkmayan metinler: XML, EPS, stil, kısayol, tek parça İngilizce ad

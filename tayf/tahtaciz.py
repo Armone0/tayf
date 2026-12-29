@@ -541,6 +541,15 @@ class Tahta(QWidget):
             self.kay = QPointF((x0 + x1) / 2 - self.width() / 2 / self.n, (y0 + y1) / 2 - self.height() / 2 / self.n)
             self._gorunum()
 
+    def yapilani_goster(self, ogeler):
+        """Yapay zekânın değiştirdikleri: hiçbiri görünmüyorsa tahta onlara kayar, biri bile görünüyorsa kullanıcının baktığı yer bozulmaz."""
+        a, u = self.tahtada(self.rect().topLeft()), self.tahtada(self.rect().bottomRight())
+        k = T.kapsam(ogeler)
+        if len(ogeler) == len(self.b.ogeler) and not (a[0] <= k[0] and a[1] <= k[1] and k[2] <= u[0] and k[3] <= u[1]):
+            self.sigdir()  # tahta boştu: çizilenin tamamı görünsün
+        elif not any(k[0] < u[0] and k[2] > a[0] and k[1] < u[1] and k[3] > a[1] for k in map(T.kutusu, ogeler)):
+            self.sigdir(ogeler)
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
         if e.oldSize().isValid():  # bakılan yer ortada kalsın

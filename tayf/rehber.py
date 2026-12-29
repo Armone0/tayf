@@ -75,6 +75,19 @@ Bitirmeden iki kez bak: bütününe ve bolge ile uç noktalara. Açık kalan yol
 - Hikâyede üstten ve alttan %12'yi boş bırak: uygulamanın düğmeleri oraya gelir.
 - Hareket istenirse tek giriş türü seç; her öğeye ayrı hareket verme. Sürekli hareketi en çok bir öğeye ver.
 {_TASARIM_SON}""",
+    "tahta": """AKANA (beyaz tahta: akış şeması, zihin haritası, not, plan, ekran taslağı) REHBERİ
+- Önce biçimi seç. Sıralı iş, karar: akış şeması. Fikir toplama: zihin haritası ya da yapışkan notlar. İş takibi: panolar. Uyan hazir_tahta varsa onunla başla, yazılarını degistir ile değiştir, fazla dalı sil.
+- Tahta sonsuzdur, y aşağı doğru artar. Dolu tahtada kullanıcının çizdiğinin üstüne değil, yanına ya da altındaki boş yere koy; kapladığı alan yanıtta yazar.
+- Ölçü: kutu 200 x 80, karar baklavası 220 x 140 (yazıya yalnız yarısı kalır), not 200 x 200, aralar 80-120. Harf: başlık 40-48, kutu 24-28, ek bilgi 18-20; 16'nın altına inme.
+- Yazı kısa olsun: kutuda 2-6 kelime, okta tek kelime. Uzun açıklamayı yanına yazi ya da not olarak koy.
+- Şekilleri oklarla bağla (bas, son): kullanıcı şekli taşıyınca ok peşinden gelir. Bağlanacak oku nokta vererek çizme. Akış şemasında dik oklar; kararın çıkışlarına Evet, Hayır yaz.
+- Yerleri tek tek hesaplamak yerine şekilleri ve okları ekleyip sonunda diz ile akis biçimini ver. Zihin haritasında ve elle kurulmuş düzende diz kullanma.
+- Renk anlam taşısın: aynı türden adım aynı dolgu, en çok 3-4 renk. Yazılı şekilde doku duz olsun, tarama yazıyı zorlaştırır. Koyu zeminde koyu dolgu kullan.
+- Birbirine ait olanları cerceve ile topla; çerçeveler sunumda slayt olur. Çerçeveyi en son, icine ile kur.
+- "Düzenle, topla" dendiyse yazıları değiştirme, hiçbir şeyi silme; yalnız yerini, hizasını ve aralarını düzelt. Kalemle çizilmiş karalama ait olduğu yerden ayrılmasın: diz ve tasi ile ilgili öğelerin numaralarını birlikte ver ya da ona dokunma.
+- secili yazan öğe kullanıcının seçtiğidir: "bunu, şunları" derse onu kastediyordur.
+- Kullanıcının vermediği tarih, ad, sayı gibi bilgiyi uydurma. Örnek yazı koyduysan söyle.
+Bitirmeden bak: üst üste binen öğe, bölünen kelime, şeklin üstünden geçen ok, boşta kalan uç var mı? Büyük tahtada bolge ile yakından denetle, sorunluysa göstermeden düzelt.""",
 }
 
 

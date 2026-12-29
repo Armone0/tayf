@@ -100,6 +100,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `oneri.py`, `muzikyardim.py` | Korkut'un yardımcıları: şablonlar, desenlerden düzen kurma, geçmişteki adımların adı; notlar, geçmiş, kısayol ve ses ayarı pencereleri |
 | `sahne.py`, `muziksahne.py` | Sahne: canlı başlatılan kutular ve çalınanı düzene yazma; Sahne sekmesi. Çalması `motor.py` içindeki `_sahnede` |
 | `yapaymuzik.py` | Yapay zekânın açık müziği okuyup değiştirmesi; alan tanımları `yapay.py`, bağlantı `canli.py` |
+| `yapaytahta.py` | Yapay zekânın Akana'daki tahtayı okuyup değiştirmesi ve okların yönüne göre dizmesi; alan tanımları `yapay.py`, bağlantı `canli.py` |
 | `muzikefekt.py` | Mikserin efekt yanı: sürüklenen eğriler, efekt zincirleri |
 | `kayitli.py`, `muzikkit.py` | Çok kayıtlı çalgılar (perde ve güç bölgeleri, SF2 ve SFZ okuma); ped ekranı, seslerde arama, saklanan sesler |
 | `gercek.py`, `kayitlar/` | Programla gelen gerçek çalgı kayıtları (FLAC) ve hangi notanın nerede olduğu; kaynak ve lisanslar `kayitlar/LISANS.txt` |

@@ -3006,7 +3006,9 @@ class Pencere(AnaPencere):
             p.resim_gonderildi.connect(self._resim_geldi)
             if i == 8:
                 p.sekiller_gonderildi.connect(self._sekiller_geldi)
-            if i in (5, 6, 8, 9):  # yapay zekâ araçları PDF'i, piksel çizimini, beyaz tahtayı ve videoyu bilmez
+            if i == 8:
+                self._yapay_ekle(p)
+            if i in (5, 6, 8, 9):  # yapay zekâ araçları PDF'i, piksel çizimini ve videoyu bilmez
                 p.gonder_menu.aboutToShow.connect(lambda: p.e_gonderler["katman"].setEnabled(bool(p.sayfalar if i == 5 else p.p["klipler"] if i == 9 else p.b) and self._ulgen_dolu()))
                 return p
             if i == 3:
@@ -3857,7 +3859,7 @@ def kontrol():
     assert zeka.NESNE.exists() and zeka.buyut(im, 2).shape == (120, 160, 3)
     import canli
     import yapay
-    assert len(yapay.ARACLAR) == 21 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
+    assert len(yapay.ARACLAR) == 22 and canli.QLocalServer().listen(f"tayf-kontrol-{os.getpid()}")
     assert arkaplan.kisi_maskesi(im, "Yüz") is None and arkaplan.derinlik(im).shape == im.shape[:2]
     arkaplan.manzara_maskesi(im, "Su")
     import beste
