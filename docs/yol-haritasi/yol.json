@@ -188,7 +188,7 @@
   {"id": "5.2", "ad": "Resmi vektöre çevirme", "m": "tulpar", "d": "plan"},
   {"id": "5.3", "ad": "Serbest yol üzerinde yazı", "m": "tulpar", "d": "bitti", "pr": 257},
   {"id": "5.4", "ad": "Vektör fırça", "m": "tulpar", "d": "bitti", "pr": 258},
-  {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "plan", "ilgili": ["3.7"]},
+  {"id": "5.5", "ad": "Desen yapıcı ve semboller", "m": "tulpar", "d": "bitti", "ilgili": ["3.7"], "pr": 259},
   {"id": "5.6", "ad": "Birden çok çalışma yüzeyi, EPS", "m": "tulpar", "d": "plan"},
   {"id": "5.7", "ad": "Gradient mesh", "m": "tulpar", "d": "plan"},
   {"id": "tahtamodul", "ad": "Yeni modül: beyaz tahta", "m": "tahta", "d": "bitti", "ilgili": ["cizim", "anadal"], "not": "Geçici adı Akana. Sonsuz tahta, elle çizilmiş görünüm, şekillere bağlanan oklar, yazı, kalem, PNG ve SVG. Ana menüde Çizim dalında.", "pr": 71},

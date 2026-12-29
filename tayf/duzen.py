@@ -48,7 +48,7 @@ def ortak_aci(katmanlar):
 
 def cerceve_olur(k):
     """Kapalı şekil fotoğrafa çerçeve olabilir; açık çizginin içi yoktur."""
-    return bool(k.vektor) and not k.kirp and all(y["kapali"] for y in k.vektor["yollar"])
+    return bool(k.vektor) and not k.vektor.get("sembol") and not k.kirp and all(y["kapali"] for y in k.vektor["yollar"])
 
 
 def cerceveye_koy(L, c, k):
