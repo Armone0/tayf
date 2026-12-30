@@ -14,6 +14,7 @@ import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
 import etiket
 import katman as K
 import klasor
+import ulgenpanel
 import uygulama
 from test_uygulama import suruk
 
@@ -165,12 +166,18 @@ def test_yeni_efektler(d, cek):
     def ayarla():
         p = K.QApplication.activeModalWidget()
         try:
-            assert p.ayarlar["kabartma"].isHidden() and p.height() <= 640
+            assert p.ayarlar["kabartma"].isHidden() and p.height() <= 640 and p.gorunen is None
             p._yaz("kabartma", "guc", 90)
             p._yaz("saten", "guc", 50)
             p.kutular["desen"].setChecked(True)
             QTest.qWait(50)
-            assert not p.ayarlar["kabartma"].isHidden()
+            assert p.gorunen == "desen" and not p.ayarlar["desen"].isHidden() and p.ayarlar["kabartma"].isHidden()
+            p.kutular["kabartma"].click()  # açık efektin önce ayarları gelir, sonraki basış kapatır
+            assert p.gorunen == "kabartma" and p.d["kabartma"]["ac"]
+            p.kutular["golge"].click()
+            assert p.gorunen == "golge" and p.d["golge"]["ac"]
+            p.kutular["golge"].click()
+            assert not p.d["golge"]["ac"] and p.gorunen == "kabartma", "kapanınca kalan bir efektin ayarı görünür"
             cek(p, "81_efekt_penceresi")
         finally:
             p.accept()
@@ -547,6 +554,81 @@ def test_bukme(d, cek):
     kapat(st)
 
 
+def test_menuler(d, cek):
+    """Menüde yalnız seçili katmana uyan satırlar görünür; kısayollar ve komut arama hepsini bulur. Sağ panelde de yalnız işe yarayan düğmeler durur."""
+    im = K.bos(400, 300)
+    im.fill(QColor("#8090a0"))
+    ayar = K.Katman("Işık", 200, 150)
+    ayar.ayar = K.efekt.ayar("isik", 400, 300)
+    yazi = K.Katman("Yazı", 200, 150, yazi={"metin": "Yazı", "font": "Inter", "boy": 60, "renk": "#ffffff", "kalin": True, "italik": False})
+    st, s = pencere([K.Katman("foto", 200, 150, im), ayar, yazi, K.sekil_katmani("Kare", "dikdortgen", QPointF(20, 20), QPointF(90, 90), 4, True, QColor("#e8a33d"))])
+    menuler = {a.text().replace("&", ""): a.menu() for a in st.menuBar().actions()}
+
+    def satirlar(m):
+        m.aboutToShow.emit()
+        L = [e.text() for e in m.actions() if e.isVisible() and not e.isSeparator()]
+        m.aboutToHide.emit()
+        assert all(e.isVisible() for e in m.actions()), "gizli eylemin kısayolu çalışmaz"
+        return L
+
+    def sec(i):
+        s.aktif, s.birlikte, s.klasor = i, [], None
+        st._yenile()
+        return satirlar(menuler["Katman"])
+
+    def dugmeler():
+        return [b.text() for b in st.katman_dugme if not b.isHidden()]
+    L = sec(0)
+    assert len(L) <= 13 and {"Arka planı sil", "Maske", "Çevir ve bük", "Eklentiler"} <= set(L) and not {"Yazıyı düzenle...", "Resme çevir", "Alttakiyle birleştir"} & set(L), L
+    assert satirlar(st.maske_menu) == ["Maske ekle"] and "Perspektifi sıfırla" not in satirlar(st.cevir_menu)
+    L = sec(1)
+    assert "Maske" in L and not {"Çevir ve bük", "Arka planı sil"} & set(L) and dugmeler() == ["Bir yerini gizle"], L
+    L = sec(2)
+    assert L[:3] == ["Yazıyı düzenle...", "Yazıyı şekle çevir", "Resme çevir"] and not {"Maske", "Arka planı sil"} & set(L) and dugmeler() == ["Efekt ekle"], L
+    assert "Yatay çevir" not in satirlar(st.cevir_menu)
+    L = sec(3)
+    assert L[0] == "Resme çevir" and "Yazıyı düzenle..." not in L and "Yatay çevir" in satirlar(st.cevir_menu), L
+    # maske, kilit ve klasör
+    sec(0)
+    st.maske_ekle()
+    assert satirlar(st.maske_menu) == ["Saç kenarını incelt...", "Maskeyi ters çevir", "Maskeyi sil"] and dugmeler()[1:3] == ["Maskeyi boya", "Maskeyi sil"]
+    st.kilitle()
+    L = satirlar(menuler["Katman"])
+    assert "Kilidi aç" in L and not {"Maske", "Çevir ve bük", "Arka planı sil"} & set(L), L
+    st.kilitle()
+    s.birlikte = s.katmanlar[2:]
+    st.klasore_koy()
+    L = satirlar(menuler["Katman"])
+    assert not {"Maske", "Resme çevir", "Çevir ve bük"} & set(L) and "Alttakiyle birleştir" in L and st.is_kart.isHidden(), L
+    st.diger_d.click()
+    assert st.karisim.currentText() == "Geçirgen" and st.karisim_ne.text() and not st.karisim_kart.isHidden() and st.sinir_d.isHidden()
+    st.diger_d.click()
+    assert st.karisim_kart.isHidden()
+    assert set(ulgenpanel.KARISIM_NE) == {klasor.GECIRGEN, *K.KARISIM} and set(ulgenpanel.EFEKTLER) == set(K.efekt.STIL) and set(ulgenpanel.AYAR_NE) == set(K.efekt.AYARLAR)
+    # seçim menüsü ve üst şerit
+    sec(0)
+    assert satirlar(menuler["Seçim"]) == ["Tümünü seç", "Bu renkteki her yeri seç"]
+    st.secim_yap(np.full((300, 400), 255, np.uint8))
+    assert len(satirlar(menuler["Seçim"])) == 10
+    st.secim_yap(None)
+    for k in st.e_arac:
+        st._arac(k)
+        assert st.arac_ipucu.metin, k
+    # menü kapanırken durumu değişen satır doğru gelir; açıklaması olan her satır menüde var
+    st.VERI = d
+    st._kisayol_kur()
+    adlar = {k.split("/", 1)[1] for k in st.komutlar}
+    alt = {"Maske", "Eklentiler"}
+    assert set(ulgenpanel.IPUCLARI) <= adlar | alt and set(ulgenpanel.ESKI_ADLAR.values()) <= adlar and not set(ulgenpanel.ESKI_ADLAR) & adlar
+    # eski ada verilmiş kısayol yeni adda da geçerli
+    st._ini(st.KISAYOL, {"Katman/Kukla bükme": "Ctrl+Alt+K", "Seçim/Fırça rengiyle doldur": "Ctrl+Alt+D"})
+    st._kisayol_kur()
+    assert st.komutlar["Katman/Kukla gibi bük"].shortcut().toString() == "Ctrl+Alt+K" and st.komutlar["Seçim/Renkle doldur"].shortcut().toString() == "Ctrl+Alt+D"
+    st._ini(st.KISAYOL, {})
+    cek(st, "91_sade")
+    kapat(st)
+
+
 if __name__ == "__main__":
     cikti = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -557,7 +639,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

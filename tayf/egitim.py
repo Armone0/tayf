@@ -642,10 +642,10 @@ def yenilik_studyo(p, ana=None):
          lambda: [p.menu_d, s], None, None),
         ("Ayar katmanı ekle", "<b>Ayar katmanı</b> düğmesinden <b>Ton ve doygunluk</b> seç. Altındaki her şeyin rengini değiştirir, "
          "ama fotoğrafa dokunmaz.", lambda: [p.ayar_ekle_d, s], None, lambda: len(ayarli()) > ilk),
-        ("Ayarını ver", "Kaydırıcıları oynat. İstediğin an yeniden değiştirir, gizler ya da silersin. <b>Maske ekle</b> ile "
+        ("Ayarını ver", "Kaydırıcıları oynat. İstediğin an yeniden değiştirir, gizler ya da silersin. <b>Bir yerini gizle</b> ile "
          "yalnız bir yerde gösterebilirsin.", lambda: [p.ayar_panel, s], None, oynadi),
-        ("Katman efektleri", "<b>Yazı</b> aracıyla (T) bir yazı ekle, sonra <b>Efektler</b>'e basıp gölge, dış çizgi ya da parıltı ver.",
-         lambda: [p.arac_dugmesi("yazi") if p.efekt_d.isHidden() else p.efekt_d, s],  # ayar katmanında Efektler gizli
+        ("Katman efektleri", "<b>Yazı</b> aracıyla (T) bir yazı ekle, sonra <b>Efekt ekle</b>'ye basıp gölge, dış çizgi ya da parıltı ver.",
+         lambda: [p.arac_dugmesi("yazi") if p.efekt_d.isHidden() else p.efekt_d, s],  # ayar katmanında gizli
          None, lambda: any(k.stil for k in s.katmanlar)),
         ("Alttakine kırp", "Listeden <b>Ton ve doygunluk</b> katmanını seç, <b>Ctrl+Alt+G</b>'ye bas: artık yalnız altındaki katmanı "
          "etkiler. Bir fotoğrafı yazının üstüne koyup kırparsan da yalnız harflerin içinde görünür.",

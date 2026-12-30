@@ -289,7 +289,7 @@ class BukmePenceresi(QDialog):
     def __init__(self, ebeveyn, kukla, arka, arka_T):
         super().__init__(ebeveyn)
         from katman import _dugmeler  # katman bu modülü kullanıyor
-        self.setWindowTitle("Kukla bükme")
+        self.setWindowTitle("Kukla gibi bük")
         self.resize(900, 680)
         self.g = _Gorunum(kukla, arka, arka_T)
         f = QVBoxLayout(self)
