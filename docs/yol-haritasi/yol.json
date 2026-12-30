@@ -257,7 +257,7 @@
   {"id": "6.11", "ad": "360° görüntüleyici", "m": "ayzit", "d": "bitti", "pr": 137},
   {"id": "6.12", "ad": "RAW'ı daha çok gerçek dosyayla deneme", "m": "ayzit", "d": "plan", "ilgili": ["cekimisigi"], "not": "İlk örnek dosya geldi.", "onay": "örnek dosyalar"}
 ]},
-{"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"İlk sekiz iş bitti, altı yeni iş sürüyor; daha yayınlanmadı.","isler":[
+{"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"Bütün işler bitti, daha yayınlanmadı.","isler":[
   {"id": "7.1", "ad": "Katman klasörleri, renk etiketi, kilit, arama", "m": "ulgen", "d": "bitti", "ilgili": ["pulgen"], "pr": 277},
   {"id": "7.2", "ad": "Kabartma, iç parıltı, saten, geçiş ve desen kaplama", "m": "ulgen", "d": "bitti", "ilgili": ["ayarkatman"], "pr": 278},
   {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "bitti", "pr": 280},
