@@ -1611,7 +1611,7 @@ def test_secenek_seridi():
             w._arac(k)
             QTest.qWait(20)
             assert w.width() == 1000 and w.secenek.isVisible() and w.arac_ic.parentWidget().isVisible(), (ad, k)
-            assert w.secenek.isAncestorOf(w.boy) and not w.panel.isAncestorOf(w.renk) and w.renk.isVisible() == (k not in ("tasi", "silgi", "leke", "klon", "sivi")), (ad, k)
+            assert w.secenek.isAncestorOf(w.boy) and not w.panel.isAncestorOf(w.renk) and w.renk.isVisible() == (k not in ("tasi", "silgi", "leke", "klon", "sivi", "isikfirca")), (ad, k)
             yerler.add((w.liste.mapTo(w, w.liste.rect().topLeft()).y(), w.s.height()))
         assert len(yerler) == 1, (ad, yerler)
         w.kayitli = w.sira

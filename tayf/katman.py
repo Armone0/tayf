@@ -40,6 +40,7 @@ import eklenti
 import etiket
 import gecis
 import hareket
+import isikfirca
 import islem
 import karisim
 import klasor
@@ -74,10 +75,10 @@ SECIMLER = ("dikdortgen", "elips", "kement", "miknatis", "degnek", "hizli")
 ARACLAR = [("tasi", "Taşı", "V"), ("dikdortgen", "Dikdörtgen seçim", "M"), ("elips", "Elips seçim", "O"),
            ("kement", "Kement", "L"), ("miknatis", "Mıknatıslı kement", "Shift+L"), ("degnek", "Sihirli değnek", "W"), ("hizli", "Hızlı seçim", "Q"),
            ("firca", "Fırça", "B"), ("silgi", "Silgi", "E"), ("leke", "Leke silme", "J"),
-           ("klon", "Klon damga", "S"), ("sivi", "Sıvılaştır", "Y"), ("yazi", "Yazı", "T"), ("sekil", "Şekil", "U"),
+           ("klon", "Klon damga", "S"), ("sivi", "Sıvılaştır", "Y"), ("isikfirca", "Aç / koyulaştır", "K"), ("yazi", "Yazı", "T"), ("sekil", "Şekil", "U"),
            ("kalem", "Kalem", "P"), ("vfirca", "Fırça", "B"), ("damlalik", "Damlalık", "I")]
 ARAC_AD = {k: ad for k, ad, _ in ARACLAR}
-ARAC_GRUBU = (SECIMLER, ("leke", "klon", "sivi"))  # soldaki şeritte tek düğme
+ARAC_GRUBU = (SECIMLER, ("leke", "klon", "sivi", "isikfirca"))  # soldaki şeritte tek düğme
 CIZIM_ARACLARI = ("tasi", "kalem", "sekil", "yazi", "damlalik")
 IPUCU = {
     "tasi": "Sürükle: taşı (Ctrl: kılavuza yapışmaz) · Köşe: boyutlandır (Ctrl: yalnız o köşeyi çek) · Üstteki yuvarlak: döndür (düz açılara oturur, Ctrl: serbest, Shift: 15° adım)",
@@ -92,6 +93,7 @@ IPUCU = {
     "leke": "Lekenin üstünü boya, bırakınca çevresindeki dokuyla kapanır.",
     "klon": "Alt + tıkla: kaynağı seç. Sonra boya.",
     "sivi": "Sürükle: altındaki yeri fareyle birlikte iter. Bir seçim varsa yalnız onun içi oynar.",
+    "isikfirca": "Boyadığın yerin ışığını açar ya da kısar; yüzü aydınlat, gökyüzünü koyulaştır · Alt basılıyken tersini yapar · Bir daha geçersen etkisi artar",
     "yazi": "Yazı eklemek için tıkla. Var olan yazıyı değiştirmek için üstüne tıkla.",
     "sekil": "Sürükleyerek çiz; her şekil ayrı katman olur · Shift: kare, daire ya da 45° adım",
     "kalem": "Tıkla: köşe · Tıkla-sürükle: eğri · İlk noktaya tıkla: kapat · Enter: bitir · Noktayı sürükle: taşı · "
@@ -1779,6 +1781,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
         self.maskede = None             # maskesi boyanan katmanın sırası
         self.maskeye = False            # süren vuruş maskeye mi
         self.sekil_tur, self.kalinlik, self.dolu = "ok", 6, False
+        self.koyult, self.isik_yer, self.isik_guc, self.vurus = False, "her", 0.3, None  # aç / koyulaştır fırçası
         self.kalem = self.nokta = None  # çizimi süren yolun katmanı; seçili nokta (yol, sıra)
         self.surukluyor = self.oynadi = False
         self.basinc = self.son_basinc = 1.0  # çizim tabletinin kalemi: 0..1; farede hep 1
@@ -1937,7 +1940,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
 
     def _kayanlar(self):
         """Şu an fareyle taşınan katmanlar."""
-        return () if self.tut != "tasi" else [k for k, _, _ in self.birlikte_basla] or [self.tutulan]
+        return () if self.tut != "tasi" else [k for k, _, _ in self.birlikte_basla] or [k for k in (self.tutulan,) if k]
 
     def _tutamaclar(self):
         k = self.katman()
@@ -2289,6 +2292,14 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
             efekt.it(a, q.x(), q.y(), d.x() / n, d.y() / n, r, self.secim_yerel)
         self.son = p
 
+    def _isik_cizgi(self, p):
+        """Aç / koyulaştır fırçası: son noktadan p'ye."""
+        def olcu(b):
+            return self.boy / 2 / self.tutulan.olcek * (0.05 + 0.95 * b if self.basinc_boy else 1)
+        b0, b1 = self.son_basinc, self.basinc
+        self.vurus.cizgi((self.son.x(), self.son.y()), (p.x(), p.y()), olcu(b0), olcu(b1), *((b0, b1) if self.basinc_koyu else ()))
+        self.son, self.son_basinc = p, b1
+
     def _yapistir(self, katmanlar):
         """Birlikte taşınan katmanların kenarını ya da ortasını tuvale ve öteki katmanlara hizalar."""
         def cizgiler(*tasinan):
@@ -2405,7 +2416,11 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
                 self.leke = [p]
             else:
                 k.degisti()
-                if self.arac != "sivi":
+                if self.arac == "isikfirca":
+                    koyult = self.koyult != bool(e.modifiers() & Qt.AltModifier)
+                    self.vurus = isikfirca.Vurus(dizi(k.im)[:, :k.im.width()], koyult, self.isik_yer, self.isik_guc, self.yumusak, self.secim_yerel)
+                    self._isik_cizgi(p)
+                elif self.arac != "sivi":
                     self._damga(k, p)
             self.update()
 
@@ -2448,6 +2463,8 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
                 self.leke.append(p)
             elif self.arac == "sivi":
                 self._sivila(k, p)
+            elif self.arac == "isikfirca":
+                self._isik_cizgi(p)
             else:
                 self._cizgi(k, p)
         elif self.tut:
@@ -2474,7 +2491,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
     def mouseReleaseEvent(self, e):
         tut, k, self.tut, self.tutulan, self.kilavuz = self.tut, self.tutulan, None, None, []
         if k and not any(k is x for x in self.katmanlar):  # sürüklerken silindi ya da geri alındı
-            self.leke = self.once = self.secim_yerel = None
+            self.leke = self.once = self.secim_yerel = self.vurus = None
         elif tut in KALEM:
             if self.oynadi:
                 self.bitti.emit("kalem")
@@ -2509,7 +2526,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
                 finally:
                     self.leke = None
                     QApplication.restoreOverrideCursor()
-            self.once = self.secim_yerel = None  # tam boy kopyalar bellekte kalmasın
+            self.once = self.secim_yerel = self.vurus = None  # tam boy kopyalar bellekte kalmasın
             if not self.maskeye:
                 k.bagli = None  # elle boyandı: fotoğraf yenilenirse emek silinirdi
             k.degisti()
@@ -2614,7 +2631,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
         k = self.katman()
         if self.leke and k:
             self._iz(c, (k.matris() * T).map(QPolygonF(self.leke)))
-        if self.arac in ("firca", "silgi", "leke", "klon", "sivi", "hizli") and self.fare.x() >= 0:
+        if self.arac in ("firca", "silgi", "leke", "klon", "sivi", "isikfirca", "hizli") and self.fare.x() >= 0:
             r = self.boy / 2 * self.olcek()
             for renk, ek in (("#000000", 1), ("#ffffff", 0)):
                 c.setPen(QPen(QColor(renk), 1.2))
@@ -3259,19 +3276,30 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
         self.kose_ac.clicked.connect(lambda ac: self._kose_kipi(ac))
         self.klon_ac = QCheckBox("Perspektif", toolTip="Izgaranın köşelerini yere, duvara ya da yola oturt; kopya uzaklaştıkça küçülür, yakınlaştıkça büyür", visible=False)
         self.klon_ac.toggled.connect(self.s.klon_perspektif)
-        for o in (self.boy, self.yumusak, self.tolerans, self.kalinlik):
+        self.isik_yon, self.isik_yer = QComboBox(visible=False, toolTip="Alt basılıyken tersini yapar"), QComboBox(visible=False, toolTip="Yalnız koyu ya da yalnız açık yerler değişsin")
+        self.isik_yon.addItems(["Işığı aç", "Koyulaştır"])
+        self.isik_yon.setAccessibleName("Aç ya da koyulaştır")
+        self.isik_yon.currentIndexChanged.connect(lambda i: setattr(self.s, "koyult", bool(i)))
+        for ad, yer in isikfirca.YERLER:
+            self.isik_yer.addItem(ad, yer)
+        self.isik_yer.setAccessibleName("Hangi yerler")
+        self.isik_yer.currentIndexChanged.connect(lambda i: setattr(self.s, "isik_yer", self.isik_yer.itemData(i)))
+        self.isik_guc = Kaydirici(dil.c("Güç", "efekt"), 1, 100, 1, 30, arac=True, birim="%")
+        self.isik_guc.setVisible(False)
+        self.isik_guc.degisti.connect(lambda v: setattr(self.s, "isik_guc", v / 100))
+        for o in (self.boy, self.yumusak, self.tolerans, self.kalinlik, self.isik_guc):
             o.ad.setMinimumWidth(0)
             o.ad.setMaximumWidth(108)
             o.cubuk.setMinimumWidth(48)
             o.setMaximumWidth(270)
-        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.boy, self.yumusak, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk, self.kose_ac, self.klon_ac):
+        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.isik_yon, self.boy, self.yumusak, self.isik_guc, self.isik_yer, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk, self.kose_ac, self.klon_ac):
             s.addWidget(o, 100 if isinstance(o, Kaydirici) else 0)
         if self.CIZIM:
             s.addStretch(1)
         else:
             self.arac_ipucu = ulgenpanel.SeritIpucu()
             s.addWidget(self.arac_ipucu, 100)
-        for o in (self.sekil_tur, self.bitisik, self.dolu, self.renk, self.kose_ac, self.klon_ac):
+        for o in (self.sekil_tur, self.isik_yon, self.isik_yer, self.bitisik, self.dolu, self.renk, self.kose_ac, self.klon_ac):
             o.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         t.addWidget(kap)
 
@@ -3973,13 +4001,15 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
         self.arac_simge.yaz(ad)
         self.arac_baslik.setText("Yeni şekil" if ad == "sekil" else ARAC_AD[ad])
         self._renk_yaz(self.s.renk)
-        self.renk.setVisible(ad not in ("tasi", "silgi", "leke", "klon", "sivi"))
-        self.boy.setVisible(ad in ("firca", "silgi", "leke", "klon", "sivi", "hizli"))
-        self.yumusak.setVisible(ad in ("firca", "silgi", "klon"))
+        self.renk.setVisible(ad not in ("tasi", "silgi", "leke", "klon", "sivi", "isikfirca"))
+        self.boy.setVisible(ad in ("firca", "silgi", "leke", "klon", "sivi", "isikfirca", "hizli"))
+        self.yumusak.setVisible(ad in ("firca", "silgi", "klon", "isikfirca"))
         self.tolerans.setVisible(ad == "degnek")
         self.kose_ac.setVisible(ad == "tasi" and not self.CIZIM)
         self.bitisik.setVisible(ad == "degnek")
         self.klon_ac.setVisible(ad == "klon")
+        for o in (self.isik_yon, self.isik_guc, self.isik_yer):
+            o.setVisible(ad == "isikfirca")
         for o in (self.sekil_tur, self.kalinlik, self.dolu):
             o.setVisible(ad == "sekil")
         if not self.CIZIM:

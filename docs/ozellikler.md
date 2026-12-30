@@ -57,7 +57,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Mockup:** tasarımını telefon, tabela, kupa, tişört ve kutu üstünde gösterme; kendi fotoğrafında da kırışığa ve gölgeye uydurma; Umay'ın sol menüsünde, Tulpar ve Ulukayın'ın **Gönder** menüsünde de var
 - Çökmeye karşı kendiliğinden yedek
 - Hızlı seçim, kement, mıknatıslı kement, sihirli değnek, dikdörtgen ve elips seçim; alttakine kırpma
-- Fırça, silgi, klon damga, leke silme, yazı; çizim tabletinde kalem basıncı
+- Fırça, silgi, aç / koyulaştır fırçası, klon damga, leke silme, yazı; çizim tabletinde kalem basıncı
 - **Photoshop dosyaları:** `.psd` ve `.psb` katmanlarıyla açılır, düz renkli şekiller ve yazılar düzenlenebilir gelir
 - **Yazı tipleri:** 8 hazır yazı tipi gelir, indirdiğini Windows'a kurmadan eklersin
 - Şekiller: rengi ve kenarı sonradan değişir

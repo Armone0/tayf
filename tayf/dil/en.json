@@ -7144,5 +7144,15 @@
 "Alttakinin yalnız renk tonu değişir": "Only the hue of what is below changes",
 "Alttakinin yalnız renk canlılığı değişir": "Only the color intensity of what is below changes",
 "Alttakini bu katmanın rengine boyar, ışığı aynı kalır": "Paints what is below in this layer's color; its light stays the same",
-"Işığı bu katmandan, rengi alttakinden gelir": "Light comes from this layer, color from below"
+"Işığı bu katmandan, rengi alttakinden gelir": "Light comes from this layer, color from below",
+"Her yer": "Everywhere",
+"Aç / koyulaştır": "Dodge / burn",
+"Boyadığın yerin ışığını açar ya da kısar; yüzü aydınlat, gökyüzünü koyulaştır · Alt basılıyken tersini yapar · Bir daha geçersen etkisi artar": "Lightens or darkens where you paint; brighten a face, darken the sky · Hold Alt to do the opposite · Paint again for a stronger effect",
+"Alt basılıyken tersini yapar": "Hold Alt to do the opposite",
+"Yalnız koyu ya da yalnız açık yerler değişsin": "Change only the dark or only the light areas",
+"Işığı aç": "Lighten",
+"Koyulaştır": "Darken",
+"Aç ya da koyulaştır": "Lighten or darken",
+"Hangi yerler": "Which areas",
+"Boyadığın yer açılır ya da koyulaşır": "Where you paint gets lighter or darker"
 }
