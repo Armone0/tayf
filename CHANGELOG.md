@@ -10,6 +10,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 - **Ülgen'de 15 yeni karışım modu:** toplam 25 oldu. Liste ne yaptığına göre bölünür (koyulaştırır, açar, kontrastı değiştirir...); listede gezerken sonuç resimde hemen görünür, seçmezsen eski hâline döner. Photoshop dosyasındaki karışım modları da artık karşılığıyla açılır.
 - **Ülgen'de Aç / koyulaştır fırçası (K):** boyadığın yerin ışığını açar ya da kısar; yüzü aydınlat, gökyüzünü koyulaştır. Alt basılıyken tersini yapar, istersen yalnız koyu ya da yalnız açık yerlere işler. Aynı vuruşta üst üste geçmek leke bırakmaz.
 - **Ülgen'de Geçiş aracı (G):** sürüklediğin çizgi boyunca renk yumuşakça değişir ya da kaybolur; *Yavaşça gizle* seçili fotoğrafı alttakine yumuşakça karıştırır, resmin kendisine dokunmaz. Sonuç sürüklerken görünür, yeniden sürükleyince yenisi yerine geçer.
+- **Ülgen'de sonradan değiştirilebilen filtreler:** *Filtre ekle* penceresinde bulanıklık, hareket, keskinleştirme, karakalem, mozaik, renk kayması, ışıltı, köşe karartma ve film greni; her birinin örneği kendi fotoğrafında görünür. Fotoğrafın kendisi değişmez: ayarı istediğin gün oynatır ya da filtreyi kaldırırsın. *Katman* menüsünde *Filtre ve efekt* altında toplandı (Ctrl+Shift+F).
 
 ## [2.40] - 2026-12-30
 

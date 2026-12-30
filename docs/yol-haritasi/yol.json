@@ -270,7 +270,7 @@
   {"id": "7.11", "ad": "Daha çok karışım modu", "m": "ulgen", "d": "bitti", "pr": 296},
   {"id": "7.12", "ad": "Açma ve koyulaştırma fırçası", "m": "ulgen", "d": "bitti", "pr": 297},
   {"id": "7.13", "ad": "Geçiş aracı", "m": "ulgen", "d": "bitti", "pr": 298},
-  {"id": "7.14", "ad": "Sonradan değiştirilebilen filtreler", "m": "ulgen", "d": "plan"},
+  {"id": "7.14", "ad": "Sonradan değiştirilebilen filtreler", "m": "ulgen", "d": "bitti", "pr": 299},
   {"id": "7.15", "ad": "Çift pozlama", "m": "ulgen", "d": "plan", "bekler": ["7.11"]}
 ]},
 {"id":"faz8","no":"Faz 8","ad":"Yeni yapay zekâ modelleri","tarih":"","ozet":"Her model ayrı onay ister, yavaş ya da kötü olan eklenmez.","isler":[

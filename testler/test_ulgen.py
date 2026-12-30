@@ -861,6 +861,108 @@ def test_gecis(d, cek):
     kapat(st)
 
 
+def test_filtre(d, cek):
+    """Filtreler pikselleri değiştirmez; dosyada kalır, sonradan ayarlanır, geri alınır; küçük kopyada da aynı görünür; boyarken bir kez hesaplanır."""
+    import time
+    import cv2
+    import suzgec
+    g = np.random.default_rng(3).integers(0, 256, (12, 16, 3), np.uint8)
+    a = np.dstack([cv2.resize(g, (1600, 1200), interpolation=cv2.INTER_CUBIC), np.full((1200, 1600), 255, np.uint8)])
+    a[:, :, 3][:200] = 0
+    a[:200, :, :3] = 0
+    im = K.bos(1600, 1200)
+    K.dizi(im)[:, :1600] = a
+    assert set(ulgenpanel.FILTRELER) == set(suzgec.SUZGEC)
+    for tur in suzgec.SUZGEC:
+        e = suzgec.oku({tur: {"ac": True}})
+        tam = suzgec.uygula(a, e, 1)
+        assert tam.shape == a.shape and (tam != a).any() and (tam[..., :3] <= tam[..., 3:]).all(), tur
+        if tur not in ("mozaik", "karakalem"):
+            k = [cv2.resize(x, (400, 300), interpolation=cv2.INTER_AREA).astype(int) for x in (tam, a)]
+            kucuk = suzgec.uygula(np.uint8(k[1]), e, 0.25)
+            fark = abs(kucuk - k[0]).mean() if tur != "gren" else abs((kucuk - k[1])[60:, :, 1].std() / (k[0] - k[1])[60:, :, 1].std() - 1) * 4  # tanelerin yeri değil, gücü aynı
+            assert fark < 1.5, (tur, fark)
+    assert suzgec.acik(suzgec.oku({"bulanik": {"ac": True, "yaricap": 1e9}, "yok": 3}))["bulanik"]["yaricap"] == 200 and suzgec.acik(suzgec.oku("bozuk")) is None
+
+    st, s = pencere([kare("zemin", 800, 600, "#204060", 1600, 1200), K.Katman("foto", 800, 600, im)], 1600, 1200)
+    s.aktif = 1
+    st._yenile()
+    assert not st.filtre_d.isHidden() and st.filtre_d.text() == "Filtre ekle"
+    # pencere: canlı dener, vazgeçince geri döner, kabul edince geri alınabilir
+    k = s.katman()
+    ham, adim = K.dizi(k.im)[:, :1600].copy(), st.sira
+
+    def pencerede(is_, kabul):
+        def f():
+            p = st.findChildren(ulgenpanel.FiltrePenceresi)[-1]
+            is_(p)
+            p.accept() if kabul else p.reject()
+        K.QTimer.singleShot(100, f)
+        st.filtre_d.click()
+
+    def ac(p):
+        p.kutular["bulanik"].click()
+        assert s.katman().suzgec["bulanik"]["yaricap"] == 12
+        p.kutular["gren"].click()
+        cek(p, "99_filtre_pencere")
+    pencerede(ac, False)
+    assert s.katman().suzgec is None and st.sira == adim
+    pencerede(ac, True)
+    assert set(s.katman().suzgec) == {"bulanik", "gren"} and st.sira == adim + 1 and st.filtre_d.text() == "Filtreleri değiştir" and "Bulanıklık" in st.filtre_d.alt
+    assert (K.dizi(s.katman().im)[:, :1600] == ham).all(), "pikseller durur"
+    r = K.birlestir(s.katmanlar, 1600, 1200)
+    d1 = Path(d) / "filtre.fdk"
+    K.proje_yaz(str(d1), 1600, 1200, s.katmanlar)
+    _, _, L = K.proje_oku(str(d1))
+    assert L[1].suzgec == s.katman().suzgec and L[0].suzgec is None and K.birlestir(L, 1600, 1200) == r
+    # maske ve resim boyama: ekrandaki sonuç baştan çizilenle aynı, filtre her harekette yeniden hesaplanmaz
+    say, asil = [], suzgec.uygula
+    suzgec.uygula = lambda *x: say.append(x[2]) or asil(*x)
+    try:
+        for maske in (False, True):
+            if maske:
+                st.maske_ekle()
+            st._arac("silgi")
+            s.boy = 200
+            s.repaint()
+            say.clear()
+            cek_sur(s, (400, 700), (1000, 800))
+            s.repaint()
+            assert len(say) <= 1, say
+            assert not s.katman().ham
+            g1 = s.grab().toImage()
+            s.birlesim.birak()
+            s.repaint()
+            assert g1 == s.grab().toImage()
+    finally:
+        suzgec.uygula = asil
+    cek(st, "99_filtre")
+    # yazıda filtre yok; seçimden katman filtreyi taşır
+    m = np.zeros((1200, 1600), np.uint8)
+    m[300:600, 300:900] = 255
+    s.sec(m)
+    st.secimden_katman()
+    assert set(s.katman().suzgec) == {"bulanik", "gren"} and s.katman().im.width() == 600
+    st.alta_birlestir()
+    assert s.katman().suzgec is None
+    # yapay zekâ bağlantısı
+    import yapay
+    yapay.denetle({"filtre": {"parla": {"guc": 80}}}, yapay.nesne(filtre=yapay.FILTRE))
+    yapay._degistir({"bolum": "studyo"}, s.katmanlar, s.katmanlar[0], filtre={"parla": {"guc": 80}})
+    assert set(s.katmanlar[0].suzgec) == {"parla"} and s.katmanlar[0].suzgec["parla"]["guc"] == 80
+    yapay._degistir({"bolum": "studyo"}, s.katmanlar, s.katmanlar[0], filtre={"parla": {"ac": False}})
+    assert s.katmanlar[0].suzgec is None
+    b = np.random.default_rng(0).integers(0, 256, (1200, 1600, 4), np.uint8)
+    b[..., 3] = 255
+    sure = {}
+    for tur in suzgec.SUZGEC:
+        t = time.perf_counter()
+        suzgec.uygula(b, suzgec.oku({tur: {"ac": True}}), 0.5)
+        sure[tur] = round((time.perf_counter() - t) * 1000)
+    print("filtre, ekran boyunda (ms):", sure)
+    kapat(st)
+
+
 def test_menuler(d, cek):
     """Menüde yalnız seçili katmana uyan satırlar görünür; kısayollar ve komut arama hepsini bulur. Sağ panelde de yalnız işe yarayan düğmeler durur."""
     im = K.bos(400, 300)
@@ -886,7 +988,7 @@ def test_menuler(d, cek):
     def dugmeler():
         return [b.text() for b in st.katman_dugme if not b.isHidden()]
     L = sec(0)
-    assert len(L) <= 13 and {"Arka planı sil", "Maske", "Çevir ve bük", "Eklentiler"} <= set(L) and not {"Yazıyı düzenle...", "Resme çevir", "Alttakiyle birleştir"} & set(L), L
+    assert len(L) <= 13 and {"Arka planı sil", "Maske", "Çevir ve bük", "Filtre ve efekt"} <= set(L) and not {"Yazıyı düzenle...", "Resme çevir", "Alttakiyle birleştir"} & set(L), L
     assert satirlar(st.maske_menu) == ["Maske ekle"] and "Perspektifi sıfırla" not in satirlar(st.cevir_menu)
     L = sec(1)
     assert "Maske" in L and not {"Çevir ve bük", "Arka planı sil"} & set(L) and dugmeler() == ["Bir yerini gizle"], L
@@ -925,7 +1027,7 @@ def test_menuler(d, cek):
     st.VERI = d
     st._kisayol_kur()
     adlar = {k.split("/", 1)[1] for k in st.komutlar}
-    alt = {"Maske", "Eklentiler"}
+    alt = {"Maske", "Eklentiler", "Filtre ve efekt"}
     assert set(ulgenpanel.IPUCLARI) <= adlar | alt and set(ulgenpanel.ESKI_ADLAR.values()) <= adlar and not set(ulgenpanel.ESKI_ADLAR) & adlar
     # eski ada verilmiş kısayol yeni adda da geçerli
     st._ini(st.KISAYOL, {"Katman/Kukla bükme": "Ctrl+Alt+K", "Seçim/Fırça rengiyle doldur": "Ctrl+Alt+D"})
@@ -946,7 +1048,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("isikfirca", lambda: test_isikfirca(Path(d), cek)), ("gecis", lambda: test_gecis(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("isikfirca", lambda: test_isikfirca(Path(d), cek)), ("gecis", lambda: test_gecis(Path(d), cek)), ("filtre", lambda: test_filtre(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

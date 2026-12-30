@@ -46,6 +46,7 @@ The interface is available in English and Turkish. Tayf follows the Windows lang
 - **Hair edge refinement:** recovers hair and fur along a mask from the photo's own colors and removes background color spill
 - Layers, layer groups, color labels, locking and layer search (`Ctrl+F`), 25 blend modes with live preview, layer masks
 - **Adjustment layers:** brightness and contrast, levels, curves, hue and saturation, color balance, black and white, gradient map, channel mixer; they change what is below without touching it
+- **Live filters:** blur, motion blur, sharpen, pencil sketch, mosaic, color shift, glow, vignette and film grain; the photo stays untouched and you can change them any time
 - **Layer effects:** shadow, inner shadow, outline, glow, inner glow, bevel, satin, and color, gradient and pattern overlays
 - **Blend If:** hide a layer by its own or the underlying brightness without deleting pixels
 - **Object removal:** select it, press `Shift+F5`, and AI fills the gap

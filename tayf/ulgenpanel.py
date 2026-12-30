@@ -5,13 +5,14 @@ Menüde yalnız seçili katmana uyan satırlar görünür; üstüne gelince ne y
 import copy
 
 from PyQt5.QtCore import QPointF, QRectF, Qt, QTimer
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap, QTextLayout, QTransform
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPainterPath, QPen, QPixmap, QTextLayout, QTransform
 from PyQt5.QtWidgets import (QAbstractButton, QCheckBox, QColorDialog, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy,
                              QStackedWidget, QStyle, QStyleOptionButton, QStylePainter, QVBoxLayout, QWidget)
 
 import dil
 import efekt
 import klasor
+import suzgec
 import tema
 from parcalar import Egri, Kaydirici, kart
 
@@ -43,6 +44,9 @@ IPUCLARI = {  # menü satırının adı: üstüne gelince yazan
     "Alttakine kırp": "Bu katman yalnız altındakinin dolu yerinde görünür. Fotoğrafı yazının ya da şeklin içine koymak için.",
     "Alttakiyle birleştir": "Bu katmanla altındaki tek katman olur.",
     "Parlaklığa göre gizle": "Katmanın yalnız koyu ya da açık yerlerini gizler (Blend If). Pikseller silinmez.",
+    "Filtre ve efekt": "Bulanıklık, gren, gölge, dış çizgi ve benzerleri. Hepsi sonradan değiştirilir ya da kaldırılır.",
+    "Filtreler": "Bulanıklık, ışıltı, film greni, karakalem... Resmin kendisi değişmez, istediğin an ayarlarsın.",
+    "Efektler": "Gölge, dış çizgi, parıltı, desen... Katmanın çevresine ve üstüne eklenir.",
     "Eklentiler": "Python'la yazılmış ek süzgeçler.",
     "Tersini seç": "Seçili yer bırakılır, geri kalan her yer seçilir.",
     "Bu renkteki her yeri seç": "Resimde bir renge tıkla; o renkteki her yer seçilir.",
@@ -83,6 +87,7 @@ KISA_IPUCU = {  # üst şeridin sağında
     "miknatis": "Kenara tıkla, çevresinde gez: çizgi kenara yapışır", "degnek": "Bir renge tıkla, benzerleri seçilir", "hizli": "Nesnenin üstünü boya, kenarını kendisi bulur",
     "firca": "Seçili katmana boyar", "silgi": "Seçili katmanı siler. Maskeyi boyarken yalnız gizler.", "gecis": "Sürükle: renk ya da resim yumuşakça kaybolur", "leke": "Lekenin üstünü boya, kapanır", "klon": "Önce Alt basılı tıkla: kopyalanacak yer. Sonra boya.",
     "sivi": "Sürükle: altındaki yeri iter", "isikfirca": "Boyadığın yer açılır ya da koyulaşır", "yazi": "Tıkla ve yaz", "sekil": "Sürükleyerek çiz", "damlalik": "Tıkladığın yerin rengini alır"}
+FILTRE_ALT = "Bulanık, ışıltı, gren, karakalem..."
 EFEKTLER = {  # penceredeki sırası: adı, ne yaptığı, örnek resmin ayarları
     "golge": ("Gölge", "Katmanın arkasına gölge düşürür, zeminden kalkmış gibi durur.", {"uzaklik": 14, "yumusak": 14, "guc": 80}),
     "kontur": ("Dış çizgi", "Katmanın çevresine çizgi çeker. Yazıyı fotoğrafın üstünde okunur yapar.", {"kalinlik": 8, "renk": "#ffffff"}),
@@ -94,6 +99,16 @@ EFEKTLER = {  # penceredeki sırası: adı, ne yaptığı, örnek resmin ayarlar
     "ic_golge": ("İç gölge", "Gölge içeri düşer; kâğıttan oyulmuş gibi durur.", {"uzaklik": 16, "yumusak": 14, "guc": 90}),
     "ic_parilti": ("İç parıltı", "Işık kenarlarından içeri yayılır.", {"yumusak": 30, "guc": 100}),
     "saten": ("Saten", "Üstünden kumaş gibi yumuşak ışık ve gölge geçer.", {"uzaklik": 26, "guc": 70})}
+FILTRELER = {  # adı, ne yaptığı, örnek resimdeki ayarları (uzunluklar resmin eninin binde biri)
+    "bulanik": ("Bulanıklık", "Resmi yumuşatır. Arka planı geri itmek için.", {"yaricap": 30}),
+    "hareket": ("Hareket", "Hızla geçiyormuş gibi bir yöne doğru iz bırakır.", {"uzunluk": 110}),
+    "keskin": ("Keskinleştir", "Kenarları belirginleştirir, ayrıntı netleşir.", {"guc": 260, "yaricap": 8}),
+    "karakalem": ("Karakalem", "Fotoğrafı kalemle çizilmiş gibi yapar.", {"incelik": 16, "guc": 55}),
+    "mozaik": ("Mozaik", "Kare kare gösterir. Yüzü ya da plakayı gizlemek için de olur.", {"boyut": 60}),
+    "kayma": ("Renk kayması", "Kırmızıyla maviyi iki yana kaydırır; eski ekran ve üç boyut havası.", {"uzaklik": 22}),
+    "parla": ("Işıltı", "Parlak yerlerin ışığı çevresine yayılır, rüya gibi görünür.", {"yayilma": 60, "guc": 90, "esik": 35}),
+    "kose": ("Köşe karartma", "Kenarları koyulaştırır, göz ortaya gider.", {"guc": 90, "genislik": 65}),
+    "gren": ("Film greni", "Eski film gibi ince taneler ekler.", {"guc": 75, "boyut": 5})}
 
 
 def ipucu_ver(e, ad, metin):
@@ -109,6 +124,14 @@ class IsDugmesi(QPushButton):
         self.setAccessibleDescription(alt)
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self._bol()
+
+    def yaz(self, ad, alt):
+        if (ad, alt) != (self.text(), self.alt):
+            self.setText(ad)
+            self.alt = alt
+            self.setAccessibleDescription(alt)
+            self._bol()
+            self.update()
 
     def _yazi(self, boy, kalin=False):
         f = QFont(self.font())
@@ -216,9 +239,13 @@ class SadeUlgen:
         m.addSeparator()
         self.e_kirp = E(m, "Alttakine kırp", lambda _: self.alttakine_kirp(), "Ctrl+Alt+G", True)
         self.e_birlestir = E(m, "Alttakiyle birleştir", self.alta_birlestir, "Ctrl+M")
-        self.e_sinir = E(m, "Parlaklığa göre gizle...", self.sinirla)
         m.addSeparator()
-        self.eklenti_menu = m.addMenu("Eklentiler")
+        a = self.filtre_menu = m.addMenu("Filtre ve efekt")
+        self.e_filtre = E(a, "Filtreler...", self.filtreler, "Ctrl+Shift+F")
+        self.e_efekt = E(a, "Efektler...", self.efektler)
+        self.e_sinir = E(a, "Parlaklığa göre gizle...", self.sinirla)
+        a.addSeparator()
+        self.eklenti_menu = a.addMenu("Eklentiler")
         self.eklenti_menu.aboutToShow.connect(self._eklenti_menu_doldur)
         self.etiket_menu = m  # katman listesinin sağ tık menüsü
         # klasör, kilitli ya da birden çok katman seçiliyken kapalı
@@ -233,7 +260,7 @@ class SadeUlgen:
                 self.e_maske: tek and (resim or bool(k.ayar)) and not k.maske, **dict.fromkeys(self.maske_eylem, tek and bool(k.maske)),
                 self.maske_eylem[0]: tek and resim and bool(k.maske), **dict.fromkeys(self.ayna_eylem, bool(k and (k.im or k.vektor))),
                 self.cevir_menu.menuAction(): tek and not k.ayar and not k.kilit, self.e_uydur: s.aktif > 0, self.e_kirp: s.aktif > 0, self.e_birlestir: alti,
-                self.eklenti_menu.menuAction(): tek and resim, self.e_secili_sil: s.secim is not None}
+                self.eklenti_menu.menuAction(): tek and resim, self.e_filtre: resim and not s.klasor, self.e_efekt: bool(k) and not k.ayar and not s.klasor, self.e_secili_sil: s.secim is not None}
 
     def _uyan_satirlar(self, m):
         """Menünün seçili katmana uyan satırları; içi boş kalan alt menü de görünmez."""
@@ -330,7 +357,10 @@ class SadeUlgen:
         m.addActions(self.ayar_ekle_d.menu().actions())
         m.dugme = self.renk_d
         self.renk_d.setMenu(m)
-        self.katman_dugme = (self.arka_sil_d, self.maske_ekle_d, self.maske_boya, self.maske_sil_d, self.efekt_d, self.renk_d)
+        self.filtre_d = IsDugmesi("filtre", "Filtre ekle", FILTRE_ALT)
+        self.filtre_d.setToolTip("Resmin kendisi değişmez; istediğin an ayarını değiştirir ya da kaldırırsın")
+        self.filtre_d.clicked.connect(lambda: self.filtreler())
+        self.katman_dugme = (self.arka_sil_d, self.maske_ekle_d, self.maske_boya, self.maske_sil_d, self.filtre_d, self.efekt_d, self.renk_d)
         for o in self.katman_dugme:
             v.addWidget(o)
         v = kart(d)
@@ -355,6 +385,12 @@ class SadeUlgen:
         for o in self.secili_panel.findChildren(Kaydirici):  # panel kayarken kartların sağı kesilmesin
             o.cubuk.setMinimumWidth(48)
         self.ulgen_diger = None
+
+    def _filtre_goster(self, k):
+        """Düğme, katmanda hangi filtrelerin açık olduğunu da söyler."""
+        self.filtre_d.setHidden(not (k and k.im) or bool(self.s.klasor))
+        acik = [dil.c(FILTRELER[t][0]) for t in FILTRELER if k and k.suzgec and t in k.suzgec]
+        self.filtre_d.yaz("Filtreleri değiştir" if acik else "Filtre ekle", ", ".join(acik) or FILTRE_ALT)
 
     def _karisim_dene_kur(self):
         """Listede gezilen kip, seçilmeden tuvalde görünür."""
@@ -424,8 +460,8 @@ class EfektKutusu(QAbstractButton):
     """Efektin resmi ve adı. Açıkken çevresi amberdir. Açık ama ayarları görünmeyen kutuya basınca önce ayarları gelir, efekt kapanmaz."""
 
     def __init__(self, pencere, tur):
-        super().__init__(checkable=True, text=EFEKTLER[tur][0], toolTip=EFEKTLER[tur][1])
-        self.pencere, self.tur, self.resim = pencere, tur, ornek(tur)
+        super().__init__(checkable=True, text=pencere.LISTE[tur][0], toolTip=pencere.LISTE[tur][1])
+        self.pencere, self.tur, self.resim = pencere, tur, pencere.ornek(tur)
         self.setFixedSize(EN + 6, BOY + 26)
         self.setCursor(Qt.PointingHandCursor)
 
@@ -462,32 +498,38 @@ class EfektKutusu(QAbstractButton):
 
 class EfektPenceresi(QDialog):
     """Her değişiklikte dene(stil) çağrılır; tuval arkada canlı güncellenir. Birden çok efekt açılabilir, altta basılanın ayarları durur."""
+    BASLIK, LISTE, ALANLAR, EK = "Efektler", EFEKTLER, {t: v[2] for t, v in efekt.STIL.items()}, efekt.STIL_EK
+    BOS_YAZI = "Bir resme bas, efekt eklensin. Birden çoğunu seçebilirsin."
+    SUTUN = 4
+
+    def ornek(self, tur):
+        return ornek(tur)
 
     def __init__(self, ebeveyn, d, dene):
         super().__init__(ebeveyn)
         from katman import _dugmeler
-        self.setWindowTitle("Efektler")
+        self.setWindowTitle(self.BASLIK)
         self.d, self.dene, self.kutular, self.ayarlar, self.gorunen = d, dene, {}, {}, None
         dis, g = QVBoxLayout(self), QGridLayout()
         g.setSpacing(6)
         self.yigin = QStackedWidget()  # boyu hep en uzununki kadar: seçim değişince pencere oynamaz
         self.bos = QWidget(objectName="bosluk")
         v = QVBoxLayout(self.bos)
-        v.addWidget(QLabel("Bir resme bas, efekt eklensin. Birden çoğunu seçebilirsin.", objectName="ipucu", wordWrap=True, alignment=Qt.AlignCenter))
+        v.addWidget(QLabel(self.BOS_YAZI, objectName="ipucu", wordWrap=True, alignment=Qt.AlignCenter))
         self.yigin.addWidget(self.bos)
-        for i, (tur, (ad, ne, _)) in enumerate(EFEKTLER.items()):
+        for i, (tur, (ad, ne, _)) in enumerate(self.LISTE.items()):
             kutu = self.kutular[tur] = EfektKutusu(self, tur)
             kutu.setChecked(d[tur]["ac"])
             kutu.toggled.connect(lambda ac, t=tur: self._ac(t, ac))
-            g.addWidget(kutu, i // 4, i % 4)
+            g.addWidget(kutu, i // self.SUTUN, i % self.SUTUN)
             self.ayarlar[tur] = self._ayar_karti(tur, ad, ne)
             self.yigin.addWidget(self.ayarlar[tur])
         dis.addLayout(g)
         dis.addWidget(self.yigin)
         dis.addStretch(1)
         dis.addWidget(_dugmeler(self))
-        self.setFixedWidth(4 * (EN + 6) + 3 * 6 + dis.contentsMargins().left() + dis.contentsMargins().right())
-        self.goster(next((t for t in EFEKTLER if d[t]["ac"]), None))
+        self.setFixedWidth(self.SUTUN * (EN + 6) + (self.SUTUN - 1) * 6 + dis.contentsMargins().left() + dis.contentsMargins().right())
+        self.goster(next((t for t in self.LISTE if d[t]["ac"]), None))
 
     def _ayar_karti(self, tur, ad, ne):
         kap = QWidget(objectName="bosluk")
@@ -499,16 +541,17 @@ class EfektPenceresi(QDialog):
         dis.addStretch(1)
         f.addWidget(QLabel(ne, objectName="ipucu", wordWrap=True))
         e = self.d[tur]
-        for alan, ad2, az, cok, _ in efekt.STIL[tur][2]:
+        for alan, ad2, az, cok, _ in self.ALANLAR[tur]:
             k = Kaydirici(dil.c(ad2, "efekt"), az, cok, 1, e[alan], arac=True)
             k.degisti.connect(lambda v, a=alan: self._yaz(tur, a, v))
             f.addWidget(k)
         s = QHBoxLayout()
-        renk = QPushButton(tema.renk_simgesi(e["renk"]), " Renk")
-        renk.setAccessibleName(f"{ad} rengi")
-        renk.clicked.connect(lambda: self._renk(tur, renk))
-        s.addWidget(renk)
-        for alan, ad2, t, _ in efekt.STIL_EK.get(tur, ()):
+        if "renk" in e:
+            renk = QPushButton(tema.renk_simgesi(e["renk"]), " Renk")
+            renk.setAccessibleName(f"{ad} rengi")
+            renk.clicked.connect(lambda: self._renk(tur, renk))
+            s.addWidget(renk)
+        for alan, ad2, t, _ in self.EK.get(tur, ()):
             s.addWidget(self._ek(tur, alan, ad2, t))
         s.addStretch(1)
         f.addLayout(s)
@@ -541,7 +584,7 @@ class EfektPenceresi(QDialog):
 
     def _ac(self, tur, ac):
         self.d[tur]["ac"] = ac
-        self.goster(tur if ac else next((t for t in EFEKTLER if self.d[t]["ac"]), None))
+        self.goster(tur if ac else next((t for t in self.LISTE if self.d[t]["ac"]), None))
         self.dene(copy.deepcopy(self.d))
 
     def _yaz(self, tur, alan, v):
@@ -556,3 +599,35 @@ class EfektPenceresi(QDialog):
         if r.isValid():
             b.setIcon(tema.renk_simgesi(r.name()))
             self._yaz(tur, alan, r.name())
+
+
+class FiltrePenceresi(EfektPenceresi):
+    """Efektler penceresi gibi; örnekler katmanın kendi resmindedir."""
+    BASLIK, LISTE, ALANLAR, EK = "Filtreler", FILTRELER, suzgec.SUZGEC, suzgec.EK
+    BOS_YAZI = "Bir resme bas, filtre eklensin. Birden çoğunu seçebilirsin; resmin kendisi değişmez."
+    SUTUN = 5
+
+    def __init__(self, ebeveyn, d, dene, k):
+        self.kucuk = _kapla(k.im, EN * 2, BOY * 2)
+        super().__init__(ebeveyn, d, dene)
+
+    def ornek(self, tur):
+        from katman import BICIM, dizi
+        w, h = self.kucuk.width(), self.kucuk.height()
+        d = suzgec.oku({tur: {"ac": True, **FILTRELER[tur][2]}})
+        a = suzgec.uygula(dizi(self.kucuk)[:, :w], d, w / 1000)
+        p = QPixmap.fromImage(QImage(a.data, w, h, w * 4, BICIM).copy())
+        p.setDevicePixelRatio(2)
+        return p
+
+
+def _kapla(im, w, h):
+    """im'in w x h'yi dolduran ortası; saydam yerlerin altı gri."""
+    from katman import bos
+    y, o = bos(w, h), max(w / im.width(), h / im.height())
+    y.fill(QColor("#4a4d55"))
+    r = im.scaled(max(w, round(im.width() * o)), max(h, round(im.height() * o)), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    c = QPainter(y)
+    c.drawImage(QPointF(-(r.width() - w) // 2, -(r.height() - h) // 2), r)
+    c.end()
+    return y
