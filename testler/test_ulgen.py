@@ -716,6 +716,74 @@ def test_karisim(d, cek):
     kapat(st)
 
 
+def test_isikfirca(d, cek):
+    """Aç / koyulaştır: vuruşun içinde birikmez, Alt tersini yapar, seçime ve saydamlığa uyar, siyahla beyazı bozmaz, geri alınır."""
+    im = K.bos(400, 300)
+    a = K.dizi(im)
+    a[..., :3], a[..., 3] = np.linspace(0, 255, 400, dtype=np.uint8)[None, :, None], 255
+    a[:, :, 2] = np.minimum(a[:, :, 2], 180)
+    a[200:] = a[200:] // 2  # yarı saydam şerit
+    st, s = pencere([K.Katman("foto", 200, 150, im)])
+    st._arac("isikfirca")
+    assert not st.isik_yon.isHidden() and not st.isik_guc.isHidden() and st.renk.isHidden()
+    cek(st, "97_isik_firca")
+    s.boy, s.yumusak, once = 60, 0.5, a.copy()
+
+    def su():
+        return K.dizi(s.katman().im)[:, :400].copy()
+
+    def sur(*n, mod=Qt.NoModifier):
+        QTest.mousePress(s, Qt.LeftButton, mod, ekran(s, *n[0]))
+        for q in n[1:]:
+            suruk(s, ekran(s, *q), mod)
+        QTest.mouseRelease(s, Qt.LeftButton, mod, ekran(s, *n[-1]))
+    sur((20, 100), (380, 100))
+    bir = su()
+    assert (bir[100, 60:340, 0] > once[100, 60:340, 0]).all() and (bir[:60] == once[:60]).all() and bir[100, 399, 0] == 255
+    assert (np.diff(bir[100, 40:360, 0].astype(int)) >= 0).all(), "ton sırası bozulmaz"
+    st.git(-1)
+    assert (su() == once).all()
+    sur((20, 100), (380, 100), (20, 100), (380, 100))
+    assert abs(su()[100, 60:340].astype(int) - bir[100, 60:340]).max() <= 1, "aynı vuruşta üst üste binmez"
+    sur((20, 100), (380, 100))
+    assert su()[100, 200, 0] > bir[100, 200, 0], "ikinci vuruş ekler"
+    st.git(-2)
+    sur((20, 100), (380, 100), mod=Qt.AltModifier)
+    assert (su()[100, 60:340, 0] < once[100, 60:340, 0]).all(), "Alt koyulaştırır"
+    st.git(-1)
+    st.isik_yon.setCurrentIndex(1)
+    st.isik_guc.cubuk.setValue(80)
+    st.isik_yer.setCurrentIndex(st.isik_yer.findData("acik"))
+    assert s.koyult and s.isik_guc == 0.8 and s.isik_yer == "acik"
+    sur((20, 250), (380, 250))
+    x, fark = su(), once[250, :, 0].astype(int) - su()[250, :, 0]
+    assert fark[340] > 25 > 3 > fark[60] >= 0 and (x[..., 3] == once[..., 3]).all() and (x[..., :3] <= x[..., 3:]).all()
+    st.git(-1)
+    m = np.zeros((300, 400), np.uint8)
+    m[:, 200:] = 255
+    s.sec(m)
+    sur((20, 100), (380, 100))
+    x = su()
+    assert (x[:, :200] == once[:, :200]).all() and (x[100, 250:350] != once[100, 250:350]).any()
+    s.sec(None)
+    # ekrandaki parça parça çizim baştan çizilenle aynı
+    s.repaint()
+    g = s.grab().toImage()
+    s.birlesim.birak()
+    s.repaint()
+    assert g == s.grab().toImage()
+    # hız: büyük resim, büyük fırça
+    import time
+    b = np.random.default_rng(0).integers(0, 256, (4000, 6000, 4), np.uint8)
+    b[..., 3] = 255
+    v = K.isikfirca.Vurus(b, False, "her", 0.3, 0.5)
+    t = time.perf_counter()
+    for i in range(20):
+        v.cizgi((1000 + i * 30, 1000), (1030 + i * 30, 1000), 300, 300)
+    print("açma fırçası, 600 piksellik (ms):", round((time.perf_counter() - t) * 50))
+    kapat(st)
+
+
 def test_menuler(d, cek):
     """Menüde yalnız seçili katmana uyan satırlar görünür; kısayollar ve komut arama hepsini bulur. Sağ panelde de yalnız işe yarayan düğmeler durur."""
     im = K.bos(400, 300)
@@ -801,7 +869,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("isikfirca", lambda: test_isikfirca(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)
