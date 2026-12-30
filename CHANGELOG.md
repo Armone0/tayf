@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ## [Yayınlanmadı]
 
+### Eklendi
+
+- **Ülgen'de dört yeni ayar katmanı:** *Seviyeler* solgun fotoğrafı "Otomatik ayarla" ile tek basışta canlandırır; *Eğri* tonları çizgiyi çekerek değiştirir, kırmızı, yeşil ve mavi ayrı da oynar; *Renk dengesi* koyu, orta ve açık yerleri ayrı ayrı ısıtır ya da soğutur; *Siyah beyaz* hangi rengin ne kadar açık çıkacağını sana bırakır. "Rengini ve ışığını değiştir" düğmesindedir, fotoğrafın aslına dokunmaz. PSD dosyasındakiler de artık gelir.
+
 ### Değişti
 
 - **Ülgen'in menüleri kısaldı:** Katman menüsü 29 satırdan en çok 13'e indi. Yalnız seçili katmana uyan satırlar görünür, benzer işler *Maske*, *Çevir ve bük*, *Sırala*, *Klasör ve etiket* alt menülerinde; yazı seçiliyken yazının işleri en üstte. Satırın üstünde bekleyince ne yaptığı yazar. Bazı adlar açıldı: *Kukla bükme* → *Kukla gibi bük*, *Alttaki yüzeye uydur* → *Kumaşa ya da kâğıda uydur*, *Blend If* → *Parlaklığa göre gizle*. Ayarlar Dosya'da, Komut ara Yardım'da. Kısayolların hepsi aynı, kendi verdiklerin de korunur.

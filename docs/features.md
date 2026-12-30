@@ -44,7 +44,8 @@ The interface is available in English and Turkish. Tayf follows the Windows lang
 - **Puppet warp:** pin a layer and drag the pins to bend an arm, a branch or lettering naturally
 - **Perspective clone stamp:** copies scale to a grid fitted to a floor, wall or road
 - **Hair edge refinement:** recovers hair and fur along a mask from the photo's own colors and removes background color spill
-- Layers, layer groups, color labels, locking and layer search (`Ctrl+F`), 10 blend modes, layer masks, adjustment layers
+- Layers, layer groups, color labels, locking and layer search (`Ctrl+F`), 10 blend modes, layer masks
+- **Adjustment layers:** brightness and contrast, levels, curves, hue and saturation, color balance, black and white, gradient map, channel mixer; they change what is below without touching it
 - **Layer effects:** shadow, inner shadow, outline, glow, inner glow, bevel, satin, and color, gradient and pattern overlays
 - **Blend If:** hide a layer by its own or the underlying brightness without deleting pixels
 - **Object removal:** select it, press `Shift+F5`, and AI fills the gap

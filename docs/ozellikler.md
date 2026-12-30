@@ -46,7 +46,8 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Kukla bükme:** katmana iğneler koyup çekince kolu, dalı ya da yazıyı doğal biçimde büker
 - **Perspektifli klon damga:** kopya, yere ya da duvara oturtulan ızgaraya göre küçülür ve büyür
 - **Saç kenarı inceltme:** maskenin kenarındaki saç ve tüyleri renginden bulur, kenara sızan arka plan rengini temizler
-- Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri, ayar katmanları
+- Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri
+- **Ayar katmanları:** parlaklık ve kontrast, seviyeler, eğri, ton ve doygunluk, renk dengesi, siyah beyaz, gradyan haritası, kanal karıştırıcı; alttakileri bozmadan değiştirir
 - **Katman efektleri:** gölge, iç gölge, dış çizgi, parıltı, iç parıltı, kabartma, saten; renk, geçiş ve desen kaplama
 - **Parlaklığa göre gizleme (Blend If):** katmanın ya da altındakilerin koyu, açık yerlerini piksel silmeden gizler
 - Fotoğraf ayarlarına bağlı kalır: ışığını sonradan değiştirince yazılar ve şekiller yerinde durur
@@ -289,5 +290,5 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - Akana'da çizim Tulpar ve Ulukayın dışındaki modüllere resim olarak gider. `.excalidraw` dosyasında yazı tipi iki yönde de değişir, orada aynalanmış resim düz gelir.
 - Kalın Bahnschrift yazı tipinde Windows bazı harfleri ince çizer; başka bir yazı tipi seç.
 - Bebas Neue ve Playfair Display'de ₺ işareti yok; Windows onu başka yazı tipinden tamamlar.
-- PSD'de iç içe klasörler tek klasör olur; eğriler, seviyeler gibi bizde olmayan ayar katmanları ve desen kaplama gelmez, kabartma yaklaşık çizilir. PSD olarak kaydetmez.
+- PSD'de iç içe klasörler tek klasör olur; pozlama, titreşim gibi bizde olmayan ayar katmanları ve desen kaplama gelmez, kabartma yaklaşık çizilir. PSD olarak kaydetmez.
 - WebP'nin bir kenarı en çok 16383 piksel olabilir; daha uzun fotoğrafı WebP olarak kaydetmez, nedenini söyler.

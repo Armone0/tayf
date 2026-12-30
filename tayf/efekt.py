@@ -7,15 +7,23 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
+import islem
 from islem import _havuz
 
 KARE = 256  # ayar katmanı bu boyda karelerde hesaplanır
 KANALLAR = [("k", "Kırmızı"), ("y", "Yeşil"), ("m", "Mavi")]
+TONLAR = [("g", "Koyu yerler"), ("o", "Orta tonlar"), ("p", "Açık yerler")]
 # tür: (ad, [(anahtar, ad, en az, en çok, başlangıç)])
 AYARLAR = {
     "isik": ("Parlaklık ve kontrast", [("parlaklik", "Parlaklık", -100, 100, 0), ("kontrast", "Kontrast", -100, 100, 0)]),
+    "seviye": ("Seviyeler", [("koyu_uc", "Koyu uç", 0, 253, 0), ("orta_ton", "Orta tonlar", -100, 100, 0), ("acik_uc", "Açık uç", 2, 255, 255),
+                             ("en_koyu", "En koyu ton", 0, 255, 0), ("en_acik", "En açık ton", 0, 255, 255)]),
+    "egri": ("Eğri", []),
     "renk": ("Ton ve doygunluk", [("ton", "Ton", -180, 180, 0), ("doygunluk", "Doygunluk", -100, 100, 0),
                                   ("aciklik", "Açıklık", -100, 100, 0)]),
+    "denge": ("Renk dengesi", [(t + c, ad, -100, 100, 0) for t, _ in TONLAR for c, ad in KANALLAR]),
+    "sb": ("Siyah beyaz", [("kirmizi", "Kırmızılar", -200, 300, 40), ("sari", "Sarılar", -200, 300, 60), ("yesil", "Yeşiller", -200, 300, 40),
+                           ("camgobegi", "Camgöbekleri", -200, 300, 60), ("mavi", "Maviler", -200, 300, 20), ("macenta", "Macentalar", -200, 300, 80)]),
     "gradyan": ("Gradyan haritası", []),
     "kanal": ("Kanal karıştırıcı", [(c + g, ad, -200, 200, 100 if c == g else 0) for c, _ in KANALLAR for g, ad in KANALLAR]),
 }
@@ -57,6 +65,8 @@ def ayar(tur, w, h, d=None):
     y = {"tur": tur, "w": w, "h": h, **{k: _sayi(d.get(k), az, cok, s) for k, _, az, cok, s in AYARLAR[tur][1]}}
     if tur == "gradyan":
         y.update(koyu=_renk(d.get("koyu"), "#1b1464"), acik=_renk(d.get("acik"), "#ffd27a"))
+    if tur == "egri":
+        y["egri"] = islem._egri_temizle(d.get("egri"))
     return y
 
 
@@ -75,7 +85,49 @@ def bgr(renk):
     return [int(renk[i:i + 2], 16) for i in (5, 3, 1)]
 
 
+def seviye_bul(im):
+    """BGRA görüntünün koyu ve açık ucu: en uçtaki binde beşlik parça dışarıda kalır."""
+    h = np.cumsum(cv2.calcHist([cv2.cvtColor(im, cv2.COLOR_BGRA2GRAY)], [0], cv2.inRange(cv2.extractChannel(im, 3), 128, 255), [256], [0, 256]).ravel())
+    if not h[-1]:
+        return 0, 255
+    koyu, acik = (int(np.searchsorted(h, h[-1] * o)) for o in (0.005, 0.995))
+    return (min(koyu, 253), max(acik, 2)) if acik - koyu >= 8 else (0, 255)  # düz renkte uç aranmaz
+
+
+@lru_cache(64)
+def _tablo(tur, degerler):
+    """Kanal kanal işleyen ayarların 1 x 256 x 3 tablosu (BGR)."""
+    d, x = dict(degerler), np.arange(256) / 255
+    if tur == "seviye":
+        t = np.clip((x - d["koyu_uc"] / 255) / max(d["acik_uc"] - d["koyu_uc"], 1) * 255, 0, 1) ** 2 ** (-d["orta_ton"] / 50)
+        L = [(d["en_koyu"] + (d["en_acik"] - d["en_koyu"]) * t) / 255] * 3
+    elif tur == "egri":
+        e = dict(d["egri"])
+        ilk = np.clip(islem.egri_deger(e["rgb"], x), 0, 1)
+        L = [np.clip(islem.egri_deger(e[k], ilk), 0, 1) for k in "bgr"]
+    else:  # denge: üç rengin kayması ortak parlaklığı değiştirmez
+        agirlik = {"g": (1 - x) ** 2, "o": 4 * x * (1 - x), "p": x * x}
+        kay = {c: sum(agirlik[t] * d[t + c] for t in agirlik) * 0.004 for c in "kym"}
+        ortak = 0.299 * kay["k"] + 0.587 * kay["y"] + 0.114 * kay["m"]
+        L = [np.clip(x + kay[c] - ortak, 0, 1) for c in "myk"]
+    return (np.dstack(L) * 255).round().astype(np.uint8)
+
+
+def _siyah_beyaz(a, d):
+    """Her renk ailesinin griye katkısı ayrı ayarlanır: gri = en küçük kanal + ana ve ara rengin payları."""
+    b, g, r = cv2.split(a)
+    gri = cv2.min(cv2.min(b, g), r).astype(np.float32)
+    for ad, p in (("kirmizi", cv2.subtract(r, cv2.max(g, b))), ("yesil", cv2.subtract(g, cv2.max(r, b))), ("mavi", cv2.subtract(b, cv2.max(r, g))),
+                  ("sari", cv2.subtract(cv2.min(r, g), b)), ("camgobegi", cv2.subtract(cv2.min(g, b), r)), ("macenta", cv2.subtract(cv2.min(r, b), g))):
+        gri += p * np.float32(d[ad] / 100)
+    return cv2.merge([np.clip(gri + 0.5, 0, 255).astype(np.uint8)] * 3)
+
+
 def _renkler(a, d):
+    if d["tur"] in ("seviye", "egri", "denge"):
+        return cv2.LUT(a, _tablo(d["tur"], tuple((k, tuple((e, tuple(map(tuple, n))) for e, n in v.items()) if k == "egri" else v) for k, v in d.items())))
+    if d["tur"] == "sb":
+        return _siyah_beyaz(a, d)
     x = np.arange(256, dtype=np.float32)
     if d["tur"] == "isik":
         k = d["kontrast"] / 100

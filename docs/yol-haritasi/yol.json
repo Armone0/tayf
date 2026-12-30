@@ -1,4 +1,4 @@
-{"guncelleme":"2026-12-29","simdi":"menu","kollar":[
+{"guncelleme":"2026-12-30","simdi":"menu","kollar":[
   {"id": "gorsel", "ad": "Görsel", "alt": "Ülgen, Ayzıt, Umay", "renk": "#e8a33d", "moduller": {"ulgen": "Ülgen", "ayzit": "Ayzıt", "tasarim": "Umay"}},
   {"id": "cizim", "ad": "Çizim", "alt": "Tulpar, Mergen, Akana", "renk": "#35a66f", "moduller": {"tulpar": "Tulpar", "piksel": "Mergen", "tahta": "Akana", "arayuz": "Arayüz"}},
   {"id": "ortak", "ad": "Ortak", "alt": "Bütün Tayf", "renk": "#f4f1ea", "moduller": {"ortak": "Ortak"}},
@@ -257,7 +257,7 @@
   {"id": "6.11", "ad": "360° görüntüleyici", "m": "ayzit", "d": "bitti", "pr": 137},
   {"id": "6.12", "ad": "RAW'ı daha çok gerçek dosyayla deneme", "m": "ayzit", "d": "plan", "ilgili": ["cekimisigi"], "not": "İlk örnek dosya geldi.", "onay": "örnek dosyalar"}
 ]},
-{"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"Bütün işler bitti, daha yayınlanmadı.","isler":[
+{"id":"faz7","no":"Faz 7","ad":"Ülgen","tarih":"","ozet":"İlk sekiz iş bitti, altı yeni iş sürüyor; daha yayınlanmadı.","isler":[
   {"id": "7.1", "ad": "Katman klasörleri, renk etiketi, kilit, arama", "m": "ulgen", "d": "bitti", "ilgili": ["pulgen"], "pr": 277},
   {"id": "7.2", "ad": "Kabartma, iç parıltı, saten, geçiş ve desen kaplama", "m": "ulgen", "d": "bitti", "ilgili": ["ayarkatman"], "pr": 278},
   {"id": "7.3", "ad": "Mıknatıslı kement", "m": "ulgen", "d": "bitti", "pr": 280},
@@ -265,7 +265,13 @@
   {"id": "7.5", "ad": "Kukla bükme, perspektifli klon", "m": "ulgen", "d": "bitti", "bekler": ["2.1"], "pr": 282},
   {"id": "7.6", "ad": "Blend If", "m": "ulgen", "d": "bitti", "pr": 279},
   {"id": "7.7", "ad": "Kalem basıncı", "m": "ulgen", "d": "bitti", "not": "Gerçek tabletle denenmedi.", "pr": 161},
-  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "bitti", "ilgili": ["7.1"], "not": "Paket gerekmedi, okuyucusu kendimizin.", "pr": 161}
+  {"id": "7.8", "ad": "PSD açma", "m": "ulgen", "d": "bitti", "ilgili": ["7.1"], "not": "Paket gerekmedi, okuyucusu kendimizin.", "pr": 161},
+  {"id": "7.10", "ad": "Eğri, seviyeler, renk dengesi ve siyah beyaz ayar katmanları", "m": "ulgen", "d": "bitti", "ilgili": ["ayarkatman"], "pr": 294},
+  {"id": "7.11", "ad": "Daha çok karışım modu", "m": "ulgen", "d": "plan"},
+  {"id": "7.12", "ad": "Açma ve koyulaştırma fırçası", "m": "ulgen", "d": "plan"},
+  {"id": "7.13", "ad": "Geçiş aracı", "m": "ulgen", "d": "plan"},
+  {"id": "7.14", "ad": "Sonradan değiştirilebilen filtreler", "m": "ulgen", "d": "plan"},
+  {"id": "7.15", "ad": "Çift pozlama", "m": "ulgen", "d": "plan", "bekler": ["7.11"]}
 ]},
 {"id":"faz8","no":"Faz 8","ad":"Yeni yapay zekâ modelleri","tarih":"","ozet":"Her model ayrı onay ister, yavaş ya da kötü olan eklenmez.","isler":[
   {"id": "8.1", "ad": "Ekran kartıyla hızlandırma", "m": "ortak", "d": "plan", "onay": "paket"},

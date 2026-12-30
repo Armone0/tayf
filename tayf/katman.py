@@ -2951,7 +2951,7 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
             v.addWidget(self.geri_ayir_d)
         d.addWidget(self.vektor_panel)
         self._yazi_gor_kur(d)
-        self.ayar_ic, self.ayar_kurulu, self.kanal = QVBoxLayout(), None, 0
+        self.ayar_ic, self.ayar_kurulu, self.ayar_bolum = QVBoxLayout(), None, {"denge": 1}  # ayar_bolum: türü -> açık olan bölümü (kanal, ton)
         self.ayar_ic.setSpacing(5)
         v = kart(d, "Ayar")
         v.addLayout(self.ayar_ic)
@@ -4214,20 +4214,22 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
         self.ayar_panel.setVisible(bool(tur))
         if not tur:
             return
-        if self.ayar_kurulu != (tur, self.kanal):
+        bolum = self.ayar_bolum.get(tur, 0)
+        if self.ayar_kurulu != (tur, bolum):
             while d.count():
                 o = d.takeAt(0).widget()
                 o.hide()
                 o.deleteLater()
-            self.ayar_kurulu, self.ayar_kutulari = (tur, self.kanal), {}
+            self.ayar_kurulu, self.ayar_kutulari = (tur, bolum), {}
             alanlar = efekt.AYARLAR[tur][1]
-            if tur == "kanal":
+            if tur in ulgenpanel.AYAR_BOLUM:
                 c = QComboBox()
-                c.addItems([f"Çıkan renk: {ad}" for _, ad in efekt.KANALLAR])
-                c.setCurrentIndex(self.kanal)
-                c.activated[int].connect(lambda i: (setattr(self, "kanal", i), self._ayar_goster(self.s.katman())))
+                c.addItems(ulgenpanel.AYAR_BOLUM[tur])
+                c.setCurrentIndex(bolum)
+                c.setAccessibleName("Ayarın bölümü")
+                c.activated[int].connect(lambda i: (self.ayar_bolum.update({tur: i}), self._ayar_goster(self.s.katman())))
                 d.addWidget(c)
-                alanlar = alanlar[3 * self.kanal:3 * self.kanal + 3]
+                alanlar = alanlar[3 * bolum:3 * bolum + 3]
             for alan, ad, az, cok, sifir in alanlar:
                 b = self.ayar_kutulari[alan] = Kaydirici(ad, az, cok, 1, sifir)
                 b.degisti.connect(lambda v, a=alan: self._ayar_yaz(a, v))
@@ -4236,8 +4238,12 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
                 b = self.ayar_kutulari[alan] = QPushButton(ad)
                 b.clicked.connect(lambda _, a=alan, t=ad: self._ayar_renk(a, t))
                 d.addWidget(b)
+            self._ayar_ek_kur(tur, d)
         for alan, b in self.ayar_kutulari.items():
-            b.yaz(k.ayar[alan]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(k.ayar[alan]))
+            if alan == "egri":
+                b.ayarla(k.ayar["egri"][ulgenpanel.EGRI_KANAL[bolum]], ulgenpanel.EGRI_KANAL[bolum])
+            else:
+                b.yaz(k.ayar[alan]) if isinstance(b, Kaydirici) else b.setIcon(tema.renk_simgesi(k.ayar[alan]))
 
     def _ayar_yaz(self, alan, v):
         self.s.katman().ayar[alan] = v
