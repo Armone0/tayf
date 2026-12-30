@@ -548,8 +548,8 @@ def test_psd(d, cek):
     veri = gzip.decompress((Path(__file__).parent / "ornek.psd.gz").read_bytes())
     w, h, L, uyari = psdoku.oku(veri)
     k = {x.ad: x for x in L}
-    assert (w, h) == (600, 400) and list(k) == ["Zemin", "Merhaba", "Şekil", "k1", "k2", "kırpılı", "Ton", "Par"], list(k)
-    assert uyari == ["iç içe klasör (dıştakine katıldı)", "Eğriler ayar katmanı"], uyari
+    assert (w, h) == (600, 400) and list(k) == ["Zemin", "Merhaba", "Şekil", "k1", "k2", "kırpılı", "Ton", "Eğri", "Par"], list(k)
+    assert uyari == ["iç içe klasör (dıştakine katıldı)"], uyari
     assert k["k1"].klasor is k["k2"].klasor and k["k2"].klasor["ad"] == "dış" and abs(k["k2"].klasor["opaklik"] - 0.8) < 0.01 and abs(k["k1"].opaklik - 0.5) < 0.01
     assert k["kırpılı"].kirp and k["kırpılı"].karisim == "Ekran (aç)" and k["k2"].maske and k["k2"].stil["golge"]["ac"] and k["k2"].stil["kontur"]["renk"] == "#ffff00"
     assert k["Şekil"].vektor["dolgu"] == "#1478c8" and k["Şekil"].vektor["kalinlik"] == 6 and k["Ton"].ayar["ton"] == 30 and k["Par"].ayar["parlaklik"] == 12
@@ -582,12 +582,12 @@ def test_psd(d, cek):
     st.resize(1280, 820)
     st.show()
     st._resim_ekle(str(d / "ornek.psd"))
-    assert (st.s.w, st.s.h, len(st.s.katmanlar), st.proje) == (600, 400, 8, None)
+    assert (st.s.w, st.s.h, len(st.s.katmanlar), st.proje) == (600, 400, 9, None)
     cek(st, "79_psd")
     st._resim_ekle(str(d / "ornek.psd"))
-    assert len(st.s.katmanlar) == 16 and {k.klasor["ad"] for k in st.s.katmanlar[8:]} == {"ornek"} and st.s.klasor
+    assert len(st.s.katmanlar) == 18 and {k.klasor["ad"] for k in st.s.katmanlar[9:]} == {"ornek"} and st.s.klasor
     st.git(-1)
-    assert len(st.s.katmanlar) == 8
+    assert len(st.s.katmanlar) == 9
     st.kayitli = st.sira
     st.close()
 
@@ -875,10 +875,10 @@ def test_efekt(d, cek):
         return K.dizi(K.birlestir(s.katmanlar, s.w, s.h)).astype(int)
     duz = son()
     assert [b.text().strip() for b in st.katman_dugme if not b.isHidden()] == ["Arka planı sil", "Bir yerini gizle", "Efekt ekle", "Rengini ve ışığını değiştir"]
-    for tur in K.efekt.AYARLAR:  # ışık, renk ve kanal başlangıçta hiçbir şeyi değiştirmez
+    for tur in K.efekt.AYARLAR:  # gradyan ve siyah beyaz dışındakiler başlangıçta hiçbir şeyi değiştirmez
         st.ayar_ekle(tur)
         assert st.ayar_panel.isVisible() and not st.karisim.isVisible() and st.secili_ad.text() == f"Seçili: {s.katman().ad}"
-        assert tur == "gradyan" or np.abs(son() - duz).max() <= 3, tur
+        assert tur in ("gradyan", "sb") or np.abs(son() - duz).max() <= 3, tur
         s.grab()
         st.git(-1)
     # siyah beyaz, yalnız seçili alanda; maskesi boyanır
@@ -2138,7 +2138,8 @@ def test_ayar_kareleri():
     a[..., :3] = np.minimum(a[..., :3], a[..., 3:])
     m = cv2.resize(r.integers(0, 255, (9, 9), np.uint8), (900, 700))
     for d in (K.efekt.ayar("isik", 1, 1, {"kontrast": 30}), K.efekt.ayar("renk", 1, 1, {"ton": 40, "doygunluk": 20, "aciklik": 10}),
-              K.efekt.ayar("gradyan", 1, 1), K.efekt.ayar("kanal", 1, 1, {"ky": 40})):
+              K.efekt.ayar("gradyan", 1, 1), K.efekt.ayar("kanal", 1, 1, {"ky": 40}), K.efekt.ayar("seviye", 1, 1, {"koyu_uc": 30, "orta_ton": 20}),
+              K.efekt.ayar("egri", 1, 1, {"egri": {"r": [[0, 0], [0.5, 0.7], [1, 1]]}}), K.efekt.ayar("denge", 1, 1, {"ok": 60}), K.efekt.ayar("sb", 1, 1)):
         for maske in (None, m):
             b, c = a.copy(), a.copy()
             K.efekt.ayar_uygula(b, d, 0.7, maske)

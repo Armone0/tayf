@@ -632,6 +632,38 @@ class _Dosya:
             v = [o("5h") for _ in range(1 if tek else 3)]
             v = v * 3 if tek else v
             return efekt.ayar("kanal", self.w, self.h, {c + g: v[i][j] for i, c in enumerate("kym") for j, g in enumerate("kym")})
+        rgb = self.kip == 3  # CMYK'de kanallar ters işler
+        if b"nvrt" in E:
+            return efekt.ayar("egri", self.w, self.h, {"egri": {"rgb": [[0, 1], [1, 0]]}})
+        if b"levl" in E and rgb:
+            o = _Oku(E[b"levl"])
+            o("H")
+            L = [o("5H") for _ in range(4)]  # bütün renkler, kırmızı, yeşil, mavi: koyu uç, açık uç, çıkan koyu, çıkan açık, orta ton
+            if any(v != (0, 255, 0, 255, 100) for v in L[1:]):
+                self.uyar("seviyelerin renk kanalları")
+            koyu, acik, en_koyu, en_acik, orta = L[0]
+            return efekt.ayar("seviye", self.w, self.h, {"koyu_uc": koyu, "acik_uc": acik, "en_koyu": en_koyu, "en_acik": en_acik, "orta_ton": 50 * math.log2(max(orta, 1) / 100)})
+        if b"curv" in E and rgb:
+            o = _Oku(E[b"curv"])
+            harita, _, kanallar = o("BHI")
+            if not harita:
+                egri = {}
+                for i in range(32):
+                    if kanallar >> i & 1:
+                        n = [o("2H") for _ in range(o("H"))]
+                        if i < 4:
+                            egri[("rgb", "r", "g", "b")[i]] = [[x / 255, y / 255] for y, x in n]
+                return efekt.ayar("egri", self.w, self.h, {"egri": egri})
+        if b"blnc" in E:
+            v = _Oku(E[b"blnc"])("9h")
+            return efekt.ayar("denge", self.w, self.h, {t + c: v[3 * i + j] for i, t in enumerate("gop") for j, c in enumerate("kym")})
+        if b"blwh" in E:
+            o = _Oku(E[b"blwh"])
+            o("I")
+            d = _tanim(o)
+            if d.get("useTint"):
+                self.uyar("siyah beyazın renklendirmesi")
+            return efekt.ayar("sb", self.w, self.h, {ad: d.get(a) for ad, a in (("kirmizi", "Rd"), ("sari", "Yllw"), ("yesil", "Grn"), ("camgobegi", "Cyn"), ("mavi", "Bl"), ("macenta", "Mgnt"))})
         self.uyar(next((AYARLAR[a] for a in E if AYARLAR.get(a)), "bilinmeyen") + " ayar katmanı")
         return None
 

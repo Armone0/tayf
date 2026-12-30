@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import (QAbstractButton, QCheckBox, QColorDialog, QComboBox
 import dil
 import efekt
 import tema
-from parcalar import Kaydirici, kart
+from parcalar import Egri, Kaydirici, kart
 
 IPUCLARI = {  # menü satırının adı: üstüne gelince yazan
     "Resmi katman olarak ekle": "Açık işin üstüne ikinci bir fotoğraf ya da logo koyar.",
@@ -65,8 +65,12 @@ KARISIM_NE = {  # karışım kipinin ne yaptığı
     "Kaplama": "Açık yerler açılır, koyu yerler koyulaşır: kontrast artar", "Yumuşak ışık": "Kaplama gibi ama daha hafif",
     "Sert ışık": "Kaplama gibi ama daha güçlü; bu katmanın rengi baskındır", "Koyu olan": "İki renkten koyu olanı görünür",
     "Açık olan": "İki renkten açık olanı görünür", "Renk soldurma": "Alttakini parlatır; ışık ve parlama için", "Fark": "İki katman arasındaki fark görünür; aynı olan yer siyah kalır"}
-AYAR_NE = {"isik": "Karanlık fotoğrafı açar, solgun olanı canlandırır", "renk": "Renkleri kaydırır, canlandırır ya da siyah beyaz yapar",
+AYAR_NE = {"isik": "Karanlık fotoğrafı açar, solgun olanı canlandırır", "seviye": "En koyu ve en açık tonu seçer. Otomatik düğmesi solgun fotoğrafı tek basışta canlandırır",
+           "egri": "Çizgiyi yukarı çekince açılır, aşağı çekince koyulaşır. Kırmızı, yeşil, mavi ayrı da oynar", "renk": "Renkleri başka renge kaydırır, canlandırır ya da soldurur",
+           "denge": "Koyu, orta ve açık yerlerin rengini ayrı ayrı ısıtır ya da soğutur", "sb": "Siyah beyaz yapar; hangi renk ne kadar açık çıksın, sen seçersin",
            "gradyan": "Koyu yerleri bir renge, açık yerleri başka renge boyar", "kanal": "Kırmızı, yeşil ve maviyi birbirine karıştırır"}
+AYAR_BOLUM = {"kanal": [f"Çıkan renk: {ad}" for _, ad in efekt.KANALLAR], "denge": [ad for _, ad in efekt.TONLAR], "egri": ["Bütün renkler", "Kırmızı", "Yeşil", "Mavi"]}
+EGRI_KANAL = ("rgb", "r", "g", "b")  # AYAR_BOLUM["egri"] sırasıyla
 KISA_IPUCU = {  # üst şeridin sağında
     "tasi": "Sürükle: taşı. Köşesinden çek: büyüt, küçült.", "dikdortgen": "Sürükleyerek bir yer seç", "elips": "Sürükleyerek yuvarlak bir yer seç", "kement": "Nesnenin çevresini çizerek seç",
     "miknatis": "Kenara tıkla, çevresinde gez: çizgi kenara yapışır", "degnek": "Bir renge tıkla, benzerleri seçilir", "hizli": "Nesnenin üstünü boya, kenarını kendisi bulur",
@@ -260,6 +264,51 @@ class SadeUlgen:
             bagla(a.menu(), ad in ("Katman", "Seçim"))
             if ad in ("Dosya", "Düzen"):  # yarısı simgeli menü dağınık duruyor
                 a.menu().aboutToShow.connect(lambda m=a.menu(): [e.setIconVisibleInMenu(False) for e in m.actions()])
+
+    # --- ayar katmanının kaydırıcı olmayan parçaları ---
+
+    def _ayar_ek_kur(self, tur, d):
+        """Seviyelerin otomatik düğmesi, eğrinin kendisi ve kısa açıklamalar."""
+        def dugme(ad, ipucu, f):
+            b = QPushButton(ad, toolTip=ipucu)
+            b.clicked.connect(lambda: f())
+            return b
+        if tur == "seviye":
+            d.addWidget(dugme("Otomatik ayarla", "Alttaki resmin en koyu ve en açık yerini bulup uçları oraya getirir", self.seviye_otomatik))
+        elif tur == "egri":
+            e = self.ayar_kutulari["egri"] = Egri()
+            e.degisti.connect(self._ayar_degisti)
+            d.addWidget(e)
+            kap = QWidget(objectName="bosluk")
+            s = QHBoxLayout(kap)
+            s.setContentsMargins(0, 0, 0, 0)
+            s.addWidget(dugme("Kontrastı artır", "Koyu yerleri biraz koyulaştırır, açık yerleri biraz açar", lambda: self._egri_yaz([[0, 0], [0.25, 0.18], [0.75, 0.82], [1, 1]])))
+            s.addWidget(dugme("Sıfırla", "Bu çizgiyi düz hâline döndürür", lambda: self._egri_yaz([[0, 0], [1, 1]])))
+            d.addWidget(kap)
+        ne = {"egri": "Çizgiye basıp yukarı çek: açılır. Aşağı çek: koyulaşır. Sağ tık noktayı siler.", "denge": "Eksiye çekince kırmızı camgöbeğine, yeşil macentaya, mavi sarıya döner.",
+              "sb": "Artırınca o renkteki yerler açılır, azaltınca koyulaşır."}.get(tur)
+        if ne:
+            d.addWidget(QLabel(ne, objectName="ipucu", wordWrap=True))
+
+    def _ayar_degisti(self):
+        self.s.update()
+        self.bekle.start()
+
+    def _egri_yaz(self, noktalar):
+        self.s.katman().ayar["egri"][EGRI_KANAL[self.ayar_bolum.get("egri", 0)]] = [[float(v) for v in n] for n in noktalar]
+        self._ayar_goster(self.s.katman())
+        self._ayar_degisti()
+
+    def seviye_otomatik(self):
+        from katman import birlestir, dizi  # katman bu modülü kullanıyor
+        s, k = self.s, self.s.katman()
+        alt = s.katmanlar[:s.aktif]
+        if k.kirp and (t := next((i for i in range(s.aktif - 1, -1, -1) if not s.katmanlar[i].kirp), None)) is not None:  # yalnız kırpıldığı katmanı etkiler
+            alt = alt[t:]
+        koyu, acik = efekt.seviye_bul(dizi(birlestir(alt, s.w, s.h))[:, :s.w])
+        k.ayar.update(koyu_uc=koyu, acik_uc=acik)
+        self._ayar_goster(k)
+        self._ayar_degisti()
 
     # --- sağ panel ---
 

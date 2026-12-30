@@ -554,6 +554,85 @@ def test_bukme(d, cek):
     kapat(st)
 
 
+def test_ayarlar(d, cek):
+    """Seviyeler, eğri, renk dengesi ve siyah beyaz: hesabı, paneli, dosyası ve PSD'den gelişi."""
+    import struct
+
+    import psdoku
+    A = K.efekt
+
+    def renk(tur, bgr, **d):
+        p = np.array([[[*bgr, 255]]], np.uint8)
+        A.ayar_uygula(p, A.ayar(tur, 1, 1, d), 1.0)
+        return p[0, 0, :3].tolist()
+    # seviyeler: uçlar siyah ve beyaz olur, orta ton açılır, çıkan aralık daralır
+    assert renk("seviye", (40, 120, 200), koyu_uc=40, acik_uc=200) == [0, 128, 255] and renk("seviye", (128,) * 3, orta_ton=50)[0] > 170
+    assert renk("seviye", (0, 128, 255), en_koyu=50, en_acik=200) == [50, 125, 200]
+    # eğri: ortak çizgi hepsini, kırmızınınki yalnız kırmızıyı oynatır; ters çizgi negatif yapar
+    assert renk("egri", (10, 100, 250), egri={"rgb": [[0, 1], [1, 0]]}) == [245, 155, 5]
+    v = renk("egri", (128,) * 3, egri={"r": [[0, 0], [0.5, 0.75], [1, 1]]})
+    assert v[:2] == [128, 128] and 188 <= v[2] <= 194, v
+    # denge: gri kızarır ama parlaklığı aynı kalır; koyu yerin ayarı beyaza dokunmaz
+    b, g, r = renk("denge", (128,) * 3, ok=100)
+    assert r > 150 and g == b < 128 and abs(0.299 * r + 0.587 * g + 0.114 * b - 128) < 2 and renk("denge", (255,) * 3, gk=100, gm=-50) == [255] * 3
+    # siyah beyaz: griler değişmez, her renk kendi kaydırıcısına uyar
+    assert renk("sb", (77,) * 3) == [77] * 3 and renk("sb", (0, 0, 200), kirmizi=100) == [200] * 3 and renk("sb", (0, 0, 200), kirmizi=0) == [0] * 3
+    assert renk("sb", (0, 200, 200), sari=50, kirmizi=300, yesil=300) == [100] * 3
+    # otomatik: solgun resmin uçları bulunur; düz resimde bir şey yapmaz
+    solgun = np.dstack([np.tile(np.linspace(60, 190, 400).round().astype(np.uint8), (300, 1))] * 3)
+    st, s = pencere([K.Katman("solgun", 200, 150, K.qimage(solgun))])
+
+    def son():
+        return K.dizi(K.birlestir(s.katmanlar, 400, 300))[..., :3].astype(int)
+    st.ayar_ekle("seviye")
+    dugme = {b.text(): b for b in st.ayar_panel.findChildren(ulgenpanel.QPushButton)}
+    dugme["Otomatik ayarla"].click()
+    assert abs(s.katman().ayar["koyu_uc"] - 60) <= 2 and abs(s.katman().ayar["acik_uc"] - 190) <= 2 and np.ptp(son()) >= 250 and st.ayar_kutulari["koyu_uc"].deger() == s.katman().ayar["koyu_uc"]
+    cek(st, "92_seviyeler")
+    st.git(-1)
+    assert s.katman().ayar["koyu_uc"] == 0
+    assert A.seviye_bul(np.full((9, 9, 4), 128, np.uint8)) == (0, 255) == A.seviye_bul(np.zeros((9, 9, 4), np.uint8))
+    # eğri panelde fareyle çekilir, kanal başına ayrı durur, geri alınır ve dosyada kalır
+    st.ayar_ekle("egri")
+    e, once = st.ayar_kutulari["egri"], son()
+    QTest.mousePress(e, Qt.LeftButton, Qt.NoModifier, e._ekran((0.5, 0.5)).toPoint())
+    suruk(e, e._ekran((0.5, 0.8)).toPoint())
+    QTest.mouseRelease(e, Qt.LeftButton, Qt.NoModifier, e._ekran((0.5, 0.8)).toPoint())
+    assert len(s.katman().ayar["egri"]["rgb"]) == 3 and son().mean() > once.mean() + 30
+    QTest.qWait(600)
+    cek(st, "93_egri")
+    st.ayar_bolum["egri"] = 1
+    st._ayar_goster(s.katman())
+    assert st.ayar_kutulari["egri"].n is s.katman().ayar["egri"]["r"] and len(s.katman().ayar["egri"]["r"]) == 2
+    QTest.qWait(50)
+    next(b for b in st.ayar_panel.findChildren(ulgenpanel.QPushButton) if b.text() == "Kontrastı artır" and b.isVisible()).click()
+    assert len(s.katman().ayar["egri"]["r"]) == 4
+    st.adim()
+    K.proje_yaz(d / "e.fdk", 400, 300, s.katmanlar)
+    assert K.proje_oku(d / "e.fdk")[2][-1].ayar == s.katman().ayar
+    st.git(-1)
+    assert len(s.katman().ayar["egri"]["r"]) == 2 and len(s.katman().ayar["egri"]["rgb"]) == 3
+    st.git(-1)
+    assert np.array_equal(son(), once)
+    for tur, ad in (("denge", "94_denge"), ("sb", "95_siyah_beyaz")):
+        st.ayar_ekle(tur)
+        cek(st, ad)
+    st.ayar_ekle("denge")
+    assert [a for a in st.ayar_kutulari] == ["ok", "oy", "om"], "orta tonlarla açılır"
+    # PSD
+    D = psdoku._Dosya.__new__(psdoku._Dosya)
+    D.w, D.h, D.kip, D.uyarilar = 10, 10, 3, {}
+    levl = struct.pack(">H", 2) + struct.pack(">5H", 10, 240, 5, 250, 200) + struct.pack(">5H", 0, 255, 0, 255, 100) * 28
+    v = D.ayar({"ek": {b"levl": levl}})
+    assert (v["koyu_uc"], v["acik_uc"], v["en_koyu"], v["en_acik"], v["orta_ton"]) == (10, 240, 5, 250, 50) and not D.uyarilar
+    curv = struct.pack(">BHI", 0, 1, 0b101) + struct.pack(">H6H", 3, 0, 0, 200, 128, 255, 255) + struct.pack(">H4H", 2, 20, 0, 255, 255)
+    v = D.ayar({"ek": {b"curv": curv}})["egri"]
+    assert np.allclose(v["rgb"][1], [128 / 255, 200 / 255], atol=1e-3) and abs(v["g"][0][1] - 20 / 255) < 1e-3 and v["r"] == [[0, 0], [1, 1]]
+    v = D.ayar({"ek": {b"blnc": struct.pack(">9hBx", 1, 2, 3, 4, 5, 6, 7, 8, 9, 1)}})
+    assert (v["gk"], v["oy"], v["pm"]) == (1, 5, 9) and D.ayar({"ek": {b"nvrt": b""}})["egri"]["rgb"] == [[0, 1], [1, 0]]
+    kapat(st)
+
+
 def test_menuler(d, cek):
     """Menüde yalnız seçili katmana uyan satırlar görünür; kısayollar ve komut arama hepsini bulur. Sağ panelde de yalnız işe yarayan düğmeler durur."""
     im = K.bos(400, 300)
@@ -639,7 +718,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

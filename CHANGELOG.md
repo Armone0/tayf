@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Ülgen'de dört yeni ayar katmanı:** *Seviyeler* solgun fotoğrafı "Otomatik ayarla" ile tek basışta canlandırır; *Eğri* tonları çizgiyi çekerek değiştirir, kırmızı, yeşil ve mavi ayrı da oynar; *Renk dengesi* koyu, orta ve açık yerleri ayrı ayrı ısıtır ya da soğutur; *Siyah beyaz* hangi rengin ne kadar açık çıkacağını sana bırakır. "Rengini ve ışığını değiştir" düğmesindedir, fotoğrafın aslına dokunmaz. PSD dosyasındakiler de artık gelir.
+
 ## [2.40] - 2026-12-30
 
 ### Değişti

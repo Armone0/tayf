@@ -578,7 +578,7 @@ def _yalniz_studyo(b, ne):
 def _ayar_yaz(k, deger):
     if fazla := deger.keys() - k.ayar.keys():
         raise Hata(f"{k.ayar['tur']} katmanında {', '.join(sorted(fazla))} yok.")
-    k.ayar.update({a: renk_oku(v) if isinstance(v, str) else v for a, v in deger.items()})
+    k.ayar.update(efekt.ayar(k.ayar["tur"], k.ayar["w"], k.ayar["h"], {**k.ayar, **{a: renk_oku(v) if isinstance(v, str) else {**k.ayar["egri"], "rgb": v} if a == "egri" else v for a, v in deger.items()}}))
 
 
 def _ayar_ekle(b, L, tur, ayar, oge=None):
@@ -891,7 +891,8 @@ YAZI_ALAN = dict(metin=metin(), boy=sayi(1, 5000, "Harf boyu, piksel", "integer"
 EFEKT = {**nesne(**{tur: {**nesne(ac=dogru("false: kaldır"), renk=RENK, **{a: sayi(az, cok, ad) for a, ad, az, cok, _ in alanlar},
                                         **{a: RENK if t == "renk" else dogru(ad) if t == "ac" else metin(ad, enum=list(t)) for a, ad, t, _ in efekt.STIL_EK.get(tur, ())}), "description": baslik}
                    for tur, (baslik, _, alanlar) in efekt.STIL.items()}), "description": "Yalnız Ülgen. Yazdığın efekt açılır, ötekiler kalır"}
-KATMAN_AYAR = {**nesne(**{a: sayi(az, cok, ad) for t in ("isik", "renk") for a, ad, az, cok, _ in efekt.AYARLAR[t][1]},
+KATMAN_AYAR = {**nesne(**{a: sayi(az, cok, ad) for t in ("isik", "seviye", "renk", "denge", "sb") for a, ad, az, cok, _ in efekt.AYARLAR[t][1]},
+                       egri={"type": "array", "minItems": 2, "maxItems": 16, "items": {"type": "array", "items": sayi(0, 1), "minItems": 2, "maxItems": 2}, "description": "Eğrinin noktaları [giren ton, çıkan ton]; [[0,0],[1,1]] düz"},
                        koyu=metin("Koyu yerlerin rengi, #rrggbb"), acik=metin("Açık yerlerin rengi, #rrggbb")), "description": "Ayar katmanının değerleri; türüne uymayan alan hata verir"}
 ISLEMLER = {
     "yazi_ekle": (_yazi_ekle, nesne(("metin", "x", "y", "en", "yuk", "boy"), x=YER, y=YER, en=UZUN, yuk=UZUN, **YAZI_ALAN)),
@@ -905,8 +906,9 @@ ISLEMLER = {
     "yol_ekle": (_yol_ekle, nesne(("d",), d=metin("Serbest şekil, SVG yolu: M L H V C Q Z, büyük harf, tuvalin pikseli. Aynı yoldaki iç içe ikinci parça delik olur", maxLength=20000),
                                   dolgu=RENK, cizgi=metin("Çizginin rengi, #rrggbb"), kalinlik=sayi(0.1, 5000, "Çizgi kalınlığı, piksel"),
                                   gecis=metin("Renk geçişinin ikinci rengi, #rrggbb"), aci=sayi(0, 360, "Geçişin açısı"))),
-    "ayar_ekle": (_ayar_ekle, nesne(("tur", "ayar"), tur=metin("Ülgen: altındaki her şeyin rengini değiştiren katman. isik: parlaklik, kontrast; renk: ton, doygunluk, aciklik; gradyan: koyu, acik",
-                                                              enum=["isik", "renk", "gradyan"]), ayar=KATMAN_AYAR,
+    "ayar_ekle": (_ayar_ekle, nesne(("tur", "ayar"), tur=metin("Ülgen: altındaki her şeyin rengini değiştiren katman. isik: parlaklik, kontrast; renk: ton, doygunluk, aciklik; gradyan: koyu, acik; seviye: koyu_uc, orta_ton, acik_uc, en_koyu, en_acik; "
+                                                              "egri: egri; denge: iki harf, önce g koyu, o orta, p açık yerler, sonra k kırmızı, y yeşil, m mavi; sb (siyah beyaz): kirmizi, sari, yesil, camgobegi, mavi, macenta",
+                                                              enum=["isik", "seviye", "egri", "renk", "denge", "sb", "gradyan"]), ayar=KATMAN_AYAR,
                                     oge=sayi(0, 100000, "Verirsen yalnız bu katmanı etkiler", "integer"))),
     "qr_ekle": (_qr_ekle, nesne(("metin", "x", "y", "boy"), metin=metin("Kodun içeriği: bağlantı, yazı, WIFI: ya da VCARD metni", maxLength=qr.EN_COK), x=YER, y=YER,
                                 boy=sayi(20, 30000, "Beyaz zeminiyle birlikte, piksel; baskıda en az 2 cm"), renk=metin("Koyu renk"), zemin=metin("Açık renk"))),
