@@ -38,6 +38,7 @@ import rehber
 import sablon
 import sahne
 import sayfa as belgeler
+import suzgec
 import tahta
 import tahtasekil
 import tasarim
@@ -446,6 +447,8 @@ def belge_listesi(yol, b, no):
             d["ayar"] = {a: v for a, v in k.ayar.items() if a not in ("w", "h")}
         if k.stil:
             d["efekt"] = {tur: {a: v for a, v in e.items() if a != "ac"} for tur, e in k.stil.items() if e["ac"]}
+        if k.suzgec:
+            d["filtre"] = {tur: {a: v for a, v in e.items() if a != "ac"} for tur, e in k.suzgec.items()}
         d.update({a: v for a, v, ilk in (("aci", round(k.aci, 1), 0), ("opaklik", round(k.opaklik * 100), 100), ("karisim", k.karisim, "Normal"),
                                          ("gorunur", k.gorunur, True), ("maskeli", bool(k.maske), False), ("kilitli", k.kilit, False)) if v != ilk})
         if k.hareket:
@@ -643,21 +646,21 @@ def _sekle_foto(b, L, oge, yol):
     cerceveye_koy(L, oge, _foto(yol))
 
 
-def _degistir(b, L, oge, x=None, y=None, en=None, yuk=None, aci=None, opaklik=None, renk=None, gorunur=None, karisim=None, efekt=None, ayar=None, **yazi):
+def _degistir(b, L, oge, x=None, y=None, en=None, yuk=None, aci=None, opaklik=None, renk=None, gorunur=None, karisim=None, efekt=None, filtre=None, ayar=None, **yazi):
     if "font" in yazi:
         yazi["font"] = font_oku(yazi["font"])
     if yazi and not oge.yazi:
         raise Hata(f"{', '.join(yazi)} yalnız yazıda değişir.")
     if "hiza" in yazi and not kutulu(oge):
         raise Hata("Bu yazının kutusu yok, hizası değişmez; yerini x ile değiştir.")
-    if oge.ayar and any(v is not None for v in (x, y, en, yuk, aci, renk, karisim, efekt)):
+    if oge.ayar and any(v is not None for v in (x, y, en, yuk, aci, renk, karisim, efekt, filtre)):
         raise Hata("Ayar katmanında yalnız ayar, opaklik ve gorunur değişir.")
     if ayar is not None:
         if not oge.ayar:
             raise Hata("ayar yalnız ayar katmanında değişir; bu katmana ayar_ekle ile (oge vererek) ayar ekle.")
         _ayar_yaz(oge, ayar)
-    if karisim or efekt:
-        _yalniz_studyo(b, "Karışım ve efekt")
+    if karisim or efekt or filtre:
+        _yalniz_studyo(b, "Karışım, efekt ve filtre")
     if karisim:
         oge.karisim = karisim
     if efekt:
@@ -665,6 +668,13 @@ def _degistir(b, L, oge, x=None, y=None, en=None, yuk=None, aci=None, opaklik=No
         for tur, d in efekt.items():
             s[tur].update({"ac": True, **d, **{a: renk_oku(d[a]) for a in ("renk", "renk2") if a in d}})
         oge.stil = s if any(e["ac"] for e in s.values()) else None
+    if filtre:
+        if not oge.im:
+            raise Hata("Filtre yalnız resim katmanına eklenir.")
+        s = suzgec.oku(oge.suzgec, max(oge.im.width(), oge.im.height()) / 1600)
+        for tur, d in filtre.items():
+            s[tur].update({"ac": True, **d})
+        oge.suzgec = suzgec.acik(s)
     if gorunur is not None:
         oge.gorunur = gorunur
     eski, oran = (oge.x, oge.y), 1
@@ -891,6 +901,8 @@ YAZI_ALAN = dict(metin=metin(), boy=sayi(1, 5000, "Harf boyu, piksel", "integer"
 EFEKT = {**nesne(**{tur: {**nesne(ac=dogru("false: kaldır"), renk=RENK, **{a: sayi(az, cok, ad) for a, ad, az, cok, _ in alanlar},
                                         **{a: RENK if t == "renk" else dogru(ad) if t == "ac" else metin(ad, enum=list(t)) for a, ad, t, _ in efekt.STIL_EK.get(tur, ())}), "description": baslik}
                    for tur, (baslik, _, alanlar) in efekt.STIL.items()}), "description": "Yalnız Ülgen. Yazdığın efekt açılır, ötekiler kalır"}
+FILTRE = {**nesne(**{tur: nesne(ac=dogru("false: kaldır"), **{a: sayi(az, cok, ad) for a, ad, az, cok, _ in alanlar}, **{a: dogru(ad) for a, ad, _, _ in suzgec.EK.get(tur, ())})
+                     for tur, alanlar in suzgec.SUZGEC.items()}), "description": "Yalnız Ülgen'in resim katmanı. Piksel değişmez; yazdığın filtre açılır, ötekiler kalır. Uzunluklar resmin kendi pikselidir"}
 KATMAN_AYAR = {**nesne(**{a: sayi(az, cok, ad) for t in ("isik", "seviye", "renk", "denge", "sb") for a, ad, az, cok, _ in efekt.AYARLAR[t][1]},
                        egri={"type": "array", "minItems": 2, "maxItems": 16, "items": {"type": "array", "items": sayi(0, 1), "minItems": 2, "maxItems": 2}, "description": "Eğrinin noktaları [giren ton, çıkan ton]; [[0,0],[1,1]] düz"},
                        koyu=metin("Koyu yerlerin rengi, #rrggbb"), acik=metin("Açık yerlerin rengi, #rrggbb")), "description": "Ayar katmanının değerleri; türüne uymayan alan hata verir"}
@@ -902,7 +914,7 @@ ISLEMLER = {
     "foto_ekle": (_foto_ekle, nesne(("yol", "x", "y", "en"), yol=FOTO, x=YER, y=YER, en=UZUN)),
     "sekle_foto": (_sekle_foto, nesne(("oge", "yol"), oge=OGE, yol=FOTO)),
     "degistir": (_degistir, nesne(("oge",), oge=OGE, x=YER, y=YER, en=UZUN, yuk=sayi(1, 30000, "Şekilde en ve yuk birlikte verilirse şekil esner; yalnız biri verilirse ve fotoğrafta oran korunur"), aci=sayi(-360, 360), opaklik=sayi(0, 100), gorunur=dogru("false: gizle"),
-                                    karisim=metin("Yalnız Ülgen", enum=list(TUM_KARISIM)), efekt=EFEKT, ayar=KATMAN_AYAR, **YAZI_ALAN)),
+                                    karisim=metin("Yalnız Ülgen", enum=list(TUM_KARISIM)), efekt=EFEKT, filtre=FILTRE, ayar=KATMAN_AYAR, **YAZI_ALAN)),
     "yol_ekle": (_yol_ekle, nesne(("d",), d=metin("Serbest şekil, SVG yolu: M L H V C Q Z, büyük harf, tuvalin pikseli. Aynı yoldaki iç içe ikinci parça delik olur", maxLength=20000),
                                   dolgu=RENK, cizgi=metin("Çizginin rengi, #rrggbb"), kalinlik=sayi(0.1, 5000, "Çizgi kalınlığı, piksel"),
                                   gecis=metin("Renk geçişinin ikinci rengi, #rrggbb"), aci=sayi(0, 360, "Geçişin açısı"))),

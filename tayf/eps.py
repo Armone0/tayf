@@ -137,7 +137,7 @@ def yaz(katmanlar, w, h):
             continue
         kirpma = yol_kirpmasi(katmanlar, i)
         a = dizi(k.im)[:, :k.im.width()] if k.im else None
-        if k.im and not (k.maske or k.stil or k.sinir or k.pers) and k.opaklik == 1 and k.karisim == "Normal" and (a[..., 3] == 255).all():
+        if k.im and not (k.maske or k.stil or k.sinir or k.suzgec or k.pers) and k.opaklik == 1 and k.karisim == "Normal" and (a[..., 3] == 255).all():
             boya = [_renk(QColor(*(int(x) for x in a[0, 0, 2::-1]))) + f" rg 0 0 {k.im.width()} {k.im.height()} rectfill"] if (a == a[0, 0]).all() \
                 else _resim(k.im, QRectF(0, 0, k.im.width(), k.im.height()))
             L = [(k, boya)]

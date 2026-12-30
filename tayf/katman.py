@@ -50,6 +50,7 @@ import kutucek
 import miknatis
 import sac
 import sinir
+import suzgec
 import tema
 import ulgenpanel
 import yaziefekt
@@ -654,7 +655,7 @@ def _perspektif(P):
 
 
 _SURUM = itertools.count(1)
-_GORUNMEYEN = {"ad", "im", "maske", "bagli", "etiket", "kilit", "grup", "hareket", "_kucuk"}  # tuvaldeki görüntüyü değiştirmez ya da ayrı bakılır
+_GORUNMEYEN = {"ad", "im", "maske", "bagli", "etiket", "kilit", "grup", "hareket", "_kucuk", "_suz"}  # tuvaldeki görüntüyü değiştirmez ya da ayrı bakılır
 
 
 class Katman:
@@ -666,6 +667,8 @@ class Katman:
         self.maske = None  # im ile aynı boyda Alpha8 görüntü; 0 olan yer gizli
         self.ayar = None   # ayar katmanı (efekt.ayar): altındakilerin rengini değiştirir, kendi görüntüsü yoktur
         self.stil = None   # gölge, dış çizgi, parıltı, kaplama (efekt.stil)
+        self.suzgec = None  # resim katmanının sonradan değiştirilebilen filtreleri: yalnız açık olanlar (suzgec.acik)
+        self.ham = False    # pikselleri boyanırken filtresiz görünür: her harekette yeniden hesaplanmasın
         self.sinir = None  # parlaklığa göre karıştırma (sinir.py)
         self.kirp = False  # alttakine kırpılı: yalnız altındaki kırpılmamış katmanın dolu yerinde görünür
         self.bagli = None  # {"yol", "ayar"}: Fotoğraf bölümünden geldi, oradaki ayar değişince yenilenir
@@ -676,6 +679,7 @@ class Katman:
         self.hareket = None  # Umay: giriş, çıkış ve sürekli hareket (hareket.oku)
         self.pers = None    # köşelerinden çekildiyse perspektif (persler): boyut ve dönüşten önce, katmanın ortasına göre uygulanır
         self._kucuk = {}
+        self._suz = {}  # küçültme kademesi: (kaynağın kimliği ve ayarlar, süzülmüş resim); degisti() silmez, maske boyarken yeniden hesaplanmasın
         self.surum = 0  # degisti() her çağrıldığında artar
 
     def kopya(self):
@@ -683,7 +687,7 @@ class Katman:
                    copy.deepcopy(self.vektor))
         k.gorunur, k.opaklik, k.karisim, k.olcek, k.aci = self.gorunur, self.opaklik, self.karisim, self.olcek, self.aci
         k.maske = QImage(self.maske) if self.maske else None
-        k.ayar, k.stil, k.sinir, k.bagli = copy.deepcopy((self.ayar, self.stil, self.sinir, self.bagli))
+        k.ayar, k.stil, k.sinir, k.bagli, k.suzgec = copy.deepcopy((self.ayar, self.stil, self.sinir, self.bagli, self.suzgec))
         k.kirp, k.kilit, k.grup, k.klasor, k.hareket = self.kirp, self.kilit, self.grup, self.klasor, copy.copy(self.hareket)
         k.pers, k.etiket = self.pers, self.etiket
         k._kucuk = {n: v for n, v in self._kucuk.items() if n != "yazi"}
@@ -1004,19 +1008,44 @@ class Katman:
                       [T.m12(), T.m22(), T.dy() + (T.m12() + T.m22() - 1) / 2]])
         return cv2.warpAffine(m, A, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
 
+    def _kademe(self, oran):
+        """Görüntünün 2 üzeri kaçta birine küçültülmüş kopyası çizilsin."""
+        return int(math.log2(max(1, 1 / max(oran * self.buyutme(), 1e-3))))
+
+    def _kucugu(self, n):
+        if n and n not in self._kucuk:
+            self._kucuk[n] = self.im.scaled(max(1, self.im.width() >> n), max(1, self.im.height() >> n), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        return self._kucuk[n] if n else self.im
+
+    def suzulmus(self, n=0):
+        """Filtreleri uygulanmış resim; n: küçültme kademesi."""
+        if not self.suzgec or self.ham:
+            return self._kucugu(n)
+        anahtar = self.im.cacheKey(), json.dumps(self.suzgec, sort_keys=True)
+        v = self._suz.pop(n, None)
+        if not v or v[0] != anahtar:
+            im = self._kucugu(n)
+            w, h = im.width(), im.height()
+            a = suzgec.uygula(dizi(im.convertToFormat(BICIM) if im.format() != BICIM else im)[:, :w], self.suzgec, w / self.im.width())
+            y = bos(w, h)
+            dizi(y)[:, :w] = a
+            v = anahtar, y
+        self._suz[n] = v
+        while len(self._suz) > 2:  # en son kullanılan ikisi kalır
+            del self._suz[next(iter(self._suz))]
+        return v[1]
+
     def ciz(self, c, ekran_orani=1.0):
         """ekran_orani < 0.5 ise küçültülmüş kopyadan çizer: daha hızlı ve pürüzsüz."""
         w, h = self.boyut()
+        gercek = math.hypot(c.transform().m11(), c.transform().m12()) * c.device().devicePixelRatioF() if self.suzgec else 0
         c.save()
         c.setTransform(self.matris(), True)
         c.setOpacity(self.opaklik)
         c.setCompositionMode(TUM_KARISIM[self.karisim])
         if self.im:
-            n, im = int(math.log2(max(1, 1 / max(ekran_orani * self.buyutme(), 1e-3)))), self.im
-            if n:
-                if n not in self._kucuk:
-                    self._kucuk[n] = im.scaled(max(1, w >> n), max(1, h >> n), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-                im = self._kucuk[n]
+            n = self._kademe(ekran_orani)
+            im = self.suzulmus(self._kademe(gercek) if self.suzgec and not self.ham else n)  # maske boyanırken de filtre ekran boyunda hesaplanır
             if self.maske:
                 self._maskeli(c, w, h, im, n)
             else:
@@ -1500,7 +1529,7 @@ def svg(katmanlar, w, h):
                 s.append(yol(d, None, y.get("kenar_renk", "#000000"), kenar, "nonzero", "round"))
             s.append(yol(d, dolgu, kural="nonzero"))
         else:
-            a = dizi(k.im)[:, :k.im.width()].copy()  # QImage belleği kopyalamaz, dizi yaşamalı
+            a = dizi(k.suzulmus())[:, :k.im.width()].copy()  # QImage belleği kopyalamaz, dizi yaşamalı
             if k.maske:
                 a = carp(a, dizi(k.maske)[:, :k.maske.width()])
             en, boy = k.boyut()
@@ -1531,6 +1560,8 @@ def proje_bayt(w, h, katmanlar, modul=1):
                 bilgi[-1]["etiket"] = k.etiket
             if k.sinir:
                 bilgi[-1]["sinir"] = k.sinir
+            if k.suzgec:
+                bilgi[-1]["suzgec"] = k.suzgec
             if k.im:
                 b = QBuffer()
                 b.open(QBuffer.WriteOnly)
@@ -1742,6 +1773,7 @@ def proje_oku(yol, sinif=Katman):
                 k.hareket = hareket.oku(b.get("hareket"))
                 k.klasor, k.etiket = klasor.oku(b.get("klasor"), TUM_KARISIM), etiket.oku(b.get("etiket"))
                 k.sinir = sinir.oku(b.get("sinir"))
+                k.suzgec = suzgec.acik(suzgec.oku(b.get("suzgec"))) if im else None
                 sonuc.append(k)
             klasor.duzelt(sonuc)
     except (zipfile.BadZipFile, KeyError, TypeError, ValueError, OverflowError) as e:
@@ -2422,6 +2454,9 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
                 self.leke = [p]
             else:
                 k.degisti()
+                if k.suzgec and not self.maskeye:
+                    k.ham = True
+                    self.mesaj.emit("Boyarken filtreler görünmez, bırakınca geri gelir.")
                 if self.arac == "isikfirca":
                     koyult = self.koyult != bool(e.modifiers() & Qt.AltModifier)
                     self.vurus = isikfirca.Vurus(dizi(k.im)[:, :k.im.width()], koyult, self.isik_yer, self.isik_guc, self.yumusak, self.secim_yerel)
@@ -2499,6 +2534,8 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
 
     def mouseReleaseEvent(self, e):
         tut, k, self.tut, self.tutulan, self.kilavuz = self.tut, self.tutulan, None, None, []
+        if k:
+            k.ham = False
         if k and not any(k is x for x in self.katmanlar):  # sürüklerken silindi ya da geri alındı
             self.leke = self.once = self.secim_yerel = self.vurus = None
         elif tut in KALEM:
@@ -3908,6 +3945,8 @@ class Studyo(ulgenpanel.SadeUlgen, gecisarac.Gecisli, klasor.Klasorlu, AnaPencer
         self._ayar_goster(k)
         self.karisim_satir.setHidden(bool(k and k.ayar))
         self.efekt_d.setHidden(bool(k and k.ayar))
+        if not self.CIZIM:
+            self._filtre_goster(k)
         v = k and k.vektor
         self.vektor_panel.setVisible(bool(v and not v.get("sembol")))
         if v:
@@ -4343,6 +4382,27 @@ class Studyo(ulgenpanel.SadeUlgen, gecisarac.Gecisli, klasor.Klasorlu, AnaPencer
                 x.stil = eski
             self.s.update()
 
+    def filtreler(self):
+        k = self.s.katman()
+        if not k or not k.im or k.ayar:
+            self.statusBar().showMessage("Filtre resme eklenir. Yazıyı ya da şekli önce Katman > Resme çevir ile resme çevir.", 6000)
+            return
+        self._bekleyeni_yaz()
+        hepsi = [(x, x.suzgec) for x in self._hedefler() if x.im]
+
+        def dene(d):
+            for x, _ in hepsi:
+                x.suzgec = copy.deepcopy(suzgec.acik(d))
+            self.s.update()
+        p = ulgenpanel.FiltrePenceresi(self, suzgec.oku(k.suzgec, max(k.im.width(), k.im.height()) / 1600), dene, k)
+        if p.exec_() == QDialog.Accepted:
+            if any(x.suzgec != eski for x, eski in hepsi):
+                self.adim()
+        else:
+            for x, eski in hepsi:
+                x.suzgec = eski
+            self.s.update()
+
     def sinirla(self):
         """Katmanın kendi ya da altındakilerin parlaklığına göre gizlenen yerleri."""
         k = self.s.katman()
@@ -4741,7 +4801,7 @@ class Studyo(ulgenpanel.SadeUlgen, gecisarac.Gecisli, klasor.Klasorlu, AnaPencer
             return
         y, x = yuzey[0].yer
         yeni = k.kopya()
-        yeni.ad, yeni.yazi, yeni.vektor, yeni.maske, yeni.bagli, yeni.pers, yeni.olcek, yeni.aci = f"{k.ad} (uydurulmuş)", None, None, None, None, None, 1.0, 0.0
+        yeni.ad, yeni.yazi, yeni.vektor, yeni.maske, yeni.bagli, yeni.pers, yeni.suzgec, yeni.olcek, yeni.aci = f"{k.ad} (uydurulmuş)", None, None, None, None, None, None, 1.0, 0.0
         yeni.gorunur = True
 
         def dene(im):
@@ -4793,7 +4853,7 @@ class Studyo(ulgenpanel.SadeUlgen, gecisarac.Gecisli, klasor.Klasorlu, AnaPencer
         yeni = k.kopya()
         yeni.ad, yeni.yazi, yeni.vektor, yeni.maske, yeni.bagli, yeni.pers = f"{k.ad} (bükülmüş)", None, None, None, None, None
         if not yerinde:
-            yeni.olcek, yeni.aci = 1.0, 0.0
+            yeni.olcek, yeni.aci, yeni.suzgec = 1.0, 0.0, None  # filtreleri resme işledi
         h, w = a.shape[:2]
         yeni.im = QImage(a.tobytes(), w, h, w * 4, BICIM).copy()
         q = T.map(QPointF(x + w / 2, y + h / 2))
