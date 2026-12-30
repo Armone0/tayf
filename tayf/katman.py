@@ -41,6 +41,7 @@ import etiket
 import gecis
 import hareket
 import islem
+import karisim
 import klasor
 import klonpers
 import kutucek
@@ -64,6 +65,8 @@ KARISIM = {
     "Renk soldurma": QPainter.CompositionMode_ColorDodge, "Fark": QPainter.CompositionMode_Difference}
 CSS_KARISIM = dict(zip(KARISIM, ("normal", "multiply", "screen", "overlay", "soft-light", "hard-light", "darken", "lighten",
                                 "color-dodge", "difference")))
+# Ülgen'dekilerin hepsi. Öteki modüllerin listesinde yalnız KARISIM durur; hesapla karışanlar Katman.ciz'e değil karisim.uygula'ya düşer.
+TUM_KARISIM = {**KARISIM, **karisim.QT, **dict.fromkeys(karisim.HESAP, QPainter.CompositionMode_SourceOver)}
 TUVALLER = {"Instagram kare (1080 x 1080)": (1080, 1080), "Instagram dikey (1080 x 1350)": (1080, 1350),
             "Hikâye (1080 x 1920)": (1080, 1920), "YouTube kapak (1280 x 720)": (1280, 720),
             "A4 baskı (2480 x 3508)": (2480, 3508)}
@@ -1003,7 +1006,7 @@ class Katman:
         c.save()
         c.setTransform(self.matris(), True)
         c.setOpacity(self.opaklik)
-        c.setCompositionMode(KARISIM[self.karisim])
+        c.setCompositionMode(TUM_KARISIM[self.karisim])
         if self.im:
             n, im = int(math.log2(max(1, 1 / max(ekran_orani * self.buyutme(), 1e-3)))), self.im
             if n:
@@ -1165,9 +1168,12 @@ def katmanlari_ciz(im, katmanlar, T, alan=None, oran=lambda k: 1.0, bellek=None)
         else:
             ara = _yuzey(im)
             _duz_ciz(ara, L, T, alan, oran, bellek)
+            if bilgi["karisim"] in karisim.HESAP:
+                karisim.uygula(dizi(im)[:, :im.width()], dizi(ara)[:, :im.width()], bilgi["karisim"], bilgi["opaklik"])
+                continue
             c = QPainter(im)
             c.setOpacity(bilgi["opaklik"])
-            c.setCompositionMode(KARISIM[bilgi["karisim"]])
+            c.setCompositionMode(TUM_KARISIM[bilgi["karisim"]])
             c.drawImage(QPointF(0, 0), ara)
             c.end()
 
@@ -1187,7 +1193,7 @@ def _duz_ciz(im, katmanlar, T, alan, oran, bellek=None):
         if not k.gorunur or k.kirp and taban(katmanlar, i) is not None:  # kırpılanları tabanı çizer
             continue
         ustundekiler = [] if k.kirp or k.ayar else [x for x in katmanlar[i + 1:grup_sonu(katmanlar, i)] if x.gorunur]
-        if not (k.ayar or k.stil or k.sinir or ustundekiler):
+        if not (k.ayar or k.stil or k.sinir or ustundekiler or k.karisim in karisim.HESAP):
             k.ciz(c, oran(k))
             continue
         c.end()  # efektler pikselin kendisinde çalışır
@@ -1207,7 +1213,7 @@ def _duz_ciz(im, katmanlar, T, alan, oran, bellek=None):
             basla(im)
             continue
         o = im.devicePixelRatioF()
-        if not (k.stil or k.sinir) and not any(x.ayar or x.stil for x in ustundekiler):  # yalnız tabanın dolu yeri işlenir: çerçevedeki fotoğraf bütün ekran kadar iş çıkarmasın
+        if ustundekiler and not (k.stil or k.sinir) and not any(x.ayar or x.stil for x in ustundekiler):  # yalnız tabanın dolu yeri işlenir: çerçevedeki fotoğraf bütün ekran kadar iş çıkarmasın
             duz = copy.copy(k)
             duz.opaklik, duz.karisim = 1.0, "Normal"
             ara, T1 = _yuzey(im, 1), T * QTransform.fromTranslate(1 / o, 1 / o)
@@ -1231,13 +1237,20 @@ def _duz_ciz(im, katmanlar, T, alan, oran, bellek=None):
             b = dizi(ara)
             b[:] = carp(b, sinir.maske(b, dizi(im)[y:y + gh, x:x + gw], k.sinir))
             sonuc = ara, x, y
+        hesapli = k.karisim in karisim.HESAP
+        if sonuc and hesapli:
+            ara, x, y = sonuc
+            yer = QRect(x, y, ara.width(), ara.height()) & im.rect()
+            b = im.copy(yer)
+            karisim.uygula(dizi(b)[:, :yer.width()], dizi(ara.copy(yer.translated(-x, -y)))[:, :yer.width()], k.karisim, k.opaklik)
+            sonuc = b, yer.x(), yer.y()
         basla(im)
         if sonuc:
             ara, x, y = sonuc
             c.save()
             c.resetTransform()
-            c.setOpacity(k.opaklik)
-            c.setCompositionMode(KARISIM[k.karisim])
+            c.setOpacity(1.0 if hesapli else k.opaklik)
+            c.setCompositionMode(QPainter.CompositionMode_Source if hesapli else TUM_KARISIM[k.karisim])
             ara.setDevicePixelRatio(o)
             c.drawImage(QPointF(x / o, y / o), ara)
             c.restore()
@@ -1279,7 +1292,7 @@ class Birlesim:
         if ortam != self.ortam:
             self.birak(False)  # görünüm kayınca efektler yerinde durur
             self.ortam = ortam
-        self.efektler.kayan = {id(k) for k in kayan if k.stil or k.sinir}
+        self.efektler.kayan = {id(k) for k in kayan if k.stil or k.sinir or k.karisim in karisim.HESAP}
         imzalar = [(k.imza(), k is boyanan, id(k) in self.efektler.kayan) for k in katmanlar]
         if self.im and imzalar == self.imzalar:
             return self.im
@@ -1392,7 +1405,7 @@ def _svg_matris(T):
 def _svg_parcalar(parcalar, i, T=None):
     s = []
     for j, k in enumerate(parcadan(parcalar, T)):
-        s += [f'<g transform="{_svg_matris(k.matris())}" opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM[k.karisim]}">', *_svg_sekil(k.vektor, f"{i}_{j}"), "</g>"]
+        s += [f'<g transform="{_svg_matris(k.matris())}" opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM.get(k.karisim, "normal")}">', *_svg_sekil(k.vektor, f"{i}_{j}"), "</g>"]
     return s
 
 
@@ -1451,14 +1464,14 @@ def svg(katmanlar, w, h):
             d, im = k.kopya(), bos(2 * w, 2 * h)
             d.opaklik, d.karisim = 1.0, "Normal"
             katmanlari_ciz(im, [d], QTransform.fromScale(2, 2))
-            s.append(f'<g opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM[k.karisim]}">{_svg_resim(im, w, h, k.ad)}</g>')
+            s.append(f'<g opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM.get(k.karisim, "normal")}">{_svg_resim(im, w, h, k.ad)}</g>')
             continue
         if k.ayar or k.stil or k.sinir or k.kirp and kirpma is None:
             raise ValueError("Ayar katmanı, katman efekti, parlaklığa göre karıştırma ve düz bir şekil dışında bir şeye kırpılmış katman SVG'ye yazılamaz. Bu katmanları gizle ya da PNG olarak dışa aktar.")
         if kirpma is not None:
             s.append(f'<clipPath id="k{i}"><path d="{_svg_yol(kirpma)}" clip-rule="{'nonzero' if kirpma.fillRule() == Qt.WindingFill else 'evenodd'}"/></clipPath><g clip-path="url(#k{i})">')
         s.append(f'<g transform="{_svg_matris(k.matris())}" '
-                 f'opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM[k.karisim]}">')
+                 f'opacity="{k.opaklik:.3f}" style="mix-blend-mode:{CSS_KARISIM.get(k.karisim, "normal")}">')
         if k.vektor:
             s += _svg_sekil(k.vektor, i)
         elif k.yazi and k.yazi.get("efekt") and k.yazi["efekt"]["tur"] != "gecis":  # ışıltı, yankı gibi efektlerin SVG karşılığı yok: iki kat büyük resim olarak girer
@@ -1588,7 +1601,7 @@ def _parca_oku(d, derin):
     if len(yer) != 4 or not all(abs(x) < 1e6 for x in yer) or yer[2] <= 0:
         raise ValueError("şeklin yeri geçersiz")
     return {"ad": str(d["ad"]), "yer": yer, "vektor": v, "opaklik": min(max(_sayi_oku(d["opaklik"]), 0), 1),
-            "karisim": d["karisim"] if d["karisim"] in KARISIM else "Normal", "stil": efekt.stil(d["stil"]) if d.get("stil") else None}
+            "karisim": d["karisim"] if d["karisim"] in TUM_KARISIM else "Normal", "stil": efekt.stil(d["stil"]) if d.get("stil") else None}
 
 
 def _cizgi_oku(v):
@@ -1716,14 +1729,14 @@ def proje_oku(yol, sinif=Katman):
                 k.kirp = i > 0 and b.get("kirp") is True
                 k.kilit, k.grup = b.get("kilit") is True, min(max(int(b.get("grup") or 0), 0), 10 ** 6)
                 k.gorunur, k.opaklik = bool(b["gorunur"]), min(max(_sayi_oku(b["opaklik"]), 0), 1)
-                k.karisim = b["karisim"] if b["karisim"] in KARISIM else "Normal"
+                k.karisim = b["karisim"] if b["karisim"] in TUM_KARISIM else "Normal"
                 k.olcek, k.aci = min(max(_sayi_oku(b["olcek"]), 0.01), 100), _sayi_oku(b["aci"]) % 360
                 if b.get("pers") and not ayar:
                     k.pers = tuple(_sayi_oku(x) for x in b["pers"])
                     if len(k.pers) != 6 or abs(k._pers(*k.boyut()).determinant()) < 1e-9:
                         raise ValueError("perspektif geçersiz")
                 k.hareket = hareket.oku(b.get("hareket"))
-                k.klasor, k.etiket = klasor.oku(b.get("klasor"), KARISIM), etiket.oku(b.get("etiket"))
+                k.klasor, k.etiket = klasor.oku(b.get("klasor"), TUM_KARISIM), etiket.oku(b.get("etiket"))
                 k.sinir = sinir.oku(b.get("sinir"))
                 sonuc.append(k)
             klasor.duzelt(sonuc)
@@ -2956,8 +2969,11 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
         v = kart(d, "Ayar")
         v.addLayout(self.ayar_ic)
         self.ayar_panel = v.parentWidget()
-        self.karisim = QComboBox()
-        self.karisim.addItems(KARISIM)
+        self.karisim = QComboBox() if self.CIZIM else karisim.Secici()
+        if self.CIZIM:
+            self.karisim.addItems(KARISIM)
+        else:
+            self._karisim_dene_kur()
         self.karisim.setToolTip("Karışım: katmanın alttakilerle nasıl birleşeceği")
         self.karisim.setAccessibleName("Karışım")
         self.karisim.activated[str].connect(self._karisim_yaz)
@@ -3842,6 +3858,8 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
         if k:
             self.secili_simge.yaz(self._katman_simgesi(k))
             self.secili_ad.setText(f"Seçili: {k.ad}")
+            if self.karisim.findText(k.karisim) < 0:  # başka modülde kaydedilmiş dosyadan
+                self.karisim.addItem(k.karisim)
             self.karisim.setCurrentText(k.karisim)
             self.opaklik.yaz(k.opaklik * 100)
         self._ayar_goster(k)

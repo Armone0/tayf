@@ -56,7 +56,7 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 | `ders.py`, `ayzitders.py` | Dersler penceresi; Ayzıt derslerinin metinleri, örnek ayarları ve uygulama adımları |
 | `guncelle.py`, `guncellepencere.py` | Uygulama içinden güncelleme: indirme, doğrulama ve klasörü değiştiren betik; penceresi. Sürüm numarası `CHANGELOG.md`'nin en üstünden okunur |
 | `tepsi.py` | Ana menü kapatılınca saatin yanında bekleme; ikinci kez başlatılan Tayf bekleyeni uyandırır |
-| `katman.py`, `efekt.py`, `kaplama.py`, `sinir.py`, `miknatis.py`, `sac.py`, `klonpers.py`, `bukme.py` | Ülgen; belge, katman ve geçmiş altyapısı; katman efektleri, geçiş ve desen kaplama, parlaklığa göre karıştırma; mıknatıslı kement; saç kenarı inceltme; perspektifli klon; kukla bükme |
+| `katman.py`, `karisim.py`, `efekt.py`, `kaplama.py`, `sinir.py`, `miknatis.py`, `sac.py`, `klonpers.py`, `bukme.py` | Ülgen; belge, katman ve geçmiş altyapısı; karışım modları; katman efektleri, geçiş ve desen kaplama, parlaklığa göre karıştırma; mıknatıslı kement; saç kenarı inceltme; perspektifli klon; kukla bükme |
 | `klasor.py`, `etiket.py`, `psdoku.py` | Ülgen'in katman klasörleri; renk etiketi, kilit ve katman arama; PSD ve PSB açma |
 | `mockup.py`, `mockuppencere.py`, `mockuplar/` | Tasarımı ürüne ve alttaki yüzeye oturtmanın hesabı; penceresi; ürün görselleri (kendimiz çizdik: `docs/mockup/`) |
 | `cizim.py` | Tulpar, aynı altyapıyı kullanır |

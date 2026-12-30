@@ -46,7 +46,7 @@ Orijinal dosyaya hiç dokunmaz. Ayarlar fotoğrafın yanında küçük bir dosya
 - **Kukla bükme:** katmana iğneler koyup çekince kolu, dalı ya da yazıyı doğal biçimde büker
 - **Perspektifli klon damga:** kopya, yere ya da duvara oturtulan ızgaraya göre küçülür ve büyür
 - **Saç kenarı inceltme:** maskenin kenarındaki saç ve tüyleri renginden bulur, kenara sızan arka plan rengini temizler
-- Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 10 karışım modu, katman maskeleri
+- Katmanlar, katman klasörleri, renk etiketleri, kilit ve katman arama (Ctrl+F), 25 karışım modu (listede gezerken resimde denenir), katman maskeleri
 - **Ayar katmanları:** parlaklık ve kontrast, seviyeler, eğri, ton ve doygunluk, renk dengesi, siyah beyaz, gradyan haritası, kanal karıştırıcı; alttakileri bozmadan değiştirir
 - **Katman efektleri:** gölge, iç gölge, dış çizgi, parıltı, iç parıltı, kabartma, saten; renk, geçiş ve desen kaplama
 - **Parlaklığa göre gizleme (Blend If):** katmanın ya da altındakilerin koyu, açık yerlerini piksel silmeden gizler

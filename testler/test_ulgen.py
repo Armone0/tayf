@@ -633,6 +633,89 @@ def test_ayarlar(d, cek):
     kapat(st)
 
 
+def test_karisim(d, cek):
+    """Hesapla karışan kipler: formül, saydamlık, klasör, dosya, PSD adı ve listede gezerken deneme."""
+    import karisim
+    import psdoku
+    assert sorted(a for _, L in karisim.OBEKLER for a in L) == sorted(K.TUM_KARISIM) and set(psdoku.KIP.values()) == set(K.TUM_KARISIM)
+
+    def kar(alt, ust, ad, opaklik=1.0):
+        L = [kare("alt", 50, 50, alt), kare("ust", 50, 50, ust)]
+        L[1].karisim, L[1].opaklik = ad, opaklik
+        return K.birlestir(L, 100, 100).pixelColor(50, 50)
+
+    def yakin(r, *rgb):
+        return max(abs(a - b) for a, b in zip(r.getRgb(), rgb)) <= 2
+    a, u = "#c86432", "#64c8b4"  # 200 100 50, 100 200 180
+    for ad, sonuc in {"Doğrusal yakma": (45, 45, 0), "Doğrusal ışık": (145, 245, 155), "Nokta ışık": (200, 145, 105), "Sert karışım": (255, 255, 0), "Çıkar": (100, 0, 0), "Böl": (255, 128, 71),
+                      "Canlı ışık": (184, 232, 85), "Koyu renk": (200, 100, 50), "Açık renk": (100, 200, 180), "Işık ekle": (255, 255, 230), "Dışlama": (143, 143, 159)}.items():
+        assert yakin(kar(a, u, ad), *sonuc), (ad, kar(a, u, ad).getRgb())
+    isik = lambda r: 0.3 * r.red() + 0.59 * r.green() + 0.11 * r.blue()  # noqa: E731
+    for ad in ("Yalnız ton", "Yalnız doygunluk", "Yalnız renk"):
+        assert abs(isik(kar(a, u, ad)) - isik(QColor(a))) < 2, ad
+    assert abs(isik(kar(a, u, "Yalnız parlaklık")) - isik(QColor(u))) < 2 and yakin(kar("#808080", "#808080", "Yalnız renk"), 128, 128, 128)
+    assert yakin(kar(a, u, "Çıkar", 0.5), 150, 50, 25) and yakin(kar("#00000000", u, "Çıkar"), 100, 200, 180), "boş yerde katmanın kendisi görünür"
+    k = kar("#80c86432", "#8064c8b4", "Yalnız renk")
+    assert abs(k.alpha() - 191) <= 2 and max(k.red(), k.green(), k.blue()) <= 255
+    # efektli, kırpılı ve klasördeki katmanda da işler; dosyada kalır
+    st, s = pencere([kare("alt", 200, 150, a, 400, 300), kare("ust", 150, 150, u)])
+    s.katmanlar[1].karisim = "Çıkar"
+    s.aktif = 1
+    st.adim()
+
+    def nokta(x, y):
+        return K.birlestir(s.katmanlar, 400, 300).pixelColor(x, y)
+    assert yakin(nokta(150, 150), 100, 0, 0) and yakin(nokta(300, 150), 200, 100, 50)
+    ust = s.katmanlar[1]
+    ust.stil = K.efekt.stil({"kontur": {"ac": True, "kalinlik": 10, "renk": "#64c8b4"}})
+    assert yakin(nokta(95, 150), 100, 0, 0) and yakin(nokta(80, 150), 200, 100, 50)
+    ust.stil = None
+    K.proje_yaz(d / "k.fdk", 400, 300, s.katmanlar)
+    assert K.proje_oku(d / "k.fdk")[2][1].karisim == "Çıkar"
+    s.birlikte = [ust]
+    st.klasore_koy()
+    ust = s.katmanlar[1]
+    ust.karisim = "Normal"
+    st._karisim_yaz("Yalnız parlaklık")
+    assert abs(isik(nokta(150, 150)) - isik(QColor(u))) < 2
+    # ekrandaki ile dışa aktarılan aynı; boyarken yalnız değişen yer çizilse de
+    s.klasor, s.birlikte = None, []
+    st.git(-1)
+    st.git(-1)
+    s.aktif = 1
+    s.katmanlar[1].karisim = "Nokta ışık"
+    st._arac("firca")
+    s.boy, s.renk = 20, QColor("#ff00ff")
+    s.grab()
+    QTest.mousePress(s, Qt.LeftButton, Qt.NoModifier, ekran(s, 120, 150))
+    suruk(s, ekran(s, 160, 170))
+    s.grab()
+    bir = K.dizi(s.grab().toImage().convertToFormat(K.BICIM))[..., :3].astype(int)
+    s.birlesim.birak()
+    iki = K.dizi(s.grab().toImage().convertToFormat(K.BICIM))[..., :3].astype(int)
+    assert np.abs(bir - iki).max() <= 2
+    QTest.mouseRelease(s, Qt.LeftButton, Qt.NoModifier, ekran(s, 160, 170))
+    # listede gezmek dener, kapatmak geri alır, seçmek tek adım yapar
+    st._arac("tasi")
+    st.diger_d.click()
+    c, n = st.karisim, len(st.gecmis)
+    c.showPopup()
+    c.highlighted[int].emit(c.findText("Böl"))
+    assert s.katman().karisim == "Böl"
+    c.highlighted[int].emit(c.findText("Açar"))
+    assert s.katman().karisim == "Böl", "başlık kip değildir"
+    QTest.qWait(200)
+    if (p := c.view().window()) is not st:
+        cek(p, "96_karisim_listesi")
+    c.hidePopup()
+    assert s.katman().karisim == "Nokta ışık" and len(st.gecmis) == n
+    c.setCurrentText("Yalnız renk")
+    c.activated[str].emit("Yalnız renk")
+    assert s.katman().karisim == "Yalnız renk" and len(st.gecmis) == n + 1 and "boyar" in st.karisim_ne.text()
+    st.diger_d.click()
+    kapat(st)
+
+
 def test_menuler(d, cek):
     """Menüde yalnız seçili katmana uyan satırlar görünür; kısayollar ve komut arama hepsini bulur. Sağ panelde de yalnız işe yarayan düğmeler durur."""
     im = K.bos(400, 300)
@@ -683,7 +766,7 @@ def test_menuler(d, cek):
     assert st.karisim.currentText() == "Geçirgen" and st.karisim_ne.text() and not st.karisim_kart.isHidden() and st.sinir_d.isHidden()
     st.diger_d.click()
     assert st.karisim_kart.isHidden()
-    assert set(ulgenpanel.KARISIM_NE) == {klasor.GECIRGEN, *K.KARISIM} and set(ulgenpanel.EFEKTLER) == set(K.efekt.STIL) and set(ulgenpanel.AYAR_NE) == set(K.efekt.AYARLAR)
+    assert set(ulgenpanel.KARISIM_NE) == {klasor.GECIRGEN, *K.TUM_KARISIM} and set(ulgenpanel.EFEKTLER) == set(K.efekt.STIL) and set(ulgenpanel.AYAR_NE) == set(K.efekt.AYARLAR)
     # seçim menüsü ve üst şerit
     sec(0)
     assert satirlar(menuler["Seçim"]) == ["Tümünü seç", "Bu renkteki her yeri seç"]
@@ -718,7 +801,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

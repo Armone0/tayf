@@ -24,7 +24,7 @@ import matbaa
 import tema
 import yaziefekt
 from duzen import DuzenStudyo, DuzenTuvali
-from katman import HIZALAR, KARISIM, Katman, YaziPenceresi, birlestir, bos, dizi, katmanlari_ciz, kirpma_gizli, maske_resmi, proje_bayt, proje_oku, taban, yol_kirpmasi
+from katman import HIZALAR, TUM_KARISIM, Katman, YaziPenceresi, birlestir, bos, dizi, katmanlari_ciz, kirpma_gizli, maske_resmi, proje_bayt, proje_oku, taban, yol_kirpmasi
 from onizle import Onizleme
 from parcalar import Kaydirici, KartCizer, ayrac, kart
 
@@ -160,7 +160,7 @@ class Metin(Katman):
         c.save()
         c.setTransform(self.matris(), True)
         c.setOpacity(self.opaklik)
-        c.setCompositionMode(KARISIM[self.karisim])
+        c.setCompositionMode(TUM_KARISIM[self.karisim])
         if vektor:
             yol = self._yazi_yolu()
             if y.get("kenar"):

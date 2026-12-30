@@ -47,7 +47,7 @@ import zeka
 from duzen import cerceve_olur, cerceveye_koy
 from efekt import stil as stil_oku
 from moduller import kanal
-from katman import (HIZALAR, KARISIM, Katman, bos, dizi, grup_sonu, katmanlari_ciz, maske_resmi, proje_bayt, proje_oku, qimage, resim_oku,
+from katman import (HIZALAR, TUM_KARISIM, Katman, bos, dizi, grup_sonu, katmanlari_ciz, maske_resmi, proje_bayt, proje_oku, qimage, resim_oku,
                     vektor_katmani, yoldan)
 
 ONIZLEME = 1024  # yapay zekâya giden resmin uzun kenarı
@@ -902,7 +902,7 @@ ISLEMLER = {
     "foto_ekle": (_foto_ekle, nesne(("yol", "x", "y", "en"), yol=FOTO, x=YER, y=YER, en=UZUN)),
     "sekle_foto": (_sekle_foto, nesne(("oge", "yol"), oge=OGE, yol=FOTO)),
     "degistir": (_degistir, nesne(("oge",), oge=OGE, x=YER, y=YER, en=UZUN, yuk=sayi(1, 30000, "Şekilde en ve yuk birlikte verilirse şekil esner; yalnız biri verilirse ve fotoğrafta oran korunur"), aci=sayi(-360, 360), opaklik=sayi(0, 100), gorunur=dogru("false: gizle"),
-                                    karisim=metin("Yalnız Ülgen", enum=list(KARISIM)), efekt=EFEKT, ayar=KATMAN_AYAR, **YAZI_ALAN)),
+                                    karisim=metin("Yalnız Ülgen", enum=list(TUM_KARISIM)), efekt=EFEKT, ayar=KATMAN_AYAR, **YAZI_ALAN)),
     "yol_ekle": (_yol_ekle, nesne(("d",), d=metin("Serbest şekil, SVG yolu: M L H V C Q Z, büyük harf, tuvalin pikseli. Aynı yoldaki iç içe ikinci parça delik olur", maxLength=20000),
                                   dolgu=RENK, cizgi=metin("Çizginin rengi, #rrggbb"), kalinlik=sayi(0.1, 5000, "Çizgi kalınlığı, piksel"),
                                   gecis=metin("Renk geçişinin ikinci rengi, #rrggbb"), aci=sayi(0, 360, "Geçişin açısı"))),

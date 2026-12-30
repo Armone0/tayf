@@ -24,9 +24,11 @@ EN_COK = 30000
 EN_COK_KATMAN = 2000
 MODLAR = {0: 1, 1: 1, 2: 1, 3: 3, 4: 4, 8: 1, 9: 3}  # renk kipi -> kanal sayısı: siyah beyaz, gri, dizinli, RGB, CMYK, çift ton, Lab
 _K = list(KARISIM)
-KIP = {b"norm": _K[0], b"mul ": _K[1], b"scrn": _K[2], b"over": _K[3], b"sLit": _K[4], b"hLit": _K[5], b"dark": _K[6], b"lite": _K[7], b"div ": _K[8], b"diff": _K[9]}
-YAKIN = {b"diss": _K[0], b"lbrn": _K[1], b"idiv": _K[1], b"lddg": _K[2], b"vLit": _K[5], b"lLit": _K[5], b"pLit": _K[5], b"hMix": _K[5], b"dkCl": _K[6],
-         b"lgCl": _K[7], b"smud": _K[9], b"fsub": _K[9], b"fdiv": _K[8], b"hue ": _K[0], b"sat ": _K[0], b"colr": _K[0], b"lum ": _K[0]}
+KIP = {b"norm": _K[0], b"mul ": _K[1], b"scrn": _K[2], b"over": _K[3], b"sLit": _K[4], b"hLit": _K[5], b"dark": _K[6], b"lite": _K[7], b"div ": _K[8], b"diff": _K[9],
+       b"idiv": "Renk yakma", b"lbrn": "Doğrusal yakma", b"dkCl": "Koyu renk", b"lddg": "Işık ekle", b"lgCl": "Açık renk", b"vLit": "Canlı ışık", b"lLit": "Doğrusal ışık",
+       b"pLit": "Nokta ışık", b"hMix": "Sert karışım", b"smud": "Dışlama", b"fsub": "Çıkar", b"fdiv": "Böl", b"hue ": "Yalnız ton", b"sat ": "Yalnız doygunluk",
+       b"colr": "Yalnız renk", b"lum ": "Yalnız parlaklık"}
+YAKIN = {b"diss": _K[0]}
 AYARLAR = {b"levl": "Seviyeler", b"curv": "Eğriler", b"expA": "Pozlama", b"vibA": "Titreşim", b"blnc": "Renk dengesi", b"blwh": "Siyah beyaz", b"phfl": "Fotoğraf filtresi",
            b"clrL": "Renk tablosu", b"nvrt": "Ters çevir", b"post": "Posterleştir", b"thrs": "Eşik", b"selc": "Seçili renk", b"grdm": "Gradyan haritası",
            b"brit": "", b"hue2": "", b"mixr": ""}  # adı boş olanlar bizde de var
