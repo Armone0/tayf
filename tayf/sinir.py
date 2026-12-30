@@ -59,7 +59,7 @@ class SinirPenceresi(QDialog):
     def __init__(self, ebeveyn, d, ayar, dene):
         super().__init__(ebeveyn)
         from katman import _dugmeler  # katman bu modülü kullanıyor
-        self.setWindowTitle("Parlaklığa göre karıştır")
+        self.setWindowTitle("Parlaklığa göre gizle")
         self.setFixedWidth(400)
         self.dene, self.kaydirici = dene, {}
         d = d or {"kanal": "gri", "ust": [0, 255, 40], "alt": [0, 255, 40]}

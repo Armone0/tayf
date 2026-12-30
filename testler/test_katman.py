@@ -874,7 +874,7 @@ def test_efekt(d, cek):
     def son():
         return K.dizi(K.birlestir(s.katmanlar, s.w, s.h)).astype(int)
     duz = son()
-    assert [b.text().strip() for b in st.katman_dugme if not b.isHidden()] == ["Maske ekle", "Arka planı sil", "Efektler..."]
+    assert [b.text().strip() for b in st.katman_dugme if not b.isHidden()] == ["Arka planı sil", "Bir yerini gizle", "Efekt ekle", "Rengini ve ışığını değiştir"]
     for tur in K.efekt.AYARLAR:  # ışık, renk ve kanal başlangıçta hiçbir şeyi değiştirmez
         st.ayar_ekle(tur)
         assert st.ayar_panel.isVisible() and not st.karisim.isVisible() and st.secili_ad.text() == f"Seçili: {s.katman().ad}"

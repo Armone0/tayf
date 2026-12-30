@@ -25,7 +25,7 @@ from PyQt5.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QIcon, QImage, QI
                          QPainterPath, QPainterPathStroker, QPen, QPixmap, QPolygonF, QRadialGradient, QTransform)
 from PyQt5.QtWidgets import (
     QAbstractSpinBox, QAction, QActionGroup, QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog,
-    QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox,
+    QFontComboBox, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox,
     QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 import agrenk
@@ -48,10 +48,12 @@ import miknatis
 import sac
 import sinir
 import tema
+import ulgenpanel
 import yaziefekt
 import zeka
 from onizle import Onizleme
 from parcalar import VURGU, AnaPencere, Kaydirici, SimgeEtiketi, YerliMenu, kart
+from ulgenpanel import EfektPenceresi, IsDugmesi
 
 BICIM = QImage.Format_ARGB32_Premultiplied
 KARISIM = {
@@ -2195,9 +2197,9 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
         if k.ayar and k.maske and k.gorunuyor():
             return k
         if k.ayar:
-            self.mesaj.emit("Ayar katmanını yalnızca bir yerde göstermek için önce Maske ekle'ye bas, sonra boya.")
+            self.mesaj.emit("Ayar katmanını yalnızca bir yerde göstermek için önce Bir yerini gizle'ye bas, sonra boya.")
         elif not k.im:
-            self.mesaj.emit("Yazı ve şekil boyanamaz. Önce Katman > Yazıyı ya da şekli resme çevir.")
+            self.mesaj.emit("Yazı ve şekil boyanamaz. Önce Katman > Resme çevir.")
         elif not k.gorunuyor():
             self.mesaj.emit("Bu katman gizli. Önce görünür yap.")
         else:
@@ -2709,94 +2711,15 @@ class YaziPenceresi(QDialog):
                 "kavis": self.kavis.value(), "harf": self.harf.value()}
 
 
-class EfektPenceresi(QDialog):
-    """Her değişiklikte dene(stil) çağrılır; tuval arkada canlı güncellenir. Kapalı efektin ayarları gizli durur."""
-
-    def __init__(self, ebeveyn, d, dene):
-        super().__init__(ebeveyn)
-        self.setWindowTitle("Katman efektleri")
-        self.setFixedWidth(380)
-        self.d, self.dene, self.kutular, self.ayarlar = d, dene, {}, {}
-        dis, ic = QVBoxLayout(self), QWidget(objectName="bosluk")
-        f = QVBoxLayout(ic)
-        f.setContentsMargins(0, 0, 8, 0)
-        for tur, (ad, _, alanlar) in efekt.STIL.items():
-            e, kutu_ = d[tur], QCheckBox(ad)
-            kutu_.setChecked(e["ac"])
-            renk = QPushButton(tema.renk_simgesi(e["renk"]), " Renk")
-            renk.setAccessibleName(f"{ad} rengi")
-            renk.clicked.connect(lambda _, t=tur, b=renk: self._renk(t, b))
-            s = QHBoxLayout()
-            s.addWidget(kutu_, 1)
-            s.addWidget(renk)
-            f.addLayout(s)
-            kutu_.toggled.connect(lambda v, t=tur: self._ac(t, v))
-            self.kutular[tur] = kutu_
-            kap = self.ayarlar[tur] = QWidget(objectName="bosluk", visible=e["ac"])
-            g = QVBoxLayout(kap)
-            g.setContentsMargins(0, 0, 0, 4)
-            for alan, ad2, t, _ in efekt.STIL_EK.get(tur, ()):
-                g.addWidget(self._ek(tur, alan, ad2, t))
-            for alan, ad2, az, cok, _ in alanlar:
-                k = Kaydirici(ad2, az, cok, 1, e[alan], arac=True)
-                k.degisti.connect(lambda v, t=tur, a=alan: self._yaz(t, a, v))
-                g.addWidget(k)
-            f.addWidget(kap)
-        f.addStretch(1)
-        self.kaydir = QScrollArea(widgetResizable=True)
-        self.kaydir.setFrameShape(QScrollArea.NoFrame)
-        self.kaydir.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.kaydir.setWidget(ic)
-        dis.addWidget(self.kaydir)
-        dis.addWidget(_dugmeler(self))
-        self.resize(380, 560)
-
-    def _ek(self, tur, alan, ad, t):
-        """Sayı olmayan ayar: ikinci renk, açık kapalı ya da listeden seçme."""
-        v = self.d[tur][alan]
-        if t == "renk":
-            o = QPushButton(tema.renk_simgesi(v), f" {ad}")
-            o.clicked.connect(lambda _: self._renk(tur, o, alan))
-        elif t == "ac":
-            o = QCheckBox(ad, checked=v)
-            o.toggled.connect(lambda v: self._yaz(tur, alan, v))
-        else:
-            o = QComboBox()
-            for x in t:
-                o.addItem(x, x)
-            o.setCurrentIndex(o.findData(v))
-            o.setAccessibleName(ad)
-            o.activated.connect(lambda _: self._yaz(tur, alan, o.currentData()))
-        return o
-
-    def _ac(self, tur, v):
-        self.ayarlar[tur].setVisible(v)
-        if v:  # açılan ayarlar görünsün
-            QTimer.singleShot(0, lambda: self.kaydir.ensureWidgetVisible(self.ayarlar[tur]))
-        self._yaz(tur, "ac", v)
-
-    def _yaz(self, tur, alan, v):
-        self.d[tur][alan] = v
-        if alan != "ac" and not self.d[tur]["ac"]:
-            self.kutular[tur].setChecked(True)  # ayarını oynatan onu görmek ister
-        self.dene(copy.deepcopy(self.d))
-
-    def _renk(self, tur, b, alan="renk"):
-        r = QColorDialog.getColor(QColor(self.d[tur][alan]), self, "Renk")
-        if r.isValid():
-            b.setIcon(tema.renk_simgesi(r.name()))
-            self._yaz(tur, alan, r.name())
-
-
 class SecimPenceresi(QDialog):
     """Seçimi yumuşatır, genişletir ya da daraltır; tuvaldeki çizgi canlı güncellenir."""
 
     def __init__(self, ebeveyn, s):
         super().__init__(ebeveyn)
-        self.setWindowTitle("Seçimi yumuşat, genişlet, daralt")
+        self.setWindowTitle("Kenarını yumuşat, büyüt, küçült")
         self.setFixedWidth(360)
         self.s, self.once = s, s.secim
-        self.genis = Kaydirici("Genişlet (+) daralt (-)", -200, 200, 1, 0, arac=True)
+        self.genis = Kaydirici("Büyüt (+) küçült (-)", -200, 200, 1, 0, arac=True)
         self.genis.ad.setFixedWidth(140)
         self.yumusak = Kaydirici("Yumuşat", 0, 200, 1, 0, arac=True)
         self.yumusak.ad.setFixedWidth(140)
@@ -2820,7 +2743,7 @@ class YuzeyPenceresi(QDialog):
 
     def __init__(self, ebeveyn, yuzey, dene):
         super().__init__(ebeveyn)
-        self.setWindowTitle("Alttaki yüzeye uydur")
+        self.setWindowTitle("Kumaşa ya da kâğıda uydur")
         self.setFixedWidth(360)
         self.yuzey, self.dene = yuzey, dene
         self.kirisik, self.golge = (Kaydirici(ad, 0, 100, 1, v, arac=True) for ad, v in (("Kırışık", 50), ("Gölge ve ışık", 70)))
@@ -2844,7 +2767,7 @@ class YuzeyPenceresi(QDialog):
         super().accept()
 
 
-class Studyo(klasor.Klasorlu, AnaPencere):
+class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
     BOS_LISTE = "Henüz katman yok."
     SERIT = CIZIM_ARACLARI  # vektör modüllerinin araç şeridi
@@ -3033,7 +2956,6 @@ class Studyo(klasor.Klasorlu, AnaPencere):
         v = kart(d, "Ayar")
         v.addLayout(self.ayar_ic)
         self.ayar_panel = v.parentWidget()
-        d = kart(d, "Karışım")
         self.karisim = QComboBox()
         self.karisim.addItems(KARISIM)
         self.karisim.setToolTip("Karışım: katmanın alttakilerle nasıl birleşeceği")
@@ -3048,44 +2970,44 @@ class Studyo(klasor.Klasorlu, AnaPencere):
         self.liste.currentRowChanged.connect(self._secildi)
         self.liste.itemChanged.connect(self._oge_degisti)
         self.liste.setToolTip("Göz: göster / gizle · Çift tık: adını değiştir")
-        self.maske_ekle_d, self.maske_boya, self.maske_sil_d = (
-QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca"), " Maskeyi boya", checkable=True),
-            QPushButton(tema.simge("sil"), " Maskeyi sil"))
+        self.maske_ekle_d = IsDugmesi("maske", "Bir yerini gizle", "Silgiyle gizle, fırçayla geri getir (maske)")
+        self.maske_boya = IsDugmesi("firca", "Maskeyi boya", "Silgi gizler, fırça geri getirir", checkable=True)
+        self.maske_sil_d = IsDugmesi("sil", "Maskeyi sil", "Gizlediğin yerler geri gelir")
         self.maske_ekle_d.setToolTip("Katmanın bir kısmını silmeden gizler. Seçim varsa yalnızca seçili yer görünür kalır.")
         self.maske_boya.setToolTip("Açıkken silgi gizler, fırça geri getirir")
         self.maske_ekle_d.clicked.connect(lambda: self.maske_ekle())
         self.maske_boya.clicked.connect(self._maskeyi_boya)
         self.maske_sil_d.clicked.connect(lambda: self.maske_sil())
-        self.karisim_satir = QWidget(objectName="bosluk")
-        s = QHBoxLayout(self.karisim_satir)
-        s.setContentsMargins(0, 0, 0, 0)
-        s.setSpacing(4)
-        o = QLabel("Kip", objectName="ad")
-        o.setFixedWidth(108)  # kaydırıcıların adlarıyla aynı hizada
-        s.addWidget(o)
-        s.addWidget(self.karisim, 1)
-        for o in (self.karisim_satir, self.opaklik):
-            d.addWidget(o)
-        self.arka_sil_d = QPushButton(tema.simge("konu"), " Arka planı sil")
+        self.arka_sil_d = IsDugmesi("konu", "Arka planı sil", "Kişi ya da nesne kalır, gerisi gizlenir")
         self.arka_sil_d.setToolTip("Konuyu kendisi bulur, gerisini maskeyle gizler. Pikseller silinmez; maskeyi boyayarak düzeltebilirsin.")
         self.arka_sil_d.clicked.connect(lambda: self.arka_plan_sil())
-        self.ayar_ekle_d, self.efekt_d = QPushButton(tema.simge("ayarlar"), " Ayar katmanı"), QPushButton(tema.simge("degnek"), " Efektler...")
+        self.ayar_ekle_d, self.efekt_d = QPushButton(tema.simge("ayarlar"), " Ayar katmanı"), IsDugmesi("degnek", "Efekt ekle", "Gölge, dış çizgi, parıltı, desen...")
         self.ayar_ekle_d.setToolTip("Altındaki bütün katmanların rengini değiştirir; istediğin an düzeltir ya da silersin")
         self.efekt_d.setToolTip("Seçili katmana gölge, dış çizgi, parıltı, kabartma, saten, renk geçişi ya da desen ekler")
         m = QMenu(self)
         for tur, (ad, _) in efekt.AYARLAR.items():
-            m.addAction(ad, lambda t=tur: self.ayar_ekle(t))
+            ulgenpanel.ipucu_ver(m.addAction(ad, lambda t=tur: self.ayar_ekle(t)), ad, ulgenpanel.AYAR_NE[tur])
+        m.setToolTipsVisible(True)
         tema.menu_tak(self.ayar_ekle_d, m)
         self.efekt_d.clicked.connect(lambda: self.efektler())
-        kap_, self.dugme_yeri = QWidget(objectName="bosluk"), QGridLayout()
-        kap_.setLayout(self.dugme_yeri)
-        self.dugme_yeri.setContentsMargins(0, 4, 0, 0)
-        self.dugme_yeri.setSpacing(4)
-        d.addWidget(kap_)
-        self.katman_dugme = (self.maske_ekle_d, self.maske_boya, self.maske_sil_d, self.arka_sil_d, self.efekt_d)
-        for o in self.katman_dugme:
-            self.dugme_yeri.addWidget(o)
-        kap_.setHidden(self.CIZIM)
+        if self.CIZIM:  # Ülgen'in düğmeleri burada kullanılmaz
+            self.gizli_dugmeler = QWidget(self)
+            self.gizli_dugmeler.hide()
+            for o in (self.maske_ekle_d, self.maske_boya, self.maske_sil_d, self.arka_sil_d, self.efekt_d):
+                o.setParent(self.gizli_dugmeler)
+            d = kart(d, "Karışım")
+            self.karisim_satir = QWidget(objectName="bosluk")
+            s = QHBoxLayout(self.karisim_satir)
+            s.setContentsMargins(0, 0, 0, 0)
+            s.setSpacing(4)
+            o = QLabel("Kip", objectName="ad")
+            o.setFixedWidth(108)  # kaydırıcıların adlarıyla aynı hizada
+            s.addWidget(o)
+            s.addWidget(self.karisim, 1)
+            for o in (self.karisim_satir, self.opaklik):
+                d.addWidget(o)
+        else:
+            self._is_paneli(d)
         d = dis
         self.ayar_ekle_d.setMinimumWidth(136)
         d.addStretch(1)
@@ -3177,13 +3099,16 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         if self.BOLUM == 2:
             E(m, "SVG'yi çizime ekle...", lambda: self.svg_sor(True))
         m.addSeparator()
-        kaydet = E(m, "Projeyi kaydet", self.proje_kaydet, "Ctrl+S")
-        E(m, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
-        E(m, "Şablon olarak kaydet...", self.sablon_kaydet)
+        kaydet = E(m, "Projeyi kaydet" if self.CIZIM else "Kaydet", self.proje_kaydet, "Ctrl+S")
+        y = m if self.CIZIM else m.addMenu("Farklı kaydet")
+        E(y, "Projeyi farklı kaydet...", lambda: self.proje_kaydet(True), "Ctrl+Shift+S")
+        E(y, "Şablon olarak kaydet...", self.sablon_kaydet)
+        if not self.CIZIM:
+            m.addSeparator()
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         E(m, "Yazdır...", self.yazdir, "Ctrl+P").setIcon(tema.simge("yazici"))
         if not self.CIZIM:
-            E(m, "Mockup: ürünün üstünde göster...", self.mockup, foto=False).setIcon(tema.simge("mockup"))
+            E(m, "Ürünün üstünde göster...", self.mockup, foto=False).setIcon(tema.simge("mockup"))
         if self.BOLUM == 2:
             self.e_svg = E(m, "SVG olarak kaydet...", self.svg_kaydet, "Ctrl+Shift+E")
         g = self._gonder_menusu(m)
@@ -3194,59 +3119,36 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         for ad, hedef, r in self.GONDER:
             self.e_gonderler[hedef] = E(g, ad, lambda h=hedef: self._resim_gonder(h))
             self.e_gonderler[hedef].setIcon(tema.simge(r))
-        m.addSeparator()
+        if not self.CIZIM:
+            m.addSeparator()
+        dosya_m, ayar_yeri = m, m.addSeparator()
         E(m, "Kapat ve ana menüye dön", self.belgeyi_kapat, "Ctrl+W", foto=False)
         E(m, "Çıkış", self.close, "Ctrl+Q", foto=False)
         m = cubuk.addMenu("Dü&zen")
         self.e_geri = E(m, "Geri al", lambda: self.git(-1), "Ctrl+Z")
         self.e_ileri = E(m, "İleri al", lambda: self.git(1), "Ctrl+Y")
         m = cubuk.addMenu("&Katman")
-        if not self.CIZIM:
-            E(m, "Yeni boş katman", self.yeni_katman, "Ctrl+Shift+N")
-        E(m, "Katmanı çoğalt" if self.CIZIM else "Katmanı çoğalt (seçim varsa yalnızca o alan)", self.cogalt, "Ctrl+J")
-        E(m, "Katmanı sil", self.sil, "Delete" if self.CIZIM else "Shift+Delete")
-        m.addSeparator()
-        E(m, "Bir üste taşı", lambda: self.sirala(1), "Ctrl+]")
-        E(m, "Bir alta taşı", lambda: self.sirala(-1), "Ctrl+[")
         self.maske_eylem, self.secim_eylem = [], []
         if self.CIZIM:
+            E(m, "Katmanı çoğalt", self.cogalt, "Ctrl+J")
+            E(m, "Katmanı sil", self.sil, "Delete")
+            m.addSeparator()
+            E(m, "Bir üste taşı", lambda: self.sirala(1), "Ctrl+]")
+            E(m, "Bir alta taşı", lambda: self.sirala(-1), "Ctrl+[")
             m.addSeparator()
             y = m.addMenu("Alttaki şekille")
             for (ad, f, _), simge in zip(SEKIL_ISLEM, ISLEM_SIMGE):
                 E(y, ad, lambda f=f: self.sekil_islem(f)).setIcon(tema.simge(simge))
             E(y, "Şekilleri geri ayır", self.sekil_ayir)
+            m.addSeparator()
+            for ad, f in (("Yazıyı düzenle...", lambda: self._yazi_duzenle(self.s.katman())), ("Yazıyı şekle çevir", self.yaziyi_cevir), ("Yatay çevir", lambda: self.ayna(True)),
+                          ("Dikey çevir", lambda: self.ayna(False)), ("Konum ve boyutu sıfırla", self.konum_sifirla)):
+                E(m, ad, f)
         else:
-            E(m, "Klasöre koy", self.klasore_koy, "Ctrl+G")
-            self.etiket_menu = m
-            y = self._renk_menusu(self.etiketle, m.addMenu("Renk etiketi"))
-            self.foto_araclari.extend(y.actions())
-            self.e_kilit = E(m, "Kilitle", self.kilitle, "Ctrl+Alt+L")
-            E(m, "Katman ara", self.katman_bul, "Ctrl+F")
-            self.e_klasor_coz = E(m, "Klasörden çıkar ya da klasörü dağıt", self.klasoru_coz, "Ctrl+Shift+G")
-            m.addSeparator()
-            self.e_kirp = E(m, "Alttakine kırp", lambda _: self.alttakine_kirp(), "Ctrl+Alt+G", True)
-            self.e_birlestir = E(m, "Alttakiyle birleştir", self.alta_birlestir, "Ctrl+M")
-            m.addSeparator()
-            self.tek_katman = [self.e_kirp, E(m, "Arka planı sil", self.arka_plan_sil, "Ctrl+Shift+B"),
-                               E(m, "Maske ekle (seçim varsa ondan)", self.maske_ekle)]  # klasör ya da birden çok katman seçiliyken kapalı
-            self.maske_eylem = [E(m, "Saç kenarını incelt...", self.sac_incelt), E(m, "Maskeyi ters çevir", self.maske_ters), E(m, "Maskeyi sil", self.maske_sil)]
-            m.addSeparator()
-            self.tek_katman += [E(m, "Yazıyı ya da şekli resme çevir", self.resme_cevir), E(m, "Alttaki yüzeye uydur (kırışık, gölge)...", self.yuzeye_uydur),
-                                E(m, "Kukla bükme...", self.kukla_buk), E(m, "Parlaklığa göre karıştır (Blend If)...", self.sinirla)]
-            self.eklenti_menu = m.addMenu("Eklentiler")
-            self.eklenti_menu.aboutToShow.connect(self._eklenti_menu_doldur)
-        m.addSeparator()
-        tek = [E(m, "Yazıyı düzenle...", lambda: self._yazi_duzenle(self.s.katman())), E(m, "Yazıyı şekle çevir", self.yaziyi_cevir), E(m, "Yatay çevir", lambda: self.ayna(True)),
-               E(m, "Dikey çevir", lambda: self.ayna(False)), E(m, "Konum ve boyutu sıfırla", self.konum_sifirla)]
-        if not self.CIZIM:
-            self.e_kose = E(m, "Köşelerinden çek (perspektif)", self._kose_kipi, "Ctrl+T", True)
-            self.e_pers_sil = E(m, "Perspektifi sıfırla", self.perspektif_sifirla, foto=False)
-        if not self.CIZIM:
-            self.tek_katman += tek
-        if not self.CIZIM:
+            self._katman_menusu(m)
             self._secim_menusu(cubuk.addMenu("&Seçim"))
         m = self.arac_menu = cubuk.addMenu("&Araçlar")
-        g = QActionGroup(self)
+        araclar, g = m if self.CIZIM else m.addMenu("Araç seç"), QActionGroup(self)
         self.arac_cubugu = QToolBar("Araçlar")
         self.arac_cubugu.setObjectName("ray")
         self.arac_cubugu.setMovable(False)
@@ -3255,7 +3157,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.addToolBar(Qt.LeftToolBarArea, self.arac_cubugu)
         self.e_arac, self.arac_grubu = {}, {}
         for k, ad, tus in (x for x in ARACLAR if (x[0] in self.SERIT if self.CIZIM else x[0] not in ("kalem", "vfirca"))):
-            e = E(m, ad, lambda _, k=k: self._arac(k), tus, True, grup=g)
+            e = E(araclar, ad, lambda _, k=k: self._arac(k), tus, True, grup=g)
             e.setToolTip(f"{ad} ({tus})\n{IPUCU[k]}")
             e.setIcon(tema.simge(k))
             self.e_arac[k] = e
@@ -3275,8 +3177,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         if not self.CIZIM:
             E(m, "Fırçayı büyüt", lambda: self._firca(boy=min(600, self.s.boy * 1.2 + 1)), "+")
             E(m, "Fırçayı küçült", lambda: self._firca(boy=max(2, self.s.boy / 1.2 - 1)), "-")
-            y = m.addMenu("Kalem basıncı (çizim tableti)")
-            for ad, alan in (("Kalınlığı değiştirsin", "basinc_boy"), ("Koyuluğu değiştirsin", "basinc_koyu")):
+            y = m.addMenu("Çizim tableti")
+            for ad, alan in (("Basınç kalınlığı değiştirsin", "basinc_boy"), ("Basınç koyuluğu değiştirsin", "basinc_koyu")):
                 E(y, ad, lambda v, a=alan: setattr(self.s, a, v), secmeli=True, foto=False).setChecked(getattr(self.s, alan))
         m = gorunum = cubuk.addMenu("&Görünüm")
         onizle = E(m, "Önizle", self.onizle, "F5")
@@ -3285,6 +3187,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         m = cubuk.addMenu("&Yardım")
         E(m, "Çizim eğitimi" if self.CIZIM else "Katman eğitimi", self.egitim, "F1", foto=False)
         E(m, "Yenilikler turu", self.yenilikler, foto=False)
+        if not self.CIZIM:
+            self.ortak_yer, self.ESKI_ADLAR = ((dosya_m, ayar_yeri), m), ulgenpanel.ESKI_ADLAR  # Ayarlar Dosya'da, Komut ara Yardım'da
         aktar = self._ust_aktar(aktar)
         t = self.addToolBar("Hızlı düğmeler")
         t.setMovable(False)
@@ -3316,6 +3220,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.ust_ana.setObjectName("ana")
         self._panel_dugmeleri(gorunum, t)
         self._secenek_kur()
+        if not self.CIZIM:
+            self._menuleri_sadelestir()
 
     def _secenek_kur(self):
         """Üst çubuğun altındaki şerit: seçili aracın ayarları. Araç değişince sağ paneldeki katmanlar yerinden oynamaz."""
@@ -3344,7 +3250,11 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             o.setMaximumWidth(270)
         for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.boy, self.yumusak, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk, self.kose_ac, self.klon_ac):
             s.addWidget(o, 100 if isinstance(o, Kaydirici) else 0)
-        s.addStretch(1)
+        if self.CIZIM:
+            s.addStretch(1)
+        else:
+            self.arac_ipucu = ulgenpanel.SeritIpucu()
+            s.addWidget(self.arac_ipucu, 100)
         for o in (self.sekil_tur, self.bitisik, self.dolu, self.renk, self.kose_ac, self.klon_ac):
             o.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         t.addWidget(kap)
@@ -3354,16 +3264,16 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         E(m, "Tümünü seç", lambda: self.secim_yap(np.full((self.s.h, self.s.w), 255, np.uint8)), "Ctrl+A")
         self.secim_eylem = [
             E(m, "Seçimi kaldır", lambda: self.secim_yap(None), "Ctrl+D"),
-            E(m, "Seçimi ters çevir", lambda: self.secim_yap(255 - self.s.secim), "Ctrl+Shift+I"),
-            E(m, "Seçimi yumuşat, genişlet, daralt...", self.secim_duzelt, "Shift+F6")]
-        E(m, "Renk aralığından seç", self.renk_araligi)
+            E(m, "Tersini seç", lambda: self.secim_yap(255 - self.s.secim), "Ctrl+Shift+I")]
+        E(m, "Bu renkteki her yeri seç", self.renk_araligi)
+        self.secim_eylem.append(E(m, "Kenarını yumuşat, büyüt, küçült...", self.secim_duzelt, "Shift+F6"))
         m.addSeparator()
         self.secim_eylem += [
             E(m, "Yeni katmana kopyala", self.cogalt),
             E(m, "Yeni katmana kes", lambda: self.secimden_katman(True), "Ctrl+Shift+J"),
-            E(m, "Fırça rengiyle doldur", self.secim_doldur, "Alt+Backspace"),
+            E(m, "Renkle doldur", self.secim_doldur, "Alt+Backspace"),
             E(m, "Nesneyi sil, yerini doldur", self.secim_icerik, "Shift+F5")]
-        E(m, "Seçili alanı sil (seçim yoksa katmanı)", lambda: self.sil() if self.s.secim is None else self.secim_sil(), "Delete")
+        self.e_secili_sil = E(m, "Seçili yeri sil", lambda: self.sil() if self.s.secim is None else self.secim_sil(), "Delete")
 
     # --- belge ---
 
@@ -3972,15 +3882,13 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.maske_boya.setVisible(maske)
         self.maske_boya.setChecked(maske and self.s.maskede == self.s.aktif)
         self.maske_sil_d.setVisible(maske)
-        gorunen = [b for b in self.katman_dugme if not b.isHidden()]
-        for i, b in enumerate(gorunen):  # ikişer ikişer; tek kalan satırı doldurur
-            self.dugme_yeri.addWidget(b, i // 2, i % 2, 1, 2 if i == len(gorunen) - 1 and not i % 2 else 1)
         for e in self.maske_eylem:
             e.setEnabled(maske)
         if not self.CIZIM:
             self.e_kirp.setChecked(bool(k and k.kirp))
             self.e_pers_sil.setEnabled(bool(k and k.pers and not self.s.birlikte))
             self._klasor_goster()
+            self._is_goster()
 
     def _yakinlik_yaz(self):
         if self.s.w:
@@ -4003,6 +3911,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         if isinstance(k, int):
             klasor.yaz(self.s.katmanlar, k, gorunur=oge.checkState() == Qt.Checked, ad=oge.text().strip() or klasor.uyeler(self.s.katmanlar, k)[0].klasor["ad"])
             self._klasor_goster()
+            self._is_goster()
             self.s.update()
             self.bekle.start()
             return
@@ -4055,6 +3964,8 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
         self.klon_ac.setVisible(ad == "klon")
         for o in (self.sekil_tur, self.kalinlik, self.dolu):
             o.setVisible(ad == "sekil")
+        if not self.CIZIM:
+            self.arac_ipucu.yaz(ulgenpanel.KISA_IPUCU[ad])
         self.statusBar().showMessage(KOSE_IPUCU if ad == "tasi" and self.s.kose_kipi else IPUCU[ad])
         self.s.update()
 
@@ -4398,7 +4309,7 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
     def maske_ekle(self):
         k = self.s.katman()
         if not k.im and not k.ayar:
-            self.statusBar().showMessage("Yazıya ve şekle maske eklenmez. Önce Katman > Yazıyı ya da şekli resme çevir.", 6000)
+            self.statusBar().showMessage("Yazıya ve şekle maske eklenmez. Önce Katman > Resme çevir.", 6000)
             return
         if k.maske:
             self.statusBar().showMessage("Bu katmanın maskesi zaten var.", 5000)
@@ -4423,18 +4334,18 @@ QPushButton(tema.simge("maske"), " Maske ekle"), QPushButton(tema.simge("firca")
             return
         if bulunan[0] is None:
             QMessageBox.information(self, "Arka planı sil", "Bu katmanda öne çıkan bir konu bulunamadı. "
-                                    "Seçim araçlarıyla konuyu seçip Maske ekle'ye basabilirsin.")
+                                    "Seçim araçlarıyla konuyu seçip Bir yerini gizle'ye basabilirsin.")
             return
         k.maske = maske_resmi(bulunan[0])
         k.degisti()
         self.adim()
-        self.bildir("✓ Arka plan gizlendi. Saydam kaydetmek için PNG seç. Saçta pürüz kaldıysa: Katman > Saç kenarını incelt")
+        self.bildir("✓ Arka plan gizlendi. Saydam kaydetmek için PNG seç. Saçta pürüz kaldıysa: Katman > Maske > Saç kenarını incelt")
 
     def sac_incelt(self):
         """Maskenin kenarındaki saç, tüy gibi ince yerleri fotoğrafın renginden bulur."""
         k = self.s.katman()
         if not k.im or not k.maske:
-            self.statusBar().showMessage("Bu, maskesi olan resim katmanında çalışır. Önce Arka planı sil ya da Maske ekle.", 6000)
+            self.statusBar().showMessage("Bu, maskesi olan resim katmanında çalışır. Önce Arka planı sil ya da Bir yerini gizle.", 6000)
             return
         self._bekleyeni_yaz()
         im, maske, bagli = k.im, k.maske, k.bagli
