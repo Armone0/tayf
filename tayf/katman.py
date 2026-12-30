@@ -1940,7 +1940,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
 
     def _kayanlar(self):
         """Şu an fareyle taşınan katmanlar."""
-        return () if self.tut != "tasi" else [k for k, _, _ in self.birlikte_basla] or [self.tutulan]
+        return () if self.tut != "tasi" else [k for k, _, _ in self.birlikte_basla] or [k for k in (self.tutulan,) if k]
 
     def _tutamaclar(self):
         k = self.katman()
