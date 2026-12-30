@@ -963,6 +963,43 @@ def test_filtre(d, cek):
     kapat(st)
 
 
+def test_cift(d, cek):
+    """Çift pozlama: kişi maskelenir, ikinci fotoğraf yalnız silüetin koyu yerlerinde görünür; tek adımda geri alınır; kişi bulunamazsa söyler."""
+    im = K.bos(400, 300)
+    im.fill(QColor("#303030"))
+    foto = K.bos(200, 100)
+    foto.fill(QColor("#e02020"))
+    yol = str(Path(d) / "orman.png")
+    foto.save(yol)
+    m = np.zeros((300, 400), np.uint8)
+    m[50:250, 100:200] = 255
+    asil, bildirim = K.arkaplan.konu_maskesi, []
+    st, s = pencere([K.Katman("portre", 200, 150, im)])
+    st.bildir = bildirim.append
+    try:
+        K.arkaplan.konu_maskesi = lambda a: m
+        st.cift_pozlama(yol)
+        assert [k.ad for k in s.katmanlar] == ["Zemin", "portre", "Siyah beyaz", "Kişinin koyuluğu", "orman"] and st.sira == 1 and s.aktif == 4 and s.arac == "tasi"
+        f = s.katman()
+        assert f.kirp and f.karisim == "Ekran (aç)" and f.olcek == 2 and (f.x, f.y) == (150, 150), "ikinci fotoğraf silüeti tam örter"
+        r = K.birlestir(s.katmanlar, 400, 300)
+        assert r.pixelColor(150, 150).red() > 200 > 80 > r.pixelColor(150, 150).green() and r.pixelColor(50, 50).name() == "#f1eee8"
+        cek(st, "92_cift")
+        st.git(-1)
+        assert len(s.katmanlar) == 1 and not s.katman().maske
+        K.arkaplan.konu_maskesi = lambda a: None
+        st.cift_pozlama(yol)
+        assert len(s.katmanlar) == 5 and not s.katmanlar[1].maske and "bulunamadı" in bildirim[-1]
+        s.aktif = 1
+        st._yenile()
+        st.kilitle()
+        st.cift_pozlama(yol)
+        assert len(s.katmanlar) == 5, "kilitli katmana dokunmaz"
+    finally:
+        K.arkaplan.konu_maskesi = asil
+    kapat(st)
+
+
 def test_menuler(d, cek):
     """Menüde yalnız seçili katmana uyan satırlar görünür; kısayollar ve komut arama hepsini bulur. Sağ panelde de yalnız işe yarayan düğmeler durur."""
     im = K.bos(400, 300)
@@ -1048,7 +1085,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("isikfirca", lambda: test_isikfirca(Path(d), cek)), ("gecis", lambda: test_gecis(Path(d), cek)), ("filtre", lambda: test_filtre(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("isikfirca", lambda: test_isikfirca(Path(d), cek)), ("gecis", lambda: test_gecis(Path(d), cek)), ("filtre", lambda: test_filtre(Path(d), cek)), ("cift", lambda: test_cift(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

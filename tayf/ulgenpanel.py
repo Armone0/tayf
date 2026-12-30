@@ -47,6 +47,7 @@ IPUCLARI = {  # menü satırının adı: üstüne gelince yazan
     "Filtre ve efekt": "Bulanıklık, gren, gölge, dış çizgi ve benzerleri. Hepsi sonradan değiştirilir ya da kaldırılır.",
     "Filtreler": "Bulanıklık, ışıltı, film greni, karakalem... Resmin kendisi değişmez, istediğin an ayarlarsın.",
     "Efektler": "Gölge, dış çizgi, parıltı, desen... Katmanın çevresine ve üstüne eklenir.",
+    "Çift pozlama": "Kişinin silüeti içinde ikinci bir fotoğraf gösterir. Fotoğrafı seç, gerisini kendisi kurar; bütün katmanlar düzenlenebilir kalır.",
     "Eklentiler": "Python'la yazılmış ek süzgeçler.",
     "Tersini seç": "Seçili yer bırakılır, geri kalan her yer seçilir.",
     "Bu renkteki her yeri seç": "Resimde bir renge tıkla; o renkteki her yer seçilir.",
@@ -243,6 +244,7 @@ class SadeUlgen:
         a = self.filtre_menu = m.addMenu("Filtre ve efekt")
         self.e_filtre = E(a, "Filtreler...", self.filtreler, "Ctrl+Shift+F")
         self.e_efekt = E(a, "Efektler...", self.efektler)
+        self.e_cift = E(a, "Çift pozlama...", self.cift_pozlama)
         self.e_sinir = E(a, "Parlaklığa göre gizle...", self.sinirla)
         a.addSeparator()
         self.eklenti_menu = a.addMenu("Eklentiler")
@@ -260,7 +262,7 @@ class SadeUlgen:
                 self.e_maske: tek and (resim or bool(k.ayar)) and not k.maske, **dict.fromkeys(self.maske_eylem, tek and bool(k.maske)),
                 self.maske_eylem[0]: tek and resim and bool(k.maske), **dict.fromkeys(self.ayna_eylem, bool(k and (k.im or k.vektor))),
                 self.cevir_menu.menuAction(): tek and not k.ayar and not k.kilit, self.e_uydur: s.aktif > 0, self.e_kirp: s.aktif > 0, self.e_birlestir: alti,
-                self.eklenti_menu.menuAction(): tek and resim, self.e_filtre: resim and not s.klasor, self.e_efekt: bool(k) and not k.ayar and not s.klasor, self.e_secili_sil: s.secim is not None}
+                self.eklenti_menu.menuAction(): tek and resim, self.e_filtre: resim and not s.klasor, self.e_cift: tek and resim and not s.klasor, self.e_efekt: bool(k) and not k.ayar and not s.klasor, self.e_secili_sil: s.secim is not None}
 
     def _uyan_satirlar(self, m):
         """Menünün seçili katmana uyan satırları; içi boş kalan alt menü de görünmez."""
