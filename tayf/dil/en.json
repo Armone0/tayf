@@ -7195,5 +7195,15 @@
 "Filtre ekle": "Add a filter",
 "Resmin kendisi değişmez; istediğin an ayarını değiştirir ya da kaldırırsın": "The picture itself stays untouched; change or remove it any time",
 "Filtreleri değiştir": "Change filters",
-"Bir resme bas, filtre eklensin. Birden çoğunu seçebilirsin; resmin kendisi değişmez.": "Click a picture to add a filter. You can pick several; your photo stays untouched."
+"Bir resme bas, filtre eklensin. Birden çoğunu seçebilirsin; resmin kendisi değişmez.": "Click a picture to add a filter. You can pick several; your photo stays untouched.",
+"Önce kişinin olduğu görünür fotoğrafı seç.": "First select the visible photo with the person in it.",
+"Bu katman alttakine kırpılı. Önce Katman > Alttakine kırp ile çöz.": "This layer is clipped to the one below. Release it first with Layer > Clip to the one below.",
+"Silüetin içinde görünecek fotoğraf": "Photo to show inside the silhouette",
+"Çift pozlama yapılamadı": "Could not make the double exposure",
+"Kişinin koyuluğu": "Darkness of the person",
+"Bu fotoğrafta kişi bulunamadı, ikinci fotoğraf hepsinin üstünde görünüyor. Kişiyi seçip Bir yerini gizle'ye basabilirsin.": "No person was found in this photo, so the second photo shows over all of it. You can select the person and press Hide part of it.",
+"✓ Sürükleyerek ikinci fotoğrafın yerini, köşesinden çekerek boyunu ayarla": "✓ Drag to move the second photo, pull a corner to resize it",
+"Çift pozlama": "Double exposure",
+"Çift pozlama...": "Double exposure...",
+"Kişinin silüeti içinde ikinci bir fotoğraf gösterir. Fotoğrafı seç, gerisini kendisi kurar; bütün katmanlar düzenlenebilir kalır.": "Shows a second photo inside a person's silhouette. Pick the photo and the rest is set up for you; every layer stays editable."
 }

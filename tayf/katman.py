@@ -4474,6 +4474,54 @@ class Studyo(ulgenpanel.SadeUlgen, gecisarac.Gecisli, klasor.Klasorlu, AnaPencer
         self.adim()
         self.bildir("✓ Arka plan gizlendi. Saydam kaydetmek için PNG seç. Saçta pürüz kaldıysa: Katman > Maske > Saç kenarını incelt")
 
+    def cift_pozlama(self, yol=None):
+        """Seçili fotoğraftaki kişinin silüeti içinde ikinci fotoğraf. Hepsi bilinen parçalar: maske, kırpılı siyah beyaz ayarı, kırpılı "Ekran (aç)" katmanı."""
+        s, k = self.s, self.s.katman()
+        if not k or not k.im or not k.gorunuyor() or s.klasor:
+            self.statusBar().showMessage("Önce kişinin olduğu görünür fotoğrafı seç.", 6000)
+            return
+        if k.kirp or k.kilit:
+            self.statusBar().showMessage("Katman kilitli. Kilidi açmak için Ctrl+Alt+L." if k.kilit else "Bu katman alttakine kırpılı. Önce Katman > Alttakine kırp ile çöz.", 6000)
+            return
+        yol = yol or self._resim_sor("Silüetin içinde görünecek fotoğraf")
+        if not yol:
+            return
+        self._bekleyeni_yaz()
+        im, m = [], []
+
+        def hazirla():
+            im.append(resim_oku(yol))
+            a = dizi(k.im)[:, :k.im.width()]
+            if not k.maske and a[..., 3].min() == 255:  # arka planı daha silinmemiş
+                m.append(arkaplan.konu_maskesi(cv2.cvtColor(a, cv2.COLOR_BGRA2RGB)))
+        if not self._dene("Çift pozlama yapılamadı", hazirla):
+            return
+        if m and m[0] is not None:
+            k.maske = maske_resmi(m[0])
+            k.degisti()
+        if not any(x.gorunuyor() and not x.ayar for x in s.katmanlar[:s.aktif]):  # silüetin arkası boş kalmasın
+            zemin = Katman("Zemin", s.w / 2, s.h / 2, bos(s.w, s.h))
+            zemin.im.fill(QColor("#f1eee8"))
+            zemin.klasor = k.klasor
+            s.katmanlar.insert(s.aktif, zemin)
+            s.aktif += 1
+        # Ekran karışımında ikinci fotoğraf kişinin koyu yerlerinde görünür: ten koyulaştırılır, orta tonlar kısılır
+        ayarlar = [Katman(ad, s.w / 2, s.h / 2) for ad in ("Siyah beyaz", "Kişinin koyuluğu")]
+        ayarlar[0].ayar = efekt.ayar("sb", s.w, s.h, {"kirmizi": 15, "sari": 40})
+        ayarlar[1].ayar = efekt.ayar("seviye", s.w, s.h, {"koyu_uc": 12, "orta_ton": -45, "acik_uc": 245})
+        r = k.matris().mapRect(k.dolu_yer())
+        foto = Katman(Path(yol).stem, r.center().x(), r.center().y(), im[0])
+        foto.olcek, foto.karisim = max(r.width() / im[0].width(), r.height() / im[0].height()), "Ekran (aç)"
+        for x in (*ayarlar, foto):
+            x.kirp, x.klasor = True, k.klasor
+        son = grup_sonu(s.katmanlar, s.aktif)
+        s.katmanlar[son:son] = [*ayarlar, foto]
+        s.aktif, s.birlikte = son + 2, []
+        self.adim()
+        self._arac("tasi")
+        self.bildir("Bu fotoğrafta kişi bulunamadı, ikinci fotoğraf hepsinin üstünde görünüyor. Kişiyi seçip Bir yerini gizle'ye basabilirsin." if m and m[0] is None
+                    else "✓ Sürükleyerek ikinci fotoğrafın yerini, köşesinden çekerek boyunu ayarla")
+
     def sac_incelt(self):
         """Maskenin kenarındaki saç, tüy gibi ince yerleri fotoğrafın renginden bulur."""
         k = self.s.katman()
