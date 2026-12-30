@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QAbstractButton, QCheckBox, QColorDialog, QComboBox
 
 import dil
 import efekt
+import klasor
 import tema
 from parcalar import Egri, Kaydirici, kart
 
@@ -64,7 +65,13 @@ KARISIM_NE = {  # karışım kipinin ne yaptığı
     "Çarp (koyulaştır)": "Beyazlar kaybolur, renkler alttakini koyulaştırır", "Ekran (aç)": "Siyahlar kaybolur, renkler alttakini açar",
     "Kaplama": "Açık yerler açılır, koyu yerler koyulaşır: kontrast artar", "Yumuşak ışık": "Kaplama gibi ama daha hafif",
     "Sert ışık": "Kaplama gibi ama daha güçlü; bu katmanın rengi baskındır", "Koyu olan": "İki renkten koyu olanı görünür",
-    "Açık olan": "İki renkten açık olanı görünür", "Renk soldurma": "Alttakini parlatır; ışık ve parlama için", "Fark": "İki katman arasındaki fark görünür; aynı olan yer siyah kalır"}
+    "Açık olan": "İki renkten açık olanı görünür", "Renk soldurma": "Alttakini parlatır; ışık ve parlama için", "Fark": "İki katman arasındaki fark görünür; aynı olan yer siyah kalır",
+    "Renk yakma": "Alttakini koyulaştırır ve renklerini doyurur", "Doğrusal yakma": "Çarp gibi ama daha koyu", "Koyu renk": "İki renkten bütün olarak koyu olanı görünür, renkler karışmaz",
+    "Işık ekle": "Işıkları toplar; alev, yıldız, parlama için", "Açık renk": "İki renkten bütün olarak açık olanı görünür, renkler karışmaz",
+    "Canlı ışık": "Kontrastı çok artırır, renkler patlar", "Doğrusal ışık": "Parlaklığı artırıp azaltır; güçlü ışık etkisi", "Nokta ışık": "Yalnız çok açık ve çok koyu yerler alttakinin yerine geçer",
+    "Sert karışım": "Yalnız birkaç saf renk kalır, afiş gibi durur", "Dışlama": "Fark gibi ama daha yumuşak", "Çıkar": "Bu katmanın rengi alttakinden çıkar, koyulaşır",
+    "Böl": "Alttakini bu katmanın rengine böler, açılır", "Yalnız ton": "Alttakinin yalnız renk tonu değişir", "Yalnız doygunluk": "Alttakinin yalnız renk canlılığı değişir",
+    "Yalnız renk": "Alttakini bu katmanın rengine boyar, ışığı aynı kalır", "Yalnız parlaklık": "Işığı bu katmandan, rengi alttakinden gelir"}
 AYAR_NE = {"isik": "Karanlık fotoğrafı açar, solgun olanı canlandırır", "seviye": "En koyu ve en açık tonu seçer. Otomatik düğmesi solgun fotoğrafı tek basışta canlandırır",
            "egri": "Çizgiyi yukarı çekince açılır, aşağı çekince koyulaşır. Kırmızı, yeşil, mavi ayrı da oynar", "renk": "Renkleri başka renge kaydırır, canlandırır ya da soldurur",
            "denge": "Koyu, orta ve açık yerlerin rengini ayrı ayrı ısıtır ya da soğutur", "sb": "Siyah beyaz yapar; hangi renk ne kadar açık çıksın, sen seçersin",
@@ -348,6 +355,30 @@ class SadeUlgen:
         for o in self.secili_panel.findChildren(Kaydirici):  # panel kayarken kartların sağı kesilmesin
             o.cubuk.setMinimumWidth(48)
         self.ulgen_diger = None
+
+    def _karisim_dene_kur(self):
+        """Listede gezilen kip, seçilmeden tuvalde görünür."""
+        once = []
+
+        def yaz(ad):
+            if self.s.klasor:
+                klasor.yaz(self.s.katmanlar, self.s.klasor, karisim=ad)
+            for k in self._hedefler() if not self.s.klasor else ():
+                k.karisim = ad
+
+        def geri():
+            for k, kip, bilgi in once:
+                k.karisim, k.klasor = kip, bilgi
+            once.clear()
+            self.s.update()
+
+        def basla():
+            self._bekleyeni_yaz()
+            once[:] = [(k, k.karisim, k.klasor) for k in self.s.katmanlar]
+        self.karisim.doldur(KARISIM_NE)
+        self.karisim.acildi.connect(basla)
+        self.karisim.kapandi.connect(geri)
+        self.karisim.denendi.connect(lambda ad: ad in KARISIM_NE and (yaz(ad), self.s.update()))
 
     def _ulgen_diger(self):
         self.ulgen_diger = not self.ulgen_diger
