@@ -7154,5 +7154,17 @@
 "Koyulaştır": "Darken",
 "Aç ya da koyulaştır": "Lighten or darken",
 "Hangi yerler": "Which areas",
-"Boyadığın yer açılır ya da koyulaşır": "Where you paint gets lighter or darker"
+"Boyadığın yer açılır ya da koyulaşır": "Where you paint gets lighter or darker",
+"Maske boyanıyor. Silgi: gizler · Fırça: geri getirir · Geçiş: yavaşça gizler": "Painting the mask. Eraser: hides · Brush: brings back · Gradient: fades out",
+"Renkle boya": "Paint with color",
+"Yavaşça gizle": "Fade out",
+"Renkle boya: yeni bir katmana renk geçişi koyar\nYavaşça gizle: seçili katman çizginin sonuna doğru kaybolur": "Paint with color: puts a gradient on a new layer\nFade out: the selected layer disappears toward the end of the line",
+"Geçiş ne yapsın": "What the gradient does",
+"Geçişin biçimi": "Gradient shape",
+"Sonu saydam": "Fade to transparent",
+"Kapatırsan ikinci bir renge geçer": "Turn off to blend into a second color",
+"Geçiş için basılı tutup sürükle.": "Hold and drag to make a gradient.",
+"Beğenmediysen yeniden sürükle: yenisi bunun yerine geçer.": "Not happy? Drag again: the new one replaces this.",
+"Sürükle: renk çizginin sonuna doğru değişir ya da kaybolur · Yavaşça gizle: seçili fotoğraf alttakine yumuşakça karışır · Shift: 45° adım · Yeniden sürükle: yerini değiştir": "Drag: the color changes or fades toward the end of the line · Fade out: the selected photo blends softly into the one below · Shift: 45° steps · Drag again: move it",
+"Sürükle: renk ya da resim yumuşakça kaybolur": "Drag: a color or picture fades softly"
 }

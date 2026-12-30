@@ -81,7 +81,7 @@ EGRI_KANAL = ("rgb", "r", "g", "b")  # AYAR_BOLUM["egri"] sırasıyla
 KISA_IPUCU = {  # üst şeridin sağında
     "tasi": "Sürükle: taşı. Köşesinden çek: büyüt, küçült.", "dikdortgen": "Sürükleyerek bir yer seç", "elips": "Sürükleyerek yuvarlak bir yer seç", "kement": "Nesnenin çevresini çizerek seç",
     "miknatis": "Kenara tıkla, çevresinde gez: çizgi kenara yapışır", "degnek": "Bir renge tıkla, benzerleri seçilir", "hizli": "Nesnenin üstünü boya, kenarını kendisi bulur",
-    "firca": "Seçili katmana boyar", "silgi": "Seçili katmanı siler. Maskeyi boyarken yalnız gizler.", "leke": "Lekenin üstünü boya, kapanır", "klon": "Önce Alt basılı tıkla: kopyalanacak yer. Sonra boya.",
+    "firca": "Seçili katmana boyar", "silgi": "Seçili katmanı siler. Maskeyi boyarken yalnız gizler.", "gecis": "Sürükle: renk ya da resim yumuşakça kaybolur", "leke": "Lekenin üstünü boya, kapanır", "klon": "Önce Alt basılı tıkla: kopyalanacak yer. Sonra boya.",
     "sivi": "Sürükle: altındaki yeri iter", "isikfirca": "Boyadığın yer açılır ya da koyulaşır", "yazi": "Tıkla ve yaz", "sekil": "Sürükleyerek çiz", "damlalik": "Tıkladığın yerin rengini alır"}
 EFEKTLER = {  # penceredeki sırası: adı, ne yaptığı, örnek resmin ayarları
     "golge": ("Gölge", "Katmanın arkasına gölge düşürür, zeminden kalkmış gibi durur.", {"uzaklik": 14, "yumusak": 14, "guc": 80}),

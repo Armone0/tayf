@@ -39,6 +39,7 @@ import egri
 import eklenti
 import etiket
 import gecis
+import gecisarac
 import hareket
 import isikfirca
 import islem
@@ -74,7 +75,7 @@ TUVALLER = {"Instagram kare (1080 x 1080)": (1080, 1080), "Instagram dikey (1080
 SECIMLER = ("dikdortgen", "elips", "kement", "miknatis", "degnek", "hizli")
 ARACLAR = [("tasi", "Taşı", "V"), ("dikdortgen", "Dikdörtgen seçim", "M"), ("elips", "Elips seçim", "O"),
            ("kement", "Kement", "L"), ("miknatis", "Mıknatıslı kement", "Shift+L"), ("degnek", "Sihirli değnek", "W"), ("hizli", "Hızlı seçim", "Q"),
-           ("firca", "Fırça", "B"), ("silgi", "Silgi", "E"), ("leke", "Leke silme", "J"),
+           ("firca", "Fırça", "B"), ("silgi", "Silgi", "E"), ("gecis", "Geçiş", "G"), ("leke", "Leke silme", "J"),
            ("klon", "Klon damga", "S"), ("sivi", "Sıvılaştır", "Y"), ("isikfirca", "Aç / koyulaştır", "K"), ("yazi", "Yazı", "T"), ("sekil", "Şekil", "U"),
            ("kalem", "Kalem", "P"), ("vfirca", "Fırça", "B"), ("damlalik", "Damlalık", "I")]
 ARAC_AD = {k: ad for k, ad, _ in ARACLAR}
@@ -90,6 +91,7 @@ IPUCU = {
     "hizli": "Nesnenin üstünü kabaca boya, bırakınca kenarını kendisi bulur · Shift: ekle · Alt: çıkar",
     "firca": "Seçili katmana boyar. Fotoğrafı bozmamak için önce yeni boş katman ekle.",
     "silgi": "Seçili katmanı saydamlaştırır.",
+    "gecis": "Sürükle: renk çizginin sonuna doğru değişir ya da kaybolur · Yavaşça gizle: seçili fotoğraf alttakine yumuşakça karışır · Shift: 45° adım · Yeniden sürükle: yerini değiştir",
     "leke": "Lekenin üstünü boya, bırakınca çevresindeki dokuyla kapanır.",
     "klon": "Alt + tıkla: kaynağı seç. Sonra boya.",
     "sivi": "Sürükle: altındaki yeri fareyle birlikte iter. Bir seçim varsa yalnız onun içi oynar.",
@@ -1758,6 +1760,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
     renk_alindi = pyqtSignal(QColor)
     halka_istendi = pyqtSignal(QPointF)  # sağ tık; yalnız Tulpar dinler
     sekil_cizildi = pyqtSignal(QPointF, QPointF)
+    gecis_cekildi = pyqtSignal(str, QPointF, QPointF)  # bas, cek ya da birak; çizginin başı ve sonu
     gorunum = pyqtSignal()
     foto = True                     # Ülgen: zemini Ayarlar'daki nötr griye uyar
     en_az = 1                       # belgede kalması gereken katman; Sayfa'da kâğıt katman olmadığı için 0
@@ -2355,6 +2358,9 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
             self.update()
         elif self.arac == "sekil":
             self.tut, self.sekil = "sekil", [q, q]
+        elif self.arac == "gecis":
+            self.tut, self.sekil = "gecis", [q, q]
+            self.gecis_cekildi.emit("bas", q, q)
         elif self.arac in SECIMLER:
             if self.miknatis is None:
                 self.kip = "ekle" if e.modifiers() & Qt.ShiftModifier else "cikar" if e.modifiers() & Qt.AltModifier else "yeni"
@@ -2446,6 +2452,9 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
                     uz = max(abs(d.x()), abs(d.y()))
                     q = a + QPointF(math.copysign(uz, d.x()), math.copysign(uz, d.y()))
             self.sekil = [a, q]
+        elif self.tut == "gecis":
+            self.sekil = [self.sekil[0], gecisarac.oturt(self.sekil[0], self.tuvale(pos), e.modifiers())]
+            self.gecis_cekildi.emit("cek", *self.sekil)
         elif self.tut == "klon_kose":
             self._klon_kose_cek(self.tuvale(pos))
         elif self.tut in KALEM:
@@ -2505,6 +2514,9 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
             (a, b), self.sekil = self.sekil, None
             if (b - a).manhattanLength() > 3 / self.olcek():
                 self.sekil_cizildi.emit(a, b)
+        elif tut == "gecis":
+            (a, b), self.sekil = self.sekil, None
+            self.gecis_cekildi.emit("birak", a, b)
         elif tut == "sec":
             n, d = QPolygonF(self.sekil).boundingRect(), 3 / self.olcek()
             if n.width() > d or n.height() > d or self.arac == "hizli":
@@ -2566,7 +2578,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
             return
         T, o = self.gorunus(), self.devicePixelRatioF()
         alan = T.mapRect(self.alan())
-        boyanan = self.katman() if self.tut == "boya" else None  # küçük kopyası her harekette yeniden üretilmesin
+        boyanan = self.katman() if self.tut in ("boya", "gecis") else None  # küçük kopyası her harekette yeniden üretilmesin
         boy = math.ceil(self.width() * o), math.ceil(self.height() * o)
         if self.netles.isActive() and self.cizilen and self.birlesim.im and not boyanan:
             c.fillRect(self.rect(), zemin)
@@ -2579,7 +2591,7 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
             c.drawImage(QPointF(0, 0), self.birlesim.al(self.cizilecek(), T, alan, boy, o, self.olcek() * o, zemin, self.kareli, boyanan, self.kirli, self._kayanlar()))
             if ortam is not self.birlesim.ortam:  # görünüş değişti, hepsi baştan çizildi
                 self.cizilen = T, time.perf_counter() - once
-        self.kirli = QRectF() if boyanan else None
+        self.kirli = QRectF() if self.tut == "boya" else None
         self.yan_ciz(c, T)
         c.setRenderHint(QPainter.Antialiasing)
         if self.secim is not None:
@@ -2589,6 +2601,8 @@ class Sahne(miknatis.Miknatisli, klonpers.PerspektifKlon, QWidget):
             c.setTransform(T, True)
             sekil_katmani("", self.sekil_tur, *self.sekil, self.kalinlik, self.dolu, self.renk).ciz(c)
             c.restore()
+        elif self.sekil and self.arac == "gecis":
+            gecisarac.ciz(c, T.map(self.sekil[0]), T.map(self.sekil[1]), *self.gecis_renkleri())
         elif self.sekil and self.arac == "hizli":
             self._iz(c, T.map(QPolygonF(self.sekil)))
         elif self.sekil:
@@ -2797,7 +2811,7 @@ class YuzeyPenceresi(QDialog):
         super().accept()
 
 
-class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
+class Studyo(ulgenpanel.SadeUlgen, gecisarac.Gecisli, klasor.Klasorlu, AnaPencere):
     AD, BOLUM, RENK_ADI, CIZIM = "Ülgen", 1, "Fırça rengi", False
     BOS_LISTE = "Henüz katman yok."
     SERIT = CIZIM_ARACLARI  # vektör modüllerinin araç şeridi
@@ -3287,19 +3301,20 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
         self.isik_guc = Kaydirici(dil.c("Güç", "efekt"), 1, 100, 1, 30, arac=True, birim="%")
         self.isik_guc.setVisible(False)
         self.isik_guc.degisti.connect(lambda v: setattr(self.s, "isik_guc", v / 100))
+        gecis_ayar = self._gecis_kur()
         for o in (self.boy, self.yumusak, self.tolerans, self.kalinlik, self.isik_guc):
             o.ad.setMinimumWidth(0)
             o.ad.setMaximumWidth(108)
             o.cubuk.setMinimumWidth(48)
             o.setMaximumWidth(270)
-        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.isik_yon, self.boy, self.yumusak, self.isik_guc, self.isik_yer, self.kalinlik, self.dolu, self.tolerans, self.bitisik, self.renk, self.kose_ac, self.klon_ac):
+        for o in (self.arac_simge, self.arac_baslik, self.sekil_tur, self.isik_yon, self.boy, self.yumusak, self.isik_guc, self.isik_yer, self.kalinlik, self.dolu, self.tolerans, self.bitisik, *gecis_ayar[:2], self.renk, *gecis_ayar[2:], self.kose_ac, self.klon_ac):
             s.addWidget(o, 100 if isinstance(o, Kaydirici) else 0)
         if self.CIZIM:
             s.addStretch(1)
         else:
             self.arac_ipucu = ulgenpanel.SeritIpucu()
             s.addWidget(self.arac_ipucu, 100)
-        for o in (self.sekil_tur, self.isik_yon, self.isik_yer, self.bitisik, self.dolu, self.renk, self.kose_ac, self.klon_ac):
+        for o in (self.sekil_tur, self.isik_yon, self.isik_yer, *gecis_ayar, self.bitisik, self.dolu, self.renk, self.kose_ac, self.klon_ac):
             o.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         t.addWidget(kap)
 
@@ -4012,6 +4027,7 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
             o.setVisible(ad == "isikfirca")
         for o in (self.sekil_tur, self.kalinlik, self.dolu):
             o.setVisible(ad == "sekil")
+        self._gecis_goster()
         if not self.CIZIM:
             self.arac_ipucu.yaz(ulgenpanel.KISA_IPUCU[ad])
         self.statusBar().showMessage(KOSE_IPUCU if ad == "tasi" and self.s.kose_kipi else IPUCU[ad])
@@ -4052,6 +4068,10 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
 
     def katman_ekle(self, k):
         self._bekleyeni_yaz()
+        self._katman_koy(k)
+        self.adim()
+
+    def _katman_koy(self, k):
         # Kırpılmamış katman grubun üstüne konur; araya girseydi kırpılanlar ona kırpılırdı.
         self.s.aktif = self.s.aktif + 1 if k.kirp or not self.s.katmanlar else grup_sonu(self.s.katmanlar, self.s.aktif)
         alt = self.s.katmanlar[self.s.aktif - 1] if self.s.aktif else None
@@ -4059,7 +4079,6 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
             k.klasor = alt.klasor
         self.s.klasor, self.s.birlikte = None, []
         self.s.katmanlar.insert(self.s.aktif, k)
-        self.adim()
 
     def yeni_katman(self):
         n = len(self.s.katmanlar) + 1
@@ -4435,9 +4454,9 @@ class Studyo(ulgenpanel.SadeUlgen, klasor.Klasorlu, AnaPencere):
         self.s.maskede = self.s.aktif if ac else None
         self.maske_boya.setChecked(ac)
         if ac:
-            if self.s.arac not in ("firca", "silgi"):
+            if self.s.arac not in ("firca", "silgi", "gecis"):
                 self._arac("silgi")
-            self.statusBar().showMessage("Maske boyanıyor. Silgi: gizler · Fırça: geri getirir", 10000)
+            self.statusBar().showMessage("Maske boyanıyor. Silgi: gizler · Fırça: geri getirir · Geçiş: yavaşça gizler", 10000)
 
     def maske_ters(self):
         k = self.s.katman()
