@@ -784,6 +784,83 @@ def test_isikfirca(d, cek):
     kapat(st)
 
 
+def test_gecis(d, cek):
+    """Geçiş aracı: yeni katmana ya da maskeye; yeniden sürükleyince yerine geçer, tıklama iz bırakmaz, seçime ve Shift'e uyar."""
+    import time
+    st, s = pencere([kare("alt", 200, 150, "#2060ff", 400, 300), kare("foto", 200, 150, "#ff4020", 400, 300)])
+    st._arac("gecis")
+    st._renk_yaz(QColor("#ffff00"))
+    assert not st.gecis_is.isHidden() and not st.renk.isHidden() and st.gecis_son_d.isHidden() and st.boy.isHidden()
+
+    def im(i=-1):
+        return K.dizi(s.katmanlar[i].im)[:, :400].astype(int)
+    adim = st.sira
+    QTest.mouseClick(s, Qt.LeftButton, Qt.NoModifier, ekran(s, 50, 50))
+    assert len(s.katmanlar) == 2 and st.sira == adim and s.aktif == 1, "tıklama iz bırakmaz"
+    cek_sur(s, (100, 150), (300, 150))
+    assert len(s.katmanlar) == 3 and s.katman().ad == "Renk geçişi" and st.sira == adim + 1
+    a = im()
+    assert a[10, 50].tolist() == [0, 255, 255, 255] and a[10, 350].tolist() == [0, 0, 0, 0] and abs(a[:, 200, 3].mean() - 127.5) < 2
+    assert (a[..., :3] <= a[..., 3:]).all() and (np.diff(a[:, :, 3].mean(0)) <= 0.5).all()
+    # yeniden sürükleme aynı katmanda, geri alma ilk hâline döner
+    st.gecis_saydam.setChecked(False)
+    assert not st.gecis_son_d.isHidden()
+    st._gecis_son_yaz(QColor("#0000ff"))
+    cek_sur(s, (200, 20), (240, 280), Qt.ShiftModifier)
+    assert len(s.katmanlar) == 3 and st.sira == adim + 2 and (im()[..., 3] == 255).all() and im()[5, 5].tolist() == [0, 255, 255, 255] and im()[295, 5].tolist() == [255, 0, 0, 255]
+    assert np.ptp(im()[150, :, 1]) <= 1, "Shift: tam dik"
+    st.git(-1)
+    assert (im() == a).all()
+    cek_sur(s, (100, 150), (300, 150))
+    assert len(s.katmanlar) == 4, "geri alınan geçiş artık başka bir iş, üstüne yazılmaz"
+    st.git(adim - st.sira)
+    # seçim ve daire
+    m = np.zeros((300, 400), np.uint8)
+    m[:, 200:] = 255
+    s.sec(m)
+    st.gecis_tur.setCurrentIndex(1)
+    cek_sur(s, (200, 150), (200, 50))
+    a = im()
+    assert (a[:, :200] == 0).all() and a[150, 205, 1] > 230 and a[150, 380].tolist() == [255, 0, 0, 255] and abs(a[150, 260] - a[90, 201]).max() <= 6
+    s.sec(None)
+    st.git(adim - st.sira)
+    # yavaşça gizle: maske; yeniden sürüklenince ilk maskeden hesaplanır
+    st.gecis_tur.setCurrentIndex(0)
+    st.gecis_is.setCurrentIndex(st.gecis_is.findData("gizle"))
+    assert st.renk.isHidden() and st.gecis_saydam.isHidden() and st.gecis_son_d.isHidden()
+    s.aktif = 1
+    st._yenile()
+    temel = np.full((300, 400), 255, np.uint8)
+    temel[:50] = 0
+    s.katman().maske = K.maske_resmi(temel)
+    s.katman().degisti()
+    st.adim()
+
+    def maske():
+        return K.dizi(s.katman().maske)[:, :400].astype(int)
+    for x in (100, 60):
+        cek_sur(s, (x, 150), (x + 200, 150))
+    m = maske()
+    assert len(s.katmanlar) == 2 and (m[:50] == 0).all() and m[100, 40] == 255 and m[100, 280] == 0 and abs(m[60:, 160].mean() - 127.5) < 3
+    assert (im(1)[..., 3] == 255).all(), "resme dokunulmaz"
+    r = K.birlestir(s.katmanlar, 400, 300)
+    assert r.pixelColor(20, 200).red() > 250 and r.pixelColor(390, 200).blue() > 250
+    # sürüklerken canlı görünür ve bırakılmadan silinen katmanda patlamaz
+    QTest.mousePress(s, Qt.LeftButton, Qt.NoModifier, ekran(s, 100, 150))
+    suruk(s, ekran(s, 300, 200))
+    QTest.qWait(30)
+    assert (maske() != m).any()
+    cek(st, "98_gecis")
+    st.git(-1)
+    QTest.mouseRelease(s, Qt.LeftButton, Qt.NoModifier, ekran(s, 300, 200))
+    st.git(adim - st.sira)
+    b = np.zeros((4000, 6000, 4), np.uint8)
+    t = time.perf_counter()
+    K.gecisarac.boya(b, K.QTransform(), QPointF(500, 500), QPointF(5000, 3000), False, QColor("red"), None)
+    print("24 MP geçiş (ms):", round((time.perf_counter() - t) * 1000))
+    kapat(st)
+
+
 def test_menuler(d, cek):
     """Menüde yalnız seçili katmana uyan satırlar görünür; kısayollar ve komut arama hepsini bulur. Sağ panelde de yalnız işe yarayan düğmeler durur."""
     im = K.bos(400, 300)
@@ -869,7 +946,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         uygulama.VERI = Path(d) / "veri"
         a = uygulama.uygulama()
-        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("isikfirca", lambda: test_isikfirca(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
+        for ad, f in (("etiket", lambda: test_etiket(Path(d), cek)), ("efekt", lambda: test_yeni_efektler(Path(d), cek)), ("sinir", lambda: test_sinir(Path(d), cek)), ("miknatis", lambda: test_miknatis(Path(d), cek)), ("sac", lambda: test_sac(Path(d), cek)), ("klon", lambda: test_klon_perspektif(Path(d), cek)), ("bukme", lambda: test_bukme(Path(d), cek)), ("ayarlar", lambda: test_ayarlar(Path(d), cek)), ("karisim", lambda: test_karisim(Path(d), cek)), ("isikfirca", lambda: test_isikfirca(Path(d), cek)), ("gecis", lambda: test_gecis(Path(d), cek)), ("menuler", lambda: test_menuler(Path(d), cek))):
             if not sys.argv[2:] or ad in sys.argv[2:]:
                 f()
                 print("tamam", ad)

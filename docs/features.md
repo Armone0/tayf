@@ -51,6 +51,7 @@ The interface is available in English and Turkish. Tayf follows the Windows lang
 - **Object removal:** select it, press `Shift+F5`, and AI fills the gap
 - Stays linked to the photo: change its light later and your text and shapes stay in place
 - Quick selection, lasso, magnetic lasso, magic wand, rectangle and ellipse selection
+- **Gradient tool:** blend one color into another or into transparency, or fade a photo softly into the one below
 - Brush, eraser, dodge and burn, clone stamp, spot removal and text, with pen pressure on drawing tablets
 - **Perspective:** drag a layer by its four corners onto a screen, a sign or a box. Text stays editable
 - **Mockups:** show your design on a phone, sign, mug, T-shirt or box, or on your own photo, following its folds and shadows
