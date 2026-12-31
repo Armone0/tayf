@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 import ortam  # noqa: F401  tayf/ yolunu ekler, ilk sırada kalmalı
@@ -32,6 +33,7 @@ import otomasyon
 import ses
 import sesefekt
 import seshizmet
+import tabnota
 from beste import ADIM, OLCU, PPQ
 from ses import BLOK, HIZ
 
@@ -522,6 +524,149 @@ def midi(d):
         pass
     (d / "c.mid").write_bytes(b"degil")
     assert "MIDI değil" in hata(lambda: beste.midi_oku(d / "c.mid"))
+
+
+GP_DOSYA = {
+    "gp3": "eNqTcPN09vB0DVJwD/UMcQxSCAjyVygz1jMwYAADRiIJMOiB0rJAzMuByZakAfs/ENDSfMlR94+6n0Q2EzRX8LOwAClW98ySxCIGwoANiB2A2BqIzYHYCIh1gViDAZEXGaHGS0DF/gMxC8RSBZAcjwYjEyNjClQVHNgAMUiQgYC0A1BYABwmQAAR0WBkFmBiY4Jo+A+0hRlEQrQDABAcM5g=",
+    "gp4": "eNqTcPN09vB0DVJwD/UMcQxSCAjyVygz0TMwYwADRiIJOGAkku6BaZAFYl4OTLYkDdj/gYCW5kuOun/U/SSymaCZwp+FBZw3WN0zSxKLGAgDNiB2AGJrIDYHYiMg1gViDaScxgi1QAIq9h+IWSDWKoDkeDQYmRgZGFOgyuDABohBggyE5B2AwgLgcAECsAiDgwYjswADExsTRMt/oE3MIJKJAQDEdjPk",
+    "gp5": "eNrtVE1PwkAQ7RbEqhDxoIEDZi9r8IBfCXrQg6Qq9oCQIuFc6AabFGq2Wwz/wV/nH6qz7UKJaFATbrzk7b6dmZ2ZbdIpPBj6o3Fv4nrHeK6ZuGU28bh6cn6mREB/WaZAv9xtZQEfwGPwbysxd+UuQkOkwbpJuMNdSnaEh/hBLz5uwVEjFuOOz0kcZ7m9YEj2QOe7HrN93Jtg8iZUbGwEvtOPjEOhyCEYS3HkEU6c3aZ512502oZODiBiX/deJ8wZvHBM+lNJLsFTrbkuNsXRxyb1KRtTG1ewMeKUjSzueCPLxcntNu0HjNo5uJltWQOKyRM5Ja34JQ3Ppszi9H32ZUrAnLaoiyvQIWCV+Yvr/tf9/yPncohIVY6YZjoNUgXIX0jbqDvcYspyZIC3wGvgFfACWAGW5yYYkqUK0iZq6/NJvo6373qdG57paFWxnI7ZMlLBg2xZZoabaeqlAfCGyJH/6eOhWZtICZNWbssoBZfUTJI3EiE0l5IiqfgJFOjA+w==",
+}  # PyGuitarPro ile yazıldı: iki ölçü, ilki iki kez çalınır; bükme, süsleme notası, tempo değişimi, bağlı nota
+GPIF = """<?xml version="1.0"?><GPIF><MasterTrack><Automations><Automation><Type>Tempo</Type><Bar>0</Bar><Position>0</Position><Value>90 2</Value></Automation></Automations></MasterTrack>
+<Tracks><Track id="0"><Name>Gitar</Name><GeneralMidi><Program>25</Program></GeneralMidi><Properties><Property name="Tuning"><Pitches>40 45 50 55 59 64</Pitches></Property>
+<Property name="CapoFret"><Fret>2</Fret></Property></Properties></Track><Track id="1"><Name>Davul</Name><InstrumentSet><Type>drumKit</Type><Elements><Element><Articulations><Articulation>
+<OutputMidiNumber>36</OutputMidiNumber></Articulation></Articulations></Element></Elements></InstrumentSet></Track></Tracks>
+<MasterBars><MasterBar><Time>3/4</Time><Bars>0 1</Bars><Repeat start="true" end="false" count="0"/></MasterBar><MasterBar><Time>3/4</Time><Bars>2 -1</Bars><AlternateEndings>1</AlternateEndings>
+<Repeat start="false" end="true" count="2"/></MasterBar><MasterBar><Time>3/4</Time><Bars>3 -1</Bars><AlternateEndings>2</AlternateEndings></MasterBar></MasterBars>
+<Bars><Bar id="0"><Voices>0 -1 -1 -1</Voices></Bar><Bar id="1"><Voices>1 -1 -1 -1</Voices></Bar><Bar id="2"><Voices>2</Voices></Bar><Bar id="3"><Voices>3</Voices></Bar></Bars>
+<Voices><Voice id="0"><Beats>0 1</Beats></Voice><Voice id="1"><Beats>2</Beats></Voice><Voice id="2"><Beats>3</Beats></Voice><Voice id="3"><Beats>4</Beats></Voice></Voices>
+<Beats><Beat id="0"><Rhythm ref="0"/><Notes>0 1</Notes></Beat><Beat id="1"><Rhythm ref="1"/><Notes>2</Notes></Beat><Beat id="2"><Rhythm ref="0"/><Notes>3</Notes></Beat>
+<Beat id="3"><Rhythm ref="0"/><Notes>1</Notes></Beat><Beat id="4"><Rhythm ref="0"/></Beat></Beats>
+<Rhythms><Rhythm id="0"><NoteValue>Quarter</NoteValue><AugmentationDot count="1"/></Rhythm><Rhythm id="1"><NoteValue>Eighth</NoteValue><PrimaryTuplet num="3" den="2"/></Rhythm></Rhythms>
+<Notes><Note id="0"><Properties><Property name="String"><String>0</String></Property><Property name="Fret"><Fret>3</Fret></Property></Properties></Note>
+<Note id="1"><Properties><Property name="String"><String>5</String></Property><Property name="Fret"><Fret>0</Fret></Property></Properties></Note>
+<Note id="2"><Tie origin="false" destination="true"/><Properties><Property name="String"><String>0</String></Property><Property name="Fret"><Fret>3</Fret></Property></Properties></Note>
+<Note id="3"><InstrumentArticulation>0</InstrumentArticulation></Note></Notes></GPIF>"""
+MUSICXML = """<?xml version="1.0"?><!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd"><score-partwise><part-list>
+<score-part id="P1"><part-name>Klarnet</part-name><midi-instrument id="I1"><midi-program>72</midi-program></midi-instrument></score-part></part-list><part id="P1">
+<measure number="1"><attributes><divisions>2</divisions><time><beats>2</beats><beat-type>4</beat-type></time><transpose><chromatic>-2</chromatic></transpose></attributes>
+<direction><sound tempo="96"/></direction><barline location="left"><repeat direction="forward"/></barline>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration></note><note><chord/><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration></note>
+<note><grace/><pitch><step>B</step><octave>4</octave></pitch></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><tie type="start"/></note>
+<backup><duration>4</duration></backup><forward><duration>2</duration></forward><note><pitch><step>D</step><octave>3</octave></pitch><duration>2</duration></note></measure>
+<measure number="2"><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><tie type="stop"/></note><note><rest/><duration>2</duration></note>
+<barline location="right"><repeat direction="backward"/></barline></measure></part></score-partwise>"""
+
+
+def notalar(s, i=0):
+    """[(adım, perde)]"""
+    return sorted((n[0] / ADIM, n[2]) for n in s["izler"][i]["nota"])
+
+
+def boylar(s):
+    """{(adım, perde): uzunluk}"""
+    return {(n[0] / ADIM, n[2]): n[1] for n in s["izler"][0]["nota"]}
+
+
+def tablar(d):
+    """Yapıştırılan gitar tabı ve harfli piyano notası."""
+    oku = tabnota.metin_oku
+    s = oku("Tempo: 104  Capo 2\n[Intro]\ne|-0-------0-------|-3---------------|\nB|---1-------1-----|-----0-----------|\nG|-----0-------0---|---------0-------|\n"
+            "D|-------2-------2-|-------------0---|\nA|-3---------------|-----------------|\nE|-----------------|-3---------------| x2\n")
+    assert s["tur"] == tabnota.TAB and s["tempo"] == 104 and s["uzun"] == 4 * OLCU and "Kapo 2" in s["uyari"][0] and s["izler"][0]["program"] == 25
+    assert notalar(s)[:10] == [(0, 50), (0, 66), (2, 62), (4, 57), (6, 54), (8, 66), (10, 62), (12, 57), (14, 54), (16, 45)] and notalar(s)[14] == (32, 50)
+    assert boylar(s)[0, 50] == OLCU, "bas tel ölçü sonuna dek çınlar"
+    # tekrar işareti, kaç kez çalınacağı, iki basamaklı perde; adsız ve eksik teller
+    s = oku("G|----------------|:----------------:|\nD|----------------|*----------------*|\nA|-7---7-10-7-5-3-|--2---------------| x3\nE|----------------|------------------|")
+    assert s["uzun"] == 4 * OLCU and [n[1] for n in notalar(s)] == [40, 40, 43, 40, 38, 36, 35, 35, 35] and s["izler"][0]["program"] == 33
+    akor = [(0, p) for p in (48, 52, 55, 60, 64)]
+    dikey = ["e|-0-------|", "B|-1-------|", "G|-0-------|", "D|-2-------|", "A|-3-------|", "E|---------|"]
+    assert notalar(oku("\n".join(dikey))) == notalar(oku("\n\n".join(dikey))) == notalar(oku("\n".join(dikey[::-1]))) == akor, "satır arası boş ya da ters yazılmış"
+    assert notalar(oku("\n".join(x[1:] for x in dikey))) == akor
+    assert notalar(oku("Tuning: Eb Ab Db Gb Bb Eb\n" + "\n".join(x[1:] for x in dikey)))[0] == (0, 47) and notalar(oku("\n".join(dikey), kaydir=12))[0] == (0, 60)
+    assert notalar(oku("\n".join(dikey[:5] + ["D|-0-------|"])))[0] == (0, 38) == notalar(oku("\n".join(dikey[:5] + ["E|-0-------|"]), akort="Drop D"))[0]
+    assert notalar(oku("A|-0---|\nE|-----|\nC|-0---|\nG|-----|")) == [(0, 60), (0, 69)], "ukulele"
+    assert [n[1] for n in notalar(oku("E|--<12>--7h9--x--(5)--|"))] == [52, 47, 49, 45], "doğuşkan; x çalınmaz"
+    s = oku("E|--0--3--5--0--3--6-5--0--3--5--3--0-------------------------|")  # ölçü çizgisi yok
+    assert notalar(s)[:7] == [(0, 40), (2, 43), (4, 45), (6, 40), (8, 43), (10, 46), (11, 45)]
+    assert [n[0] for n in notalar(oku("E|-0-1--2|-3---|", aralik=PPQ))] == [0, 4, 8, 12]
+    assert oku("3/4\nE|-0---0---0---|")["olcu"] == (3, 4) and notalar(oku("3/4\nE|-0---0---0---|")) == [(0, 40), (4, 40), (8, 40)]
+    # harfli piyano notası
+    s = oku("Title: Deneme\nTranspose: -1\n[tf] h j k | l asdf\n[sf] p")
+    assert s["tur"] == tabnota.HARF and [n[1] for n in notalar(s)][:3] == [tabnota.KLAVYE[c] - 1 for c in "tfh"]
+    s = oku("[tf] h j k | l asdf\n[sf] p\nhttps://ornek.com/x")
+    assert [n[1] for n in notalar(s)][:6] == [tabnota.KLAVYE[c] for c in "tfhjkl"] and [n[0] for n in notalar(s)] == [0, 0, 2, 4, 6, 10, 12, 13, 14, 15, 19, 19, 21]
+    assert tabnota.KLAVYE["1"] == 36 and tabnota.KLAVYE["t"] == 60 and tabnota.KLAVYE["m"] == 96 and "1 satır" in s["uyari"][0]
+    for m in ("", "Am  G  C\nhello my friend", "merhaba nasılsın iyi misin", "e|-----|\nB|-----|"):
+        hata(lambda: oku(m))
+    assert "tab bulunamadı" in hata(lambda: oku("[tf] h j", tabnota.TAB))
+    v = beste.bos()
+    n = len(v["kanallar"])
+    e = beste.nota_ekle(v, oku("3/4  BPM 90\nE|-0---0---0---|"), "Tab")
+    assert len(v["kanallar"]) == n + 1 and e["olcu"] == [3, 4] and e["uzun"] == 288 and v["tempo"] == 90 and calgi.hazir_adi(v["kanallar"][-1]["tur"], v["kanallar"][-1]["ayar"]) == "Çelik gitar"
+    e = beste.nota_ekle(v, oku("[tf] h j k"), "Nota", v["kanallar"][5]["id"])
+    assert len(v["kanallar"]) == n + 1 and list(e["nota"]) == [str(v["kanallar"][5]["id"])] and beste.denetle(json.loads(json.dumps(v)))
+    for no in range(128):
+        calgi.hazir(beste.gm_sesi(no))
+
+
+def _bcfz(x):
+    """Guitar Pro 6 sıkıştırması; yineleyen üç baytlar öncekine bağlanır."""
+    b, i, yer = [], 0, {}
+    while i < len(x):
+        j, uz = yer.get(x[i:i + 3], i), 0
+        while uz < min(i - j, 32767) and x[j + uz:j + uz + 1] == x[i + uz:i + uz + 1] != b"":
+            uz += 1
+        if uz > 2:
+            b += [1, 1, 1, 1, 1, *((i - j) >> k & 1 for k in range(15)), *(uz >> k & 1 for k in range(15))]
+        else:
+            uz = 1
+            b += [0, 1, 0, *(x[i] >> k & 1 for k in range(7, -1, -1))]
+        yer[x[i:i + 3]] = i
+        i += uz
+    b += [0] * (-len(b) % 8)
+    return b"BCFZ" + struct.pack("<i", len(x)) + bytes(int("".join(map(str, b[k:k + 8])), 2) for k in range(0, len(b), 8))
+
+
+def nota_dosyalari(d):
+    """Guitar Pro 3-8 ve MusicXML."""
+    ses_ = [(0, 40), (4, 47), (4, 52), (12, 67), (16, 40), (20, 47), (20, 52), (28, 67), (32, 43)]
+    for u, x in GP_DOSYA.items():
+        x = zlib.decompress(base64.b64decode(x))
+        (d / f"a.{u}").write_bytes(x)
+        s = tabnota.dosya_oku(d / f"a.{u}")
+        assert notalar(s) == ses_ and boylar(s)[32, 43] == OLCU and s["tempo"] == 140 and s["tempolar"] == [[288, 100, 0]] and s["izler"][0]["program"] == 29, u
+        for n in range(40, len(x), 97):  # yarım kalmış dosya
+            (d / "y.gp5").write_bytes(x[:n])
+            hata(lambda: tabnota.dosya_oku(d / "y.gp5")) if n < len(x) - 40 else None
+    with zipfile.ZipFile(d / "a.gp", "w") as z:
+        z.writestr("Content/score.gpif", GPIF)
+    s = tabnota.dosya_oku(d / "a.gp")
+    assert notalar(s) == [(0, 45), (0, 66), (12, 66), (24, 45), (24, 66)] and boylar(s)[0, 45] == 144 + 32, "bağlı üçleme uzatır, ikinci geçişte 2. son çalınır"
+    assert s["uzun"] == 4 * 288 and s["olcu"] == (3, 4) and s["tempo"] == 90 and s["izler"][1]["davul"] and notalar(s, 1) == [(0, 36), (24, 36)]
+    x = GPIF.encode()
+    dizin = bytearray(4096)
+    struct.pack_into("<i", dizin, 0, 2), struct.pack_into("<i", dizin, 140, len(x)), struct.pack_into("<2i", dizin, 148, 2, 3)
+    dizin[4:14] = b"score.gpif"
+    kap = b"BCFS" + bytes(4096) + bytes(dizin) + x.ljust(8192, b"\0")
+    for b in (kap, _bcfz(kap)):
+        (d / "a.gpx").write_bytes(b)
+        assert tabnota.dosya_oku(d / "a.gpx") == s
+    (d / "a.musicxml").write_text(MUSICXML, encoding="utf-8")
+    with zipfile.ZipFile(d / "a.mxl", "w") as z:
+        z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="nota.xml"/></rootfiles></container>')
+        z.writestr("nota.xml", MUSICXML)
+    s = tabnota.dosya_oku(d / "a.musicxml")
+    assert s == tabnota.dosya_oku(d / "a.mxl") and s["olcu"] == (2, 4) and s["tempo"] == 96 and s["izler"][0]["program"] == 71
+    assert notalar(s) == [(0, 60), (0, 64), (4, 48), (4, 62), (16, 60), (16, 64), (20, 48), (20, 62)] and boylar(s)[4, 62] == 2 * PPQ
+    # iç içe varlıklı, bilinmeyen ve bozuk dosyalar
+    for ad, b in (("k.xml", b'<!DOCTYPE a [<!ENTITY b "c">]><score-partwise/>'), ("k.gp", b"PK\3\4bozuk"), ("k.gpx", b"BCFZ\xff\xff\0\0abc"), ("k.gp4", b"degil"), ("k.musicxml", b"<svg/>")):
+        (d / ad).write_bytes(b)
+        hata(lambda: tabnota.dosya_oku(d / ad))
+    v = beste.bos()
+    e = beste.nota_ekle(v, tabnota.dosya_oku(d / "a.gp"), "a")
+    assert e["olcu"] == [3, 4] and v["kanallar"][-1]["ad"] == "Kick" and beste.denetle(json.loads(json.dumps(v)))
+    assert [tabnota._ac([{"ac": a, "kapa": k, "secenek": x} for a, k, x in l]) for l in (
+        [(1, 0, set()), (0, 2, {1}), (0, 0, {2}), (0, 0, set())], [(0, 0, set()), (0, 3, set()), (1, 0, set()), (0, 2, set())])] == [[0, 1, 0, 2, 3], [0, 1, 0, 1, 0, 1, 2, 3, 2, 3]]
 
 
 def besteleme(d):
@@ -1403,7 +1548,7 @@ def gercekler():
 
 if __name__ == "__main__":
     uyg = QCoreApplication([])
-    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, gercekler, eklentiler, moduller, yardimcilar, sahneler, calma, beklemeden, ayri_islem):
+    for f in (dosyalar, calgilar, derin_calgilar, perde_efektleri, tanitim, efektler, yeni_efektler, mikser, iz_ayarlari, olcumler, projeler, midi, besteleme, zaman, otomasyonlar, ritim, turk_muzigi, klipler, kayitlilar, gercekler, eklentiler, moduller, yardimcilar, sahneler, tablar, nota_dosyalari, calma, beklemeden, ayri_islem):
         t = time.time()
         with tempfile.TemporaryDirectory() as d:
             f(Path(d)) if f.__code__.co_argcount else f()

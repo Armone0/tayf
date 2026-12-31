@@ -203,7 +203,8 @@ Açtığın PDF'e hiç yazılmaz; kaydedince yeni dosya oluşur.
 - **Mikser:** her ize düzey, yön, başka ize gönderme ve 15 efekt: ekolayzer, sıkıştırıcı, yankı, oda, koro, bozma ve ötekiler; kick vurunca bası kısan yan zincir
 - **Klavyeyle çalma:** bilgisayarın klavyesi piyano olur, çaldığın notalar desene yazılır
 - **Otomasyon:** düğmeleri zamanla oynatan eğriler; kayıt açıkken çalarken oynattığın düğmeler de eğri olur
-- **Dosyalar:** WAV, MP3, FLAC ve OGG aç, kaydet; mikser izlerini ayrı ayrı ver; MIDI al, MIDI ver
+- **Dosyalar:** WAV, MP3, FLAC ve OGG aç, kaydet; mikser izlerini ayrı ayrı ver; MIDI al, MIDI ver; Guitar Pro (GP3-GP8) ve MusicXML aç
+- **Tab ya da nota yapıştır:** gitar tabı ve harfli piyano notası piyano rulosuna kendisi dizilir; tabda yazmayan süreler tahminidir
 
 ## Alaz: dosya çevirici
 
