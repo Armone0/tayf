@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Korkut'ta Tab ya da nota yapıştır:** internetten kopyaladığın gitar tabını (`e|--0--3--|`) ya da harfli piyano notasını (`[tf] h j k`) yapıştır, notalar piyano rulosuna kendisi dizilsin. Akordu, kapoyu ve tekrar işaretlerini yazıdan okur; çalgıyı, akordu ve perdeyi sen de seçersin. Tabda süre yazmadığı için süreler tahminidir. *Dosya > Tab ya da nota yapıştır*.
+- **Korkut Guitar Pro ve MusicXML dosyası açar:** GP3, GP4, GP5, GPX, GP, MusicXML ve MXL. Her çalgı kendi kanalına uygun sesle gelir; süreler, tekrarlar, ölçü ve tempo dosyadan alınır. *Dosya > Nota dosyası al* ya da dosyayı pencereye sürükle.
+
 ## [2.41] - 2026-12-30
 
 ### Eklendi

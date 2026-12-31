@@ -41,6 +41,7 @@ from muzikkit import COK_KAYITLI, Kitli, PedPaneli
 from muzikparca import GAMLAR, NOTA_AD, DalgaGoster, KanalRafi, MenuDugmesi, MikserGorunumu, MiniHarita, PiyanoRulosu, SarkiDuzeni, Sekmeler, Sor, cizgi, virgul
 from muzikses import Klipli
 from muziksahne import Sahneli
+from muziktab import NOTA_DOSYASI, Notali
 from muzikyardim import Yardimcili
 from parcalar import AnaPencere, Isci, Kaydirici, kart
 
@@ -316,7 +317,7 @@ def satir(ad, *o):
     return s
 
 
-class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, Yardimcili, Sahneli, AnaPencere):
+class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Eklentili, Modullu, Yardimcili, Sahneli, Notali, AnaPencere):
     AD, BOLUM = "Korkut", 4
     kurtarma = uygulamayi_kapat = None
     bolume_git = pyqtSignal(int)
@@ -821,7 +822,8 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         E(m, "Ses dosyası ekle...", self.ses_ekle_sor, "Ctrl+I")
         E(m, "SoundFont ya da SFZ ekle...", self.cok_kayitli_sor)
         E(m, "Kayıtlardan çalgı kur...", self.calgi_kur_sor)
-        E(m, "MIDI dosyası al...", self.midi_al_sor)
+        E(m, "Tab ya da nota yapıştır...", self.nota_yapistir)
+        E(m, "Nota dosyası al (MIDI, Guitar Pro, MusicXML)...", self.midi_al_sor)
         E(m, "MIDI olarak kaydet...", self.midi_ver_sor)
         aktar = E(m, "Dışa aktar...", self.disa_aktar, "Ctrl+E")
         E(m, "Tepegöz'deki videoya müzik olarak gönder...", self.videoya_gonder)
@@ -2235,7 +2237,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.belge(beste.ornek(), {}, "Örnek şarkı")
 
     def ac_sor(self):
-        yol, _ = QFileDialog.getOpenFileName(self, "Aç", str(Path(self.proje).parent) if self.proje else "", f"Müzik projesi ve MIDI (*{beste.UZANTI} *.mid *.midi)")
+        yol, _ = QFileDialog.getOpenFileName(self, "Aç", str(Path(self.proje).parent) if self.proje else "", f"Müzik projesi ve nota dosyaları ({' '.join('*' + u for u in (beste.UZANTI, *NOTA_DOSYASI))})")
         if yol:
             self.proje_yukle(yol)
 
@@ -2257,14 +2259,15 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         if not self.birakilabilir():
             return
         yol = Path(yol)
-        if yol.suffix.lower() in (".mid", ".midi"):
+        if yol.suffix.lower() in NOTA_DOSYASI:
             def al():
                 v = beste.bos()
                 v["kanallar"] = []
                 for i, m in enumerate(v["mikser"][1:], 1):
                     m["ad"] = f"İz {i}"
-                v["desenler"][0] = d = beste.midi_ekle(v, yol)
-                del v["desenler"][1:]
+                d, s = self.nota_dosyasi(v, yol)
+                v["desenler"] = [d]
+                v.update({a: list(s[a]) for a in ("tempolar", "olcu") if s.get(a)})
                 v["parcalar"].append({"id": beste.yeni_no(v), "iz": 0, "bas": 0, "uzun": d["uzun"], "ofset": 0, "desen": d["id"]})
                 self.belge(v, {}, yol.stem)
                 self.son_ekle(yol)
@@ -2309,23 +2312,6 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             self.kanal_goster(True)
         else:
             self._kanal_eklendi(beste.kanal_ekle(self.v, "ornek", {"ses": ad}, ad))
-
-    def midi_al_sor(self):
-        yol, _ = QFileDialog.getOpenFileName(self, "MIDI dosyası al", "", "MIDI (*.mid *.midi)")
-        if yol:
-            self.midi_al(yol)
-
-    def midi_al(self, yol):
-        """MIDI'yi açık projeye yeni desen ve kanallar olarak ekler."""
-        d = []
-        if self._dene("Alınamadı", lambda: d.append(beste.midi_ekle(self.v, yol))):
-            self.degisti()
-            self.desen_sec(d[0]["id"])
-            self._her_seyi_goster()
-        else:
-            self.v = json.loads(self.gecmis[self.sira])  # yarım kalan kanallar gitsin
-            self._yer_bul()
-            self._her_seyi_goster()
 
     def midi_ver_sor(self):
         yol, _ = QFileDialog.getSaveFileName(self, "MIDI olarak kaydet", str(dosya.bos_ad(Path.home() / f"{Path(self.ad).stem}.mid")), "MIDI (*.mid)")
@@ -2398,7 +2384,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
         QMessageBox.warning(self, "Dışa aktarılamadı", m)
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*ses.ACILAN, *COK_KAYITLI, beste.UZANTI, ".mid", ".midi") for u in e.mimeData().urls()):
+        if e.mimeData().hasUrls() and all(Path(u.toLocalFile()).suffix.lower() in (*ses.ACILAN, *COK_KAYITLI, beste.UZANTI, *NOTA_DOSYASI) for u in e.mimeData().urls()):
             e.acceptProposedAction()
 
     def dropEvent(self, e):
@@ -2407,7 +2393,7 @@ class Muzik(Otomasyonlu, Makamli, Klipli, Kitli, Efektli, Olcumlu, Derinli, Ekle
             y = Path(u.toLocalFile())
             if y.suffix.lower() == beste.UZANTI:
                 self.proje_yukle(y)
-            elif y.suffix.lower() in (".mid", ".midi"):
+            elif y.suffix.lower() in NOTA_DOSYASI:
                 self.midi_al(y)
             elif y.suffix.lower() not in COK_KAYITLI and self.duzen.rect().contains(yer := self.duzen.mapFrom(self, e.pos())):  # şarkı düzenine bırakıldı: klip
                 ad = self.ses_ac(y)

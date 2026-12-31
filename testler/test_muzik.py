@@ -26,6 +26,7 @@ import muzik
 import sahne
 import muzikkit
 import muzikmakam
+import muziktab
 import muzikolcum
 import muziksahne
 import otomasyon
@@ -1324,6 +1325,42 @@ def dosyalar(w, d):
     assert w.ad == "a" and w.v["parcalar"] and len(w.v["desenler"]) == 1
 
 
+def tablar(w, d):
+    """Tab ve harfli nota yapıştırma penceresi; Guitar Pro ve MusicXML dosyası."""
+    w.yeni()
+    QApplication.clipboard().setText("e|-0---0-3-|\nB|-1---1-0-|\nG|-0---0-0-|\nD|-2---2-0-|\nA|-3---3-2-|\nE|-------3-|")
+    p = muziktab.TabPenceresi(w)
+    p.show()
+    assert "Gitar tabı bulundu: 16 nota, 1 ölçü." in p.bilgi.text() and p.ekle_d.isEnabled(), "kopyalanan tab kutuya kendiliğinden gelir"
+    cek(p, "tab_yapistir")
+    p.yazi.setPlainText("merhaba dünya nasılsın")
+    p.bekle.timeout.emit()
+    assert not p.ekle_d.isEnabled() and "görünmüyor" in p.bilgi.text()
+    p.yazi.setPlainText("[tf] h j k | l")
+    p.cevir()
+    assert "Harfli piyano notası bulundu: 6 nota" in p.bilgi.text() and not p.akort.isEnabled()
+    n, k = len(w.v["desenler"]), len(w.v["kanallar"])
+    p.ekle_d.click()
+    assert p.result() == p.Accepted and len(w.v["desenler"]) == n + 1 and len(w.v["kanallar"]) == k + 1 and w.sekme.currentIndex() == 1 and w.kanal()["ad"] == "Piyano notası"
+    assert sorted(x[2] for x in w.desen()["nota"][str(w.kanal_no)])[0] == 60 and not w.sarki
+    cek(w, "tab_eklendi")
+    w.gecmise_git(-1)
+    assert len(w.v["desenler"]) == n and len(w.v["kanallar"]) == k, "tek Ctrl+Z ile geri alınır"
+    w.kanal_sec(6)
+    p = muziktab.TabPenceresi(w)
+    p.ses.setCurrentText("Seçili kanal")
+    p.kaydir.setValue(12)
+    p.ekle()
+    assert len(w.v["kanallar"]) == k and list(w.desen()["nota"]) == ["6"]
+    QApplication.clipboard().clear()
+    (d / "ezgi.musicxml").write_text(test_ses.MUSICXML, encoding="utf-8")
+    assert w.midi_al(d / "ezgi.musicxml") and w.desen()["ad"] == "ezgi" and w.kanal()["ad"] == "Klarnet"
+    w.kayitli = w.gecmis[w.sira]
+    w.proje_yukle(d / "ezgi.musicxml")
+    assert w.ad == "ezgi" and w.v["olcu"] == [2, 4] and len(w.v["desenler"]) == len(w.v["parcalar"]) == 1 and w.v["tempo"] == 96
+    w.kayitli = w.gecmis[w.sira]
+
+
 def uygulamada(d):
     """Ana menüden açılır, işi yerinde kalır, çökünce geri gelir, kapanışta sorar."""
     w = uygulama.Pencere()
@@ -1409,6 +1446,9 @@ def main(d):
     w.yeni()
     makamlar(w)
     print("tamam makamlar")
+    w.kayitli = w.gecmis[w.sira]
+    tablar(w, d)
+    print("tamam tablar")
     w.kayitli = w.gecmis[w.sira]
     w.close()
     assert not w.motor.acik

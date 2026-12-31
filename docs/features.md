@@ -158,6 +158,8 @@ The PDF you open is never changed. Saving makes a new file.
 - **Mixer:** 15 effects including equalizer, compressor, delay and reverb, plus sidechain and sends
 - Automation, audio clips, microphone recording, MIDI keyboards and VST3 plugins
 - Your computer keyboard works as a piano
+- **Paste a guitar tab or a letter piano sheet** and the notes appear in the piano roll. Note lengths are a guess, because tabs do not contain them
+- Opens Guitar Pro (GP3 to GP8) and MusicXML files
 - Opens and saves WAV, MP3, FLAC, OGG and MIDI, and exports each mixer track separately
 
 ## Alaz: converter

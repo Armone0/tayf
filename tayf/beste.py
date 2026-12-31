@@ -744,21 +744,47 @@ GM_DAVUL = {35: "Kick", 36: "Kick", 37: "Kenar", 38: "Trampet", 39: "Alkış", 4
 
 
 def midi_ekle(v, yol):
-    """MIDI dosyasını yeni kanallara ve yeni bir desene alır; deseni döndürür. Davul izi, her vurmalı için ayrı kanala bölünür."""
+    """MIDI dosyasını yeni kanallara ve yeni bir desene alır; deseni döndürür."""
     tempo, izler = midi_oku(yol)
+    return _izler_ekle(v, Path(yol).stem, tempo, [(ad or "MIDI", davul, "Testere bas" if np.mean([n[2] for n in l]) < 46 else "Piyano", l) for ad, davul, l in izler])
+
+
+def _izler_ekle(v, ad, tempo, izler):
+    """izler: [(ad, davul mu, hazır ses ya da kanal no, notalar)]. Davul izi, her vurmalı için ayrı kanala bölünür."""
     d = desen_ekle(v)
-    d["ad"] = Path(yol).stem[:40]
-    for ad, davul, notalar in izler[:40]:
+    d["ad"] = ad[:40]
+    for ad, davul, h, notalar in izler[:40]:
         if davul:
             for p in sorted({n[2] for n in notalar}):
                 h = GM_DAVUL.get(p, "Kenar")
                 k = kanal_ekle(v, *calgi.hazir(h), h)
                 d["nota"][str(k["id"])] = [[n[0], n[1], 60, n[3], 0] for n in notalar if n[2] == p]
         else:
-            k = kanal_ekle(v, *calgi.hazir("Testere bas" if np.mean([n[2] for n in notalar]) < 46 else "Piyano"), ad[:40] or "MIDI")
-            d["nota"][str(k["id"])] = notalar
+            no = h if isinstance(h, int) else kanal_ekle(v, *calgi.hazir(h), ad[:40])["id"]
+            d["nota"][str(no)] = notalar
     son = max(n[0] + n[1] for l in d["nota"].values() for n in l)
     d["uzun"] = min(max(1, -(-son // OLCU)), 256) * OLCU
     if tempo and len(v["parcalar"]) == 0:
         v["tempo"] = round(min(max(tempo, 20), 400), 2)
+    return d
+
+
+# General MIDI çalgı numarasının üst sınırı -> hazır ses
+_GM_SES = ((7, "Kuyruklu piyano"), (8, "Glockenspiel"), (10, "Kalimba"), (11, "Vibrafon"), (12, "Marimba"), (13, "Ksilofon"), (15, "Boru çanlar"), (20, "Boru orgu"), (23, "Akordeon"), (24, "Naylon gitar"),
+           (25, "Çelik gitar"), (28, "Temiz elektro gitar"), (29, "Distorsiyonlu gitar"), (31, "Sert distorsiyonlu gitar"), (33, "Parmakla bas"), (37, "Penayla bas"), (39, "Testere bas"),
+           (40, "Solo keman"), (41, "Viyola grubu"), (42, "Viyolonsel grubu"), (43, "Solo kontrbas"), (45, "Çekme keman"), (46, "Konser arpı"), (47, "Timpani"), (51, "Keman grubu"), (55, "Sıcak zemin"),
+           (56, "Trompet"), (57, "Trombon"), (58, "Tuba"), (59, "Trompet"), (61, "Korno"), (63, "Üflemeliler"), (67, "Tenor saksafon"), (69, "Obua"), (70, "Fagot"), (71, "Klarnet"), (73, "Flüt"), (79, "Blok flüt"),
+           (87, "Kare solo"), (103, "Sıcak zemin"), (104, "Bağlama"), (106, "Kopuz"), (108, "Kalimba"), (111, "Solo keman"), (127, "Kuyruklu piyano"))
+
+
+def gm_sesi(no):
+    return next((ad for son, ad in _GM_SES if no <= son), "Kuyruklu piyano")
+
+
+def nota_ekle(v, s, ad, ses=""):
+    """tabnota'nın okuduğu parçayı yeni bir desene alır; deseni döndürür. ses: hazır sesin adı ya da var olan kanalın numarası, boşsa çalgısına göre seçilir."""
+    d = _izler_ekle(v, ad, s["tempo"], [(z["ad"] or ad, z["davul"], ses or gm_sesi(z["program"] or 0), z["nota"]) for z in s["izler"]])
+    d["uzun"] = s["uzun"]
+    if s["olcu"]:
+        d["olcu"] = list(s["olcu"])
     return d

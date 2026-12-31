@@ -61,7 +61,7 @@ VERI = moduller.VERI
 KANALLAR = [("RGB", "rgb"), ("Kırmızı", "r"), ("Yeşil", "g"), ("Mavi", "b")]
 ORANLAR = [("Serbest", None), ("Orijinal", 0), ("1:1 kare", 1), ("4:5 dikey", 4 / 5), ("5:4", 5 / 4), ("3:2", 3 / 2),
            ("2:3 dikey", 2 / 3), ("16:9", 16 / 9), ("9:16 hikâye", 9 / 16)]
-PROJE = {".fdk": lambda yol: _katman_modulu(yol), ".psd": lambda _: 1, ".psb": lambda _: 1, ".svg": lambda _: 2, ".svgz": lambda _: 2, ".tsf": lambda _: 3, ".tmz": lambda _: 4, ".mid": lambda _: 4, ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
+PROJE = {".fdk": lambda yol: _katman_modulu(yol), ".psd": lambda _: 1, ".psb": lambda _: 1, ".svg": lambda _: 2, ".svgz": lambda _: 2, ".tsf": lambda _: 3, ".tmz": lambda _: 4, **dict.fromkeys((".mid", ".midi", ".gp", ".gp3", ".gp4", ".gp5", ".gpx", ".musicxml", ".mxl"), lambda _: 4), ".pdf": lambda _: 5, ".tpx": lambda _: 6, ".tds": lambda _: 7,
          ".pptx": lambda _: 7, ".tht": lambda _: 8, ".excalidraw": lambda _: 8, **dict.fromkeys((moduller.VIDEO_PROJE, *moduller.VIDEOLAR), lambda _: 9),
          **dict.fromkeys((".docx", ".html", ".htm", ".md"), lambda _: 10)}  # proje dosyası -> modülünü bulan işlev
 KURTARMA = {1: "studyo.fdk", 2: "cizim.fdk", 3: "sayfa.tsf", 4: "muzik.tmz", 5: "pdf.zip", 6: "piksel.tpx", 7: "tasarim.tds", 8: "tahta.tht", 9: "video.tvd"}  # modülün ara kaydı
