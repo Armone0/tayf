@@ -27,6 +27,10 @@ internal class LekeBolumu(private val e: AyzitEkran) {
 
     fun arac(t: Tuval): Tuval.Arac = Arac(t)
 
+    /** Fotoğrafın yerine toz arama görüntüsü: küçük lekeler siyah üstünde parlar. */
+    var toz = false
+        private set
+
     fun panel(): View = e.kaydirmali {
         val l = e.p.lekeler
         if (secili !in l.indices) secili = -1
@@ -38,12 +42,18 @@ internal class LekeBolumu(private val e: AyzitEkran) {
                 else -> c("Lekeye dokun ya da üstünü boya. Çevresindeki dokuyla kapanır.")
             }, 13.5f, T.YAZI2,
         ), yer(DOLU, SARMA).bosluk(dp(16), dp(4), dp(16), dp(8)))
-        if (secili >= 0) addView(e.dugmeler(e.dugme(c("Geri getir"), false, R.drawable.s_sil) {
-            val s = secili
-            secili = -1
-            e.degistir(e.p.lekelerle(e.p.lekeler.filterIndexed { i, _ -> i != s }), false)
-            e.panelKur()
-        }))
+        addView(e.dugmeler(*listOfNotNull(
+            e.sec(c("Tozları göster"), toz, R.drawable.s_goz) {
+                toz = !toz
+                e.panelKur()
+            },
+            if (secili < 0) null else e.dugme(c("Geri getir"), false, R.drawable.s_sil) {
+                val s = secili
+                secili = -1
+                e.degistir(e.p.lekelerle(e.p.lekeler.filterIndexed { i, _ -> i != s }), false)
+                e.panelKur()
+            },
+        ).toTypedArray()))
     }
 
     private fun sec(i: Int) {

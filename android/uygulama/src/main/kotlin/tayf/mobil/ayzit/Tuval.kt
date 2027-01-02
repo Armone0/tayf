@@ -91,6 +91,12 @@ class Tuval(c: Context) : View(c) {
             field = v
             invalidate()
         }
+    /** Doluysa histogramın yerinde durur. */
+    var vektorskop: Bitmap? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
     private var resim: Bitmap? = null
     private var netOnce: Bitmap? = null
     private var net: Bitmap? = null
@@ -183,6 +189,7 @@ class Tuval(c: Context) : View(c) {
             return arac!!.ciz(k)
         }
         if (yanYana) once?.let { yanYanaCiz(k, it) }
+        vektorskop?.let { return vektorCiz(k, it) }
         if (histogram) dagilim?.let {
             val x = width - dp(122f)
             val y = dp(10f)
@@ -191,6 +198,28 @@ class Tuval(c: Context) : View(c) {
             k.drawRoundRect(x, y, x + dp(112f), y + dp(52f), dp(6f), dp(6f), kalem)
             histogramCiz(k, it, x + dp(5f), y + dp(5f), x + dp(107f), y + dp(47f), kalem, 230)
         }
+    }
+
+    /** Ortası gri, kenarı doygun renk; çizgi, insan teninin toplandığı yön. */
+    private fun vektorCiz(k: Canvas, b: Bitmap) {
+        val r = dp(66f)
+        val x = width - dp(10f) - r
+        val y = dp(10f) + r
+        kalem.style = Paint.Style.FILL
+        kalem.color = 0xC8101010.toInt()
+        k.drawCircle(x, y, r, kalem)
+        k.save()
+        k.clipPath(android.graphics.Path().apply { addCircle(x, y, r, android.graphics.Path.Direction.CW) })
+        val u = r * 128 / 118  // en doygun renkler merkezden 112 uzakta
+        k.drawBitmap(b, null, RectF(x - u, y - u, x + u, y + u), boya)
+        k.restore()
+        kalem.style = Paint.Style.STROKE
+        kalem.strokeWidth = dp(1f)
+        kalem.color = 0x60FFFFFF
+        k.drawCircle(x, y, r, kalem)
+        k.drawCircle(x, y, r / 2, kalem)
+        val a = Math.toRadians(123.0)
+        k.drawLine(x, y, x + (kotlin.math.cos(a) * r).toFloat(), y - (kotlin.math.sin(a) * r).toFloat(), kalem)
     }
 
     private fun netCiz(k: Canvas, b: Bitmap?) {

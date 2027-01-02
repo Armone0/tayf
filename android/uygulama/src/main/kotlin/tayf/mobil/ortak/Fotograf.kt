@@ -45,6 +45,13 @@ fun maskeResmi(b: ByteArray): Duzlem? {
 
 fun IntArray.bitmap(en: Int, boy: Int): Bitmap = Bitmap.createBitmap(this, en, boy, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }
 
+/** Gönderen uygulamanın verdiği dosya adı. */
+fun Context.dosyaAdi(u: Uri): String = try {
+    contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+} catch (e: RuntimeException) {  // gönderenin kusuru dosyayı açmaya engel olmasın
+    null
+} ?: u.lastPathSegment ?: ""
+
 /** Üzerinde çalışılan fotoğraf: nerede durduğu, adı ve ayarı. Ayar kendiliğinden saklanır, fotoğrafın kendisine hiç yazılmaz. */
 class Is(val id: String, val uri: Uri, val ad: String, val zaman: Long, val ayar: Ayar)
 
@@ -73,9 +80,14 @@ class Depo(private val c: Context) {
         if (l.size > COK) l.reversed().filter { !it.ayar.duzenli && it.ayar.yildiz == 0 }.take(l.size - COK).forEach(::sil)
     }
 
+    private fun kimlik(uri: Uri) = MessageDigest.getInstance("SHA-1").digest(uri.toString().toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+
+    /** Bu fotoğraf daha önce açıldıysa işi. */
+    fun bilinen(uri: Uri) = oku(kimlik(uri))
+
     /** Yeni seçilen fotoğraf; daha önce açıldıysa ayarıyla döner. */
     fun ac(uri: Uri): Is {
-        val id = MessageDigest.getInstance("SHA-1").digest(uri.toString().toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+        val id = kimlik(uri)
         oku(id)?.let { return yaz(Is(id, it.uri, it.ad, 0, it.ayar)) }
         val ad = adi(uri)
         val kalici = try {
@@ -116,12 +128,7 @@ class Depo(private val c: Context) {
     }
 
     private fun adi(uri: Uri): String {
-        val s = try {
-            c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        } catch (e: RuntimeException) {  // gönderen uygulamanın kusuru fotoğrafı açmaya engel olmasın
-            null
-        } ?: uri.lastPathSegment
-        val t = (s ?: "").replace(Regex("[/\\\\:*?\"<>|\\x00-\\x1f]"), "_").trim('.', ' ').takeLast(80)
+        val t = c.dosyaAdi(uri).replace(Regex("[/\\\\:*?\"<>|\\x00-\\x1f]"), "_").trim('.', ' ').takeLast(80)
         return if (t.contains('.')) t else t.ifEmpty { "fotograf" } + ".jpg"
     }
 

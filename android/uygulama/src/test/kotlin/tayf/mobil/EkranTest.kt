@@ -36,6 +36,7 @@ import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Is
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.T
+import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.tercih
 import java.io.File
 
@@ -298,7 +299,7 @@ class EkranTest {
         cizilsin(a)
         izgara.getChildAt(1).performClick()
         cizilsin(a)
-        tikla(a, "Yıldız")
+        tikla(a, "İşaretle")
         assertTrue(hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).first { it.contentDescription == "4" }.performClick())
         bekle(a) { d.hepsi().count { it.ayar.yildiz == 4 } == 2 }
         tikla(a, "Hazır ayar")
@@ -398,6 +399,89 @@ class EkranTest {
         pencereCek(b, "p5-ayarlar")
         hepsi(b.window.decorView).first { it.contentDescription == "köpek.jpg" }.performLongClick()
         pencereCek(b, "p6-son")
+    }
+
+    @Test
+    fun `bilgisayardaki araclar`() {
+        fun ayar() = Depo(c).oku("dokuz")!!.ayar
+        yeniIs("sekiz2", Ayar.BOS.ile("sicaklik", 30.0))
+        yeniIs("dokuz")
+        val a = ac("dokuz")
+        val t = bul<Tuval>(a).single()
+        cizilsin(a)
+        fun surukle(yol: Float) {
+            val y = t.fotoYeri
+            olay(t, MotionEvent.ACTION_DOWN, y.centerX(), y.centerY())
+            for (i in 1..5) olay(t, MotionEvent.ACTION_MOVE, y.centerX(), y.centerY() - t.dp(yol) * i / 5)
+            cek(a, "p7-surukle")
+            olay(t, MotionEvent.ACTION_UP, y.centerX(), y.centerY() - t.dp(yol))
+            cizilsin(a)
+        }
+        tikla(a, "Karışım")
+        tikla(a, "Fotoğrafta sürükle: Doygunluk")
+        cizilsin(a)
+        surukle(80f)
+        assertTrue("sürükleme", (0..7).maxOf { ayar()["hsl_d$it"] } == 40.0)
+        tikla(a, "Ton eğrisi")
+        tikla(a, "Fotoğrafta sürükle")
+        cizilsin(a)
+        surukle(-40f)
+        assertEquals(3, ayar().egri.getValue("rgb").size)
+        cek(a, "p8-egri")
+        // LUT: metni ters çeviren tablo
+        val ad = tayf.mobil.ortak.Lutlar.sakla("Eski film", "LUT_3D_SIZE 2\n" + (0..7).joinToString("\n") { "${1 - (it and 1)} ${1 - (it shr 1 and 1)} ${1 - (it shr 2)}" })!!
+        tikla(a, "LUT")
+        tikla(a, "Eski film")
+        cizilsin(a)
+        assertEquals(ad, ayar().lut)
+        cek(a, "p9-lut")
+        tikla(a, "Yok")
+        cizilsin(a)
+        assertEquals(0.0, ayar()["lut_guc"], 0.0)
+        tikla(a, "Kırpma")
+        tikla(a, "Öner")
+        bekle(a) { ayar().kirp.kutu != Kirp.TAM }
+        cizilsin(a)
+        cek(a, "pa-oner")
+        tikla(a, "Maskeler")
+        tikla(a, "Minyatür")
+        cizilsin(a)
+        assertEquals(2, ayar().maskeler.size)
+        cek(a, "pb-minyatur")
+        tikla(a, "Leke silme")
+        tikla(a, "Tozları göster")
+        cizilsin(a)
+        cek(a, "pc-toz")
+        tikla(a, "Işık")
+        tikla(a, "Diğer")
+        pencerede("Vektörskop")
+        pencerede("Patlayan yerleri göster")
+        tikla(a, "Diğer")
+        pencereCek(a, "pd-menu")
+        pencerede("Önceki fotoğrafın ayarları")
+        bekle(a) { ayar()["sicaklik"] == 30.0 && t.vektorskop != null }
+        cizilsin(a)
+        cek(a, "pe-vektorskop")
+        tikla(a, "Diğer")
+        pencerede("İşaretle")
+        pencerede("4")
+        pencerede("✓ Seç")
+        pencerede("Yeşil")
+        pencereCek(a, "pf-isaret")
+        cizilsin(a)
+        assertEquals(listOf(4, 1, 3), ayar().let { listOf(it.yildiz, it.bayrak, it.etiket) })
+        tikla(a, "Diğer")
+        pencerede("Geçmiş")
+        pencereCek(a, "pg-gecmis")
+        pencerede("Açıldığı gibi")
+        cizilsin(a)
+        assertTrue(!ayar().duzenli)
+        // Başka fotoğrafın renkleri
+        val m = AyzitEkran::class.java.getDeclaredMethod("renkleriAl", Uri::class.java).apply { isAccessible = true }
+        m.invoke(a, Uri.fromFile(File("../../tayf/ders_foto").listFiles()!!.sorted().first { it.extension == "jpg" && it.name != "kopek.jpg" }))
+        bekle(a) { ayar().duzenli }
+        cizilsin(a)
+        cek(a, "ph-renk-al")
     }
 
     private fun olay(v: View, tur: Int, x: Float, y: Float) {

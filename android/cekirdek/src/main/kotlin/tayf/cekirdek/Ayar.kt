@@ -140,7 +140,21 @@ class Ayar private constructor(
     // ---------- yıldız ve kopyalar ----------
 
     val yildiz get() = (diger.opt("yildiz") as? Number)?.toInt()?.coerceIn(0, 5) ?: 0
-    fun yildizla(n: Int) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put("yildiz", n.coerceIn(0, 5)))
+    fun yildizla(n: Int) = koy("yildiz", n.coerceIn(0, 5))
+
+    /** 1 seçildi, -1 reddedildi */
+    val bayrak get() = (diger.opt("bayrak") as? Number)?.toInt()?.coerceIn(-1, 1) ?: 0
+    fun bayrakla(n: Int) = koy("bayrak", n.coerceIn(-1, 1))
+
+    /** 0 yok; kırmızı, sarı, yeşil, mavi, mor */
+    val etiket get() = (diger.opt("renk_etiketi") as? Number)?.toInt()?.coerceIn(0, 5) ?: 0
+    fun etiketle(n: Int) = koy("renk_etiketi", n.coerceIn(0, 5))
+
+    /** LUT dosyasının adı; masaüstündeki gibi yalnız ad, yol değil. */
+    val lut: String? get() = (diger.opt("lut") as? String)?.takeIf { it.endsWith(".cube") && it.none { h -> h in "/\\:" } }
+    fun lutla(ad: String?) = koy("lut", ad ?: JSONObject.NULL)
+
+    private fun koy(ad: String, v: Any) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put(ad, v))
 
     /** Görüntüyü değiştiren bir ayar var mı? */
     val duzenli get() = gorunum().let { g -> Katalog.tanimlar.keys.any { this[it] != 0.0 } || degisik(listOf("egri", "renkler", "maskeler", "lekeler", "kirp")) || !g.isNull("lut") }
@@ -191,7 +205,7 @@ class Ayar private constructor(
     /** Yalnız verilen ayarlar [h]'den alınır; "egri", "renkler" ve "kirp" de olur. */
     fun al(h: Ayar, adlar: Collection<String>): Ayar {
         val y = Ayar(deger + adlar.filter { it in Katalog.tanimlar }.associateWith { h[it] }, if ("egri" in adlar) h.egri else egri, if ("kirp" in adlar) h.kirp else kirp, diger)
-            .let { if ("renkler" in adlar) it.renklerle(h.renkler) else it }.let { if ("maskeler" in adlar) it.maskelerle(h.maskeler) else it }
+            .let { if ("lut" in adlar) it.lutla(h.lut) else it }.let { if ("renkler" in adlar) it.renklerle(h.renkler) else it }.let { if ("maskeler" in adlar) it.maskelerle(h.maskeler) else it }
         return if ("lekeler" in adlar) y.lekelerle(h.lekeler) else y
     }
 
@@ -203,6 +217,7 @@ class Ayar private constructor(
             "maskeler" -> maskeler.isNotEmpty()
             "lekeler" -> lekeler.isNotEmpty()
             "kirp" -> kirp != Kirp()
+            "lut" -> lut != null
             else -> this[it] != 0.0
         }
     }
@@ -242,7 +257,7 @@ class Ayar private constructor(
     /** Ekrandaki sonucu değiştirdiği hâlde telefonun gösteremediği ayarların adları. */
     fun gosterilmeyen(): List<String> = buildList {
         if (!diger.isNull("cekim_isigi")) add("Çekim ışığı")
-        if (!diger.isNull("lut") && this@Ayar["lut_guc"] != 0.0) add("LUT")
+        if (this@Ayar["lut_guc"] != 0.0 && lut?.let { Lut.bul(it) == null } == true) add("LUT")
     }
 
     fun json(): JSONObject {

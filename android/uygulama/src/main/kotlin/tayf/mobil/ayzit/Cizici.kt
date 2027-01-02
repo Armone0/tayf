@@ -17,6 +17,7 @@ import tayf.cekirdek.Kirp
 import tayf.cekirdek.Leke
 import tayf.cekirdek.Maske
 import tayf.cekirdek.Nokta
+import tayf.cekirdek.Oneri
 import tayf.cekirdek.donusum
 import tayf.mobil.ortak.BitmapKaynak
 import tayf.mobil.ortak.Depo
@@ -77,16 +78,29 @@ class Cizici(private val c: Context, private val uri: Uri) {
 
     val kucukKaynak: Kaynak get() = hizli
 
-    fun ciz(p: Ayar, suruyor: Boolean, bitti: (Bitmap, IntArray) -> Unit) {
+    /** Ekranda fotoğrafın yerine ya da üstünde gösterilenler; kaydedilene girmez. */
+    @Volatile var patlama = false
+    @Volatile var toz = false
+    @Volatile var vektorskop = false
+
+    private fun isaretle(c: IntArray, en: Int, boy: Int, k: Kaynak): IntArray {
+        if (toz) return Oneri.toz(c, en, boy, max(k.en, k.boy).toDouble() / Isle.TUVAL)
+        if (patlama) Oneri.patlama(c)
+        return c
+    }
+
+    /** bitti: resim, histogram, istendiyse vektörskop */
+    fun ciz(p: Ayar, suruyor: Boolean, bitti: (Bitmap, IntArray, Bitmap?) -> Unit) {
         val n = ++surum
         sirala(sira, is_) {
             val k = if (suruyor) hizli else kucuk
             val d = donusum(k.en, k.boy, p.kirp)
             val piksel = Isle.isle(k, p)
-            val b = piksel.bitmap(d.en, d.boy)
             val dagilim = dagilim(piksel)
+            val v = if (vektorskop) Bitmap.createBitmap(Oneri.vektorskop(piksel), 160, 160, Bitmap.Config.ARGB_8888) else null
+            val b = isaretle(piksel, d.en, d.boy, k).bitmap(d.en, d.boy)
             // Sürüklerken geç kalan kare de gösterilir; bırakınca yalnız sonuncusu
-            ekranda { if (suruyor || n == surum) bitti(b, dagilim) }
+            ekranda { if (suruyor || n == surum) bitti(b, dagilim, v) }
         }
     }
 
@@ -150,7 +164,7 @@ class Cizici(private val c: Context, private val uri: Uri) {
                 val y = Bolge((gorunen.left * d.en).toInt(), (gorunen.top * d.boy).toInt(),
                     ceil(gorunen.right * d.en).toInt().coerceAtMost(d.en), ceil(gorunen.bottom * d.boy).toInt().coerceAtMost(d.boy))
                 if (k.en > kucuk.en && y.en > 0 && y.boy > 0) {
-                    val b = Isle.isle(k, p, y).bitmap(y.en, y.boy)
+                    val b = isaretle(Isle.isle(k, p, y), y.en, y.boy, k).bitmap(y.en, y.boy)
                     val r = RectF(y.x0.toFloat() / d.en, y.y0.toFloat() / d.boy, y.x1.toFloat() / d.en, y.y1.toFloat() / d.boy)
                     val o = if (oncesiDe) Isle.isle(k, Ayar.BOS.ile(p.kirp), y).bitmap(y.en, y.boy) else null
                     ekranda { if (n == surum) bitti(b, o, r) }
@@ -187,6 +201,14 @@ class Cizici(private val c: Context, private val uri: Uri) {
     /** Eğik ufuk ve devrilen çizgiler için kırpma; bulunamazsa null. */
     fun duzelt(p: Ayar, tur: Duzelt.Tur, bitti: (Kirp?) -> Unit) {
         if (!kapandi) yanIs.execute { Duzelt.bul(kucuk, p, tur).let { ekranda { bitti(it) } } }
+    }
+
+    /** Kırpma önerileri, iyiden kötüye; oran piksel olarak en/boy. */
+    fun kirpOner(k: Kirp, oran: Double?, bitti: (List<List<Double>>) -> Unit) {
+        if (!kapandi) yanIs.execute {
+            val d = donusum(hizli.en, hizli.boy, k)
+            Oneri.kirpma(Isle.isle(hizli, Ayar.BOS.ile(k.copy(kutu = Kirp.TAM))), d.en, d.boy, oran).let { ekranda { bitti(it) } }
+        }
     }
 
     fun kapat() {
