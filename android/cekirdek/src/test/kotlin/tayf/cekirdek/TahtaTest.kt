@@ -27,6 +27,21 @@ import tayf.cekirdek.tahta.sil
 import tayf.cekirdek.tahta.sirala
 import tayf.cekirdek.tahta.tasi
 import tayf.cekirdek.tahta.zeminYaz
+import tayf.cekirdek.tahta.Kutu
+import tayf.cekirdek.tahta.Tani
+import tayf.cekirdek.tahta.ara
+import tayf.cekirdek.tahta.boyutla
+import tayf.cekirdek.tahta.cevir
+import tayf.cekirdek.tahta.dagit
+import tayf.cekirdek.tahta.hizala
+import tayf.cekirdek.tahta.kirp
+import tayf.cekirdek.tahta.kirpikKaydir
+import tayf.cekirdek.tahta.kirpmasiz
+import tayf.cekirdek.tahta.yasla
+import tayf.cekirdek.tahta.DOLGULAR
+import tayf.cekirdek.tahta.KOYULAR
+import tayf.cekirdek.tahta.sekliHazirla
+import tayf.cekirdek.tahta.tahtaKur
 import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
@@ -73,6 +88,10 @@ class TahtaTest {
                     "zemin" -> b.zeminYaz(d.getString("zemin"))
                     "boyla" -> her { boyla(it, d.getInt("sx"), d.getInt("sy"), N(x, y), d.getBoolean("oran")) }
                     "olcekle" -> her { olcekle(it, k, N(x, y)) }
+                    "hizala" -> b.hizala(secim, if (d.getBoolean("oran")) 1 else 0, d.getInt("sx") / 2.0 + 0.5)
+                    "dagit" -> b.dagit(secim, if (d.getBoolean("oran")) 1 else 0)
+                    "cevir" -> b.cevir(secim, if (d.getBoolean("oran")) 1 else 0)
+                    "boyutla" -> her { boyutla(it, k * 90, k * 70) }
                     "cevrele" -> her { cevrele(it, N(x, y), k * 50) }
                     else -> error(ad)
                 }
@@ -81,6 +100,19 @@ class TahtaTest {
                 assertEquals(d.getInt("bul"), b.bul(p, 8.0)?.id ?: -1, "$no.$i bul")
                 val bag = b.bagBul(p, 14.0)
                 ayni("$no.$i bag", d.optJSONArray("bag"), bag?.let { JSONArray().put(it.id).put(it.u).put(it.v).put(it.sabit) })
+                val ys = d.getJSONArray("yasla")
+                fun dizi(a: Any) = (a as JSONArray).map { (it as Number).toDouble() }.toDoubleArray()
+                fun kutu(a: Any) = dizi(a).let { Kutu(it[0], it[1], it[2], it[3]) }
+                val u = ys.getJSONArray(3)
+                val s = yasla(kutu(ys[0]), ys.getJSONArray(1).map(::kutu), ys.getDouble(2), dizi(u[0]), dizi(u[1]))
+
+                fun nokta(p: N) = JSONArray().put(p.x).put(p.y)
+                val beklenen = ys.getJSONArray(4)
+                ayni("$no.$i yasla", JSONArray().put(beklenen[0]).put(beklenen[1]), JSONArray().put(s.dx).put(s.dy))
+                assertEquals(beklenen.getJSONArray(2).length(), s.cizgiler.size, "$no.$i kılavuz")
+                val bizimki = s.cizgiler.map { JSONArray().put(nokta(it.first)).put(nokta(it.second)) }
+                for (b0 in beklenen.getJSONArray(2)) assertTrue(bizimki.any { c -> runCatching { ayni("", b0, c) }.isSuccess }, "$no.$i kılavuz $b0\n$bizimki")
+                assertEquals(d.getJSONArray("ara").toList(), b.ara("ÇAY"), "$no.$i ara")
                 val kement = d.getJSONArray("kement").map { (it as JSONArray).let { n -> N(n.getDouble(0), n.getDouble(1)) } }
                 assertEquals(d.getJSONArray("cevrilen").toList(), b.cevrilenler(kement).map { it.id }, "$no.$i kement")
             }
@@ -89,6 +121,44 @@ class TahtaTest {
                 val bizim = JSONArray(cizim(o).map { v -> JSONArray().put(v.renk).put(v.kalinlik).put(JSONArray(v.kesik ?: doubleArrayOf())).put(v.yol.komut.toString()).put(JSONArray(v.yol.sayi)) })
                 ayni("$no çizim $i ${o.tur}", cizimler.getJSONArray(i), bizim)
             }
+        }
+    }
+
+    @Test
+    fun `elle cizilen sekli tanima ve kirpma masaustuyle ayni`() {
+        val d = JSONObject(File(System.getProperty("ornek"), "sekil.json").readText())
+        d.getJSONArray("izler").forEachIndexed { i, x ->
+            val (once, sonra) = (x as JSONArray).let { it[0] to it[1] }
+            val c = Tani.cevir(Dosya.oku(once.toString()), 2)
+            assertEquals(sonra == JSONObject.NULL, c == null, "iz $i $sonra")
+            if (c != null) ayni("iz $i", sonra, JSONObject(Dosya.yaz(c)))
+        }
+        d.getJSONArray("kirpma").forEachIndexed { i, x ->
+            val a = x as JSONArray
+            val o = Oge(1, "resim", a.getDouble(0), a.getDouble(1), 200.0, 120.0, a.getDouble(2), resim = Resim(byteArrayOf(1)))
+            val (sx, sy) = a.getInt(3) to a.getInt(4)
+            val (p, q) = listOf(5, 6).map { N(a.getJSONArray(it).getDouble(0), a.getJSONArray(it).getDouble(1)) }
+            val k = kirp(o, sx, sy, p)
+            val s = kirpikKaydir(k, q.x, q.y)
+            listOf(k, s, kirp(s, -sx, -sy, q), kirpmasiz(s)).forEachIndexed { j, y ->
+                val g = y.kirp ?: Kutu(0.0, 0.0, 1.0, 1.0)
+                ayni("kırpma $i.$j", a[7 + j], JSONArray(listOf(y.x, y.y, y.w, y.h, g.x0, g.y0, g.x1, g.y1)))
+            }
+        }
+    }
+
+    @Test
+    fun `hazir sekiller masaustuyle ayni`() {
+        val d = JSONObject(File(System.getProperty("ornek"), "sekil.json").readText())
+        val k = JSONObject(File("../uygulama/src/main/assets/akana.json").readText())
+        fun belge(x: Any) = Dosya.oku((x as JSONArray)[1].toString()).ogeler
+        val stil = Oge(0, "", cizgi = KOYULAR[2], kalinlik = 4.0, dolgu = DOLGULAR[1], doku = "capraz", tip = "duz")
+        k.getJSONArray("sekiller").flatMap { (it as JSONArray).getJSONArray(1) }.forEachIndexed { i, x ->
+            val z = d.getJSONArray("hazir").getJSONArray(i)
+            ayni("şekil $i", z.getJSONObject(1).getJSONArray("ogeler"), JSONObject(Dosya.yaz(Belge(sekliHazirla(belge(x), stil, z.getString(0)) { it }))).getJSONArray("ogeler"))
+        }
+        k.getJSONArray("tahtalar").forEachIndexed { i, x ->
+            ayni("tahta $i", d.getJSONArray("tahtalar").getJSONObject(i).getJSONArray("ogeler"), JSONObject(Dosya.yaz(Belge(tahtaKur(belge(x), "#22252b") { it }))).getJSONArray("ogeler"))
         }
     }
 

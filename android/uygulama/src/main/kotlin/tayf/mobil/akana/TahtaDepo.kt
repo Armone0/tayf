@@ -4,6 +4,8 @@ package tayf.mobil.akana
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.provider.OpenableColumns
 import org.json.JSONException
@@ -86,6 +88,15 @@ class TahtaDepo(private val c: Context) {
 
     companion object {
         private const val EN_COK = 64 shl 20
+
+        /** Resmi yatay (i 0) ya da dikey (i 1) aynalar. */
+        fun aynala(r: Resim, i: Int): Resim {
+            val b = BitmapFactory.decodeByteArray(r.veri, 0, r.veri.size) ?: return r
+            val y = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { setScale(if (i == 0) -1f else 1f, if (i == 1) -1f else 1f) }, false)
+            val t = ByteArrayOutputStream()
+            y.compress(if (b.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 95, t)
+            return Resim(t.toByteArray())
+        }
 
         fun yeniId() = UUID.randomUUID().toString()
 

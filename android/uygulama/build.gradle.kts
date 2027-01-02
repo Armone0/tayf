@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.armone0.tayf"
         minSdk = 29  // Android 10: galeriye izin istemeden kaydedilir
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
     }
 
     // İmza anahtarı depoda durmaz. Yeri -PtayfAnahtar=... ile verilir; verilmezse sürüm imzasız çıkar.

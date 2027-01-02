@@ -4,11 +4,14 @@ package tayf.mobil.akana
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -49,15 +52,30 @@ import tayf.cekirdek.tahta.koyuMu
 import tayf.cekirdek.tahta.sil
 import tayf.cekirdek.tahta.sirala
 import tayf.cekirdek.tahta.uyan
+import tayf.cekirdek.tahta.SINIR
+import tayf.cekirdek.tahta.Kutu
+import tayf.cekirdek.tahta.Tani
+import tayf.cekirdek.tahta.boyutla
+import tayf.cekirdek.tahta.cevir
+import tayf.cekirdek.tahta.dagit
+import tayf.cekirdek.tahta.hizala
+import tayf.cekirdek.tahta.kapsam
+import tayf.cekirdek.tahta.olcekle
+import tayf.cekirdek.tahta.sekliHazirla
+import tayf.cekirdek.tahta.tahtaKur
+import tayf.cekirdek.tahta.tasi
+import tayf.cekirdek.tahta.uzaklik
 import tayf.cekirdek.tahta.zeminYaz
 import tayf.mobil.R
 import tayf.mobil.ortak.AltPencere
+import tayf.mobil.ortak.Bolmeli
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.SARMA
 import tayf.mobil.ortak.Saglayici
+import tayf.mobil.ortak.Satir
 import tayf.mobil.ortak.Secmeli
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.adSor
@@ -69,13 +87,22 @@ import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
 import tayf.mobil.ortak.dugmeOl
+import tayf.mobil.ortak.etiket
+import tayf.mobil.ortak.karoMenu
+import tayf.mobil.ortak.karolar
+import tayf.mobil.ortak.kart
 import tayf.mobil.ortak.kokKur
-import tayf.mobil.ortak.komutlar
+import tayf.mobil.ortak.menu
+import tayf.mobil.ortak.pencereDugmeleri
+import tayf.mobil.ortak.satir
 import tayf.mobil.ortak.simgeDugme
 import tayf.mobil.ortak.tekSatir
+import tayf.mobil.ortak.tercih
 import tayf.mobil.ortak.yazi
 import tayf.mobil.ortak.yer
 import tayf.mobil.ortak.yuvarlak
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -228,7 +255,23 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
     // ---------- Gorunum.Dinleyen ----------
 
     override fun degisti(b: Belge) = adim(b)
-    override fun aracBitti() = aracSec("sec")
+    override fun aracBitti(): Boolean {
+        if (!aracKalsin) aracSec("sec")
+        return !aracKalsin
+    }
+
+    override fun bosaBasildi(p: N) {
+        val dolu = gorunum.b.ogeler.isNotEmpty()
+        karoMenu(c("Buraya ekle"), listOfNotNull(
+            Satir(c("Yapıştır"), R.drawable.s_yapistir) { yapistir(p) },
+            Satir(c("Hazır şekiller"), R.drawable.s_sablon) { sekilPenceresi(p) },
+            if (dolu) Satir(c("Hepsini seç"), R.drawable.s_imlec) { hepsiniSec() } else null,
+            Satir(c("Zemin ve kılavuzlar"), R.drawable.s_noktalar) { zeminPenceresi() },
+        ), if (dolu) 4 else 3)
+    }
+
+    private fun hepsiniSec() = gorunum.secimYaz(gorunum.b.ogeler.filter { !it.kilitli }.map { it.id }.toSet())
+
     override fun secimDegisti() {
         if (gorunum.secim.isEmpty() && gorunum.arac == "sec") panelAcik = false
         seritKur()
@@ -296,6 +339,13 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
     private fun ekranKur(eski: Gorunum?) {
         gorunum = Gorunum(this, this)
         gorunum.altPay = dp(64)
+        tercih().let {
+            gorunum.izgara = it.getBoolean("akana_izgara", true)
+            gorunum.oturtma = it.getBoolean("akana_oturt", false)
+            gorunum.kilavuzlu = it.getBoolean("akana_kilavuz", true)
+            gorunum.duzelt = it.getBoolean("akana_duzelt", false)
+            aracKalsin = it.getBoolean("akana_kal", false)
+        }
         val ust = dizi(false) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(4), dp(10), dp(4))
@@ -374,6 +424,9 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
             gorunum.stil = eski.stil
             gorunum.notRengi = eski.notRengi
             gorunum.arac = eski.arac
+            if (eski.fosfor) gorunum.fosforSec(true)
+            gorunum.stil = eski.stil
+            gorunum.oburKalem = eski.oburKalem
             gorunum.yaz(eski.b, eski.secim)
             gorunum.hepsiniSigdir()
         }
@@ -460,8 +513,9 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
                     gorunum.kement = !gorunum.kement
                     seritKur()
                 }
-                simge(R.drawable.s_ogeler, c("Hepsini seç")) { gorunum.secimYaz(gorunum.b.ogeler.filter { !it.kilitli }.map { it.id }.toSet()) }
+                simge(R.drawable.s_ogeler, c("Hepsini seç")) { hepsiniSec() }
                 simge(R.drawable.s_sigdir, c("Ekrana sığdır")) { gorunum.hepsiniSigdir() }
+                simge(R.drawable.s_sablon, c("Hazır şekiller")) { sekilPenceresi(gorunum.ortasi) }
             }
             "silgi" -> addView(yazi(c("Silmek istediklerinin üstünden geç"), 13f, T.YAZI2).apply {
                 gravity = Gravity.CENTER
@@ -470,10 +524,30 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
             else -> {
                 if (a in SEKILLER) {
                     for ((k, s, ad) in SEKIL_SIMGELERI) simge(s, ad(), a == k) { aracSec(k) }
+                    simge(R.drawable.s_sablon, c("Hazır şekiller")) { sekilPenceresi(gorunum.ortasi) }
+                    bolme()
+                }
+                if (a == "kalem") {
+                    simge(R.drawable.s_vurgu, c("Fosforlu kalem"), gorunum.fosfor) {
+                        gorunum.fosforSec(!gorunum.fosfor)
+                        seritKur()
+                    }
+                    if (!gorunum.fosfor) simge(R.drawable.s_degnek, c("Şekli düzelt"), gorunum.duzelt) {
+                        gorunum.duzelt = !gorunum.duzelt
+                        ayarYaz("akana_duzelt", gorunum.duzelt)
+                        seritKur()
+                        if (gorunum.duzelt) bildir(c("Elle çizdiğin kutu, daire, üçgen, çizgi ve ok düzgün şekle döner. Geri al, kendi çizgini getirir."))
+                    }
                     bolme()
                 }
                 renkler(if (a == "not") "dolgu" else "cizgi", dp(36))
                 bolme()
+                if (a != "kalem" && a != "yazi") simge(R.drawable.s_igne, c("Aracı bırakma"), aracKalsin) {
+                    aracKalsin = !aracKalsin
+                    ayarYaz("akana_kal", aracKalsin)
+                    seritKur()
+                    bildir(if (aracKalsin) c("Arka arkaya çizersin; bitince başka araç seç.") else c("Her şekilden sonra Seç aracına döner."))
+                }
                 simge(R.drawable.s_faderler, c("Görünüm"), panelAcik) { panelAc(!panelAcik) }
             }
         }
@@ -486,8 +560,7 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
         if (o != null && o.tur != "resim" && o.tur != "kalem") simge(R.drawable.s_yazi, c("Yazısını yaz")) { yaz(o, o.orta) }
         bolme()
         simge(R.drawable.s_kopyala, c("Çoğalt")) { cogalt() }
-        simge(R.drawable.s_yukari, c("Öne getir")) { adim(gorunum.b.sirala(gorunum.secim, 2)) }
-        simge(R.drawable.s_asagi, c("Arkaya gönder")) { adim(gorunum.b.sirala(gorunum.secim, -2)) }
+        if (S.size > 1) simge(R.drawable.s_hiza_sol, c("Hizala ve dağıt")) { hizaPenceresi() }
         if (S.size > 1) {
             val grup = S[0].grup != 0 && S.all { it.grup == S[0].grup }
             simge(R.drawable.s_grup, if (grup) c("Grubu çöz") else c("Grupla"), grup) {
@@ -500,6 +573,7 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
             adim(gorunum.b.copy(ogeler = gorunum.b.ogeler.map { if (it.id in s) it.copy(kilitli = true) else it }), emptySet())
             bildir(c("Kilitlendi. Açmak için sağ üstteki üç noktadan “Kilitleri aç”ı seç."))
         }
+        simge(R.drawable.s_diger, c("Öğe işlemleri")) { ogeMenusu() }
         bolme()
         simge(R.drawable.s_sil, c("Sil")) { adim(gorunum.b.sil(gorunum.secim), emptySet()) }
     }
@@ -516,7 +590,7 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
     /** Ayar bu öğede işe yarıyor mu; masaüstündeki tahtaciz.ilgili. */
     private fun ilgili(k: String, o: Oge): Boolean {
         val sekil = o.tur in SEKILLER
-        if (o.kagit) return k in listOf("dolgu", "tip", "boy", "hiza", "cizgi", "opaklik")
+        if (o.kagit) return k in listOf("dolgu", "tip", "boy", "hiza", "dikey", "cizgi", "opaklik")
         if (o.tur == "cerceve") return false
         return when (k) {
             "cizgi" -> o.tur != "resim"
@@ -525,6 +599,7 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
             "stil", "puruz" -> sekil || o.tur == "cizgi" || o.tur == "ok"
             "yuvarlak" -> o.tur in listOf("kutu", "baklava", "cizgi", "ok")
             "dik", "uc" -> o.tur == "ok"
+            "dikey" -> sekil && o.metin.isNotEmpty()
             "tip", "boy", "hiza" -> o.tur == "yazi" || o.metin.isNotEmpty()
             else -> true
         }
@@ -569,9 +644,10 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
     private fun LinearLayout.renkler(k: String, en: Int) {
         val koyu = koyuMu(gorunum.b.zemin)
         val ornek = ornekler()
-        val L = if (k == "cizgi") (if (koyu) ACIKLAR else KOYULAR) else (if (ornek.all { it.kagit }) emptyList() else listOf("")) + if (koyu) KOYU_DOLGULAR else DOLGULAR
+        val fosforlu = gorunum.fosfor && gorunum.secim.isEmpty()
+        val L = if (fosforlu) Gorunum.FOSFORLAR else if (k == "cizgi") (if (koyu) ACIKLAR else KOYULAR) else (if (ornek.all { it.kagit }) emptyList() else listOf("")) + if (koyu) KOYU_DOLGULAR else DOLGULAR
         val simdi = ornek.firstOrNull { ilgili(k, it) }?.let { if (k == "cizgi") it.cizgi else it.dolgu }
-        val adlar = if (k == "cizgi") renkAdlari() else listOf("" to c("Dolgusuz")).filter { "" in L }.map { it.second } + dolguAdlari()
+        val adlar = if (fosforlu) fosforAdlari() else if (k == "cizgi") renkAdlari() else listOf("" to c("Dolgusuz")).filter { "" in L }.map { it.second } + dolguAdlari()
         L.forEachIndexed { i, r ->
             addView(View(context).apply {
                 val halka = GradientDrawable().apply {
@@ -632,6 +708,7 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
         secmeli("tip", c("Yazı tipi"), listOf("el" to c("El yazısı"), "duz" to c("Düz yazı"), "kitap" to c("Kitap")), { it.tip }, { x, v -> x.copy(tip = v) })
         secmeli("boy", c("Yazı boyu"), listOf(20.0 to c("Küçük"), 28.0 to c("Orta"), 40.0 to c("Büyük"), 64.0 to c("Dev")), { it.boy }, { x, v -> x.copy(boy = v) })
         secmeli("hiza", c("Hiza"), listOf("sol" to c("Sola"), "orta" to c("Ortaya"), "sag" to c("Sağa")), { it.hiza }, { x, v -> x.copy(hiza = v) })
+        secmeli("dikey", c("Dikey hiza"), listOf("ust" to c("Üst"), "orta" to c("Ortada"), "alt" to c("Alt")), { it.dikey }, { x, v -> x.copy(dikey = v) })
         secmeli("dik", c("Okun yolu"), listOf(false to c("Düz ok"), true to c("Dik açılı")), { it.dik }, { x, v -> x.copy(dik = v) })
         val uclar = listOf("" to c("Yok"), "ok" to c("Ok"), "ucgen" to c("Üçgen"), "daire" to c("Daire"), "cubuk" to c("Çubuk"), "baklava" to c("Eşkenar dörtgen"))
         secmeli("uc", c("Okun başı"), uclar, { it.ucBas }, { x, v -> x.copy(ucBas = v) })
@@ -675,18 +752,26 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
 
     private fun digerMenu() {
         yaziBitir()
-        val L = arrayListOf(
-            c("Ekrana sığdır") to { gorunum.hepsiniSigdir() },
-            c("Tahtanın rengi") to { zeminPenceresi() },
-            c("Adını değiştir") to { adDegistir() },
+        val b = gorunum.b
+        menu(
+            ad,
+            listOfNotNull(
+                Satir(c("Zemin ve kılavuzlar") + "...", R.drawable.s_noktalar) { zeminPenceresi() },
+                Satir(c("Adını değiştir") + "...", R.drawable.s_yazi) { adDegistir() },
+                if (b.ogeler.any { it.kilitli }) Satir(c("Kilitleri aç"), R.drawable.s_kilit) { adim(b.copy(ogeler = b.ogeler.map { if (it.kilitli) it.copy(kilitli = false) else it })) } else null,
+            ),
+            if (b.ogeler.isEmpty()) emptyList() else listOf(Satir(c("Tahtayı temizle"), R.drawable.s_sil, tehlike = true) { adim(b.copy(ogeler = emptyList()), emptySet()) }),
+            hizli = listOf(
+                Satir(c("Ekrana sığdır"), R.drawable.s_sigdir) { gorunum.hepsiniSigdir() },
+                Satir(c("Yapıştır"), R.drawable.s_yapistir) { yapistir(gorunum.ortasi) },
+                Satir(c("Hazır şekiller"), R.drawable.s_sablon) { sekilPenceresi(gorunum.ortasi) },
+            ),
         )
-        if (gorunum.b.ogeler.any { it.kilitli }) L += c("Kilitleri aç") to { adim(gorunum.b.copy(ogeler = gorunum.b.ogeler.map { if (it.kilitli) it.copy(kilitli = false) else it })) }
-        if (gorunum.b.ogeler.isNotEmpty()) L += c("Tahtayı temizle") to { adim(gorunum.b.copy(ogeler = emptyList()), emptySet()) }
-        komutlar(ad, L)
     }
 
     private fun zeminPenceresi() {
-        AltPencere(this, c("Tahtanın rengi")) { p ->
+        AltPencere(this, c("Zemin ve kılavuzlar")) { p ->
+            addView(etiket(c("Tahtanın rengi")))
             addView(dizi(false) {
                 for ((i, z) in ZEMINLER.withIndex()) addView(View(context).apply {
                     background = dalga(yuvarlak(Color.parseColor(z), 12f, if (z == gorunum.b.zemin) T.VURGU else T.CIZGI), 12f)
@@ -694,12 +779,267 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
                     dugmeOl {
                         p.kapat()
                         gorunum.stil = gorunum.stil.copy(cizgi = uyan(gorunum.stil.cizgi, z), dolgu = uyan(gorunum.stil.dolgu, z))
+                        gorunum.oburKalem = gorunum.oburKalem.copy(cizgi = uyan(gorunum.oburKalem.cizgi, z), dolgu = uyan(gorunum.oburKalem.dolgu, z))
                         adim(gorunum.b.zeminYaz(z))
                         seritKur()
                     }
                 }, yer(0, dp(56), 1f).bosluk(sag = if (i < ZEMINLER.size - 1) dp(8) else 0))
             })
+            addView(kart(listOf(
+                Satir(c("Noktalı zemin"), R.drawable.s_noktalar, anahtar = gorunum.izgara) {
+                    gorunum.izgara = !gorunum.izgara
+                    ayarYaz("akana_izgara", gorunum.izgara)
+                },
+                Satir(c("Hizalama kılavuzları"), R.drawable.s_hiza_orta, aciklama = c("Taşırken öbür öğelerle hizaya gelince çizgi çıkar."), anahtar = gorunum.kilavuzlu) {
+                    gorunum.kilavuzlu = !gorunum.kilavuzlu
+                    ayarYaz("akana_kilavuz", gorunum.kilavuzlu)
+                },
+                Satir(c("Noktalara oturt"), R.drawable.s_igne, aciklama = c("Çizdiğin ve taşıdığın her şey en yakın noktaya gelir."), anahtar = gorunum.oturtma) {
+                    gorunum.oturtma = !gorunum.oturtma
+                    ayarYaz("akana_oturt", gorunum.oturtma)
+                },
+            ).map { satir(it, p::kapat) }), yer(DOLU, SARMA).bosluk(ust = dp(16)))
         }.ac()
+    }
+
+    private var aracKalsin = false
+    private fun ayarYaz(ad: String, v: Boolean) = tercih().edit().putBoolean(ad, v).apply()
+
+    // ---------- öğe işleri ----------
+
+    private fun ogeMenusu() {
+        val S = gorunum.secililer
+        val b = gorunum.b
+        val s = gorunum.secim
+        val sekilli = S.filter { it.tur in SEKILLER }
+        menu(
+            c("Öğe işlemleri"),
+            listOfNotNull(
+                Satir(c("Sırala") + "...", R.drawable.s_katmanlar) {
+                    karoMenu(c("Sırala"), listOf(
+                        Satir(c("En öne getir"), R.drawable.s_en_on) { adim(b.sirala(s, 2)) },
+                        Satir(c("Öne getir"), R.drawable.s_yukari) { adim(b.sirala(s, 1)) },
+                        Satir(c("Arkaya gönder"), R.drawable.s_asagi) { adim(b.sirala(s, -1)) },
+                        Satir(c("En arkaya gönder"), R.drawable.s_en_arka) { adim(b.sirala(s, -2)) },
+                    ), 4)
+                },
+                if (sekilli.isEmpty()) null else Satir(c("Şekli değiştir") + "...", R.drawable.s_sekil) {
+                    karoMenu(c("Şekli değiştir"), SEKIL_SIMGELERI.map { (k, simge, ad) ->
+                        Satir(ad(), simge, secili = sekilli.all { it.tur == k }) { adim(b.degistir(sekilli.map { sigdir(it.copy(tur = k, kagit = false)) })) }
+                    })
+                },
+                if (S.any { it.tur == "kalem" }) Satir(c("Kalem izini şekle çevir"), R.drawable.s_degnek) { sekleCevir() } else null,
+                Satir(c("Yer ve ölçü") + "...", R.drawable.s_olcu) { olcuPenceresi() },
+            ),
+            listOf(
+                Satir(c("Yatay çevir"), R.drawable.s_ayna_x) { cevir(0) },
+                Satir(c("Dikey çevir"), R.drawable.s_ayna_y) { cevir(1) },
+                Satir(c("Seçileni sığdır"), R.drawable.s_sigdir) { gorunum.sigdir(S) },
+            ),
+            hizli = listOfNotNull(
+                Satir(c("Kopyala"), R.drawable.s_kopyala) { kopyala() },
+                Satir(c("Kes"), R.drawable.s_makas) {
+                    kopyala()
+                    adim(b.sil(s), emptySet())
+                },
+                Satir(c("Biçimi kopyala"), R.drawable.s_damlalik) {
+                    bicim = S[0]
+                    bildir(c("Biçim kopyalandı. Başka öğeleri seçip “Biçimi yapıştır”a dokun."))
+                },
+                bicim?.let { x -> Satir(c("Biçimi yapıştır"), R.drawable.s_firca) { adim(b.degistir(S.map { bicimle(it, x) })) } },
+            ),
+        )
+    }
+
+    private var bicim: Oge? = null
+
+    private fun bicimle(o: Oge, x: Oge): Oge {
+        fun <A> al(k: String, benim: A, onun: A) = if (ilgili(k, o) && ilgili(k, x)) onun else benim
+        var y = o.copy(
+            cizgi = al("cizgi", o.cizgi, x.cizgi), dolgu = al("dolgu", o.dolgu, x.dolgu).ifEmpty { if (o.kagit) o.dolgu else "" }, doku = al("doku", o.doku, x.doku),
+            kalinlik = al("kalinlik", o.kalinlik, x.kalinlik), stil = al("stil", o.stil, x.stil), puruz = al("puruz", o.puruz, x.puruz), yuvarlak = al("yuvarlak", o.yuvarlak, x.yuvarlak),
+            dik = al("dik", o.dik, x.dik), ucBas = al("uc", o.ucBas, x.ucBas), ucSon = al("uc", o.ucSon, x.ucSon), tip = al("tip", o.tip, x.tip), boy = al("boy", o.boy, x.boy),
+            hiza = al("hiza", o.hiza, x.hiza), dikey = al("dikey", o.dikey, x.dikey), opaklik = al("opaklik", o.opaklik, x.opaklik),
+        )
+        if (y.dik != o.dik) y = y.noktali(listOf(o.mutlak.first(), o.mutlak.last())).copy(dirsek = 0.0)
+        return if (ilgili("tip", o)) sigdir(y) else y
+    }
+
+    /** Seçili kalem izlerini benzedikleri şekle çevirir. */
+    private fun sekleCevir() {
+        var b = gorunum.b
+        for (o in gorunum.secililer) if (o.tur == "kalem" && b.bul(o.id) != null) b = Tani.cevir(b, o.id, gorunum::bagBul) ?: b
+        if (b == gorunum.b) bildir(c("Bu iz bir şekle benzemiyor.")) else adim(b)
+    }
+
+    private fun cevir(i: Int) {
+        val s = gorunum.secim
+        val b0 = gorunum.b
+        if (gorunum.secililer.none { it.resim != null }) return adim(b0.cevir(s, i))
+        arkada(c("Resim çevrilemedi.")) {
+            val b = b0.cevir(s, i).let { y -> y.copy(ogeler = y.ogeler.map { if (it.id in s && it.resim != null) it.copy(resim = TahtaDepo.aynala(it.resim!!, i)) else it }) };
+            { if (gorunum.b === b0) adim(b) }
+        }
+    }
+
+    private fun hizaPenceresi() = AltPencere(this, c("Hizala ve dağıt")) { _ ->
+        val L = HIZALAR.map { (k, simge, ad) ->
+            Satir(ad(), simge) {
+                val (i, oran) = k.split(" ").let { it[0].toInt() to it[1].toDoubleOrNull() }
+                adim(if (oran == null) gorunum.b.dagit(gorunum.secim, i) else gorunum.b.hizala(gorunum.secim, i, oran))
+            }
+        }
+        // pencere açık kalır: art arda iki yönde hizalanır
+        addView(karolar(L.take(6), 3) {}, yer(DOLU, SARMA))
+        addView(karolar(L.drop(6), 2) {}, yer(DOLU, SARMA).bosluk(ust = dp(8)))
+    }.ac()
+
+    /** Seçimin yerini, ölçüsünü ve açısını sayıyla yazmak için; masaüstündeki OlcuPenceresi. Çoklu seçim oranını koruyarak büyür. */
+    private fun olcuPenceresi() {
+        val S = gorunum.secililer
+        val tek = S.singleOrNull()
+        val k = tek?.let { Kutu(it.x, it.y, it.x + it.w, it.y + it.h) } ?: kapsam(S)!!
+        val en = k.x1 - k.x0
+        val boy = k.y1 - k.y0
+        val alanlar = ArrayList<Pair<EditText, Double>>()
+        AltPencere(this, c("Yer ve ölçü")) { p ->
+            fun satir(vararg L: Triple<String, Double, Boolean>) = addView(dizi(false) {
+                for ((n, x) in L.withIndex()) addView(dizi(true) {
+                    val (ad, deger, acik) = x
+                    addView(yazi(ad, 13f, T.YAZI3))
+                    val q = EditText(context).apply {
+                        setText(java.math.BigDecimal(deger).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString())
+                        setTextColor(if (acik) T.YAZI else T.YAZI3)
+                        textSize = 16f
+                        isSingleLine = true
+                        isEnabled = acik
+                        contentDescription = ad
+                        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+                        filters = arrayOf(InputFilter.LengthFilter(9))
+                        background = yuvarlak(T.GIRDI, 10f, T.CIZGI)
+                        setPadding(dp(14), dp(10), dp(14), dp(10))
+                    }
+                    addView(q, yer(DOLU, SARMA).bosluk(ust = dp(4)))
+                    alanlar += q to (q.text.toString().toDoubleOrNull() ?: 0.0)
+                }, yer(0, SARMA, 1f).bosluk(sol = if (n > 0) dp(10) else 0, alt = dp(12)))
+            }, yer(DOLU, SARMA))
+            satir(Triple(c("Soldan"), k.x0, true), Triple(c("Üstten"), k.y0, true))
+            satir(Triple(c("Genişlik"), en, en >= 1 && tek?.tur != "yazi"), Triple(c("Yükseklik"), boy, boy >= 1 && tek != null && tek.tur != "yazi"), Triple(c("Açı"), tek?.aci ?: 0.0, tek != null && tek.noktalar.isEmpty() && tek.tur != "cerceve"))
+            addView(pencereDugmeleri(dugme(c("Uygula"), true) {
+                // dokunulmayan değer yuvarlanmasın diye yalnız değişenler yazılır
+                val yeni = alanlar.map { (q, ilk) -> q.text.toString().toDoubleOrNull()?.coerceIn(-SINIR, SINIR) ?: ilk }
+                val fark = alanlar.mapIndexed { i, (_, ilk) -> yeni[i] - ilk }
+                p.kapat()
+                val L = if (tek != null) {
+                    var o: Oge = tek
+                    if (fark[2] != 0.0 || fark[3] != 0.0) o = boyutla(o, if (fark[2] != 0.0) max(1.0, yeni[2]) else o.w, if (fark[3] != 0.0) max(1.0, yeni[3]) else o.h)
+                    listOf(sigdir(if (fark[4] != 0.0) o.copy(aci = yeni[4].mod(360.0)) else o))
+                } else if (fark[2] != 0.0) S.map { olcekle(it, max(1.0, yeni[2]) / en, N(k.x0, k.y0)) } else S
+                var b = gorunum.b
+                if (tek?.tur == "cerceve") b = b.tasi(b.icindekiler(setOf(tek.id)) - tek.id, fark[0], fark[1])
+                adim(b.degistir(L.map { it.copy(x = it.x + fark[0], y = it.y + fark[1]) }))
+            }), yer(DOLU, SARMA))
+        }.ac()
+    }
+
+    // ---------- pano ----------
+
+    private fun secilenler(): List<Oge> = gorunum.b.let { b -> (gorunum.secim + b.icindekiler(gorunum.secim)).let { s -> b.ogeler.filter { it.id in s } } }
+
+    private fun kopyala() {
+        val L = secilenler()
+        pano = Belge(L, gorunum.b.zemin)
+        val s = L.map { it.metin }.filter { it.isNotEmpty() }.joinToString("\n").take(20_000)
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(PANO, s.ifEmpty { "Tayf" }))
+    }
+
+    /** Tahtadan kopyalanan öğeler, yoksa panodaki resim ya da yazı. */
+    private fun yapistir(p: N) {
+        val k = getSystemService(ClipboardManager::class.java).primaryClip
+        val ic = pano
+        if (ic != null && (k == null || k.description.label == PANO)) return ortala(ic.ogeler.map { it.copy(cizgi = uyan(it.cizgi, gorunum.b.zemin), dolgu = uyan(it.dolgu, gorunum.b.zemin)) }, p)
+        val x = if (k != null && k.itemCount > 0) k.getItemAt(0) else null
+        val u = x?.uri?.takeIf { it.scheme == "content" && k!!.description.hasMimeType("image/*") }
+        if (u != null) return arkada(c("Yapıştırılamadı.")) {
+            val f = depo.foto(u);
+            { resimKoy(f) }
+        }
+        val s = x?.text?.toString()?.take(20_000)?.replace("\r\n", "\n")?.replace("\t", "    ")
+        if (s.isNullOrBlank() || k!!.description.label == PANO) return bildir(c("Panoda yapıştırılacak bir şey yok."))
+        ortala(listOf(sigdir(gorunum.yaziOgesi(p).copy(metin = s))), p)
+    }
+
+    /** Öğeleri p noktasını ortalayarak koyar. */
+    private fun ortala(L: List<Oge>, p: N) {
+        val m = kapsam(L)?.orta ?: return
+        val (b, idler) = gorunum.b.ekle(L.map { it.copy(kilitli = false) }, p.x - m.x, p.y - m.y)
+        aracSec("sec")
+        adim(b, idler)
+    }
+
+    // ---------- hazır şekiller ----------
+
+    private fun sekilPenceresi(p: N) {
+        yaziBitir()
+        val k = JSONObject(assets.open("akana.json").bufferedReader().use { it.readText() })
+        fun liste(a: JSONArray) = (0 until a.length()).map { a.getJSONArray(it) }.map { it.getString(0) to Dosya.oku(it.getJSONObject(1).toString()).ogeler }
+        val zemin = gorunum.b.zemin
+        AltPencere(this, c("Hazır şekiller")) { w ->
+            fun bolum(baslik: String, L: List<Pair<String, List<Oge>>>, sutun: Int, boy: Int, koy: (List<Oge>) -> Unit) {
+                addView(etiket(baslik), yer(DOLU, SARMA).bosluk(ust = dp(10)))
+                for (sira in L.chunked(sutun)) addView(dizi(false) {
+                    for ((n, x) in sira.withIndex()) addView(dizi(true) {
+                        val (ad, S) = x
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        background = dalga(yuvarlak(Color.parseColor(zemin), 12f, T.CIZGI), 12f)
+                        contentDescription = c(ad)
+                        addView(SekilOrnegi(context, S), yer(DOLU, boy))
+                        dugmeOl {
+                            w.kapat()
+                            koy(S)
+                        }
+                    }.let { kart -> dizi(true) {
+                        addView(kart, yer(DOLU, SARMA))
+                        addView(yazi(c(x.first), 11f, T.YAZI2).apply { gravity = Gravity.CENTER; maxLines = 2 }, yer(DOLU, SARMA).bosluk(ust = dp(4)))
+                    } }, yer(0, SARMA, 1f).bosluk(sol = if (n > 0) dp(8) else 0, alt = dp(10)))
+                    repeat(sutun - sira.size) { addView(View(context), yer(0, 1, 1f).bosluk(sol = dp(8))) }
+                }, yer(DOLU, SARMA))
+            }
+            bolum(c("Hazır tahtalar"), liste(k.getJSONArray("tahtalar")).map { (ad, L) -> ad to tahtaKur(L, zemin, ::c).map(::sigdir) }, 3, dp(64)) { tahtaKoy(it) }
+            val s = k.getJSONArray("sekiller")
+            for (i in 0 until s.length()) bolum(c(s.getJSONArray(i).getString(0)), liste(s.getJSONArray(i).getJSONArray(1)).map { (ad, L) -> ad to sekliHazirla(L, gorunum.stil, zemin, ::c) }, 4, dp(56)) { ortala(it, bosYer(p)) }
+        }.ac()
+    }
+
+    /** Art arda eklenenler üst üste binmesin. */
+    private fun bosYer(p: N): N {
+        var q = p
+        val dolu = gorunum.b.ogeler.map { it.orta }
+        while (dolu.any { uzaklik(it, q) < 15 }) q = N(q.x + 30, q.y + 30)
+        return q
+    }
+
+    /** Hazır tahtayı koyar; tahta doluysa öbür öğelerin sağına. */
+    private fun tahtaKoy(L: List<Oge>) {
+        val dolu = kapsam(gorunum.b.ogeler)
+        val yeni = kapsam(L)!!
+        val (b, idler) = gorunum.b.ekle(L, if (dolu == null) 0.0 else dolu.x1 + 120 - yeni.x0, if (dolu == null) 0.0 else dolu.y0 - yeni.y0)
+        aracSec("sec")
+        adim(b, emptySet())
+        gorunum.sigdir(b.ogeler.filter { it.id in idler })
+    }
+
+    private class SekilOrnegi(c: Context, private val L: List<Oge>) : View(c) {
+        private val cizer = Cizer { null }
+        override fun onDraw(k: Canvas) {
+            val s = kapsam(L) ?: return
+            val p = dp(8f)
+            val n = min(min((width - 2 * p) / max(s.x1 - s.x0, 1.0), (height - 2 * p) / max(s.y1 - s.y0, 1.0)), dp(0.5f).toDouble())
+            k.translate(width / 2f, height / 2f)
+            k.scale(n.toFloat(), n.toFloat())
+            k.translate(-s.orta.x.toFloat(), -s.orta.y.toFloat())
+            for (o in L) cizer.ciz(k, o)
+        }
     }
 
     private fun aktarPenceresi() {
@@ -707,18 +1047,12 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
         if (gorunum.b.ogeler.isEmpty()) return bildir(c("Tahta boş, önce bir şey çiz."))
         var saydam = false
         AltPencere(this, c("Dışa aktar")) { p ->
-            addView(yazi(c("Resim olarak"), 14f, T.YAZI2))
-            addView(Secmeli(context, listOf(c("Zeminiyle"), c("Arkası saydam")), 0) { saydam = it == 1 }.apply { setPadding(0, dp(8), 0, dp(8)) })
-            addView(dizi(false) {
-                addView(dugme(c("Galeriye kaydet"), true) { p.kapat(); pngYap(saydam, false) }, yer(0, dp(46), 1f).bosluk(sag = dp(10)))
-                addView(dugme(c("Paylaş")) { p.kapat(); pngYap(saydam, true) }, yer(0, dp(46), 1f))
-            })
-            addView(yazi(c("Tahta dosyası olarak"), 14f, T.YAZI2), yer(SARMA, SARMA).bosluk(ust = dp(20)))
-            addView(yazi(c("Bilgisayardaki Tayf'ta Akana açar, kaldığın yerden sürdürürsün."), 13f, T.YAZI3), yer(SARMA, SARMA).bosluk(ust = dp(2), alt = dp(8)))
-            addView(dizi(false) {
-                addView(dugme(c("Dosyaya kaydet")) { p.kapat(); dosyayaSor() }, yer(0, dp(46), 1f).bosluk(sag = dp(10)))
-                addView(dugme(c("Paylaş")) { p.kapat(); thtPaylas() }, yer(0, dp(46), 1f))
-            })
+            addView(etiket(c("Resim olarak")))
+            addView(Bolmeli(context, listOf(c("Zeminiyle"), c("Arkası saydam")), 0) { saydam = it == 1 }, yer(DOLU, SARMA).bosluk(alt = dp(10)))
+            addView(pencereDugmeleri(dugme(c("Paylaş")) { p.kapat(); pngYap(saydam, true) }, dugme(c("Galeriye kaydet"), true) { p.kapat(); pngYap(saydam, false) }), yer(DOLU, SARMA))
+            addView(etiket(c("Tahta dosyası olarak")), yer(DOLU, SARMA).bosluk(ust = dp(22)))
+            addView(yazi(c("Bilgisayardaki Tayf'ta Akana açar, kaldığın yerden sürdürürsün."), 13f, T.YAZI3), yer(SARMA, SARMA).bosluk(sol = dp(4), alt = dp(10)))
+            addView(pencereDugmeleri(dugme(c("Paylaş")) { p.kapat(); thtPaylas() }, dugme(c("Dosyaya kaydet")) { p.kapat(); dosyayaSor() }), yer(DOLU, SARMA))
         }.ac()
     }
 
@@ -820,11 +1154,19 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
         private val ZEMINLER = listOf("#ffffff", "#faf6ec", "#eef3f1", "#22252b", "#182420")
         private fun zeminAdlari() = listOf(c("Beyaz"), c("Krem"), c("Açık yeşil"), c("Koyu"), c("Koyu yeşil"))
         private fun renkAdlari() = listOf(c("Siyah"), c("Kırmızı"), c("Turuncu"), c("Yeşil"), c("Turkuaz"), c("Mavi"), c("Mor"))
+        private fun fosforAdlari() = listOf(c("Sarı"), c("Yeşil"), c("Pembe"), c("Turuncu"), c("Mavi"), c("Mor"), c("Kırmızı"))
         private fun dolguAdlari() = listOf(c("Kırmızı"), c("Sarı"), c("Yeşil"), c("Turkuaz"), c("Mavi"), c("Mor"))
         private val ARACLAR = listOf(
             Arac("sec", R.drawable.s_imlec) { c("Seç") }, Arac("kalem", R.drawable.s_kalem) { c("Kalem") }, Arac("silgi", R.drawable.s_silgi) { c("Silgi") },
             Arac("sekil", R.drawable.s_sekil) { c("Şekil") }, Arac("ok", R.drawable.s_ok) { c("Ok") }, Arac("cizgi", R.drawable.s_cizgi) { c("Çizgi") },
             Arac("yazi", R.drawable.s_yazi) { c("Yazı") }, Arac("not", R.drawable.s_not) { c("Not") }, Arac("resim", R.drawable.s_resim) { c("Resim") },
+        )
+        private const val PANO = "tayf-tahta"
+        private var pano: Belge? = null  // kopyalanan öğeler; tahtadan tahtaya da taşınır
+        private val HIZALAR = listOf(  // eksen ve oran; oranı olmayan aralıkları eşitler
+            Arac("0 0", R.drawable.s_hiza_sol) { c("Sola hizala") }, Arac("0 0.5", R.drawable.s_hiza_orta) { c("Yatayda ortala") }, Arac("0 1", R.drawable.s_hiza_sag) { c("Sağa hizala") },
+            Arac("1 0", R.drawable.s_hiza_ust) { c("Üste hizala") }, Arac("1 0.5", R.drawable.s_hiza_dikey) { c("Dikeyde ortala") }, Arac("1 1", R.drawable.s_hiza_alt) { c("Alta hizala") },
+            Arac("0 -", R.drawable.s_dagit_x) { c("Yatay aralıkları eşitle") }, Arac("1 -", R.drawable.s_dagit_y) { c("Dikey aralıkları eşitle") },
         )
         private val SEKIL_SIMGELERI = listOf(
             Arac("kutu", R.drawable.s_kutu) { c("Kutu") }, Arac("elips", R.drawable.s_daire) { c("Elips") }, Arac("baklava", R.drawable.s_baklava) { c("Eşkenar dörtgen") },
