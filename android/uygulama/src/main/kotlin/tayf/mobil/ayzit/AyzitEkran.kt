@@ -84,6 +84,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private var geri: View? = null
     private var ileri: View? = null
     private var hazirMi = false
+    private var ilkCizim = true
 
     internal var p = Ayar.BOS
         private set
@@ -487,10 +488,15 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         bekle.removeCallbacksAndMessages(null)
         val q = gorunen()
         val d = donusum(cizici.en, cizici.boy, q.kirp)
-        cizici.ciz(q, suruyor) { b, dagilim ->
+        val hizli = suruyor || ilkCizim  // ağır düzenleme açılırken ekran boş kalmasın: önce küçük kopya görünür
+        cizici.ciz(q, hizli) { b, dagilim ->
             tuval.dagilim = dagilim
             tuval.goster(b, d.en, d.boy)
-            if (!suruyor) {
+            if (ilkCizim) {
+                ilkCizim = false
+                if (!suruyor) ciz(false)
+            }
+            if (!hizli) {
                 cizici.once(q) { o -> if (gorunen().kirp == q.kirp) tuval.once = o }
                 netlestir()
             }

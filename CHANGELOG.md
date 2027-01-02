@@ -6,7 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
 ### Eklendi
 
-- **Ayzıt Android'de (deneme, 0.3):** telefonda ışık, ton eğrisi, renk, renk karışımı, tek renk, renklendirme, efekt, detay, kırpma, perspektif, objektif, kalibrasyon, hazır ayarlar, maskeler (fırça, doğrusal, dairesel, renk ve parlaklık aralığı; ekleme, çıkarma, kesiştirme) ve leke silme. Görünümü masaüstündeki Ayzıt gibi; alt menü açılıp kapanır, *Yan yana* ile ya da fotoğrafa basılı tutarak öncesini görürsün, ayarları bir fotoğraftan öbürüne kopyalarsın. Hesap ve ayarların adları masaüstüyle aynı: telefonda başladığın düzenlemeyi *Bilgisayarda sürdür* ile Tayf'ta açar, `.tayf` tarifini iki tarafta da kullanırsın. İzin istemez, internete bağlanmaz. Bilgisayarda yaptığın kişi, gökyüzü ve nesne maskeleri de telefonda açılır. LUT telefonda daha yok; öyle bir düzenlemeyi açarsan silinmeden durur.
+- **Ayzıt Android'de (deneme, 0.4):** telefonda ışık, ton eğrisi, renk, renk karışımı, tek renk, renklendirme, efekt, detay, kırpma, perspektif, objektif, kalibrasyon, hazır ayarlar, maskeler (fırça, doğrusal, dairesel, renk ve parlaklık aralığı; ekleme, çıkarma, kesiştirme) ve leke silme. Görünümü masaüstündeki Ayzıt gibi; alt menü açılıp kapanır, *Yan yana* ile ya da fotoğrafa basılı tutarak öncesini görürsün, ayarları bir fotoğraftan öbürüne kopyalarsın. Hesap ve ayarların adları masaüstüyle aynı: telefonda başladığın düzenlemeyi *Bilgisayarda sürdür* ile Tayf'ta açar, `.tayf` tarifini iki tarafta da kullanırsın. İzin istemez, internete bağlanmaz. Bilgisayarda yaptığın kişi, gökyüzü ve nesne maskeleri de telefonda açılır. LUT telefonda daha yok; öyle bir düzenlemeyi açarsan silinmeden durur.
 
 ## [2.42] - 2026-12-31
 
