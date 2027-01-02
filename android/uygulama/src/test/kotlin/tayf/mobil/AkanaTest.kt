@@ -21,6 +21,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -219,6 +220,111 @@ class AkanaTest {
         parmak(a, 500f to 1300f, 500f to 1600f)
         assertTrue(b(a).ogeler.none { it.tur == "kalem" })
         a.finish()
+    }
+
+    private fun pencerede(ad: String) {
+        val v = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        assertTrue(ad, hepsi(v).last { it.isClickable && (it.contentDescription == ad || (it as? TextView)?.text == ad) }.performClick())
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun pencereCek(ad: String) {
+        val v = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(4000, View.MeasureSpec.AT_MOST))
+        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b))
+        File(klasor, "akana-$ad.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun sekil(a: Activity, ad: String, bas: Pair<Float, Float>, son: Pair<Float, Float>) {
+        tikla(a, "Şekil")
+        tikla(a, ad)
+        parmak(a, bas, son)
+    }
+
+    @Test
+    fun `hizaya gelir, kilavuz kapaninca gelmez`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        sekil(a, "Kutu", 100f to 300f, 400f to 500f)
+        sekil(a, "Elips", 500f to 700f, 800f to 900f)
+        fun sol() = b(a).ogeler[1].x - b(a).ogeler[0].x
+        g.secimYaz(emptySet())
+        parmak(a, 502f to 800f, 302f + 7f - 200f to 1000f, kaldir = false)
+        assertEquals("sol kenarlar aynı hizada", 0.0, sol(), 1e-6)
+        cek(a, "7-kilavuz")
+        g.yaz(b(a))
+        tikla(a, "Geri al").also { tikla(a, "İleri al") }
+        g.kilavuzlu = false
+        parmak(a, 502f to 800f, 109f to 1000f)
+        assertTrue("${sol()}", abs(sol()) > 1)
+        g.oturtma = true
+        tikla(a, "Çizgi")
+        parmak(a, 333f to 1200f, 777f to 1400f)
+        for (p in b(a).ogeler.last().mutlak) for (v in listOf(p.x, p.y)) assertEquals(0.0, abs(v % 20.0).let { minOf(it, 20 - it) }, 1e-6)
+    }
+
+    @Test
+    fun `fosforlu kalem ve sekli duzeltme`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        tikla(a, "Fosforlu kalem")
+        cek(a, "8-fosforlu")
+        parmak(a, 150f to 600f, 900f to 600f)
+        b(a).ogeler.last().let { assertEquals(listOf("#ffe100", 12.0, 0.4), listOf(it.cizgi, it.kalinlik, it.opaklik)) }
+        tikla(a, "Fosforlu kalem")
+        assertEquals(1.0, g.stil.opaklik, 0.0)
+        g.duzelt = true
+        parmak(a, 200f to 800f, 800f to 810f, 790f to 1200f, 210f to 1190f, 204f to 812f)
+        assertEquals("kutu", b(a).ogeler.last().tur)
+        tikla(a, "Geri al")
+        assertEquals("kalem", b(a).ogeler.last().tur)
+        g.duzelt = false
+    }
+
+    @Test
+    fun `hazir sekil, pano, hizala, cevir, olcu`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        tikla(a, "Seç")
+        tikla(a, "Hazır şekiller")
+        pencereCek("9-hazir")
+        pencerede("Veritabanı")
+        assertEquals(2, b(a).ogeler.size)
+        assertEquals(2, g.secim.size)
+        tikla(a, "Öğe işlemleri")
+        pencereCek("10-islemler")
+        pencerede("Kopyala")
+        parmak(a, 900f to 300f)
+        a.bosaBasildi(tayf.cekirdek.tahta.N(900.0, 400.0))
+        pencerede("Yapıştır")
+        assertEquals(4, b(a).ogeler.size)
+        g.secimYaz(b(a).ogeler.map { it.id }.toSet())
+        tikla(a, "Hizala ve dağıt")
+        pencereCek("11-hizala")
+        pencerede("Sola hizala")
+        assertEquals(b(a).ogeler[0].x, b(a).ogeler[2].x, 1e-6)
+        tikla(a, "Öğe işlemleri")
+        pencerede("Dikey çevir")
+        g.secimYaz(setOf(b(a).ogeler[0].id))
+        tikla(a, "Öğe işlemleri")
+        pencerede("Yer ve ölçü...")
+        pencereCek("12-olcu")
+        pencerede("Uygula")
+        tikla(a, "Hazır şekiller".also { g.secimYaz(emptySet()) })
+        pencerede("Zihin haritası")
+        assertTrue(b(a).ogeler.size > 20)
+        cek(a, "13-zihin")
+        tikla(a, "Diğer")
+        pencereCek("15-diger")
+        pencerede("Zemin ve kılavuzlar...")
+        pencereCek("14-zemin")
+        pencerede("Noktalı zemin")
+        assertFalse(g.izgara)
+        pencerede("Noktalı zemin")
+        tikla(a, "Dışa aktar")
+        pencereCek("16-aktar")
     }
 
     @Test
