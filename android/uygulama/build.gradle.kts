@@ -13,6 +13,8 @@ android {
         targetSdk = 35
         versionCode = 6
         versionName = "0.6"
+        // Öykünücüde denemek için: -PtayfAbi=x86_64
+        ndk.abiFilters += providers.gradleProperty("tayfAbi").getOrElse("arm64-v8a")
     }
 
     // İmza anahtarı depoda durmaz. Yeri -PtayfAnahtar=... ile verilir; verilmezse sürüm imzasız çıkar.
@@ -26,7 +28,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard.pro")
             if (anahtar != null) signingConfig = signingConfigs.getByName("tayf")
         }
     }
@@ -35,6 +37,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    packaging.jniLibs.useLegacyPackaging = true  // sıkışık kalsın: APK 20 MB küçülür
     lint { abortOnError = true }
     testOptions.unitTests {
         isIncludeAndroidResources = true  // ekranlar telefonsuz açılıp denenir (Robolectric)
@@ -48,8 +51,15 @@ val yaziTipleri by tasks.registering(Sync::class) {
     from(rootProject.file("../tayf/yazi_tipi")) { include("Caveat-Regular.ttf", "Poppins-Regular.ttf", "Lora-Regular.ttf") }
     into(layout.buildDirectory.dir("yaziTipleri"))
 }
+
+// Kişi ve manzara modelleri de öyle
+val modeller by tasks.registering(Sync::class) {
+    from(rootProject.file("../tayf/model")) { include("kisi.onnx", "kisi-LISANS.txt", "manzara.onnx", "manzara-LISANS.txt") }
+    into(layout.buildDirectory.dir("modeller"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("modeller"))
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("yaziTipleri"))
-tasks.named("preBuild") { dependsOn(yaziTipleri) }
+tasks.named("preBuild") { dependsOn(yaziTipleri, modeller) }
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
@@ -57,6 +67,7 @@ kotlin {
 
 dependencies {
     implementation(project(":cekirdek"))
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")  // kişi ve manzara maskesi
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
 }

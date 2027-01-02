@@ -10,6 +10,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import tayf.cekirdek.Ayar
+import tayf.cekirdek.Bul
 import tayf.cekirdek.Katalog
 import tayf.cekirdek.Maske
 import tayf.cekirdek.Tanim
@@ -92,7 +93,7 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
         "cikar" -> c("Maskeden çıkar")
         "kesis" -> c("Yalnız kesiştiği yer")
         else -> c("Yeni maske")
-    }, (if (birles.isEmpty()) YENILER else TURLER).map { (tur, ad) -> Satir(ad(), simge(tur)) { ekle(tur, birles) } })
+    }, (if (birles.isEmpty()) YENILER else BULUNAN + TURLER).map { (tur, ad) -> Satir(ad(), simge(tur)) { ekle(tur, birles) } })
 
     private fun yeniGrup(g: List<Maske>) {
         sira = gruplar.size
@@ -101,6 +102,11 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
     }
 
     private fun ekle(tur: String, birles: String) {
+        when (tur) {
+            "kisi" -> return yerSor(c("Kişi"), Bul.KISI.keys, birles)
+            "manzara" -> return yerSor(c("Manzara"), Bul.MANZARA.keys - GOK, birles)
+            "gokyuzu" -> return bul(GOK, birles)
+        }
         if (tur == "minyatur") {
             yeniGrup(e.minyatur())
             sayfa = 3  // bulanıklığın çubuğu
@@ -112,20 +118,28 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
         val u = minOf(t.gorunenYer.height(), t.gorunenYer.width()) * 0.22f
         var m = Maske.yeni(tur, cev.fotografa(x, y)).copy(a = cev.fotografa(x, y - u), b = cev.fotografa(x, y + u), birles = birles)
         if (tur == "dairesel") m = m.copy(rx = (u * cev.piksel).coerceIn(0.005, 5.0), ry = (u * cev.piksel).coerceIn(0.005, 5.0))
-        sayfa = YER
         siliyor = false
+        koy(m, birles)
+        when (tur) {
+            "firca" -> e.bildir(c("Fotoğrafta istediğin yeri boya. İki parmakla yakınlaşırsın."))
+            "renk" -> renkSec()
+        }
+    }
+
+    private fun yerSor(baslik: String, yerler: Collection<String>, birles: String) = e.menu(baslik, yerler.map { ad -> Satir(c(ad), simge(if (ad in Bul.KISI) "kisi" else "manzara")) { bul(ad, birles) } })
+
+    private fun bul(yer: String, birles: String) = e.bul(yer) { m -> koy(m.copy(birles = birles), birles) }
+
+    private fun koy(m: Maske, birles: String) {
+        sayfa = YER
         goster = true
-        if (birles.isEmpty()) {
-            yeniGrup(listOf(m))
+        if (birles.isEmpty() || grup == null) {
+            yeniGrup(listOf(m.copy(birles = "")))
         } else {
             parca = grup!!.size
             grubuYaz { it + m }
         }
         e.panelKur()
-        when (tur) {
-            "firca" -> e.bildir(c("Fotoğrafta istediğin yeri boya. İki parmakla yakınlaşırsın."))
-            "renk" -> renkSec()
-        }
     }
 
     private fun renkSec() {
@@ -327,8 +341,10 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
             1 to listOf("pozlama", "kontrast", "parlak", "golge", "beyaz", "siyah"), 2 to listOf("sicaklik", "ton", "canlilik", "doygunluk", "ton_kay"),
             3 to listOf("doku", "netlik", "sis", "bulanik"), 4 to listOf("keskinlik", "gren_azalt"),
         )
+        const val GOK = "Gökyüzü"
+        val BULUNAN = listOf<Pair<String, () -> String>>("kisi" to { c("Kişi") }, "gokyuzu" to { c("Gökyüzü") }, "manzara" to { c("Manzara") })
         val TURLER = listOf<Pair<String, () -> String>>("firca" to { c("Fırça") }, "dogrusal" to { c("Doğrusal") }, "dairesel" to { c("Dairesel") }, "renk" to { c("Renk aralığı") }, "parlaklik" to { c("Parlaklık aralığı") })
-        val YENILER = TURLER + ("minyatur" to { c("Minyatür") })
+        val YENILER = BULUNAN + TURLER + ("minyatur" to { c("Minyatür") })
         val ISARET = mapOf("" to "", "ekle" to "+ ", "cikar" to "− ", "kesis" to "∩ ")
         fun simge(tur: String) = when (tur) {
             "firca" -> R.drawable.s_firca
@@ -336,6 +352,9 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
             "dairesel" -> R.drawable.s_elips
             "renk" -> R.drawable.s_damlalik
             "parlaklik" -> R.drawable.s_parlaklik
+            "kisi" -> R.drawable.s_kisi
+            "gokyuzu" -> R.drawable.s_gokyuzu
+            "manzara" -> R.drawable.s_manzara
             "minyatur" -> R.drawable.s_minyatur
             else -> R.drawable.s_maske
         }

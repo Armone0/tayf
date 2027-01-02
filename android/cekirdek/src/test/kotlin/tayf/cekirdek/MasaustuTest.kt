@@ -194,4 +194,35 @@ class MasaustuTest {
         for (i in 0 until cer.length()) cer.getJSONArray(i).let { k -> assertEquals(k.getInt(4) to k.getInt(5), Oneri.cerceveBoyu(k.getInt(0), k.getInt(1), k.getString(2), k.getInt(3)), "$k") }
         assertEquals(null, Lut.oku("LUT_3D_SIZE 2\n0 0 0"))
     }
+
+    @Test
+    fun `bulunan maskeler masaustuyle ayni`() {
+        fun sayilar(ad: String) = java.nio.ByteBuffer.wrap(File(klasor, ad).readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().let { b -> FloatArray(b.remaining()).also(b::get) }
+        val l = ornek.getJSONArray("bul")
+        for (n in 1..l.length()) {
+            val o = l.getJSONObject(n - 1)
+            val g = Bul.girdi(resim("bul$n.rgb", o.getInt("en"), o.getInt("boy")), Ayar.BOS)
+            var sira = 0
+            val kos = { x: FloatArray ->
+                val ad = o.getJSONArray("kos").getString(sira++)
+                val m = sayilar("$ad.girdi")
+                assertEquals(m.size, x.size)
+                val fark = x.indices.sumOf { abs(x[it] - m[it]).toDouble() } / x.size
+                println("$ad $fark")
+                assertTrue(fark < 0.005, ad)
+                sayilar("$ad.cikti")
+            }
+            val yer = o.getString("yer")
+            val d = if (yer in Bul.KISI) Bul.kisi(g, yer, kos) else Bul.manzara(g, yer, kos)
+            assertEquals(o.getJSONArray("kos").length(), sira, yer)
+            assertEquals(o.getBoolean("var"), d != null, yer)
+            if (d == null) continue
+            val m = File(klasor, "bul$n.maske").readBytes()
+            val fark = m.indices.sumOf { abs((m[it].toInt() and 255) / 255.0 - d.v[it]) } / m.size
+            println("$yer $fark")
+            assertTrue(fark < 0.004, yer)
+            val r = Maske.resimCoz(java.util.Base64.getDecoder().decode(Bul.maske(yer, d).png))!!
+            assertTrue(r.en == d.en && r.v.indices.all { abs(r.v[it] - d.v[it]) < 0.0021 }, "png")
+        }
+    }
 }

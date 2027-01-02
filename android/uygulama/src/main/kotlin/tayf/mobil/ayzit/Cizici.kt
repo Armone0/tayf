@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import tayf.cekirdek.Ayar
 import tayf.cekirdek.Bolge
+import tayf.cekirdek.Bul
 import tayf.cekirdek.Duzelt
 import tayf.cekirdek.Isle
 import tayf.cekirdek.Kaynak
@@ -22,6 +23,7 @@ import tayf.cekirdek.donusum
 import tayf.mobil.ortak.BitmapKaynak
 import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Fotograf
+import tayf.mobil.ortak.Zeka
 import tayf.mobil.ortak.bitmap
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -208,6 +210,26 @@ class Cizici(private val c: Context, private val uri: Uri) {
         if (!kapandi) yanIs.execute {
             val d = donusum(hizli.en, hizli.boy, k)
             Oneri.kirpma(Isle.isle(hizli, Ayar.BOS.ile(k.copy(kutu = Kirp.TAM))), d.en, d.boy, oran).let { ekranda { bitti(it) } }
+        }
+    }
+
+    /** Fotoğrafın bir yerini (Bul.KISI ya da Bul.MANZARA) bulup maske yapar; yoksa null. */
+    fun bul(p: Ayar, yer: String, bitti: (Result<Maske?>) -> Unit) {
+        if (!kapandi) yanIs.execute {
+            val m = try {
+                val g = Bul.girdi(kucuk, p)
+                val kisi = yer in Bul.KISI
+                Result.success(Zeka.kullan(c, if (kisi) "kisi.onnx" else "manzara.onnx") { kos -> if (kisi) Bul.kisi(g, yer, kos) else Bul.manzara(g, yer, kos) }?.let { Bul.maske(yer, it) })
+            } catch (e: ai.onnxruntime.OrtException) {
+                Result.failure(e)
+            } catch (e: IOException) {
+                Result.failure(e)
+            } catch (e: LinkageError) {  // telefonun işlemcisi desteklenmiyor
+                Result.failure(e)
+            } catch (e: OutOfMemoryError) {
+                Result.failure(e)
+            }
+            ekranda { bitti(m) }
         }
     }
 
