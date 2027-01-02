@@ -53,6 +53,11 @@ import tayf.cekirdek.tahta.Tani
 import tayf.cekirdek.tahta.IZGARA
 import tayf.cekirdek.tahta.HICBIRI
 import tayf.cekirdek.tahta.HEPSI
+import tayf.cekirdek.tahta.cerceveYap
+import tayf.cekirdek.tahta.kirp
+import tayf.cekirdek.tahta.kirpikKaydir
+import tayf.cekirdek.tahta.kirpmasiz
+import tayf.mobil.R
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.dp
 import kotlin.math.abs
@@ -77,6 +82,10 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         fun bosaBasildi(p: N)
         /** oge null ise p noktasında yeni yazı. */
         fun yaz(oge: Oge?, p: N)
+        /** Bağlantı simgesine dokunuldu. */
+        fun baglantiyaGit(o: Oge)
+        /** Yeni çerçevenin adı. */
+        fun cerceveAdi(n: Int): String
     }
 
     var b = Belge()
@@ -85,6 +94,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         private set
     var arac = "sec"
         set(v) {
+            cokluBitir()
             field = v
             kement = false
             fosforSec(false)
@@ -124,6 +134,35 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     /** Üstteki çubukların örttüğü yer; sığdırırken hesaba katılır. */
     var altPay = 0
 
+    /** Kırpılan resmin numarası. */
+    var kirpma: Int? = null
+        private set
+
+    fun kirpmayaBasla(no: Int) {
+        secimYaz(setOf(no))
+        kirpma = no
+        d.secimDegisti()
+        invalidate()
+    }
+
+    fun kirpmayiBitir() {
+        if (kirpma == null) return
+        kirpma = null
+        d.secimDegisti()
+        invalidate()
+    }
+
+    /** Her çizimden sonra çağrılır; küçük harita buna bakar. */
+    var cizildi: (() -> Unit)? = null
+    val mesgul get() = is_ != null || kistirma
+    val gorunen get() = Kutu(kay.x, kay.y, kay.x + width / n, kay.y + (height - altPay) / n)
+
+    /** p noktasını ekranın ortasına getirir. */
+    fun ortala(p: N) {
+        kay = N(p.x - width / n / 2, p.y - (height - altPay) / n / 2)
+        invalidate()
+    }
+
     private var n = dp(0.8f).toDouble()  // bir birimin pikseli
     private var kay = N(-40.0, -60.0)  // sol üst köşenin tahtadaki yeri
     private var sigacak = false
@@ -135,6 +174,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     private val bekle = Handler(Looper.getMainLooper())
 
     fun tahtada(x: Float, y: Float) = N(kay.x + x / n, kay.y + y / n)
+    internal fun ekranda(p: N) = ekranX(p) to ekranY(p)
     private fun ekranX(p: N) = ((p.x - kay.x) * n).toFloat()
     private fun ekranY(p: N) = ((p.y - kay.y) * n).toFloat()
     val ortasi get() = tahtada(width / 2f, (height - altPay) / 2f)
@@ -142,6 +182,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
 
     fun yaz(yeni: Belge, secilen: Set<Int> = secim) {
         is_ = null
+        coklu = null
         hedef = null
         kilavuz = emptyList()
         b = yeni
@@ -152,6 +193,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     fun secimYaz(s: Set<Int>) {
         if (s == secim) return
         secim = s
+        if (kirpma !in s) kirpma = null
         d.secimDegisti()
         invalidate()
     }
@@ -177,6 +219,16 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             kay = N(k.orta.x - width / n / 2, k.orta.y - (height - altPay) / n / 2)
         }
         tazele()
+    }
+
+    /** Öğeyi gösterir; yazısı okunamayacak kadar uzaktaysa yakınlaşır. */
+    fun bul(o: Oge) {
+        if (height > 0 && o.boy * n < dp(11f)) {
+            n = (dp(18f) / o.boy).coerceIn(EN_AZ, EN_COK)
+            ortala(o.orta)
+            tazele()
+        }
+        goster(o)
     }
 
     /** Öğe görünmüyorsa (örneğin klavye açılınca) onu görünen yere kaydırır. */
@@ -296,11 +348,42 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         k.drawColor(Color.parseColor(b.zemin))
         if (izgara && width > 0) izgaraCiz(k)
         if (k.isHardwareAccelerated && width > 0) katmanla(k) else ogeleriCiz(k, b.ogeler)
+        rozetleriCiz(k)
+        kirpma?.let(b::bul)?.takeIf { it.kirp != null }?.let { o -> ogeleriCiz(k, listOf(kirpmasiz(o).let { it.copy(opaklik = it.opaklik * 0.3) })) }  // kırpılan yer soluk görünür
         hedef?.let { h -> b.bul(h.id)?.let { hedefCiz(k, it) } }
         for ((p, q) in kilavuz) k.drawLine(ekranX(p), ekranY(p), ekranX(q), ekranY(q), cizgi(KILAVUZ, 1.25f))
         secimiCiz(k)
         (is_ as? Kementle)?.ciz(k)
+        coklu?.let { s ->
+            firca.reset()
+            firca.isAntiAlias = true
+            firca.color = T.VURGU
+            for (p in s.L) k.drawCircle(ekranX(p), ekranY(p), dp(4.5f), firca)
+        }
+        cizildi?.invoke()
     }
+
+    /** Bağlantısı olan öğenin sağ üstündeki simgenin ortası; dışa aktarılan resme girmez. */
+    private fun rozet(o: Oge) = kutusu(o).let { ekranX(N(it.x1, it.y0)) - dp(6f) to ekranY(N(it.x1, it.y0)) - dp(15f) }
+
+    private val rozetSimgesi by lazy { context.getDrawable(R.drawable.s_baglanti)!!.mutate() }
+
+    private fun rozetleriCiz(k: Canvas) {
+        for (o in b.ogeler) if (o.adres.isNotEmpty()) {
+            val (x, y) = rozet(o)
+            val r = dp(12f)
+            if (x < -r || y < -r || x > width + r || y > height + r) continue
+            firca.reset()
+            firca.isAntiAlias = true
+            firca.color = T.VURGU
+            k.drawCircle(x, y, r, firca)
+            rozetSimgesi.setTint(Color.parseColor("#1b1b1b"))
+            rozetSimgesi.setBounds((x - r * 0.62f).toInt(), (y - r * 0.62f).toInt(), (x + r * 0.62f).toInt(), (y + r * 0.62f).toInt())
+            rozetSimgesi.draw(k)
+        }
+    }
+
+    private fun rozetBul(x: Float, y: Float) = b.ogeler.lastOrNull { it.adres.isNotEmpty() && rozet(it).let { (a, c) -> hypot(a - x, c - y) < dp(20f) } }
 
     private var noktalar = FloatArray(0)
 
@@ -399,10 +482,10 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         fun kenarda(x: Double, y: Double) = dondur(N(x, y), N(0.0, 0.0), o.aci)
         for (sx in -1..1) for (sy in -1..1) {
             val kose = sx != 0 && sy != 0
-            val kenar = (sx == 0) != (sy == 0) && (o.tur in SEKILLER || o.tur in listOf("kalem", "cizgi", "cerceve")) && (if (sx != 0) 2 * h else 2 * w) > dp(72f)
+            val kenar = (sx == 0) != (sy == 0) && (o.tur in SEKILLER || o.tur in listOf("kalem", "cizgi", "cerceve") || o.id == kirpma) && (o.id == kirpma || (if (sx != 0) 2 * h else 2 * w) > dp(72f))
             if (kose || kenar || o.tur == "yazi" && sx != 0) kenarda(sx * w, sy * h).let { koy(BOY, o.orta, sx, sy, it.x.toFloat(), it.y.toFloat()) }
         }
-        if (o.tur != "cizgi" && o.tur != "cerceve") kenarda(0.0, -h - dp(28f)).let { koy(DONDUR, o.orta, kx = it.x.toFloat(), ky = it.y.toFloat()) }
+        if (o.tur != "cizgi" && o.tur != "cerceve" && o.id != kirpma) kenarda(0.0, -h - dp(28f)).let { koy(DONDUR, o.orta, kx = it.x.toFloat(), ky = it.y.toFloat()) }
         return L
     }
 
@@ -563,7 +646,9 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
                     KOL -> Kol(t.a)
                     else -> Nokta(t)
                 } else if (kement) Kementle(p)
+                else if (kirpma != null && b.bul(p, pay)?.id == kirpma) Kirpkay(p)
                 else {
+                    kirpmayiBitir()
                     val o = b.bul(p, pay)
                     if (o == null) Kaydir(x, y) else {
                         if (o.id !in secim) secimYaz(b.grubuyla(setOf(o.id)))
@@ -575,7 +660,8 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             "silgi" -> Silgiyle(p)
             "yazi" -> Kaydir(x, y)
             "not" -> Yeni(p, yeniOge("kutu", p).copy(dolgu = uyan(notRengi, b.zemin), doku = "duz", stil = "duz", kalinlik = 1.0, puruz = 0, yuvarlak = false, opaklik = 1.0, kagit = true))
-            else -> (if (oturtma && bagBul(arac, b, p, null) == null) izgarada(p) else p).let { Yeni(it, yeniOge(arac, it)) }
+            "cerceve" -> (if (oturtma) izgarada(p) else p).let { Yeni(it, cerceveYap(yeniOge(arac, it), d.cerceveAdi(b.ogeler.count { o -> o.tur == "cerceve" } + 1))) }
+            else -> if (coklu != null) Noktayla(p) else (if (oturtma && bagBul(arac, b, p, null) == null) izgarada(p) else p).let { Yeni(it, yeniOge(arac, it)) }
         }
         invalidate()
     }
@@ -594,7 +680,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             if (dokun(s, p, cift)) return
         }
         s.bitir()
-        if (b !== s.b0 && b != s.b0) d.degisti(b)
+        if (b !== s.b0 && b != s.b0 && coklu == null) d.degisti(b)
         s.sonra()
     }
 
@@ -602,6 +688,10 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     private fun dokun(s: Surukle, p: N, cift: Boolean): Boolean {
         when {
             arac == "yazi" -> yaziAc(p)
+            arac == "sec" && s !is Kementle && !cift && rozetBul(basX, basY) != null -> {
+                secimYaz(secimOnce)
+                d.baglantiyaGit(rozetBul(basX, basY)!!)
+            }
             arac == "sec" -> {
                 val o = b.bul(p, pay)
                 if (cift) {
@@ -621,7 +711,8 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     private fun yaziAc(p: N) {
         val o = b.bul(p, pay)
         if (o == null) d.yaz(null, p)
-        else if (o.tur != "resim" && o.tur != "kalem") d.yaz(o, p)
+        else if (o.tur == "resim") kirpmayaBasla(o.id)
+        else if (o.tur != "kalem") d.yaz(o, p)
     }
 
     // ---------- sürüklenen işler ----------
@@ -693,12 +784,21 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             val o = S[0]
             val dis = dp(5f) / n
             val q = yerel(o, p)
+            if (o.id == kirpma) {
+                b = b0.degistir(listOf(kirp(o, sx, sy, dondur(N(q.x - dis * sx, q.y - dis * sy), o.orta, o.aci))))
+                return
+            }
             val oranli = o.tur == "resim" || o.tur == "kalem" && sx != 0 && sy != 0 || o.tur == "yazi" && sy != 0
             var uc = dondur(N(q.x - dis * sx, q.y - dis * sy), o.orta, o.aci)
             if (o.aci == 0.0 && !oranli) uc = ucaYasla(uc, setOf(o.id), sx != 0, sy != 0)
             val y = boyla(o, sx, sy, uc, oranli)
             b = b0.degistir(listOf(sigdir(if (o.tur == "yazi" && sy == 0) y.copy(sarma = max(y.w, o.boy), boy = o.boy) else y)))  // yandan çekilen yazı satırlara bölünür
         }
+    }
+
+    /** Kırpılan resmi çerçevesinin içinde kaydırır. */
+    private inner class Kirpkay(private val ilk: N) : Surukle() {
+        override fun git(p: N, x: Float, y: Float) { b = b0.degistir(listOf(kirpikKaydir(S[0], p.x - ilk.x, p.y - ilk.y))) }
     }
 
     private inner class Dondur(private val ilk: N) : Surukle() {
@@ -782,16 +882,81 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         }
 
         override fun bitir() {
+            if (cizgi && !oynadi) coklu = Coklu(b0, o.copy(bas = bas), arrayListOf(ilk))  // dokunarak nokta nokta çizmeye başlar
             if (cizgi || oynadi) return
-            val (w, h) = if (o.kagit) NOT_BOYU to NOT_BOYU else if (o.tur == "elips") 140.0 to 140.0 else 180.0 to 110.0  // dokunulan yere hazır boyda şekil
+            val (w, h) = if (o.kagit) NOT_BOYU to NOT_BOYU else if (o.tur == "cerceve") 480.0 to 320.0 else if (o.tur == "elips") 140.0 to 140.0 else 180.0 to 110.0  // dokunulan yere hazır boyda şekil
             koy(o.copy(x = ilk.x - w / 2, y = ilk.y - h / 2, w = w, h = h))
         }
 
         override fun sonra() {
+            if (coklu != null) return d.secimDegisti()
             val y = b.bul(o.id) ?: return
             if (!d.aracBitti()) return
             secimYaz(setOf(o.id))
             if (o.kagit) d.yaz(y, ilk)
+        }
+    }
+
+    // Dokunarak çizilen çok noktalı ok ve çizgi: her dokunuş bir nokta koyar.
+    private class Coklu(val b0: Belge, var o: Oge, val L: ArrayList<N>)
+
+    private var coklu: Coklu? = null
+    val cokluMu get() = coklu != null
+
+    private fun cokluCiz(s: Coklu, L: List<N>) {
+        b = if (L.size < 2) s.b0 else s.b0.copy(ogeler = s.b0.ogeler + s.o.noktali(L)).oturt(setOf(s.o.id))
+    }
+
+    /** Son konan noktada bitirir; tek noktası varsa bırakır. */
+    fun cokluBitir() {
+        val s = coklu ?: return
+        coklu = null
+        hedef = null
+        if (s.L.size < 2) {
+            b = s.b0
+            return invalidate()
+        }
+        s.o = s.o.copy(son = if (s.L.size > 3 && s.L.first() == s.L.last()) null else bagBul(s.o.tur, s.b0, s.L.last(), s.o.bas))
+        cokluCiz(s, s.L)
+        d.degisti(b)
+        if (d.aracBitti()) secimYaz(setOf(s.o.id)) else d.secimDegisti()
+    }
+
+    /** Son noktayı geri alır. */
+    fun cokluGeri() {
+        val s = coklu ?: return
+        s.L.removeAt(s.L.size - 1)
+        s.o = s.o.copy(son = null)
+        if (s.L.isEmpty()) coklu = null
+        cokluCiz(s, s.L)
+        d.secimDegisti()
+        invalidate()
+    }
+
+    private inner class Noktayla(private var p: N) : Surukle() {
+        private val s = coklu!!
+        private var bitsin = false
+
+        init { git(p, 0f, 0f) }
+
+        override fun git(p: N, x: Float, y: Float) {
+            var q = p
+            val bag = bagBul(s.o.tur, s.b0, p, s.o.bas)
+            bitsin = false
+            if (s.o.tur == "cizgi" && s.L.size > 2 && uzaklik(p, s.L[0]) * n < dp(20f)) {  // başladığı yere dönen çizgi kapalı şekil olur
+                q = s.L[0]
+                bitsin = true
+            } else if (bag != null) bitsin = s.o.tur == "ok" else if (oturtma) q = izgarada(p)
+            s.o = s.o.copy(son = if (bitsin && s.o.tur == "cizgi") null else bag)
+            hedef = s.o.son
+            this.p = q
+            cokluCiz(s, s.L + q)
+        }
+
+        override fun bitir() {
+            if (uzaklik(p, s.L.last()) * n < dp(14f)) return cokluBitir()  // son noktaya yeniden dokunmak bitirir
+            s.L += p
+            if (bitsin || s.o.dik || s.L.size >= EN_COK_NOKTA) cokluBitir()
         }
     }
 

@@ -47,6 +47,8 @@ class Saglayici : ContentProvider() {
             "webp" -> "image/webp"
             "heic", "heif" -> "image/heif"
             "json" -> "application/json"
+            "pdf" -> "application/pdf"
+            "svg" -> "image/svg+xml"
             else -> "application/octet-stream"
         }
 

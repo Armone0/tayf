@@ -8,10 +8,12 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.provider.OpenableColumns
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import tayf.cekirdek.tahta.Belge
 import tayf.cekirdek.tahta.Dosya
+import tayf.cekirdek.tahta.Oge
 import tayf.cekirdek.tahta.Resim
 import tayf.mobil.ortak.Fotograf
 import java.io.ByteArrayOutputStream
@@ -56,8 +58,12 @@ class TahtaDepo(private val c: Context) {
         for (u in listOf("json", "tht", "jpg")) dosya(id, u).delete()
     }
 
-    /** Dışarıdan gelen .tht dosyası: adı ve içindekiler. */
-    fun gelen(u: Uri): Pair<String, Belge> {
+    class SvgDosyasi : IOException()
+
+    class Gelen(val ad: String, val b: Belge, val eksik: Int)
+
+    /** Dışarıdan gelen .tht ya da .excalidraw dosyası: adı, içindekiler ve alınamayan öğe sayısı. */
+    fun gelen(u: Uri): Gelen {
         val ad = try {
             c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         } catch (e: RuntimeException) {  // gönderen uygulamanın kusuru dosyayı açmaya engel olmasın
@@ -73,7 +79,38 @@ class TahtaDepo(private val c: Context) {
                 if (veri.size() > EN_COK) throw IOException("büyük")
             }
         }
-        return (ad ?: "").substringBeforeLast('.').trim().take(60) to Dosya.oku(veri.toString("UTF-8").removePrefix("\uFEFF"))
+        val s = veri.toString("UTF-8").removePrefix("\uFEFF")
+        if (s.take(2000).contains("<svg")) throw SvgDosyasi()
+        val adi = (ad ?: "").substringBeforeLast('.').trim().take(60)
+        if (!Regex("\"type\"\\s*:\\s*\"excalidraw\"").containsMatchIn(s.take(400))) return Gelen(adi, Dosya.oku(s), 0)
+        val (b, eksik) = Aktar.excalidrawOku(s)
+        return Gelen(adi, b, eksik)
+    }
+
+    // ---------- kendi şekillerin ----------
+
+    private val sekilDosyasi = File(c.filesDir, "tahta-sekiller.json")
+
+    /** Ad ve öğeler; biçimi masaüstündeki tahta-sekiller.json ile aynı. Bozuk şekil atlanır. */
+    fun sekiller(): List<Pair<String, List<Oge>>> = try {
+        val a = JSONObject(sekilDosyasi.readText()).getJSONArray("sekiller")
+        (0 until a.length()).mapNotNull { i ->
+            try {
+                a.getJSONObject(i).let { it.getString("ad") to Dosya.oku(it.getJSONObject("sekil").toString()).ogeler }.takeIf { it.second.isNotEmpty() }
+            } catch (e: Dosya.Bozuk) {
+                null
+            }
+        }
+    } catch (e: IOException) {
+        emptyList()
+    } catch (e: JSONException) {
+        emptyList()
+    }
+
+    fun sekilleriYaz(L: List<Pair<String, List<Oge>>>) {
+        val a = JSONArray()
+        for ((ad, S) in L.take(200)) a.put(JSONObject().put("ad", ad).put("sekil", JSONObject(Dosya.yaz(Belge(S)))))
+        tamYaz(sekilDosyasi, JSONObject().put("surum", 1).put("sekiller", a).toString())
     }
 
     class Foto(val resim: Resim, val en: Int, val boy: Int)

@@ -67,16 +67,22 @@ object Dosya {
     private val ALTI = Regex("#[0-9a-f]{6}([0-9a-f]{2})?")
     private val UC = Regex("#[0-9a-f]{3}")
 
-    private fun renk(x: Any?, yoksa: String): String {
+    internal fun renk(x: Any?, yoksa: String): String {
         var r = (x as? String)?.lowercase(java.util.Locale.ROOT) ?: ""
         if (UC.matches(r)) r = "#" + r.drop(1).map { "$it$it" }.joinToString("")
         return if (ALTI.matches(r)) r.take(7) else yoksa
     }
 
     private val ADRES = Regex("(https?://|mailto:)[^\\s]+|dosya:.+|oge:\\d{1,9}", RegexOption.IGNORE_CASE)
+    private val EPOSTA = Regex("[^\\s@:/]+@[^\\s@/]+\\.[^\\s@/]+")
+    private val SITE = Regex("[^\\s:/]+\\.[^\\s:/]{2,}([:/?#]\\S*)?")
+
+    /** Elle yazılan adres: başında https:// yoksa eklenir. Anlaşılmıyorsa boş. */
+    fun adresYazilan(x: String) = x.trim().let { adres(if (EPOSTA.matches(it)) "mailto:$it" else if (SITE.matches(it)) "https://$it" else it) }
+
     private fun adres(x: String) = x.trim().take(2000).let { a -> if (a.none { it.isISOControl() } && ADRES.matches(a)) a else "" }
 
-    private fun oge(d: JSONObject, resimler: HashMap<String, Resim>): Oge {
+    internal fun oge(d: JSONObject, resimler: HashMap<String, Resim>): Oge {
         val tur = d.getString("tur")
         require(tur in TURLER)
         fun s(ad: String, ilk: Double, az: Double = -SINIR, cok: Double = SINIR) = if (d.has(ad)) sayi(d.get(ad), az, cok) else ilk
