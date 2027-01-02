@@ -20,9 +20,9 @@ import moduller  # noqa: E402
 UYGULAMA = KOK / "android" / "uygulama" / "src" / "main"
 KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
-            "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif",
+            "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
             "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor")
-MOBIL_YOL = {"kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan
+MOBIL_YOL = {"kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "yildiz": "M10 2.500l2.300 4.900 5.200 0.700-3.800 3.700 0.900 5.300-4.600-2.600-4.600 2.600 0.900-5.300-3.800-3.700 5.200-0.700z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan
 
 
 def _sabit(dosya, ad):
@@ -235,9 +235,19 @@ def ornek_yaz(klasor):
             p["kirp"]["kutu"], p["kirp"]["aci"], p["kirp"]["dikey_p"] = [0.1, 0.2, 0.7, 0.95], 5.0, 20.0
             donus[-1][1].update(kutu=[0.1, 0.2, 0.7, 0.95], aci=5.0, dikey_p=20.0)
     h = {**islem.varsayilan(), **islem.HAZIR["Sinematik"]}
+    duz = []  # eğilmiş fotoğrafta bulunan düzeltme
+    for n, aci in enumerate((0.0, 6.0, -4.0)):
+        e = boy(1200)
+        g, y = e.shape[1], e.shape[0]
+        e = cv2.warpAffine(e, cv2.getRotationMatrix2D((g / 2, y / 2), aci, 1.25), (g, y), flags=cv2.INTER_CUBIC)
+        e.tofile(klasor / f"egik{n}.rgb")
+        duz.append({"dosya": f"egik{n}.rgb", "en": g, "boy": y, **{t: islem.duzelt(e, islem.varsayilan()["kirp"], t) for t in islem.DUZELT}})
+    k = islem.yeni_kopya({**islem.varsayilan(), "pozlama": 1.0, "yildiz": 3})  # aynı adımlar telefonda da aynı düzenlemeye varmalı
+    k = islem.yeni_kopya({**k, "pozlama": 2.0})
+    k = islem.kopyaya_gec({**k, "golge": 30.0}, 0)
     (klasor / "ornekler.json").write_text(json.dumps({
         "liste": liste, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
-        "beyaz": [islem.otomatik_beyaz(im, islem.varsayilan()["kirp"]), islem.beyaz_ayari(im, (0.3, 0.3))], "donus": donus,
+        "beyaz": [islem.otomatik_beyaz(im, islem.varsayilan()["kirp"]), islem.beyaz_ayari(im, (0.3, 0.3))], "donus": donus, "duzelt": duz, "kopya": [k, islem.kopya_sil(k, 0)],
         "yarim_sinematik": islem.hafiflet(h, 0.4)}, ensure_ascii=False), encoding="utf-8")
     (klasor / "tahta.json").write_text(json.dumps(tahta_ornekleri(), ensure_ascii=False), encoding="utf-8")
 

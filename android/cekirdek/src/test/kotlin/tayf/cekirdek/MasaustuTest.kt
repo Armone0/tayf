@@ -98,6 +98,38 @@ class MasaustuTest {
     }
 
     @Test
+    fun `duzlestirme masaustune yakin`() {
+        val l = ornek.getJSONArray("duzelt")
+        val kotu = ArrayList<String>()
+        for (i in 0 until l.length()) for (t in Duzelt.Tur.entries) {
+            val o = l.getJSONObject(i)
+            val k = resim(o.getString("dosya"), o.getInt("en"), o.getInt("boy"))
+            val n = System.nanoTime()
+            val y = Duzelt.bul(k, Ayar.BOS, t)
+            val b = o.optJSONObject(t.name.lowercase())
+            val s = "$i $t masaüstü ${b?.let { listOf(it.getDouble("aci"), it.getDouble("dikey_p"), it.getDouble("yatay_p")) }} telefon ${y?.let { listOf(it.aci, it.dikeyP, it.yatayP) }}"
+            println("$s ${(System.nanoTime() - n) / 1_000_000} ms")
+            if ((b == null) != (y == null) || b != null && (abs(b.getDouble("aci") - y!!.aci) > 0.7 || abs(b.getDouble("dikey_p") - y.dikeyP) > 6 || abs(b.getDouble("yatay_p") - y.yatayP) > 6)) kotu += s
+        }
+        assertEquals(emptyList(), kotu)
+    }
+
+    @Test
+    fun `kopyalar masaustuyle ayni`() {
+        var p = Ayar.BOS.ile("pozlama", 1.0).yildizla(3).yeniKopya()!!.ile("pozlama", 2.0).yeniKopya()!!.ile("golge", 30.0).kopyayaGec(0)
+        val beklenen = ornek.getJSONArray("kopya")
+        for (i in 0..1) {
+            val b = Ayar.oku(beklenen.getJSONObject(i))
+            assertEquals(b.kopyaAdlari, p.kopyaAdlari)
+            assertEquals(b.kopyaSirasi, p.kopyaSirasi)
+            for (n in b.kopyaAdlari.indices) for (ad in listOf("pozlama", "golge")) assertEquals(b.kopyayaGec(n)[ad], p.kopyayaGec(n)[ad], "$i $n $ad")
+            assertEquals(3, p.yildiz)
+            p = p.kopyaSil(0)
+        }
+        assertTrue(Ayar.BOS.yildizla(5).let { !it.duzenli && it.yildiz == 5 } && p.duzenli)
+    }
+
+    @Test
     fun `taninmayan ayar kaybolmaz`() {
         val d = JSONObject("""{"pozlama": 9, "sicaklik": "x", "maskeler": [{"tur": "dairesel"}], "yildiz": 4, "lut": "x.cube", "lut_guc": 50, "kirp": {"kutu": [0.5, 0, 0.4, 1], "aci": 3}}""")
         val p = Ayar.oku(d)

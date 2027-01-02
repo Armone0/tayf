@@ -53,7 +53,7 @@ class EkranTest {
         foto = File(c.cacheDir, "kopek.jpg")
         File("../../tayf/ders_foto/kopek.jpg").copyTo(foto, true)
         Fotograf.coz = { _, u, uzun ->
-            val b = BitmapFactory.decodeFile(u.path)
+            val b = BitmapFactory.decodeFile(u.path) ?: throw java.io.IOException(u.path)
             val k = uzun.toFloat() / maxOf(b.width, b.height)
             if (uzun == 0 || k >= 1) b else Bitmap.createScaledBitmap(b, Math.round(b.width * k), Math.round(b.height * k), true)
         }
@@ -280,6 +280,65 @@ class EkranTest {
         val png = java.util.Base64.getEncoder().encodeToString(o.toByteArray())
         val a = Ayar.oku(JSONObject("""{"maskeler": [{"tur": "resim", "ad": "Kişi", "png": "$png"}]}"""))
         assertEquals("resim", a.maskeler.single().tur)
+    }
+
+    @Test
+    fun `kutuphane toplu is yapar`() {
+        val adres = (1..4).map { n -> File(c.cacheDir, "k$n.jpg").also { foto.copyTo(it, true) }.let(Uri::fromFile) }
+        val a = Robolectric.buildActivity(tayf.mobil.ayzit.KutuphaneEkran::class.java).setup().get()
+        cek(a, "k0-bos")
+        val d = Depo(c)
+        a.ekle(adres + Uri.fromFile(File(c.cacheDir, "yok.jpg")))
+        bekle(a) { d.hepsi().size == 4 && d.hepsi().all { d.kucukResim(it.id).exists() } }
+        cizilsin(a)
+        val izgara = bul<android.widget.GridView>(a).single()
+        fun duzenle(v: View) { v.measure(View.MeasureSpec.makeMeasureSpec(v.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(v.height, View.MeasureSpec.EXACTLY)); v.layout(v.left, v.top, v.right, v.bottom) }
+        duzenle(a.window.decorView)
+        izgara.getChildAt(0).performLongClick()
+        cizilsin(a)
+        izgara.getChildAt(1).performClick()
+        cizilsin(a)
+        tikla(a, "Yıldız")
+        assertTrue(hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).first { it.contentDescription == "4" }.performClick())
+        bekle(a) { d.hepsi().count { it.ayar.yildiz == 4 } == 2 }
+        tikla(a, "Hazır ayar")
+        pencerede("Siyah beyaz")
+        bekle(a) { d.hepsi().count { it.ayar["doygunluk"] == -100.0 } == 2 }
+        cizilsin(a)
+        cek(a, "k1-secili")
+        tikla(a, "Dışa aktar")
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView.let { v ->
+            val b = Bitmap.createBitmap(1078, 900, Bitmap.Config.ARGB_8888)
+            v.measure(View.MeasureSpec.makeMeasureSpec(1078, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
+            v.layout(0, 0, 1078, 900)
+            v.draw(Canvas(b))
+            File(klasor, "k2-aktar.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        pencerede("PNG")
+        pencerede("Paylaş")
+        bekle(a) { tayf.mobil.ortak.Saglayici.klasor(c).list().orEmpty().size == 2 && shadowOf(a).peekNextStartedActivity() != null }
+        assertEquals(Intent.ACTION_CHOOSER, shadowOf(a).nextStartedActivity.action)
+        sayfa(a, "★ 3+")
+        cizilsin(a)
+        assertEquals(2, izgara.adapter.count)
+    }
+
+    @Test
+    fun `duzlestirme ve kopyalar`() {
+        yeniIs("yedi")
+        val a = ac("yedi")
+        cizilsin(a)
+        tikla(a, "Kırpma")
+        cizilsin(a)
+        tikla(a, "Dikleri düzelt")
+        cizilsin(a)
+        assertTrue("${Depo(c).oku("yedi")!!.ayar.kirp}", Depo(c).oku("yedi")!!.ayar.kirp.aci != 0.0)
+        cek(a, "k3-kirp")
+        tikla(a, "Diğer")
+        pencerede("Kopyalar...")
+        pencerede("Yeni kopya")
+        cizilsin(a)
+        assertEquals(listOf("Asıl", "Kopya 1"), Depo(c).oku("yedi")!!.ayar.kopyaAdlari)
     }
 
     /** Alt şeritte de aynı adda bölüm var; maskenin sayfası ondan önce gelir. */

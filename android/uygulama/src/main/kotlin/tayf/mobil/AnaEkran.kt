@@ -28,6 +28,7 @@ import android.widget.ScrollView
 import tayf.mobil.akana.AkanaEkran
 import tayf.mobil.akana.TahtaDepo
 import tayf.mobil.ayzit.AyzitEkran
+import tayf.mobil.ayzit.KutuphaneEkran
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Dil
@@ -177,15 +178,18 @@ class AnaEkran : Activity() {
 
     private fun sonlar() {
         liste.removeAllViews()
-        val isler = depo.hepsi()
-        isler.drop(SON_COK).forEach(depo::sil)
-        val hepsi = (isler.take(SON_COK).map { i ->
+        val isler = depo.hepsi(SON_COK)
+        val hepsi = (isler.map { i ->
             Son(i.ad, i.zaman, depo.kucukResim(i.id), 0, c("Listeden çıkar (fotoğrafın aslı silinmez)"), { startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, i.id)) }, { depo.sil(i) })
         } + tahtalar.hepsi().map { i ->
             Son(i.ad, i.zaman, tahtalar.kucukResim(i.id), R.drawable.s_tahta, c("Tahtayı sil"), { startActivity(AkanaEkran.ac(this, i.id)) }, { tahtalar.sil(i.id) })
         }).sortedByDescending { it.zaman }
         if (hepsi.isEmpty()) return
-        liste.addView(yazi(c("Son açılanlar"), 15f, kalin = true), yer(SARMA, SARMA).bosluk(alt = dp(10)))
+        liste.addView(dizi(false) {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(yazi(c("Son açılanlar"), 15f, kalin = true), yer(0, SARMA, 1f))
+            if (isler.isNotEmpty()) addView(dugme(c("Kütüphane"), false, R.drawable.s_resim) { startActivity(Intent(context, KutuphaneEkran::class.java)) }.apply { minHeight = 0 }, yer(SARMA, dp(36)))
+        }, yer(DOLU, SARMA).bosluk(alt = dp(10)))
         val sutun = if (resources.configuration.screenWidthDp >= 600) 5 else 3
         for (satir in hepsi.chunked(sutun)) liste.addView(dizi(false) {
             for (n in 0 until sutun) addView(satir.getOrNull(n)?.let(::kart) ?: View(context), yer(0, dp(if (sutun == 3) 112 else 130), 1f).bosluk(sag = if (n < sutun - 1) dp(8) else 0))
@@ -274,6 +278,6 @@ class AnaEkran : Activity() {
     }
 
     private companion object {
-        const val SON_COK = 30
+        const val SON_COK = 12  // kalanı Kütüphane'de
     }
 }

@@ -4,6 +4,7 @@ package tayf.cekirdek
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.max
 import kotlin.math.min
 
 /** Bir kaydırıcı: masaüstündeki (anahtar, etiket, en az, en çok, adım) beşlisi. */
@@ -136,6 +137,57 @@ class Ayar private constructor(
     fun maskelerle(m: List<Maske>) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put("maskeler", JSONArray(m.map { it.json() })))
     fun lekelerle(l: List<Leke>) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put("lekeler", JSONArray(l.map { it.json() })))
 
+    // ---------- yıldız ve kopyalar ----------
+
+    val yildiz get() = (diger.opt("yildiz") as? Number)?.toInt()?.coerceIn(0, 5) ?: 0
+    fun yildizla(n: Int) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put("yildiz", n.coerceIn(0, 5)))
+
+    /** Görüntüyü değiştiren bir ayar var mı? */
+    val duzenli get() = gorunum().let { g -> Katalog.tanimlar.keys.any { this[it] != 0.0 } || degisik(listOf("egri", "renkler", "maskeler", "lekeler", "kirp")) || !g.isNull("lut") }
+
+    /** Kopyanın sakladığı: yıldız, etiket gibi künye dışındaki her şey (masaüstündeki _gorunum). */
+    private fun gorunum() = json().also { d -> KUNYE.forEach { d.remove(it) } }
+
+    val kopyaSirasi get() = (diger.opt("kopya") as? Number)?.toInt()?.coerceIn(0, max(0, (diger.optJSONArray("kopyalar")?.length() ?: 1) - 1)) ?: 0
+    val kopyaAdlari: List<String> get() = kopyalar().map { it.first }
+
+    /** Bütün kopyalar, açık olanın güncel ayarıyla. Kopya yoksa boş. */
+    private fun kopyalar(): List<Pair<String, JSONObject>> {
+        val l = diger.optJSONArray("kopyalar") ?: return emptyList()
+        return List(l.length()) { i ->
+            val o = l.optJSONObject(i) ?: JSONObject()
+            o.optString("ad", "Kopya ${i + 1}") to if (i == kopyaSirasi) gorunum() else o.optJSONObject("ayar") ?: JSONObject()
+        }
+    }
+
+    private fun kopyala(l: List<Pair<String, JSONObject>>, acik: Int): Ayar {
+        val d = json()
+        if (l.isNotEmpty()) {
+            (d.keys().asSequence().toList() - KUNYE.toSet()).forEach { d.remove(it) }
+            val a = l[acik].second
+            for (k in a.keys()) d.put(k, a.get(k))
+        }
+        d.put("kopyalar", if (l.size > 1) JSONArray(l.map { (ad, a) -> JSONObject().put("ad", ad).put("ayar", a) }) else JSONArray())
+        return oku(JSONObject(d.put("kopya", if (l.size > 1) acik else 0).toString()))
+    }
+
+    /** Şimdiki hâlin kopyasını ekleyip açar; ilkinde bugünkü hâl "Asıl" olarak kalır. Yer kalmadıysa null. */
+    fun yeniKopya(): Ayar? {
+        val l = kopyalar().ifEmpty { listOf("Asıl" to gorunum()) }
+        if (l.size >= KOPYA_COK) return null
+        val ad = (1..KOPYA_COK).map { "Kopya $it" }.first { a -> l.none { it.first == a } }
+        return kopyala(l + (ad to gorunum()), l.size)
+    }
+
+    fun kopyayaGec(i: Int) = kopyala(kopyalar(), i)
+
+    /** Açık olan silinirse bir öncekine geçer; tek kopya kalınca liste boşalır. */
+    fun kopyaSil(i: Int): Ayar {
+        val p = if (i == kopyaSirasi) kopyayaGec(if (i > 0) i - 1 else 1) else this
+        val acik = p.kopyaSirasi
+        return p.kopyala(p.kopyalar().filterIndexed { n, _ -> n != i }, if (acik > i) acik - 1 else acik)
+    }
+
     /** Yalnız verilen ayarlar [h]'den alınır; "egri", "renkler" ve "kirp" de olur. */
     fun al(h: Ayar, adlar: Collection<String>): Ayar {
         val y = Ayar(deger + adlar.filter { it in Katalog.tanimlar }.associateWith { h[it] }, if ("egri" in adlar) h.egri else egri, if ("kirp" in adlar) h.kirp else kirp, diger)
@@ -236,6 +288,9 @@ class Ayar private constructor(
             )
             return Ayar(deger, egri, kirp, diger)
         }
+
+        private const val KOPYA_COK = 12
+        private val KUNYE = listOf("yildiz", "bayrak", "renk_etiketi", "etiket", "baslik", "not", "kopyalar", "kopya")
 
         fun duzMu(e: List<Pair<Double, Double>>) = e.size == 2 && e[0] == DUZ[0] && e[1] == DUZ[1]
     }

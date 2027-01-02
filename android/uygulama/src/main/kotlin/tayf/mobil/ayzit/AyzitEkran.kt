@@ -20,16 +20,15 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import org.json.JSONException
 import org.json.JSONObject
 import tayf.cekirdek.Ayar
+import tayf.cekirdek.Duzelt
 import tayf.cekirdek.Isle
 import tayf.cekirdek.Katalog
 import tayf.cekirdek.Kirp
@@ -41,7 +40,6 @@ import tayf.mobil.R
 import tayf.mobil.ortak.AltPencere
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Depo
-import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Is
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.SARMA
@@ -56,6 +54,7 @@ import tayf.mobil.ortak.dalga
 import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
+import tayf.mobil.ortak.dugmeOl
 import tayf.mobil.ortak.kokKur
 import tayf.mobil.ortak.komutlar
 import tayf.mobil.ortak.simgeDugme
@@ -180,8 +179,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             try {
                 depo.yaz(i)
                 if (kucukResim) {
-                    val b = cizici.kucukResim(i.ayar)
-                    depo.kucukResim(i.id).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                    depo.resimYaz(i.id, cizici.kapak(i.ayar))
                     Depo.resimYazildi?.invoke()
                 }
             } catch (e: IOException) {
@@ -219,7 +217,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             addView(View(context), yer(0, 1, 1f))
             yanYana = simgeDugme(R.drawable.s_oncesi, c("Yan yana")) { if (hazirMi) yanYanaSec(!tuval.yanYana) }.also(::addView)
             addView(simgeDugme(R.drawable.s_diger, c("Diğer")) { if (hazirMi) digerMenu() })
-            addView(dugme(c("Dışa aktar"), true, R.drawable.s_aktar) { if (hazirMi) kaydetPenceresi() }, yer(SARMA, dp(38)).bosluk(sol = dp(6)))
+            addView(dugme(c("Dışa aktar"), true, R.drawable.s_aktar) { if (hazirMi) disaAktarPenceresi(diskIs) { listOf(Is(is_.id, is_.uri, is_.ad, 0, p)) } }, yer(SARMA, dp(38)).bosluk(sol = dp(6)))
         }
         kutu = dizi(true) {
             setBackgroundColor(T.PANEL)
@@ -836,11 +834,28 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             addView(simgeDugme(R.drawable.s_cevir, c("Yatay çevir")) { kirp(p.kirp.cevir(true)) })
             addView(simgeDugme(R.drawable.s_cevir, c("Dikey çevir")) { kirp(p.kirp.cevir(false)) }.apply { rotation = 90f })
         })
+        addView(dugmeler(
+            dugme(c("Ufku düzelt")) { duzelt(Duzelt.Tur.UFUK) },
+            dugme(c("Dikleri düzelt")) { duzelt(Duzelt.Tur.DIKEY) },
+            dugme(c("İkisini de düzelt")) { duzelt(Duzelt.Tur.TAM) },
+        ))
         fun cubuk(ad: String, az: Double, adim: Double, deger: Double, yaz: (Double) -> Kirp) =
             addView(Kaydirici(context, ad, az, -az, adim) { v, s -> degistir(p.ile(yaz(v)), s) }.apply { this.deger = deger }, yer(DOLU, SARMA))
         cubuk(c("Eğiklik"), -45.0, 0.1, p.kirp.aci) { p.kirp.copy(aci = it) }
         cubuk(c("Dikey perspektif"), -100.0, 1.0, p.kirp.dikeyP) { p.kirp.copy(dikeyP = it) }
         cubuk(c("Yatay perspektif"), -100.0, 1.0, p.kirp.yatayP) { p.kirp.copy(yatayP = it) }
+    }
+
+    private fun duzelt(tur: Duzelt.Tur) {
+        val once = p
+        cizici.duzelt(p, tur) { k ->
+            if (k == null) return@duzelt bildir(c("Bu fotoğrafta düzeltmeye yetecek kadar belirgin çizgi bulunamadı."))
+            if (p != once || sekme != KIRP) return@duzelt  // bu arada başka bir şey değişti
+            oranSirasi = 0
+            tuval.oran = null
+            kirp(k)
+            panelKur()
+        }
     }
 
     private fun kirp(k: Kirp) {
@@ -863,6 +878,8 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             tuval.kutu = Kirp.TAM
             if (acik) panelKur()
         },
+        c("Yıldız ver...") to { yildizVer() },
+        c("Kopyalar...") to { kopyalar() },
         c("Ayarları kopyala...") to { kopyala() },
         c("Ayarları yapıştır") to { yapistir() },
         (if (tuval.histogram) c("Histogramı gizle") else c("Histogramı göster")) to {
@@ -909,14 +926,9 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     }
 
     private fun yapistir() {
-        val d = tercih().getString("pano", null)?.let { JSONObject(it) } ?: return bildir(c("Önce bir fotoğrafın ayarlarını kopyala."))
-        val adlar = d.getJSONArray("adlar").let { a -> List(a.length()) { a.getString(it) } }
-        degistir(p.al(Ayar.oku(d.getJSONObject("ayar")), adlar), false)
-        tuval.kutu = p.kirp.kutu
-        if (acik) panelKur()
+        val (a, adlar) = pano() ?: return bildir(c("Önce bir fotoğrafın ayarlarını kopyala."))
+        yerineKoy(p.al(a, adlar))
     }
-
-    private fun temizAd(s: String) = s.replace(Regex("[/\\\\:*?\"<>|]"), "_")
 
     /** Masaüstündeki "Paylaşmak için dosyaya kaydet" ile aynı biçim. LUT telefonda olmadığı için girmez. */
     private fun tarif(ad: String) = JSONObject().put("tayf_tarifi", 1).put("ad", ad).put("ayar", p.tarif().put("lut", JSONObject.NULL)).toString()
@@ -998,63 +1010,45 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         if (eksik.isNotEmpty()) bildir(c("Bu düzenlemede telefonun gösteremediği ayarlar var, bilgisayarda yerinde durur: %s").format(eksik.joinToString { c(it) }))
     }
 
-    private fun kaydetPenceresi() {
-        val boylar = listOf(0, 2048, 1080)
-        var boy = getSharedPreferences("ayar", Context.MODE_PRIVATE).getInt("boy", 0).coerceIn(boylar.indices)
-        AltPencere(this, c("Fotoğrafı kaydet")) { pencere ->
-            addView(yazi(c("Fotoğrafının aslı değişmez, yeni bir kopya oluşur."), 13f, T.YAZI3))
-            addView(Secmeli(context, listOf(c("Tam boy"), "2048 px", "1080 px"), boy) {
-                boy = it
-                getSharedPreferences("ayar", Context.MODE_PRIVATE).edit().putInt("boy", it).apply()
-            }.apply { setPadding(0, dp(12), 0, dp(12)) })
-            addView(dizi(false) {
-                addView(dugme(c("Paylaş")) {
-                    pencere.kapat()
-                    disaAktar(boylar[boy], true)
-                }, yer(0, SARMA, 1f))
-                addView(dugme(c("Galeriye kaydet"), true) {
-                    pencere.kapat()
-                    disaAktar(boylar[boy], false)
-                }, yer(0, SARMA, 1f).bosluk(sol = dp(10)))
-            })
-        }.ac()
+    private fun yerineKoy(a: Ayar) {
+        degistir(a, false)
+        tuval.kutu = p.kirp.kutu
+        if (acik) panelKur()
     }
 
-    private fun disaAktar(uzun: Int, paylas: Boolean) {
-        val cubuk = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progressTintList = ColorStateList.valueOf(T.VURGU)
+    private fun yildizVer() = yildizSor(p.yildiz) { degistir(p.yildizla(it), false) }
+
+    /** Aynı fotoğrafın başka düzenlemeleri; masaüstündeki Kopyalar bölümüyle aynı. */
+    private fun kopyalar(): Unit = AltPencere(this, c("Kopyalar")) { pencere ->
+        addView(yazi(c("Aynı fotoğrafın ikinci bir düzenlemesi. Fotoğraf dosyası çoğalmaz."), 13.5f, T.YAZI2), yer(DOLU, SARMA).bosluk(alt = dp(8)))
+        p.kopyaAdlari.forEachIndexed { i, ad ->
+            val secili = i == p.kopyaSirasi
+            addView(dizi(false) {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(yazi(c(ad), 15f, if (secili) T.VURGU else T.YAZI, secili).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = dalga(null, 8f)
+                    isSelected = secili
+                    dugmeOl {
+                        pencere.kapat()
+                        yerineKoy(p.kopyayaGec(i))
+                    }
+                }, yer(0, dp(48), 1f))
+                addView(simgeDugme(R.drawable.s_sil, c("Kopyayı sil")) {
+                    pencere.kapat()
+                    yerineKoy(p.kopyaSil(i))
+                    if (p.kopyaAdlari.isNotEmpty()) kopyalar()
+                })
+            })
         }
-        val pencere = AltPencere(this, c("Kaydediliyor...")) { addView(cubuk, yer(DOLU, SARMA)) }.kapatilamaz().ac()
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val i = Is(is_.id, is_.uri, is_.ad, 0, p)
-        val ad = temizAd(i.ad.substringBeforeLast('.')) + "-tayf.jpg"
-        fun bitti(f: () -> Unit) = runOnUiThread {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        addView(dugme(c("Yeni kopya"), true, R.drawable.s_yeni) {
             pencere.kapat()
-            if (!isDestroyed) f()
-        }
-        val uyg = applicationContext
-        diskIs.execute {
-            try {
-                val k = Saglayici.klasor(uyg)
-                k.listFiles()?.forEach { it.delete() }
-                val f = File(k, ad)
-                Fotograf.disaAktar(uyg, i, uzun, f) { o -> runOnUiThread { cubuk.progress = (o * 100).toInt() } }
-                if (!paylas) {
-                    Fotograf.galeriye(uyg, f, ad)
-                    f.delete()
-                }
-                bitti { if (paylas) Saglayici.paylas(this, listOf(f)) else bildir(c("Galeriye kaydedildi: Pictures/Tayf")) }
-            } catch (e: IOException) {
-                bitti { bildir(c("Fotoğraf kaydedilemedi. Telefonda yer kalmamış olabilir.")) }
-            } catch (e: SecurityException) {
-                bitti { bildir(c("Fotoğraf açılamadı. Silinmiş, taşınmış ya da bozuk olabilir.")) }
-            } catch (e: OutOfMemoryError) {
-                bitti { bildir(c("Bu fotoğraf tam boyda belleğe sığmadı. 2048 px seçip yeniden dene.")) }
-            }
-        }
-    }
+            p.yeniKopya()?.let {
+                yerineKoy(it)
+                bildir(c("%s açıldı. Yaptığın değişiklikler öteki kopyalara dokunmaz.").format(c(it.kopyaAdlari.last())))
+            } ?: bildir(c("Kopya için yer kalmadı, önce birini sil."))
+        }, yer(DOLU, SARMA).bosluk(ust = dp(12)))
+    }.ac().let { }
 
     companion object {
         const val ID = "is"

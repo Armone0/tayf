@@ -55,7 +55,7 @@ class Saglayici : ContentProvider() {
             val u = dosyalar.map { Uri.Builder().scheme("content").authority(a.packageName + ".paylas").appendPath(it.name).build() }
             val i = if (u.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, u[0])
             else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(u))
-            i.type = if (u.size == 1) turu(dosyalar[0].name) else "*/*"
+            i.type = if (u.size == 1) turu(dosyalar[0].name) else if (dosyalar.all { turu(it.name).startsWith("image/") }) "image/*" else "*/*"
             i.clipData = ClipData(ClipData.newRawUri("", u[0])).apply { u.drop(1).forEach { addItem(ClipData.Item(it)) } }
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             a.startActivity(Intent.createChooser(i, null))
