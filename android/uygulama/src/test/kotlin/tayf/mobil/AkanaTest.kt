@@ -36,8 +36,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tayf.cekirdek.tahta.Belge
 import tayf.cekirdek.tahta.Dosya
+import tayf.cekirdek.tahta.cerceveIci
 import tayf.cekirdek.tahta.N
 import tayf.mobil.akana.AkanaEkran
+import tayf.mobil.akana.Harita
 import tayf.mobil.akana.Cizer
 import tayf.mobil.akana.Gorunum
 import tayf.mobil.akana.TahtaDepo
@@ -325,6 +327,189 @@ class AkanaTest {
         pencerede("Noktalı zemin")
         tikla(a, "Dışa aktar")
         pencereCek("16-aktar")
+    }
+
+    @Test
+    fun `cerceve, sunum, secileni aktarma`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        sekil(a, "Kutu", 150f to 400f, 350f to 500f)
+        g.secimYaz(emptySet())
+        sekil(a, "Çerçeve", 100f to 300f, 900f to 800f)
+        val f = b(a).ogeler.last()
+        assertEquals(listOf("cerceve", "Çerçeve 1", "#8a9099"), listOf(f.tur, f.metin, f.cizgi))
+        cek(a, "17-cerceve")
+        sekil(a, "Çerçeve", 100f to 900f, 900f to 1400f)
+        a.onBackPressed()
+        tikla(a, "Diğer")
+        pencereCek("18-diger")
+        pencerede("Sunumu başlat")
+        val s = a.acikSunum!!.gorunum
+        s.layout(0, 0, 1080, 2100)
+        val r = Bitmap.createBitmap(1080, 2100, Bitmap.Config.ARGB_8888)
+        fun dokun(x: Float, sonra: Float = x) {
+            val t = SystemClock.uptimeMillis()
+            for ((tur, yer) in listOf(MotionEvent.ACTION_DOWN to x, MotionEvent.ACTION_MOVE to sonra, MotionEvent.ACTION_UP to sonra)) s.dispatchTouchEvent(MotionEvent.obtain(t, t, tur, yer, 900f, 0))
+        }
+        dokun(300f, 800f)
+        assertEquals(0, s.no)
+        s.draw(Canvas(r))
+        File(klasor, "akana-19-sunum.png").outputStream().use { r.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        dokun(800f)
+        assertEquals(1, s.no)
+        dokun(800f)
+        assertEquals("sonda kalır", 1, s.no)
+        dokun(100f)
+        assertEquals(0, s.no)
+        val c = b(a).ogeler[1]
+        val resim = Cizer.resme(b(a).cerceveIci(c), "#ffffff", 1.0, 4096, tayf.cekirdek.tahta.Kutu(c.x, c.y, c.x + c.w, c.y + c.h))
+        assertEquals(c.w, resim.width.toDouble(), 1.0)
+    }
+
+    @Test
+    fun `nokta nokta cizgi`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        tikla(a, "Çizgi")
+        for ((x, y) in listOf(200f to 400f, 600f to 400f, 600f to 800f)) parmak(a, x to y)
+        assertTrue(g.cokluMu)
+        cek(a, "20-nokta")
+        tikla(a, "Geri al")
+        parmak(a, 700f to 900f)
+        tikla(a, "Bitir")
+        assertEquals(3, b(a).ogeler.single().noktalar.size)
+        assertEquals("sec", g.arac)
+        tikla(a, "Geri al")
+        assertTrue("tek adımda geri alınır", b(a).ogeler.isEmpty())
+        tikla(a, "Çizgi")
+        for ((x, y) in listOf(200f to 400f, 600f to 400f, 600f to 800f, 205f to 402f)) parmak(a, x to y)
+        assertFalse(g.cokluMu)
+        assertTrue("başladığı yere dönen kapanır", b(a).ogeler.single().kapali)
+    }
+
+    @Test
+    fun `resim kirpma`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        a.resimKoy(TahtaDepo(c).foto(Uri.fromFile(File(c.cacheDir, "k.jpg").also { File("../../tayf/ders_foto/kopek.jpg").copyTo(it, true) })))
+        val o = b(a).ogeler.single()
+        tikla(a, "Resmi kırp")
+        cek(a, "21-kirpma")
+        val k = g.ekranda(tayf.cekirdek.tahta.N(o.x + o.w, o.y + o.h / 2))
+        parmak(a, k.first + 10f to k.second, k.first - 90f to k.second)
+        val y = b(a).ogeler.single()
+        assertTrue(y.w < o.w && y.h == o.h && y.kirp!!.x1 < 1 && y.kirp!!.x0 == 0.0)
+        cek(a, "22-kirpildi")
+        tikla(a, "Kırpmayı geri al")
+        assertEquals(null, b(a).ogeler.single().kirp)
+        tikla(a, "Bitti")
+        assertEquals(null, g.kirpma)
+    }
+
+    @Test
+    fun `arama, liste, baglanti, harita, renk`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        tikla(a, "Seç")
+        tikla(a, "Hazır şekiller")
+        pencerede("Haftalık plan")
+        tikla(a, "Diğer")
+        pencerede("Tahtada ara...")
+        hepsi(a.window.decorView).filterIsInstance<EditText>().last().setText("pazar")
+        assertEquals(1, g.secim.size)
+        assertTrue(metinler(a).contains("1/2"))
+        cek(a, "23-ara")
+        tikla(a, "Aramayı kapat")
+        tikla(a, "Diğer")
+        pencerede("Öğe listesi...")
+        pencereCek("24-liste")
+        pencerede("Cuma")
+        val no = g.secim.first()
+        tikla(a, "Öğe işlemleri")
+        pencerede("Bağlantı...")
+        pencereCek("25-baglanti")
+        val kutu = hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).filterIsInstance<EditText>().single()
+        kutu.setText("javascript:alert(1)")
+        pencerede("Kaydet")
+        assertEquals("", b(a).ogeler.first { it.id == no }.adres)
+        kutu.setText("ornek.com/a")
+        pencerede("Kaydet")
+        val o = b(a).ogeler.first { it.id == no }
+        assertEquals("https://ornek.com/a", o.adres)
+        a.baglantiyaGit(o)
+        assertEquals("https://ornek.com/a", shadowOf(a).nextStartedActivity.dataString)
+        a.baglantiyaGit(o.copy(adres = "dosya:C:\\a.exe"))
+        assertNull(shadowOf(a).nextStartedActivity)
+        val h = bul<Harita>(a)
+        g.hepsiniSigdir()
+        h.uyar()
+        assertEquals(View.INVISIBLE, h.visibility)
+        g.ortala(tayf.cekirdek.tahta.N(0.0, 0.0))
+        h.uyar()
+        assertEquals(View.VISIBLE, h.visibility)
+        sure(200)
+        cek(a, "26-harita")
+        tikla(a, "Kalem")
+        tikla(a, "Başka renk")
+        pencereCek("27-renk")
+        hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).filterIsInstance<EditText>().single().setText("#123abc")
+        pencerede("Uygula")
+        assertEquals("#123abc", g.stil.cizgi)
+    }
+
+    @Test
+    fun `bicimler ve kendi sekillerin`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        a.resimKoy(TahtaDepo(c).foto(Uri.fromFile(File(c.cacheDir, "k.jpg").also { File("../../tayf/ders_foto/kopek.jpg").copyTo(it, true) })))
+        sekil(a, "Kutu", 100f to 300f, 400f to 500f)
+        a.yaz(b(a).ogeler.last(), b(a).ogeler.last().orta)
+        bul<EditText>(a).setText("Ağ & çiğ <b>")
+        tikla(a, "Tamam")
+        sekil(a, "Ok", 400f to 400f, 900f to 300f)
+        a.yaz(b(a).ogeler.last(), b(a).ogeler.last().orta)
+        bul<EditText>(a).setText("evet")
+        tikla(a, "Tamam")
+        sekil(a, "Çerçeve", 60f to 200f, 700f to 600f)
+        fun yaz(i: AkanaEkran.Aktarma) = java.io.ByteArrayOutputStream().also { a.yazdir(i, b(a), g.secim, it) }.toByteArray()
+        val svg = String(yaz(AkanaEkran.Aktarma("svg")))
+        File(klasor, "akana-28.svg").writeText(svg)
+        val kok = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(svg.toByteArray())).documentElement
+        assertEquals("svg", kok.tagName)
+        assertTrue(kok.getElementsByTagName("path").length > 5 && kok.getElementsByTagName("image").length == 1)
+        assertEquals("<rect yok: arkası saydam", 0, Regex("<rect x=").findAll(String(yaz(AkanaEkran.Aktarma("svg", secili = true, saydam = true)))).count())
+        val ex = String(yaz(AkanaEkran.Aktarma("excalidraw")))
+        val u = Uri.parse("content://ornek/Plan.excalidraw")
+        shadowOf(c.contentResolver).registerInputStream(u, ByteArrayInputStream(ex.toByteArray()))
+        val geri = TahtaDepo(c).gelen(u)
+        assertEquals(0, geri.eksik)
+        assertEquals(b(a).ogeler.map { it.tur to it.metin }, geri.b.ogeler.map { it.tur to it.metin })
+        assertEquals(Dosya.yaz(b(a)), String(yaz(AkanaEkran.Aktarma("tht"))))
+        a.cerceveSayfalari(b(a)).single().let { s ->  // PDF yazıcısı Robolectric'te yok; sayfanın kendisi telefonda denenir
+            assertEquals(b(a).ogeler.last { it.tur == "cerceve" }.w, s.alan!!.x1 - s.alan!!.x0, 0.001)
+            assertTrue(s.ogeler.any { it.metin == "Ağ & çiğ <b>" })
+        }
+        tikla(a, "Dışa aktar")
+        pencerede("PDF")
+        pencereCek("29-aktar")
+        pencerede("Dosyaya kaydet")
+        assertEquals("application/pdf", shadowOf(a).nextStartedActivity.type)
+        g.secimYaz(setOf(b(a).ogeler[1].id))
+        tikla(a, "Öğe işlemleri")
+        pencerede("Şekillerime ekle...")
+        pencerede("Kaydet")
+        assertEquals("Ağ & çiğ <b>", TahtaDepo(c).sekiller().single().first)
+        g.secimYaz(emptySet())
+        tikla(a, "Hazır şekiller")
+        pencereCek("30-sekillerim")
+        pencerede("Ağ & çiğ <b>")
+        assertEquals(5, b(a).ogeler.size)
+        tikla(a, "Seç")
+        g.secimYaz(emptySet())
+        tikla(a, "Hazır şekiller")
+        assertTrue(hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).first { it.contentDescription == "Ağ & çiğ <b>" }.performLongClick())
+        pencerede("Sil")
+        assertTrue(TahtaDepo(c).sekiller().isEmpty())
     }
 
     @Test

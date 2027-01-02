@@ -16,6 +16,7 @@ import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import tayf.cekirdek.tahta.Kutu
 import tayf.cekirdek.tahta.Oge
 import tayf.cekirdek.tahta.Resim
 import tayf.cekirdek.tahta.SEKILLER
@@ -47,11 +48,18 @@ object Yazi {
     }
 
     class Duzen(val satirlar: List<String>, val x: FloatArray, val w: Double, val h: Double, private val tip: String, private val boy: Double) {
+        val kat get() = (boy / 100).toFloat()
+
+        /** Satırların çevresi, 100 piksellik yazıyla; kat ile küçülür. */
+        fun yollar(): List<Path> {
+            val t = TIPLER.getValue(tip)
+            return satirlar.mapIndexed { i, s -> Path().also { kalemler.getValue(tip).getTextPath(s, 0, s.length, x[i], t.ust + i * t.boy, it) } }
+        }
+
         fun ciz(k: Canvas, renk: Int) {
             val p = Paint(kalemler.getValue(tip))
             p.color = renk
             val t = TIPLER.getValue(tip)
-            val kat = (boy / 100).toFloat()
             k.save()
             k.scale(kat, kat)
             for ((i, s) in satirlar.withIndex()) k.drawText(s, x[i], t.ust + i * t.boy, p)
@@ -190,6 +198,9 @@ class Cizer(private val resim: (Resim) -> Bitmap?) {
         return Hazir(parcalar, d, yer).also { o.hazir = it }
     }
 
+    /** Öğenin yazısı ve öğenin köşesine göre yeri. */
+    fun yazisi(o: Oge) = hazirla(o).let { it.yazi to it.yaziYeri }
+
     private fun yol(v: Vurus) = Path().apply {
         val s = v.yol.sayi
         var i = 0
@@ -250,18 +261,24 @@ class Cizer(private val resim: (Resim) -> Bitmap?) {
             return RectF(k.x0.toFloat() - p, k.y0.toFloat() - p, k.x1.toFloat() + p, k.y1.toFloat() + p)
         }
 
-        /** Tek resim olarak. kat: bir birimin piksel karşılığı; uzun kenar enCok'u geçecekse küçülür. zemin null ise arkası saydam. */
-        fun resme(ogeler: List<Oge>, zemin: String?, kat: Double, enCok: Int): Bitmap {
+        /** Öğelerin dışa aktarılan alanı, çevresindeki boşlukla. */
+        fun alan(ogeler: List<Oge>): Kutu {
             val s = kapsam(ogeler)!!
             val p = KENAR + ogeler.maxOf { it.kalinlik } + (ogeler.filter { it.tur == "cerceve" }.maxOfOrNull { it.boy * 1.4 } ?: 0.0)
-            val w = s.x1 - s.x0 + 2 * p
-            val h = s.y1 - s.y0 + 2 * p
+            return Kutu(s.x0 - p, s.y0 - p, s.x1 + p, s.y1 + p)
+        }
+
+        /** Tek resim olarak. kat: bir birimin piksel karşılığı; uzun kenar enCok'u geçecekse küçülür. zemin null ise arkası saydam. alan verilirse yalnız orası. */
+        fun resme(ogeler: List<Oge>, zemin: String?, kat: Double, enCok: Int, alan: Kutu? = null): Bitmap {
+            val s = alan ?: alan(ogeler)
+            val w = s.x1 - s.x0
+            val h = s.y1 - s.y0
             val n = min(kat, enCok / max(w, h))
             val b = Bitmap.createBitmap(max(1, (w * n).roundToInt()), max(1, (h * n).roundToInt()), Bitmap.Config.ARGB_8888)
             val k = Canvas(b)
             if (zemin != null) k.drawColor(Color.parseColor(zemin))
             k.scale(n.toFloat(), n.toFloat())
-            k.translate((p - s.x0).toFloat(), (p - s.y0).toFloat())
+            k.translate(-s.x0.toFloat(), -s.y0.toFloat())
             val c = Cizer(Resimler::simdi)
             for (o in ogeler) c.ciz(k, o)
             return b

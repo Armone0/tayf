@@ -20,3 +20,9 @@ fun sekliHazirla(ogeler: List<Oge>, stil: Oge, zemin: String, ceviri: (String) -
 fun tahtaKur(ogeler: List<Oge>, zemin: String, ceviri: (String) -> String): List<Oge> = ogeler.map {
     it.copy(metin = if (it.metin.isEmpty()) "" else ceviri(it.metin), tohum = it.id * 7919L, cizgi = uyan(it.cizgi, zemin), dolgu = uyan(it.dolgu, zemin))
 }
+
+private const val CERCEVE = "#8a9099"
+
+/** Öğeyi adı ad olan çerçeve yapar. */
+fun cerceveYap(o: Oge, ad: String) =
+    o.copy(metin = ad.trim().split(Regex("\\s+")).joinToString(" "), cizgi = CERCEVE, dolgu = "", kalinlik = 1.5, opaklik = 1.0, tip = "duz", boy = 14.0, hiza = "sol")

@@ -7,6 +7,7 @@ import org.json.JSONObject
 import tayf.cekirdek.tahta.Bag
 import tayf.cekirdek.tahta.Belge
 import tayf.cekirdek.tahta.Dosya
+import tayf.cekirdek.tahta.Excalidraw
 import tayf.cekirdek.tahta.N
 import tayf.cekirdek.tahta.Oge
 import tayf.cekirdek.tahta.Resim
@@ -160,6 +161,21 @@ class TahtaTest {
         k.getJSONArray("tahtalar").forEachIndexed { i, x ->
             ayni("tahta $i", d.getJSONArray("tahtalar").getJSONObject(i).getJSONArray("ogeler"), JSONObject(Dosya.yaz(Belge(tahtaKur(belge(x), "#22252b") { it }))).getJSONArray("ogeler"))
         }
+    }
+
+    @Test
+    fun `excalidraw masaustuyle ayni`() {
+        val d = JSONObject(File(System.getProperty("ornek"), "sekil.json").readText()).getJSONObject("excalidraw")
+        val b = Dosya.oku(d.getJSONObject("tahta").toString())
+        val s = Excalidraw.yaz(b, { Excalidraw.Yazisi(1.5, 2.0, 30.0, 40.0, it.metin.uppercase()) }, { 600 to 400 })
+        ayni("yazılan", d.getJSONObject("yazilan"), JSONObject(s))
+        d.getJSONArray("okunan").forEachIndexed { i, x ->
+            val (c, eksik) = Excalidraw.oku((x as JSONArray).getString(0))
+            ayni("okunan $i", x.getJSONObject(1), JSONObject(Dosya.yaz(c)))
+            assertEquals(x.getInt(2), eksik)
+        }
+        for (x in listOf("", "[]", "{}", """{"type":"excalidraw"}""", """{"type":"excalidraw","elements":[5]}""")) assertFailsWith<Dosya.Bozuk>(x) { Excalidraw.oku(x) }
+        for (x in d.getJSONArray("adres")) assertEquals((x as JSONArray).getString(1), Dosya.adresYazilan(x.getString(0)), x.getString(0))
     }
 
     @Test
