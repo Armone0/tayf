@@ -60,7 +60,7 @@ private val DOGRUSAL = FloatArray(4097) { val x = it / 4096.0; (if (x <= 0.04045
 private val KOK = FloatArray(4098) { val x = it / 4096.0; (if (x > 0.008856) cbrt(x) else 7.787 * x + 16 / 116.0).toFloat() }
 
 /** sRGB (0..1) -> Lab, OpenCV'deki gibi. */
-private fun lab(r: Float, g: Float, b: Float, c: FloatArray) {
+internal fun lab(r: Float, g: Float, b: Float, c: FloatArray) {
     fun ac(v: Float): Float {
         val k = v.coerceIn(0f, 1f) * 4096
         val i = min(k.toInt(), 4095)

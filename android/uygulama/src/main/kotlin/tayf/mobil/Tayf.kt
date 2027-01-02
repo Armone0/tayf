@@ -14,6 +14,7 @@ class Tayf : Application() {
     override fun onCreate() {
         super.onCreate()
         tayf.cekirdek.Maske.resimCoz = ::maskeResmi
+        tayf.mobil.ortak.Lutlar.kur(this)
         // Masaüstüyle ortak bilgi: ayarlar, hazır ayarlar, temalar, İngilizce (testler/mobil_yap.py)
         val d = JSONObject(assets.open("tayf.json").bufferedReader().use { it.readText() })
         Katalog.kur(d)

@@ -92,9 +92,20 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
         "cikar" -> c("Maskeden çıkar")
         "kesis" -> c("Yalnız kesiştiği yer")
         else -> c("Yeni maske")
-    }, TURLER.map { (tur, ad) -> Satir(ad(), simge(tur)) { ekle(tur, birles) } })
+    }, (if (birles.isEmpty()) YENILER else TURLER).map { (tur, ad) -> Satir(ad(), simge(tur)) { ekle(tur, birles) } })
+
+    private fun yeniGrup(g: List<Maske>) {
+        sira = gruplar.size
+        parca = 0
+        gruplariYaz(gruplar + listOf(g))
+    }
 
     private fun ekle(tur: String, birles: String) {
+        if (tur == "minyatur") {
+            yeniGrup(e.minyatur())
+            sayfa = 3  // bulanıklığın çubuğu
+            return e.panelKur()
+        }
         val cev = e.cevirici()
         val t = e.tuval
         val (x, y) = t.ortasi
@@ -105,9 +116,7 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
         siliyor = false
         goster = true
         if (birles.isEmpty()) {
-            sira = gruplar.size
-            parca = 0
-            gruplariYaz(gruplar + listOf(listOf(m)))
+            yeniGrup(listOf(m))
         } else {
             parca = grup!!.size
             grubuYaz { it + m }
@@ -159,6 +168,13 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
                     sira = s + 1
                     e.panelKur()
                 },
+                Satir(c("Tersini ayrı maske yap"), R.drawable.s_ters) {  // dışarıda kalan yeri kaplar, ayarsız başlar
+                    val t = Maske.tersi(g)
+                    yeniGrup(listOf(t[0].copy(ad = c("%s tersi").format(ad(g, sira)).take(40), ayar = emptyMap(), egri = null)) + t.drop(1))
+                    sayfa = YER
+                    goster = true
+                    e.panelKur()
+                },
                 Satir(if (g[0].gizli) c("Maskeyi aç") else c("Maskeyi kapat"), R.drawable.s_goz) {
                     grubuYaz { x -> listOf(x[0].copy(gizli = !x[0].gizli)) + x.drop(1) }
                     e.panelKur()
@@ -187,7 +203,7 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
         parca = parca.coerceIn(0, maxOf(0, (grup?.size ?: 1) - 1))
         if (hepsi.isEmpty()) {
             addView(e.yazi(c("Maske, ayarı fotoğrafın yalnız bir yerine uygular."), 13.5f, T.YAZI2), yer(DOLU, SARMA).bosluk(dp(16), 0, dp(16), dp(8)))
-            TURLER.chunked(3).forEach { l ->
+            YENILER.chunked(3).forEach { l ->
                 addView(e.dizi(false) {
                     setPadding(dp(12), 0, dp(4), 0)
                     for (i in 0..2) addView(l.getOrNull(i)?.let { (tur, ad) -> karo(tur, ad()) { ekle(tur, "") } } ?: View(context), yer(0, dp(74), 1f).bosluk(sag = dp(8), alt = dp(8)))
@@ -242,13 +258,7 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
         dugmeOl(tik)
     }
 
-    /** Açık ya da kapalı duran düğme. */
-    private fun sec(ad: String, secili: Boolean, simge: Int, tik: () -> Unit) = e.dugme(ad, false, simge, tik).apply {
-        isSelected = secili
-        minHeight = 0
-        textSize = 13f
-        if (secili) background = e.dalga(e.yuvarlak(T.SECILI, 8f, T.VURGU), 8f)
-    }
+    private fun sec(ad: String, secili: Boolean, simge: Int, tik: () -> Unit) = e.sec(ad, secili, simge, tik)
 
     private fun cip(g: List<Maske>, i: Int) = sec(ad(g, i), i == sira, simge(g[0].tur)) {
         sira = i
@@ -318,6 +328,7 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
             3 to listOf("doku", "netlik", "sis", "bulanik"), 4 to listOf("keskinlik", "gren_azalt"),
         )
         val TURLER = listOf<Pair<String, () -> String>>("firca" to { c("Fırça") }, "dogrusal" to { c("Doğrusal") }, "dairesel" to { c("Dairesel") }, "renk" to { c("Renk aralığı") }, "parlaklik" to { c("Parlaklık aralığı") })
+        val YENILER = TURLER + ("minyatur" to { c("Minyatür") })
         val ISARET = mapOf("" to "", "ekle" to "+ ", "cikar" to "− ", "kesis" to "∩ ")
         fun simge(tur: String) = when (tur) {
             "firca" -> R.drawable.s_firca
@@ -325,6 +336,7 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
             "dairesel" -> R.drawable.s_elips
             "renk" -> R.drawable.s_damlalik
             "parlaklik" -> R.drawable.s_parlaklik
+            "minyatur" -> R.drawable.s_minyatur
             else -> R.drawable.s_maske
         }
     }

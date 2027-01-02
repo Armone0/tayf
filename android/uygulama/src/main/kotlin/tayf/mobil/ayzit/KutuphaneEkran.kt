@@ -118,7 +118,7 @@ class KutuphaneEkran : Activity() {
             setBackgroundColor(T.CUBUK)
             setPadding(dp(4), dp(4), dp(4), dp(4))
             for ((simge, ad, f) in listOf(
-                Triple(R.drawable.s_yildiz, c("Yıldız"), ::yildizla), Triple(R.drawable.s_kopyala, c("Yapıştır"), ::yapistir), Triple(R.drawable.s_filtre, c("Hazır ayar"), ::hazirUygula),
+                Triple(R.drawable.s_yildiz, c("İşaretle"), ::isaretle), Triple(R.drawable.s_kopyala, c("Yapıştır"), ::yapistir), Triple(R.drawable.s_filtre, c("Hazır ayar"), ::hazirUygula),
                 Triple(R.drawable.s_aktar, c("Dışa aktar"), ::disaAktar), Triple(R.drawable.s_sil, c("Kaldır"), ::cikar),
             )) addView(dizi(true) {
                 gravity = Gravity.CENTER
@@ -274,7 +274,12 @@ class KutuphaneEkran : Activity() {
         }
     }
 
-    private fun yildizla() = yildizSor(secilenler().map { it.ayar.yildiz }.distinct().singleOrNull() ?: 0) { n -> uygula(false) { it.yildizla(n) } }
+    /** Hepsinde aynı olan işaret seçili görünür. */
+    private fun isaretle() {
+        val l = secilenler().map { it.ayar }
+        fun ayni(f: (Ayar) -> Int) = l.map(f).distinct().singleOrNull() ?: 0
+        isaretSor(Ayar.BOS.yildizla(ayni { it.yildiz }).bayrakla(ayni { it.bayrak }).etiketle(ayni { it.etiket })) { f -> uygula(false, f) }
+    }
 
     private fun yapistir() {
         val (a, adlar) = pano() ?: return bildir(c("Önce bir fotoğrafın ayarlarını kopyala."))

@@ -138,7 +138,7 @@ Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasınd
 | `en.json` | Masaüstünün sözlüğünde olmayan telefon yazılarının İngilizcesi |
 | `assets/tayf.json`, `res/drawable/s_*.xml` | Elle yazılmaz: `python testler/mobil_yap.py` ayarları, hazır ayarları, temaları ve simgeleri masaüstünün kodundan alır |
 
-Düzenleme `.duzen.json`, hazır ayar `.tayf` olarak iki tarafta da açılır. Telefonun gösteremediği ayarlar (LUT, çekim ışığı) silinmeden taşınır. Akana'nın `.tht` dosyası iki tarafta aynıdır. `islem.py`'de ya da `tahta.py`'de bir hesap değişirse Kotlin'deki karşılığı da değişir, yoksa GitHub'daki Android işi düşer.
+Düzenleme `.duzen.json`, hazır ayar `.tayf` olarak iki tarafta da açılır. Telefonun gösteremediği ayarlar (çekim ışığı, telefonda bulunmayan LUT dosyası) silinmeden taşınır. Akana'nın `.tht` dosyası iki tarafta aynıdır. `islem.py`'de ya da `tahta.py`'de bir hesap değişirse Kotlin'deki karşılığı da değişir, yoksa GitHub'daki Android işi düşer.
 
 ```powershell
 python testler/mobil_yap.py ornek android/build/ornek   # masaüstünün örnek çıktıları
