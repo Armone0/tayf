@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
 import org.json.JSONObject
+import java.util.Locale
 
 fun Context.tercih(): SharedPreferences = getSharedPreferences("ayar", Context.MODE_PRIVATE)
 
@@ -23,6 +24,9 @@ object Dil {
         val k = c.tercih().getString("dil", "") ?: ""
         ingilizce = if (k.isEmpty()) c.resources.configuration.locales[0].language != "tr" else k == "en"
     }
+
+    /** Büyük harfe çevirmenin dili: Türkçede i, İ olur. */
+    val yerel: Locale get() = if (ingilizce) Locale.ENGLISH else Locale.forLanguageTag("tr")
 
     internal fun cevir(s: String) = if (ingilizce) en.optString(s, s) else s
 }

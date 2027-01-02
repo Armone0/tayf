@@ -11,6 +11,7 @@ import tayf.cekirdek.umay.Parca
 import tayf.cekirdek.umay.TasarimDosya
 import tayf.cekirdek.umay.Zemin
 import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -28,7 +29,7 @@ class UmayTest {
     fun dosya() {
         // Her alan başlangıcından başka: biri yazılmaz ya da okunmazsa belge eşit çıkmaz
         val dolu = Katman(7, Katman.FOTO, 1.0, 2.0, 3.0, 4.0, 5.0, "ad", 0.5, "Ekran", true, true, true, true, 3, listOf(Parca("M0 0L1 1", "foto"), Parca("", "#123456", "a\nb", 1.0, 2.0, 3.0, 4.0, "Lora", true, 5.0)),
-            50.0, 60.0, "#222222", 7.0, "#333333", 8.0, "#444444", "r.jpg", "m.png", 2, 0.1, 0.2, 1.5, "f", 40.0, "e", 30.0, mapOf("pozlama" to 0.5), "metin", "Lora", 20.0, true, true, "sol", 3.0, 99.0, "#555555", true)
+            50.0, 60.0, "#222222", 7.0, "#333333", 8.0, "#444444", "r.jpg", "m.png", 2, 0.1, 0.2, 1.5, "f", 40.0, "e", 30.0, mapOf("pozlama" to 0.5), "metin", "Lora", 20.0, true, true, "sol", 3.0, 99.0, "#555555", true, true)
         val bos = Katman(7, Katman.FOTO, 1.0, 2.0, 3.0, 4.0)
         for (f in Katman::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) && it.name !in listOf("id", "tur", "x", "y", "en", "boy") }) {
             f.isAccessible = true
@@ -36,6 +37,20 @@ class UmayTest {
         }
         val b = Belge(1080, 1920, Zemin("", "#ffffff", 30.0), listOf(dolu, bos))
         assertEquals(b, TasarimDosya.oku(TasarimDosya.yaz(b)))
+    }
+
+    @Test
+    fun buyukHarf() {
+        val tr = Locale.forLanguageTag("tr")
+        val k = Katman(0, Katman.YAZI, 0.0, 0.0, 1.0, 1.0, metin = "İyi ki varsın\nAli")
+        val b = k.buyukDegis(tr)
+        assertEquals("İYİ Kİ VARSIN\nALİ" to true, b.gorunen(tr) to b.buyukMu(tr))
+        assertEquals(k, b.buyukDegis(tr))
+        // Büyük yazılmış metin de kapanır; şablonlarda böyle yazılar var
+        val s = k.copy(metin = "DENEME\nİKİ")
+        assertTrue(s.buyukMu(tr))
+        assertEquals("Deneme\nİki", s.buyukDegis(tr).gorunen(tr))
+        assertTrue(!k.copy(metin = "2027").buyukMu(tr))
     }
 
     @Test

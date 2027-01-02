@@ -216,7 +216,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         tuval = Tuval(this).apply { histogram = tercih().getBoolean("histogram", true) }
         panel = FrameLayout(this)
         sekmeler = dizi(false) { setPadding(dp(6), dp(5), dp(6), dp(5)) }
-        for ((i, b) in BOLUMLER.withIndex()) sekmeler.addView(sekmeDugmesi(i, b), yer(dp(74), dp(58)))
+        for ((i, b) in BOLUMLER.withIndex()) sekmeler.addView(sekmeDugmesi(i, b).apply { minimumWidth = dp(74) }, yer(SARMA, dp(58)))  // uzun adın düğmesi genişler
         val ust = dizi(false) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(4), dp(10), dp(4))
@@ -282,6 +282,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private fun sekmeDugmesi(i: Int, b: Bolum) = FrameLayout(this).apply {
         addView(dizi(true) {
             gravity = Gravity.CENTER
+            setPadding(dp(6), 0, dp(6), 0)
             addView(ImageView(context).apply { setImageResource(b.simge) }, yer(dp(22), dp(22)))
             addView(yazi(b.ad(), 11f).tekSatir(), yer(SARMA, SARMA).bosluk(ust = dp(4)))
         }, FrameLayout.LayoutParams(DOLU, DOLU))

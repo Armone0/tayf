@@ -149,13 +149,14 @@ internal class ResimSeridi(c: Context, private val adlar: List<String>, private 
                         resim(i, this)
                     }, FrameLayout.LayoutParams(DOLU, DOLU))
                 }, yer(dp(boy), dp(boy)))
-                addView(context.yazi(ad, 11f, T.YAZI2).tekSatir().apply { gravity = Gravity.CENTER }, yer(DOLU, SARMA).bosluk(ust = dp(4)))
+                addView(context.yazi(ad, 11f, T.YAZI2).tekSatir(), yer(SARMA, SARMA).bosluk(sol = dp(4), ust = dp(4), sag = dp(4)))
+                minimumWidth = dp(boy + 6)  // uzun ad genişletir
                 contentDescription = ad
                 dugmeOl {
                     sec(i)
                     secildi(i)
                 }
-            }, yer(dp(boy + 6), SARMA).bosluk(sag = dp(4)))
+            }, yer(SARMA, SARMA).bosluk(sag = dp(4)))
         }
         sec(secili)
     }

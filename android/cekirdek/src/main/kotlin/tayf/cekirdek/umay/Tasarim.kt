@@ -5,6 +5,7 @@ package tayf.cekirdek.umay
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -42,9 +43,21 @@ data class Katman(
     val aralik: Double = 120.0, val kutuRenk: String = "",
     /** Genişliği elle verildi: yazı değişince daralıp genişlemez. */
     val sabit: Boolean = false,
+    /** Büyük harfle gösterilir; metin yazıldığı gibi kalır. */
+    val buyuk: Boolean = false,
 ) {
     /** Kenar ve gölge kalınlığının ölçüldüğü boy. */
     val olcu get() = if (tur == YAZI) punto else min(en, boy)
+
+    fun gorunen(dil: Locale) = if (buyuk) metin.uppercase(dil) else metin
+    fun buyukMu(dil: Locale) = buyuk || metin != metin.lowercase(dil) && metin == metin.uppercase(dil)
+
+    /** Büyük harfi açar, kapatır. Zaten büyük yazılmış metin kapatınca yalnız satır başlarında büyük kalır. */
+    fun buyukDegis(dil: Locale) = when {
+        !buyukMu(dil) -> copy(buyuk = true)
+        metin == metin.uppercase(dil) -> copy(buyuk = false, metin = metin.lowercase(dil).split("\n").joinToString("\n") { s -> s.replaceFirstChar { it.toString().uppercase(dil) } })
+        else -> copy(buyuk = false)
+    }
 
     fun tasi(dx: Double, dy: Double) = copy(x = x + dx, y = y + dy)
 
@@ -227,7 +240,7 @@ object TasarimDosya {
             Triple("fy", k.fy, b.fy), Triple("fk", k.fk, b.fk), Triple("filtre", k.filtre, b.filtre), Triple("filtre_guc", k.filtreGuc, b.filtreGuc), Triple("efekt", k.efekt, b.efekt),
             Triple("efekt_guc", k.efektGuc, b.efektGuc), Triple("metin", k.metin, b.metin), Triple("font", k.font, b.font), Triple("punto", k.punto, b.punto), Triple("kalin", k.kalin, b.kalin),
             Triple("italik", k.italik, b.italik), Triple("hiza", k.hiza, b.hiza), Triple("harf", k.harf, b.harf), Triple("aralik", k.aralik, b.aralik), Triple("kutu_renk", k.kutuRenk, b.kutuRenk),
-            Triple("sabit", k.sabit, b.sabit),
+            Triple("sabit", k.sabit, b.sabit), Triple("buyuk", k.buyuk, b.buyuk),
         )
     }
 
@@ -258,7 +271,7 @@ object TasarimDosya {
                 k.optString("filtre"), k.sayi("filtre_guc", b.filtreGuc), k.optString("efekt"), k.sayi("efekt_guc", b.efektGuc),
                 k.optJSONObject("ayar")?.let { a -> a.keys().asSequence().associateWith { a.sayi(it, 0.0) } } ?: emptyMap(),
                 k.optString("metin"), k.optString("font", b.font), k.sayi("punto", b.punto), k.optBoolean("kalin"), k.optBoolean("italik"), k.optString("hiza", b.hiza), k.sayi("harf", b.harf),
-                k.sayi("aralik", b.aralik), k.optString("kutu_renk"), k.optBoolean("sabit"),
+                k.sayi("aralik", b.aralik), k.optString("kutu_renk"), k.optBoolean("sabit"), k.optBoolean("buyuk"),
             )
         })
     }
