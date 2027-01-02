@@ -126,7 +126,7 @@ Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasınd
 
 ## Android uygulaması
 
-`android/` klasöründe, Kotlin ile, ek kitaplık olmadan. Şimdilik Ayzıt, Akana ve Umay var.
+`android/` klasöründe, Kotlin ile, ek kitaplık olmadan. Şimdilik Ayzıt, Akana, Umay ve Bitig var.
 
 | Yer | İşi |
 |---|---|
@@ -137,6 +137,8 @@ Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasınd
 | `uygulama/.../ayzit/` | Ayzıt'ın ekranı |
 | `uygulama/.../akana/` | Akana'nın ekranı; duran öğeler ekran kartında hazır katmanda tutulur |
 | `uygulama/.../umay/` | Umay: `Cizer` ekranı da dosyayı da çizer, `Tuval` parmakla düzenleme, `Resimler` filtreli fotoğrafların arka planda hesabı, `Paneller` araçların ayarları |
+| `uygulama/.../bitig/` | Bitig: PDF görüntüleyici. Paket yok, Android'in kendi okuyucusu (`Pdf.kt`); arama, seçme ve parola için Android 11 ve güncel sistem parçası gerekir. Okuyucuya yalnız `PdfIs`'in tek iş parçacığından dokunulur. Açılan PDF'in kopyası saklanır, aslına yazılmaz |
+| `uygulama/.../ortak/Gelen.kt` | Dışarıdan gelen dosyanın hangi modüle gideceği; yeni modülün dosya türü buraya eklenir |
 | `en.json` | Masaüstünün sözlüğünde olmayan telefon yazılarının İngilizcesi |
 | `assets/*.onnx` | Kişi ve manzara modelleri derlerken `tayf/model`'den kopyalanır. ONNX Runtime yalnız arm64 için eklenir; öykünücüde `-PtayfAbi=x86_64`. Paketin istediği internet izni `AndroidManifest.xml`'de kaldırılır, geri gelirse `EkranTest` düşer |
 | `assets/umay.json` | Elle yazılmaz: hazır boylar, şablonlar ve çıkartmalar; `testler/mobil_umay.py` masaüstündeki `tasarim.py` ve `tasarimsablon.py`'den alır, `mobil_yap.py` yazar |
