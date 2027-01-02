@@ -60,9 +60,7 @@
    "boy",
    "hiza",
    "dikey",
-   "opaklik"
-  ],
-  "sirada": [
+   "opaklik",
    "Çerçeve",
    "Sunumu başlat",
    "Resmi kırp",
@@ -73,6 +71,7 @@
    "Öğe listesi",
    "Küçük harita"
   ],
+  "sirada": [],
   "yok": {
    "Tahtayı kaydır": "İki parmakla kaydırılır.",
    "Yakınlaştır": "İki parmakla yapılır.",

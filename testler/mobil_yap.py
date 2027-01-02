@@ -24,9 +24,10 @@ KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
             "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
             "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi",
-            "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y",
-            "hedef", "gecmis", "minyatur", "lut", "izgara")
-MOBIL_YOL = {"olcu": "M3 7h14v6H3z M6 7v2.500 M9 7v3.500 M12 7v2.500 M15 7v2.500", "en_on": "M5 3.500h10 M10 17V7 M6 11l4-4 4 4", "en_arka": "M5 16.500h10 M10 3v10 M6 9l4 4 4-4",
+            "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "cerceve", "sunum", "ara", "harita", "carpi", "belge", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y",
+             "hedef", "gecmis", "minyatur", "lut", "izgara")
+MOBIL_YOL = {"sunum": "M2.500 4h15v10h-15z M8.500 6.500l4 2.500-4 2.500z M7 17h6", "harita": "M3 4h14v12H3z M9.500 9.500h5v4h-5z", "carpi": "M5 5l10 10 M15 5L5 15",
+             "olcu": "M3 7h14v6H3z M6 7v2.500 M9 7v3.500 M12 7v2.500 M15 7v2.500", "en_on": "M5 3.500h10 M10 17V7 M6 11l4-4 4 4", "en_arka": "M5 16.500h10 M10 3v10 M6 9l4 4 4-4",
              "noktalar": "M5 5h0.010 M10 5h0.010 M15 5h0.010 M5 10h0.010 M10 10h0.010 M15 10h0.010 M5 15h0.010 M10 15h0.010 M15 15h0.010", "histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
              "hedef": "M10 1.500v4.500 M7.800 3.700L10 1.500l2.200 2.200 M10 18.500v-4.500 M7.800 16.300L10 18.500l2.200-2.200 M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
              "izgara": "M3 3h6.500v8H3z M12 3h5v5h-5z M12 10.500h5V17h-5z M3 13.500h6.500V17H3z",
@@ -278,7 +279,32 @@ def sekil_ornekleri():
         zemin = ("#ffffff", "#22252b")[no % 2]
         hazir.append([zemin, json.loads(T.yaz(T.Belge(tuple(tahtasekil.hazirla(L, stil, zemin)))))])
     kurulan = [json.loads(T.yaz(T.Belge(tuple(tahtasekil.tahta_kur(kur, "#22252b"))))) for _, _, kur in tahtasekil.TAHTALAR]
-    return {"izler": izler, "kirpma": kirpma, "hazir": hazir, "tahtalar": kurulan}
+    return {"izler": izler, "kirpma": kirpma, "hazir": hazir, "tahtalar": kurulan, "excalidraw": excalidraw_ornekleri()}
+
+
+def excalidraw_ornekleri():
+    """Akana tahtaları .excalidraw olarak yazılıp geri okunur; bir de o programın kendi yazdığı gibi bir dosya."""
+    import tahta as T
+    O, B = T.Oge, T.Bag
+    L = [O(1, "kutu", 0, 0, 200, 100, 30.0, dolgu="#ffd8a8", doku="duz", metin="Bir\niki", grup=2, adres="https://ornek.com"), O(2, "baklava", 300, 20, 90, 90, yuvarlak=False, metin="a", hiza="sol", dikey="ust", tip="duz"),
+         T.noktali(O(3, "ok", bas=B(1, 0.5, 1.0, True), son=B(2, 0.4, 0.3), uc_son="ok", uc_bas="daire", metin="evet", stil="kesik"), [(100, 110), (200, 200), (320, 60)]),
+         T.noktali(O(4, "ok", dik=True, uc_son="ucgen", son=B(8, 0.5, 0.5)), [(0, 300), (50, 300), (50, 360), (120, 360)]), T.noktali(O(5, "cizgi", metin="ad", grup=2, bas=B(1, 0.1, 0.1)), [(5, 5), (80, 40), (90, 90)]),
+         T.noktali(O(6, "kalem", kalinlik=4.0, opaklik=0.4), [(0, 0), (5, 9), (12, 3)]), O(7, "yazi", 10, 400, 80, 36, metin="Yazı", sarma=80.0, hiza="sag", kilitli=True, adres="oge:1"),
+         T.noktali(O(8, "cizgi", dolgu="#b2f2bb"), [(0, 0), (40, 0), (40, 40), (0, 0)]), O(9, "resim", 500, 0, 60, 40, resim=b"\xff\xd8abc", kirp=(0.1, 0.2, 0.9, 1.0)), O(10, "elips", 510, 200, 20, 20, puruz=3, kagit=False),
+         T._cerceve(O(11, "cerceve", -20, -20, 480, 300), "İlk  çerçeve")]
+    b = T.oku(T.yaz(T.Belge(tuple(L), "#faf6ec")))
+    yazilan = T.excalidraw_yaz(b, lambda o: (1.5, 2.0, 30.0, 40.0, o.metin.upper()), lambda o: (600, 400)).decode()
+    temel = {"x": 10, "y": 20, "width": 100, "height": 50, "angle": 0.5, "strokeColor": "#1e1e1e", "backgroundColor": "transparent", "strokeWidth": 2, "roughness": 1, "opacity": 100, "seed": -7, "groupIds": [], "boundElements": None}
+    el = json.dumps({"type": "excalidraw", "version": 2, "elements": [
+        {**temel, "id": "a", "type": "rectangle", "roundness": {"type": 3}, "fillStyle": "solid", "link": "dosya:C:\\a.exe"}, {**temel, "id": "b", "type": "line", "points": [[0, 0], [50, -20], [90, 30]], "strokeStyle": "dotted"},
+        {**temel, "id": "c", "type": "arrow", "points": [[0, 0], [100, 50]], "startBinding": {"elementId": "a", "fixedPoint": [0.2, 0.9]}, "endBinding": {"elementId": "yok"}, "endArrowhead": "crowfoot_one", "startArrowhead": None, "strokeWidth": 0},
+        {**temel, "id": "d", "type": "text", "text": "iç", "originalText": "", "fontSize": 20, "fontFamily": 2, "containerId": "a", "verticalAlign": "bottom", "textAlign": "left"}, {**temel, "id": "s", "type": "ellipse", "isDeleted": True},
+        {**temel, "id": "e", "type": "text", "text": "dış", "fontSize": 20, "fontFamily": 5, "containerId": None, "autoResize": False, "textAlign": "center"}, {**temel, "id": "f", "type": "embeddable"},
+        {**temel, "id": "g", "type": "image", "fileId": "yok"}, {**temel, "id": "h", "type": "arrow", "points": [[0, 0]]}, {**temel, "id": "i", "type": "frame", "name": None, "opacity": None}, {**temel, "id": "j", "type": "freedraw", "points": [[0, 0], [9, 9]], "opacity": 0},
+        {**temel, "id": "k", "type": "text", "text": "kalemin", "fontSize": 10, "containerId": "j"}], "appState": {"viewBackgroundColor": "#fff"}, "files": {}})
+    okunan = [T.excalidraw_oku(x) for x in (yazilan, el)]
+    return {"tahta": json.loads(T.yaz(b)), "yazilan": json.loads(yazilan), "okunan": [[x, json.loads(T.yaz(c)), n] for x, (c, n) in zip((yazilan, el), okunan)],
+            "adres": [[x, T.adres_yazilan(x)] for x in ("ornek.com", " a@b.co ", "https://x.y/z?q=1", "javascript:alert(1)", "file:///a", "ornek.com:80/a b", "yok", "oge:5", "HTTP://A.B")]}
 
 
 def ornek_yaz(klasor):

@@ -299,6 +299,6 @@
   {"id": "10.2", "ad": "Telefonda başlayıp bilgisayarda sürdürme", "m": "ayzit", "d": "simdi", "bekler": ["10.1"], "not": "Telefondaki düzenleme bilgisayarda Ayzıt'ta açılır."},
   {"id": "10.3", "ad": "iPhone sürümü", "m": "ayzit", "d": "plan", "bekler": ["10.1"], "not": "Mac bilgisayar ve ücretli geliştirici hesabı gerekir.", "onay": "ücretli hesap"},
   {"id": "10.4", "ad": "Telefona Umay", "m": "tasarim", "d": "karar", "bekler": ["10.1"], "ilgili": ["tasarimmodul"], "not": "İlk sürüm tutarsa. Korkut ve video bilgisayarda kalır."},
-  {"id": "10.5", "ad": "Telefonda Akana (Android)", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"], "not": "Kalem, şekil, ok, yazı, not, resim, hizalama, şekil düzeltme ve hazır şekiller hazır, telefonda sınanıyor. Aynı tahta dosyası bilgisayarda da açılır. Sırada çerçeve ve sunum."}
+  {"id": "10.5", "ad": "Telefonda Akana (Android)", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"], "not": "Kalem, şekil, ok, yazı, not, resim, hazır şekiller, çerçeve, sunum, arama, PDF ve SVG hazır, telefonda sınanıyor. Aynı tahta dosyası bilgisayarda da açılır."}
 ]}
 ]}
