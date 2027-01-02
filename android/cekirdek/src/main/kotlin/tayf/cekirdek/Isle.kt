@@ -26,6 +26,8 @@ class Dizi(override val en: Int, override val boy: Int, val piksel: IntArray) : 
     }
 }
 
+internal class Renk(val r: FloatArray, val g: FloatArray, val b: FloatArray)
+
 /** Çıktının bir bölgesi: [x0, x1) x [y0, y1). */
 data class Bolge(val x0: Int, val y0: Int, val x1: Int, val y1: Int) {
     val en get() = x1 - x0
@@ -41,9 +43,8 @@ object Isle {
     const val TUVAL = 1600
     private val BOLGELER = listOf("golge", "orta", "parlak", "genel")
 
-    private class Renk(val r: FloatArray, val g: FloatArray, val b: FloatArray)
-
-    fun isle(kaynak: Kaynak, p: Ayar, bolge: Bolge? = null): IntArray {
+    fun isle(asil: Kaynak, p: Ayar, bolge: Bolge? = null): IntArray {
+        val kaynak = Mercek.duzelt(asil, p)
         val w = kaynak.en
         val h = kaynak.boy
         val olcek = max(w, h).toDouble() / TUVAL
@@ -57,9 +58,19 @@ object Isle {
         val boy = min(d.boy, (y1 + pay + 15) / 16 * 16) - Y0
         var c = al(kaynak, Matris.kaydir(-X0.toDouble(), -Y0.toDouble()) * d.M, en, boy)
 
+        // Kaynağın rengine bakar: ışık ayarı değişince seçim kaymaz
+        val noktalar = p.renkler.filter { it.etkili }
+        val alanlar = Array(noktalar.size) { renkMaskesi(c, en, boy, noktalar[it].renk, noktalar[it].yayilim / 100, olcek) }
+        val nPoz = FloatArray(noktalar.size) { (noktalar[it].parlaklik / 100 * 1.5 / 2.2).toFloat() }
+        val nDoy = FloatArray(noktalar.size) { (noktalar[it].doygunluk / 100).toFloat() }
+        val nTon = FloatArray(noktalar.size) { noktalar[it].ton.toFloat() }
+
+        if (p["sacak_mor"] != 0.0 || p["sacak_yesil"] != 0.0) Mercek.sacak(c, en, boy, p["sacak_mor"] / 100, p["sacak_yesil"] / 100, olcek)
         if (p["gren_azalt"] != 0.0 || p["renk_gren"] != 0.0) grenAzalt(c, en, boy, p["gren_azalt"] / 100, p["renk_gren"] / 100, olcek)
         if (p["cilt"] != 0.0) cilt(c, en, boy, p["cilt"] / 100, olcek)
         if (p["parilti"] != 0.0) parilti(c, en, boy, p["parilti"] / 100, olcek)
+
+        Mercek.kalibre(c, en, boy, p)
 
         fun var_(vararg ad: String) = ad.any { p[it] != 0.0 }
         fun y100(ad: String) = (p[ad] / 100).toFloat()
@@ -89,9 +100,9 @@ object Isle {
         val ht = renkTablosu(p, "t")
         val hd = renkTablosu(p, "d")
         val hp = renkTablosu(p, "p")
-        val doygunluk = max(1 + y100("doygunluk"), 0f)
+        val doygunluk = 1 + y100("doygunluk")
         val canlilik = y100("canlilik")
-        val renkVar = ht != null || hd != null || hp != null || var_("canlilik", "doygunluk")
+        val renkVar = ht != null || hd != null || hp != null || var_("canlilik", "doygunluk") || nDoy.any { it != 0f }
         val bolgeler = bolgeTablolari(p)
         val vinyet = if (!var_("vinyet")) null else {
             val us = 1.5 * 4.0.pow(-p["vinyet_gen"] / 100)
@@ -129,7 +140,13 @@ object Isle {
                     g += ek
                     b += ek
                 }
-                val k = if (golgeParlak == null) kazanc else kazanc * golgeParlak[(genis!!.v[i] * kazanc).coerceIn(0f, 1f)]
+                var kaz = kazanc
+                if (alanlar.isNotEmpty()) {
+                    var us = 0f
+                    for (n in alanlar.indices) us += alanlar[n][i] * nPoz[n]
+                    if (us != 0f) kaz *= 2f.pow(us)
+                }
+                val k = if (golgeParlak == null) kaz else kaz * golgeParlak[(genis!!.v[i] * kaz).coerceIn(0f, 1f)]
                 r *= k * kr
                 g *= k * kg
                 b *= k * kb
@@ -152,13 +169,28 @@ object Isle {
                         g = hsv[1]
                         b = hsv[2]
                     }
-                    var m = doygunluk * (1 + canlilik * (1 - doy))
+                    var tam = doygunluk
+                    for (n in alanlar.indices) tam += alanlar[n][i] * nDoy[n]
+                    var m = max(tam, 0f) * (1 + canlilik * (1 - doy))
                     if (hd != null) m *= 1 + hd[aci]
                     val l = parlaklik(r, g, b)
                     val q = if (hp == null) 1f else 2.0.pow(0.8 * hp[aci] * min(doy * 2, 1f)).toFloat()
                     r = (l + (r - l) * m) * q
                     g = (l + (g - l) * m) * q
                     b = (l + (b - l) * m) * q
+                }
+                for (n in alanlar.indices) if (nTon[n] != 0f) {  // karışım renkte yapılır: tonu ara değerlerden geçirmek kenarda gökkuşağı bırakırdı
+                    r = r.coerceIn(0f, 1f)
+                    g = g.coerceIn(0f, 1f)
+                    b = b.coerceIn(0f, 1f)
+                    val a = alanlar[n][i]
+                    if (a == 0f) continue
+                    hsvYap(r, g, b, hsv)
+                    hsv[0] = (hsv[0] + nTon[n] + 360) % 360
+                    rgbYap(hsv)
+                    r += (hsv[0] - r) * a
+                    g += (hsv[1] - g) * a
+                    b += (hsv[2] - b) * a
                 }
                 if (bolgeler != null) {
                     val l = parlaklik(r, g, b).coerceIn(0f, 1f)
@@ -193,11 +225,6 @@ object Isle {
     }
 
     private fun sekiz(v: Float) = (v.coerceIn(0f, 1f) * 255 + 0.5f).toInt()
-    private fun parlaklik(r: Float, g: Float, b: Float) = r * 0.299f + g * 0.587f + b * 0.114f
-
-    private fun parlaklikDuzlemi(c: Renk, en: Int, boy: Int) = Duzlem(en, boy).also { y ->
-        paralel(boy) { a, b -> for (i in a * en until b * en) y.v[i] = parlaklik(c.r[i], c.g[i], c.b[i]) }
-    }
 
     /** az..cok arasını eşit aralıklı değerlerden okuyan işlev: her pikselde üs almak yavaştır. */
     private class Tablo(az: Double, cok: Double, f: (Double) -> Double) {
@@ -272,14 +299,6 @@ object Isle {
     }
 
     private const val PAY8 = 1 / 255f
-
-    private fun kubik(x: Float, c: FloatArray) {
-        val a = -0.75f
-        c[0] = ((a * (x + 1) - 5 * a) * (x + 1) + 8 * a) * (x + 1) - 4 * a
-        c[1] = ((a + 2) * x - (a + 3)) * x * x + 1
-        c[2] = ((a + 2) * (1 - x) - (a + 3)) * (1 - x) * (1 - x) + 1
-        c[3] = 1 - c[0] - c[1] - c[2]
-    }
 
     // ---------- detay ----------
 
@@ -420,38 +439,6 @@ object Isle {
         }
     }
 
-    private fun hsvYap(r: Float, g: Float, b: Float, c: FloatArray) {
-        val v = max(r, max(g, b))
-        val fark = v - min(r, min(g, b))
-        c[2] = v
-        c[1] = if (v > 0) fark / v else 0f
-        c[0] = when {
-            fark <= 0f -> 0f
-            v == r -> 60 * (g - b) / fark
-            v == g -> 120 + 60 * (b - r) / fark
-            else -> 240 + 60 * (r - g) / fark
-        }.let { if (it < 0) it + 360 else it }
-    }
-
-    /** HSV dizisini yerinde RGB'ye çevirir. */
-    private fun rgbYap(c: FloatArray) {
-        val (h, s, v) = c
-        val k = h / 60
-        val i = floor(k).toInt()
-        val f = k - i
-        val p = v * (1 - s)
-        val q = v * (1 - s * f)
-        val t = v * (1 - s * (1 - f))
-        when (i % 6) {
-            0 -> { c[0] = v; c[1] = t; c[2] = p }
-            1 -> { c[0] = q; c[1] = v; c[2] = p }
-            2 -> { c[0] = p; c[1] = v; c[2] = t }
-            3 -> { c[0] = p; c[1] = q; c[2] = v }
-            4 -> { c[0] = t; c[1] = p; c[2] = v }
-            else -> { c[0] = v; c[1] = p; c[2] = q }
-        }
-    }
-
     // ---------- gren ----------
 
     private class Desen {
@@ -504,5 +491,72 @@ object Isle {
             "parlak" to sinirla((0.8 - p90) * 250, -60.0, 0.0), "golge" to sinirla((0.2 - p10) * 250, 0.0, 50.0),
             "beyaz" to sinirla((0.97 / acik - 1) * 400, -20.0, 40.0), "siyah" to sinirla((0.02 - koyu) / 0.15 * 100, -50.0, 0.0),
         )
+    }
+
+    // ---------- beyaz ayarı ----------
+
+    /** Kaynaktaki bir yerin (x, y; uzun kenara bölünmüş) ortalama rengi, 0..1; fotoğrafın dışıysa null. */
+    fun renkAl(asil: Kaynak, p: Ayar, x: Double, y: Double): List<Double>? {
+        val k = Mercek.duzelt(asil, p)
+        val L = max(k.en, k.boy)
+        val px = floor(x * L).toInt()
+        val py = floor(y * L).toInt()
+        if (px !in 0 until k.en || py !in 0 until k.boy) return null
+        val x0 = max(0, px - 2)
+        val y0 = max(0, py - 2)
+        val w = min(k.en, px + 3) - x0
+        val h = min(k.boy, py + 3) - y0
+        val c = IntArray(w * h).also { k.oku(x0, y0, w, h, it) }
+        return listOf(16, 8, 0).map { kanal -> c.sumOf { it shr kanal and 255 } / (255.0 * c.size) }
+    }
+
+    /** Dokunulan yerin rengini (renkAl) nötr gri yapan sıcaklık ve ton; çok koyu ya da patlamışsa null. */
+    fun beyazAyari(renk: List<Double>): Map<String, Double>? {
+        val (r, g, b) = renk
+        if (renk.min() < 0.04 || renk.max() > 0.985) return null
+        return beyaz(log2(b / r) / 0.7, log2(g / sqrt(r * b)) / 0.25)
+    }
+
+    private fun beyaz(s: Double, t: Double) = mapOf("sicaklik" to s, "ton" to t).mapValues { Math.rint(it.value.coerceIn(-1.0, 1.0) * 100) + 0.0 }
+
+    /** Işığın rengini fotoğrafın bütününden kestirip gideren sıcaklık ve ton; renk yoksa ya da ışık okunmuyorsa null. */
+    fun otomatikBeyaz(kaynak: Kaynak, p: Ayar): Map<String, Double>? {
+        val q = Ayar.BOS.ile(p.kirp).ile(listOf("bozulma", "sac_k", "sac_m").associateWith { p[it] })
+        val d = donusum(kaynak.en, kaynak.boy, p.kirp)
+        val piksel = isle(kaynak, q)
+        val k = min(1.0, 500.0 / max(d.en, d.boy))
+        val en = max(1, Math.rint(d.en * k).toInt())
+        val boy = max(1, Math.rint(d.boy * k).toInt())
+        val c = listOf(16, 8, 0).map { s -> Duzlem(d.en, d.boy, FloatArray(piksel.size) { (piksel[it] shr s and 255) * PAY8 }).kucult(en, boy) }
+        val n = en * boy
+        fun uc(i: Int, cok: Boolean) = if (cok) max(c[0].v[i], max(c[1].v[i], c[2].v[i])) else min(c[0].v[i], min(c[1].v[i], c[2].v[i]))
+        if ((0 until n).count { uc(it, true) - uc(it, false) < 0.01f } > 0.95 * n) return null  // siyah beyaz
+        val dolu = (0 until n).filter { uc(it, true) < 0.98f && uc(it, false) > 0.03f }  // patlamış ve kararmış yer ışığın rengini göstermez
+        if (dolu.size < 0.05 * n) return null
+        fun ortadan(v: List<Double>) = v.average().let { o -> v.map { it - o } }
+        fun kestir(k: List<Duzlem>, yer: List<Int>) = ortadan(k.map { z -> log2(yer.sumOf { z.v[it].toDouble().pow(6) } / yer.size) / 6 })
+        val kestirim = mutableListOf(kestir(c, dolu))
+        // Kenarlar: tek renk büyük bir yüzey (çim, gök) ışığın rengi sanılmasın
+        val ic = Duzlem(en, boy).also { z -> dolu.forEach { z.v[it] = 1f } }.uc(2, false).v.let { v -> v.indices.filter { v[it] > 0 } }
+        val kenar = c.map { it.gauss(1.0).kenar() }
+        if (ic.isNotEmpty() && ic.any { i -> kenar.any { it.v[i] > 0.01f } }) kestirim += kestir(kenar, ic)
+        var isik = List(3) { i -> kestirim.sumOf { it[i] } / kestirim.size }
+        val renk = dolu.map { i -> DoubleArray(3) { log2(c[it].v[i].toDouble()) } }
+        for (tur in 0 until 8) {  // bulunan ışıkta griye yakın duran yerlerle inceltilir
+            var toplam = 0.0
+            val gri = DoubleArray(3)
+            for (r in renk) {
+                val f = DoubleArray(3) { r[it] - isik[it] }
+                val o = f.average()
+                val a = Math.exp(-f.sumOf { (it - o) * (it - o) } / 0.02)
+                toplam += a
+                for (i in 0..2) gri[i] += r[i] * a
+            }
+            if (toplam / renk.size < 0.02) break
+            isik = ortadan(gri.map { it / toplam })
+        }
+        val (r, g, b) = isik.map { it * 0.8 }  // tam düzeltme akşam ışığını da silerdi
+        fun kis(v: Double, az: Double) = az * kotlin.math.tanh(v / az)  // büyük sapma çoğu zaman ışık değil konunun rengidir
+        return beyaz(kis((b - r) / 0.7, 0.6), kis((g - (r + b) / 2) / 0.25, 0.4))
     }
 }

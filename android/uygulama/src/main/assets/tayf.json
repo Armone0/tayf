@@ -441,7 +441,44 @@
     1
    ]
   ],
-  "diger": [
+  "objektif": [
+   [
+    "bozulma",
+    "Fıçı düzeltme",
+    -100,
+    100,
+    1
+   ],
+   [
+    "sac_k",
+    "Kırmızı saçılma",
+    -100,
+    100,
+    1
+   ],
+   [
+    "sac_m",
+    "Mavi saçılma",
+    -100,
+    100,
+    1
+   ],
+   [
+    "sacak_mor",
+    "Mor saçak",
+    0,
+    100,
+    1
+   ],
+   [
+    "sacak_yesil",
+    "Yeşil saçak",
+    0,
+    100,
+    1
+   ]
+  ],
+  "kalibrasyon": [
    [
     "kal_golge",
     "Gölgenin tonu",
@@ -490,42 +527,9 @@
     -100,
     100,
     1
-   ],
-   [
-    "bozulma",
-    "Fıçı düzeltme",
-    -100,
-    100,
-    1
-   ],
-   [
-    "sac_k",
-    "Kırmızı saçılma",
-    -100,
-    100,
-    1
-   ],
-   [
-    "sac_m",
-    "Mavi saçılma",
-    -100,
-    100,
-    1
-   ],
-   [
-    "sacak_mor",
-    "Mor saçak",
-    0,
-    100,
-    1
-   ],
-   [
-    "sacak_yesil",
-    "Yeşil saçak",
-    0,
-    100,
-    1
-   ],
+   ]
+  ],
+  "diger": [
    [
     "lut_guc",
     "LUT gücü",
@@ -593,6 +597,179 @@
   "vinyet_gen": "vinyet",
   "gren_boy": "gren"
  },
+ "nokta": [
+  [
+   "ton",
+   "Ton",
+   -180,
+   180,
+   1
+  ],
+  [
+   "doygunluk",
+   "Doygunluk",
+   -100,
+   100,
+   1
+  ],
+  [
+   "parlaklik",
+   "Parlaklık",
+   -100,
+   100,
+   1
+  ],
+  [
+   "yayilim",
+   "Yayılım",
+   0,
+   100,
+   1
+  ]
+ ],
+ "kopya": [
+  [
+   "Işık",
+   [
+    "pozlama",
+    "kontrast",
+    "parlak",
+    "golge",
+    "beyaz",
+    "siyah"
+   ]
+  ],
+  [
+   "Renk",
+   [
+    "sicaklik",
+    "ton",
+    "canlilik",
+    "doygunluk"
+   ]
+  ],
+  [
+   "Ton eğrisi",
+   [
+    "egri"
+   ]
+  ],
+  [
+   "Renk karışımı (HSL)",
+   [
+    "hsl_t0",
+    "hsl_t1",
+    "hsl_t2",
+    "hsl_t3",
+    "hsl_t4",
+    "hsl_t5",
+    "hsl_t6",
+    "hsl_t7",
+    "hsl_d0",
+    "hsl_d1",
+    "hsl_d2",
+    "hsl_d3",
+    "hsl_d4",
+    "hsl_d5",
+    "hsl_d6",
+    "hsl_d7",
+    "hsl_p0",
+    "hsl_p1",
+    "hsl_p2",
+    "hsl_p3",
+    "hsl_p4",
+    "hsl_p5",
+    "hsl_p6",
+    "hsl_p7",
+    "kal_golge",
+    "kal_t0",
+    "kal_d0",
+    "kal_t1",
+    "kal_d1",
+    "kal_t2",
+    "kal_d2",
+    "renkler"
+   ]
+  ],
+  [
+   "Renklendirme",
+   [
+    "rb_golge_t",
+    "rb_golge_d",
+    "rb_golge_p",
+    "rb_orta_t",
+    "rb_orta_d",
+    "rb_orta_p",
+    "rb_parlak_t",
+    "rb_parlak_d",
+    "rb_parlak_p",
+    "rb_genel_t",
+    "rb_genel_d",
+    "rb_genel_p",
+    "rb_denge"
+   ]
+  ],
+  [
+   "Detay ve efekt",
+   [
+    "doku",
+    "netlik",
+    "sis",
+    "keskinlik",
+    "kes_yari",
+    "kes_maske",
+    "gren_azalt",
+    "renk_gren",
+    "cilt",
+    "parilti",
+    "vinyet",
+    "vinyet_gen",
+    "gren",
+    "gren_boy"
+   ]
+  ],
+  [
+   "Objektif düzeltme",
+   [
+    "bozulma",
+    "sac_k",
+    "sac_m",
+    "sacak_mor",
+    "sacak_yesil"
+   ]
+  ],
+  [
+   "LUT",
+   [
+    "lut",
+    "lut_guc"
+   ]
+  ],
+  [
+   "Kırpma ve döndürme",
+   [
+    "kirp"
+   ]
+  ],
+  [
+   "Maskeler",
+   [
+    "maskeler"
+   ]
+  ],
+  [
+   "Leke düzeltmeleri",
+   [
+    "lekeler"
+   ]
+  ],
+  [
+   "Çekim ışığı (yalnız RAW)",
+   [
+    "cekim_isigi"
+   ]
+  ]
+ ],
  "yerel": [
   "kirp",
   "maskeler",
@@ -701,7 +878,8 @@
     "VURGU": "#e8a33d",
     "VURGU_UZERI": "#f2b65c",
     "VURGU_BASILI": "#cc8c2c",
-    "VURGU_YAZI": "#181818"
+    "VURGU_YAZI": "#181818",
+    "DAL": "#f0a23a"
    }
   },
   {
@@ -733,7 +911,8 @@
     "VURGU": "#e8a33d",
     "VURGU_UZERI": "#f2b65c",
     "VURGU_BASILI": "#cc8c2c",
-    "VURGU_YAZI": "#181818"
+    "VURGU_YAZI": "#181818",
+    "DAL": "#f0a23a"
    }
   },
   {
@@ -765,7 +944,8 @@
     "VURGU": "#8f5406",
     "VURGU_UZERI": "#784604",
     "VURGU_BASILI": "#613803",
-    "VURGU_YAZI": "#fdfbf7"
+    "VURGU_YAZI": "#fdfbf7",
+    "DAL": "#e9a03c"
    }
   },
   {
@@ -797,7 +977,8 @@
     "VURGU": "#945600",
     "VURGU_UZERI": "#7d4800",
     "VURGU_BASILI": "#663a00",
-    "VURGU_YAZI": "#ffffff"
+    "VURGU_YAZI": "#ffffff",
+    "DAL": "#f0a136"
    }
   },
   {
@@ -829,7 +1010,8 @@
     "VURGU": "#ffbe42",
     "VURGU_UZERI": "#ffd070",
     "VURGU_BASILI": "#e5a224",
-    "VURGU_YAZI": "#000000"
+    "VURGU_YAZI": "#000000",
+    "DAL": "#ffbe42"
    }
   }
  ],
@@ -845,15 +1027,21 @@
   "Asıl oran": "Original",
   "Ayarlar": "Settings",
   "Ayarları dosya olarak paylaş...": "Share settings as a file...",
+  "Ayarları kopyala": "Copy settings",
+  "Ayarları kopyala...": "Copy settings...",
+  "Ayarları yapıştır": "Paste settings",
   "Ayarsız": "No settings",
   "Açık kaynak, GPL-3.0. Fotoğrafların telefondan çıkmaz.": "Open source, GPL-3.0. Your photos never leave your phone.",
-  "Basılı tut: öncesi": "Hold: before",
+  "Beyaz ayarı": "White balance",
   "Beyazlar": "Whites",
   "Bilgisayarda sürdür": "Continue on your computer",
   "Bilgisayarda sürdür...": "Continue on your computer...",
   "Bu dosya Tayf'ın ayar dosyası değil.": "This is not a Tayf settings file.",
   "Bu düzenlemede telefonun gösteremediği ayarlar var, bilgisayarda yerinde durur: %s": "This edit has settings the phone can't show. They stay in place on your computer: %s",
   "Bu fotoğraf tam boyda belleğe sığmadı. 2048 px seçip yeniden dene.": "This photo doesn't fit in memory at full size. Choose 2048 px and try again.",
+  "Bu fotoğrafta ışığın rengi okunamadı.": "The color of the light could not be read in this photo.",
+  "Burası çok koyu ya da çok parlak, başka bir yer dene.": "That spot is too dark or too bright, try another one.",
+  "Bölümü sıfırla": "Reset section",
   "Bütün ayarları sıfırla": "Reset all settings",
   "Camgöbeği": "Cyan",
   "Canlı manzara": "Vivid landscape",
@@ -861,6 +1049,7 @@
   "Cilt yumuşatma": "Skin smoothing",
   "Denge": "Balance",
   "Detay": "Detail",
+  "Detay ve efekt": "Detail and effects",
   "Dikey perspektif": "Vertical perspective",
   "Dikey çevir": "Flip vertically",
   "Dil": "Language",
@@ -870,15 +1059,21 @@
   "Dosyadan ayar al...": "Load settings from a file...",
   "Doygunluk": "Saturation",
   "Düzenleme saklanamadı. Telefonda yer kalmamış olabilir.": "The edit could not be stored. Your phone may be out of space.",
+  "Dışa aktar": "Export",
+  "Efekt": "Effects",
   "Eğiklik": "Tilt",
   "Film greni": "Film grain",
   "Fotoğraf": "Photo",
   "Fotoğraf aç": "Open photo",
   "Fotoğraf açılamadı. Silinmiş, taşınmış ya da bozuk olabilir.": "The photo could not be opened. It may be deleted, moved or damaged.",
   "Fotoğraf kaydedilemedi. Telefonda yer kalmamış olabilir.": "The photo could not be saved. Your phone may be out of space.",
+  "Fotoğrafta değiştirmek istediğin renge dokun.": "Tap the color you want to change in the photo.",
+  "Fotoğrafta gri ya da beyaz olması gereken bir yere dokun.": "Tap something in the photo that should be gray or white.",
+  "Fotoğraftan bir renk seç; yalnız o renge benzeyen yerler değişir.": "Pick a color from the photo; only areas like it will change.",
   "Fotoğrafı kaydet": "Save photo",
   "Fotoğrafın aslı ve düzenlemesi iki dosya olarak gider. İkisini bilgisayarda aynı klasöre koy, fotoğrafı Tayf'ta aç: düzenleme kaldığı yerden gelir.": "The original photo and its edit are sent as two files. Put both in the same folder on your computer and open the photo in Tayf: the edit continues where you left off.",
   "Fotoğrafının aslı değişmez, yeni bir kopya oluşur.": "Your original stays as it is. This makes a new copy.",
+  "Fıçı düzeltme": "Barrel correction",
   "Galeriye kaydedildi: Pictures/Tayf": "Saved to gallery: Pictures/Tayf",
   "Galeriye kaydet": "Save to gallery",
   "Gece Kayası": "Night Rock",
@@ -887,34 +1082,52 @@
   "Gren azaltma": "Noise reduction",
   "Gren boyutu": "Grain size",
   "Gölgeler": "Shadows",
+  "Gölgenin tonu": "Shadow hue",
   "Gönder": "Send",
   "Gücü": "Strength",
   "Hakkında": "About",
-  "Hazır ayar": "Preset",
   "Hazır ayar kaydet": "Save preset",
   "Hazır ayar olarak kaydet...": "Save as preset...",
+  "Hazır ayarlar": "Presets",
+  "Hepsi": "All",
+  "Histogramı gizle": "Hide histogram",
+  "Histogramı göster": "Show histogram",
   "Işık": "Light",
-  "Işık, renk, kırpma ve hazır ayarlar": "Light, color, crop and presets",
   "Işık, renk, maske ve onarım": "Light, color, masks and retouching",
+  "Kaldır": "Remove",
+  "Kalibrasyon": "Calibration",
   "Kapat": "Close",
+  "Karışım": "Mix",
   "Kaydediliyor...": "Saving...",
   "Kaydet": "Save",
   "Keskinlik": "Sharpening",
   "Keskinlik genişliği": "Sharpening radius",
   "Kontrast": "Contrast",
+  "Kopyala": "Copy",
+  "Kopyalandı. Başka bir fotoğrafı açıp menüden yapıştır.": "Copied. Open another photo and paste from the menu.",
   "Kırmızı": "Red",
-  "Kırp": "Crop",
+  "Kırmızı saçılma": "Red fringing",
+  "Kırmızı: doygunluk": "Red: saturation",
+  "Kırmızı: ton": "Red: hue",
+  "Kırpma": "Crop",
+  "Kırpma ve döndürme": "Crop and rotate",
   "LUT": "LUT",
   "Leke düzeltmeleri": "Spot fixes",
   "Listeden çıkar (fotoğrafın aslı silinmez)": "Remove from list (the original is not deleted)",
   "Macenta": "Magenta",
   "Maskeler": "Masks",
   "Mavi": "Blue",
+  "Mavi saçılma": "Blue fringing",
+  "Mavi: doygunluk": "Blue: saturation",
+  "Mavi: ton": "Blue: hue",
+  "Menüyü kapat": "Close panel",
   "Miktar": "Amount",
   "Mor": "Purple",
+  "Mor saçak": "Purple fringe",
+  "Ne yapmak istiyorsun?": "What would you like to do?",
   "Netlik": "Clarity",
-  "Nokta rengi": "Point color",
-  "Objektif ve kalibrasyon": "Lens and calibration",
+  "Objektif": "Optics",
+  "Objektif düzeltme": "Lens correction",
   "Obsidyen": "Obsidian",
   "Orta tonlar": "Midtones",
   "Otomatik": "Auto",
@@ -924,7 +1137,8 @@
   "Pozlama": "Exposure",
   "Renk": "Color",
   "Renk greni azaltma": "Color noise reduction",
-  "Renk karışımı": "Color mix",
+  "Renk karışımı (HSL)": "Color mix (HSL)",
+  "Renk seç": "Pick a color",
   "Renk tonu": "Tint",
   "Renklendirme": "Color grading",
   "Saf Stüdyo": "Pure Studio",
@@ -939,31 +1153,40 @@
   "Sola döndür": "Rotate left",
   "Soluk film": "Faded film",
   "Son açılanlar": "Recent",
+  "Sonrası": "After",
   "Soğuk sabah": "Cold morning",
   "Sıcak Kâğıt": "Warm Paper",
   "Sıcak akşam": "Warm evening",
   "Sıcaklık": "Temperature",
-  "Sıfırla": "Reset",
   "Tam boy": "Full size",
   "Tarif": "Recipe",
   "Tarifim": "My recipe",
   "Tarifin adı": "Recipe name",
+  "Tek renk": "Single color",
   "Telefonda dosya seçici yok.": "There is no file picker on this phone.",
   "Telefonun dili": "Phone language",
   "Tema": "Theme",
-  "Temel": "Basic",
   "Ton": "Hue",
+  "Ton eğrisi": "Tone curve",
   "Turuncu": "Orange",
   "Vazgeç": "Cancel",
   "Vinyet": "Vignette",
   "Vinyet genişliği": "Vignette size",
   "Yalnız kenarlar": "Edges only",
+  "Yan yana": "Side by side",
   "Yatay perspektif": "Horizontal perspective",
   "Yatay çevir": "Flip horizontally",
+  "Yayılım": "Range",
   "Yeşil": "Green",
+  "Yeşil saçak": "Green fringe",
+  "Yeşil: doygunluk": "Green: saturation",
+  "Yeşil: ton": "Green: hue",
   "Yumuşak parıltı": "Soft glow",
   "Yüksek Kontrast": "High Contrast",
   "Çekim ışığı": "Shooting light",
+  "Çekim ışığı (yalnız RAW)": "Shooting light (RAW only)",
+  "Önce bir fotoğrafın ayarlarını kopyala.": "Copy a photo's settings first.",
+  "Öncesi": "Before",
   "İleri al": "Redo",
   "Şu anki ayarları kaydet...": "Save current settings..."
  }

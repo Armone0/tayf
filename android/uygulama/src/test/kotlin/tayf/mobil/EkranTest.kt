@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import org.json.JSONObject
@@ -26,6 +27,8 @@ import org.robolectric.annotation.GraphicsMode
 import tayf.cekirdek.Ayar
 import tayf.cekirdek.Kirp
 import tayf.mobil.ayzit.AyzitEkran
+import tayf.mobil.ayzit.Egri
+import tayf.mobil.ayzit.Teker
 import tayf.mobil.ayzit.Tuval
 import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Dil
@@ -103,21 +106,38 @@ class EkranTest {
         assertEquals(10.0, golge.deger, 0.0)
         tikla(a, "Otomatik")
         cizilsin(a)
-        for ((ad, dosya) in listOf("Hazır ayar" to "2-hazir", "Renk" to "3-renk", "Detay" to "4-detay", "Kırp" to "5-kirp")) {
+        cek(a, "1-isik")
+        tikla(a, "Ton eğrisi")
+        cizilsin(a)
+        dokun(bul<Egri>(a).single(), 0.3f, 0.55f)
+        cizilsin(a)
+        assertEquals(3, Depo(c).oku("bir")!!.ayar.egri.getValue("rgb").size)
+        cek(a, "2-egri")
+        tikla(a, "Renk")
+        tikla(a, "Beyaz ayarı")
+        bul<Tuval>(a).single().dinleyen!!.dokundu(0.5, 0.02)
+        cizilsin(a)
+        cek(a, "3-renk")
+        tikla(a, "Karışım")
+        cizilsin(a)
+        cek(a, "3b-karisim")
+        tikla(a, "Tek renk")
+        tikla(a, "Renk seç")
+        bul<Tuval>(a).single().dinleyen!!.dokundu(0.2, 0.3)
+        bul<Kaydirici>(a)[0].performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)
+        cizilsin(a)
+        assertEquals(18.0, Depo(c).oku("bir")!!.ayar.renkler.single().ton, 0.0)
+        cek(a, "3c-tek-renk")
+        for ((ad, dosya) in listOf("Renklendirme" to "4-renklendirme", "Efekt" to "4b-efekt", "Hazır ayarlar" to "5-hazir", "Kırpma" to "6-kirp")) {
             tikla(a, ad)
             cizilsin(a)
-            if (ad == "Hazır ayar") {
+            if (ad == "Renklendirme") dokun(bul<Teker>(a).single(), 0.7f, 0.6f)
+            if (ad == "Hazır ayarlar") {
                 tikla(a, "Sinematik")
                 cizilsin(a)
                 assertEquals("gücü çubuğu", 1, bul<Kaydirici>(a).size)
             }
-            if (ad == "Renk") {
-                tikla(a, "Renk karışımı")
-                cizilsin(a)
-                cek(a, "3b-karisim")
-                tikla(a, "Renklendirme")
-            }
-            if (ad == "Kırp") tikla(a, "1:1")
+            if (ad == "Kırpma") tikla(a, "1:1")
             cizilsin(a)
             cek(a, dosya)
         }
@@ -130,6 +150,57 @@ class EkranTest {
         tikla(a, "İleri al")
         cizilsin(a)
         assertEquals(k, Depo(c).oku("bir")!!.ayar.kirp.kutu)
+    }
+
+    @Test
+    fun `alt menu kapanir, once sonra gorunur`() {
+        yeniIs("bes", Ayar.BOS.ile(mapOf("doygunluk" to -100.0)))
+        val a = ac("bes")
+        cizilsin(a)
+        val t = bul<Tuval>(a).single()
+        val boy = t.height
+        tikla(a, "Işık")  // açık bölüme yeniden dokunmak
+        cizilsin(a)
+        assertTrue("menü kapanmadı", t.height > boy + 300)
+        tikla(a, "Yan yana")
+        cizilsin(a)
+        cek(a, "8-yan-yana")
+        val y = t.fotoYeri
+        fun renkli(x: Float) = Bitmap.createBitmap(t.width, t.height, Bitmap.Config.ARGB_8888).let { b ->
+            t.draw(Canvas(b))
+            val p = b.getPixel(x.toInt(), (y.top + y.height() * 0.3f).toInt())
+            (p shr 16 and 255) - (p and 255) > 40
+        }
+        assertTrue(renkli(y.left + y.width() * 0.1f) && !renkli(y.left + y.width() * 0.9f))
+        // çizgi sürüklenir
+        val orta = y.centerX() to y.centerY()
+        olay(t, MotionEvent.ACTION_DOWN, orta.first, orta.second)
+        olay(t, MotionEvent.ACTION_MOVE, y.right - 5, orta.second)
+        olay(t, MotionEvent.ACTION_UP, y.right - 5, orta.second)
+        assertTrue(renkli(y.left + y.width() * 0.9f))
+        tikla(a, "Yan yana")
+        assertTrue(!renkli(y.left + y.width() * 0.1f))
+        olay(t, MotionEvent.ACTION_DOWN, orta.first, orta.second)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300))
+        assertTrue("basılı tutunca öncesi", renkli(y.left + y.width() * 0.9f))
+        olay(t, MotionEvent.ACTION_UP, orta.first, orta.second)
+        assertTrue(!renkli(y.left + y.width() * 0.9f))
+        @Suppress("DEPRECATION")
+        tikla(a, "Detay")
+        cizilsin(a)
+        a.onBackPressed()
+        cizilsin(a)
+        assertTrue("geri önce menüyü kapatır", !a.isFinishing && t.height > boy + 300)
+    }
+
+    private fun olay(v: View, tur: Int, x: Float, y: Float) {
+        val t = android.os.SystemClock.uptimeMillis()
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, tur, x, y, 0))
+    }
+
+    private fun dokun(v: View, x: Float, y: Float) {
+        olay(v, MotionEvent.ACTION_DOWN, v.width * x, v.height * y)
+        olay(v, MotionEvent.ACTION_UP, v.width * x, v.height * y)
     }
 
     @Test
@@ -176,7 +247,7 @@ class EkranTest {
         tikla(a, "Detail")
         cizilsin(a)
         assertEquals("bağlı çubuklar görünür", View.VISIBLE, bul<Kaydirici>(a).first { it.contentDescription == "Sharpening radius" }.visibility)
-        cek(a, "6-ingilizce-kagit")
+        cek(a, "7-ingilizce-kagit")
     }
 
     @Test
@@ -185,6 +256,6 @@ class EkranTest {
         yeniIs("dort")
         val a = ac("dort")
         cizilsin(a)
-        cek(a, "7-yatay")
+        cek(a, "9-yatay")
     }
 }

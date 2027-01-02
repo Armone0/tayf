@@ -6,20 +6,23 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.os.Bundle
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
+import tayf.mobil.R
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.min
 
 /**
- * Adı, değeri ve çubuğu olan satır. Parmak çubuğun neresine konursa konsun değer oradan sürüklenir, dokunmak onu zıplatmaz;
- * iki kez dokunmak sıfırlar. Dikey kaydırmaya karışmaz.
+ * Masaüstündeki gibi tek satır: adı, çubuğu, değeri, sıfırlama oku. Parmak çubuğun neresine konursa konsun değer oradan sürüklenir, dokunmak onu zıplatmaz;
+ * iki kez dokunmak ya da sağdaki ok sıfırlar. Dikey kaydırmaya karışmaz.
  */
 @SuppressLint("ViewConstructor")
 class Kaydirici(
@@ -32,7 +35,7 @@ class Kaydirici(
             field = v
             invalidate()
         }
-    private val yazi = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13.5f * resources.displayMetrics.scaledDensity }
+    private val yazi = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13.5f * resources.displayMetrics.scaledDensity }
     private val cizgi = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val esik = ViewConfiguration.get(c).scaledTouchSlop
     private var basX = 0f
@@ -43,59 +46,79 @@ class Kaydirici(
     private val cift = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            deger = ilk
-            degisti(deger, false)
+            sifirla()
             return true
         }
     })
+    private val ok = c.getDrawable(R.drawable.s_sola)!!.mutate()
+    private var okta = false
+
+    private fun sifirla() {
+        if (!degisik) return
+        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        deger = ilk
+        degisti(deger, false)
+    }
 
     init {
         isFocusable = true
         contentDescription = ad
     }
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), dp(54))
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), dp(42))
 
-    private val pay get() = dp(20f)
-    private fun yeri(v: Double) = pay + ((v - az) / (cok - az)).toFloat() * (width - 2 * pay)
+    private val pay get() = dp(16f)
+    private val sol get() = pay + min(width * 0.33f, dp(132f))
+    private val sag get() = width - dp(86f)
+    private val okSol get() = width - dp(40f)
+    private fun yeri(v: Double) = sol + ((v - az) / (cok - az)).toFloat() * (sag - sol)
+    private val degisik get() = abs(deger - ilk) >= adim / 2
 
-    private fun metin() = if (adim < 1) String.format(Locale.getDefault(), "%+.2f", deger).let { if (abs(deger) < adim / 2) "0" else it }
-    else if (az < 0) (if (Math.round(deger) > 0) "+" else "") + Math.round(deger) else Math.round(deger).toString()
+    private fun metin() = if (adim < 1) String.format(Locale.getDefault(), "%.2f", deger).let { if (abs(deger) < adim / 2) "0" else it } else Math.round(deger).toString()
 
     override fun onDraw(k: Canvas) {
-        val degisik = abs(deger - ilk) >= adim / 2
-        val y = dp(20f)
-        yazi.typeface = Typeface.DEFAULT
+        val cy = height / 2f
+        val taban = cy - (yazi.ascent() + yazi.descent()) / 2
         yazi.textAlign = Paint.Align.LEFT
         yazi.color = if (degisik) T.YAZI else T.YAZI2
-        k.drawText(ad, pay, y, yazi)
+        k.drawText(TextUtils.ellipsize(ad, yazi, sol - pay - dp(10f), TextUtils.TruncateAt.END).toString(), pay, taban, yazi)
         yazi.textAlign = Paint.Align.RIGHT
-        yazi.color = if (suruyor) T.VURGU else if (degisik) T.YAZI else T.YAZI3
-        k.drawText(metin(), width - pay, y, yazi)
+        yazi.color = if (degisik || suruyor) T.VURGU else T.YAZI3
+        k.drawText(metin(), okSol - dp(2f), taban, yazi)
+        if (degisik) ok.run {
+            setTint(T.YAZI2)
+            val n = dp(16)
+            val x = (okSol + dp(10f)).toInt()
+            setBounds(x, (cy - n / 2).toInt(), x + n, (cy + n / 2).toInt())
+            draw(k)
+        }
 
-        val cy = dp(37f)
-        cizgi.strokeWidth = dp(3f)
+        cizgi.strokeWidth = dp(3.5f)
         val s = yeri(ilk.coerceIn(az, cok))
         if (renkler != null) {
-            cizgi.shader = android.graphics.LinearGradient(pay, 0f, width - pay, 0f, renkler, null, android.graphics.Shader.TileMode.CLAMP)
-            k.drawLine(pay, cy, width - pay, cy, cizgi)
+            cizgi.shader = android.graphics.LinearGradient(sol, 0f, sag, 0f, renkler, null, android.graphics.Shader.TileMode.CLAMP)
+            k.drawLine(sol, cy, sag, cy, cizgi)
             cizgi.shader = null
         } else {
             cizgi.color = T.RAY
-            k.drawLine(pay, cy, width - pay, cy, cizgi)
+            k.drawLine(sol, cy, sag, cy, cizgi)
             if (degisik) {
                 cizgi.color = T.VURGU
                 k.drawLine(s, cy, yeri(deger), cy, cizgi)
             }
         }
-        if (az < 0) {
-            cizgi.color = T.SIFIR
+        if (az < 0 && degisik) {
+            cizgi.color = T.VURGU
             cizgi.strokeWidth = dp(1.5f)
-            k.drawLine(s, cy - dp(5f), s, cy + dp(5f), cizgi)
+            k.drawLine(s, cy - dp(6f), s, cy + dp(6f), cizgi)
         }
+        val x = yeri(deger)
+        val en = dp(if (suruyor) 5.5f else 4.5f)
+        val boy = dp(if (suruyor) 12f else 10f)
+        cizgi.color = T.PANEL  // tutamacın çevresindeki boşluk
+        k.drawRoundRect(x - en - dp(2f), cy - boy, x + en + dp(2f), cy + boy, dp(4f), dp(4f), cizgi)
         cizgi.color = if (suruyor) T.VURGU else T.TUTAMAC
-        k.drawCircle(yeri(deger), cy, dp(if (suruyor) 9f else 7.5f), cizgi)
+        k.drawRoundRect(x - en, cy - boy, x + en, cy + boy, dp(3.5f), dp(3.5f), cizgi)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -103,6 +126,7 @@ class Kaydirici(
         cift.onTouchEvent(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                okta = e.x >= okSol && degisik
                 basX = e.x
                 basY = e.y
                 ham = deger
@@ -114,7 +138,7 @@ class Kaydirici(
                     parent.requestDisallowInterceptTouchEvent(true)
                 }
                 if (suruyor) {
-                    ham = (ham + (e.x - sonX) / (width - 2 * pay) * (cok - az)).coerceIn(az, cok)
+                    ham = (ham + (e.x - sonX) / (sag - sol) * (cok - az)).coerceIn(az, cok)
                     sonX = e.x
                     yaz(Math.rint(ham / adim) * adim, true)
                 }
@@ -123,7 +147,7 @@ class Kaydirici(
                 suruyor = false
                 invalidate()
                 degisti(deger, false)
-            }
+            } else if (okta && e.actionMasked == MotionEvent.ACTION_UP) sifirla()
         }
         return true
     }

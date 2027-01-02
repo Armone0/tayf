@@ -4,8 +4,20 @@ package tayf.mobil
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -24,6 +36,7 @@ import tayf.mobil.ortak.T
 import tayf.mobil.ortak.bildir
 import tayf.mobil.ortak.bosluk
 import tayf.mobil.ortak.c
+import tayf.mobil.ortak.dalga
 import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
@@ -46,30 +59,91 @@ class AnaEkran : Activity() {
         depo = Depo(this)
         liste = dizi(true)
         kokKur(ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
             addView(dizi(true) {
-                setPadding(dp(20), dp(14), dp(20), dp(24))
+                background = Dal(context)
+                setPadding(dp(20), dp(10), dp(20), dp(24))
                 addView(dizi(false) {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(ImageView(context).apply {
                         setImageResource(R.drawable.logo)
-                        setPadding(-dp(9), -dp(9), -dp(9), -dp(9))  // simgenin çevresindeki boşluk burada gerekmez
-                        background = yuvarlak(getColor(R.color.simge_zemin), 11f)
+                        setPadding(-dp(7), -dp(7), -dp(7), -dp(7))  // simgenin çevresindeki boşluk burada gerekmez
+                        background = yuvarlak(getColor(R.color.simge_zemin), 9f)
                         clipToOutline = true
-                    }, yer(dp(40), dp(40)))
-                    addView(yazi("Tayf", 24f, kalin = true), yer(0, SARMA, 1f).bosluk(sol = dp(12)))
+                    }, yer(dp(32), dp(32)))
+                    addView(yazi("Tayf", 20f, kalin = true), yer(0, SARMA, 1f).bosluk(sol = dp(10)))
                     addView(simgeDugme(R.drawable.s_ayarlar, c("Ayarlar")) { ayarlar() })
                 })
-                addView(dizi(true) {
-                    background = yuvarlak(T.KART, 18f, T.KART_KENAR)
-                    setPadding(dp(20), dp(20), dp(20), dp(20))
-                    addView(yazi("Ayzıt", 20f, kalin = true))
-                    addView(yazi(c("Işık, renk, kırpma ve hazır ayarlar"), 14f, T.YAZI2), yer(SARMA, SARMA).bosluk(ust = dp(4), alt = dp(18)))
-                    addView(dugme(c("Fotoğraf aç"), true) { sec() }, yer(DOLU, dp(50)))
-                }, yer(DOLU, SARMA).bosluk(ust = dp(20)))
+                addView(yazi(c("Ne yapmak istiyorsun?"), 21f, kalin = true).apply { gravity = Gravity.CENTER }, yer(DOLU, dp(40)).bosluk(ust = dp(18)))
+                addView(modul(R.drawable.s_ayarlar, "Ayzıt", c("Fotoğraf")), yer(DOLU, dp(104)).bosluk(ust = dp(Dal.BOY)))
+                addView(dugme(c("Fotoğraf aç"), true) { sec() }, yer(DOLU, dp(48)).bosluk(ust = dp(12)))
                 addView(liste, yer(DOLU, SARMA).bosluk(ust = dp(24)))
             })
         }, T.TUVAL)
     }
+
+    /** Masaüstündeki ana menünün kartı gibi: dalın renginde ışıklı. */
+    private fun modul(simge: Int, ad: String, alt: String) = dizi(false) {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(24), 0, dp(20), 0)
+        val zemin = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(karis(T.KART, T.DAL, 0.34f), karis(T.KART, T.DAL, 0.20f), T.KART)).apply {
+            cornerRadius = dp(14f)
+            setStroke(dp(1), karis(T.KART, T.DAL, 0.75f))
+        }
+        background = dalga(zemin, 14f)
+        addView(ImageView(context).apply {
+            setImageResource(simge)
+            imageTintList = ColorStateList.valueOf(T.YAZI)
+        }, yer(dp(34), dp(34)))
+        addView(dizi(true) {
+            addView(yazi(ad, 21f, kalin = true))
+            addView(yazi(alt, 14f, if (T.koyu) T.DAL else T.VURGU, true), yer(SARMA, SARMA).bosluk(ust = dp(2)))
+        }, yer(0, SARMA, 1f).bosluk(sol = dp(20)))
+        contentDescription = ad
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { sec() }
+    }
+
+    /** Ana menünün zemini: üstteki çizgiden karta inen dal ve yumuşak ışığı. */
+    private class Dal(private val b: Context) : Drawable() {
+        private val kalem = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        override fun draw(k: Canvas) {
+            val en = bounds.width().toFloat()
+            val ust = b.dp(10f) + b.dp(44f) + b.dp(18f) + b.dp(40f) + b.dp(8f)
+            val alt = ust - b.dp(8f) + b.dp(BOY.toFloat())
+            kalem.shader = RadialGradient(en * 0.5f, alt, en * 0.9f, T.DAL and 0xFFFFFF or (if (T.koyu) 0x46000000 else 0x38000000), T.DAL and 0xFFFFFF, Shader.TileMode.CLAMP)
+            k.drawRect(0f, 0f, en, alt + en, kalem)
+            kalem.shader = null
+            val x0 = en * 0.5f
+            val x1 = b.dp(20f + 41f)
+            kalem.style = Paint.Style.STROKE
+            kalem.strokeWidth = b.dp(22f)
+            kalem.color = T.DAL
+            k.drawPath(Path().apply {
+                moveTo(x0, ust)
+                cubicTo(x0, ust + (alt - ust) * 0.75f, x1, ust + (alt - ust) * 0.25f, x1, alt + b.dp(2f))
+            }, kalem)
+            kalem.style = Paint.Style.FILL
+            kalem.color = T.YAZI
+            k.drawRoundRect(x0 - b.dp(70f), ust - b.dp(4f), x0 + b.dp(70f), ust + b.dp(3f), b.dp(3.5f), b.dp(3.5f), kalem)
+        }
+
+        override fun setAlpha(a: Int) = Unit
+        override fun setColorFilter(f: ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+
+        companion object {
+            const val BOY = 84
+        }
+    }
+
+    private fun karis(a: Int, b: Int, k: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt(),
+    )
 
     override fun onResume() {
         super.onResume()

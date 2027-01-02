@@ -55,20 +55,27 @@ fun Context.yuvarlak(renk: Int, yaricap: Float, kenar: Int? = null) = GradientDr
     if (kenar != null) setStroke(dp(1), kenar)
 }
 
-private fun Context.dalga(ic: Drawable?, yaricap: Float): Drawable =
+internal fun Context.dalga(ic: Drawable?, yaricap: Float): Drawable =
     RippleDrawable(ColorStateList.valueOf(T.YAZI and 0xFFFFFF or 0x30000000), ic, yuvarlak(Color.WHITE, yaricap))
 
-/** Yazılı düğme; vurgulu olan ekranın asıl işi. */
-fun Context.dugme(s: String, vurgulu: Boolean = false, tik: () -> Unit) =
-    yazi(s, 14f, if (vurgulu) T.VURGU_YAZI else T.YAZI, true).apply {
+/** Yazılı düğme; vurgulu olan ekranın asıl işi. Biçimi masaüstündeki düğmeler gibi. */
+fun Context.dugme(s: String, vurgulu: Boolean = false, simge: Int = 0, tik: () -> Unit) =
+    yazi(s, 14f, if (vurgulu) T.VURGU_YAZI else T.YAZI, vurgulu).apply {
         gravity = Gravity.CENTER
-        setPadding(dp(18), 0, dp(18), 0)
-        minHeight = dp(44)
-        background = dalga(yuvarlak(if (vurgulu) T.VURGU else T.DUGME, 22f), 22f)
+        setPadding(dp(if (simge == 0) 16 else 11), 0, dp(16), 0)
+        minHeight = dp(40)
+        background = dalga(yuvarlak(if (vurgulu) T.VURGU else T.DUGME, 8f, if (vurgulu) null else T.CIZGI), 8f)
+        if (simge != 0) {
+            setCompoundDrawablesRelative(context.getDrawable(simge)!!.mutate().apply {
+                setTint(currentTextColor)
+                setBounds(0, 0, dp(18), dp(18))
+            }, null, null, null)
+            compoundDrawablePadding = dp(6)
+        }
         dugmeOl(tik)
     }
 
-private fun View.dugmeOl(tik: () -> Unit) {
+internal fun View.dugmeOl(tik: () -> Unit) {
     isClickable = true
     isFocusable = true
     accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -108,7 +115,7 @@ class Secmeli(c: Context, private val adlar: List<String>, secili: Int, private 
                     sec(i)
                     secildi(i)
                 }
-            }, yer(SARMA, dp(36)).bosluk(sag = dp(6)))
+            }, yer(SARMA, dp(34)).bosluk(sag = dp(6)))
         }
         sec(secili)
     }
@@ -116,8 +123,8 @@ class Secmeli(c: Context, private val adlar: List<String>, secili: Int, private 
     fun sec(n: Int) {
         for (i in adlar.indices) (sira.getChildAt(i) as TextView).run {
             isSelected = i == n
-            setTextColor(if (i == n) T.VURGU_YAZI else T.YAZI2)
-            background = context.dalga(context.yuvarlak(if (i == n) T.VURGU else T.DUGME, 18f), 18f)
+            setTextColor(if (i == n) T.VURGU else T.YAZI2)
+            background = context.dalga(context.yuvarlak(if (i == n) T.SECILI else T.DUGME, 8f, if (i == n) T.VURGU else T.CIZGI), 8f)
         }
     }
 }
