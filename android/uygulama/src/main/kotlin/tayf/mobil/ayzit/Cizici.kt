@@ -1,0 +1,131 @@
+// Copyright (c) 2026 Armone0
+// SPDX-License-Identifier: GPL-3.0-only
+package tayf.mobil.ayzit
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import tayf.cekirdek.Ayar
+import tayf.cekirdek.Bolge
+import tayf.cekirdek.Isle
+import tayf.cekirdek.Kaynak
+import tayf.cekirdek.donusum
+import tayf.mobil.ortak.BitmapKaynak
+import tayf.mobil.ortak.Fotograf
+import tayf.mobil.ortak.bitmap
+import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.ceil
+import kotlin.math.max
+
+/** Önizlemeyi arka planda çizer. Yetişemezse aradaki istekleri atlar: kaydırıcı hep son değeri gösterir. */
+class Cizici(private val c: Context, private val uri: Uri) {
+    private val is_ = Executors.newSingleThreadExecutor()
+    private val yanIs = Executors.newSingleThreadExecutor()
+    private val ekran = Handler(Looper.getMainLooper())
+    private val sira = AtomicReference<(() -> Unit)?>()
+    private val yanSira = AtomicReference<(() -> Unit)?>()
+    private lateinit var kucuk: BitmapKaynak   // 1600: olağan görünüm
+    private lateinit var hizli: BitmapKaynak   // kaydırıcı sürüklenirken
+    private lateinit var minik: BitmapKaynak   // hazır ayarların küçük resimleri
+    private var net: Pair<Int, BitmapKaynak>? = null  // yakınlaşınca
+    @Volatile private var kapandi = false
+    @Volatile private var surum = 0
+
+    /** Kırpılmamış fotoğrafın boyu (1600'lük kopyada). */
+    val en get() = kucuk.en
+    val boy get() = kucuk.boy
+    val kaynak: Kaynak get() = kucuk
+
+    fun yukle(bitti: () -> Unit, hata: (Throwable) -> Unit) {
+        is_.execute {
+            try {
+                val b = Fotograf.oku(c, uri, Isle.TUVAL)
+                fun kopya(uzun: Int): BitmapKaynak {
+                    val k = uzun.toFloat() / max(b.width, b.height)
+                    return BitmapKaynak(if (k >= 1) b else Bitmap.createScaledBitmap(b, max(1, Math.round(b.width * k)), max(1, Math.round(b.height * k)), true))
+                }
+                kucuk = BitmapKaynak(b)
+                hizli = kopya(800)
+                minik = kopya(220)
+                ekranda(bitti)
+            } catch (e: IOException) {
+                ekranda { hata(e) }
+            } catch (e: SecurityException) {  // fotoğrafın izni geri alınmış
+                ekranda { hata(e) }
+            } catch (e: OutOfMemoryError) {
+                ekranda { hata(e) }
+            }
+        }
+    }
+
+    private fun ekranda(f: () -> Unit) = ekran.post { if (!kapandi) f() }
+
+    private fun sirala(s: AtomicReference<(() -> Unit)?>, nerede: java.util.concurrent.ExecutorService, f: () -> Unit) {
+        if (!kapandi && s.getAndSet(f) == null) nerede.execute { s.getAndSet(null)?.invoke() }
+    }
+
+    fun ciz(p: Ayar, suruyor: Boolean, bitti: (Bitmap) -> Unit) {
+        val n = ++surum
+        sirala(sira, is_) {
+            val k = if (suruyor) hizli else kucuk
+            val d = donusum(k.en, k.boy, p.kirp)
+            val b = Isle.isle(k, p).bitmap(d.en, d.boy)
+            // Sürüklerken geç kalan kare de gösterilir; bırakınca yalnız sonuncusu
+            ekranda { if (suruyor || n == surum) bitti(b) }
+        }
+    }
+
+    /** Görünen yerin (0..1) ekran çözünürlüğüne yakın hâli. */
+    fun netCiz(p: Ayar, gorunen: RectF, ekranUzun: Float, bitti: (Bitmap, RectF) -> Unit) {
+        if (ekranUzun < Isle.TUVAL * 1.15f) return
+        val n = surum
+        sirala(sira, is_) {
+            try {
+                val kirpik = donusum(kucuk.en, kucuk.boy, p.kirp).let { max(it.en, it.boy) } / max(kucuk.en, kucuk.boy).toFloat()
+                val duzey = if (ekranUzun / kirpik <= 2600) 2600 else 4096
+                if (net?.first != duzey) {
+                    net = null
+                    net = duzey to BitmapKaynak(Fotograf.oku(c, uri, duzey))
+                }
+                val k = net!!.second
+                val d = donusum(k.en, k.boy, p.kirp)
+                val y = Bolge((gorunen.left * d.en).toInt(), (gorunen.top * d.boy).toInt(),
+                    ceil(gorunen.right * d.en).toInt().coerceAtMost(d.en), ceil(gorunen.bottom * d.boy).toInt().coerceAtMost(d.boy))
+                if (k.en > kucuk.en && y.en > 0 && y.boy > 0) {
+                    val b = Isle.isle(k, p, y).bitmap(y.en, y.boy)
+                    val r = RectF(y.x0.toFloat() / d.en, y.y0.toFloat() / d.boy, y.x1.toFloat() / d.en, y.y1.toFloat() / d.boy)
+                    ekranda { if (n == surum) bitti(b, r) }
+                }
+            } catch (e: IOException) {
+                net = null  // olağan görünüm kalır
+            } catch (e: OutOfMemoryError) {
+                net = null
+            }
+        }
+    }
+
+    /** Her ayarın bu fotoğraftaki küçük resmi, sırayla. */
+    fun kucukResimler(liste: List<Ayar>, biri: (Int, Bitmap) -> Unit) = sirala(yanSira, yanIs) {
+        for ((i, p) in liste.withIndex()) {
+            if (kapandi || yanSira.get() != null) return@sirala  // yenisi istendi
+            val b = kucukResim(p)
+            ekranda { biri(i, b) }
+        }
+    }
+
+    fun kucukResim(p: Ayar): Bitmap {
+        val d = donusum(minik.en, minik.boy, p.kirp)
+        return Isle.isle(minik, p).bitmap(d.en, d.boy)
+    }
+
+    fun kapat() {
+        kapandi = true
+        is_.shutdown()
+        yanIs.shutdown()
+    }
+}

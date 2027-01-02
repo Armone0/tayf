@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Masaüstündeki simgenin aynısı (tema.uygulama_simgesi): T harfi, ışık gövdede dört renge ayrılır. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="350" android:viewportHeight="350">
+    <group android:translateX="47" android:translateY="47">
+        <path android:fillColor="#e8a33d" android:pathData="M92 70H110V98C110 152 73.5 152 73.5 212H35.5C35.5 152 92 152 92 98Z" />
+        <path android:fillColor="#35a66f" android:pathData="M110 70H128V98C128 152 122.5 152 122.5 212H84.5C84.5 152 110 152 110 98Z" />
+        <path android:fillColor="#9ba3a1" android:pathData="M128 70H146V98C146 152 171.5 152 171.5 212H133.5C133.5 152 128 152 128 98Z" />
+        <path android:fillColor="#3a9fa8" android:pathData="M146 70H164V98C164 152 220.5 152 220.5 212H182.5C182.5 152 146 152 146 98Z" />
+        <path android:fillColor="#f4f1ea" android:pathData="M55 44H201A19 19 0 0 1 201 82H55A19 19 0 0 1 55 44Z" />
+    </group>
+</vector>

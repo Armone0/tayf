@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Renkleri açılırken Tema.kt verir; buradaki yalnız ilk anda görünen zemindir. -->
+    <style name="Tayf" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/zemin</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <color name="zemin">#1c1c1c</color>
+    <color name="simge_zemin">#1e1d22</color>
+</resources>

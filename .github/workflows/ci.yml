@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       gruplar: ${{ steps.sec.outputs.gruplar }}
+      android: ${{ steps.sec.outputs.android }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,3 +95,27 @@ jobs:
             echo "::endgroup::"
           done <<< "$TESTLER"
           exit $hata
+
+  android:
+    name: Android
+    needs: sec
+    if: needs.sec.outputs.android == 'true'
+    runs-on: ubuntu-latest  # Android SDK'sı hazır gelir
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Masaüstünün örnek çıktıları
+        run: |
+          pip install numpy opencv-python-headless
+          python testler/mobil_yap.py ornek android/build/ornek
+      - name: Hesap masaüstüyle aynı mı, ekranlar açılıyor mu, derleniyor mu
+        working-directory: android
+        run: ./gradlew --no-daemon :cekirdek:test :uygulama:testDebugUnitTest :uygulama:lintDebug :uygulama:assembleDebug
