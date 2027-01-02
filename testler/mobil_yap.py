@@ -16,13 +16,17 @@ KOK = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KOK / "tayf"))
 import islem  # noqa: E402
 import moduller  # noqa: E402
+import tahta  # noqa: E402
+import tahtasekil  # noqa: E402
 
 UYGULAMA = KOK / "android" / "uygulama" / "src" / "main"
 KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
             "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
-            "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi")
-MOBIL_YOL = {"histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
+            "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi",
+            "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y")
+MOBIL_YOL = {"olcu": "M3 7h14v6H3z M6 7v2.500 M9 7v3.500 M12 7v2.500 M15 7v2.500", "en_on": "M5 3.500h10 M10 17V7 M6 11l4-4 4 4", "en_arka": "M5 16.500h10 M10 3v10 M6 9l4 4 4-4",
+             "noktalar": "M5 5h0.010 M10 5h0.010 M15 5h0.010 M5 10h0.010 M10 10h0.010 M15 10h0.010 M5 15h0.010 M10 15h0.010 M15 15h0.010", "histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
              "yapistir": "M7 4H5v13h10V4h-2 M7 2.500h6v3H7z M7.500 9.500h5 M7.500 12.500h5", "kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "yildiz": "M10 2.500l2.300 4.900 5.200 0.700-3.800 3.700 0.900 5.300-4.600-2.600-4.600 2.600 0.900-5.300-3.800-3.700 5.200-0.700z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan
 
 
@@ -55,10 +59,23 @@ def temalar():
     return sonuc
 
 
+def sekiller():
+    """Akana'nın hazır şekilleri ve tahtaları; her biri tahta dosyası biçiminde."""
+    def belge(L):
+        if len({o.id for o in L}) < len(L):
+            L = [o._replace(id=i) for i, o in enumerate(L, 1)]
+        # Windows ile Linux'un sinüsü son basamakta ayrılır; yuvarlanmazsa dosya iki yerde iki türlü çıkar
+        return json.loads(tahta.yaz(tahta.Belge(tuple(L))), parse_float=lambda x: round(float(x), 6) + 0.0)
+    return {"sekiller": [[bolum, [[ad, belge(L)] for ad, L in S]] for bolum, S in tahtasekil.SEKILLER], "tahtalar": [[ad, belge(kur())] for ad, _, kur in tahtasekil.TAHTALAR]}
+
+
 def yazilar(d):
     """Telefonda görünen bütün Türkçe yazılar: katalogdaki adlar ve Kotlin kodundaki c("...")."""
     y = {k[1] for ad, g in d["gruplar"].items() if ad != "diger" for k in g} | {r[0] for r in d["renkler"]} | {n[1] for n in d["nokta"] + d["maske"]} | {k[0] for k in d["kopya"]} | {b[1] for b in d["bolgeler"]} | {h[0] for h in d["hazir"]}
     y |= {t["ad"] for t in d["temalar"]} | {m[i] for m in d["moduller"] for i in (1, 2)}
+    for ad, b in [x for _, L in d["akana"]["sekiller"] for x in L] + d["akana"]["tahtalar"]:
+        y |= {ad} | {o["metin"] for o in b["ogeler"] if o.get("metin")}
+    y |= {b[0] for b in d["akana"]["sekiller"]}
     for f in sorted(KODLAR.rglob("*.kt")) + [KOK / "android" / "cekirdek" / "src" / "main" / "kotlin" / "tayf" / "cekirdek" / "Ayar.kt"]:
         kod = f.read_text(encoding="utf-8")
         y |= {json.loads(s) for s in re.findall(r'\bc\(("(?:[^"\\]|\\.)*")', kod)}
@@ -90,9 +107,11 @@ def uret():
     d = katalog()
     d["temalar"] = temalar()
     d["moduller"] = [[m[0], m[2], m[3]] for m in moduller.MODULLER if m[0] in ("Ayzıt", "Akana")]  # telefondaki modüller, masaüstündeki sırayla
+    d["akana"] = sekiller()
     d["en"] = ingilizce(d)
     yollar = _sabit("tema.py", "YOLLAR")
-    sonuc = {UYGULAMA / "assets" / "tayf.json": json.dumps(d, ensure_ascii=False, indent=1) + "\n"}
+    akana = d.pop("akana")
+    sonuc = {UYGULAMA / "assets" / "akana.json": json.dumps(akana, ensure_ascii=False, separators=(",", ":")) + "\n", UYGULAMA / "assets" / "tayf.json": json.dumps(d, ensure_ascii=False, indent=1) + "\n"}
     for ad in SIMGELER:
         sonuc[UYGULAMA / "res" / "drawable" / f"s_{ad}.xml"] = simge(MOBIL_YOL.get(ad) or yollar[ad])
     return sonuc
@@ -175,10 +194,10 @@ def tahta_ornekleri():
         b = belge(r.choice((3, 5, 8)), no % 2)
         adim = [["", json.loads(T.yaz(b))]]
         for _ in range(4):
-            no_lar = r.sample([o.id for o in b.ogeler], 2)
+            no_lar = r.sample([o.id for o in b.ogeler], min(r.choice((2, 2, 4)), len(b.ogeler)))
             S = [o for o in b.ogeler if o.id in no_lar]
             x, y, k = r.uniform(-200, 200), r.uniform(-200, 200), r.uniform(0.4, 2)
-            is_ = r.choice(("tasi", "sil", "ekle", "sirala", "grupla", "boyla", "olcekle", "cevrele", "zemin"))
+            is_ = r.choice(("tasi", "sil", "ekle", "sirala", "grupla", "boyla", "olcekle", "cevrele", "zemin", "hizala", "dagit", "cevir", "boyutla"))
             yon, sx, sy, oran = r.choice((-2, -1, 1, 2)), *r.choice(((-1, -1), (1, 0), (0, 1), (1, 1))), r.random() < 0.5
             idler = T.grubuyla(b, no_lar)
             idler |= T.icindekiler(b, idler)
@@ -192,21 +211,68 @@ def tahta_ornekleri():
                 b = T.sirala(b, no_lar, yon)
             elif is_ == "grupla":
                 b = T.grupla(b, no_lar)
+            elif is_ == "hizala":
+                b = T.hizala(b, no_lar, oran, sx / 2 + 0.5)
+            elif is_ == "dagit":
+                b = T.dagit(b, no_lar, oran)
+            elif is_ == "cevir":
+                b = T.cevir(b, no_lar, oran)
             elif is_ == "zemin":
                 b = T.zemin_yaz(b, r.choice(("#22252b", "#ffffff")))
             else:
-                f = {"boyla": lambda o: T.boyla(o, sx, sy, (x, y), oran), "olcekle": lambda o: T.olcekle(o, k, (x, y)), "cevrele": lambda o: T.cevrele(o, (x, y), k * 50)}[is_]
+                f = {"boyla": lambda o: T.boyla(o, sx, sy, (x, y), oran), "olcekle": lambda o: T.olcekle(o, k, (x, y)), "cevrele": lambda o: T.cevrele(o, (x, y), k * 50), "boyutla": lambda o: T.boyutla(o, k * 90, k * 70)}[is_]
                 b = T.degistir(b, [f(o) for o in S])
             p = r.uniform(-600, 600), r.uniform(-600, 600)
             bulunan, bag = T.bul(b, p, 8), T.bag_bul(b, p, 14)
+            o = r.choice(b.ogeler)
+            kutu, kutular = T.kutusu(o), [T.kutusu(q) for q in b.ogeler if q.id != o.id]
+            uclar = r.choice((((0, 0.5, 1), (0, 0.5, 1)), ((0,), ()), ((1,), (1,))))
             kement = [(p[0] + 350 * math.cos(i / 3), p[1] + 300 * math.sin(i / 3)) for i in range(19)]
             adim.append([is_, json.loads(T.yaz(b)), {"idler": no_lar, "x": x, "y": y, "k": k, "yon": yon, "sx": sx, "sy": sy, "oran": oran, "zemin": b.zemin,
-                                                     "p": p, "bul": bulunan.id if bulunan else -1, "bag": bag, "kement": kement, "cevrilen": [o.id for o in T.cevrilenler(b, kement)]}])
+                                                     "p": p, "bul": bulunan.id if bulunan else -1, "bag": bag, "kement": kement, "yasla": [kutu, kutular, 30, uclar, T.yasla(kutu, kutular, 30, *uclar)], "ara": T.ara(b, "ÇAY"), "cevrilen": [o.id for o in T.cevrilenler(b, kement)]}])
             if len(b.ogeler) < 4:
                 break
         cizim = [[[v.renk, v.kalinlik, list(v.kesik), "".join(k[0] for k in v.yol), [round(x, 4) for k in v.yol for x in k[1:]]] for v in T.cizim(o)] for o in b.ogeler]
         sonuc.append({"adim": adim, "cizim": cizim})
     return sonuc
+
+
+def sekil_ornekleri():
+    """Akana: elle çizilmişe benzeyen izler ve tanınan şekil; resim kırpma."""
+    import random
+    import tahta as T
+    import tahtatani
+    r = random.Random(3)
+    daire = [(math.cos(i / 40 * math.tau), math.sin(i / 40 * math.tau)) for i in range(41)]
+    SEKIL = {"cizgi": [(-1, -0.3), (1, 0.3)], "duz": [(-1, 0), (1, 0.02)], "kutu": [(-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)], "baklava": [(0, -1), (1, 0), (0, 1), (-1, 0), (0, -1)],
+             "ucgen": [(0, -1), (1, 1), (-1, 1), (0, -1)], "elips": daire, "ok": [(-1, 0), (1, 0), (0.7, -0.25), (1, 0), (0.7, 0.25)], "harf": [(-1, -1), (-0.5, 1), (0, -1), (0.5, 1), (1, -1)],
+             "yay": daire[:22], "uc": [(0.6, -0.3), (1, 0), (0.6, 0.3)]}
+    izler = []
+    for no in range(120):
+        ad, sx, sy, g, aci = r.choice(list(SEKIL)), r.uniform(20, 200), r.uniform(20, 200), r.uniform(0, 4), r.choice((0, 0, 5, 20))
+        K, L = [T.dondur((x * sx, y * sy), (0, 0), aci) for x, y in SEKIL[ad]], []
+        for a, c in zip(K, K[1:]):
+            n = max(2, int(math.dist(a, c) / 8))
+            L += [(a[0] + (c[0] - a[0]) * i / n + r.uniform(-g, g), a[1] + (c[1] - a[1]) * i / n + r.uniform(-g, g)) for i in range(n)]
+        iz = T.noktali(T.Oge(2, "kalem", tohum=5), [*L, K[-1]])
+        govde = T.noktali(T.Oge(1, "cizgi", tohum=4), [(-3 * sx, 0), (sx, 0)])
+        b = T.oku(T.yaz(T.Belge((govde, iz) if ad == "uc" or r.random() < 0.3 else (iz,))))
+        c = tahtatani.cevir(b, 2)
+        izler.append([json.loads(T.yaz(b)), c and json.loads(T.yaz(c))])
+    kirpma = []
+    for no in range(30):
+        o = T.Oge(1, "resim", r.uniform(-50, 50), r.uniform(-50, 50), 200, 120, aci=r.choice((0, 30, 200)), resim=b"x")
+        sx, sy, p, q = r.choice((-1, 0, 1)), r.choice((-1, 1)), (r.uniform(-60, 160), r.uniform(-60, 120)), (r.uniform(-60, 60), r.uniform(-60, 60))
+        a = T.kirp(o, sx, sy, p)
+        c = T.kirpik_kaydir(a, *q)
+        kirpma.append([o.x, o.y, o.aci, sx, sy, p, q] + [[x.x, x.y, x.w, x.h, *(x.kirp or (0, 0, 1, 1))] for x in (a, c, T.kirp(c, -sx, -sy, q), T.kirpmasiz(c))])
+    hazir = []
+    for no, (_, L) in enumerate(x for _, S in tahtasekil.SEKILLER for x in S):
+        stil = {**{k: T.Oge._field_defaults[k] for k in ("stil", "puruz", "opaklik")}, "cizgi": T.KOYULAR[2], "kalinlik": 4.0, "dolgu": T.DOLGULAR[1], "doku": "capraz", "tip": "duz"}
+        zemin = ("#ffffff", "#22252b")[no % 2]
+        hazir.append([zemin, json.loads(T.yaz(T.Belge(tuple(tahtasekil.hazirla(L, stil, zemin)))))])
+    kurulan = [json.loads(T.yaz(T.Belge(tuple(tahtasekil.tahta_kur(kur, "#22252b"))))) for _, _, kur in tahtasekil.TAHTALAR]
+    return {"izler": izler, "kirpma": kirpma, "hazir": hazir, "tahtalar": kurulan}
 
 
 def ornek_yaz(klasor):
@@ -250,6 +316,7 @@ def ornek_yaz(klasor):
         "liste": liste, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
         "beyaz": [islem.otomatik_beyaz(im, islem.varsayilan()["kirp"]), islem.beyaz_ayari(im, (0.3, 0.3))], "donus": donus, "duzelt": duz, "kopya": [k, islem.kopya_sil(k, 0)],
         "yarim_sinematik": islem.hafiflet(h, 0.4)}, ensure_ascii=False), encoding="utf-8")
+    (klasor / "sekil.json").write_text(json.dumps(sekil_ornekleri(), ensure_ascii=False), encoding="utf-8")
     (klasor / "tahta.json").write_text(json.dumps(tahta_ornekleri(), ensure_ascii=False), encoding="utf-8")
 
 

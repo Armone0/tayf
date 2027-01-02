@@ -46,10 +46,18 @@ import tayf.cekirdek.tahta.tasi
 import tayf.cekirdek.tahta.uyan
 import tayf.cekirdek.tahta.uzaklik
 import tayf.cekirdek.tahta.yerel
+import tayf.cekirdek.tahta.yasla
+import tayf.cekirdek.tahta.koyuMu
+import tayf.cekirdek.tahta.izgarada
+import tayf.cekirdek.tahta.Tani
+import tayf.cekirdek.tahta.IZGARA
+import tayf.cekirdek.tahta.HICBIRI
+import tayf.cekirdek.tahta.HEPSI
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.dp
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -63,8 +71,10 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         /** Parmak kalktı, tahta değişti. */
         fun degisti(b: Belge)
         fun secimDegisti()
-        /** Şekil, ok ya da yazı kondu. */
-        fun aracBitti()
+        /** Şekil ya da ok kondu; Seç aracına dönüldüyse true. */
+        fun aracBitti(): Boolean
+        /** Boş yere uzun basıldı. */
+        fun bosaBasildi(p: N)
         /** oge null ise p noktasında yeni yazı. */
         fun yaz(oge: Oge?, p: N)
     }
@@ -77,11 +87,39 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         set(v) {
             field = v
             kement = false
+            fosforSec(false)
             secimYaz(emptySet())
         }
     var kement = false
     var stil = Oge(0, "", ucSon = "ok")  // yeni öğenin görünüşü
     var notRengi = DOLGULAR[1]
+
+    /** Kalem fosforlu mu; iki kalem de kendi rengini, kalınlığını ve opaklığını hatırlar. */
+    var fosfor = false
+        private set
+    var oburKalem = Oge(0, "", cizgi = FOSFORLAR[0], opaklik = 0.4)
+
+    fun fosforSec(v: Boolean) {
+        if (v == fosfor) return
+        fosfor = v
+        val eski = stil
+        stil = stil.copy(cizgi = oburKalem.cizgi, kalinlik = oburKalem.kalinlik, opaklik = oburKalem.opaklik)
+        oburKalem = eski
+    }
+
+    var izgara = true  // noktalı zemin; dışa aktarılan resme girmez
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var oturtma = false  // ızgaraya oturt
+    var kilavuzlu = true  // hizalama kılavuzları
+    var duzelt = false  // kalemle çizilen iz düzgün şekle dönsün
+    private var kilavuz = emptyList<Pair<N, N>>()
+        set(v) {
+            if (field.isEmpty() && v.isNotEmpty()) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            field = v
+        }
 
     /** Üstteki çubukların örttüğü yer; sığdırırken hesaba katılır. */
     var altPay = 0
@@ -105,6 +143,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     fun yaz(yeni: Belge, secilen: Set<Int> = secim) {
         is_ = null
         hedef = null
+        kilavuz = emptyList()
         b = yeni
         secimYaz(secilen.filterTo(HashSet()) { no -> yeni.ogeler.any { it.id == no } })
         invalidate()
@@ -121,12 +160,14 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
 
     // ---------- görünen yer ----------
 
-    fun hepsiniSigdir() {
+    fun hepsiniSigdir() = sigdir(b.ogeler)
+
+    fun sigdir(L: List<Oge>) {
         if (width == 0) {
             sigacak = true
             return
         }
-        val k = kapsam(b.ogeler)
+        val k = kapsam(L)
         if (k == null) {
             n = dp(0.8f).toDouble()
             kay = N(-width / n / 2, -(height - altPay) / n / 2)
@@ -253,10 +294,33 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
 
     override fun onDraw(k: Canvas) {
         k.drawColor(Color.parseColor(b.zemin))
+        if (izgara && width > 0) izgaraCiz(k)
         if (k.isHardwareAccelerated && width > 0) katmanla(k) else ogeleriCiz(k, b.ogeler)
         hedef?.let { h -> b.bul(h.id)?.let { hedefCiz(k, it) } }
+        for ((p, q) in kilavuz) k.drawLine(ekranX(p), ekranY(p), ekranX(q), ekranY(q), cizgi(KILAVUZ, 1.25f))
         secimiCiz(k)
         (is_ as? Kementle)?.ciz(k)
+    }
+
+    private var noktalar = FloatArray(0)
+
+    private fun izgaraCiz(k: Canvas) {
+        var ara = IZGARA
+        while (ara * n < dp(14f)) ara *= 5
+        val i0 = floor(kay.x / ara).toInt()
+        val j0 = floor(kay.y / ara).toInt()
+        val en = (width / ara / n).toInt() + 2
+        val boy = (height / ara / n).toInt() + 2
+        if (noktalar.size != en * boy * 2) noktalar = FloatArray(en * boy * 2)
+        var m = 0
+        for (i in i0 until i0 + en) {
+            val x = ((i * ara - kay.x) * n).toFloat()
+            for (j in j0 until j0 + boy) {
+                noktalar[m++] = x
+                noktalar[m++] = ((j * ara - kay.y) * n).toFloat()
+            }
+        }
+        k.drawPoints(noktalar, cizgi(Color.parseColor(if (koyuMu(b.zemin)) "#5a606b" else "#c3c8cf"), 2f).apply { strokeCap = Paint.Cap.ROUND })
     }
 
     private fun cizgi(renk: Int, kalinlik: Float) = firca.apply {
@@ -367,8 +431,14 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     private var sonY = 0f
     private val uzunBas = Runnable {
         if (oynadi || is_ !is Tasi && is_ !is Kaydir || arac != "sec") return@Runnable
-        val o = b.bul(tahtada(basX, basY), pay) ?: return@Runnable
+        val o = b.bul(tahtada(basX, basY), pay)
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (o == null) {
+            vazgec()
+            bitti = true
+            d.bosaBasildi(tahtada(basX, basY))
+            return@Runnable
+        }
         val g = b.grubuyla(setOf(o.id))
         secimYaz(if (o.id in secimOnce) secimOnce - g else secimOnce + g)
         is_ = null
@@ -376,7 +446,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
     }
     private var secimOnce = emptySet<Int>()
 
-    private fun bagBul(tur: String, belge: Belge, p: N, oteki: Bag?) =
+    fun bagBul(tur: String, belge: Belge, p: N, oteki: Bag?) =
         if (tur != "ok" && tur != "cizgi") null else belge.bagBul(p, dp(20f) / n, if (tur == "ok") oteki?.id ?: -1 else -1, tur == "cizgi")
 
     @SuppressLint("ClickableViewAccessibility")
@@ -441,6 +511,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         is_?.let { b = it.b0 }
         is_ = null
         hedef = null
+        kilavuz = emptyList()
         invalidate()
     }
 
@@ -468,8 +539,8 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         return when (tur) {
             "ok" -> o.copy(stil = s.stil, puruz = s.puruz, yuvarlak = s.yuvarlak, ucBas = s.ucBas, ucSon = s.ucSon, dik = s.dik)
             "cizgi" -> o.copy(stil = s.stil, puruz = s.puruz, yuvarlak = s.yuvarlak)
-            in SEKILLER -> o.copy(stil = s.stil, puruz = s.puruz, yuvarlak = s.yuvarlak, dolgu = s.dolgu, doku = s.doku)
-            "kalem" -> o
+            in SEKILLER -> o.copy(stil = s.stil, puruz = s.puruz, yuvarlak = s.yuvarlak, dolgu = s.dolgu, doku = s.doku, hiza = s.hiza, dikey = s.dikey)
+            "kalem" -> if (fosfor) o.copy(kalinlik = o.kalinlik * FOSFOR_KAT) else o
             else -> o.copy(kalinlik = 2.0)
         }
     }
@@ -504,7 +575,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             "silgi" -> Silgiyle(p)
             "yazi" -> Kaydir(x, y)
             "not" -> Yeni(p, yeniOge("kutu", p).copy(dolgu = uyan(notRengi, b.zemin), doku = "duz", stil = "duz", kalinlik = 1.0, puruz = 0, yuvarlak = false, opaklik = 1.0, kagit = true))
-            else -> Yeni(p, yeniOge(arac, p))
+            else -> (if (oturtma && bagBul(arac, b, p, null) == null) izgarada(p) else p).let { Yeni(it, yeniOge(arac, it)) }
         }
         invalidate()
     }
@@ -514,6 +585,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         val p = tahtada(e.x, e.y)
         is_ = null
         hedef = null
+        kilavuz = emptyList()
         if (!oynadi) {
             val cift = e.eventTime - sonDokunma < ViewConfiguration.getDoubleTapTimeout() && hypot(e.x - sonX, e.y - sonY) < dp(32f)
             sonDokunma = e.eventTime
@@ -560,6 +632,26 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         abstract fun git(p: N, x: Float, y: Float)
         open fun bitir() {}
         open fun sonra() {}
+
+        private val kutular by lazy {  // ekranda görünen öteki öğeler
+            val k = tahtada(0f, 0f).let { Kutu(it.x, it.y, it.x + width / n, it.y + height / n) }
+            b0.ogeler.filter { !it.cizgiMi }.map { it.id to kutusu(it) }.filter { it.second.kesisir(k) }
+        }
+
+        /** Kutuyu öteki öğelere yaslar, kılavuzları gösterir; kayacağı kadarı döner. */
+        protected fun yaslan(k: Kutu, haric: Set<Int>, x: DoubleArray = HEPSI, y: DoubleArray = HEPSI): N {
+            if (!kilavuzlu) return N(0.0, 0.0)
+            val s = yasla(k, kutular.filter { it.first !in haric }.map { it.second }, dp(6f) / n, x, y)
+            kilavuz = s.cizgiler
+            return N(s.dx, s.dy)
+        }
+
+        /** Çekilen kenarı ya da köşeyi ızgaraya ya da öteki öğelere oturtur. */
+        protected fun ucaYasla(p: N, haric: Set<Int>, sx: Boolean, sy: Boolean): N {
+            if (oturtma) return izgarada(p).let { N(if (sx) it.x else p.x, if (sy) it.y else p.y) }
+            val d = yaslan(Kutu(p.x, p.y, p.x, p.y), haric, if (sx) BAS else HICBIRI, if (sy) BAS else HICBIRI)
+            return N(p.x + d.x, p.y + d.y)
+        }
     }
 
     private inner class Kaydir(private var x0: Float, private var y0: Float) : Surukle() {
@@ -572,7 +664,19 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
 
     private inner class Tasi(private val ilk: N) : Surukle() {
         private val hepsi = secim + b0.icindekiler(secim)
-        override fun git(p: N, x: Float, y: Float) { b = b0.tasi(hepsi, p.x - ilk.x, p.y - ilk.y) }
+        private val k = kapsam(S.filter { it.bas == null && it.son == null }.ifEmpty { S })!!  // bağlı ok şekline uyar, hizayı o belirlemez
+        override fun git(p: N, x: Float, y: Float) {
+            var dx = p.x - ilk.x
+            var dy = p.y - ilk.y
+            if (oturtma) izgarada(N(k.x0 + dx, k.y0 + dy)).let {
+                dx = it.x - k.x0
+                dy = it.y - k.y0
+            } else yaslan(Kutu(k.x0 + dx, k.y0 + dy, k.x1 + dx, k.y1 + dy), hepsi).let {
+                dx += it.x
+                dy += it.y
+            }
+            b = b0.tasi(hepsi, dx, dy)
+        }
     }
 
     private inner class Boyla(private val t: Tutamac) : Surukle() {
@@ -589,7 +693,10 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             val o = S[0]
             val dis = dp(5f) / n
             val q = yerel(o, p)
-            val y = boyla(o, sx, sy, dondur(N(q.x - dis * sx, q.y - dis * sy), o.orta, o.aci), o.tur == "resim" || o.tur == "kalem" && sx != 0 && sy != 0 || o.tur == "yazi" && sy != 0)
+            val oranli = o.tur == "resim" || o.tur == "kalem" && sx != 0 && sy != 0 || o.tur == "yazi" && sy != 0
+            var uc = dondur(N(q.x - dis * sx, q.y - dis * sy), o.orta, o.aci)
+            if (o.aci == 0.0 && !oranli) uc = ucaYasla(uc, setOf(o.id), sx != 0, sy != 0)
+            val y = boyla(o, sx, sy, uc, oranli)
             b = b0.degistir(listOf(sigdir(if (o.tur == "yazi" && sy == 0) y.copy(sarma = max(y.w, o.boy), boy = o.boy) else y)))  // yandan çekilen yazı satırlara bölünür
         }
     }
@@ -615,6 +722,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             if (t.tur == ARA) L.add(++i, p)
             val uc = i == 0 || i == L.size - 1
             if (o.tur == "cizgi" && L.size > 3 && uc) L[if (i == 0) L.size - 1 else 0].let { if (uzaklik(p, it) < pay * 1.5) p = it }  // iki ucu buluşan çizgi kapalı şekil olur
+            if (oturtma && !(uc && bagBul(o.tur, b0, p, if (i == 0) o.son else o.bas) != null)) p = izgarada(p)
             L[i] = p
             var yeni = o
             if (uc) {
@@ -654,6 +762,10 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
             L += p
             koy()
         }
+
+        override fun sonra() {  // ayrı adım: geri alınca elle çizilen iz döner
+            if (duzelt && !fosfor) Tani.cevir(b, o.id, ::bagBul)?.let(d::degisti)
+        }
     }
 
     private inner class Yeni(private val ilk: N, private val o: Oge) : Surukle() {
@@ -665,8 +777,8 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         override fun git(p: N, x: Float, y: Float) {
             if (cizgi) {
                 hedef = bagBul(o.tur, b0, p, bas)
-                koy(o.copy(bas = bas, son = hedef).noktali(listOf(ilk, p)))
-            } else koy(o.copy(x = min(ilk.x, p.x), y = min(ilk.y, p.y), w = max(abs(p.x - ilk.x), 1.0), h = max(abs(p.y - ilk.y), 1.0)))
+                koy(o.copy(bas = bas, son = hedef).noktali(listOf(ilk, if (oturtma && hedef == null) izgarada(p) else p)))
+            } else ucaYasla(p, emptySet(), true, true).let { q -> koy(o.copy(x = min(ilk.x, q.x), y = min(ilk.y, q.y), w = max(abs(q.x - ilk.x), 1.0), h = max(abs(q.y - ilk.y), 1.0))) }
         }
 
         override fun bitir() {
@@ -677,7 +789,7 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
 
         override fun sonra() {
             val y = b.bul(o.id) ?: return
-            d.aracBitti()
+            if (!d.aracBitti()) return
             secimYaz(setOf(o.id))
             if (o.kagit) d.yaz(y, ilk)
         }
@@ -722,14 +834,19 @@ class Gorunum(c: Context, private val d: Dinleyen) : View(c) {
         bekle.removeCallbacksAndMessages(null)
     }
 
-    private companion object {
-        const val EN_AZ = 0.05
-        const val EN_COK = 32.0
-        const val NOT_BOYU = 200.0
-        const val BOY = 0
-        const val DONDUR = 1
-        const val NOKTA = 2
-        const val ARA = 3
-        const val KOL = 4
+    companion object {
+        /** Masaüstündeki tahtaciz.FOSFORLAR. */
+        val FOSFORLAR = listOf("#ffe100", "#5cf04a", "#ff5fa8", "#ff9a2e", "#3fd0ff", "#b98cff", "#ff5a4f")
+        private const val FOSFOR_KAT = 6  // fosforlu kalemin izi, aynı kalınlıktaki kalemin bu kadar katı
+        private val KILAVUZ = Color.parseColor("#e0447c")
+        private val BAS = doubleArrayOf(0.0)
+        private const val EN_AZ = 0.05
+        private const val EN_COK = 32.0
+        private const val NOT_BOYU = 200.0
+        private const val BOY = 0
+        private const val DONDUR = 1
+        private const val NOKTA = 2
+        private const val ARA = 3
+        private const val KOL = 4
     }
 }
