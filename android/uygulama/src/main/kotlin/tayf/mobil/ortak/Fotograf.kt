@@ -203,11 +203,11 @@ object Fotograf {
     }
 
     /** Galeride Pictures/Tayf içine koyar. */
-    fun galeriye(c: Context, f: File, ad: String): Uri {
+    fun galeriye(c: Context, f: File, ad: String, tur: String = "image/jpeg"): Uri {
         val r = c.contentResolver
         val v = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, ad)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.MIME_TYPE, tur)
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Tayf")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }

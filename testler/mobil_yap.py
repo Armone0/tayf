@@ -7,6 +7,7 @@
 """
 import ast
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -19,7 +20,8 @@ import moduller  # noqa: E402
 UYGULAMA = KOK / "android" / "uygulama" / "src" / "main"
 KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
-            "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik")
+            "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik",
+            "tahta", "imlec", "kalem", "silgi", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor")
 MOBIL_YOL = {"kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"}  # masaüstünde olmayan
 
 
@@ -47,6 +49,7 @@ def temalar():
         renkler = {ad: d for ad, d in t.items() if ad.isupper() and isinstance(d, str)}
         renkler.update(zip(("VURGU", "VURGU_UZERI", "VURGU_BASILI", "VURGU_YAZI"), vurgu))
         renkler["DAL"] = t["DAL"][0]  # ana menüde Görsel dalının rengi
+        renkler["DAL2"] = t["DAL"][1]  # Çizim dalı
         sonuc.append({"id": anahtar, "ad": t["ad"], "koyu": t["koyu"], "renkler": renkler})
     return sonuc
 
@@ -85,7 +88,7 @@ def uret():
     """{dosya: içerik}"""
     d = katalog()
     d["temalar"] = temalar()
-    d["moduller"] = [[m[0], m[2], m[3]] for m in moduller.MODULLER[:1]]  # telefondaki modüller, masaüstündeki sırayla
+    d["moduller"] = [[m[0], m[2], m[3]] for m in moduller.MODULLER if m[0] in ("Ayzıt", "Akana")]  # telefondaki modüller, masaüstündeki sırayla
     d["en"] = ingilizce(d)
     yollar = _sabit("tema.py", "YOLLAR")
     sonuc = {UYGULAMA / "assets" / "tayf.json": json.dumps(d, ensure_ascii=False, indent=1) + "\n"}
@@ -119,6 +122,74 @@ def ornekler():
     yield "egik", 1200, {"kirp": {"don": 3, "yatay": False, "dikey": True, "aci": 7.3, "dikey_p": 25.0, "yatay_p": -10.0, "kutu": [0.2, 0.1, 0.9, 0.8]}, "pozlama": 0.3}, None
 
 
+def tahta_ornekleri():
+    """Akana: rastgele kurulan tahtalar, üstlerinde yapılan işler ve çıkan belge ile çizim. Kotlin'deki karşılığı aynısını vermeli."""
+    import random
+    import tahta as T
+    r = random.Random(7)
+
+    def belge(n, dik):
+        L = []
+        for i in range(1, n + 1):
+            tur = r.choice(("kutu", "baklava", "elips", "kalem", "yazi", "cizgi", "cerceve"))
+            o = T.Oge(i, tur, x=r.uniform(-600, 600), y=r.uniform(-600, 600), w=r.uniform(20, 260), h=r.uniform(20, 200), cizgi=r.choice(T.KOYULAR), dolgu=r.choice(("", *T.DOLGULAR)),
+                      doku=r.choice(T.DOKULAR), kalinlik=r.choice((1.0, 2.0, 4.0)), stil=r.choice(T.STILLER), puruz=r.choice((0, 1, 2)), yuvarlak=r.random() < 0.6, tohum=r.randrange(1, 2 ** 31),
+                      aci=0.0 if tur == "cerceve" else r.choice((0.0, 0.0, 30.0, 215.5)), metin=r.choice(("", "Çay\nkahve")), grup=r.choice((0, 0, 1, 2)), kagit=tur == "kutu" and r.random() < 0.3)
+            if tur in T.CIZGILER:
+                N = [(r.uniform(-400, 400), r.uniform(-400, 400)) for _ in range(r.choice((2, 3, 5, 9)) if tur == "cizgi" else 25)]
+                o = T.noktali(o._replace(aci=0.0, grup=0, metin=""), N + N[:1] * (tur == "cizgi" and len(N) > 3))
+            L.append(o)
+        b = T.Belge(tuple(L))
+        for i in range(n + 1, 2 * n + 1):  # şekillere bağlı oklar
+            p, q = [(r.uniform(-600, 600), r.uniform(-600, 600)) for _ in range(2)]
+            s = [o for o in L if not T.cizgi_mi(o) and o.tur != "cerceve"]
+            if len(s) > 1:
+                p, q = (T.dondur((o.x + o.w * r.uniform(0, 1), o.y + o.h * r.uniform(0, 1)), T.orta(o), o.aci) for o in r.sample(s, 2))
+            bas = T.bag_bul(b, p, 14)
+            d = dik and r.random() < 0.8
+            o = T.Oge(i, "ok", tohum=i, puruz=r.choice((0, 1)), yuvarlak=r.random() < 0.7, uc_bas=r.choice(T.UCLAR), uc_son=r.choice(T.UCLAR), dik=d, dirsek=r.choice((0.0, 0.0, 15.0)) if d else 0.0,
+                      bas=bas, son=T.bag_bul(b, q, 14, (bas.id,) if bas else ()))
+            b = b._replace(ogeler=(*b.ogeler, T.noktali(o, [p, q] if d or r.random() < 0.7 else [p, (r.uniform(-600, 600), r.uniform(-600, 600)), q])))
+        return T.oku(T.yaz(T.oturt(b)))  # dosyadan açılmış gibi
+    sonuc = []
+    for no in range(40):
+        b = belge(r.choice((3, 5, 8)), no % 2)
+        adim = [["", json.loads(T.yaz(b))]]
+        for _ in range(4):
+            no_lar = r.sample([o.id for o in b.ogeler], 2)
+            S = [o for o in b.ogeler if o.id in no_lar]
+            x, y, k = r.uniform(-200, 200), r.uniform(-200, 200), r.uniform(0.4, 2)
+            is_ = r.choice(("tasi", "sil", "ekle", "sirala", "grupla", "boyla", "olcekle", "cevrele", "zemin"))
+            yon, sx, sy, oran = r.choice((-2, -1, 1, 2)), *r.choice(((-1, -1), (1, 0), (0, 1), (1, 1))), r.random() < 0.5
+            idler = T.grubuyla(b, no_lar)
+            idler |= T.icindekiler(b, idler)
+            if is_ == "tasi":
+                b = T.tasi(b, idler, x, y)
+            elif is_ == "sil":
+                b = T.sil(b, no_lar)
+            elif is_ == "ekle":
+                b, _ = T.ekle(b, S, x, y)
+            elif is_ == "sirala":
+                b = T.sirala(b, no_lar, yon)
+            elif is_ == "grupla":
+                b = T.grupla(b, no_lar)
+            elif is_ == "zemin":
+                b = T.zemin_yaz(b, r.choice(("#22252b", "#ffffff")))
+            else:
+                f = {"boyla": lambda o: T.boyla(o, sx, sy, (x, y), oran), "olcekle": lambda o: T.olcekle(o, k, (x, y)), "cevrele": lambda o: T.cevrele(o, (x, y), k * 50)}[is_]
+                b = T.degistir(b, [f(o) for o in S])
+            p = r.uniform(-600, 600), r.uniform(-600, 600)
+            bulunan, bag = T.bul(b, p, 8), T.bag_bul(b, p, 14)
+            kement = [(p[0] + 350 * math.cos(i / 3), p[1] + 300 * math.sin(i / 3)) for i in range(19)]
+            adim.append([is_, json.loads(T.yaz(b)), {"idler": no_lar, "x": x, "y": y, "k": k, "yon": yon, "sx": sx, "sy": sy, "oran": oran, "zemin": b.zemin,
+                                                     "p": p, "bul": bulunan.id if bulunan else -1, "bag": bag, "kement": kement, "cevrilen": [o.id for o in T.cevrilenler(b, kement)]}])
+            if len(b.ogeler) < 4:
+                break
+        cizim = [[[v.renk, v.kalinlik, list(v.kesik), "".join(k[0] for k in v.yol), [round(x, 4) for k in v.yol for x in k[1:]]] for v in T.cizim(o)] for o in b.ogeler]
+        sonuc.append({"adim": adim, "cizim": cizim})
+    return sonuc
+
+
 def ornek_yaz(klasor):
     import cv2
     import numpy as np
@@ -150,6 +221,7 @@ def ornek_yaz(klasor):
         "liste": liste, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
         "beyaz": [islem.otomatik_beyaz(im, islem.varsayilan()["kirp"]), islem.beyaz_ayari(im, (0.3, 0.3))], "donus": donus,
         "yarim_sinematik": islem.hafiflet(h, 0.4)}, ensure_ascii=False), encoding="utf-8")
+    (klasor / "tahta.json").write_text(json.dumps(tahta_ornekleri(), ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
