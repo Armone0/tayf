@@ -103,6 +103,8 @@ def sec(degisen):
             secilen.add("test_islem.py")
             continue
         bagli = {t for t, d in bag.items() if yol in d}
+        if yol.removeprefix("tayf/").removesuffix(".py") in json.loads((KOK / "android" / "karsilik.json").read_text(encoding="utf-8")):
+            bagli.add("test_mobil.py")  # yeni özelliğin telefonda karşılığı var mı
         if not bagli:
             return set(bag)
         secilen |= bagli
@@ -113,7 +115,7 @@ def sec(degisen):
 
 def android(degisen):
     """Telefon uygulaması derlensin mi: kendisi, masaüstünden aldığı bilgi ya da karşılaştırıldığı hesap değiştiyse."""
-    return degisen is None or any(y.startswith(("android/", ".github/")) or y in ("tayf/islem.py", "tayf/tahta.py", "testler/mobil_yap.py") for y in degisen)
+    return degisen is None or any(y.startswith(("android/", ".github/")) or y in ("tayf/islem.py", "tayf/tahta.py", "tayf/tahtatani.py", "tayf/tahtasekil.py", "testler/mobil_yap.py") for y in degisen)
 
 
 def grupla(secilen):
