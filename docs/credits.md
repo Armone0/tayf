@@ -10,7 +10,7 @@ Tayf is built on these open projects, models and recordings.
 | [NumPy](https://numpy.org) | BSD-3-Clause |
 | [Pillow](https://python-pillow.org) | MIT-CMU |
 | [rawpy](https://github.com/letmaik/rawpy) / [LibRaw](https://www.libraw.org) | MIT / LGPL-2.1 or CDDL-1.0 |
-| [ONNX Runtime](https://onnxruntime.ai) | MIT |
+| [ONNX Runtime](https://onnxruntime.ai) (desktop and Android) | MIT |
 | [Pedalboard](https://github.com/spotify/pedalboard) (reading and writing MP3, FLAC and OGG) | GPL-3.0 |
 | [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) / [PDFium](https://pdfium.googlesource.com/pdfium/) (reading and writing PDF) | Apache-2.0 or BSD-3-Clause / Apache-2.0 and BSD-3-Clause |
 | [IS-Net](https://github.com/xuebinqin/DIS) (background removal model, via [rembg](https://github.com/danielgatis/rembg)) | Apache-2.0 |

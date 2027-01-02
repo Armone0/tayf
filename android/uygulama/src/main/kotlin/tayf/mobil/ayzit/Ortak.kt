@@ -96,10 +96,13 @@ internal fun Activity.isaretSor(ilk: Ayar, uygula: ((Ayar) -> Ayar) -> Unit) {
 }
 
 /** Uzun işin ilerlemesi; geri tuşuyla kapanmaz, ekran açık kalır. */
-internal class Ilerleme(private val a: Activity, baslik: String) {
+/** belirsiz: ne kadar süreceği bilinmez, çubuk gidip gelir. */
+internal class Ilerleme(private val a: Activity, baslik: String, belirsiz: Boolean = false) {
     private val cubuk = ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 1000
         progressTintList = ColorStateList.valueOf(T.VURGU)
+        indeterminateTintList = ColorStateList.valueOf(T.VURGU)
+        isIndeterminate = belirsiz
     }
     private val pencere = AltPencere(a, baslik) { addView(cubuk, yer(DOLU, SARMA)) }.kapatilamaz().ac()
 

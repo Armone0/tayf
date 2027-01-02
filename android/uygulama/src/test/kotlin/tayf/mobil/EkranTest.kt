@@ -564,6 +564,41 @@ class EkranTest {
         assertEquals(3000 to 3000, k.width to k.height)
     }
 
+    @Test
+    fun `kisi ve manzara maskesi`() {
+        assertEquals("izin istemez", null, c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions)
+        assertEquals("kullanım bilgisi göndermez", null, c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_PROVIDERS).providers?.firstOrNull { "onnx" in it.name })
+        assertTrue(c.assets.list("")!!.toList().containsAll(listOf("kisi.onnx", "manzara.onnx")))
+        val eski = tayf.mobil.ortak.Zeka.ac
+        try {
+            // Sahte model: sol yarı istenen yer
+            tayf.mobil.ortak.Zeka.ac = { _, ad, f -> f { x -> if (ad == "kisi.onnx") FloatArray(256 * 256 * 6) { if (it % 6 == (if (it / 6 % 256 < 128) 3 else 0)) 9f else 0f } else FloatArray(129 * 129 * 151) } }
+            yeniIs("kisi")
+            val a = ac("kisi")
+            fun ayar() = Depo(c).oku("kisi")!!.ayar
+            tikla(a, "Maskeler")
+            cizilsin(a)
+            cek(a, "r0-maske")
+            tikla(a, "Kişi")
+            pencereCek(a, "r1-kisi")
+            pencerede("Yüz")
+            bekle(a) { ayar().maskeler.size == 1 }
+            val m = ayar().maskeler.single()
+            assertEquals(listOf("resim", "Yüz"), listOf(m.tur, m.ad))
+            val d = tayf.mobil.ortak.maskeResmi(java.util.Base64.getDecoder().decode(m.png))!!
+            assertTrue(d.v[d.boy / 2 * d.en + 20] > 0.9f && d.v[d.boy / 2 * d.en + d.en - 20] < 0.1f)
+            cizilsin(a)
+            cek(a, "r2-bulundu")
+            tikla(a, "Yeni maske")
+            pencereCek(a, "r3-yeni")
+            pencerede("Gökyüzü")
+            bekle(a) { org.robolectric.shadows.ShadowToast.getTextOfLatestToast()?.contains("bulunamadı") == true }
+            assertEquals(1, ayar().maskeler.size)
+        } finally {
+            tayf.mobil.ortak.Zeka.ac = eski
+        }
+    }
+
     private fun olay(v: View, tur: Int, x: Float, y: Float) {
         val t = android.os.SystemClock.uptimeMillis()
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, tur, x, y, 0))

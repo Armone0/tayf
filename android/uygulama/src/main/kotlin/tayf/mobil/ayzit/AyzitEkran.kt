@@ -33,6 +33,7 @@ import tayf.cekirdek.Isle
 import tayf.cekirdek.Katalog
 import tayf.cekirdek.Kirp
 import tayf.cekirdek.KirpKutusu
+import tayf.cekirdek.Maske
 import tayf.cekirdek.NoktaRenk
 import tayf.cekirdek.Oneri
 import tayf.cekirdek.Tanim
@@ -394,6 +395,18 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         } else {
             degistir(ustIlk.ile(ustPay.entries.associate { (i, pay) -> "hsl_$ust$i".let { it to Math.rint(ustIlk[it] + yol * pay / 2).coerceIn(-100.0, 100.0) + 0.0 } }), suruyor)
             if (suruyor) degerleriGoster() else panelKur()
+        }
+    }
+
+    /** Kişiyi ya da manzaranın bir yerini arar. tamam yalnız bulununca çağrılır. */
+    internal fun bul(yer: String, tamam: (Maske) -> Unit) {
+        val ilerle = Ilerleme(this, c("%s aranıyor...").format(c(yer)), belirsiz = true)
+        cizici.bul(p, yer) { s ->
+            ilerle.bitti {
+                val m = s.getOrNull()
+                if (m != null) tamam(m)
+                else bildir(if (s.isFailure) c("Maske yapılamadı. Telefonun belleği yetmemiş olabilir.") else c("Bu fotoğrafta bulunamadı: %s. Fırça ya da Renk aralığı maskesini deneyebilirsin.").format(c(yer)))
+            }
         }
     }
 

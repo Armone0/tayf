@@ -114,7 +114,7 @@ jobs:
           cache: gradle
       - name: Masaüstünün örnek çıktıları
         run: |
-          pip install numpy opencv-python-headless pillow
+          pip install numpy opencv-python-headless pillow onnxruntime==1.20.1
           python testler/mobil_yap.py ornek android/build/ornek
       - name: Hesap masaüstüyle aynı mı, ekranlar açılıyor mu, derleniyor mu
         working-directory: android

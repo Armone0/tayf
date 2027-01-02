@@ -14,6 +14,7 @@ from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KOK / "tayf"))
+import arkaplan  # noqa: E402
 import islem  # noqa: E402
 import moduller  # noqa: E402
 import tahta  # noqa: E402
@@ -25,7 +26,7 @@ SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir",
             "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
             "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi",
             "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "cerceve", "sunum", "ara", "harita", "carpi", "belge", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y",
-             "hedef", "gecmis", "minyatur", "lut", "izgara")
+             "hedef", "gecmis", "minyatur", "lut", "izgara", "kisi", "gokyuzu", "manzara")
 MOBIL_YOL = {"sunum": "M2.500 4h15v10h-15z M8.500 6.500l4 2.500-4 2.500z M7 17h6", "harita": "M3 4h14v12H3z M9.500 9.500h5v4h-5z", "carpi": "M5 5l10 10 M15 5L5 15",
              "olcu": "M3 7h14v6H3z M6 7v2.500 M9 7v3.500 M12 7v2.500 M15 7v2.500", "en_on": "M5 3.500h10 M10 17V7 M6 11l4-4 4 4", "en_arka": "M5 16.500h10 M10 3v10 M6 9l4 4 4-4",
              "noktalar": "M5 5h0.010 M10 5h0.010 M15 5h0.010 M5 10h0.010 M10 10h0.010 M15 10h0.010 M5 15h0.010 M10 15h0.010 M15 15h0.010", "histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
@@ -82,6 +83,7 @@ def yazilar(d):
     for ad, b in [x for _, L in d["akana"]["sekiller"] for x in L] + d["akana"]["tahtalar"]:
         y |= {ad} | {o["metin"] for o in b["ogeler"] if o.get("metin")}
     y |= {b[0] for b in d["akana"]["sekiller"]}
+    y |= {*arkaplan.KISI_YERI, *arkaplan.MANZARA_YERI, "Gökyüzü", "Konu", "Derinlik"}  # bulunan maskelerin adı
     for f in sorted(KODLAR.rglob("*.kt")) + [KOK / "android" / "cekirdek" / "src" / "main" / "kotlin" / "tayf" / "cekirdek" / "Ayar.kt"]:
         kod = f.read_text(encoding="utf-8")
         y |= {json.loads(s) for s in re.findall(r'\bc\(("(?:[^"\\]|\\.)*")', kod)}
@@ -367,8 +369,32 @@ def ornek_yaz(klasor):
              "pay": [{str(i): v for i, v in islem.renk_paylari(im, q, n).items()} for n in noktalar], "egri_yeri": [islem.egri_yeri(im, q, n) for n in noktalar],
              "minyatur": mini, "kolaj": kolajlar,
              "cerceve": [[w, h, c, k, *dosya._cerceve_boyut(w, h, {"cerceve": c, "kenar": k})] for w, h in ((3000, 2000), (900, 1600)) for c in ("yok", "kenar", "1:1", "4:5", "9:16") for k in (0, 5)]}
+    # Modeller Java'da çalıştırılmaz: girdileri ve çıktıları da yazılır, telefonun önceki ve sonraki adımları sınanır
+    bul, ac = [], arkaplan.oturum_ac
+
+    class Kayit:
+        def __init__(s, yol):
+            s.o, s.get_inputs = ac(yol), ac(yol).get_inputs
+
+        def run(s, _, g):
+            y = s.o.run(None, g)
+            n = len(bul[-1]["kos"])
+            next(iter(g.values())).astype("<f4").tofile(klasor / f"bul{len(bul)}-{n}.girdi")
+            y[0].astype("<f4").tofile(klasor / f"bul{len(bul)}-{n}.cikti")
+            bul[-1]["kos"].append(f"bul{len(bul)}-{n}")
+            return y
+    arkaplan.oturum_ac = Kayit
+    for ad, yer, f in (("gunbatimi.jpg", "Bütün kişi", arkaplan.kisi_maskesi), ("gunbatimi.jpg", "Dağ ve kaya", arkaplan.manzara_maskesi), ("kopek.jpg", "Su", arkaplan.manzara_maskesi)):
+        g = islem.kucult(cv2.cvtColor(cv2.imdecode(np.fromfile(KOK / "tayf" / "ders_foto" / ad, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB), 700)
+        bul.append({"yer": yer, "en": g.shape[1], "boy": g.shape[0], "kos": []})
+        g.tofile(klasor / f"bul{len(bul)}.rgb")
+        m = f(g, yer)
+        bul[-1]["var"] = m is not None
+        if m is not None:
+            m.tofile(klasor / f"bul{len(bul)}.maske")
+    arkaplan.oturum_ac = ac
     (klasor / "ornekler.json").write_text(json.dumps({
-        "liste": liste, "oneri": oneri, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
+        "liste": liste, "bul": bul, "oneri": oneri, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
         "beyaz": [islem.otomatik_beyaz(im, islem.varsayilan()["kirp"]), islem.beyaz_ayari(im, (0.3, 0.3))], "donus": donus, "duzelt": duz, "kopya": [k, islem.kopya_sil(k, 0)],
         "yarim_sinematik": islem.hafiflet(h, 0.4)}, ensure_ascii=False), encoding="utf-8")
     (klasor / "sekil.json").write_text(json.dumps(sekil_ornekleri(), ensure_ascii=False), encoding="utf-8")
