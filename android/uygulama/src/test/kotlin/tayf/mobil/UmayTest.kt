@@ -34,8 +34,10 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import tayf.cekirdek.umay.Efekt
 import tayf.cekirdek.umay.Katman
+import tayf.mobil.ortak.Dil
 import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Zeka
+import tayf.mobil.ortak.tercih
 import tayf.mobil.umay.BaslaEkran
 import tayf.mobil.umay.Cizer
 import tayf.mobil.umay.Resimler
@@ -215,6 +217,33 @@ class UmayTest {
         cek(a.window.decorView, "9-kirp")
     }
 
+    /** Alt menüde ve seçeneklerde hiçbir ad kesilmez; yazısı büyütülmüş dar telefonda da. */
+    @Test
+    fun `adlar sigar`() {
+        val kesik = mutableSetOf<String>()
+        for ((dil, buyutme) in listOf("tr" to 1f, "en" to 1f, "tr" to 1.3f)) {
+            RuntimeEnvironment.setQualifiers("w360dp-h740dp-port-420dpi")
+            RuntimeEnvironment.setFontScale(buyutme)
+            c.tercih().edit().putString("dil", dil).commit()
+            Dil.sec(c)
+            for (foto in listOf(true, false)) {
+                val a = ac { if (foto) setData(fotograf()) else putExtra(UmayEkran.EN, 1080).putExtra(UmayEkran.BOY, 1350) }
+                if (!foto) {
+                    tikla(a, tayf.mobil.ortak.c("Yazı"))
+                    hepsi(a.window.decorView).filterIsInstance<EditText>().first().setText("Deneme")
+                    tikla(a, tayf.mobil.ortak.c("Tamam"))
+                } else tuval(a).sec(a.b.katmanlar.last().id)
+                for (panel in if (foto) listOf("Filtre", "Efekt", "Çerçeve", "Kenar ve gölge") else listOf("Stil", "Biçim", "Karışım")) {
+                    tikla(a, tayf.mobil.ortak.c(panel))
+                    otur(a)
+                    for (v in hepsi(a.window.decorView)) if (v is TextView && v.isShown && !v.text.startsWith(tayf.mobil.ortak.c("Tasarım")) && v.layout != null && (0 until v.layout.lineCount).any { v.layout.getEllipsisCount(it) > 0 }) kesik += "$dil $buyutme: ${v.text}"
+                    if (panel == "Biçim") cek(a.window.decorView, "30-sigar-$dil-$buyutme")
+                }
+            }
+        }
+        assertEquals(emptySet<String>(), kesik)
+    }
+
     @Test
     fun `yazi eklenir, stili degisir, tasinir, saklanir`() {
         val a = ac { putExtra(UmayEkran.EN, 1080).putExtra(UmayEkran.BOY, 1350) }
@@ -231,7 +260,13 @@ class UmayTest {
         tikla(a, "Kesme kâğıt")
         assertTrue(a.secili!!.kontur > 0)
         tikla(a, "Biçim")
+        val once = a.secili!!
+        tikla(a, "BÜYÜK HARF")
+        assertEquals("metin değişmez", "Merhaba\ndünya", a.secili!!.metin)
+        assertTrue(a.secili!!.buyuk && a.secili!!.en > once.en)
         cek(a.window.decorView, "13-bicim")
+        tikla(a, "BÜYÜK HARF")
+        assertEquals("yeniden basınca geri döner", once, a.secili)
         tikla(a, "Renk")
         cek(a.window.decorView, "14-renk")
         tikla(a, "Yazı tipi")

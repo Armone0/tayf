@@ -28,6 +28,7 @@ import tayf.mobil.ortak.AltPencere
 import tayf.mobil.ortak.BitmapKaynak
 import tayf.mobil.ortak.Bolmeli
 import tayf.mobil.ortak.DOLU
+import tayf.mobil.ortak.Dil
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.SARMA
 import tayf.mobil.ortak.Satir
@@ -460,16 +461,21 @@ internal class Paneller(private val e: UmayEkran) {
             simge(R.drawable.s_hiza_sol, c("Sola hizala"), k.hiza == "sol") { it.copy(hiza = "sol") }
             simge(R.drawable.s_hiza_orta, c("Ortala"), k.hiza == "orta") { it.copy(hiza = "orta") }
             simge(R.drawable.s_hiza_sag, c("Sağa hizala"), k.hiza == "sag") { it.copy(hiza = "sag") }
-            fun yazili(ad: String, acik: Boolean, f: (Katman) -> Katman) = addView(e.dugme(ad) {
+            fun yazili(ad: String, acik: Boolean, aciklama: String = ad, f: (Katman) -> Katman) = addView(e.dugme(ad) {
                 yaziDegis(false, f)
                 e.panelKur()
             }.apply {
                 isSelected = acik
-                if (acik) setTextColor(T.VURGU)
+                contentDescription = aciklama
+                tooltipText = aciklama
+                if (acik) {
+                    setTextColor(T.VURGU)
+                    background = e.dalga(e.yuvarlak(T.SECILI, 8f, T.VURGU), 8f)
+                }
             }, yer(SARMA, dp(40)).bosluk(sol = dp(6)))
             yazili(c("Kalın"), k.kalin) { it.copy(kalin = !it.kalin) }
             yazili(c("İtalik"), k.italik) { it.copy(italik = !it.italik) }
-            yazili(c("BÜYÜK HARF"), false) { it.copy(metin = it.metin.uppercase(e.resources.configuration.locales[0])) }
+            yazili("AA", k.buyukMu(Dil.yerel), c("BÜYÜK HARF")) { it.buyukDegis(Dil.yerel) }
         })
         val birim = min(e.b.en, e.b.boy) / 100.0
         surgu(c("Büyüklük"), 1.0, 60.0, 0.5, 10.0, (k.punto / birim).coerceIn(1.0, 60.0)) { v, s ->
