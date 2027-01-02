@@ -117,7 +117,7 @@ class KutuphaneEkran : Activity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             for ((simge, ad, f) in listOf(
                 Triple(R.drawable.s_yildiz, c("Yıldız"), ::yildizla), Triple(R.drawable.s_kopyala, c("Yapıştır"), ::yapistir), Triple(R.drawable.s_filtre, c("Hazır ayar"), ::hazirUygula),
-                Triple(R.drawable.s_aktar, c("Dışa aktar"), ::disaAktar), Triple(R.drawable.s_sil, c("Çıkar"), ::cikar),
+                Triple(R.drawable.s_aktar, c("Dışa aktar"), ::disaAktar), Triple(R.drawable.s_sil, c("Kaldır"), ::cikar),
             )) addView(dizi(true) {
                 gravity = Gravity.CENTER
                 background = dalga(null, 8f)
@@ -138,7 +138,7 @@ class KutuphaneEkran : Activity() {
             addView(dizi(false) {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(4), dp(4), dp(10), dp(4))
-                addView(simgeDugme(R.drawable.s_kapali, c("Geri")) { @Suppress("DEPRECATION") onBackPressed() }.apply { scaleX = -1f })
+                addView(simgeDugme(R.drawable.s_kapali, c("Kapat")) { @Suppress("DEPRECATION") onBackPressed() }.apply { scaleX = -1f })
                 baslik = yazi("", 17f, kalin = true).tekSatir().also { addView(it, yer(0, SARMA, 1f).bosluk(sol = dp(4))) }
                 addView(dugme(c("Ekle"), true, R.drawable.s_yeni) { ekle() }, yer(SARMA, dp(38)))
             })
@@ -289,7 +289,7 @@ class KutuphaneEkran : Activity() {
     private fun cikar() {
         val l = secilenler()
         komutlar(c("%d fotoğraf kütüphaneden çıksın mı? Düzenlemeleri silinir, asılları durur.").format(l.size), listOf(
-            c("Çıkar") to {
+            c("Kaldır") to {
                 l.forEach(depo::sil)
                 secili.clear()
                 yenile()
