@@ -4,20 +4,8 @@ package tayf.mobil
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PixelFormat
-import android.graphics.RadialGradient
-import android.graphics.Shader
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -41,7 +29,6 @@ import tayf.mobil.ortak.T
 import tayf.mobil.ortak.bildir
 import tayf.mobil.ortak.bosluk
 import tayf.mobil.ortak.c
-import tayf.mobil.ortak.dalga
 import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
@@ -56,11 +43,12 @@ import tayf.mobil.ortak.tercih
 import tayf.mobil.ortak.yazi
 import tayf.mobil.ortak.yer
 import tayf.mobil.ortak.yuvarlak
+import tayf.mobil.umay.BaslaEkran
 import tayf.mobil.umay.UmayDepo
 import tayf.mobil.umay.UmayEkran
 import java.io.IOException
 
-/** Açılış: modüller, son açılanlar, ayarlar. Telefona yeni modül gelince buraya kendi kartıyla eklenir. */
+/** Açılış: modüller, son açılanlar, ayarlar. Telefona yeni modül gelince kollar() içindeki yeri açılır. */
 class AnaEkran : Activity() {
     private lateinit var depo: Depo
     private lateinit var tahtalar: TahtaDepo
@@ -73,11 +61,12 @@ class AnaEkran : Activity() {
         tahtalar = TahtaDepo(this)
         tasarimlar = UmayDepo(this)
         liste = dizi(true)
+        val isik = IsikMenu(this, kollar())
         kokKur(ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             addView(dizi(true) {
-                background = Dal(context)
-                setPadding(dp(20), dp(10), dp(20), dp(24))
+                background = Isik(isik)
+                setPadding(0, dp(10), 0, dp(24))
                 addView(dizi(false) {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(ImageView(context).apply {
@@ -89,87 +78,20 @@ class AnaEkran : Activity() {
                     addView(yazi("Tayf", 20f, kalin = true), yer(0, SARMA, 1f).bosluk(sol = dp(10)))
                     addView(simgeDugme(R.drawable.s_klasor, c("Tahta dosyası aç")) { dosyaSec() })
                     addView(simgeDugme(R.drawable.s_ayarlar, c("Ayarlar")) { ayarlar() })
-                })
-                addView(yazi(c("Ne yapmak istiyorsun?"), 21f, kalin = true).apply { gravity = Gravity.CENTER }, yer(DOLU, dp(40)).bosluk(ust = dp(18)))
-                addView(dizi(false) {
-                    addView(modul(R.drawable.s_ayarlar, "Ayzıt", c("Fotoğraf"), T.DAL) { sec() }, yer(0, dp(96), 1f).bosluk(sag = dp(12)))
-                    addView(modul(R.drawable.s_tahta, "Akana", c("Beyaz tahta"), T.DAL2) { yeniTahta() }, yer(0, dp(96), 1f))
-                }, yer(DOLU, SARMA).bosluk(ust = dp(Dal.BOY)))
-                addView(dizi(false) {
-                    addView(dugme(c("Fotoğraf aç"), true) { sec() }, yer(0, dp(48), 1f).bosluk(sag = dp(12)))
-                    addView(dugme(c("Yeni tahta")) { yeniTahta() }, yer(0, dp(48), 1f))
-                }, yer(DOLU, SARMA).bosluk(ust = dp(12)))
-                addView(liste, yer(DOLU, SARMA).bosluk(ust = dp(24)))
+                }, yer(DOLU, SARMA).bosluk(sol = dp(20), sag = dp(20)))
+                addView(yazi(c("Ne yapmak istiyorsun?"), 21f, kalin = true).apply { gravity = Gravity.CENTER }, yer(DOLU, dp(40)).bosluk(ust = dp(if (resources.configuration.screenHeightDp < 480) 0 else 18)))
+                addView(isik, yer(DOLU, SARMA))
+                addView(liste, yer(DOLU, SARMA).bosluk(sol = dp(20), ust = dp(8), sag = dp(20)))
             })
         }, T.TUVAL)
     }
 
-    /** Masaüstündeki ana menünün kartı gibi: dalın renginde ışıklı. */
-    private fun modul(simge: Int, ad: String, alt: String, dal: Int, tik: () -> Unit) = dizi(false) {
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(14), 0, dp(8), 0)
-        val zemin = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(karis(T.KART, dal, 0.34f), karis(T.KART, dal, 0.20f), T.KART)).apply {
-            cornerRadius = dp(14f)
-            setStroke(dp(1), karis(T.KART, dal, 0.75f))
-        }
-        background = dalga(zemin, 14f)
-        addView(ImageView(context).apply {
-            setImageResource(simge)
-            imageTintList = ColorStateList.valueOf(T.YAZI)
-        }, yer(dp(26), dp(26)))
-        addView(dizi(true) {
-            addView(yazi(ad, 18f, kalin = true))
-            addView(yazi(alt, 13f, if (T.koyu) dal else T.VURGU, true), yer(SARMA, SARMA).bosluk(ust = dp(2)))
-        }, yer(0, SARMA, 1f).bosluk(sol = dp(12)))
-        contentDescription = ad
-        isClickable = true
-        isFocusable = true
-        setOnClickListener { tik() }
-    }
-
-    /** Ana menünün zemini: üstteki çizgiden kartlara inen dallar ve yumuşak ışıkları. */
-    private class Dal(private val b: Context) : Drawable() {
-        private val kalem = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        override fun draw(k: Canvas) {
-            val en = bounds.width().toFloat()
-            val ust = b.dp(10f) + b.dp(44f) + b.dp(18f) + b.dp(40f) + b.dp(8f)
-            val alt = ust - b.dp(8f) + b.dp(BOY.toFloat())
-            val x0 = en * 0.5f
-            val kart = (en - b.dp(52f)) / 2
-            val dallar = listOf(Triple(T.DAL, -b.dp(30f), b.dp(20f) + kart / 2), Triple(T.DAL2, b.dp(30f), en - b.dp(20f) - kart / 2))
-            for ((renk, _, x1) in dallar) {
-                kalem.shader = RadialGradient(x1, alt, en * 0.7f, renk and 0xFFFFFF or (if (T.koyu) 0x3A000000 else 0x30000000), renk and 0xFFFFFF, Shader.TileMode.CLAMP)
-                k.drawRect(0f, 0f, en, alt + en, kalem)
-            }
-            kalem.shader = null
-            kalem.style = Paint.Style.STROKE
-            kalem.strokeWidth = b.dp(20f)
-            for ((renk, kayma, x1) in dallar) {
-                kalem.color = renk
-                k.drawPath(Path().apply {
-                    moveTo(x0 + kayma, ust)
-                    cubicTo(x0 + kayma, ust + (alt - ust) * 0.75f, x1, ust + (alt - ust) * 0.25f, x1, alt + b.dp(2f))
-                }, kalem)
-            }
-            kalem.style = Paint.Style.FILL
-            kalem.color = T.YAZI
-            k.drawRoundRect(x0 - b.dp(70f), ust - b.dp(4f), x0 + b.dp(70f), ust + b.dp(3f), b.dp(3.5f), b.dp(3.5f), kalem)
-        }
-
-        override fun setAlpha(a: Int) = Unit
-        override fun setColorFilter(f: ColorFilter?) = Unit
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity() = PixelFormat.TRANSLUCENT
-
-        companion object {
-            const val BOY = 84
-        }
-    }
-
-    private fun karis(a: Int, b: Int, k: Float): Int = Color.rgb(
-        (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
-        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt(),
+    /** Kollar masaüstündeki dalların sırasıyla; telefona gelen modülün tik'i yazılınca basılır olur. */
+    private fun kollar() = listOf(
+        listOf(Modul("Ayzıt", c("Fotoğraf"), R.drawable.s_ayarlar) { sec() }, Modul("Umay", c("Tasarım"), R.drawable.s_tasarim) { startActivity(Intent(this, BaslaEkran::class.java)) }),
+        listOf(Modul("Akana", c("Beyaz tahta"), R.drawable.s_tahta) { yeniTahta() }, Modul("Mergen", c("Piksel"), R.drawable.s_pikseller)),
+        listOf(Modul("Bitig", "PDF", R.drawable.s_metin_duzenle), Modul("Alaz", c("Çevirici"), R.drawable.s_cevir)),
+        listOf(Modul("Tepegöz", c("Video"), R.drawable.s_video), Modul("Korkut", c("Müzik"), R.drawable.s_nota)),
     )
 
     override fun onResume() {
