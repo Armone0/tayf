@@ -86,6 +86,29 @@
             </intent-filter>
         </activity>
 
+        <!-- PDF'e basınca "birlikte aç" listesinde ve paylaşma penceresinde Tayf-Bitig olarak çıkar -->
+        <activity
+            android:name=".bitig.BitigEkran"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="true"
+            android:label="Tayf-Bitig"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter android:label="Tayf-Bitig">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/x-pdf" />
+            </intent-filter>
+            <intent-filter android:label="Tayf-Bitig">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/x-pdf" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name=".ortak.Saglayici"
             android:authorities="${applicationId}.paylas"

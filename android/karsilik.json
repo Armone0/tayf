@@ -166,5 +166,61 @@
    "Çıkış": "Android'in kendi hareketi kapatır.",
    "Toplu iş...": "Kütüphane'de seçilen fotoğraflara ayar uygulanıp hepsi birlikte kaydedilir."
   }
+ },
+ "belge_pdf": {
+  "var": [
+   "PDF aç...",
+   "Kopyala",
+   "Sayfaya git...",
+   "Önizle",
+   "Kapat ve ana menüye dön",
+   "Yazdır...",
+   "Metin seç"
+  ],
+  "sirada": [
+   "PDF ya da resim ekle...",
+   "PDF olarak kaydet",
+   "Farklı kaydet...",
+   "Dışa aktar, böl, küçült...",
+   "Geri al",
+   "İleri al",
+   "Öğeyi sil",
+   "Boş sayfa ekle",
+   "Seçili sayfaları çoğalt",
+   "Seçili sayfaları sil",
+   "Sağa döndür",
+   "Sola döndür",
+   "Belge tara: kâğıdın fotoğrafından...",
+   "Seç ve taşı",
+   "Yazı ekle",
+   "Vurgu",
+   "Altını çiz",
+   "Üstünü çiz",
+   "Kalem",
+   "Karartma"
+  ],
+  "yok": {
+   "Boş belge": "Bilgisayarda kalır.",
+   "Parola koy...": "Bilgisayarda kalır.",
+   "Çıkış": "Telefonda ekran kapatılır.",
+   "Yapıştır": "Bilgisayarda kalır.",
+   "Öğeyi çoğalt": "Bilgisayarda kalır.",
+   "Öne al": "Bilgisayarda kalır.",
+   "Arkaya al": "Bilgisayarda kalır.",
+   "Belgede ara ve değiştir": "Arama var, değiştirme bilgisayarda kalır.",
+   "Sayfa numarası...": "Bilgisayarda kalır.",
+   "Filigran...": "Bilgisayarda kalır.",
+   "Genişliğe sığdır": "Sayfalar hep genişliğe sığar.",
+   "Sayfayı sığdır": "İki parmakla yapılır.",
+   "Gerçek boyut (%100)": "İki parmakla yapılır.",
+   "Yakınlaştır": "İki parmakla yapılır.",
+   "Uzaklaştır": "İki parmakla yapılır.",
+   "PDF eğitimi": "Dersler telefonda yok.",
+   "Yazıyı ve resmi değiştir": "Bilgisayarda kalır.",
+   "Çizgi": "Bilgisayarda kalır.",
+   "Ok": "Bilgisayarda kalır.",
+   "Dikdörtgen": "Bilgisayarda kalır.",
+   "Elips": "Bilgisayarda kalır."
+  }
  }
 }

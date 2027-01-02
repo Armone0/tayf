@@ -44,6 +44,7 @@ import tayf.mobil.ortak.BitmapKaynak
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Fotograf
+import tayf.mobil.ortak.Gelen
 import tayf.mobil.ortak.Is
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.Lutlar
@@ -126,7 +127,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         depo = Depo(this)
         ekranKur()
         val id = s?.getString(ID) ?: intent.getStringExtra(ID)
-        val uri = if (id != null) null else gelenUri()
+        val uri = if (id != null) null else Gelen.uri(this)
         sekme = (s?.getInt("sekme") ?: ISIK).coerceIn(BOLUMLER.indices)
         acik = s?.getBoolean("acik") ?: true
         s?.let(maske::yukle)
@@ -140,13 +141,6 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             }
             runOnUiThread { if (!isDestroyed) if (i == null) acilamadi() else ac(i) }
         }
-    }
-
-    /** Başka uygulamadan gelen fotoğraf. Dosya yolu kabul edilmez: kendi özel dosyalarımızı açtırmak için kullanılabilirdi. */
-    private fun gelenUri(): Uri? {
-        @Suppress("DEPRECATION")
-        val u = if (intent.action == Intent.ACTION_SEND) intent.getParcelableExtra(Intent.EXTRA_STREAM) else intent.data
-        return u?.takeIf { it.scheme == "content" && it.authority != "$packageName.paylas" }
     }
 
     private fun acilamadi() {

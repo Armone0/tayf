@@ -48,8 +48,10 @@ class AnaTest {
         assertEquals(AkanaEkran::class.java.name, shadowOf(a).nextStartedActivity.component!!.className)
         assertTrue(bas("Ayzıt"))
         assertEquals(Fotograf.secici().action, shadowOf(a).nextStartedActivity.action)
-        for (ad in listOf("Mergen", "Bitig", "Alaz", "Tepegöz", "Korkut")) assertFalse(ad, bas(ad))
-        assertEquals(5, moduller(a).count { it.contentDescription.endsWith("Yakında") })
+        assertTrue(bas("Bitig"))
+        assertEquals("application/pdf", shadowOf(a).nextStartedActivity.type)
+        for (ad in listOf("Mergen", "Alaz", "Tepegöz", "Korkut")) assertFalse(ad, bas(ad))
+        assertEquals(4, moduller(a).count { it.contentDescription.endsWith("Yakında") })
     }
 
     @Test
