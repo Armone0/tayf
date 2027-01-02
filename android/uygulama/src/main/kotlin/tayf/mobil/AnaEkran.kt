@@ -147,7 +147,13 @@ class AnaEkran : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Depo.resimYazildi = { runOnUiThread { if (!isDestroyed) sonlar() } }
         sonlar()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Depo.resimYazildi = null
     }
 
     private fun sonlar() {

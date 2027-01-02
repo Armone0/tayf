@@ -123,6 +123,9 @@ class Depo(private val c: Context) {
         tamYaz(hazirDosya, JSONObject().also { d -> liste.forEach { (ad, a) -> d.put(ad, a.tarif()) } }.toString())
 
     companion object {
+        /** Küçük resim ekrandan çıktıktan sonra yazılır; görünen ana ekran yenilensin diye. Arka plandan çağrılır. */
+        @Volatile var resimYazildi: (() -> Unit)? = null
+
         /** Yarım dosya bırakmadan yazar. */
         private fun tamYaz(f: File, s: String) {
             val g = File(f.path + ".tmp")

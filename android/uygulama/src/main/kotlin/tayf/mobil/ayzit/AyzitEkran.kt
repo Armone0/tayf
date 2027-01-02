@@ -178,7 +178,11 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         diskIs.execute {
             try {
                 depo.yaz(i)
-                if (kucukResim) depo.kucukResim(i.id).outputStream().use { cizici.kucukResim(i.ayar).compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                if (kucukResim) {
+                    val b = cizici.kucukResim(i.ayar)
+                    depo.kucukResim(i.id).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                    Depo.resimYazildi?.invoke()
+                }
             } catch (e: IOException) {
                 runOnUiThread { bildir(c("Düzenleme saklanamadı. Telefonda yer kalmamış olabilir.")) }
             }
