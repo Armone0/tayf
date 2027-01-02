@@ -54,8 +54,9 @@ class Depo(private val c: Context) {
     private fun dosya(id: String, uzanti: String) = File(klasor, "$id.$uzanti")
     fun kucukResim(id: String) = dosya(id, "jpg")
 
-    /** En yenisi başta. */
-    fun hepsi(): List<Is> = klasor.listFiles { f -> f.name.endsWith(".json") }.orEmpty().mapNotNull { oku(it.name.removeSuffix(".json")) }.sortedByDescending { it.zaman }
+    /** En yenisi başta; yalnız gereken kadarı okunur (dosyanın tarihi düzenlemeninkidir). */
+    fun hepsi(enCok: Int = Int.MAX_VALUE): List<Is> = klasor.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedByDescending { it.lastModified() }.take(enCok)
+        .mapNotNull { oku(it.name.removeSuffix(".json")) }.sortedByDescending { it.zaman }
 
     fun oku(id: String): Is? = try {
         val d = JSONObject(dosya(id, "json").readText())
@@ -64,6 +65,12 @@ class Depo(private val c: Context) {
         null
     } catch (e: JSONException) {
         null
+    }
+
+    /** Kütüphane dolunca en eski, düzenlenmemiş ve yıldızsız fotoğraflar listeden çıkar. */
+    fun yerAc() {
+        val l = hepsi()
+        if (l.size > COK) l.reversed().filter { !it.ayar.duzenli && it.ayar.yildiz == 0 }.take(l.size - COK).forEach(::sil)
     }
 
     /** Yeni seçilen fotoğraf; daha önce açıldıysa ayarıyla döner. */
@@ -82,11 +89,22 @@ class Depo(private val c: Context) {
         return yaz(Is(id, kalici, ad, 0, Ayar.BOS))
     }
 
-    fun yaz(i: Is): Is {
-        val y = Is(i.id, i.uri, i.ad, System.currentTimeMillis(), i.ayar)
+    /** zaman: listedeki yeri; toplu işte değişmez. */
+    fun yaz(i: Is, zaman: Long = System.currentTimeMillis()): Is {
+        val y = Is(i.id, i.uri, i.ad, zaman, i.ayar)
         tamYaz(dosya(i.id, "json"), JSONObject().put("uri", y.uri.toString()).put("ad", y.ad).put("zaman", y.zaman).put("ayar", y.ayar.json()).toString())
+        dosya(i.id, "json").setLastModified(zaman)
         return y
     }
+
+    /** Küçük resmi fotoğraftan baştan yapar; toplu işlerden ve yeni eklenenlerden sonra. */
+    fun resimle(i: Is) {
+        val k = BitmapKaynak(Fotograf.oku(c, i.uri, KAPAK))
+        val d = donusum(k.en, k.boy, i.ayar.kirp)
+        resimYaz(i.id, Isle.isle(k, i.ayar).bitmap(d.en, d.boy))
+    }
+
+    fun resimYaz(id: String, b: Bitmap) = kucukResim(id).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
 
     fun sil(i: Is) {
         for (u in listOf("json", "jpg", "foto")) dosya(i.id, u).delete()
@@ -123,6 +141,9 @@ class Depo(private val c: Context) {
         tamYaz(hazirDosya, JSONObject().also { d -> liste.forEach { (ad, a) -> d.put(ad, a.tarif()) } }.toString())
 
     companion object {
+        const val KAPAK = 400  // küçük resmin uzun kenarı
+        private const val COK = 500  // sistem bir uygulamaya bundan çok fotoğraf izni saklatmaz
+
         /** Küçük resim ekrandan çıktıktan sonra yazılır; görünen ana ekran yenilensin diye. Arka plandan çağrılır. */
         @Volatile var resimYazildi: (() -> Unit)? = null
 
@@ -167,8 +188,8 @@ object Fotograf {
         }
     }
 
-    /** Ayarları uygulayıp JPEG yazar. uzun: sonucun uzun kenarı, 0 ise tam boy. ilerle: 0..1 */
-    fun disaAktar(c: Context, i: Is, uzun: Int, hedef: File, ilerle: (Float) -> Unit) {
+    /** Ayarları uygulayıp yazar. uzun: sonucun uzun kenarı, 0 ise tam boy. kalite: JPEG için, 0 ise PNG. ilerle: 0..1 */
+    fun disaAktar(c: Context, i: Is, uzun: Int, hedef: File, kalite: Int = 92, ilerle: (Float) -> Unit) {
         var b = oku(c, i.uri, 0)
         if (uzun > 0) {
             val d = donusum(b.width, b.height, i.ayar.kirp)
@@ -190,9 +211,9 @@ object Fotograf {
             ilerle(biten.toFloat() / (d.en.toLong() * d.boy))
         }
         b.recycle()
-        hedef.outputStream().buffered().use { if (!s.compress(Bitmap.CompressFormat.JPEG, 92, it)) throw IOException("JPEG") }
+        hedef.outputStream().buffered().use { if (!s.compress(if (kalite == 0) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, kalite, it)) throw IOException("sıkıştırma") }
         s.recycle()
-        bilgiKopyala(c, i.uri, hedef)
+        if (kalite > 0) bilgiKopyala(c, i.uri, hedef)
     }
 
     // Konum bilerek yok: Android de onu izinsiz vermez
@@ -235,6 +256,7 @@ object Fotograf {
     }
 
     /** Sistemin fotoğraf seçicisi; izin istemez. */
-    fun secici(): Intent = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
-    else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+    fun secici(cok: Boolean = false): Intent = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply {
+        if (cok) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, minOf(100, MediaStore.getPickImagesMaxLimit()))
+    } else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, cok)
 }

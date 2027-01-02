@@ -10,13 +10,16 @@ import android.os.Handler
 import android.os.Looper
 import tayf.cekirdek.Ayar
 import tayf.cekirdek.Bolge
+import tayf.cekirdek.Duzelt
 import tayf.cekirdek.Isle
 import tayf.cekirdek.Kaynak
+import tayf.cekirdek.Kirp
 import tayf.cekirdek.Leke
 import tayf.cekirdek.Maske
 import tayf.cekirdek.Nokta
 import tayf.cekirdek.donusum
 import tayf.mobil.ortak.BitmapKaynak
+import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.bitmap
 import java.io.IOException
@@ -172,6 +175,18 @@ class Cizici(private val c: Context, private val uri: Uri) {
     fun kucukResim(p: Ayar): Bitmap {
         val d = donusum(minik.en, minik.boy, p.kirp)
         return Isle.isle(minik, p).bitmap(d.en, d.boy)
+    }
+
+    /** Listelerdeki küçük resim; hazır ayarlarınkinden büyük. */
+    fun kapak(p: Ayar): Bitmap {
+        val k = (Depo.KAPAK.toFloat() / max(hizli.en, hizli.boy)).let { if (it >= 1) hizli else BitmapKaynak(Bitmap.createScaledBitmap(hizli.b, max(1, Math.round(hizli.en * it)), max(1, Math.round(hizli.boy * it)), true)) }
+        val d = donusum(k.en, k.boy, p.kirp)
+        return Isle.isle(k, p).bitmap(d.en, d.boy)
+    }
+
+    /** Eğik ufuk ve devrilen çizgiler için kırpma; bulunamazsa null. */
+    fun duzelt(p: Ayar, tur: Duzelt.Tur, bitti: (Kirp?) -> Unit) {
+        if (!kapandi) yanIs.execute { Duzelt.bul(kucuk, p, tur).let { ekranda { bitti(it) } } }
     }
 
     fun kapat() {
