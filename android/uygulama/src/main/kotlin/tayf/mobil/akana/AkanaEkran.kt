@@ -160,13 +160,13 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
             return ac(c("Tahta %d").format(n), Belge(zemin = if (T.koyu) ZEMINLER[3] else ZEMINLER[0]), true)
         }
         diskIs.execute {  // resimli tahta büyük olabilir
-            if (gelen != null && pdfMi(gelen)) return@execute runOnUiThread {  // türü belirsiz gönderilmiş PDF, yeri Bitig
-                startActivity(BitigEkran.ac(this, gelen))
-                finish()
-            }
             val (sonuc, hata) = try {
                 (if (gelen != null) depo.gelen(gelen) else TahtaDepo.Gelen(depo.bilgi(id)?.ad ?: "", depo.oku(id), 0)) to ""
             } catch (e: Dosya.Bozuk) {
+                if (gelen != null && pdfMi(gelen)) return@execute runOnUiThread {  // türü belirsiz gönderilmiş PDF, yeri Bitig
+                    startActivity(BitigEkran.ac(this, gelen))
+                    finish()
+                }
                 null to if (e.yeniSurum) c("Bu tahta Tayf'ın daha yeni bir sürümünde kaydedilmiş.") else c("Dosya bozuk ya da bir Tayf tahtası değil.")
             } catch (e: TahtaDepo.SvgDosyasi) {
                 null to c("SVG çizimleri şimdilik yalnız bilgisayarda açılıyor.")
