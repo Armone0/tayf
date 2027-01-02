@@ -166,6 +166,9 @@ internal class Sayfalar(c: Context, private val pdf: Pdf, private val is_: PdfIs
         oynadi()
     }
 
+    /** Puntoyla verilen yerin sayfadaki oranı. */
+    fun orani(i: Int, p: Float) = (p / boylar[i].boy).coerceIn(0f, 1f)
+
     /** Sayfadaki kutu (punto) görünmüyorsa ekranın üst üçte birine gelir. */
     fun goster(i: Int, k: RectF) {
         val r = ekranda(i, k)

@@ -192,6 +192,29 @@ class BitigTest {
     }
 
     @Test
+    fun `iki dokunusla yakinlasir, yazi netlesir`() {
+        val a = ac().get()
+        val v = sayfalar(a)
+        val y = v.height / 3f
+        dokun(v, 300f, y, 30)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(80))
+        dokun(v, 300f, y, 30)
+        cek(a, "8-yakin")
+        fun keskin(): Int {  // yatayda ani geçişler: net çizilen yazıda çok olur
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(b))
+            val p = IntArray(v.width * v.height)
+            b.getPixels(p, 0, v.width, 0, 0, v.width, v.height)
+            return (1 until p.size).count { kotlin.math.abs((p[it] and 0xFF) - (p[it - 1] and 0xFF)) > 150 }
+        }
+        val net = keskin()
+        v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)
+        v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null)
+        assertTrue("net çizim yok: $net", net > 3000)
+        assertEquals("yazı yerinden oynadı", 0, v.konum().first)
+    }
+
+    @Test
     fun `kucuk sayfalar, sayfaya git, gece`() {
         val a = ac().get()
         tikla(a.window.decorView, "Gece")

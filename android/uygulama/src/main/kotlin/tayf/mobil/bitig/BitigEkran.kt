@@ -435,7 +435,7 @@ class BitigEkran : Activity(), Sayfalar.Dinleyen {
     override fun baglanti(b: Bag) {
         if (b.adres == null) {
             val v = sayfalar ?: return
-            if (b.sayfa in 0 until (pdf?.sayfa ?: 0)) v.git(b.sayfa)
+            if (b.sayfa in 0 until (pdf?.sayfa ?: 0)) v.git(b.sayfa, v.orani(b.sayfa, b.y))
             return
         }
         val u = b.adres.normalizeScheme()
