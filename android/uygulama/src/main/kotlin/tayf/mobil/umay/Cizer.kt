@@ -24,6 +24,7 @@ import tayf.cekirdek.umay.Katman
 import tayf.cekirdek.umay.Malzeme
 import tayf.cekirdek.umay.Parca
 import tayf.cekirdek.umay.Zemin
+import tayf.mobil.ortak.Dil
 import tayf.mobil.ortak.c
 import kotlin.math.PI
 import kotlin.math.abs
@@ -74,7 +75,7 @@ object Cizer {
         color = Color.parseColor(k.renk)
     }
 
-    private fun duzen(k: Katman, p: TextPaint): StaticLayout = StaticLayout.Builder.obtain(k.metin, 0, k.metin.length, p, max(1, ceil(k.en).toInt()))
+    private fun duzen(k: Katman, p: TextPaint): StaticLayout = k.gorunen(Dil.yerel).let { StaticLayout.Builder.obtain(it, 0, it.length, p, max(1, ceil(k.en).toInt())) }
         .setAlignment(when (k.hiza) {
             "sol" -> Layout.Alignment.ALIGN_NORMAL
             "sag" -> Layout.Alignment.ALIGN_OPPOSITE
@@ -85,7 +86,7 @@ object Cizer {
     fun olc(k: Katman, enCok: Double = k.en): Katman {
         if (k.tur != Katman.YAZI) return k
         val p = yaziBoyasi(k)
-        val en = if (k.sabit) k.en else (k.metin.split("\n").maxOf { Layout.getDesiredWidth(it, p).toDouble() } + k.punto * 0.15).coerceIn(k.punto * 0.5, max(k.punto, enCok))
+        val en = if (k.sabit) k.en else (k.gorunen(Dil.yerel).split("\n").maxOf { Layout.getDesiredWidth(it, p).toDouble() } + k.punto * 0.15).coerceIn(k.punto * 0.5, max(k.punto, enCok))
         val y = k.copy(en = en)
         return y.copy(boy = max(k.punto * 0.5, duzen(y, p).height.toDouble()))
     }

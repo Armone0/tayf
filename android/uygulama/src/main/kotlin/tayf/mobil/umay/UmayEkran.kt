@@ -444,7 +444,13 @@ class UmayEkran : Activity(), Tuval.Dinleyen {
         araclar.removeAllViews()
         val L = araclariSec()
         val en = ((resources.displayMetrics.widthPixels - dp(12)) / min(L.size.toFloat(), 5.6f)).roundToInt().coerceAtMost(dp(96))  // yarım görünen düğme, devamı olduğunu söyler
-        for (a in L) araclar.addView(aracDugmesi(a), yer(en, dp(58)))
+        for (a in L) araclar.addView(aracDugmesi(a).apply { minimumWidth = en }, yer(SARMA, dp(58)))  // uzun adın düğmesi genişler
+        (araclar.parent as HorizontalScrollView).run {
+            post {  // açık bölümün düğmesi yarım kalmasın
+                val v = (0 until araclar.childCount).map(araclar::getChildAt).firstOrNull { it.isSelected } ?: return@post
+                if (v.left < scrollX || v.right > scrollX + width) smoothScrollTo(v.left - (width - v.width) / 2, 0)
+            }
+        }
         hapKur()
         panelKur()
     }
@@ -453,6 +459,7 @@ class UmayEkran : Activity(), Tuval.Dinleyen {
         val secili = a.panel.isNotEmpty() && a.panel == acik
         val renk = if (secili) T.VURGU else T.YAZI
         gravity = Gravity.CENTER
+        setPadding(dp(8), 0, dp(8), 0)
         isSelected = secili
         background = dalga(if (secili) yuvarlak(T.SECILI, 10f) else null, 10f)
         addView(ImageView(context).apply {
