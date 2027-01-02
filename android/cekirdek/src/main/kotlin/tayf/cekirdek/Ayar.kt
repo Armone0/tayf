@@ -34,12 +34,19 @@ object Katalog {
     /** Tek renk ayarının çubukları */
     lateinit var nokta: List<Tanim>
         private set
+    /** Maskenin ayarları ve renk çemberleri */
+    lateinit var maske: List<Tanim>
+        private set
+    lateinit var maskeRenk: List<Tanim>
+        private set
     /** Seçerek kopyalamanın kutuları: adı, ayarları */
     lateinit var kopya: List<Pair<String, List<String>>>
         private set
 
     fun kur(d: JSONObject) {
         nokta = d.getJSONArray("nokta").tanimlar()
+        maske = d.getJSONArray("maske").tanimlar()
+        maskeRenk = d.getJSONArray("maske_renk").tanimlar()
         kopya = d.getJSONArray("kopya").diziler().map { k -> k.getString(0) to k.getJSONArray(1).let { a -> List(a.length()) { a.getString(it) } } }
         val g = d.getJSONObject("gruplar")
         gruplar = g.keys().asSequence().associateWith { k ->
@@ -107,6 +114,8 @@ class Ayar private constructor(
     fun ile(k: Kirp) = Ayar(deger, egri, k, diger)
     fun ile(kanal: String, noktalar: List<Pair<Double, Double>>) = Ayar(deger, egri + (kanal to noktalar), kirp, diger)
 
+    fun egriyle(e: Map<String, List<Pair<Double, Double>>>) = Ayar(deger, e, kirp, diger)
+
     val renkler: List<NoktaRenk> by lazy {
         val r = diger.optJSONArray("renkler") ?: JSONArray()
         (0 until min(r.length(), NoktaRenk.COK)).mapNotNull { i ->
@@ -121,10 +130,17 @@ class Ayar private constructor(
         JSONObject().put("renk", JSONArray(it.renk)).put("ton", it.ton).put("doygunluk", it.doygunluk).put("parlaklik", it.parlaklik).put("yayilim", it.yayilim)
     })))
 
+    val maskeler: List<Maske> by lazy { Maske.oku(diger.optJSONArray("maskeler")) }
+    val lekeler: List<Leke> by lazy { Leke.oku(diger.optJSONArray("lekeler")) }
+
+    fun maskelerle(m: List<Maske>) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put("maskeler", JSONArray(m.map { it.json() })))
+    fun lekelerle(l: List<Leke>) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put("lekeler", JSONArray(l.map { it.json() })))
+
     /** Yalnız verilen ayarlar [h]'den alınır; "egri", "renkler" ve "kirp" de olur. */
     fun al(h: Ayar, adlar: Collection<String>): Ayar {
         val y = Ayar(deger + adlar.filter { it in Katalog.tanimlar }.associateWith { h[it] }, if ("egri" in adlar) h.egri else egri, if ("kirp" in adlar) h.kirp else kirp, diger)
-        return if ("renkler" in adlar) y.renklerle(h.renkler) else y
+            .let { if ("renkler" in adlar) it.renklerle(h.renkler) else it }.let { if ("maskeler" in adlar) it.maskelerle(h.maskeler) else it }
+        return if ("lekeler" in adlar) y.lekelerle(h.lekeler) else y
     }
 
     /** Verilen ayarlardan biri bile değişmiş mi? */
@@ -132,6 +148,8 @@ class Ayar private constructor(
         when (it) {
             "egri" -> !egri.values.all(::duzMu)
             "renkler" -> renkler.isNotEmpty()
+            "maskeler" -> maskeler.isNotEmpty()
+            "lekeler" -> lekeler.isNotEmpty()
             "kirp" -> kirp != Kirp()
             else -> this[it] != 0.0
         }
@@ -171,9 +189,6 @@ class Ayar private constructor(
 
     /** Ekrandaki sonucu değiştirdiği hâlde telefonun gösteremediği ayarların adları. */
     fun gosterilmeyen(): List<String> = buildList {
-        for ((k, ad) in listOf("maskeler" to "Maskeler", "lekeler" to "Leke düzeltmeleri")) {
-            if ((diger.optJSONArray(k)?.length() ?: 0) > 0) add(ad)
-        }
         if (!diger.isNull("cekim_isigi")) add("Çekim ışığı")
         if (!diger.isNull("lut") && this@Ayar["lut_guc"] != 0.0) add("LUT")
     }
@@ -197,19 +212,21 @@ class Ayar private constructor(
             return if (x.isFinite()) x.coerceIn(az, cok) else 0.0
         }
 
+        internal fun egriOku(e: JSONObject?) = KANALLAR.associateWith { k ->
+            val n = e?.optJSONArray(k)
+            val nokta = sortedMapOf<Double, Double>()
+            for (i in 0 until (n?.length() ?: 0)) n!!.optJSONArray(i)?.takeIf { it.length() == 2 }?.let {
+                nokta[Math.round(sayi(it.opt(0), 0.0, 1.0) * 1e4) / 1e4] = sayi(it.opt(1), 0.0, 1.0)
+            }
+            if (nokta.size >= 2) nokta.toList() else DUZ
+        }
+
         /** Dosyadan gelen ayarı bilinen aralıklara indirger (masaüstündeki temizle). */
         fun oku(d: JSONObject): Ayar {
             val diger = JSONObject(d.toString())
             val deger = Katalog.tanimlar.mapValues { (k, t) -> sayi(diger.remove(k), t.az, t.cok) }
             val e = diger.remove("egri") as? JSONObject
-            val egri = KANALLAR.associateWith { k ->
-                val n = e?.optJSONArray(k)
-                val nokta = sortedMapOf<Double, Double>()
-                for (i in 0 until (n?.length() ?: 0)) n!!.optJSONArray(i)?.takeIf { it.length() == 2 }?.let {
-                    nokta[Math.round(sayi(it.opt(0), 0.0, 1.0) * 1e4) / 1e4] = sayi(it.opt(1), 0.0, 1.0)
-                }
-                if (nokta.size >= 2) nokta.toList() else DUZ
-            }
+            val egri = egriOku(e)
             val k = diger.remove("kirp") as? JSONObject ?: JSONObject()
             val kutu = k.optJSONArray("kutu")?.takeIf { it.length() == 4 }?.let { a -> List(4) { sayi(a.opt(it), 0.0, 1.0) } }
             val kirp = Kirp(

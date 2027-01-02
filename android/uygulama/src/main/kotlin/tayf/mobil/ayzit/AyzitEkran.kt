@@ -73,7 +73,8 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private lateinit var depo: Depo
     private lateinit var is_: Is
     private lateinit var cizici: Cizici
-    private lateinit var tuval: Tuval
+    internal lateinit var tuval: Tuval
+        private set
     private lateinit var panel: FrameLayout
     private lateinit var sekmeler: LinearLayout
     private lateinit var kutu: LinearLayout      // açılıp kapanan alt menü: başlık ve bölümün içi
@@ -83,8 +84,12 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private var geri: View? = null
     private var ileri: View? = null
     private var hazirMi = false
+    private var ilkCizim = true
 
-    private var p = Ayar.BOS
+    internal var p = Ayar.BOS
+        private set
+    private val maske = MaskeBolumu(this)
+    private val leke = LekeBolumu(this)
     private val gecmis = ArrayList<Ayar>()
     private var konum = 0
     private var sekme = ISIK
@@ -109,6 +114,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         val uri = if (id != null) null else gelenUri()
         sekme = (s?.getInt("sekme") ?: ISIK).coerceIn(BOLUMLER.indices)
         acik = s?.getBoolean("acik") ?: true
+        s?.let(maske::yukle)
         diskIs.execute {  // büyük fotoğrafın kopyası sürebilir
             val i = try {
                 if (id != null) depo.oku(id) else uri?.let { depo.ac(it) }
@@ -152,6 +158,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         if (::is_.isInitialized) s.putString(ID, is_.id)
         s.putInt("sekme", sekme)
         s.putBoolean("acik", acik)
+        maske.sakla(s)
     }
 
     override fun onPause() {
@@ -172,7 +179,11 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         diskIs.execute {
             try {
                 depo.yaz(i)
-                if (kucukResim) depo.kucukResim(i.id).outputStream().use { cizici.kucukResim(i.ayar).compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                if (kucukResim) {
+                    val b = cizici.kucukResim(i.ayar)
+                    depo.kucukResim(i.id).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                    Depo.resimYazildi?.invoke()
+                }
             } catch (e: IOException) {
                 runOnUiThread { bildir(c("Düzenleme saklanamadı. Telefonda yer kalmamış olabilir.")) }
             }
@@ -284,6 +295,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         if (ac) panelKur()
         menuAc(ac)
         sekmeler.getChildAt(i).let { v -> (sekmeler.parent as HorizontalScrollView).run { post { smoothScrollTo(v.left - (width - v.width) / 2, 0) } } }
+        aracKur()
         if (kirpiyordu != tuval.kirpma || tuval.once == null) ciz(false)
     }
 
@@ -294,6 +306,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             tuval.kirpma = false
             ciz(false)
         }
+        aracKur()
         sekmeleriBoya()
         val lp = kutu.layoutParams as LinearLayout.LayoutParams
         val simdi = if (yatik) lp.width else lp.height
@@ -315,6 +328,27 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             start()
         }
     }
+
+    /** Maske ve leke bölümünde fotoğrafa dokunmak o aracı kullanır. */
+    private fun aracKur() {
+        val tur = if (acik && hazirMi && (sekme != MASKE || maske.yerde)) sekme else -1
+        if (tur != MASKE && tur != LEKE) tuval.arac = null
+        else if (tuval.arac == null || aracTuru != tur) tuval.arac = if (tur == MASKE) maske.arac(tuval) else leke.arac(tuval)
+        aracTuru = tur
+        ortuYenile()
+    }
+
+    private var aracTuru = -1
+
+    internal fun ortuYenile() {
+        val g = if (aracTuru == MASKE) maske.gosterilen else null
+        if (g == null) tuval.ortu = null
+        else cizici.ortu(p, g) { if (aracTuru == MASKE && maske.gosterilen != null) tuval.ortu = it }
+    }
+
+    internal fun cevirici() = Cevirici(tuval, cizici.en, cizici.boy, p)
+
+    internal fun lekeBul(n: List<Pair<Double, Double>>, yaricap: Double, bitti: (tayf.cekirdek.Leke) -> Unit) = cizici.leke(p, n, yaricap, bitti)
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -354,13 +388,15 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         netlestir()
     }
 
-    private fun panelKur() {
+    internal fun panelKur() {
         cubuklar.clear()
         panel.removeAllViews()
         baslik.text = BOLUMLER[sekme].ad()
         panel.addView(when (sekme) {
             HAZIR -> hazirPanel()
             KIRP -> kirpPanel()
+            MASKE -> maske.panel()
+            LEKE -> leke.panel()
             ISIK -> isikPanel()
             EGRI -> egriPanel()
             RENK -> renkPanel()
@@ -371,9 +407,10 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             else -> kaydirmali { BOLUMLER[sekme].ayarlar().forEach { cubuk(Katalog.tanimlar.getValue(it)) } }
         }, FrameLayout.LayoutParams(DOLU, DOLU))
         degerleriGoster()
+        aracKur()
     }
 
-    private fun kaydirmali(kur: LinearLayout.() -> Unit) = ScrollView(this).apply {
+    internal fun kaydirmali(kur: LinearLayout.() -> Unit) = ScrollView(this).apply {
         isVerticalFadingEdgeEnabled = true
         setFadingEdgeLength(dp(20))
         addView(dizi(true) {
@@ -382,7 +419,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         })
     }
 
-    private fun dugmeler(vararg d: View) = HorizontalScrollView(this).apply {
+    internal fun dugmeler(vararg d: View) = HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled = false
         clipToPadding = false
         setPadding(dp(16), dp(2), dp(8), dp(6))
@@ -405,7 +442,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     // ---------- ayar ve geçmiş ----------
 
-    private fun degistir(yeni: Ayar, suruyor: Boolean, hazir: Pair<Ayar, Double>? = null) {
+    internal fun degistir(yeni: Ayar, suruyor: Boolean, hazir: Pair<Ayar, Double>? = null) {
         p = yeni
         if (!suruyor) {
             sonHazir = hazir
@@ -421,6 +458,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             sekmeleriBoya()
         }
         ciz(suruyor)
+        ortuYenile()
     }
 
     private fun gec(yon: Int) {
@@ -434,6 +472,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         sekmeleriBoya()
         kaydet(false)
         ciz(false)
+        ortuYenile()
     }
 
     private fun gecmisGoster() {
@@ -449,10 +488,15 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         bekle.removeCallbacksAndMessages(null)
         val q = gorunen()
         val d = donusum(cizici.en, cizici.boy, q.kirp)
-        cizici.ciz(q, suruyor) { b, dagilim ->
+        val hizli = suruyor || ilkCizim  // ağır düzenleme açılırken ekran boş kalmasın: önce küçük kopya görünür
+        cizici.ciz(q, hizli) { b, dagilim ->
             tuval.dagilim = dagilim
             tuval.goster(b, d.en, d.boy)
-            if (!suruyor) {
+            if (ilkCizim) {
+                ilkCizim = false
+                if (!suruyor) ciz(false)
+            }
+            if (!hizli) {
                 cizici.once(q) { o -> if (gorunen().kirp == q.kirp) tuval.once = o }
                 netlestir()
             }
@@ -471,7 +515,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     /** Damlalık açıksa renk alınır, değilse alt menü kapanır. */
     override fun dokundu(x: Double?, y: Double?) {
-        val f = damlalik ?: return if (acik) menuAc(false) else Unit
+        val f = damlalik ?: return if (acik && tuval.arac == null) menuAc(false) else Unit
         if (x == null || y == null) return
         val d = donusum(cizici.en, cizici.boy, p.kirp)
         val (sx, sy) = d.M.tersi().tasi(x * d.en - 0.5, y * d.boy - 0.5)
@@ -479,12 +523,14 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         Isle.renkAl(cizici.kaynak, p, (sx + 0.5) / uzun, (sy + 0.5) / uzun)?.let(f)
     }
 
-    private fun damlalikAc(ipucu: String, f: (List<Double>) -> Unit) {
+    internal val damlalikAcik get() = damlalik != null
+
+    internal fun damlalikAc(ipucu: String, f: (List<Double>) -> Unit) {
         damlalik = f
         bildir(ipucu)
     }
 
-    private fun damlalikBirak() {
+    internal fun damlalikBirak() {
         if (damlalik == null) return
         damlalik = null
         if (acik) panelKur()
@@ -502,7 +548,10 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         Katalog.gruplar.getValue("isik").forEach { cubuk(it) }
     }
 
-    private fun egriPanel() = dizi(false) {
+    private fun egriPanel() = egriGovde(p.egri, { tuval.dagilim }) { k, n, s -> degistir(p.ile(k, n), s) }
+
+    /** Kanal düğmeleri ve eğri; maske de kendi eğrisi için kullanır. */
+    internal fun egriGovde(egri: Map<String, List<Pair<Double, Double>>>, dagilim: (() -> IntArray?)?, yaz: (String, List<Pair<Double, Double>>, Boolean) -> Unit): View = dizi(false) {
         setPadding(dp(8), 0, dp(8), dp(8))
         val renkler = listOf(T.YAZI, 0xFFE05A5A.toInt(), 0xFF4FAF63.toInt(), 0xFF5A86E0.toInt())
         val k = Ayar.KANALLAR[kanal]
@@ -512,10 +561,35 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
                 addView(renkDugmesi(r, i == kanal, listOf(c("Hepsi"), c("Kırmızı"), c("Yeşil"), c("Mavi"))[i]) {
                     kanal = i
                     panelKur()
-                }, yer(dp(48), dp(48)))
+                }, yer(dp(48), 0, 1f))
             }
         }, yer(dp(48), DOLU))
-        addView(Egri(context, renkler[kanal], { tuval.dagilim }) { n, s -> degistir(p.ile(k, n), s) }.apply { noktalar = p.egri.getValue(k) }, yer(0, DOLU, 1f))
+        addView(Egri(context, renkler[kanal], dagilim ?: { null }) { n, s -> yaz(k, n, s) }.apply { noktalar = egri.getValue(k) }, yer(0, DOLU, 1f))
+    }
+
+    /** Maskenin renk çemberi: solda çember, sağda bölgesi. */
+    internal fun tekerler(t: List<Tanim>, al: (String) -> Double, yaz: (Map<String, Double>, Boolean) -> Unit): View = dizi(false) {
+        gravity = Gravity.CENTER_VERTICAL
+        val (ton, miktar) = t.subList(bolgeSirasi * 2, bolgeSirasi * 2 + 2)
+        addView(Teker(context) { a, m, s -> yaz(mapOf(ton.ad to a, miktar.ad to m), s) }.apply { goster(al(ton.ad), al(miktar.ad)) }, yer(dp(170), DOLU).bosluk(sol = dp(8)))
+        addView(dizi(true) {
+            gravity = Gravity.CENTER
+            listOf(c("Gölgeler"), c("Orta tonlar"), c("Parlak alanlar"), c("Genel")).forEachIndexed { i, ad ->
+                val dolu = al(t[i * 2 + 1].ad) != 0.0
+                addView(dugme(if (dolu) "$ad  •" else ad) {
+                    bolgeSirasi = i
+                    panelKur()
+                }.apply {
+                    minHeight = 0
+                    textSize = 13f
+                    isSelected = i == bolgeSirasi
+                    if (isSelected) {
+                        setTextColor(T.VURGU)
+                        background = dalga(yuvarlak(T.SECILI, 8f, T.VURGU), 8f)
+                    }
+                }, yer(DOLU, dp(34)).bosluk(alt = dp(6)))
+            }
+        }, yer(0, DOLU, 1f).bosluk(sol = dp(12), sag = dp(16)))
     }
 
     private fun renkPanel() = kaydirmali {
@@ -537,12 +611,14 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         ))
         Katalog.gruplar.getValue("renk").forEach {
             cubuk(it, when (it.ad) {
-                "sicaklik" -> intArrayOf(0xFF4A7FD6.toInt(), 0xFF8A8A8A.toInt(), 0xFFE0A63C.toInt())
-                "ton" -> intArrayOf(0xFF4FA85A.toInt(), 0xFF8A8A8A.toInt(), 0xFFC05AB0.toInt())
+                "sicaklik", "ton" -> renkSeridi(it.ad)
                 else -> intArrayOf(0xFF777777.toInt(), 0xFFE04848.toInt())
             })
         }
     }
+
+    internal fun renkSeridi(ad: String) =
+        if (ad == "ton") intArrayOf(0xFF4FA85A.toInt(), 0xFF8A8A8A.toInt(), 0xFFC05AB0.toInt()) else intArrayOf(0xFF4A7FD6.toInt(), 0xFF8A8A8A.toInt(), 0xFFE0A63C.toInt())
 
     private fun karisimPanel() = kaydirmali {
         val aci = Katalog.renkler.map { it.second.toFloat() }
@@ -654,7 +730,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         }
     }
 
-    private fun ton(aci: Float, doygunluk: Float = 0.75f, parlaklik: Float = 0.85f) = Color.HSVToColor(floatArrayOf((aci + 360) % 360, doygunluk, parlaklik))
+    internal fun ton(aci: Float, doygunluk: Float = 0.75f, parlaklik: Float = 0.85f) = Color.HSVToColor(floatArrayOf((aci + 360) % 360, doygunluk, parlaklik))
 
     private fun renkDugmesi(renk: Int, secili: Boolean, ad: String, nokta: Boolean = false, tik: () -> Unit) = FrameLayout(this).apply {
         val n = dp(if (secili) 32 else 24)
@@ -783,7 +859,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     private fun digerMenu() = komutlar("", listOf(
         c("Bütün ayarları sıfırla") to {
-            degistir(p.hazirUygula(Ayar.BOS).ile(Kirp()), false)
+            degistir(p.hazirUygula(Ayar.BOS).ile(Kirp()).maskelerle(emptyList()).lekelerle(emptyList()), false)
             tuval.kutu = Kirp.TAM
             if (acik) panelKur()
         },
@@ -810,7 +886,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     /** Kutularla seçilen ayarlar saklanır; başka fotoğrafta da yapıştırılır. */
     private fun kopyala() {
-        val gruplar = Katalog.kopya.filter { (_, a) -> a.all { it in Katalog.tanimlar || it in listOf("egri", "renkler", "kirp") } }
+        val gruplar = Katalog.kopya.filter { (_, a) -> a.all { it in Katalog.tanimlar || it in listOf("egri", "renkler", "kirp", "maskeler", "lekeler") } }
         val secili = gruplar.map { it.first !in KOPYA_KAPALI }.toBooleanArray()
         AltPencere(this, c("Ayarları kopyala")) { pencere ->
             gruplar.forEachIndexed { i, (ad, _) ->
@@ -984,13 +1060,15 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         const val ID = "is"
         private const val HAZIR = 0
         private const val KIRP = 1
-        private const val ISIK = 2
-        private const val EGRI = 3
-        private const val RENK = 4
-        private const val KARISIM = 5
-        private const val TEK = 6
-        private const val RENKLENDIRME = 7
-        private const val KALIBRASYON = 11
+        private const val MASKE = 2
+        private const val LEKE = 3
+        private const val ISIK = 4
+        private const val EGRI = 5
+        private const val RENK = 6
+        private const val KARISIM = 7
+        private const val TEK = 8
+        private const val RENKLENDIRME = 9
+        private const val KALIBRASYON = 13
 
         /** Alt şeritteki bölüm. boy: açılınca kapladığı yükseklik, dp; ayarlar: turuncu nokta ve sıfırlama bunlara bakar. */
         private class Bolum(val simge: Int, val ad: () -> String, val boy: Int, val ayarlar: () -> List<String>)
@@ -1000,6 +1078,8 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         private val BOLUMLER = listOf(
             Bolum(R.drawable.s_filtre, { c("Hazır ayarlar") }, 176) { emptyList() },
             Bolum(R.drawable.s_kirp, { c("Kırpma") }, 224) { listOf("kirp") },
+            Bolum(R.drawable.s_maske, { c("Maskeler") }, 290) { listOf("maskeler") },
+            Bolum(R.drawable.s_leke, { c("Leke silme") }, 152) { listOf("lekeler") },
             Bolum(R.drawable.s_parlaklik, { c("Işık") }, 222, grup("isik")),
             Bolum(R.drawable.s_egri, { c("Ton eğrisi") }, 250) { listOf("egri") },
             Bolum(R.drawable.s_palet, { c("Renk") }, 222, grup("renk")),
@@ -1008,10 +1088,10 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             Bolum(R.drawable.s_gecis, { c("Renklendirme") }, 222, grup("renklendirme")),
             Bolum(R.drawable.s_ogeler, { c("Efekt") }, 222) { EFEKT },
             Bolum(R.drawable.s_ayarlar, { c("Detay") }, 222) { grup("detay")() - EFEKT.toSet() },
-            Bolum(R.drawable.s_maske, { c("Objektif") }, 222, grup("objektif")),
+            Bolum(R.drawable.s_objektif, { c("Objektif") }, 222, grup("objektif")),
             Bolum(R.drawable.s_kamera, { c("Kalibrasyon") }, 222, grup("kalibrasyon")),
         )
-        private val KOPYA_KAPALI = listOf("Kırpma ve döndürme")
+        private val KOPYA_KAPALI = listOf("Kırpma ve döndürme", "Maskeler", "Leke düzeltmeleri")
         private val ORANLAR = listOf("1:1" to 1.0, "4:5" to 0.8, "5:4" to 1.25, "3:4" to 0.75, "4:3" to 4 / 3.0, "2:3" to 2 / 3.0, "3:2" to 1.5, "9:16" to 9 / 16.0, "16:9" to 16 / 9.0)
     }
 }

@@ -51,6 +51,7 @@ import tayf.cekirdek.tahta.sirala
 import tayf.cekirdek.tahta.uyan
 import tayf.cekirdek.tahta.zeminYaz
 import tayf.mobil.R
+import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.AltPencere
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Fotograf
@@ -184,7 +185,10 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
         diskIs.execute {
             try {
                 depo.yaz(id, ad, b)
-                if (kucukResim) depo.kucukResimYaz(id, b)
+                if (kucukResim) {
+                    depo.kucukResimYaz(id, b)
+                    Depo.resimYazildi?.invoke()
+                }
             } catch (e: IOException) {
                 runOnUiThread { bildir(c("Tahta saklanamadı. Telefonda yer kalmamış olabilir.")) }
             }

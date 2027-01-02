@@ -99,7 +99,7 @@ fun Context.simgeDugme(simge: Int, aciklama: String, tik: () -> Unit) = ImageVie
 }
 
 /** Yan yana, biri seçili duran küçük seçenekler. */
-class Secmeli(c: Context, private val adlar: List<String>, secili: Int, private val secildi: (Int) -> Unit) : android.widget.HorizontalScrollView(c) {
+class Secmeli(c: Context, private val adlar: List<String>, private var secili: Int, private val secildi: (Int) -> Unit) : android.widget.HorizontalScrollView(c) {
     private val sira = c.dizi(false)
 
     init {
@@ -120,7 +120,13 @@ class Secmeli(c: Context, private val adlar: List<String>, secili: Int, private 
         sec(secili)
     }
 
+    override fun onLayout(d: Boolean, sol: Int, ust: Int, sag: Int, alt: Int) {
+        super.onLayout(d, sol, ust, sag, alt)
+        if (d) sira.getChildAt(secili)?.let { if (it.right > width) scrollTo(it.right - width + dp(40), 0) }  // seçili olan görünür kalsın
+    }
+
     fun sec(n: Int) {
+        secili = n
         for (i in adlar.indices) (sira.getChildAt(i) as TextView).run {
             isSelected = i == n
             setTextColor(if (i == n) T.VURGU else T.YAZI2)

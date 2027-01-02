@@ -30,7 +30,33 @@ class Tuval(c: Context) : View(c) {
         fun kutuDegisti(k: List<Double>, suruyor: Boolean)
     }
 
+    /** Fotoğrafın üstünde çizen ve tek parmağı alan araç: maske, leke. İki parmak hep yakınlaştırır. */
+    interface Arac {
+        /** Parmağı almıyorsa false: görünüm kayar. */
+        fun bas(x: Float, y: Float): Boolean
+        fun surukle(x: Float, y: Float)
+        /** tamam değilse yaptığından vazgeçer. */
+        fun birak(x: Float, y: Float, tamam: Boolean)
+        fun ciz(k: Canvas)
+    }
+
     var dinleyen: Dinleyen? = null
+    var arac: Arac? = null
+        set(v) {
+            if (field === v) return
+            if (aracTutulu) field?.birak(0f, 0f, false)
+            aracTutulu = false
+            field = v
+            invalidate()
+        }
+    private var aracTutulu = false
+
+    /** Seçili maskenin kırmızı gösterimi. */
+    var ortu: Bitmap? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
     var kirpma = false
         set(v) {
             if (field == v) return
@@ -110,8 +136,12 @@ class Tuval(c: Context) : View(c) {
         yerlestir()
     }
 
-    /** Görünen fotoğraftaki yer ekranın neresinde (denemeler için). */
+    /** Görünen fotoğraf ekranın neresinde; yakınlaşınca ekrandan taşar. */
     internal val fotoYeri get() = RectF(yer)
+
+    /** Fotoğrafın ekrandan taşmayan bölümü ve ortası. */
+    internal val gorunenYer get() = RectF(max(0f, yer.left), max(0f, yer.top), min(width.toFloat(), yer.right), min(height.toFloat(), yer.bottom))
+    internal val ortasi get() = gorunenYer.let { it.centerX() to it.centerY() }
 
     override fun onSizeChanged(w: Int, h: Int, ew: Int, eh: Int) = yerlestir()
 
@@ -148,6 +178,10 @@ class Tuval(c: Context) : View(c) {
         k.drawBitmap(b, null, yer, boya)
         netCiz(k, net)
         if (kirpma) return kutuCiz(k)
+        if (arac != null) {
+            ortu?.let { k.drawBitmap(it, null, yer, boya) }
+            return arac!!.ciz(k)
+        }
         if (yanYana) once?.let { yanYanaCiz(k, it) }
         if (histogram) dagilim?.let {
             val x = width - dp(122f)
@@ -297,11 +331,12 @@ class Tuval(c: Context) : View(c) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (resim == null) return false
         if (kirpma) return kutuDokun(e)
+        if (aracDokun(e)) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 basX = e.x
                 basY = e.y
-                bolmeTutulu = yanYana && once != null && kotlin.math.abs(e.x - bolmeX) < dp(26f)
+                bolmeTutulu = arac == null && yanYana && once != null && kotlin.math.abs(e.x - bolmeX) < dp(26f)
                 if (!bolmeTutulu) postDelayed(basiliTut, 220)
             }
             MotionEvent.ACTION_MOVE -> if (!bolmeTutulu && !basili && kotlin.math.hypot(e.x - basX, e.y - basY) > esik) removeCallbacks(basiliTut)
@@ -322,6 +357,31 @@ class Tuval(c: Context) : View(c) {
             }
             dinleyen?.gorunumDegisti()
         }
+        return true
+    }
+
+    private fun aracDokun(e: MotionEvent): Boolean {
+        val a = arac ?: return false
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) aracTutulu = a.bas(e.x, e.y)
+        if (!aracTutulu) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> a.surukle(e.x, e.y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                aracTutulu = false
+                a.birak(e.x, e.y, e.actionMasked == MotionEvent.ACTION_UP)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {  // ikinci parmak: çizim değil, yakınlaştırma
+                aracTutulu = false
+                a.birak(e.x, e.y, false)
+                val ilk = MotionEvent.obtain(e.downTime, e.eventTime, MotionEvent.ACTION_DOWN, e.x, e.y, 0)
+                olcek.onTouchEvent(ilk)
+                parmak.onTouchEvent(ilk)
+                ilk.recycle()
+                invalidate()
+                return false
+            }
+        }
+        invalidate()
         return true
     }
 

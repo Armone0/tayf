@@ -6,12 +6,14 @@ import android.app.Application
 import android.content.res.Configuration
 import org.json.JSONObject
 import tayf.cekirdek.Katalog
+import tayf.mobil.ortak.maskeResmi
 import tayf.mobil.ortak.Dil
 import tayf.mobil.ortak.T
 
 class Tayf : Application() {
     override fun onCreate() {
         super.onCreate()
+        tayf.cekirdek.Maske.resimCoz = ::maskeResmi
         // Masaüstüyle ortak bilgi: ayarlar, hazır ayarlar, temalar, İngilizce (testler/mobil_yap.py)
         val d = JSONObject(assets.open("tayf.json").bufferedReader().use { it.readText() })
         Katalog.kur(d)

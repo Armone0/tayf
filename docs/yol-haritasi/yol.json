@@ -295,7 +295,7 @@
   {"id": "9.7", "ad": "Öbür modüllere uygulamalı dersler ve kurslar", "m": "ortak", "d": "plan", "bekler": ["9.1", "9.2", "9.3", "9.4", "9.5"], "ilgili": ["egitim", "ayzitders"], "not": "Ders uygulamanın içinde, modülü kullanarak yapılır. Ayrıntılı olacak; 3.0'ın son işi.", "onay": "başlama"}
 ]},
 {"id":"faz10","no":"Faz 10","ad":"Tayf Mobil","tarih":"","ozet":"Ayrı ve küçük bir telefon uygulaması. Android'de Ayzıt ve Akana; bütün Tayf telefona taşınmayacak.","isler":[
-  {"id": "10.1", "ad": "Telefonda Ayzıt (Android)", "m": "ayzit", "d": "simdi", "ilgili": ["isik"], "not": "Işık, eğri, renk, kırpma, objektif ve hazır ayarlar hazır, telefonda sınanıyor. Sırada maskeler ve leke silme."},
+  {"id": "10.1", "ad": "Telefonda Ayzıt (Android)", "m": "ayzit", "d": "simdi", "ilgili": ["isik"], "not": "Işık, eğri, renk, kırpma, objektif, maskeler, leke silme ve hazır ayarlar hazır, telefonda sınanıyor. Sırada fotoğraf kitaplığı."},
   {"id": "10.2", "ad": "Telefonda başlayıp bilgisayarda sürdürme", "m": "ayzit", "d": "simdi", "bekler": ["10.1"], "not": "Telefondaki düzenleme bilgisayarda Ayzıt'ta açılır."},
   {"id": "10.3", "ad": "iPhone sürümü", "m": "ayzit", "d": "plan", "bekler": ["10.1"], "not": "Mac bilgisayar ve ücretli geliştirici hesabı gerekir.", "onay": "ücretli hesap"},
   {"id": "10.4", "ad": "Telefona Umay", "m": "tasarim", "d": "karar", "bekler": ["10.1"], "ilgili": ["tasarimmodul"], "not": "İlk sürüm tutarsa. Korkut ve video bilgisayarda kalır."},
