@@ -29,6 +29,7 @@ import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Is
 import tayf.mobil.ortak.SARMA
+import tayf.mobil.ortak.Satir
 import tayf.mobil.ortak.Secmeli
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.bildir
@@ -39,8 +40,9 @@ import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
 import tayf.mobil.ortak.dugmeOl
+import tayf.mobil.ortak.karoMenu
 import tayf.mobil.ortak.kokKur
-import tayf.mobil.ortak.komutlar
+import tayf.mobil.ortak.onayla
 import tayf.mobil.ortak.simgeDugme
 import tayf.mobil.ortak.tekSatir
 import tayf.mobil.ortak.yazi
@@ -281,21 +283,18 @@ class KutuphaneEkran : Activity() {
 
     private fun hazirUygula() {
         val l = listOf(c("Ayarsız") to Ayar.BOS) + Katalog.hazir.map { c(it.first) to Ayar.oku(it.second) } + depo.hazirlar()
-        komutlar(c("Hazır ayarlar"), l.map { (ad, h) -> ad to { uygula(true) { it.hazirUygula(h) } } })
+        karoMenu(c("Hazır ayarlar"), l.map { (ad, h) -> Satir(ad) { uygula(true) { it.hazirUygula(h) } } })
     }
 
     private fun disaAktar() = disaAktarPenceresi(is_) { secilenler().map { depo.oku(it.id) ?: it } }
 
     private fun cikar() {
         val l = secilenler()
-        komutlar(c("%d fotoğraf kütüphaneden çıksın mı? Düzenlemeleri silinir, asılları durur.").format(l.size), listOf(
-            c("Kaldır") to {
-                l.forEach(depo::sil)
-                secili.clear()
-                yenile()
-            },
-            c("Vazgeç") to {},
-        ))
+        onayla(c("%d fotoğraf kütüphaneden çıksın mı?").format(l.size), c("Düzenlemeleri silinir, asılları durur."), c("Kaldır")) {
+            l.forEach(depo::sil)
+            secili.clear()
+            yenile()
+        }
     }
 
     // ---------- ekleme ----------

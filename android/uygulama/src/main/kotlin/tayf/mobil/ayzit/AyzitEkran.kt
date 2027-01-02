@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package tayf.mobil.ayzit
 
-import android.annotation.SuppressLint
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -44,6 +44,7 @@ import tayf.mobil.ortak.Is
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.SARMA
 import tayf.mobil.ortak.Saglayici
+import tayf.mobil.ortak.Satir
 import tayf.mobil.ortak.Secmeli
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.adSor
@@ -55,8 +56,11 @@ import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
 import tayf.mobil.ortak.dugmeOl
+import tayf.mobil.ortak.kart
 import tayf.mobil.ortak.kokKur
-import tayf.mobil.ortak.komutlar
+import tayf.mobil.ortak.menu
+import tayf.mobil.ortak.pencereDugmeleri
+import tayf.mobil.ortak.satir
 import tayf.mobil.ortak.simgeDugme
 import tayf.mobil.ortak.tekSatir
 import tayf.mobil.ortak.tercih
@@ -769,7 +773,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
                         setOnClickListener { hazirUygula(h, 1.0) }
                         val n = i - (liste.size - kendi.size)
                         if (n >= 0) setOnLongClickListener {
-                            komutlar(ad, listOf(c("Sil") to {
+                            menu(ad, listOf(Satir(c("Hazır ayarı sil"), R.drawable.s_sil, tehlike = true) {
                                 hazirSakla(kendi.filterIndexed { k, _ -> k != n })
                                 panelKur()
                             }))
@@ -873,56 +877,63 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     // ---------- menü, dosya, kaydetme ----------
 
-    private fun digerMenu() = komutlar("", listOf(
-        c("Bütün ayarları sıfırla") to {
-            degistir(p.hazirUygula(Ayar.BOS).ile(Kirp()).maskelerle(emptyList()).lekelerle(emptyList()), false)
-            tuval.kutu = Kirp.TAM
-            if (acik) panelKur()
-        },
-        c("Yıldız ver...") to { yildizVer() },
-        c("Kopyalar...") to { kopyalar() },
-        c("Ayarları kopyala...") to { kopyala() },
-        c("Ayarları yapıştır") to { yapistir() },
-        (if (tuval.histogram) c("Histogramı gizle") else c("Histogramı göster")) to {
-            tuval.histogram = !tuval.histogram
-            tercih().edit().putBoolean("histogram", tuval.histogram).apply()
-        },
-        c("Hazır ayar olarak kaydet...") to { hazirKaydet() },
-        c("Ayarları dosya olarak paylaş...") to {
-            adSor(c("Tarifin adı"), c("Tarifim")) { ad -> paylas(temizAd(ad) + ".tayf") { it.writeText(tarif(ad)) } }
-        },
-        c("Dosyadan ayar al...") to {
-            try {
-                @Suppress("DEPRECATION")
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1)
-            } catch (e: ActivityNotFoundException) {
-                bildir(c("Telefonda dosya seçici yok."))
-            }
-        },
-        c("Bilgisayarda sürdür...") to { bilgisayaraGonder() },
-    ))
+    private fun digerMenu() {
+        val resim = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = yuvarlak(T.KART, 12f)
+            clipToOutline = true
+            android.graphics.BitmapFactory.decodeFile(depo.kucukResim(is_.id).path)?.let(::setImageBitmap)
+        }
+        menu(
+            is_.ad,
+            listOf(
+                Satir(c("Histogram"), R.drawable.s_histogram, anahtar = tuval.histogram) {
+                    tuval.histogram = !tuval.histogram
+                    tercih().edit().putBoolean("histogram", tuval.histogram).apply()
+                },
+                Satir(c("Hazır ayar olarak kaydet..."), R.drawable.s_filtre) { hazirKaydet() },
+            ),
+            listOf(
+                Satir(c("Bilgisayarda sürdür..."), R.drawable.s_gonder) { bilgisayaraGonder() },
+                Satir(c("Ayarları dosya olarak paylaş..."), R.drawable.s_aktar) {
+                    adSor(c("Tarifin adı"), c("Tarifim")) { ad -> paylas(temizAd(ad) + ".tayf") { it.writeText(tarif(ad)) } }
+                },
+                Satir(c("Dosyadan ayar al..."), R.drawable.s_klasor) { dosyaSec() },
+            ),
+            listOf(Satir(c("Bütün ayarları sıfırla"), R.drawable.s_sifirla, tehlike = true) {
+                degistir(p.hazirUygula(Ayar.BOS).ile(Kirp()).maskelerle(emptyList()).lekelerle(emptyList()), false)
+                tuval.kutu = Kirp.TAM
+                if (acik) panelKur()
+            }),
+            altBaslik = if (p.yildiz > 0) "★".repeat(p.yildiz) else "", resim = resim,
+            hizli = listOf(
+                Satir(c("Yıldız ver"), R.drawable.s_yildiz) { yildizVer() },
+                Satir(c("Kopyalar"), R.drawable.s_katmanlar) { kopyalar() },
+                Satir(c("Ayarları kopyala"), R.drawable.s_kopyala) { kopyala() },
+                Satir(c("Ayarları yapıştır"), R.drawable.s_yapistir) { yapistir() },
+            ),
+        )
+    }
+
+    private fun dosyaSec() = try {
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1)
+    } catch (e: ActivityNotFoundException) {
+        bildir(c("Telefonda dosya seçici yok."))
+    }
 
     /** Kutularla seçilen ayarlar saklanır; başka fotoğrafta da yapıştırılır. */
     private fun kopyala() {
         val gruplar = Katalog.kopya.filter { (_, a) -> a.all { it in Katalog.tanimlar || it in listOf("egri", "renkler", "kirp", "maskeler", "lekeler") } }
         val secili = gruplar.map { it.first !in KOPYA_KAPALI }.toBooleanArray()
         AltPencere(this, c("Ayarları kopyala")) { pencere ->
-            gruplar.forEachIndexed { i, (ad, _) ->
-                addView(android.widget.CheckBox(context).apply {
-                    text = c(ad)
-                    textSize = 15f
-                    setTextColor(T.YAZI)
-                    buttonTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(T.VURGU, T.YAZI3))
-                    isChecked = secili[i]
-                    setOnCheckedChangeListener { _, v -> secili[i] = v }
-                }, yer(DOLU, dp(44)))
-            }
-            addView(dugme(c("Kopyala"), true) {
+            addView(kart(gruplar.mapIndexed { i, (ad, _) -> satir(Satir(c(ad), anahtar = secili[i]) { secili[i] = !secili[i] }) {} }))
+            addView(pencereDugmeleri(dugme(c("Kopyala"), true) {
                 pencere.kapat()
                 val adlar = gruplar.indices.filter { secili[it] }.flatMap { gruplar[it].second }
                 tercih().edit().putString("pano", JSONObject().put("adlar", org.json.JSONArray(adlar)).put("ayar", p.json()).toString()).apply()
                 bildir(c("Kopyalandı. Başka bir fotoğrafı açıp menüden yapıştır."))
-            }, yer(DOLU, SARMA).bosluk(ust = dp(12)))
+            }), yer(DOLU, SARMA).bosluk(ust = dp(14)))
         }.ac()
     }
 
@@ -948,8 +959,8 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     /** Fotoğrafın aslı ile yanında duran .duzen.json: ikisi bilgisayarda aynı klasöre konunca Ayzıt kaldığı yerden açar. */
     private fun bilgisayaraGonder() = AltPencere(this, c("Bilgisayarda sürdür")) { pencere ->
-        addView(yazi(c("Fotoğrafın aslı ve düzenlemesi iki dosya olarak gider. İkisini bilgisayarda aynı klasöre koy, fotoğrafı Tayf'ta aç: düzenleme kaldığı yerden gelir."), 14f, T.YAZI2))
-        addView(dugme(c("Gönder"), true) {
+        addView(yazi(c("Fotoğrafın aslı ve düzenlemesi iki dosya olarak gider. İkisini bilgisayarda aynı klasöre koy, fotoğrafı Tayf'ta aç: düzenleme kaldığı yerden gelir."), 14f, T.YAZI2).apply { setPadding(dp(4), 0, dp(4), 0) })
+        addView(pencereDugmeleri(dugme(c("Gönder"), true) {
             pencere.kapat()
             val ayar = p.json().toString()
             diskIs.execute {
@@ -966,7 +977,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
                     runOnUiThread { bildir(c("Dosya hazırlanamadı.")) }
                 }
             }
-        }, yer(DOLU, SARMA).bosluk(ust = dp(16)))
+        }), yer(DOLU, SARMA).bosluk(ust = dp(16)))
     }.ac()
 
     @Deprecated("Deprecated in Java")
@@ -1020,35 +1031,25 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private fun yildizVer() = yildizSor(p.yildiz) { degistir(p.yildizla(it), false) }
 
     /** Aynı fotoğrafın başka düzenlemeleri; masaüstündeki Kopyalar bölümüyle aynı. */
-    private fun kopyalar(): Unit = AltPencere(this, c("Kopyalar")) { pencere ->
-        addView(yazi(c("Aynı fotoğrafın ikinci bir düzenlemesi. Fotoğraf dosyası çoğalmaz."), 13.5f, T.YAZI2), yer(DOLU, SARMA).bosluk(alt = dp(8)))
-        p.kopyaAdlari.forEachIndexed { i, ad ->
-            val secili = i == p.kopyaSirasi
-            addView(dizi(false) {
+    private fun kopyalar(): Unit = AltPencere(this, c("Kopyalar"), c("Aynı fotoğrafın ikinci bir düzenlemesi. Fotoğraf dosyası çoğalmaz.")) { pencere ->
+        if (p.kopyaAdlari.isNotEmpty()) addView(kart(p.kopyaAdlari.mapIndexed { i, ad ->
+            dizi(false) {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(yazi(c(ad), 15f, if (secili) T.VURGU else T.YAZI, secili).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = dalga(null, 8f)
-                    isSelected = secili
-                    dugmeOl {
-                        pencere.kapat()
-                        yerineKoy(p.kopyayaGec(i))
-                    }
-                }, yer(0, dp(48), 1f))
+                addView(satir(Satir(c(ad), secili = i == p.kopyaSirasi) { yerineKoy(p.kopyayaGec(i)) }, pencere::kapat), yer(0, SARMA, 1f))
                 addView(simgeDugme(R.drawable.s_sil, c("Kopyayı sil")) {
                     pencere.kapat()
                     yerineKoy(p.kopyaSil(i))
                     if (p.kopyaAdlari.isNotEmpty()) kopyalar()
                 })
-            })
-        }
-        addView(dugme(c("Yeni kopya"), true, R.drawable.s_yeni) {
+            }
+        }), yer(DOLU, SARMA).bosluk(alt = dp(14)))
+        addView(pencereDugmeleri(dugme(c("Yeni kopya"), true) {
             pencere.kapat()
             p.yeniKopya()?.let {
                 yerineKoy(it)
                 bildir(c("%s açıldı. Yaptığın değişiklikler öteki kopyalara dokunmaz.").format(c(it.kopyaAdlari.last())))
             } ?: bildir(c("Kopya için yer kalmadı, önce birini sil."))
-        }, yer(DOLU, SARMA).bosluk(ust = dp(12)))
+        }), yer(DOLU, SARMA))
     }.ac().let { }
 
     companion object {

@@ -21,8 +21,9 @@ UYGULAMA = KOK / "android" / "uygulama" / "src" / "main"
 KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
             "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
-            "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor")
-MOBIL_YOL = {"kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "yildiz": "M10 2.500l2.300 4.900 5.200 0.700-3.800 3.700 0.900 5.300-4.600-2.600-4.600 2.600 0.900-5.300-3.800-3.700 5.200-0.700z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan
+            "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi")
+MOBIL_YOL = {"histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
+             "yapistir": "M7 4H5v13h10V4h-2 M7 2.500h6v3H7z M7.500 9.500h5 M7.500 12.500h5", "kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "yildiz": "M10 2.500l2.300 4.900 5.200 0.700-3.800 3.700 0.900 5.300-4.600-2.600-4.600 2.600 0.900-5.300-3.800-3.700 5.200-0.700z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan
 
 
 def _sabit(dosya, ad):

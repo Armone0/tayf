@@ -307,13 +307,7 @@ class EkranTest {
         cizilsin(a)
         cek(a, "k1-secili")
         tikla(a, "Dışa aktar")
-        org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView.let { v ->
-            val b = Bitmap.createBitmap(1078, 900, Bitmap.Config.ARGB_8888)
-            v.measure(View.MeasureSpec.makeMeasureSpec(1078, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))
-            v.layout(0, 0, 1078, 900)
-            v.draw(Canvas(b))
-            File(klasor, "k2-aktar.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
+        pencereCek(a, "k2-aktar")
         pencerede("PNG")
         pencerede("Paylaş")
         bekle(a) { tayf.mobil.ortak.Saglayici.klasor(c).list().orEmpty().size == 2 && shadowOf(a).peekNextStartedActivity() != null }
@@ -335,7 +329,7 @@ class EkranTest {
         assertTrue("${Depo(c).oku("yedi")!!.ayar.kirp}", Depo(c).oku("yedi")!!.ayar.kirp.aci != 0.0)
         cek(a, "k3-kirp")
         tikla(a, "Diğer")
-        pencerede("Kopyalar...")
+        pencerede("Kopyalar")
         pencerede("Yeni kopya")
         cizilsin(a)
         assertEquals(listOf("Asıl", "Kopya 1"), Depo(c).oku("yedi")!!.ayar.kopyaAdlari)
@@ -345,8 +339,66 @@ class EkranTest {
     private fun sayfa(a: Activity, ad: String) =
         assertTrue(ad, hepsi(a.window.decorView).first { it.isClickable && (it as? android.widget.TextView)?.text == ad }.performClick())
 
+    private fun pencere() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+
     private fun pencerede(ad: String) =
-        assertTrue(ad, hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).first { (it as? android.widget.TextView)?.text == ad }.performClick())
+        assertTrue(ad, hepsi(pencere()).first { it.isClickable && (it.contentDescription == ad || (it as? android.widget.TextView)?.text == ad) }.performClick())
+
+    /** Ekranın üstünde açık duran pencereyle birlikte resmi. */
+    private fun pencereCek(a: Activity, ad: String) {
+        val v = a.window.decorView
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        val t = Canvas(b)
+        v.draw(t)
+        t.drawColor(0x80000000.toInt())
+        val p = (pencere().findViewById<ViewGroup>(android.R.id.content)).getChildAt(0)
+        p.measure(View.MeasureSpec.makeMeasureSpec(v.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(v.height, View.MeasureSpec.AT_MOST))
+        p.layout(0, 0, p.measuredWidth, p.measuredHeight)
+        t.translate(0f, (v.height - p.measuredHeight).toFloat())
+        p.draw(t)
+        File(klasor, "$ad.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun `menuler`() {
+        val i = yeniIs("sekiz", Ayar.BOS.yildizla(4))
+        foto.copyTo(Depo(c).kucukResim(i.id), true)
+        val a = ac("sekiz")
+        cizilsin(a)
+        tikla(a, "Diğer")
+        pencereCek(a, "p0-menu")
+        val once = bul<Tuval>(a).single().histogram
+        pencerede("Histogram")
+        assertEquals(!once, bul<Tuval>(a).single().histogram)
+        pencerede("Kopyalar")
+        pencerede("Yeni kopya")
+        tikla(a, "Diğer")
+        pencerede("Kopyalar")
+        pencereCek(a, "p1-kopyalar")
+        pencerede("Asıl")
+        tikla(a, "Diğer")
+        pencerede("Ayarları kopyala")
+        pencereCek(a, "p2-kopyala")
+        pencerede("Kopyala")
+        tikla(a, "Dışa aktar")
+        pencereCek(a, "p3-aktar")
+        tikla(a, "Maskeler")
+        tikla(a, "Dairesel")
+        tikla(a, "Yeni maske")
+        pencereCek(a, "p4-maske")
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        val k = (pencere().findViewById<ViewGroup>(android.R.id.content)).getChildAt(0)
+        olay(k, MotionEvent.ACTION_DOWN, 300f, k.height / 2f)
+        for (n in 1..10) olay(k, MotionEvent.ACTION_MOVE, 300f, k.height / 2f + n * 60)
+        olay(k, MotionEvent.ACTION_UP, 300f, k.height / 2f + 600)
+        cizilsin(a)
+        assertTrue("aşağı çekince kapanmadı", !d.isShowing)
+        val b = Robolectric.buildActivity(AnaEkran::class.java).setup().get()
+        tikla(b, "Ayarlar")
+        pencereCek(b, "p5-ayarlar")
+        hepsi(b.window.decorView).first { it.contentDescription == "köpek.jpg" }.performLongClick()
+        pencereCek(b, "p6-son")
+    }
 
     private fun olay(v: View, tur: Int, x: Float, y: Float) {
         val t = android.os.SystemClock.uptimeMillis()

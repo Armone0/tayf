@@ -51,9 +51,9 @@ import tayf.cekirdek.tahta.sirala
 import tayf.cekirdek.tahta.uyan
 import tayf.cekirdek.tahta.zeminYaz
 import tayf.mobil.R
-import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.AltPencere
 import tayf.mobil.ortak.DOLU
+import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.SARMA

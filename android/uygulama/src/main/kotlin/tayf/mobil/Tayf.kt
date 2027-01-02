@@ -6,9 +6,9 @@ import android.app.Application
 import android.content.res.Configuration
 import org.json.JSONObject
 import tayf.cekirdek.Katalog
-import tayf.mobil.ortak.maskeResmi
 import tayf.mobil.ortak.Dil
 import tayf.mobil.ortak.T
+import tayf.mobil.ortak.maskeResmi
 
 class Tayf : Application() {
     override fun onCreate() {

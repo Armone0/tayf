@@ -18,6 +18,7 @@ import tayf.mobil.R
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.SARMA
+import tayf.mobil.ortak.Satir
 import tayf.mobil.ortak.Secmeli
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.adSor
@@ -29,7 +30,8 @@ import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
 import tayf.mobil.ortak.dugmeOl
-import tayf.mobil.ortak.komutlar
+import tayf.mobil.ortak.karoMenu
+import tayf.mobil.ortak.menu
 import tayf.mobil.ortak.simgeDugme
 import tayf.mobil.ortak.tekSatir
 import tayf.mobil.ortak.yazi
@@ -85,12 +87,12 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
     /** Ayarlar hep asıl maskede durur. */
     private fun ayarYaz(y: Map<String, Double>, suruyor: Boolean) = grubuYaz(suruyor) { g -> listOf(g[0].copy(ayar = g[0].ayar + y)) + g.drop(1) }
 
-    private fun yeniMaske(birles: String) = e.komutlar(when (birles) {
+    private fun yeniMaske(birles: String) = e.karoMenu(when (birles) {
         "ekle" -> c("Maskeye ekle")
         "cikar" -> c("Maskeden çıkar")
         "kesis" -> c("Yalnız kesiştiği yer")
         else -> c("Yeni maske")
-    }, TURLER.map { (tur, ad) -> ad() to { ekle(tur, birles) } })
+    }, TURLER.map { (tur, ad) -> Satir(ad(), simge(tur)) { ekle(tur, birles) } })
 
     private fun ekle(tur: String, birles: String) {
         val cev = e.cevirici()
@@ -142,29 +144,36 @@ internal class MaskeBolumu(private val e: AyzitEkran) {
 
     private fun menu() {
         val g = grup ?: return
-        e.komutlar(ad(g, sira), listOfNotNull(
-            c("Maskeye ekle...") to { yeniMaske("ekle") },
-            c("Maskeden çıkar...") to { yeniMaske("cikar") },
-            c("Kesiştir...") to { yeniMaske("kesis") },
-            (if (g[0].gizli) c("Maskeyi aç") else c("Maskeyi kapat")) to {
-                grubuYaz { x -> listOf(x[0].copy(gizli = !x[0].gizli)) + x.drop(1) }
-                e.panelKur()
-            },
-            c("Çoğalt") to {
-                val s = sira.coerceIn(0, gruplar.size - 1)
-                gruplariYaz(gruplar.take(s + 1) + listOf(g) + gruplar.drop(s + 1))
-                sira = s + 1
-                e.panelKur()
-            },
-            c("Adını değiştir...") to {
-                e.adSor(c("Maskenin adı"), ad(g, sira)) { ad ->
-                    grubuYaz { x -> listOf(x[0].copy(ad = ad)) + x.drop(1) }
+        e.menu(
+            ad(g, sira),
+            listOf(
+                Satir(c("Adını değiştir..."), R.drawable.s_yazi) {
+                    e.adSor(c("Maskenin adı"), ad(g, sira)) { ad ->
+                        grubuYaz { x -> listOf(x[0].copy(ad = ad)) + x.drop(1) }
+                        e.panelKur()
+                    }
+                },
+                Satir(c("Çoğalt"), R.drawable.s_kopyala) {
+                    val s = sira.coerceIn(0, gruplar.size - 1)
+                    gruplariYaz(gruplar.take(s + 1) + listOf(g) + gruplar.drop(s + 1))
+                    sira = s + 1
                     e.panelKur()
-                }
-            },
-            (c("Seçili parçayı sil") to { parcaSil() }).takeIf { parca > 0 && g.size > 1 },
-            c("Maskeyi sil") to { sil() },
-        ))
+                },
+                Satir(if (g[0].gizli) c("Maskeyi aç") else c("Maskeyi kapat"), R.drawable.s_goz) {
+                    grubuYaz { x -> listOf(x[0].copy(gizli = !x[0].gizli)) + x.drop(1) }
+                    e.panelKur()
+                },
+            ),
+            listOfNotNull(
+                Satir(c("Seçili parçayı sil"), R.drawable.s_sil, tehlike = true) { parcaSil() }.takeIf { parca > 0 && g.size > 1 },
+                Satir(c("Maskeyi sil"), R.drawable.s_sil, tehlike = true) { sil() },
+            ),
+            hizli = listOf(
+                Satir(c("Ekle"), R.drawable.s_yeni) { yeniMaske("ekle") },
+                Satir(c("Çıkar"), R.drawable.s_eksi) { yeniMaske("cikar") },
+                Satir(c("Kesiştir"), R.drawable.s_kesistir) { yeniMaske("kesis") },
+            ),
+        )
     }
 
     // ---------- panel ----------

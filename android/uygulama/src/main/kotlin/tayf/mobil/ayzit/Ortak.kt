@@ -11,13 +11,13 @@ import android.widget.ProgressBar
 import org.json.JSONObject
 import tayf.cekirdek.Ayar
 import tayf.mobil.ortak.AltPencere
+import tayf.mobil.ortak.Bolmeli
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Is
 import tayf.mobil.ortak.Kaydirici
 import tayf.mobil.ortak.SARMA
 import tayf.mobil.ortak.Saglayici
-import tayf.mobil.ortak.Secmeli
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.bildir
 import tayf.mobil.ortak.bosluk
@@ -26,6 +26,8 @@ import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
 import tayf.mobil.ortak.dugmeOl
+import tayf.mobil.ortak.etiket
+import tayf.mobil.ortak.pencereDugmeleri
 import tayf.mobil.ortak.tercih
 import tayf.mobil.ortak.yazi
 import tayf.mobil.ortak.yer
@@ -88,27 +90,25 @@ internal fun Activity.disaAktarPenceresi(nerede: Executor, isler: () -> List<Is>
     var boy = t.getInt("uzun", 0).let { if (it in BOYLAR) it else 0 }
     var png = t.getBoolean("png", false)
     var kalite = t.getInt("kalite", 92).coerceIn(50, 100)
-    AltPencere(this, c("Fotoğrafı kaydet")) { pencere ->
-        addView(yazi(c("Fotoğrafının aslı değişmez, yeni bir kopya oluşur."), 13f, T.YAZI3))
-        addView(Secmeli(context, listOf(c("Tam boy")) + BOYLAR.drop(1).map { "$it px" }, BOYLAR.indexOf(boy)) { boy = BOYLAR[it] }.apply { setPadding(0, dp(12), 0, dp(4)) })
+    AltPencere(this, c("Fotoğrafı kaydet"), c("Fotoğrafının aslı değişmez, yeni bir kopya oluşur.")) { pencere ->
+        addView(etiket(c("Uzun kenar")))
+        addView(Bolmeli(context, listOf(c("Tam boy")) + BOYLAR.drop(1).map { "$it" }, BOYLAR.indexOf(boy)) { boy = BOYLAR[it] }, yer(DOLU, SARMA).bosluk(alt = dp(16)))
         val cubuk = Kaydirici(context, c("Kalite"), 50.0, 100.0, 1.0, 92.0) { v, _ -> kalite = v.toInt() }.apply {
             deger = kalite.toDouble()
             visibility = if (png) android.view.View.GONE else android.view.View.VISIBLE
         }
-        addView(Secmeli(context, listOf("JPEG", "PNG"), if (png) 1 else 0) {
+        addView(etiket(c("Biçim")))
+        addView(Bolmeli(context, listOf("JPEG", "PNG"), if (png) 1 else 0) {
             png = it == 1
             cubuk.visibility = if (png) android.view.View.GONE else android.view.View.VISIBLE
-        }.apply { setPadding(0, dp(4), 0, dp(4)) })
-        addView(cubuk, yer(DOLU, SARMA).bosluk(sol = -dp(16), sag = -dp(16)))
+        }, yer(DOLU, SARMA).bosluk(alt = dp(8)))
+        addView(cubuk, yer(DOLU, SARMA).bosluk(sol = -dp(12), sag = -dp(12)))
         fun basla(paylas: Boolean) {
             pencere.kapat()
             t.edit().putInt("uzun", boy).putBoolean("png", png).putInt("kalite", kalite).apply()
             disaAktar(nerede, isler(), boy, if (png) 0 else kalite, paylas)
         }
-        addView(dizi(false) {
-            addView(dugme(c("Paylaş")) { basla(true) }, yer(0, SARMA, 1f))
-            addView(dugme(c("Galeriye kaydet"), true) { basla(false) }, yer(0, SARMA, 1f).bosluk(sol = dp(10)))
-        }, yer(DOLU, SARMA).bosluk(ust = dp(12)))
+        addView(pencereDugmeleri(dugme(c("Paylaş")) { basla(true) }, dugme(c("Galeriye kaydet"), true) { basla(false) }), yer(DOLU, SARMA).bosluk(ust = dp(12)))
     }.ac()
 }
 
