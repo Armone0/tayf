@@ -851,6 +851,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         cizici.duzelt(p, tur) { k ->
             if (k == null) return@duzelt bildir(c("Bu fotoğrafta düzeltmeye yetecek kadar belirgin çizgi bulunamadı."))
             if (p != once || sekme != KIRP) return@duzelt  // bu arada başka bir şey değişti
+            if (k == p.kirp) return@duzelt bildir(c("Fotoğraf zaten düz görünüyor."))
             oranSirasi = 0
             tuval.oran = null
             kirp(k)

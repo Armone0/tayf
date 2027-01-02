@@ -75,6 +75,7 @@
  "LUT": "LUT",
  "Lekeye dokun ya da üstünü boya. Silinen lekenin noktasına dokununca seçilir.": "Tap a spot or paint over it. Tap a removed spot's dot to select it.",
  "Lekeye dokun ya da üstünü boya. Çevresindeki dokuyla kapanır.": "Tap a spot or paint over it. It is filled with the surrounding texture.",
+ "Fotoğraf zaten düz görünüyor.": "The photo already looks straight.",
  "Listeden çıkar (fotoğrafın aslı silinmez)": "Remove from list (the original is not deleted)",
  "Maske menüsü": "Mask menu",
  "Maske, ayarı fotoğrafın yalnız bir yerine uygular.": "A mask applies settings to only one part of the photo.",
