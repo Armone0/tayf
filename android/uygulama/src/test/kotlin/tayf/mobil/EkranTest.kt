@@ -484,6 +484,86 @@ class EkranTest {
         cek(a, "ph-renk-al")
     }
 
+    @Test
+    fun `cerceve, filigran ve dosya ayarlari`() {
+        val i = yeniIs("on")
+        val f = File(c.cacheDir, "on.jpg")
+        val sus = tayf.mobil.ortak.Sus("1:1", 5, 0xFF111111.toInt(), "yazi", "© Ömer", "sag alt", 40, 100)
+        val k = tayf.mobil.ortak.Cikti(1200, "jpg", 95, 120_000, "ekran", true, "Ömer Çağrı", "© 2027", sus)
+        k.sakla(c)
+        assertEquals(k, tayf.mobil.ortak.Cikti.oku(c))
+        Fotograf.disaAktar(c, i, k, f) {}
+        val b = BitmapFactory.decodeFile(f.path)
+        assertEquals(b.width, b.height)
+        assertTrue("${b.width}", b.width in 1197..1200)
+        assertEquals(0x111111, b.getPixel(600, 20) and 0xF8F8F8 or 0x010101)
+        assertTrue("${f.length()}", f.length() in 20_000..120_000)
+        val ham = f.readBytes().toString(Charsets.ISO_8859_1)
+        for (s in listOf("Ömer Çağrı", "© 2027")) assertTrue(s, s.toByteArray().toString(Charsets.ISO_8859_1) in ham)
+        assertTrue("tayf0~" !in ham)
+        // Şeritli keskinleştirme bütünüyle aynı
+        val p = File(c.cacheDir, "on.png")
+        Fotograf.disaAktar(c, i, tayf.mobil.ortak.Cikti(0, "png"), p) {}
+        val duz = BitmapFactory.decodeFile(p.path)
+        Fotograf.disaAktar(c, i, tayf.mobil.ortak.Cikti(0, "png", keskin = "baski"), p) {}
+        val kes = BitmapFactory.decodeFile(p.path)
+        fun pik(x: Bitmap) = IntArray(x.width * x.height).also { x.getPixels(it, 0, x.width, 0, 0, x.width, x.height) }
+        assertTrue(pik(kes).contentEquals(tayf.cekirdek.Oneri.keskinlestir(pik(duz), duz.width, duz.height, true)))
+        foto.copyTo(Depo(c).kucukResim("on"), true)
+        val a = ac("on")
+        tikla(a, "Dışa aktar")
+        pencereCek(a, "q0-aktar")
+        pencerede("Çerçeve ve filigran...")
+        pencereCek(a, "q1-cerceve")
+        pencerede("Tamam")
+        tikla(a, "Dışa aktar")
+        pencerede("Dosya ayarları...")
+        pencereCek(a, "q2-dosya")
+    }
+
+    @Test
+    fun `kolaj ve karsilastirma`() {
+        val d = Depo(c)
+        val adres = listOf("x", "y", "z").map { n -> File(c.cacheDir, "$n.jpg").also { foto.copyTo(it, true) }.let(Uri::fromFile) }
+        val a = Robolectric.buildActivity(tayf.mobil.ayzit.KutuphaneEkran::class.java).setup().get()
+        a.ekle(adres)
+        bekle(a) { d.hepsi().size == 3 && d.hepsi().all { d.kucukResim(it.id).exists() } }
+        val l = d.hepsi()
+        d.yaz(Is(l[0].id, l[0].uri, l[0].ad, l[0].zaman, l[0].ayar.bayrakla(-1).etiketle(1)))
+        d.yaz(Is(l[1].id, l[1].uri, l[1].ad, l[1].zaman, l[1].ayar.ile("doygunluk", -100.0).ile(Kirp(kutu = listOf(0.3, 0.0, 0.7, 1.0))).yildizla(3).bayrakla(1)))
+        val b = Robolectric.buildActivity(tayf.mobil.ayzit.KutuphaneEkran::class.java).setup().get()
+        cizilsin(b)
+        val izgara = bul<android.widget.GridView>(b).single()
+        fun duzenle(v: View) { v.measure(View.MeasureSpec.makeMeasureSpec(v.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(v.height, View.MeasureSpec.EXACTLY)); v.layout(v.left, v.top, v.right, v.bottom) }
+        duzenle(b.window.decorView)
+        izgara.getChildAt(0).performLongClick()
+        izgara.getChildAt(1).performClick()
+        cizilsin(b)
+        cek(b, "q3-kutuphane")
+        tikla(b, "Diğer")
+        pencereCek(b, "q4-diger")
+        pencerede("Karşılaştır")
+        val n = shadowOf(b).nextStartedActivity
+        val s = Robolectric.buildActivity(tayf.mobil.ayzit.KarsilastirEkran::class.java, n).setup().get()
+        cizilsin(s)
+        cizilsin(s)
+        tikla(s, "İşaretle 2")
+        pencerede("5")
+        cizilsin(s)
+        assertTrue(d.hepsi().any { it.ayar.yildiz == 5 })
+        cek(s, "q5-karsilastir")
+        tikla(b, "Diğer")
+        pencerede("Hepsini seç")
+        tikla(b, "Diğer")
+        pencerede("Kolaj yap...")
+        bekle(b) { runCatching { pencere().let { p -> hepsi(p).any { (it as? android.widget.TextView)?.text == "Karıştır" } } }.getOrDefault(false) }
+        pencereCek(b, "q6-kolaj")
+        pencerede("Paylaş")
+        bekle(b) { shadowOf(b).peekNextStartedActivity() != null }
+        val k = BitmapFactory.decodeFile(File(tayf.mobil.ortak.Saglayici.klasor(c), "kolaj-tayf.jpg").path)
+        assertEquals(3000 to 3000, k.width to k.height)
+    }
+
     private fun olay(v: View, tur: Int, x: Float, y: Float) {
         val t = android.os.SystemClock.uptimeMillis()
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, tur, x, y, 0))
@@ -501,7 +581,7 @@ class EkranTest {
         val asil = BitmapFactory.decodeFile(foto.path)
         val f = File(c.cacheDir, "s.jpg")
         for ((uzun, en, boy) in listOf(Triple(0, asil.height / 2, asil.width), Triple(600, null, 600))) {
-            Fotograf.disaAktar(c, i, uzun, f) {}
+            Fotograf.disaAktar(c, i, tayf.mobil.ortak.Cikti(uzun), f) {}
             val b = BitmapFactory.decodeFile(f.path)
             assertEquals(boy.toDouble(), b.height.toDouble(), 2.0)
             if (en != null) assertEquals(en.toDouble(), b.width.toDouble(), 1.0)

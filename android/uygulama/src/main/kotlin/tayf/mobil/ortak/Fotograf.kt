@@ -23,11 +23,13 @@ import tayf.cekirdek.Bolge
 import tayf.cekirdek.Duzlem
 import tayf.cekirdek.Isle
 import tayf.cekirdek.Kaynak
+import tayf.cekirdek.Oneri
 import tayf.cekirdek.donusum
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 class BitmapKaynak(val b: Bitmap) : Kaynak {
@@ -195,17 +197,14 @@ object Fotograf {
         }
     }
 
-    /** Ayarları uygulayıp yazar. uzun: sonucun uzun kenarı, 0 ise tam boy. kalite: JPEG için, 0 ise PNG. ilerle: 0..1 */
-    fun disaAktar(c: Context, i: Is, uzun: Int, hedef: File, kalite: Int = 92, ilerle: (Float) -> Unit) {
+    /** Ayarları uygulanmış fotoğraf. uzun: istenen uzun kenar, 0 ise tam boy; büyütmez. */
+    fun isle(c: Context, i: Is, uzun: (en: Int, boy: Int) -> Int, ilerle: (Float) -> Unit = {}): Bitmap {
         var b = oku(c, i.uri, 0)
-        if (uzun > 0) {
-            val d = donusum(b.width, b.height, i.ayar.kirp)
-            val k = uzun.toDouble() / max(d.en, d.boy)
-            if (k < 1) {
-                val yeni = (max(b.width, b.height) * k).roundToInt()
-                b.recycle()
-                b = oku(c, i.uri, yeni)
-            }
+        val u = donusum(b.width, b.height, i.ayar.kirp).let { uzun(it.en, it.boy).toDouble() / max(it.en, it.boy) }
+        if (u > 0 && u < 1) {
+            val yeni = (max(b.width, b.height) * u).roundToInt()
+            b.recycle()
+            b = oku(c, i.uri, yeni)
         }
         val kaynak = BitmapKaynak(b)
         val d = donusum(b.width, b.height, i.ayar.kirp)
@@ -218,9 +217,44 @@ object Fotograf {
             ilerle(biten.toFloat() / (d.en.toLong() * d.boy))
         }
         b.recycle()
-        hedef.outputStream().buffered().use { if (!s.compress(if (kalite == 0) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, kalite, it)) throw IOException("sıkıştırma") }
+        return s
+    }
+
+    /** Ayarları uygulayıp yazar. ilerle: 0..1 */
+    fun disaAktar(c: Context, i: Is, cikti: Cikti, hedef: File, ilerle: (Float) -> Unit) {
+        val s = isle(c, i, { w, h ->
+            fun cerceveli(u: Int) = (u.toDouble() / max(w, h)).let { k -> Oneri.cerceveBoyu(max(1, (w * k).roundToInt()), max(1, (h * k).roundToInt()), cikti.sus.cerceve, cikti.sus.kenar) }.let { max(it.first, it.second) }
+            val tam = max(w, h)
+            if (cikti.uzun == 0 || cerceveli(tam) <= cikti.uzun) 0 else {
+                var u = min(tam, (cikti.uzun.toDouble() * tam / cerceveli(tam)).roundToInt() + 2)  // yuvarlamalar boyu bir iki piksel kaydırır
+                while (u > 1 && cerceveli(u) > cikti.uzun) u--
+                u
+            }
+        }, ilerle)
+        if (cikti.keskin.isNotEmpty()) keskinlestir(s, cikti.keskin == "baski")
+        val t = if (cikti.sus.bos) s else cikti.sus.uygula(s, if (cikti.sus.filigran == "logo") Sus.logo(c) else null)
+        hedef.writeBytes(cikti.sikistir(t))
+        if (t !== s) t.recycle()
         s.recycle()
-        if (kalite > 0) bilgiKopyala(c, i.uri, hedef)
+        if (cikti.bicim != "png") bilgiYaz(c, i.uri, hedef, cikti)
+    }
+
+    /** Şerit şerit: büyük fotoğrafın iki kopyası belleğe sığmaz. */
+    private fun keskinlestir(b: Bitmap, baski: Boolean) {
+        val w = b.width
+        val serit = 512
+        val pay = 8
+        var ust = IntArray(0)  // bir önceki şeridin son satırları, değişmeden önce
+        for (y in 0 until b.height step serit) {
+            val u = ust.size / w
+            val alt = min(b.height, y + serit + pay)
+            val c = IntArray((alt - y + u) * w)
+            ust.copyInto(c)
+            b.getPixels(c, u * w, w, 0, y, w, alt - y)
+            val son = min(b.height, y + serit)
+            ust = c.copyOfRange((son - y + u - min(pay, son - y)) * w, (son - y + u) * w)
+            b.setPixels(Oneri.keskinlestir(c, w, alt - y + u, baski), u * w, w, 0, y, w, son - y)
+        }
     }
 
     // Konum bilerek yok: Android de onu izinsiz vermez
@@ -231,15 +265,28 @@ object Fotograf {
         ExifInterface.TAG_ARTIST, ExifInterface.TAG_COPYRIGHT,
     )
 
-    private fun bilgiKopyala(c: Context, u: Uri, hedef: File) = try {
-        val eski = (if (u.scheme == "file") File(u.path!!).inputStream() else c.contentResolver.openInputStream(u))?.use { ExifInterface(it) }
+    private fun bilgiYaz(c: Context, u: Uri, hedef: File, cikti: Cikti): Unit = try {
+        val eski = if (!cikti.bilgi) null else (if (u.scheme == "file") File(u.path!!).inputStream() else c.contentResolver.openInputStream(u))?.use { ExifInterface(it) }
+        // Android bu yazıları ASCII'ye çevirir, Türkçe harfler "?" olurdu: yerlerine aynı boyda işaret konur, sonra baytları değiştirilir
+        val yazilar = listOf(ExifInterface.TAG_ARTIST to cikti.yazar, ExifInterface.TAG_COPYRIGHT to cikti.telif).filter { it.second.isNotBlank() }
+            .mapIndexed { n, (t, v) -> v.trim().toByteArray().let { Triple(t, it, "$n".repeat(max(0, 12 - it.size)) + "~tayf$n~".padEnd(it.size, '~')) } }
         ExifInterface(hedef.path).run {
             for (t in BILGI) eski?.getAttribute(t)?.let { setAttribute(t, it) }
+            for ((t, _, isaret) in yazilar) setAttribute(t, isaret)
             setAttribute(ExifInterface.TAG_SOFTWARE, "Tayf")
             saveAttributes()
         }
+        if (yazilar.isNotEmpty()) {
+            val b = hedef.readBytes()
+            for ((_, v, isaret) in yazilar) {
+                val i = isaret.toByteArray()
+                for (y in 0..b.size - i.size) if (i.indices.all { b[y + it] == i[it] }) for (n in i.indices) b[y + n] = v.getOrElse(n) { 32 }  // kısa yazı boşlukla tamamlanır
+            }
+            hedef.writeBytes(b)
+        }
+        Unit
     } catch (e: IOException) {
-        // çekim bilgisi okunamayan fotoğraf da kaydedilir
+        // çekim bilgisi okunamayan ya da yazılamayan fotoğraf da kaydedilir
     }
 
     /** Galeride Pictures/Tayf içine koyar. */
