@@ -69,19 +69,50 @@ class Cizici(private val c: Context, private val uri: Uri) {
         if (!kapandi && s.getAndSet(f) == null) nerede.execute { s.getAndSet(null)?.invoke() }
     }
 
-    fun ciz(p: Ayar, suruyor: Boolean, bitti: (Bitmap) -> Unit) {
+    val kucukKaynak: Kaynak get() = hizli
+
+    fun ciz(p: Ayar, suruyor: Boolean, bitti: (Bitmap, IntArray) -> Unit) {
         val n = ++surum
         sirala(sira, is_) {
             val k = if (suruyor) hizli else kucuk
             val d = donusum(k.en, k.boy, p.kirp)
-            val b = Isle.isle(k, p).bitmap(d.en, d.boy)
+            val piksel = Isle.isle(k, p)
+            val b = piksel.bitmap(d.en, d.boy)
+            val dagilim = dagilim(piksel)
             // Sürüklerken geç kalan kare de gösterilir; bırakınca yalnız sonuncusu
-            ekranda { if (suruyor || n == surum) bitti(b) }
+            ekranda { if (suruyor || n == surum) bitti(b, dagilim) }
+        }
+    }
+
+    /** Kırmızı, yeşil ve mavinin 128 basamaklı dağılımı. */
+    private fun dagilim(c: IntArray): IntArray {
+        val d = IntArray(384)
+        for (i in c.indices step 3) {
+            d[c[i] shr 17 and 127]++
+            d[128 + (c[i] shr 9 and 127)]++
+            d[256 + (c[i] shr 1 and 127)]++
+        }
+        return d
+    }
+
+    private var onceki: Pair<tayf.cekirdek.Kirp, Bitmap>? = null
+
+    /** Düzenlemeden önceki hâl, aynı kırpmayla. Saklanır: basılı tutunca beklemeden görünsün. */
+    fun once(p: Ayar, bitti: (Bitmap) -> Unit) {
+        onceki?.takeIf { it.first == p.kirp }?.let { return bitti(it.second) }
+        if (kapandi) return
+        is_.execute {
+            val d = donusum(kucuk.en, kucuk.boy, p.kirp)
+            val b = Isle.isle(kucuk, Ayar.BOS.ile(p.kirp)).bitmap(d.en, d.boy)
+            ekranda {
+                onceki = p.kirp to b
+                bitti(b)
+            }
         }
     }
 
     /** Görünen yerin (0..1) ekran çözünürlüğüne yakın hâli. */
-    fun netCiz(p: Ayar, gorunen: RectF, ekranUzun: Float, bitti: (Bitmap, RectF) -> Unit) {
+    fun netCiz(p: Ayar, oncesiDe: Boolean, gorunen: RectF, ekranUzun: Float, bitti: (Bitmap, Bitmap?, RectF) -> Unit) {
         if (ekranUzun < Isle.TUVAL * 1.15f) return
         val n = surum
         sirala(sira, is_) {
@@ -99,7 +130,8 @@ class Cizici(private val c: Context, private val uri: Uri) {
                 if (k.en > kucuk.en && y.en > 0 && y.boy > 0) {
                     val b = Isle.isle(k, p, y).bitmap(y.en, y.boy)
                     val r = RectF(y.x0.toFloat() / d.en, y.y0.toFloat() / d.boy, y.x1.toFloat() / d.en, y.y1.toFloat() / d.boy)
-                    ekranda { if (n == surum) bitti(b, r) }
+                    val o = if (oncesiDe) Isle.isle(k, Ayar.BOS.ile(p.kirp), y).bitmap(y.en, y.boy) else null
+                    ekranda { if (n == surum) bitti(b, o, r) }
                 }
             } catch (e: IOException) {
                 net = null  // olağan görünüm kalır

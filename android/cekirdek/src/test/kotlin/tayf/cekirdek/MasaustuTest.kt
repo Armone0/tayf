@@ -82,6 +82,12 @@ class MasaustuTest {
         val im = ornek.getJSONArray("liste").let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.first { it.getString("kaynak") == "kaynak400.rgb" }
         val o = ornek.getJSONObject("otomatik")
         for ((ad, v) in Isle.otomatikIsik(resim("kaynak400.rgb", im.getInt("en"), im.getInt("boy")), Kirp())) assertEquals(o.getDouble(ad), v, if (ad == "pozlama") 0.051 else 1.0, ad)
+        val kucuk = resim("kaynak400.rgb", im.getInt("en"), im.getInt("boy"))
+        val beyaz = ornek.getJSONArray("beyaz")
+        for ((i, v) in listOf(Isle.otomatikBeyaz(kucuk, Ayar.BOS), Isle.beyazAyari(Isle.renkAl(kucuk, Ayar.BOS, 0.3, 0.3)!!)).withIndex()) {
+            assertEquals(beyaz.getJSONArray(i).getDouble(0), v!!.getValue("sicaklik"), 2.0, "beyaz $i")
+            assertEquals(beyaz.getJSONArray(i).getDouble(1), v.getValue("ton"), 2.0, "beyaz $i")
+        }
         val sinematik = Ayar.oku(Katalog.hazir.first { it.first == "Sinematik" }.second)
         val y = ornek.getJSONObject("yarim_sinematik")
         val h = Ayar.BOS.hazirUygula(sinematik, 0.4)

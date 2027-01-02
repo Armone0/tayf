@@ -55,6 +55,8 @@ object T {
     val KAPALI get() = al("KAPALI")
     val TUTAMAC get() = al("TUTAMAC")
     val VURGU get() = al("VURGU")
+    val CUKUR get() = al("CUKUR")
+    val DAL get() = al("DAL")
     val VURGU_YAZI get() = al("VURGU_YAZI")
 
     val secenekler get() = hepsi.map { Secenek(it.getString("id"), it.getString("ad")) }

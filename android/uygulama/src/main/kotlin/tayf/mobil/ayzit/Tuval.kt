@@ -15,16 +15,18 @@ import android.view.View
 import tayf.cekirdek.Kirp
 import tayf.cekirdek.KirpKutusu
 import tayf.mobil.ortak.T
+import tayf.mobil.ortak.c
 import tayf.mobil.ortak.dp
 import kotlin.math.max
 import kotlin.math.min
 
-/** Fotoğrafı gösterir: iki parmakla yakınlaşma, kaydırma, basılı tutunca öncesi; kırpma bölümünde kutunun tutamaçları. */
+/** Fotoğrafı gösterir: iki parmakla yakınlaşma, kaydırma, basılı tutunca öncesi, sürüklenen çizgiyle yan yana; kırpma bölümünde kutunun tutamaçları. */
 @SuppressLint("ViewConstructor")
 class Tuval(c: Context) : View(c) {
     interface Dinleyen {
         fun gorunumDegisti()
-        fun oncesi(goster: Boolean)
+        /** Fotoğrafa dokunuldu; x, y görünen fotoğrafta 0..1, dışındaysa null. */
+        fun dokundu(x: Double?, y: Double?)
         fun kutuDegisti(k: List<Double>, suruyor: Boolean)
     }
 
@@ -42,7 +44,29 @@ class Tuval(c: Context) : View(c) {
         }
     var oran: Double? = null  // KirpKutusu'ndaki anlamıyla
 
+    /** Düzenlemeden önceki hâl. */
+    var once: Bitmap? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var yanYana = false
+        set(v) {
+            field = v
+            bolme = 0.5f
+            netOnce = null
+            invalidate()
+        }
+    private var bolme = 0.5f  // çizginin yeri, fotoğrafın ekranda görünen bölümünde
+    private var bolmeTutulu = false
+    var dagilim: IntArray? = null
+    var histogram = true
+        set(v) {
+            field = v
+            invalidate()
+        }
     private var resim: Bitmap? = null
+    private var netOnce: Bitmap? = null
     private var net: Bitmap? = null
     private val netYer = RectF()
     private var fEn = 1f
@@ -57,6 +81,8 @@ class Tuval(c: Context) : View(c) {
     private var sonX = 0f
     private var sonY = 0f
     private var basili = false
+    private var basX = 0f
+    private var basY = 0f
 
     /** en, boy: fotoğrafın oranı; değişince görünüm baştan sığdırılır. */
     fun goster(b: Bitmap, en: Int, boy: Int) {
@@ -69,8 +95,9 @@ class Tuval(c: Context) : View(c) {
     }
 
     /** Görünen yerin yüksek çözünürlüklü hâli; yer 0..1 biriminde. */
-    fun netGoster(b: Bitmap, y: RectF) {
+    fun netGoster(b: Bitmap, oncesi: Bitmap?, y: RectF) {
         net = b
+        netOnce = oncesi
         netYer.set(y)
         invalidate()
     }
@@ -82,6 +109,9 @@ class Tuval(c: Context) : View(c) {
         net = null
         yerlestir()
     }
+
+    /** Görünen fotoğraftaki yer ekranın neresinde (denemeler için). */
+    internal val fotoYeri get() = RectF(yer)
 
     override fun onSizeChanged(w: Int, h: Int, ew: Int, eh: Int) = yerlestir()
 
@@ -111,12 +141,69 @@ class Tuval(c: Context) : View(c) {
     override fun onDraw(k: Canvas) {
         k.drawColor(T.TUVAL)
         val b = resim ?: return
-        k.drawBitmap(b, null, yer, boya)
-        net?.let {
-            k.drawBitmap(it, null, RectF(yer.left + netYer.left * yer.width(), yer.top + netYer.top * yer.height(),
-                yer.left + netYer.right * yer.width(), yer.top + netYer.bottom * yer.height()), boya)
+        if (basili && once != null) {
+            k.drawBitmap(once!!, null, yer, boya)
+            return etiket(k, c("Öncesi"), width / 2f, max(yer.top, 0f) + dp(12f), 0.5f)
         }
-        if (kirpma) kutuCiz(k)
+        k.drawBitmap(b, null, yer, boya)
+        netCiz(k, net)
+        if (kirpma) return kutuCiz(k)
+        if (yanYana) once?.let { yanYanaCiz(k, it) }
+        if (histogram) dagilim?.let {
+            val x = width - dp(122f)
+            val y = dp(10f)
+            kalem.style = Paint.Style.FILL
+            kalem.color = T.CUKUR and 0xFFFFFF or 0xD0000000.toInt()
+            k.drawRoundRect(x, y, x + dp(112f), y + dp(52f), dp(6f), dp(6f), kalem)
+            histogramCiz(k, it, x + dp(5f), y + dp(5f), x + dp(107f), y + dp(47f), kalem, 230)
+        }
+    }
+
+    private fun netCiz(k: Canvas, b: Bitmap?) {
+        if (b != null) k.drawBitmap(b, null, RectF(yer.left + netYer.left * yer.width(), yer.top + netYer.top * yer.height(),
+            yer.left + netYer.right * yer.width(), yer.top + netYer.bottom * yer.height()), boya)
+    }
+
+    private val solu get() = max(0f, yer.left)
+    private val sagi get() = min(width.toFloat(), yer.right)
+    private val bolmeX get() = solu + bolme * (sagi - solu)
+
+    private fun yanYanaCiz(k: Canvas, o: Bitmap) {
+        val x = bolmeX
+        k.save()
+        k.clipRect(0f, 0f, x, height.toFloat())
+        k.drawBitmap(o, null, yer, boya)
+        netCiz(k, netOnce)
+        k.restore()
+        val ust = max(0f, yer.top)
+        val alt = min(height.toFloat(), yer.bottom)
+        kalem.style = Paint.Style.STROKE
+        kalem.color = -1
+        kalem.strokeWidth = dp(1.5f)
+        k.drawLine(x, ust, x, alt, kalem)
+        val y = (ust + alt) / 2
+        kalem.style = Paint.Style.FILL
+        k.drawCircle(x, y, dp(15f), kalem)
+        kalem.style = Paint.Style.STROKE
+        kalem.color = 0xFF202020.toInt()
+        kalem.strokeWidth = dp(1.8f)
+        kalem.strokeCap = Paint.Cap.ROUND
+        for (yon in listOf(-1, 1)) for (s in listOf(-1, 1)) k.drawLine(x + yon * dp(3.5f), y + s * dp(4f), x + yon * dp(7.5f), y, kalem)
+        etiket(k, c("Öncesi"), x - dp(10f), alt - dp(36f), 1f)
+        etiket(k, c("Sonrası"), x + dp(10f), alt - dp(36f), 0f)
+    }
+
+    /** yasla: 0 soldan, 1 sağdan, 0.5 ortadan */
+    private fun etiket(k: Canvas, s: String, x: Float, y: Float, yasla: Float) {
+        kalem.style = Paint.Style.FILL
+        kalem.textSize = dp(12.5f)
+        val en = kalem.measureText(s) + dp(18f)
+        val x0 = x - en * yasla
+        if (x0 < 0 || x0 + en > width) return
+        kalem.color = 0xA0202020.toInt()
+        k.drawRoundRect(x0, y, x0 + en, y + dp(26f), dp(5f), dp(5f), kalem)
+        kalem.color = -1
+        k.drawText(s, x0 + dp(9f), y + dp(17.5f), kalem)
     }
 
     private fun kutuCiz(k: Canvas) {
@@ -165,19 +252,29 @@ class Tuval(c: Context) : View(c) {
             return true
         }
 
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            val x = ((e.x - yer.left) / yer.width()).toDouble()
+            val y = ((e.y - yer.top) / yer.height()).toDouble()
+            val ic = x in 0.0..1.0 && y in 0.0..1.0
+            if (!kirpma) dinleyen?.dokundu(x.takeIf { ic }, y.takeIf { ic })
+            return true
+        }
+
         override fun onDoubleTap(e: MotionEvent): Boolean {
             if (kirpma) return false
             if (kat > 1.05f) sigdir() else yaklas(3f, e.x, e.y)
             dinleyen?.gorunumDegisti()
             return true
         }
+    }).apply { setIsLongpressEnabled(false) }
 
-        override fun onLongPress(e: MotionEvent) {
-            if (kirpma || e.pointerCount > 1) return
-            basili = true
-            dinleyen?.oncesi(true)
-        }
-    })
+    /** Sistemin uzun basması beklenmez: önce/sonra hemen görünmeli. */
+    private val basiliTut = Runnable {
+        basili = true
+        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        invalidate()
+    }
+    private val esik = android.view.ViewConfiguration.get(c).scaledTouchSlop
 
     private val olcek = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
@@ -200,12 +297,28 @@ class Tuval(c: Context) : View(c) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (resim == null) return false
         if (kirpma) return kutuDokun(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                basX = e.x
+                basY = e.y
+                bolmeTutulu = yanYana && once != null && kotlin.math.abs(e.x - bolmeX) < dp(26f)
+                if (!bolmeTutulu) postDelayed(basiliTut, 220)
+            }
+            MotionEvent.ACTION_MOVE -> if (!bolmeTutulu && !basili && kotlin.math.hypot(e.x - basX, e.y - basY) > esik) removeCallbacks(basiliTut)
+            else -> removeCallbacks(basiliTut)
+        }
+        if (bolmeTutulu) {
+            bolme = ((e.x - solu) / max(1f, sagi - solu)).coerceIn(0f, 1f)
+            invalidate()
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) bolmeTutulu = false
+            return true
+        }
         olcek.onTouchEvent(e)
-        parmak.onTouchEvent(e)
+        if (basili && e.actionMasked == MotionEvent.ACTION_UP) parmak.onTouchEvent(MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }) else parmak.onTouchEvent(e)
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
             if (basili) {
                 basili = false
-                dinleyen?.oncesi(false)
+                invalidate()
             }
             dinleyen?.gorunumDegisti()
         }

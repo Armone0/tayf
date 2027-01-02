@@ -116,6 +116,26 @@ internal fun Duzlem.kenar(): Duzlem {
     return dx
 }
 
+/** (2r+1) kenarlı karedeki en büyük ya da en küçük değer; kenarın ötesi sayılmaz. */
+internal fun Duzlem.uc(r: Int, cok: Boolean): Duzlem {
+    val ara = FloatArray(en * boy)
+    val y = Duzlem(en, boy)
+    paralel(boy) { a, b ->
+        for (s in a until b) for (x in 0 until en) {
+            var t = v[s * en + x]
+            for (i in max(0, x - r)..min(en - 1, x + r)) v[s * en + i].let { if ((it > t) == cok) t = it }
+            ara[s * en + x] = t
+        }
+    }
+    paralel(boy) { a, b ->
+        for (s in a until b) {
+            System.arraycopy(ara, s * en, y.v, s * en, en)
+            for (j in max(0, s - r)..min(boy - 1, s + r)) for (x in 0 until en) ara[j * en + x].let { if ((it > y.v[s * en + x]) == cok) y.v[s * en + x] = it }
+        }
+    }
+    return y
+}
+
 /** Alan ortalamasıyla küçültme (INTER_AREA). */
 internal fun Duzlem.kucult(yen: Int, yboy: Int): Duzlem {
     class Pay(val ilk: IntArray, val agir: Array<FloatArray>)

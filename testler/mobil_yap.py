@@ -19,7 +19,8 @@ import moduller  # noqa: E402
 UYGULAMA = KOK / "android" / "uygulama" / "src" / "main"
 KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
-            "parlaklik", "filtre", "damlalik", "kapali")
+            "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik")
+MOBIL_YOL = {"kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"}  # masaüstünde olmayan
 
 
 def _sabit(dosya, ad):
@@ -33,9 +34,9 @@ def _sabit(dosya, ad):
 def katalog():
     detay = islem.DETAY
     gruplar = {"isik": islem.ISIK, "renk": islem.RENK, "detay": detay, **{f"hsl_{t}": islem.HSL[t] for t in "tdp"}, "renklendirme": islem.RENKLENDIRME,
-               "diger": islem.KALIBRASYON + islem.OBJEKTIF + islem.SACAK + islem.LUT}
+               "objektif": islem.OBJEKTIF + islem.SACAK, "kalibrasyon": islem.KALIBRASYON, "diger": islem.LUT}
     assert {k[0] for g in gruplar.values() for k in g} == {k[0] for k in islem.KAYDIRICILAR}, "islem.py'de yeni bir kaydırıcı grubu var, telefona da ekle"
-    return {"gruplar": gruplar, "renkler": islem.RENKLER, "bolgeler": islem.BOLGELER, "bagli": islem.BAGLI, "yerel": islem.YEREL,
+    return {"gruplar": gruplar, "renkler": islem.RENKLER, "bolgeler": islem.BOLGELER, "bagli": islem.BAGLI, "nokta": islem.NOKTA_RENK, "kopya": islem.KOPYA, "yerel": islem.YEREL,
             "hazir": list(islem.HAZIR.items())}
 
 
@@ -45,13 +46,14 @@ def temalar():
         vurgu = t.get("amber") or _sabit("tema.py", "VURGULAR")["amber"]["koyu" if t["koyu"] else "acik"]
         renkler = {ad: d for ad, d in t.items() if ad.isupper() and isinstance(d, str)}
         renkler.update(zip(("VURGU", "VURGU_UZERI", "VURGU_BASILI", "VURGU_YAZI"), vurgu))
+        renkler["DAL"] = t["DAL"][0]  # ana menüde Görsel dalının rengi
         sonuc.append({"id": anahtar, "ad": t["ad"], "koyu": t["koyu"], "renkler": renkler})
     return sonuc
 
 
 def yazilar(d):
     """Telefonda görünen bütün Türkçe yazılar: katalogdaki adlar ve Kotlin kodundaki c("...")."""
-    y = {k[1] for ad, g in d["gruplar"].items() if ad != "diger" for k in g} | {r[0] for r in d["renkler"]} | {b[1] for b in d["bolgeler"]} | {h[0] for h in d["hazir"]}
+    y = {k[1] for ad, g in d["gruplar"].items() if ad != "diger" for k in g} | {r[0] for r in d["renkler"]} | {n[1] for n in d["nokta"]} | {k[0] for k in d["kopya"]} | {b[1] for b in d["bolgeler"]} | {h[0] for h in d["hazir"]}
     y |= {t["ad"] for t in d["temalar"]} | {m[i] for m in d["moduller"] for i in (1, 2)}
     for f in sorted(KODLAR.rglob("*.kt")) + [KOK / "android" / "cekirdek" / "src" / "main" / "kotlin" / "tayf" / "cekirdek" / "Ayar.kt"]:
         kod = f.read_text(encoding="utf-8")
@@ -88,7 +90,7 @@ def uret():
     yollar = _sabit("tema.py", "YOLLAR")
     sonuc = {UYGULAMA / "assets" / "tayf.json": json.dumps(d, ensure_ascii=False, indent=1) + "\n"}
     for ad in SIMGELER:
-        sonuc[UYGULAMA / "res" / "drawable" / f"s_{ad}.xml"] = simge(yollar[ad])
+        sonuc[UYGULAMA / "res" / "drawable" / f"s_{ad}.xml"] = simge(MOBIL_YOL.get(ad) or yollar[ad])
     return sonuc
 
 
@@ -109,6 +111,11 @@ def ornekler():
     yield "cilt_parilti", 1200, {"cilt": 80, "parilti": 60, "vinyet": 50, "vinyet_gen": 40}, None
     yield "buyuk_bolge", 3000, {"golge": 50, "netlik": 40, "doku": 30, "vinyet": -60}, (1000, 600, 1700, 1100)
     yield "kirp", 1200, {"kirp": {"don": 1, "yatay": True, "dikey": False, "aci": 0.0, "dikey_p": 0.0, "yatay_p": 0.0, "kutu": [0.1, 0.2, 0.83, 0.9]}}, None
+    yield "objektif", 1200, {"bozulma": 60, "sac_k": 80, "sac_m": -50, "pozlama": 0.2}, None
+    yield "sacak", 1200, {"sacak_mor": 100, "sacak_yesil": 80}, None
+    yield "kalibrasyon", 1200, {"kal_golge": 60, "kal_t0": 40, "kal_d1": -50, "kal_t2": -70, "kal_d2": 60}, None
+    yield "tek_renk", 1200, {"golge": 20, "renkler": [{"renk": [0.85, 0.75, 0.42], "ton": 120, "doygunluk": 30, "parlaklik": -40, "yayilim": 35},
+                                                      {"renk": [0.6, 0.35, 0.15], "ton": -40, "doygunluk": -60, "parlaklik": 50, "yayilim": 20}]}, None
     yield "egik", 1200, {"kirp": {"don": 3, "yatay": False, "dikey": True, "aci": 7.3, "dikey_p": 25.0, "yatay_p": -10.0, "kutu": [0.2, 0.1, 0.9, 0.8]}, "pozlama": 0.3}, None
 
 
@@ -140,7 +147,8 @@ def ornek_yaz(klasor):
             donus[-1][1].update(kutu=[0.1, 0.2, 0.7, 0.95], aci=5.0, dikey_p=20.0)
     h = {**islem.varsayilan(), **islem.HAZIR["Sinematik"]}
     (klasor / "ornekler.json").write_text(json.dumps({
-        "liste": liste, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]), "donus": donus,
+        "liste": liste, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
+        "beyaz": [islem.otomatik_beyaz(im, islem.varsayilan()["kirp"]), islem.beyaz_ayari(im, (0.3, 0.3))], "donus": donus,
         "yarim_sinematik": islem.hafiflet(h, 0.4)}, ensure_ascii=False), encoding="utf-8")
 
 

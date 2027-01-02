@@ -4,6 +4,7 @@ package tayf.cekirdek
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.min
 
 /** Bir kaydırıcı: masaüstündeki (anahtar, etiket, en az, en çok, adım) beşlisi. */
 class Tanim(val ad: String, val etiket: String, val az: Double, val cok: Double, val adim: Double)
@@ -30,10 +31,19 @@ object Katalog {
     lateinit var yerel: Set<String>
         private set
 
+    /** Tek renk ayarının çubukları */
+    lateinit var nokta: List<Tanim>
+        private set
+    /** Seçerek kopyalamanın kutuları: adı, ayarları */
+    lateinit var kopya: List<Pair<String, List<String>>>
+        private set
+
     fun kur(d: JSONObject) {
+        nokta = d.getJSONArray("nokta").tanimlar()
+        kopya = d.getJSONArray("kopya").diziler().map { k -> k.getString(0) to k.getJSONArray(1).let { a -> List(a.length()) { a.getString(it) } } }
         val g = d.getJSONObject("gruplar")
         gruplar = g.keys().asSequence().associateWith { k ->
-            g.getJSONArray(k).diziler().map { Tanim(it.getString(0), it.getString(1), it.getDouble(2), it.getDouble(3), it.getDouble(4)) }
+            g.getJSONArray(k).tanimlar()
         }
         tanimlar = gruplar.values.flatten().associateBy { it.ad }
         renkler = d.getJSONArray("renkler").diziler().map { it.getString(0) to it.getDouble(1) }
@@ -43,6 +53,7 @@ object Katalog {
         yerel = d.getJSONArray("yerel").let { y -> (0 until y.length()).map { y.getString(it) }.toSet() }
     }
 
+    private fun JSONArray.tanimlar() = diziler().map { Tanim(it.getString(0), it.getString(1), it.getDouble(2), it.getDouble(3), it.getDouble(4)) }
     private fun JSONArray.diziler() = (0 until length()).map { getJSONArray(it) }
 }
 
@@ -73,6 +84,15 @@ data class Kirp(
     }
 }
 
+/** Tek renk ayarı: [renk] (kaynaktaki hâli, 0..1) ve ona benzeyen yerlerin tonu, doygunluğu, parlaklığı. */
+data class NoktaRenk(val renk: List<Double>, val ton: Double = 0.0, val doygunluk: Double = 0.0, val parlaklik: Double = 0.0, val yayilim: Double = 30.0) {
+    val etkili get() = ton != 0.0 || doygunluk != 0.0 || parlaklik != 0.0
+
+    companion object {
+        const val COK = 8
+    }
+}
+
 /**
  * Bir fotoğrafın ayarı; masaüstünün .duzen.json dosyasıyla aynı biçim. Değişmez: her değişiklik yeni bir Ayar verir,
  * arka planda çizilen ayar elde değişmesin. Telefonun tanımadığı alanlar (maskeler, lekeler, LUT...) [diger]'de aynen taşınır.
@@ -85,6 +105,37 @@ class Ayar private constructor(
     fun ile(ad: String, v: Double) = Ayar(deger + (ad to v), egri, kirp, diger)
     fun ile(yeni: Map<String, Double>) = Ayar(deger + yeni, egri, kirp, diger)
     fun ile(k: Kirp) = Ayar(deger, egri, k, diger)
+    fun ile(kanal: String, noktalar: List<Pair<Double, Double>>) = Ayar(deger, egri + (kanal to noktalar), kirp, diger)
+
+    val renkler: List<NoktaRenk> by lazy {
+        val r = diger.optJSONArray("renkler") ?: JSONArray()
+        (0 until min(r.length(), NoktaRenk.COK)).mapNotNull { i ->
+            val o = r.optJSONObject(i)
+            val k = o?.optJSONArray("renk")?.takeIf { it.length() == 3 } ?: return@mapNotNull null
+            NoktaRenk(List(3) { sayi(k.opt(it), 0.0, 1.0) }, sayi(o.opt("ton"), -180.0, 180.0), sayi(o.opt("doygunluk"), -100.0, 100.0),
+                sayi(o.opt("parlaklik"), -100.0, 100.0), if (o.opt("yayilim") is Number) sayi(o.opt("yayilim"), 0.0, 100.0) else 30.0)
+        }
+    }
+
+    fun renklerle(r: List<NoktaRenk>) = Ayar(deger, egri, kirp, JSONObject(diger.toString()).put("renkler", JSONArray(r.map {
+        JSONObject().put("renk", JSONArray(it.renk)).put("ton", it.ton).put("doygunluk", it.doygunluk).put("parlaklik", it.parlaklik).put("yayilim", it.yayilim)
+    })))
+
+    /** Yalnız verilen ayarlar [h]'den alınır; "egri", "renkler" ve "kirp" de olur. */
+    fun al(h: Ayar, adlar: Collection<String>): Ayar {
+        val y = Ayar(deger + adlar.filter { it in Katalog.tanimlar }.associateWith { h[it] }, if ("egri" in adlar) h.egri else egri, if ("kirp" in adlar) h.kirp else kirp, diger)
+        return if ("renkler" in adlar) y.renklerle(h.renkler) else y
+    }
+
+    /** Verilen ayarlardan biri bile değişmiş mi? */
+    fun degisik(adlar: Collection<String>) = adlar.any {
+        when (it) {
+            "egri" -> !egri.values.all(::duzMu)
+            "renkler" -> renkler.isNotEmpty()
+            "kirp" -> kirp != Kirp()
+            else -> this[it] != 0.0
+        }
+    }
 
     override fun equals(other: Any?) = other is Ayar && deger == other.deger && egri == other.egri && kirp == other.kirp &&
         diger.toString() == other.diger.toString()
@@ -120,12 +171,11 @@ class Ayar private constructor(
 
     /** Ekrandaki sonucu değiştirdiği hâlde telefonun gösteremediği ayarların adları. */
     fun gosterilmeyen(): List<String> = buildList {
-        for ((k, ad) in listOf("maskeler" to "Maskeler", "lekeler" to "Leke düzeltmeleri", "renkler" to "Nokta rengi")) {
+        for ((k, ad) in listOf("maskeler" to "Maskeler", "lekeler" to "Leke düzeltmeleri")) {
             if ((diger.optJSONArray(k)?.length() ?: 0) > 0) add(ad)
         }
         if (!diger.isNull("cekim_isigi")) add("Çekim ışığı")
         if (!diger.isNull("lut") && this@Ayar["lut_guc"] != 0.0) add("LUT")
-        if (Katalog.gruplar.getValue("diger").any { it.ad != "lut_guc" && this@Ayar[it.ad] != 0.0 }) add("Objektif ve kalibrasyon")
     }
 
     fun json(): JSONObject {
