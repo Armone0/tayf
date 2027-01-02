@@ -136,6 +136,7 @@ Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasınd
 | `uygulama/.../ayzit/` | Ayzıt'ın ekranı |
 | `uygulama/.../akana/` | Akana'nın ekranı; duran öğeler ekran kartında hazır katmanda tutulur |
 | `en.json` | Masaüstünün sözlüğünde olmayan telefon yazılarının İngilizcesi |
+| `assets/*.onnx` | Kişi ve manzara modelleri derlerken `tayf/model`'den kopyalanır. ONNX Runtime yalnız arm64 için eklenir; öykünücüde `-PtayfAbi=x86_64`. Paketin istediği internet izni `AndroidManifest.xml`'de kaldırılır, geri gelirse `EkranTest` düşer |
 | `assets/tayf.json`, `assets/akana.json`, `res/drawable/s_*.xml` | Elle yazılmaz: `python testler/mobil_yap.py` ayarları, hazır ayarları, temaları, Akana'nın hazır şekillerini ve simgeleri masaüstünün kodundan alır |
 
 Düzenleme `.duzen.json`, hazır ayar `.tayf` olarak iki tarafta da açılır. Telefonun gösteremediği ayarlar (çekim ışığı, telefonda bulunmayan LUT dosyası) silinmeden taşınır. Akana'nın `.tht` dosyası iki tarafta aynıdır. `islem.py`'de ya da `tahta.py`'de bir hesap değişirse Kotlin'deki karşılığı da değişir, yoksa GitHub'daki Android işi düşer. `tahtatani.py` ve `tahtasekil.py` için de böyledir.
