@@ -11,7 +11,8 @@ import mobil_yap  # tayf/ klasörünü de yola ekler
 import islem
 
 for yol, icerik in mobil_yap.uret().items():
-    assert yol.exists() and yol.read_text(encoding="utf-8") == icerik, f"{yol.name} eskimiş: python testler/mobil_yap.py çalıştır"
+    eski = yol.read_text(encoding="utf-8") if yol.exists() else ""
+    assert eski == icerik or yol.name == "umay.json" and mobil_yap.umay().ayni(json.loads(eski or "0"), json.loads(icerik)), f"{yol.name} eskimiş: python testler/mobil_yap.py çalıştır"
 
 # Telefonun yazdığı biçimi masaüstü aynen okur: sayıların hepsi, kırpma ve tanınmayan alanlar
 d = {**islem.varsayilan(), "pozlama": 0.35, "hsl_t3": -20, "yildiz": 4, "maskeler": [islem.yeni_maske("dairesel")],

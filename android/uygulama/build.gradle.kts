@@ -46,9 +46,12 @@ android {
     dependenciesInfo { includeInApk = false }
 }
 
-// Akana'nın yazı tipleri masaüstündekiler; ikinci kopyaları tutulmaz
+// Akana ile Umay'ın yazı tipleri masaüstündekiler; ikinci kopyaları tutulmaz
 val yaziTipleri by tasks.registering(Sync::class) {
-    from(rootProject.file("../tayf/yazi_tipi")) { include("Caveat-Regular.ttf", "Poppins-Regular.ttf", "Lora-Regular.ttf") }
+    from(rootProject.file("../tayf/yazi_tipi")) {
+        for (ad in listOf("BebasNeue", "Caveat", "Lora", "Montserrat", "Oswald", "Pacifico", "PlayfairDisplay", "Poppins")) include("$ad-Regular.ttf", "$ad-Bold.ttf", "$ad-OFL.txt")
+        include("PlayfairDisplay-Italic.ttf")
+    }
     into(layout.buildDirectory.dir("yaziTipleri"))
 }
 
