@@ -25,11 +25,12 @@ SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir",
             "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
             "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi",
             "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "cerceve", "sunum", "ara", "harita", "carpi", "belge", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y",
-             "hedef", "gecmis", "minyatur", "lut")
+             "hedef", "gecmis", "minyatur", "lut", "izgara")
 MOBIL_YOL = {"sunum": "M2.500 4h15v10h-15z M8.500 6.500l4 2.500-4 2.500z M7 17h6", "harita": "M3 4h14v12H3z M9.500 9.500h5v4h-5z", "carpi": "M5 5l10 10 M15 5L5 15",
              "olcu": "M3 7h14v6H3z M6 7v2.500 M9 7v3.500 M12 7v2.500 M15 7v2.500", "en_on": "M5 3.500h10 M10 17V7 M6 11l4-4 4 4", "en_arka": "M5 16.500h10 M10 3v10 M6 9l4 4 4-4",
              "noktalar": "M5 5h0.010 M10 5h0.010 M15 5h0.010 M5 10h0.010 M10 10h0.010 M15 10h0.010 M5 15h0.010 M10 15h0.010 M15 15h0.010", "histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
              "hedef": "M10 1.500v4.500 M7.800 3.700L10 1.500l2.200 2.200 M10 18.500v-4.500 M7.800 16.300L10 18.500l2.200-2.200 M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
+             "izgara": "M3 3h6.500v8H3z M12 3h5v5h-5z M12 10.500h5V17h-5z M3 13.500h6.500V17H3z",
              "gecmis": "M3.500 10a6.500 6.500 0 1 0 2.200-4.900 M3.500 3v3.500H7 M10 6.500V10l2.500 2", "minyatur": "M3 4h14 M3 16h14 M4.500 12V8.500h11V12z M7 12v1.500 M13 12v1.500",
              "lut": "M10 2.500l6.500 3.700v7.600L10 17.500l-6.500-3.700V6.200z M3.500 6.200L10 10l6.500-3.800 M10 10v7.500",
              "yapistir": "M7 4H5v13h10V4h-2 M7 2.500h6v3H7z M7.500 9.500h5 M7.500 12.500h5", "kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "yildiz": "M10 2.500l2.300 4.900 5.200 0.700-3.800 3.700 0.900 5.300-4.600-2.600-4.600 2.600 0.900-5.300-3.800-3.700 5.200-0.700z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan

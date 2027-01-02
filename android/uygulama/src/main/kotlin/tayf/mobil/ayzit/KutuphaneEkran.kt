@@ -42,6 +42,7 @@ import tayf.mobil.ortak.dugme
 import tayf.mobil.ortak.dugmeOl
 import tayf.mobil.ortak.karoMenu
 import tayf.mobil.ortak.kokKur
+import tayf.mobil.ortak.menu
 import tayf.mobil.ortak.onayla
 import tayf.mobil.ortak.simgeDugme
 import tayf.mobil.ortak.tekSatir
@@ -119,7 +120,7 @@ class KutuphaneEkran : Activity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             for ((simge, ad, f) in listOf(
                 Triple(R.drawable.s_yildiz, c("İşaretle"), ::isaretle), Triple(R.drawable.s_kopyala, c("Yapıştır"), ::yapistir), Triple(R.drawable.s_filtre, c("Hazır ayar"), ::hazirUygula),
-                Triple(R.drawable.s_aktar, c("Dışa aktar"), ::disaAktar), Triple(R.drawable.s_sil, c("Kaldır"), ::cikar),
+                Triple(R.drawable.s_aktar, c("Dışa aktar"), ::disaAktar), Triple(R.drawable.s_diger, c("Diğer"), ::diger),
             )) addView(dizi(true) {
                 gravity = Gravity.CENTER
                 background = dalga(null, 8f)
@@ -194,6 +195,7 @@ class KutuphaneEkran : Activity() {
             setPadding(dp(6), 0, 0, dp(4))
         }
         val cerceve = View(context)
+        val etiket = View(context)
         var anahtar = ""
 
         init {
@@ -201,6 +203,7 @@ class KutuphaneEkran : Activity() {
             clipToOutline = true
             addView(resim, LayoutParams(DOLU, DOLU))
             addView(yildiz, LayoutParams(SARMA, SARMA, Gravity.BOTTOM or Gravity.START))
+            addView(etiket, LayoutParams(dp(12), dp(12), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(6), dp(6), 0) })
             addView(cerceve, LayoutParams(DOLU, DOLU))
         }
 
@@ -225,7 +228,9 @@ class KutuphaneEkran : Activity() {
                     if (anahtar == a) resim.setImageBitmap(b)
                 }
             }
-            yildiz.text = "★".repeat(i.ayar.yildiz)
+            yildiz.text = isaretYazisi(i.ayar)
+            resim.alpha = if (i.ayar.bayrak < 0) 0.35f else 1f
+            etiket.background = if (i.ayar.etiket > 0) yuvarlak(ETIKETLER[i.ayar.etiket - 1].second, 6f, 0x80000000.toInt()) else null
             val s = i.id in secili
             cerceve.background = if (s) yuvarlak(0x40000000, 6f, T.VURGU).apply { setStroke(dp(3), T.VURGU) } else null
             isSelected = s
@@ -293,6 +298,20 @@ class KutuphaneEkran : Activity() {
 
     private fun disaAktar() = disaAktarPenceresi(is_) { secilenler().map { depo.oku(it.id) ?: it } }
 
+    private fun diger() {
+        val l = secilenler()
+        menu(c("%d seçili").format(l.size), listOfNotNull(
+            if (l.size != 2) null else Satir(c("Karşılaştır"), R.drawable.s_oncesi, aciklama = c("İkisi birlikte yakınlaşır.")) {
+                startActivity(Intent(this, KarsilastirEkran::class.java).putExtra(KarsilastirEkran.IDLER, l.map { it.id }.toTypedArray()))
+            },
+            if (l.size < 2) null else Satir(c("Kolaj yap..."), R.drawable.s_izgara) { kolajPenceresi(is_, l.map { depo.oku(it.id) ?: it }) },
+            Satir(c("Hepsini seç"), R.drawable.s_tik) {
+                secili += gorunen.map { it.id }
+                goster()
+            },
+        ), listOf(Satir(c("Kütüphaneden kaldır..."), R.drawable.s_sil, tehlike = true) { cikar() }))
+    }
+
     private fun cikar() {
         val l = secilenler()
         onayla(c("%d fotoğraf kütüphaneden çıksın mı?").format(l.size), c("Düzenlemeleri silinir, asılları durur."), c("Kaldır")) {
@@ -313,7 +332,7 @@ class KutuphaneEkran : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(istek: Int, sonuc: Int, d: Intent?) {
-        if (sonuc != RESULT_OK || d == null) return
+        if (logoSonucu(istek, sonuc, d) || sonuc != RESULT_OK || d == null) return
         val u = d.clipData?.let { k -> List(k.itemCount) { k.getItemAt(it).uri } } ?: listOfNotNull(d.data)
         if (u.isNotEmpty()) ekle(u.filterNotNull().distinct())
     }
@@ -349,6 +368,7 @@ class KutuphaneEkran : Activity() {
     private companion object {
         val SUZGECLER = listOf<Pair<() -> String, (Ayar) -> Boolean>>(
             { c("Hepsi") } to { true }, { c("Düzenlenenler") } to { it.duzenli }, { "★ 1+" } to { it.yildiz >= 1 }, { "★ 3+" } to { it.yildiz >= 3 }, { "★ 5" } to { it.yildiz == 5 },
-        )
+            { c("✓ Seçilenler") } to { it.bayrak > 0 }, { c("✕ Reddedilenler") } to { it.bayrak < 0 }, { c("Reddedilenler dışında") } to { it.bayrak >= 0 },
+        ) + ETIKETLER.mapIndexed { n, (ad, _) -> { "● " + ad() } to { p: Ayar -> p.etiket == n + 1 } }
     }
 }
