@@ -308,8 +308,8 @@ fun Context.pencereDugmeleri(vararg d: TextView) = dizi(false) {
     }
 }
 
-/** Yan yana bitişik seçenekler; biri hep seçili. */
-class Bolmeli(c: Context, private val adlar: List<String>, secili: Int, private val secildi: (Int) -> Unit) : LinearLayout(c) {
+/** Yan yana bitişik seçenekler; biri hep seçili. renk: seçilinin zemini, verilmezse vurgu renginde yazı. */
+class Bolmeli(c: Context, private val adlar: List<String>, secili: Int, private val renk: Int? = null, private val secildi: (Int) -> Unit) : LinearLayout(c) {
     init {
         background = c.yuvarlak(T.KART, 14f, T.KART_KENAR)
         setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -330,8 +330,8 @@ class Bolmeli(c: Context, private val adlar: List<String>, secili: Int, private 
     fun sec(n: Int) {
         for (i in adlar.indices) (getChildAt(i) as TextView).run {
             isSelected = i == n
-            setTextColor(if (i == n) T.VURGU else T.YAZI2)
-            background = context.dalga(if (i == n) context.yuvarlak(T.SECILI, 11f) else null, 11f)
+            setTextColor(if (i != n) T.YAZI2 else if (renk == null) T.VURGU else if (T.koyu) T.TUVAL else T.YAZI)
+            background = context.dalga(if (i == n) context.yuvarlak(renk ?: T.SECILI, 11f) else null, 11f)
         }
     }
 }

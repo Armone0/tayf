@@ -1,9 +1,11 @@
 {
+ "1 iş": "1 item",
  "%d fotoğraf": "%d photos",
  "%d fotoğraf açılamadı.": "%d photos could not be opened.",
  "%d fotoğraf kaydedilemedi.": "%d photos could not be saved.",
  "%d fotoğraf kütüphaneden çıksın mı?": "Remove %d photos from the library?",
  "%d sayfa": "%d pages",
+ "%d iş": "%d items",
  "%d seçili": "%d selected",
  "%d çerçeve sırayla, tam ekran": "%d frames in order, full screen",
  "%d öğe alınamadı: bu türü ya da resmini tanımıyoruz.": "%d items couldn't be imported: unknown type or image.",

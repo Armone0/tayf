@@ -67,6 +67,8 @@ class Depo(private val c: Context) {
     fun hepsi(enCok: Int = Int.MAX_VALUE): List<Is> = klasor.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedByDescending { it.lastModified() }.take(enCok)
         .mapNotNull { oku(it.name.removeSuffix(".json")) }.sortedByDescending { it.zaman }
 
+    fun sayi() = klasor.list { _, ad -> ad.endsWith(".json") }?.size ?: 0
+
     fun oku(id: String): Is? = try {
         val d = JSONObject(dosya(id, "json").readText())
         Is(id, Uri.parse(d.getString("uri")), d.getString("ad"), d.getLong("zaman"), Ayar.oku(d.getJSONObject("ayar")))

@@ -121,7 +121,7 @@ internal class Paneller(private val e: UmayEkran) {
         d.forEachIndexed { i, v -> addView(v, yer(SARMA, dp(40)).bosluk(sol = if (i > 0) dp(8) else 0)) }
     }, yer(DOLU, SARMA).bosluk(ust = dp(4), alt = dp(4)))
 
-    private fun LinearLayout.bolmeli(adlar: List<String>, secili: Int, f: (Int) -> Unit) = addView(Bolmeli(e, adlar, secili, f), yer(DOLU, SARMA).bosluk(sol = dp(12), ust = dp(4), sag = dp(12), alt = dp(4)))
+    private fun LinearLayout.bolmeli(adlar: List<String>, secili: Int, f: (Int) -> Unit) = addView(Bolmeli(e, adlar, secili, secildi = f), yer(DOLU, SARMA).bosluk(sol = dp(12), ust = dp(4), sag = dp(12), alt = dp(4)))
 
     // ---------- çıkartmalar ve zemin ----------
 
