@@ -113,7 +113,7 @@ def sec(degisen):
 
 def android(degisen):
     """Telefon uygulaması derlensin mi: kendisi, masaüstünden aldığı bilgi ya da karşılaştırıldığı hesap değiştiyse."""
-    return degisen is None or any(y.startswith(("android/", ".github/")) or y in ("tayf/islem.py", "testler/mobil_yap.py") for y in degisen)
+    return degisen is None or any(y.startswith(("android/", ".github/")) or y in ("tayf/islem.py", "tayf/tahta.py", "testler/mobil_yap.py") for y in degisen)
 
 
 def grupla(secilen):

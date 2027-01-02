@@ -126,17 +126,19 @@ Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasınd
 
 ## Android uygulaması
 
-`android/` klasöründe, Kotlin ile, ek kitaplık olmadan. Şimdilik yalnız Ayzıt var.
+`android/` klasöründe, Kotlin ile, ek kitaplık olmadan. Şimdilik Ayzıt ve Akana var.
 
 | Yer | İşi |
 |---|---|
 | `cekirdek/` | `islem.isle()`'nin karşılığı, ayar dosyası, kırpma. Android'i bilmez; sonucu masaüstüyle karşılaştırılarak denenir |
+| `cekirdek/.../tahta/` | `tahta.py`'nin karşılığı: öğeler, oklar, elle çizilmiş görünüm, `.tht` dosyası |
 | `uygulama/.../ortak/` | Tema, dil, kaydırıcı, pencere, saklama, paylaşma: yeni modül bunları kullanır |
 | `uygulama/.../ayzit/` | Ayzıt'ın ekranı |
+| `uygulama/.../akana/` | Akana'nın ekranı; duran öğeler ekran kartında hazır katmanda tutulur |
 | `en.json` | Masaüstünün sözlüğünde olmayan telefon yazılarının İngilizcesi |
 | `assets/tayf.json`, `res/drawable/s_*.xml` | Elle yazılmaz: `python testler/mobil_yap.py` ayarları, hazır ayarları, temaları ve simgeleri masaüstünün kodundan alır |
 
-Düzenleme `.duzen.json`, hazır ayar `.tayf` olarak iki tarafta da açılır. Telefonun gösteremediği ayarlar (LUT, çekim ışığı) silinmeden taşınır. `islem.py`'de bir hesap değişirse Kotlin'deki karşılığı da değişir, yoksa GitHub'daki Android işi düşer.
+Düzenleme `.duzen.json`, hazır ayar `.tayf` olarak iki tarafta da açılır. Telefonun gösteremediği ayarlar (LUT, çekim ışığı) silinmeden taşınır. Akana'nın `.tht` dosyası iki tarafta aynıdır. `islem.py`'de ya da `tahta.py`'de bir hesap değişirse Kotlin'deki karşılığı da değişir, yoksa GitHub'daki Android işi düşer.
 
 ```powershell
 python testler/mobil_yap.py ornek android/build/ornek   # masaüstünün örnek çıktıları

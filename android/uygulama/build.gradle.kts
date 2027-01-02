@@ -43,6 +43,14 @@ android {
     dependenciesInfo { includeInApk = false }
 }
 
+// Akana'nın yazı tipleri masaüstündekiler; ikinci kopyaları tutulmaz
+val yaziTipleri by tasks.registering(Sync::class) {
+    from(rootProject.file("../tayf/yazi_tipi")) { include("Caveat-Regular.ttf", "Poppins-Regular.ttf", "Lora-Regular.ttf") }
+    into(layout.buildDirectory.dir("yaziTipleri"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("yaziTipleri"))
+tasks.named("preBuild") { dependsOn(yaziTipleri) }
+
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }

@@ -34,6 +34,20 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".akana.AkanaEkran"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="true"
+            android:label="Akana"
+            android:windowSoftInputMode="adjustResize">
+            <!-- .tht dosyasının kendi türü yoktur; dosya yöneticileri ve mesajlaşma uygulamaları onu böyle açar -->
+            <intent-filter android:label="Akana">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name=".ortak.Saglayici"
             android:authorities="${applicationId}.paylas"

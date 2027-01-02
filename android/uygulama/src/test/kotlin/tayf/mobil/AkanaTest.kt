@@ -1,0 +1,305 @@
+// Copyright (c) 2026 Armone0
+// SPDX-License-Identifier: GPL-3.0-only
+package tayf.mobil
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.HardwareRenderer
+import android.graphics.PixelFormat
+import android.graphics.RenderNode
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
+import android.net.Uri
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import tayf.cekirdek.tahta.Belge
+import tayf.cekirdek.tahta.Dosya
+import tayf.cekirdek.tahta.N
+import tayf.mobil.akana.AkanaEkran
+import tayf.mobil.akana.Cizer
+import tayf.mobil.akana.Gorunum
+import tayf.mobil.akana.TahtaDepo
+import tayf.mobil.akana.Yazi
+import tayf.mobil.ortak.Fotograf
+import java.io.ByteArrayInputStream
+import java.io.File
+import kotlin.math.abs
+
+/** Akana: parmakla çizme, seçme, yazma, saklama. Resimleri build/ekranlar'a koyar. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "tr-rTR-w411dp-h891dp-420dpi")
+class AkanaTest {
+    private val c get() = RuntimeEnvironment.getApplication()
+    private val klasor = File(System.getProperty("ekranlar")!!).apply { mkdirs() }
+
+    @Before
+    fun hazirla() {
+        Yazi.kur(c)
+        Fotograf.coz = { _, u, _ -> BitmapFactory.decodeFile(u.path) }
+    }
+
+    private fun ac(i: Intent = AkanaEkran.yeni(c)): AkanaEkran {
+        val a = Robolectric.buildActivity(AkanaEkran::class.java, i).setup().get()
+        bekle { bul<Gorunum>(a).width > 0 && metinler(a).any { it == "Dışa aktar" } }
+        return a
+    }
+
+    private fun bekle(kosul: () -> Boolean) {
+        val son = System.currentTimeMillis() + 10000
+        do {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (kosul()) return
+            Thread.sleep(20)
+        } while (System.currentTimeMillis() < son)
+        error("zaman doldu")
+    }
+
+    private fun sure(ms: Long) {
+        Thread.sleep(150)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+    }
+
+    private fun hepsi(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { hepsi(v.getChildAt(it)) } else emptyList()
+    private inline fun <reified V : View> bul(a: Activity) = hepsi(a.window.decorView).filterIsInstance<V>().first()
+    private fun metinler(a: Activity) = hepsi(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
+
+    private fun tikla(a: Activity, ad: String) {
+        assertTrue(ad, hepsi(a.window.decorView).last { it.isClickable && it.isShown && (it.contentDescription == ad || (it as? TextView)?.text == ad) }.performClick())
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun cek(a: Activity, ad: String) {
+        val v = a.window.decorView
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b))
+        File(klasor, "akana-$ad.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Telefondaki gibi, ekran kartı yolundan çizer: Gorunum'un katmanları yalnız orada kullanılır. */
+    private inner class Kart(val g: Gorunum) {
+        private val oku = ImageReader.newInstance(g.width, g.height, PixelFormat.RGBA_8888, 2, HardwareBuffer.USAGE_GPU_COLOR_OUTPUT or HardwareBuffer.USAGE_CPU_READ_OFTEN)
+        private val dugum = RenderNode("deneme").apply { setPosition(0, 0, g.width, g.height) }
+        private val cizen = HardwareRenderer().apply {
+            setSurface(oku.surface)
+            setContentRoot(dugum)
+        }
+
+        fun ciz(): Bitmap {
+            g.draw(dugum.beginRecording())
+            dugum.endRecording()
+            cizen.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            return oku.acquireNextImage().use { r ->
+                val p = r.planes[0]
+                Bitmap.createBitmap(p.rowStride / p.pixelStride, g.height, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(p.buffer) }
+            }
+        }
+    }
+
+    private fun ayniMi(ad: String, kart: Kart) {
+        val g = kart.g
+        val k = kart.ciz()
+        val y = Bitmap.createBitmap(g.width, g.height, Bitmap.Config.ARGB_8888).also { g.draw(Canvas(it)) }
+        File(klasor, "akana-kart-$ad.png").outputStream().use { k.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        var fark = 0
+        var dolu = 0
+        val zemin = y.getPixel(1, 1)
+        for (j in 0 until g.height step 2) for (i in 0 until g.width step 2) {
+            val (p, q) = k.getPixel(i, j) to y.getPixel(i, j)
+            if (q != zemin) dolu++
+            if (abs((p shr 8 and 255) - (q shr 8 and 255)) > 90) fark++
+        }
+        assertTrue("$ad: $fark / $dolu", dolu > 500 && fark < dolu / 20)
+    }
+
+    @Test
+    fun `ekran karti katmanlari`() {
+        val a = ac()
+        val g = Kart(bul<Gorunum>(a))
+        parmak(a, 150f to 700f, 900f to 760f)
+        tikla(a, "Şekil")
+        parmak(a, 120f to 250f, 480f to 480f)
+        tikla(a, "Ok")
+        parmak(a, 300f to 360f, 800f to 1100f)
+        tikla(a, "Kalem")
+        ayniMi("1-durgun", g)
+        parmak(a, 200f to 900f, 900f to 1300f)
+        ayniMi("2-sona-eklenen", g)
+        tikla(a, "Seç")
+        parmak(a, 120f to 350f, 300f to 600f, kaldir = false)  // kutu sürükleniyor, oku peşinde
+        ayniMi("3-suruklerken", g)
+        parmak(a, 1000f to 200f, 900f to 300f, kaldir = false)  // tahta kayıyor
+        ayniMi("4-kayarken", g)
+        parmak(a, 1000f to 200f, 500f to 100f)
+        ayniMi("5-uzaga", g)
+        tikla(a, "Geri al")
+        ayniMi("6-geri", g)
+    }
+
+    private fun parmak(a: Activity, vararg yol: Pair<Float, Float>, adim: Int = 8, kaldir: Boolean = true) {
+        val g = bul<Gorunum>(a)
+        val t = SystemClock.uptimeMillis()
+        fun gonder(tur: Int, x: Float, y: Float) = MotionEvent.obtain(t, SystemClock.uptimeMillis(), tur, x, y, 0).let { g.dispatchTouchEvent(it); it.recycle() }
+        gonder(MotionEvent.ACTION_DOWN, yol[0].first, yol[0].second)
+        for ((p, q) in yol.toList().zipWithNext()) for (i in 1..adim) {
+            SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + 8)
+            gonder(MotionEvent.ACTION_MOVE, p.first + (q.first - p.first) * i / adim, p.second + (q.second - p.second) * i / adim)
+        }
+        if (kaldir) gonder(MotionEvent.ACTION_UP, yol.last().first, yol.last().second)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun b(a: Activity) = bul<Gorunum>(a).b
+
+    @Test
+    fun `cizip tasima bastan sona`() {
+        val a = ac()
+        parmak(a, 150f to 1500f, 300f to 1380f, 420f to 1520f, 600f to 1400f, 800f to 1500f)
+        assertEquals(listOf("kalem"), b(a).ogeler.map { it.tur })
+        cek(a, "1-kalem")
+        tikla(a, "Şekil")
+        parmak(a, 120f to 250f, 480f to 480f)
+        assertEquals("sec", bul<Gorunum>(a).arac)
+        val kutu = b(a).ogeler.last()
+        assertEquals("kutu", kutu.tur)
+        assertEquals(setOf(kutu.id), bul<Gorunum>(a).secim)
+        tikla(a, "Yazısını yaz")
+        bul<EditText>(a).setText("Fikir")
+        cek(a, "2-yazi")
+        tikla(a, "Tamam")
+        assertEquals("Fikir", b(a).ogeler.last().metin)
+        tikla(a, "Görünüm")
+        tikla(a, "Sarı")
+        assertEquals("#6b5120", b(a).ogeler.last().dolgu)
+        cek(a, "3-gorunum")
+        tikla(a, "Şekil")
+        tikla(a, "Elips")
+        parmak(a, 600f to 700f, 950f to 950f)
+        tikla(a, "Ok")
+        parmak(a, 300f to 360f, 775f to 820f)
+        val ok = b(a).ogeler.last()
+        assertEquals("ok iki şekle bağlandı", listOf(kutu.id, b(a).ogeler[2].id), listOf(ok.bas?.id, ok.son?.id))
+        // Elipsi taşı: ok peşinden gider. Kenarından tutulur, içi boştur
+        val once = ok.mutlak.last()
+        bul<Gorunum>(a).secimYaz(emptySet())
+        parmak(a, 900f to 800f, 900f to 1100f)
+        assertTrue("ok uydu", b(a).ogeler.last().mutlak.last().y > once.y + 50)
+        tikla(a, "Geri al")
+        assertEquals(ok, b(a).ogeler.last())
+        tikla(a, "İleri al")
+        tikla(a, "Not")
+        parmak(a, 300f to 800f)
+        bul<EditText>(a).setText("Süt ve ekmek al, sonra kütüphaneye uğra")
+        tikla(a, "Tamam")
+        assertTrue(b(a).ogeler.last().kagit)
+        cek(a, "4-hepsi")
+        // Silgi kalem izinin üstünden
+        tikla(a, "Silgi")
+        parmak(a, 500f to 1300f, 500f to 1600f)
+        assertTrue(b(a).ogeler.none { it.tur == "kalem" })
+        a.finish()
+    }
+
+    @Test
+    fun `iki parmak yakinlastirir, yarim cizgi kalmaz`() {
+        val a = ac()
+        val g = bul<Gorunum>(a)
+        parmak(a, 300f to 900f, 330f to 900f, kaldir = false)
+        assertEquals(1, g.b.ogeler.size)
+        val p = g.tahtada(500f, 900f)
+        val t = SystemClock.uptimeMillis()
+        val kim = Array(2) { MotionEvent.PointerProperties().apply { id = it } }
+        fun gonder(tur: Int, x0: Float, x1: Float) = MotionEvent.obtain(t, t, tur, 2, kim, Array(2) { i -> MotionEvent.PointerCoords().apply { x = if (i == 0) x0 else x1; y = 900f } }, 0, 0, 1f, 1f, 0, 0, 0, 0).let { g.dispatchTouchEvent(it) }
+        gonder(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 400f, 600f)
+        assertEquals(0, g.b.ogeler.size)
+        gonder(MotionEvent.ACTION_MOVE, 300f, 700f)
+        val q = g.tahtada(500f, 900f)
+        assertTrue("$p $q", abs(p.x - q.x) < 0.01 && abs(p.y - q.y) < 0.01)
+        assertEquals("iki kat", (p.x - g.tahtada(0f, 0f).x) * 2, (g.tahtada(1000f, 0f).x - g.tahtada(0f, 0f).x), 0.1)
+        gonder(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 300f, 700f)
+        assertEquals(0, g.b.ogeler.size)
+    }
+
+    @Test
+    fun `tahta saklanir ve yeniden acilir`() {
+        val i = Robolectric.buildActivity(AkanaEkran::class.java, AkanaEkran.yeni(c)).setup()
+        val a = i.get()
+        sure(50)
+        parmak(a, 300f to 900f, 600f to 1100f)
+        val once = b(a)
+        i.pause().stop().destroy()
+        val d = TahtaDepo(c)
+        bekle { d.hepsi().size == 1 && d.kucukResim(d.hepsi()[0].id).exists() }
+        assertEquals("Tahta 1", d.hepsi()[0].ad)
+        val y = ac(AkanaEkran.ac(c, d.hepsi()[0].id))
+        bekle { b(y).ogeler.isNotEmpty() }
+        assertEquals(Dosya.yaz(once), Dosya.yaz(b(y)))
+        // Boş bırakılan yeni tahta listeye girmez
+        Robolectric.buildActivity(AkanaEkran::class.java, AkanaEkran.yeni(c)).setup().pause().stop().destroy()
+        sure(300)
+        assertEquals(1, d.hepsi().size)
+        val m = Robolectric.buildActivity(AnaEkran::class.java).setup().get()
+        cek(m, "0-ana")
+    }
+
+    @Test
+    fun `gelen dosya ve resim`() {
+        val u = Uri.parse("content://ornek/Plan.tht")
+        val s = """{"tur":"tayf-tahta","surum":1,"zemin":"#ffffff","ogeler":[{"id":5,"tur":"kutu","w":200,"h":100,"metin":"Masaüstü","kilitli":true},{"id":9,"tur":"ok","noktalar":[[0,0],[90,50]],"x":300,"bas":[5,0.5,0.5,false],"uc_son":"ok","dik":true}]}"""
+        shadowOf(c.contentResolver).registerInputStream(u, ByteArrayInputStream(s.toByteArray()))
+        val a = ac(AkanaEkran.yeni(c).setAction(Intent.ACTION_VIEW).setData(u))
+        bekle { b(a).ogeler.size == 2 }
+        assertEquals(Dosya.yaz(Dosya.oku(s)), Dosya.yaz(b(a)))
+        bekle { TahtaDepo(c).hepsi().isNotEmpty() }
+        val foto = File(c.cacheDir, "k.jpg")
+        File("../../tayf/ders_foto/kopek.jpg").copyTo(foto, true)
+        a.resimKoy(TahtaDepo(c).foto(Uri.fromFile(foto)))
+        bekle { b(a).ogeler.size == 3 }
+        cek(a, "5-acik-zemin")  // resim ilk çizimde istenir, arka planda açılır
+        sure(300)
+        cek(a, "5-acik-zemin")
+        val r = Cizer.resme(b(a).ogeler, null, 3.0, 1000)
+        assertEquals(1000, maxOf(r.width, r.height))
+        assertEquals("köşesi saydam", 0, r.getPixel(0, 0) ushr 24)
+    }
+
+    @Test
+    fun `yazinin olcusu masaustuyle ayni`() {
+        for ((tip, en) in listOf("el" to 850.5, "duz" to 1256.6, "kitap" to 1158.5)) assertEquals(tip, en, Yazi.duzen("Merhaba dünya, çalışıyor", tip, 100.0, "sol", 0.0).w, en * 0.01)
+        assertEquals(listOf("Süt ve", "ekmek al"), Yazi.duzen("Süt ve ekmek al", "el", 28.0, "sol", 90.0).satirlar)
+        assertNotEquals(1, Yazi.duzen("uzunbirkelimeasdasdasd", "el", 28.0, "sol", 60.0).satirlar.size)
+        assertEquals(listOf("", "a", ""), Yazi.duzen("\na\n", "el", 28.0, "sol", 60.0).satirlar)
+        assertNull(Belge().bul(1))
+        assertEquals(N(0.0, 0.0), N(-0.0, 0.0))
+    }
+
+    @Test
+    @Config(qualifiers = "tr-rTR-w891dp-h411dp-land-420dpi")
+    fun `yan tutunca`() {
+        val a = ac()
+        parmak(a, 500f to 300f, 900f to 420f)
+        tikla(a, "Görünüm")
+        cek(a, "6-yatay")
+    }
+}
