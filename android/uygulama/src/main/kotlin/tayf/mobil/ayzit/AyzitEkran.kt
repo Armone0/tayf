@@ -400,7 +400,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     /** Kişiyi ya da manzaranın bir yerini arar. tamam yalnız bulununca çağrılır. */
     internal fun bul(yer: String, tamam: (Maske) -> Unit) {
-        val ilerle = Ilerleme(this, c("%s aranıyor...").format(c(yer)))
+        val ilerle = Ilerleme(this, c("%s aranıyor...").format(c(yer)), belirsiz = true)
         cizici.bul(p, yer) { s ->
             ilerle.bitti {
                 val m = s.getOrNull()

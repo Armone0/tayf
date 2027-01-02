@@ -17,6 +17,7 @@ object Zeka {
         ortam.setTelemetry(false)
         OrtSession.SessionOptions().use { a ->
             a.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
+            a.addConfigEntry("session.intra_op.allow_spinning", "0")  // bekleyen çekirdek boşuna dönüp pil harcamasın
             ortam.createSession(c.assets.open(ad).use { it.readBytes() }, a).use { s ->
                 f { x ->
                     val kenar = sqrt(x.size / 3.0).toLong()
