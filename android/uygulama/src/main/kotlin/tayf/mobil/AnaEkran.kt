@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -17,12 +18,15 @@ import tayf.mobil.akana.AkanaEkran
 import tayf.mobil.akana.TahtaDepo
 import tayf.mobil.ayzit.AyzitEkran
 import tayf.mobil.ayzit.KutuphaneEkran
+import tayf.mobil.bitig.BitigEkran
+import tayf.mobil.bitig.PdfDepo
 import tayf.mobil.ortak.AltPencere
 import tayf.mobil.ortak.Bolmeli
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Dil
 import tayf.mobil.ortak.Fotograf
+import tayf.mobil.ortak.Gelen
 import tayf.mobil.ortak.SARMA
 import tayf.mobil.ortak.Satir
 import tayf.mobil.ortak.T
@@ -53,6 +57,7 @@ class AnaEkran : Activity() {
     private lateinit var depo: Depo
     private lateinit var tahtalar: TahtaDepo
     private lateinit var tasarimlar: UmayDepo
+    private lateinit var pdfler: PdfDepo
     private lateinit var liste: LinearLayout
 
     override fun onCreate(s: Bundle?) {
@@ -60,6 +65,7 @@ class AnaEkran : Activity() {
         depo = Depo(this)
         tahtalar = TahtaDepo(this)
         tasarimlar = UmayDepo(this)
+        pdfler = PdfDepo(this)
         liste = dizi(true)
         val isik = IsikMenu(this, kollar())
         kokKur(ScrollView(this).apply {
@@ -76,7 +82,7 @@ class AnaEkran : Activity() {
                         clipToOutline = true
                     }, yer(dp(32), dp(32)))
                     addView(yazi("Tayf", 20f, kalin = true), yer(0, SARMA, 1f).bosluk(sol = dp(10)))
-                    addView(simgeDugme(R.drawable.s_klasor, c("Tahta dosyası aç")) { dosyaSec() })
+                    addView(simgeDugme(R.drawable.s_klasor, c("Dosya aç")) { dosyaSec() })
                     addView(simgeDugme(R.drawable.s_ayarlar, c("Ayarlar")) { ayarlar() })
                 }, yer(DOLU, SARMA).bosluk(sol = dp(20), sag = dp(20)))
                 addView(yazi(c("Ne yapmak istiyorsun?"), 21f, kalin = true).apply { gravity = Gravity.CENTER }, yer(DOLU, dp(40)).bosluk(ust = dp(if (resources.configuration.screenHeightDp < 480) 0 else 18)))
@@ -90,7 +96,7 @@ class AnaEkran : Activity() {
     private fun kollar() = listOf(
         listOf(Modul("Ayzıt", c("Fotoğraf"), R.drawable.s_ayarlar) { sec() }, Modul("Umay", c("Tasarım"), R.drawable.s_tasarim) { startActivity(Intent(this, BaslaEkran::class.java)) }),
         listOf(Modul("Akana", c("Beyaz tahta"), R.drawable.s_tahta) { yeniTahta() }, Modul("Mergen", c("Piksel"), R.drawable.s_pikseller)),
-        listOf(Modul("Bitig", "PDF", R.drawable.s_metin_duzenle), Modul("Alaz", c("Çevirici"), R.drawable.s_cevir)),
+        listOf(Modul("Bitig", "PDF", R.drawable.s_metin_duzenle) { iste(BitigEkran.secici(), PDF) }, Modul("Alaz", c("Çevirici"), R.drawable.s_cevir)),
         listOf(Modul("Tepegöz", c("Video"), R.drawable.s_video), Modul("Korkut", c("Müzik"), R.drawable.s_nota)),
     )
 
@@ -105,18 +111,20 @@ class AnaEkran : Activity() {
         Depo.resimYazildi = null
     }
 
-    /** Son açılanlardan biri; fotoğraf, tahta ya da tasarım. soru: silmeden önce sorulan. */
-    private class Son(val ad: String, val zaman: Long, val resim: java.io.File, val simge: Int, val silme: String, val ac: () -> Unit, val sil: () -> Unit, val soru: String = "")
+    /** Son açılanlardan biri. not: silme satırının altındaki açıklama, soru: silmeden önce sorulan. */
+    private class Son(val ad: String, val zaman: Long, val resim: java.io.File, val simge: Int, val silme: String, val ac: () -> Unit, val sil: () -> Unit, val not: String = "", val soru: String = "")
 
     private fun sonlar() {
         liste.removeAllViews()
         val isler = depo.hepsi(SON_COK)
         val hepsi = (isler.map { i ->
-            Son(i.ad, i.zaman, depo.kucukResim(i.id), 0, c("Listeden çıkar"), { startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, i.id)) }, { depo.sil(i) })
+            Son(i.ad, i.zaman, depo.kucukResim(i.id), 0, c("Listeden çıkar"), { startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, i.id)) }, { depo.sil(i) }, c("Fotoğrafın aslı silinmez, düzenlemesi silinir."))
         } + tahtalar.hepsi().map { i ->
-            Son(i.ad, i.zaman, tahtalar.kucukResim(i.id), R.drawable.s_tahta, c("Tahtayı sil"), { startActivity(AkanaEkran.ac(this, i.id)) }, { tahtalar.sil(i.id) }, c("Bu tahta silinsin mi?"))
+            Son(i.ad, i.zaman, tahtalar.kucukResim(i.id), R.drawable.s_tahta, c("Tahtayı sil"), { startActivity(AkanaEkran.ac(this, i.id)) }, { tahtalar.sil(i.id) }, soru = c("Bu tahta silinsin mi?"))
         } + tasarimlar.hepsi().map { i ->
-            Son(i.ad, i.zaman, tasarimlar.kucukResim(i.id), R.drawable.s_tasarim, c("Tasarımı sil"), { startActivity(UmayEkran.ac(this, i.id)) }, { tasarimlar.sil(i.id) }, c("Bu tasarım silinsin mi?"))
+            Son(i.ad, i.zaman, tasarimlar.kucukResim(i.id), R.drawable.s_tasarim, c("Tasarımı sil"), { startActivity(UmayEkran.ac(this, i.id)) }, { tasarimlar.sil(i.id) }, soru = c("Bu tasarım silinsin mi?"))
+        } + pdfler.hepsi().map { i ->
+            Son(i.ad, i.zaman, pdfler.kucukResim(i.id), R.drawable.s_metin_duzenle, c("Listeden çıkar"), { startActivity(BitigEkran.ac(this, i.id)) }, { pdfler.sil(i.id) }, c("PDF'in aslı silinmez, kaldığın yer unutulur."))
         }).sortedByDescending { it.zaman }
         if (hepsi.isEmpty()) return
         liste.addView(dizi(false) {
@@ -137,7 +145,7 @@ class AnaEkran : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             BitmapFactory.decodeFile(i.resim.path)?.let(::setImageBitmap)
         }, FrameLayout.LayoutParams(DOLU, DOLU))
-        if (i.simge != 0) addView(yazi(i.ad, 11f).tekSatir().apply {  // tahtanın, tasarımın adı; fotoğrafı resmi anlatır
+        if (i.simge != 0) addView(yazi(i.ad, 11f).tekSatir().apply {  // tahtanın, tasarımın, PDF'in adı; fotoğrafı resmi anlatır
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(8), 0)
             setBackgroundColor(T.KART and 0xFFFFFF or 0xD9000000.toInt())
@@ -153,8 +161,8 @@ class AnaEkran : Activity() {
             }
             menu(i.ad, listOf(
                 Satir(c("Aç"), if (i.simge == 0) R.drawable.s_resim else i.simge, tik = i.ac),
-                Satir(i.silme, R.drawable.s_sil, aciklama = if (i.simge == 0) c("Fotoğrafın aslı silinmez, düzenlemesi silinir.") else "", tehlike = true) {
-                    if (i.simge == 0) sil() else onayla(i.soru, c("Geri alınamaz."), c("Sil"), sil)
+                Satir(i.silme, R.drawable.s_sil, aciklama = i.not, tehlike = true) {
+                    if (i.soru.isEmpty()) sil() else onayla(i.soru, c("Geri alınamaz."), c("Sil"), sil)
                 },
             ))
             true
@@ -163,16 +171,12 @@ class AnaEkran : Activity() {
 
     private fun yeniTahta() = startActivity(AkanaEkran.yeni(this))
 
-    private fun dosyaSec() = try {
-        @Suppress("DEPRECATION")
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2)
-    } catch (e: ActivityNotFoundException) {
-        bildir(c("Telefonda dosya seçici yok."))
-    }
+    private fun dosyaSec() = iste(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), DOSYA)
+    private fun sec() = iste(Fotograf.secici(), FOTO)
 
-    private fun sec() = try {
+    private fun iste(i: Intent, istek: Int) = try {
         @Suppress("DEPRECATION")
-        startActivityForResult(Fotograf.secici(), 1)
+        startActivityForResult(i, istek)
     } catch (e: ActivityNotFoundException) {
         bildir(c("Telefonda dosya seçici yok."))
     }
@@ -181,12 +185,34 @@ class AnaEkran : Activity() {
     override fun onActivityResult(istek: Int, sonuc: Int, d: Intent?) {
         val u = d?.data ?: return
         if (sonuc != RESULT_OK) return
-        if (istek == 2) return startActivity(AkanaEkran.yeni(this).setData(u))
-        try {
-            startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, depo.ac(u).id))
-        } catch (e: IOException) {
-            bildir(c("Fotoğraf açılamadı. Silinmiş, taşınmış ya da bozuk olabilir."))
+        when (istek) {
+            FOTO -> fotoAc(u)
+            PDF -> startActivity(BitigEkran.ac(this, u))
+            DOSYA -> Thread {
+                val tur = try {
+                    Gelen.tur(this, u)
+                } catch (e: IOException) {
+                    null
+                } catch (e: RuntimeException) {  // gönderen uygulamanın kusuru
+                    null
+                }
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    when (tur) {
+                        null -> bildir(c("Dosya açılamadı."))
+                        Gelen.Tur.FOTO -> fotoAc(u)
+                        Gelen.Tur.PDF -> startActivity(BitigEkran.ac(this, u))
+                        Gelen.Tur.TAHTA -> startActivity(AkanaEkran.yeni(this).setData(u))
+                    }
+                }
+            }.start()
         }
+    }
+
+    private fun fotoAc(u: Uri) = try {
+        startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, depo.ac(u).id))
+    } catch (e: IOException) {
+        bildir(c("Fotoğraf açılamadı. Silinmiş, taşınmış ya da bozuk olabilir."))
     }
 
     private fun ayarlar() {
@@ -243,5 +269,8 @@ class AnaEkran : Activity() {
 
     private companion object {
         const val SON_COK = 12  // kalanı Kütüphane'de
+        const val FOTO = 1
+        const val DOSYA = 2
+        const val PDF = 3
     }
 }

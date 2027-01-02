@@ -96,6 +96,9 @@ class AltPencere(private val a: Activity, baslik: String, altBaslik: String = ""
         if (d.isShowing && !a.isDestroyed) d.dismiss()
     }
 
+    /** Seçmeden kapatınca: aşağı çekince, dışına dokununca ya da geri tuşuyla. */
+    fun vazgecince(f: () -> Unit) = apply { d.setOnCancelListener { f() } }
+
     fun kapatilamaz() = apply {
         kapanir = false
         d.setCancelable(false)
