@@ -52,7 +52,7 @@ class AnaEkran : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(ImageView(context).apply {
                         setImageResource(R.drawable.logo)
-                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setPadding(-dp(9), -dp(9), -dp(9), -dp(9))  // simgenin çevresindeki boşluk burada gerekmez
                         background = yuvarlak(getColor(R.color.simge_zemin), 11f)
                         clipToOutline = true
                     }, yer(dp(40), dp(40)))

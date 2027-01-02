@@ -127,9 +127,9 @@ object Fotograf {
     private fun kaynak(c: Context, u: Uri) =
         if (u.scheme == "file") ImageDecoder.createSource(File(u.path!!)) else ImageDecoder.createSource(c.contentResolver, u)
 
-    /** Yönü düzeltilmiş, sRGB fotoğraf. uzun: istenen uzun kenar; 0 ise kendi boyu. Büyütmez. */
-    fun oku(c: Context, u: Uri, uzun: Int): Bitmap {
-        val b = ImageDecoder.decodeBitmap(kaynak(c, u)) { d, bilgi, _ ->
+    /** Yönü düzeltilmiş, sRGB fotoğraf; ImageDecoder bilgisayarda çalışmaz, testler yerine başkasını koyar. */
+    internal var coz: (Context, Uri, Int) -> Bitmap = { c, u, uzun ->
+        ImageDecoder.decodeBitmap(kaynak(c, u)) { d, bilgi, _ ->
             d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE  // piksellerini okuyacağız
             d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
             val buyuk = max(bilgi.size.width, bilgi.size.height)
@@ -138,6 +138,11 @@ object Fotograf {
                 d.setTargetSize(max(1, (bilgi.size.width * k).roundToInt()), max(1, (bilgi.size.height * k).roundToInt()))
             }
         }
+    }
+
+    /** uzun: istenen uzun kenar; 0 ise kendi boyu. Büyütmez. */
+    fun oku(c: Context, u: Uri, uzun: Int): Bitmap {
+        val b = coz(c, u, uzun)
         if (!b.hasAlpha() && b.config == Bitmap.Config.ARGB_8888) return b
         // Saydam yer masaüstündeki gibi beyaz olur
         return Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also {

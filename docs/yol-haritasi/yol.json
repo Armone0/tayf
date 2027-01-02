@@ -294,9 +294,9 @@
   {"id": "ayzitders", "ad": "Ayzıt dersleri: yedi kurs, 27 ders", "m": "ayzit", "d": "bitti", "ilgili": ["egitim"], "not": "Işıktan maskelere; okur, gerçek bir fotoğrafın üstünde adım adım yaparsın.", "pr": 174},
   {"id": "9.7", "ad": "Öbür modüllere uygulamalı dersler ve kurslar", "m": "ortak", "d": "plan", "bekler": ["9.1", "9.2", "9.3", "9.4", "9.5"], "ilgili": ["egitim", "ayzitders"], "not": "Ders uygulamanın içinde, modülü kullanarak yapılır. Ayrıntılı olacak; 3.0'ın son işi.", "onay": "başlama"}
 ]},
-{"id":"faz10","no":"Faz 10","ad":"3.0'dan sonra: Tayf Mobil","tarih":"","ozet":"Ayrı ve küçük bir telefon uygulaması. Önce Android'de Ayzıt; bütün Tayf telefona taşınmayacak.","isler":[
-  {"id": "10.1", "ad": "Telefonda Ayzıt (Android)", "m": "ayzit", "d": "plan", "bekler": ["9.7"], "ilgili": ["isik"], "not": "Işık, renk, kırpma ve hazır ayarlar. Ekranlar dokunmaya göre baştan yazılacak.", "onay": "başlama"},
-  {"id": "10.2", "ad": "Telefonda başlayıp bilgisayarda sürdürme", "m": "ayzit", "d": "plan", "bekler": ["10.1"], "not": "Telefondaki düzenleme bilgisayarda Ayzıt'ta açılır."},
+{"id":"faz10","no":"Faz 10","ad":"Tayf Mobil","tarih":"","ozet":"Ayrı ve küçük bir telefon uygulaması. Önce Android'de Ayzıt; bütün Tayf telefona taşınmayacak.","isler":[
+  {"id": "10.1", "ad": "Telefonda Ayzıt (Android)", "m": "ayzit", "d": "simdi", "ilgili": ["isik"], "not": "Işık, renk, kırpma ve hazır ayarlar. İlk deneme hazır, telefonda sınanıyor."},
+  {"id": "10.2", "ad": "Telefonda başlayıp bilgisayarda sürdürme", "m": "ayzit", "d": "simdi", "bekler": ["10.1"], "not": "Telefondaki düzenleme bilgisayarda Ayzıt'ta açılır."},
   {"id": "10.3", "ad": "iPhone sürümü", "m": "ayzit", "d": "plan", "bekler": ["10.1"], "not": "Mac bilgisayar ve ücretli geliştirici hesabı gerekir.", "onay": "ücretli hesap"},
   {"id": "10.4", "ad": "Telefona Umay ya da Akana", "m": "tasarim", "d": "karar", "bekler": ["10.1"], "ilgili": ["tasarimmodul", "tahtamodul"], "not": "İlk sürüm tutarsa. Korkut ve video bilgisayarda kalır."}
 ]}

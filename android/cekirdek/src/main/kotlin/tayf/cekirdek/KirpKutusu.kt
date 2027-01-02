@@ -18,10 +18,11 @@ object KirpKutusu {
             val y = dy.coerceIn(-y0, 1 - y1)
             return listOf(x0 + x, y0 + y, x1 + x, y1 + y)
         }
-        if (yatay < 0) x0 = (x0 + dx).coerceIn(0.0, x1 - EN_AZ)
-        if (yatay > 0) x1 = (x1 + dx).coerceIn(x0 + EN_AZ, 1.0)
-        if (dikey < 0) y0 = (y0 + dy).coerceIn(0.0, y1 - EN_AZ)
-        if (dikey > 0) y1 = (y1 + dy).coerceIn(y0 + EN_AZ, 1.0)
+        // coerceIn değil: kutu kenardayken yuvarlama yüzünden alt sınır üstü geçebilir, coerceIn o zaman hata verir
+        if (yatay < 0) x0 = max(0.0, min(x1 - EN_AZ, x0 + dx))
+        if (yatay > 0) x1 = min(1.0, max(x0 + EN_AZ, x1 + dx))
+        if (dikey < 0) y0 = max(0.0, min(y1 - EN_AZ, y0 + dy))
+        if (dikey > 0) y1 = min(1.0, max(y0 + EN_AZ, y1 + dy))
         if (oran == null) return listOf(x0, y0, x1, y1)
         // Karşı köşe (kenar tutuluyorsa karşı kenarın ortası) yerinde kalır, kutu oradan büyür
         val enBuyuk = { bas: Double, son: Double, yon: Int -> if (yon < 0) son else if (yon > 0) 1 - bas else 2 * min((bas + son) / 2, 1 - (bas + son) / 2) }

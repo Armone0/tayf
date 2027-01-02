@@ -124,6 +124,26 @@ Kod `tayf/`, testler `testler/` klasöründe. Kökteki `uygulama.py` yalnızca p
 
 Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasında hesaplanır; yakınlaşınca yalnızca görünen bölge tam çözünürlükte işlenir.
 
+## Android uygulaması
+
+`android/` klasöründe, Kotlin ile, ek kitaplık olmadan. Şimdilik yalnız Ayzıt var.
+
+| Yer | İşi |
+|---|---|
+| `cekirdek/` | `islem.isle()`'nin karşılığı, ayar dosyası, kırpma. Android'i bilmez; sonucu masaüstüyle karşılaştırılarak denenir |
+| `uygulama/.../ortak/` | Tema, dil, kaydırıcı, pencere, saklama, paylaşma: yeni modül bunları kullanır |
+| `uygulama/.../ayzit/` | Ayzıt'ın ekranı |
+| `en.json` | Masaüstünün sözlüğünde olmayan telefon yazılarının İngilizcesi |
+| `assets/tayf.json`, `res/drawable/s_*.xml` | Elle yazılmaz: `python testler/mobil_yap.py` ayarları, hazır ayarları, temaları ve simgeleri masaüstünün kodundan alır |
+
+Düzenleme `.duzen.json`, hazır ayar `.tayf` olarak iki tarafta da açılır. Telefonun gösteremediği ayarlar (maske, leke, LUT) silinmeden taşınır. `islem.py`'de bir hesap değişirse Kotlin'deki karşılığı da değişir, yoksa GitHub'daki Android işi düşer.
+
+```powershell
+python testler/mobil_yap.py ornek android/build/ornek   # masaüstünün örnek çıktıları
+cd android
+./gradlew :cekirdek:test :uygulama:testDebugUnitTest :uygulama:assembleDebug
+```
+
 ## Exe paketleme
 
 Modeller indirilmiş olmalı:

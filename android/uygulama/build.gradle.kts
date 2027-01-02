@@ -36,6 +36,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     lint { abortOnError = true }
+    testOptions.unitTests {
+        isIncludeAndroidResources = true  // ekranlar telefonsuz açılıp denenir (Robolectric)
+        all { it.systemProperty("ekranlar", layout.buildDirectory.dir("ekranlar").get().asFile.path) }
+    }
     dependenciesInfo { includeInApk = false }
 }
 
@@ -45,4 +49,6 @@ kotlin {
 
 dependencies {
     implementation(project(":cekirdek"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
 }

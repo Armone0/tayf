@@ -2,6 +2,12 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Ayzıt Android'de (ilk deneme, 0.1):** telefonda ışık, renk, renk karışımı, renklendirme, detay, kırpma, perspektif ve hazır ayarlar. Hesap ve ayarların adları masaüstüyle aynı: telefonda başladığın düzenlemeyi *Bilgisayarda sürdür* ile Tayf'ta açar, `.tayf` tarifini iki tarafta da kullanırsın. İzin istemez, internete bağlanmaz. Maske, leke silme ve LUT telefonda yok; öyle bir düzenlemeyi açarsan silinmeden durur.
+
 ## [2.42] - 2026-12-31
 
 ### Eklendi
