@@ -22,6 +22,7 @@ class MasaustuTest {
         val f = File(klasor, "ornekler.json")
         assertTrue(f.exists(), "Önce: python testler/mobil_yap.py ornek $klasor")
         ornek = JSONObject(f.readText())
+        Lut.bul = { ad -> File(klasor, ad).takeIf { it.exists() }?.let { Lut.oku(it.readText()) } }
     }
 
     private fun resim(ad: String, en: Int, boy: Int): Dizi {
@@ -143,5 +144,54 @@ class MasaustuTest {
         assertEquals(listOf("LUT"), p.gosterilmeyen())
         assertEquals(listOf(10.0, 0.0, 3.0), listOf(y["kontrast"], y["golge"], y.kirp.aci))
         assertTrue(!y.tarif().has("maskeler") && !y.tarif().has("kirp") && y.tarif().has("kontrast"))
+    }
+
+    @Test
+    fun `oneriler masaustuyle ayni`() {
+        val o = ornek.getJSONObject("oneri")
+        val im = ornek.getJSONArray("liste").let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.first { it.getString("kaynak") == "kaynak400.rgb" }
+        val a = resim("kaynak400.rgb", im.getInt("en"), im.getInt("boy"))
+        val b = resim("obur.rgb", 400, 300)
+        fun sayilar(d: org.json.JSONArray) = List(d.length()) { d.getDouble(it) }
+        val kirpma = o.getJSONArray("kirpma")
+        for ((i, k) in listOf(Oneri.kirpma(a.piksel, a.en, a.boy), Oneri.kirpma(a.piksel, a.en, a.boy, 1.0), Oneri.kirpma(b.piksel, 400, 300)).withIndex()) {
+            val m = kirpma.getJSONArray(i).let { l -> List(l.length()) { sayilar(l.getJSONArray(it)) } }
+            println("kırpma $i\n  $m\n  $k")
+            assertTrue(m.size == k.size && m.zip(k).all { (x, y) -> Oneri.ortak(x, y) > 0.9 }, "kırpma $i")
+        }
+        val h = Oneri.renkAktar(a, Kirp(), b.piksel, 400, 300)
+        val m = Ayar.oku(o.getJSONObject("aktar"))
+        assertEquals(m["doygunluk"], h["doygunluk"], 1.0)
+        for (k in Ayar.KANALLAR) {
+            assertEquals(m.egri.getValue(k).size, h.egri.getValue(k).size, k)
+            m.egri.getValue(k).zip(h.egri.getValue(k)).forEach { (x, y) -> assertTrue(abs(x.first - y.first) < 0.006 && abs(x.second - y.second) < 0.006, "$k $x $y") }
+        }
+        val q = Ayar.BOS.ile(mapOf("pozlama" to 0.5, "sicaklik" to 20.0))
+        o.getJSONArray("noktalar").let { n -> List(n.length()) { sayilar(n.getJSONArray(it)) } }.forEachIndexed { i, (x, y) ->
+            val pay = o.getJSONArray("pay").getJSONObject(i)
+            val t = Oneri.renkPaylari(a, q, x, y)!!
+            assertEquals(pay.keySet(), t.keys.map { "$it" }.toSet(), "$i")
+            for ((k, v) in t) assertEquals(pay.getDouble("$k"), v, 0.06, "pay $i")
+            assertEquals(o.getJSONArray("egri_yeri").getDouble(i), Oneri.egriYeri(a, q, x, y)!!, 0.004, "eğri $i")
+        }
+        for ((ad, c) in listOf("toz" to Oneri.toz(a.piksel, a.en, a.boy, maxOf(a.en, a.boy) / 1600.0), "ekran" to Oneri.keskinlestir(a.piksel, a.en, a.boy, false), "baski" to Oneri.keskinlestir(a.piksel, a.en, a.boy, true))) {
+            val s = resim("$ad.rgb", a.en, a.boy).piksel
+            val ort = c.indices.sumOf { abs((c[it] shr 8 and 255) - (s[it] shr 8 and 255)) }.toDouble() / c.size
+            println("$ad $ort")
+            assertTrue(ort < 0.6, ad)
+        }
+        val mini = Maske.oku(o.getJSONArray("minyatur"))
+        Oneri.minyatur(a.en, a.boy, Kirp(aci = 5.0, kutu = listOf(0.1, 0.2, 0.9, 0.8)), "Minyatür").zip(mini).forEach { (x, y) ->
+            assertEquals(listOf(y.tur, y.ad, y.birles, y.ayar.filterValues { it != 0.0 }), listOf(x.tur, x.ad, x.birles, x.ayar))
+            for ((u, v) in listOf(x.a to y.a, x.b to y.b)) assertTrue(abs(u.first - v.first) < 1e-6 && abs(u.second - v.second) < 1e-6, "$u $v")
+        }
+        val kolaj = o.getJSONArray("kolaj")
+        for (i in 0 until kolaj.length()) kolaj.getJSONArray(i).let { k ->
+            val y = Oneri.kolaj(sayilar(k.getJSONArray(0)), k.getInt(1), k.getInt(2), k.getInt(3)).map { it.toList() }
+            assertEquals(k.getJSONArray(4).let { l -> List(l.length()) { sayilar(l.getJSONArray(it)).map { v -> v.toInt() } } }, y, "kolaj $i")
+        }
+        val cer = o.getJSONArray("cerceve")
+        for (i in 0 until cer.length()) cer.getJSONArray(i).let { k -> assertEquals(k.getInt(4) to k.getInt(5), Oneri.cerceveBoyu(k.getInt(0), k.getInt(1), k.getString(2), k.getInt(3)), "$k") }
+        assertEquals(null, Lut.oku("LUT_3D_SIZE 2\n0 0 0"))
     }
 }

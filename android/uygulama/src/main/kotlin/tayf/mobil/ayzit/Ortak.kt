@@ -6,7 +6,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ProgressBar
 import org.json.JSONObject
 import tayf.cekirdek.Ayar
@@ -31,6 +33,7 @@ import tayf.mobil.ortak.pencereDugmeleri
 import tayf.mobil.ortak.tercih
 import tayf.mobil.ortak.yazi
 import tayf.mobil.ortak.yer
+import tayf.mobil.ortak.yuvarlak
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executor
@@ -45,19 +48,50 @@ internal fun Context.pano(): Pair<Ayar, List<String>>? = tercih().getString("pan
     Ayar.oku(d.getJSONObject("ayar")) to d.getJSONArray("adlar").let { a -> List(a.length()) { a.getString(it) } }
 }
 
-internal fun Activity.yildizSor(simdi: Int, sec: (Int) -> Unit) {
-    AltPencere(this, c("Yıldız ver")) { pencere ->
-        addView(dizi(false) {
-            gravity = Gravity.CENTER
-            for (n in 1..5) addView(yazi("★", 34f, if (n <= simdi) T.VURGU else T.KAPALI).apply {
-                gravity = Gravity.CENTER
-                contentDescription = "$n"
-                dugmeOl {
-                    pencere.kapat()
-                    sec(if (n == simdi) 0 else n)  // aynı yıldıza yeniden dokunmak kaldırır
+/** Masaüstündeki renk etiketleri, sırasıyla 1'den 5'e. */
+internal val ETIKETLER = listOf<Pair<() -> String, Int>>({ c("Kırmızı") } to 0xFFE5484D.toInt(), { c("Sarı") } to 0xFFE8C13A.toInt(), { c("Yeşil") } to 0xFF46A758.toInt(),
+    { c("Mavi") } to 0xFF3E82F7.toInt(), { c("Mor") } to 0xFF9A5CD0.toInt())
+
+/** Yıldız, seçildi/reddedildi ve renk etiketi. Dokundukça uygulanır; seçili olana yeniden dokunmak kaldırır. */
+internal fun Activity.isaretSor(ilk: Ayar, uygula: ((Ayar) -> Ayar) -> Unit) {
+    var p = ilk
+    AltPencere(this, c("İşaretle")) {
+        val icerik = this
+        lateinit var kur: () -> Unit
+        fun yap(f: (Ayar) -> Ayar) {
+            p = f(p)
+            uygula(f)
+            kur()
+        }
+        val govde = dizi(true)
+        kur = {
+            govde.removeAllViews()
+            govde.addView(dizi(false) {
+                for (n in 1..5) addView(yazi("★", 34f, if (n <= p.yildiz) T.VURGU else T.KAPALI).apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = "$n"
+                    val y = if (n == p.yildiz) 0 else n
+                    dugmeOl { yap { it.yildizla(y) } }
+                }, yer(0, dp(56), 1f))
+            }, yer(DOLU, SARMA).bosluk(alt = dp(10)))
+            govde.addView(Bolmeli(icerik.context, listOf("✕ " + c("Reddet"), c("Bayrak yok"), "✓ " + c("Seç")), p.bayrak + 1) { n -> yap { it.bayrakla(n - 1) } }, yer(DOLU, SARMA).bosluk(alt = dp(16)))
+            govde.addView(dizi(false) {
+                ETIKETLER.forEachIndexed { i, (ad, renk) ->
+                    val secili = p.etiket == i + 1
+                    addView(FrameLayout(context).apply {
+                        val b = dp(if (secili) 44 else 32)
+                        addView(View(context).apply { background = yuvarlak(0, 22f, if (secili) T.VURGU else 0) }, FrameLayout.LayoutParams(b, b, Gravity.CENTER))
+                        addView(View(context).apply { background = yuvarlak(renk, 16f) }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+                        contentDescription = ad()
+                        isSelected = secili
+                        val y = if (secili) 0 else i + 1
+                        dugmeOl { yap { it.etiketle(y) } }
+                    }, yer(0, dp(48), 1f))
                 }
-            }, yer(0, dp(60), 1f))
-        }, yer(DOLU, SARMA))
+            })
+        }
+        kur()
+        addView(govde, yer(DOLU, SARMA))
     }.ac()
 }
 
@@ -95,12 +129,12 @@ internal fun Activity.disaAktarPenceresi(nerede: Executor, isler: () -> List<Is>
         addView(Bolmeli(context, listOf(c("Tam boy")) + BOYLAR.drop(1).map { "$it" }, BOYLAR.indexOf(boy)) { boy = BOYLAR[it] }, yer(DOLU, SARMA).bosluk(alt = dp(16)))
         val cubuk = Kaydirici(context, c("Kalite"), 50.0, 100.0, 1.0, 92.0) { v, _ -> kalite = v.toInt() }.apply {
             deger = kalite.toDouble()
-            visibility = if (png) android.view.View.GONE else android.view.View.VISIBLE
+            visibility = if (png) View.GONE else View.VISIBLE
         }
         addView(etiket(c("Biçim")))
         addView(Bolmeli(context, listOf("JPEG", "PNG"), if (png) 1 else 0) {
             png = it == 1
-            cubuk.visibility = if (png) android.view.View.GONE else android.view.View.VISIBLE
+            cubuk.visibility = if (png) View.GONE else View.VISIBLE
         }, yer(DOLU, SARMA).bosluk(alt = dp(8)))
         addView(cubuk, yer(DOLU, SARMA).bosluk(sol = -dp(12), sag = -dp(12)))
         fun basla(paylas: Boolean) {

@@ -34,14 +34,18 @@ import tayf.cekirdek.Katalog
 import tayf.cekirdek.Kirp
 import tayf.cekirdek.KirpKutusu
 import tayf.cekirdek.NoktaRenk
+import tayf.cekirdek.Oneri
 import tayf.cekirdek.Tanim
 import tayf.cekirdek.donusum
 import tayf.mobil.R
 import tayf.mobil.ortak.AltPencere
+import tayf.mobil.ortak.BitmapKaynak
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Depo
+import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.Is
 import tayf.mobil.ortak.Kaydirici
+import tayf.mobil.ortak.Lutlar
 import tayf.mobil.ortak.SARMA
 import tayf.mobil.ortak.Saglayici
 import tayf.mobil.ortak.Satir
@@ -53,6 +57,7 @@ import tayf.mobil.ortak.bosluk
 import tayf.mobil.ortak.c
 import tayf.mobil.ortak.dalga
 import tayf.mobil.ortak.dizi
+import tayf.mobil.ortak.dosyaAdi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
 import tayf.mobil.ortak.dugmeOl
@@ -105,6 +110,12 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private var bolgeSirasi = 0
     private var oranSirasi = 0
     private var sonHazir: Pair<Ayar, Double>? = null  // gücü değiştirilebilen hazır ayar
+    private var ust: String? = null     // fotoğrafın üstünde sürükleyince değişen: t, d, p ya da egri
+    private var ustIlk = Ayar.BOS
+    private var ustPay = emptyMap<Int, Double>()
+    private var ustYer = 0.0
+    private var egriGorunum: Egri? = null
+    private var kirpOneri: Triple<Any, List<List<Double>>, Int>? = null
     private val cubuklar = HashMap<String, Kaydirici>()
     private val bekle = Handler(Looper.getMainLooper())
     private val diskIs = Executors.newSingleThreadExecutor()
@@ -290,7 +301,10 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     /** Bölümü seçer. ac: alt menü açık mı; açık bölüme yeniden dokunmak menüyü kapatır. */
     private fun sekmeSec(i: Int, ac: Boolean) {
         val kirpiyordu = tuval.kirpma
-        if (i != sekme) damlalikBirak()
+        if (i != sekme) {
+            damlalikBirak()
+            ust = null
+        }
         sekme = i
         tuval.kirpma = ac && i == KIRP
         if (i == KIRP) tuval.kutu = p.kirp.kutu
@@ -333,14 +347,57 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     /** Maske ve leke bölümünde fotoğrafa dokunmak o aracı kullanır. */
     private fun aracKur() {
-        val tur = if (acik && hazirMi && (sekme != MASKE || maske.yerde)) sekme else -1
-        if (tur != MASKE && tur != LEKE) tuval.arac = null
-        else if (tuval.arac == null || aracTuru != tur) tuval.arac = if (tur == MASKE) maske.arac(tuval) else leke.arac(tuval)
+        val var_ = when (sekme) {
+            MASKE -> maske.yerde
+            LEKE -> true
+            EGRI, KARISIM -> ust != null
+            else -> false
+        }
+        val tur = if (acik && hazirMi && var_) sekme else -1
+        if (tur < 0) tuval.arac = null
+        else if (tuval.arac == null || aracTuru != tur) tuval.arac = when (tur) {
+            MASKE -> maske.arac(tuval)
+            LEKE -> leke.arac(tuval)
+            else -> UstAraci(tuval, ::ustBasla, ::ustSurukle)
+        }
         aracTuru = tur
         ortuYenile()
+        val toz = tur == LEKE && leke.toz
+        if (hazirMi && cizici.toz != toz) {
+            cizici.toz = toz
+            ciz(false)
+        }
     }
 
     private var aracTuru = -1
+
+    /** Basılan yerin hangi ayarları etkilediğini bulur. */
+    private fun ustBasla(x: Float, y: Float): Boolean {
+        val (a, b) = cevirici().fotografa(x, y)
+        ustIlk = p
+        if (sekme == EGRI) {
+            ustYer = Oneri.egriYeri(cizici.kucukKaynak, p, a, b) ?: return false
+            return true
+        }
+        ustPay = Oneri.renkPaylari(cizici.kucukKaynak, p, a, b) ?: return false
+        if (ustPay.isEmpty()) bildir(c("Burası renksiz. Rengi belli olan bir yere bas."))
+        else renkSirasi = ustPay.maxBy { it.value }.key
+        panelKur()
+        return ustPay.isNotEmpty()
+    }
+
+    private fun ustSurukle(yol: Double, suruyor: Boolean) {
+        if (sekme == EGRI) {
+            val n = if (yol == 0.0) ustIlk.egri.getValue("rgb") else Oneri.egriSurukle(ustIlk.egri.getValue("rgb"), ustYer, yol) ?: return
+            degistir(ustIlk.ile("rgb", n), suruyor)
+            egriGorunum?.noktalar = n
+        } else {
+            degistir(ustIlk.ile(ustPay.entries.associate { (i, pay) -> "hsl_$ust$i".let { it to Math.rint(ustIlk[it] + yol * pay / 2).coerceIn(-100.0, 100.0) + 0.0 } }), suruyor)
+            if (suruyor) degerleriGoster() else panelKur()
+        }
+    }
+
+    internal fun minyatur() = Oneri.minyatur(cizici.en, cizici.boy, p.kirp, "Minyatür")
 
     internal fun ortuYenile() {
         val g = if (aracTuru == MASKE) maske.gosterilen else null
@@ -376,7 +433,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private fun bolumuSifirla() {
         oranSirasi = 0
         tuval.oran = null
-        degistir(p.al(Ayar.BOS, BOLUMLER[sekme].ayarlar()), false)
+        degistir(p.al(Ayar.BOS, BOLUMLER[sekme].ayarlar()).let { if (sekme == LUT) it.ile("lut_guc", 0.0) else it }, false)
         tuval.kutu = p.kirp.kutu
         panelKur()
     }
@@ -406,6 +463,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             TEK -> tekRenkPanel()
             RENKLENDIRME -> renklendirmePanel()
             KALIBRASYON -> kalibrasyonPanel()
+            LUT -> lutPanel()
             else -> kaydirmali { BOLUMLER[sekme].ayarlar().forEach { cubuk(Katalog.tanimlar.getValue(it)) } }
         }, FrameLayout.LayoutParams(DOLU, DOLU))
         degerleriGoster()
@@ -426,6 +484,14 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         clipToPadding = false
         setPadding(dp(16), dp(2), dp(8), dp(6))
         addView(dizi(false) { d.forEach { addView(it, yer(SARMA, dp(38)).bosluk(sag = dp(8))) } })
+    }
+
+    /** Açık ya da kapalı duran düğme. */
+    internal fun sec(ad: String, secili: Boolean, simge: Int, tik: () -> Unit) = dugme(ad, false, simge, tik).apply {
+        isSelected = secili
+        minHeight = 0
+        textSize = 13f
+        if (secili) background = dalga(yuvarlak(T.SECILI, 8f, T.VURGU), 8f)
     }
 
     private fun LinearLayout.cubuk(t: Tanim, renkler: IntArray? = null, ad: String = c(t.etiket)) {
@@ -463,9 +529,11 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         ortuYenile()
     }
 
-    private fun gec(yon: Int) {
-        if (!hazirMi || konum + yon !in gecmis.indices) return
-        konum += yon
+    private fun gec(yon: Int) = gecmiseGit(konum + yon)
+
+    private fun gecmiseGit(n: Int) {
+        if (!hazirMi || n !in gecmis.indices) return
+        konum = n
         p = gecmis[konum]
         sonHazir = null
         tuval.kutu = p.kirp.kutu
@@ -491,8 +559,9 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         val q = gorunen()
         val d = donusum(cizici.en, cizici.boy, q.kirp)
         val hizli = suruyor || ilkCizim  // ağır düzenleme açılırken ekran boş kalmasın: önce küçük kopya görünür
-        cizici.ciz(q, hizli) { b, dagilim ->
+        cizici.ciz(q, hizli) { b, dagilim, vektor ->
             tuval.dagilim = dagilim
+            tuval.vektorskop = vektor
             tuval.goster(b, d.en, d.boy)
             if (ilkCizim) {
                 ilkCizim = false
@@ -562,11 +631,27 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             renkler.forEachIndexed { i, r ->
                 addView(renkDugmesi(r, i == kanal, listOf(c("Hepsi"), c("Kırmızı"), c("Yeşil"), c("Mavi"))[i]) {
                     kanal = i
+                    if (i != 0) ust = null  // basılan yerin parlaklığı bütün kanalların eğrisinde aranır
                     panelKur()
                 }, yer(dp(48), 0, 1f))
             }
+            if (dagilim != null) addView(simgeDugme(R.drawable.s_hedef, c("Fotoğrafta sürükle")) {
+                ust = if (ust == null) "egri" else null
+                if (ust != null) {
+                    kanal = 0
+                    bildir(c("Fotoğrafta bir yere bas. Yukarı sürükleyince o parlaklıktaki yerler açılır, aşağı sürükleyince koyulaşır."))
+                }
+                panelKur()
+            }.apply {
+                isSelected = ust != null
+                imageTintList = ColorStateList.valueOf(if (ust != null) T.VURGU else T.YAZI)
+                background = dalga(if (ust != null) yuvarlak(T.SECILI, 8f, T.CIZGI) else null, 8f)
+            }, yer(dp(44), dp(44)))
         }, yer(dp(48), DOLU))
-        addView(Egri(context, renkler[kanal], dagilim ?: { null }) { n, s -> yaz(k, n, s) }.apply { noktalar = egri.getValue(k) }, yer(0, DOLU, 1f))
+        addView(Egri(context, renkler[kanal], dagilim ?: { null }) { n, s -> yaz(k, n, s) }.apply {
+            noktalar = egri.getValue(k)
+            egriGorunum = this
+        }, yer(0, DOLU, 1f))
     }
 
     /** Maskenin renk çemberi: solda çember, sağda bölgesi. */
@@ -632,6 +717,21 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
                     panelKur()
                 }, yer(0, dp(46), 1f))
             }
+        })
+        addView(dizi(false) {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.s_hedef)
+                imageTintList = ColorStateList.valueOf(T.YAZI2)
+                contentDescription = c("Fotoğrafta sürükle")
+            }, yer(dp(20), dp(20)).bosluk(sol = dp(16)))
+            addView(dugmeler(*listOf("t" to c("Ton"), "d" to c("Doygunluk"), "p" to c("Parlaklık")).map { (t, ad) ->
+                sec(ad, ust == t, 0) {
+                    ust = if (ust == t) null else t
+                    if (ust != null) bildir(c("Fotoğrafta bir renge bas, yukarı ya da aşağı sürükle. O renk her yerde birlikte değişir."))
+                    panelKur()
+                }.apply { contentDescription = c("Fotoğrafta sürükle") + ": " + ad }
+            }.toTypedArray()).apply { setPadding(dp(10), dp(2), dp(8), dp(6)) }, yer(0, SARMA, 1f))
         })
         val a = aci[renkSirasi]
         for ((tur, ad) in listOf("t" to c("Ton"), "d" to c("Doygunluk"), "p" to c("Parlaklık"))) {
@@ -752,54 +852,88 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private fun hazirPanel() = dizi(true) {
         val kendi = depo.hazirlar()
         val liste = listOf(c("Ayarsız") to Ayar.BOS) + Katalog.hazir.map { c(it.first) to Ayar.oku(it.second) } + kendi
-        val resimler = ArrayList<ImageView>()
-        addView(HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            clipToPadding = false
-            setPadding(dp(12), dp(2), dp(12), dp(4))
-            addView(dizi(false) {
-                liste.forEachIndexed { i, (ad, h) ->
-                    addView(dizi(true) {
-                        addView(ImageView(context).apply {
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            background = yuvarlak(T.KART, 10f)
-                            clipToOutline = true
-                            resimler += this
-                        }, yer(dp(88), dp(104)))
-                        addView(yazi(ad, 11.5f, T.YAZI2).tekSatir().apply { gravity = Gravity.CENTER }, yer(dp(88), SARMA).bosluk(ust = dp(5)))
-                        contentDescription = ad
-                        isClickable = true
-                        isFocusable = true
-                        setOnClickListener { hazirUygula(h, 1.0) }
-                        val n = i - (liste.size - kendi.size)
-                        if (n >= 0) setOnLongClickListener {
-                            menu(ad, listOf(Satir(c("Hazır ayarı sil"), R.drawable.s_sil, tehlike = true) {
-                                hazirSakla(kendi.filterIndexed { k, _ -> k != n })
-                                panelKur()
-                            }))
-                            true
-                        }
-                    }, yer(SARMA, SARMA).bosluk(sag = dp(8)))
-                }
-                addView(simgeDugme(R.drawable.s_yeni, c("Şu anki ayarları kaydet...")) { hazirKaydet() }.apply {
-                    background = yuvarlak(T.DUGME, 10f, T.CIZGI)
-                }, yer(dp(64), dp(104)))
-            })
-        })
-        cizici.kucukResimler(liste.map { p.hazirUygula(it.second) }) { i, b -> resimler[i].setImageBitmap(b) }
+        addView(resimSeridi(liste.map { (ad, h) -> ad to p.hazirUygula(h) }, -1, c("Şu anki ayarları kaydet..."), { hazirKaydet() }, { i ->
+            val n = i - (liste.size - kendi.size)
+            if (n >= 0) menu(liste[i].first, listOf(Satir(c("Hazır ayarı sil"), R.drawable.s_sil, tehlike = true) {
+                hazirSakla(kendi.filterIndexed { k, _ -> k != n })
+                panelKur()
+            }))
+        }) { hazirUygula(liste[it].second, 1.0) })
         sonHazir?.takeIf { it.first != Ayar.BOS }?.let { (h, guc) ->
             addView(Kaydirici(context, c("Gücü"), 0.0, 100.0, 1.0, 100.0) { v, s -> hazirUygula(h, v / 100, s) }.apply { deger = guc * 100 }, yer(DOLU, SARMA))
         }
     }
 
+    /** Her biri fotoğrafın o ayarla görünüşü olan yatay liste; sonunda ekleme düğmesi. */
+    private fun resimSeridi(liste: List<Pair<String, Ayar>>, secili: Int, ekleAdi: String, ekle: () -> Unit, uzunBas: (Int) -> Unit, sec: (Int) -> Unit): View {
+        val resimler = ArrayList<ImageView>()
+        val serit = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(dp(12), dp(2), dp(12), dp(4))
+            addView(dizi(false) {
+                liste.forEachIndexed { i, (ad, _) ->
+                    addView(dizi(true) {
+                        addView(ImageView(context).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            background = yuvarlak(T.KART, 10f)
+                            clipToOutline = true
+                            if (i == secili) foreground = yuvarlak(0, 10f).apply { setStroke(dp(2), T.VURGU) }
+                            resimler += this
+                        }, yer(dp(88), dp(104)))
+                        addView(yazi(ad, 11.5f, T.YAZI2).tekSatir().apply { gravity = Gravity.CENTER }, yer(dp(88), SARMA).bosluk(ust = dp(5)))
+                        contentDescription = ad
+                        isSelected = i == secili
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener { sec(i) }
+                        setOnLongClickListener {
+                            uzunBas(i)
+                            true
+                        }
+                    }, yer(SARMA, SARMA).bosluk(sag = dp(8)))
+                }
+                addView(simgeDugme(R.drawable.s_yeni, ekleAdi, ekle).apply {
+                    background = yuvarlak(T.DUGME, 10f, T.CIZGI)
+                }, yer(dp(64), dp(104)))
+            })
+        }
+        cizici.kucukResimler(liste.map { it.second }) { i, b -> resimler[i].setImageBitmap(b) }
+        return serit
+    }
+
+    /** Paneli yeniler, üstündeki şeridin yeri kaymaz. */
+    private fun seritYenile() {
+        fun serit() = (panel.getChildAt(0) as? LinearLayout)?.getChildAt(0) as? HorizontalScrollView
+        val x = serit()?.scrollX ?: 0
+        panelKur()
+        serit()?.run { post { scrollTo(x, 0) } }
+    }
+
+    /** Film ve sinema renkleri: .cube tabloları. */
+    private fun lutPanel() = dizi(true) {
+        val liste = listOf<String?>(null) + Lutlar.hepsi()
+        addView(resimSeridi(liste.map { ad -> (ad?.let(Lutlar::gorunen) ?: c("Yok")) to p.lutla(ad).ile("lut_guc", if (ad == null) 0.0 else 100.0) }, liste.indexOf(p.lut),
+            c("Dosyadan ekle..."), { dosyaSec(LUT_SEC) }, { i ->
+                val ad = liste[i]
+                if (ad != null) menu(Lutlar.gorunen(ad), listOf(Satir(c("LUT'u sil"), R.drawable.s_sil, aciklama = c("Onu kullanan fotoğraflar LUT'suz görünür."), tehlike = true) {
+                    Lutlar.sil(ad)
+                    if (p.lut == ad) degistir(p.lutla(null).ile("lut_guc", 0.0), false) else ciz(false)
+                    panelKur()
+                }))
+            }) { i ->
+            degistir(p.lutla(liste[i]).ile("lut_guc", if (liste[i] == null) 0.0 else 100.0), false)
+            seritYenile()
+        })
+        if (p.lut != null && p.lut in liste) cubuk(Katalog.tanimlar.getValue("lut_guc"))
+        else if (p.lut != null || liste.size == 1) addView(yazi(if (p.lut != null) c("Dosyası bulunamadı, fotoğraf LUT'suz gösteriliyor.") else c("Film renkleri için hazır tablolar. İnternetten indirdiğin .cube dosyasını artıya basıp seç."),
+            13f, T.YAZI2), yer(DOLU, SARMA).bosluk(dp(16), dp(2), dp(16)))
+    }
+
     private fun hazirUygula(h: Ayar, guc: Double, suruyor: Boolean = false) {
         val yeniden = sonHazir?.first != h
         degistir(p.hazirUygula(h, guc), suruyor, h to guc)
-        if (yeniden && sekme == HAZIR && acik) {  // gücü çubuğu gelsin, şeridin yeri kaymasın
-            val x = ((panel.getChildAt(0) as LinearLayout).getChildAt(0) as HorizontalScrollView).scrollX
-            panelKur()
-            ((panel.getChildAt(0) as LinearLayout).getChildAt(0) as HorizontalScrollView).run { post { scrollTo(x, 0) } }
-        }
+        if (yeniden && sekme == HAZIR && acik) seritYenile()  // gücü çubuğu gelsin
     }
 
     private fun hazirSakla(liste: List<Pair<String, Ayar>>) = try {
@@ -839,6 +973,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             addView(simgeDugme(R.drawable.s_cevir, c("Dikey çevir")) { kirp(p.kirp.cevir(false)) }.apply { rotation = 90f })
         })
         addView(dugmeler(
+            dugme(c("Öner"), simge = R.drawable.s_otomatik) { kirpOner() },
             dugme(c("Ufku düzelt")) { duzelt(Duzelt.Tur.UFUK) },
             dugme(c("Dikleri düzelt")) { duzelt(Duzelt.Tur.DIKEY) },
             dugme(c("İkisini de düzelt")) { duzelt(Duzelt.Tur.TAM) },
@@ -861,6 +996,21 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             kirp(k)
             panelKur()
         }
+    }
+
+    /** Bastıkça önerileri sırayla gösterir; döndürme ya da oran değişince yeniden arar. */
+    private fun kirpOner() {
+        val k = p.kirp.copy(kutu = Kirp.TAM)
+        val anahtar = k to tuval.oran
+        fun goster(l: List<List<Double>>, i: Int) {
+            kirpOneri = Triple(anahtar, l, i)
+            if (l.isEmpty()) return bildir(c("Bu fotoğraf böyle iyi duruyor, daha iyi bir kırpma bulunamadı."))
+            kirp(k.copy(kutu = l[i]))
+            bildir(c("Öneri %d / %d").format(i + 1, l.size))
+        }
+        kirpOneri?.takeIf { it.first == anahtar && it.second.isNotEmpty() }?.let { (_, l, i) -> return goster(l, (i + 1) % l.size) }
+        val d = donusum(cizici.en, cizici.boy, k)
+        cizici.kirpOner(k, tuval.oran?.let { it * d.en / d.boy }) { l -> if (sekme == KIRP && p.kirp.copy(kutu = Kirp.TAM) == k) goster(l, 0) }
     }
 
     private fun kirp(k: Kirp) {
@@ -887,27 +1037,40 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         menu(
             is_.ad,
             listOf(
+                Satir(c("Geçmiş"), R.drawable.s_gecmis, deger = if (konum > 0) "$konum" else "") { gecmisPenceresi() },
+                Satir(c("Önceki fotoğrafın ayarları"), R.drawable.s_sola) { oncekiAyar() },
+                Satir(c("Başka fotoğrafın renklerini al..."), R.drawable.s_palet) { dosyaSec(RENK_AL) },
+                Satir(c("Hazır ayar olarak kaydet..."), R.drawable.s_filtre) { hazirKaydet() },
+            ),
+            listOf(
                 Satir(c("Histogram"), R.drawable.s_histogram, anahtar = tuval.histogram) {
                     tuval.histogram = !tuval.histogram
                     tercih().edit().putBoolean("histogram", tuval.histogram).apply()
                 },
-                Satir(c("Hazır ayar olarak kaydet..."), R.drawable.s_filtre) { hazirKaydet() },
+                Satir(c("Vektörskop"), R.drawable.s_hedef, aciklama = c("Renklerin dağılımı. Çizgi, insan teninin yönü."), anahtar = cizici.vektorskop) {
+                    cizici.vektorskop = !cizici.vektorskop
+                    ciz(false)
+                },
+                Satir(c("Patlayan yerleri göster"), R.drawable.s_goz, aciklama = c("Ayrıntısı kalmayan parlak yer kırmızı, karanlık yer mavi."), anahtar = cizici.patlama) {
+                    cizici.patlama = !cizici.patlama
+                    ciz(false)
+                },
             ),
             listOf(
                 Satir(c("Bilgisayarda sürdür..."), R.drawable.s_gonder) { bilgisayaraGonder() },
                 Satir(c("Ayarları dosya olarak paylaş..."), R.drawable.s_aktar) {
                     adSor(c("Tarifin adı"), c("Tarifim")) { ad -> paylas(temizAd(ad) + ".tayf") { it.writeText(tarif(ad)) } }
                 },
-                Satir(c("Dosyadan ayar al..."), R.drawable.s_klasor) { dosyaSec() },
+                Satir(c("Dosyadan ayar al..."), R.drawable.s_klasor) { dosyaSec(AYAR_AL) },
             ),
             listOf(Satir(c("Bütün ayarları sıfırla"), R.drawable.s_sifirla, tehlike = true) {
                 degistir(p.hazirUygula(Ayar.BOS).ile(Kirp()).maskelerle(emptyList()).lekelerle(emptyList()), false)
                 tuval.kutu = Kirp.TAM
                 if (acik) panelKur()
             }),
-            altBaslik = if (p.yildiz > 0) "★".repeat(p.yildiz) else "", resim = resim,
+            altBaslik = (if (p.bayrak > 0) "✓ " else if (p.bayrak < 0) "✕ " else "") + "★".repeat(p.yildiz), resim = resim,
             hizli = listOf(
-                Satir(c("Yıldız ver"), R.drawable.s_yildiz) { yildizVer() },
+                Satir(c("İşaretle"), R.drawable.s_yildiz) { isaretSor(p) { f -> degistir(f(p), false) } },
                 Satir(c("Kopyalar"), R.drawable.s_katmanlar) { kopyalar() },
                 Satir(c("Ayarları kopyala"), R.drawable.s_kopyala) { kopyala() },
                 Satir(c("Ayarları yapıştır"), R.drawable.s_yapistir) { yapistir() },
@@ -915,16 +1078,16 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         )
     }
 
-    private fun dosyaSec() = try {
+    private fun dosyaSec(istek: Int) = try {
         @Suppress("DEPRECATION")
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1)
+        startActivityForResult(if (istek == RENK_AL) Fotograf.secici() else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), istek)
     } catch (e: ActivityNotFoundException) {
         bildir(c("Telefonda dosya seçici yok."))
     }
 
     /** Kutularla seçilen ayarlar saklanır; başka fotoğrafta da yapıştırılır. */
     private fun kopyala() {
-        val gruplar = Katalog.kopya.filter { (_, a) -> a.all { it in Katalog.tanimlar || it in listOf("egri", "renkler", "kirp", "maskeler", "lekeler") } }
+        val gruplar = Katalog.kopya.filter { (_, a) -> a.all { it in Katalog.tanimlar || it in listOf("egri", "renkler", "kirp", "maskeler", "lekeler", "lut") } }
         val secili = gruplar.map { it.first !in KOPYA_KAPALI }.toBooleanArray()
         AltPencere(this, c("Ayarları kopyala")) { pencere ->
             addView(kart(gruplar.mapIndexed { i, (ad, _) -> satir(Satir(c(ad), anahtar = secili[i]) { secili[i] = !secili[i] }) {} }))
@@ -942,8 +1105,13 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         yerineKoy(p.al(a, adlar))
     }
 
-    /** Masaüstündeki "Paylaşmak için dosyaya kaydet" ile aynı biçim. LUT telefonda olmadığı için girmez. */
-    private fun tarif(ad: String) = JSONObject().put("tayf_tarifi", 1).put("ad", ad).put("ayar", p.tarif().put("lut", JSONObject.NULL)).toString()
+    /** Masaüstündeki "Paylaşmak için dosyaya kaydet" ile aynı biçim; LUT'un tablosu da içindedir. */
+    private fun tarif(ad: String): String {
+        val lut = p.lut?.let(Lutlar::dosya)?.takeIf { it.exists() }
+        val d = JSONObject().put("tayf_tarifi", 1).put("ad", ad).put("ayar", p.tarif().also { if (lut == null) it.put("lut", JSONObject.NULL) })
+        lut?.let { d.put("lut", it.readText()) }
+        return d.toString()
+    }
 
     private fun paylas(ad: String, yaz: (File) -> Unit) {
         val k = Saglayici.klasor(this)
@@ -960,9 +1128,11 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     /** Fotoğrafın aslı ile yanında duran .duzen.json: ikisi bilgisayarda aynı klasöre konunca Ayzıt kaldığı yerden açar. */
     private fun bilgisayaraGonder() = AltPencere(this, c("Bilgisayarda sürdür")) { pencere ->
         addView(yazi(c("Fotoğrafın aslı ve düzenlemesi iki dosya olarak gider. İkisini bilgisayarda aynı klasöre koy, fotoğrafı Tayf'ta aç: düzenleme kaldığı yerden gelir."), 14f, T.YAZI2).apply { setPadding(dp(4), 0, dp(4), 0) })
+        if (p.lut != null) addView(yazi(c("LUT dosyası da gider. Bilgisayarda Ayzıt'ın LUT bölümünden onu bir kez seç."), 14f, T.YAZI2).apply { setPadding(dp(4), dp(10), dp(4), 0) })
         addView(pencereDugmeleri(dugme(c("Gönder"), true) {
             pencere.kapat()
             val ayar = p.json().toString()
+            val lut = p.lut?.let(Lutlar::dosya)?.takeIf { it.exists() }
             diskIs.execute {
                 try {
                     val k = Saglayici.klasor(this@AyzitEkran)
@@ -972,7 +1142,8 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
                     g.use { a -> f.outputStream().use { a.copyTo(it) } }
                     val j = File(k, is_.ad + ".duzen.json")
                     j.writeText(ayar)
-                    runOnUiThread { if (!isDestroyed) Saglayici.paylas(this@AyzitEkran, listOf(f, j)) }
+                    val l = lut?.copyTo(File(k, Lutlar.gorunen(lut.name) + ".cube"), true)
+                    runOnUiThread { if (!isDestroyed) Saglayici.paylas(this@AyzitEkran, listOfNotNull(f, j, l)) }
                 } catch (e: IOException) {
                     runOnUiThread { bildir(c("Dosya hazırlanamadı.")) }
                 }
@@ -983,14 +1154,19 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(istek: Int, sonuc: Int, d: Intent?) {
         val u = d?.data ?: return
-        if (istek != 1 || sonuc != RESULT_OK || !hazirMi) return
+        if (sonuc != RESULT_OK || !hazirMi) return
+        if (istek == RENK_AL) return renkleriAl(u)
+        fun olmadi() = bildir(if (istek == LUT_SEC) c("Bu dosya kullanılabilir bir .cube LUT'u değil.") else c("Bu dosya Tayf'ın ayar dosyası değil."))
         try {
-            val s = contentResolver.openInputStream(u)?.use { it.readNBytesUyumlu(20_000_000) } ?: throw IOException(u.toString())
-            dosyadanAl(JSONObject(String(s)))
+            val s = String(contentResolver.openInputStream(u)?.use { it.readNBytesUyumlu(20_000_000) } ?: throw IOException(u.toString()))
+            if (istek == LUT_SEC) {
+                degistir(p.lutla(lutAl(dosyaAdi(u).substringBeforeLast('.'), s)).ile("lut_guc", 100.0), false)
+                if (sekme == LUT && acik) panelKur()
+            } else dosyadanAl(JSONObject(s))
         } catch (e: IOException) {
-            bildir(c("Bu dosya Tayf'ın ayar dosyası değil."))
+            olmadi()
         } catch (e: JSONException) {
-            bildir(c("Bu dosya Tayf'ın ayar dosyası değil."))
+            olmadi()
         }
     }
 
@@ -1009,7 +1185,8 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
     private fun dosyadanAl(d: JSONObject) {
         val tarif = d.optJSONObject("ayar")
         if (tarif != null) {
-            val a = Ayar.oku(tarif)
+            val o = Ayar.oku(tarif)
+            val a = (d.opt("lut") as? String)?.let { o.lutla(lutAl(Lutlar.gorunen(o.lut ?: "lut-00000000.cube"), it)) } ?: o.lutla(null).ile("lut_guc", 0.0)
             val ad = hazirEkle(d.optString("ad").trim().take(40).ifEmpty { c("Tarif") }, a)
             hazirUygula(a, 1.0)
             return bildir(c("%s hazır ayarlara eklendi ve uygulandı.").format(ad))
@@ -1028,7 +1205,43 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         if (acik) panelKur()
     }
 
-    private fun yildizVer() = yildizSor(p.yildiz) { degistir(p.yildizla(it), false) }
+    /** Adım adım yapılanlar, en yenisi üstte; dokunulan ana dönülür. */
+    private fun gecmisPenceresi() = menu(c("Geçmiş"), gecmis.indices.reversed().map { i ->
+        Satir(if (i == 0) c("Açıldığı gibi") else farkAdi(gecmis[i - 1], gecmis[i]), secili = i == konum) { gecmiseGit(i) }
+    })
+
+    /** En son düzenlenen öteki fotoğrafın ayarları; kırpma, maske ve leke gelmez. */
+    private fun oncekiAyar() = diskIs.execute {
+        val i = depo.hepsi().firstOrNull { it.id != is_.id && it.ayar.duzenli }
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            if (i == null) return@runOnUiThread bildir(c("Daha önce düzenlenmiş başka fotoğraf yok."))
+            yerineKoy(p.hazirUygula(i.ayar))
+            bildir(c("%s fotoğrafının ayarları geldi.").format(i.ad))
+        }
+    }
+
+    private fun renkleriAl(u: Uri) = diskIs.execute {
+        val h = try {
+            val a = depo.bilinen(u)?.ayar ?: Ayar.BOS  // Tayf'ta düzenlenmişse o hâlinin renkleri alınır
+            val k = BitmapKaynak(Fotograf.oku(this, u, 500))
+            val d = donusum(k.en, k.boy, a.kirp)
+            Oneri.renkAktar(cizici.kucukKaynak, p.kirp, Isle.isle(k, a), d.en, d.boy)
+        } catch (e: IOException) {
+            null
+        } catch (e: SecurityException) {
+            null
+        }
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            if (h == null) return@runOnUiThread bildir(c("Fotoğraf açılamadı. Silinmiş, taşınmış ya da bozuk olabilir."))
+            sekmeSec(HAZIR, true)
+            hazirUygula(h, 0.7)
+            bildir(c("Renkler geldi. Gücü çubuğuyla azalt ya da artır."))
+        }
+    }
+
+    private fun lutAl(ad: String, metin: String): String = Lutlar.sakla(ad, metin) ?: throw JSONException("lut")
 
     /** Aynı fotoğrafın başka düzenlemeleri; masaüstündeki Kopyalar bölümüyle aynı. */
     private fun kopyalar(): Unit = AltPencere(this, c("Kopyalar"), c("Aynı fotoğrafın ikinci bir düzenlemesi. Fotoğraf dosyası çoğalmaz.")) { pencere ->
@@ -1065,6 +1278,12 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
         private const val TEK = 8
         private const val RENKLENDIRME = 9
         private const val KALIBRASYON = 13
+        private const val LUT = 14
+
+        // startActivityForResult
+        private const val AYAR_AL = 1
+        private const val RENK_AL = 2
+        private const val LUT_SEC = 3
 
         /** Alt şeritteki bölüm. boy: açılınca kapladığı yükseklik, dp; ayarlar: turuncu nokta ve sıfırlama bunlara bakar. */
         private class Bolum(val simge: Int, val ad: () -> String, val boy: Int, val ayarlar: () -> List<String>)
@@ -1075,17 +1294,18 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
             Bolum(R.drawable.s_filtre, { c("Hazır ayarlar") }, 176) { emptyList() },
             Bolum(R.drawable.s_kirp, { c("Kırpma") }, 224) { listOf("kirp") },
             Bolum(R.drawable.s_maske, { c("Maskeler") }, 290) { listOf("maskeler") },
-            Bolum(R.drawable.s_leke, { c("Leke silme") }, 152) { listOf("lekeler") },
+            Bolum(R.drawable.s_leke, { c("Leke silme") }, 160) { listOf("lekeler") },
             Bolum(R.drawable.s_parlaklik, { c("Işık") }, 222, grup("isik")),
-            Bolum(R.drawable.s_egri, { c("Ton eğrisi") }, 250) { listOf("egri") },
+            Bolum(R.drawable.s_egri, { c("Ton eğrisi") }, 264) { listOf("egri") },
             Bolum(R.drawable.s_palet, { c("Renk") }, 222, grup("renk")),
-            Bolum(R.drawable.s_faderler, { c("Karışım") }, 184) { listOf("hsl_t", "hsl_d", "hsl_p").flatMap { grup(it)() } },
+            Bolum(R.drawable.s_faderler, { c("Karışım") }, 230) { listOf("hsl_t", "hsl_d", "hsl_p").flatMap { grup(it)() } },
             Bolum(R.drawable.s_damlalik, { c("Tek renk") }, 226) { listOf("renkler") },
             Bolum(R.drawable.s_gecis, { c("Renklendirme") }, 222, grup("renklendirme")),
             Bolum(R.drawable.s_ogeler, { c("Efekt") }, 222) { EFEKT },
             Bolum(R.drawable.s_ayarlar, { c("Detay") }, 222) { grup("detay")() - EFEKT.toSet() },
             Bolum(R.drawable.s_objektif, { c("Objektif") }, 222, grup("objektif")),
             Bolum(R.drawable.s_kamera, { c("Kalibrasyon") }, 222, grup("kalibrasyon")),
+            Bolum(R.drawable.s_lut, { c("LUT") }, 176) { listOf("lut") },
         )
         private val KOPYA_KAPALI = listOf("Kırpma ve döndürme", "Maskeler", "Leke düzeltmeleri")
         private val ORANLAR = listOf("1:1" to 1.0, "4:5" to 0.8, "5:4" to 1.25, "3:4" to 0.75, "4:3" to 4 / 3.0, "2:3" to 2 / 3.0, "3:2" to 1.5, "9:16" to 9 / 16.0, "16:9" to 16 / 9.0)

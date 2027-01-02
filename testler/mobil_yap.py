@@ -24,9 +24,13 @@ KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
             "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
             "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi",
-            "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y")
+            "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y",
+            "hedef", "gecmis", "minyatur", "lut")
 MOBIL_YOL = {"olcu": "M3 7h14v6H3z M6 7v2.500 M9 7v3.500 M12 7v2.500 M15 7v2.500", "en_on": "M5 3.500h10 M10 17V7 M6 11l4-4 4 4", "en_arka": "M5 16.500h10 M10 3v10 M6 9l4 4 4-4",
              "noktalar": "M5 5h0.010 M10 5h0.010 M15 5h0.010 M5 10h0.010 M10 10h0.010 M15 10h0.010 M5 15h0.010 M10 15h0.010 M15 15h0.010", "histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
+             "hedef": "M10 1.500v4.500 M7.800 3.700L10 1.500l2.200 2.200 M10 18.500v-4.500 M7.800 16.300L10 18.500l2.200-2.200 M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
+             "gecmis": "M3.500 10a6.500 6.500 0 1 0 2.200-4.900 M3.500 3v3.500H7 M10 6.500V10l2.500 2", "minyatur": "M3 4h14 M3 16h14 M4.500 12V8.500h11V12z M7 12v1.500 M13 12v1.500",
+             "lut": "M10 2.500l6.500 3.700v7.600L10 17.500l-6.500-3.700V6.200z M3.500 6.200L10 10l6.500-3.800 M10 10v7.500",
              "yapistir": "M7 4H5v13h10V4h-2 M7 2.500h6v3H7z M7.500 9.500h5 M7.500 12.500h5", "kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "yildiz": "M10 2.500l2.300 4.900 5.200 0.700-3.800 3.700 0.900 5.300-4.600-2.600-4.600 2.600 0.900-5.300-3.800-3.700 5.200-0.700z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan
 
 
@@ -157,6 +161,7 @@ def ornekler():
     yield "maske_bulanik", 1200, {"maskeler": [maske("dairesel", {"bulanik": 80}, ters=True)]}, None
     yield "maske_resim", 1200, {"maskeler": [maske("resim", {"pozlama": 1}, **{k: v for k, v in islem.resim_maskesi("Deneme", ornek_resim()).items() if k in ("ad", "png")})]}, None
     yield "leke", 1200, {"lekeler": [{"n": [[0.25, 0.35]], "r": 0.02, "k": [0.05, 0.1]}, {"n": [[0.7, 0.4], [0.75, 0.42]], "r": 0.012, "k": [-0.06, 0.0]}]}, None
+    yield "lut", 1200, {"lut": "ornek.cube", "lut_guc": 70, "pozlama": 0.4, "vinyet": -20}, None
     yield "egik", 1200, {"kirp": {"don": 3, "yatay": False, "dikey": True, "aci": 7.3, "dikey_p": 25.0, "yatay_p": -10.0, "kutu": [0.2, 0.1, 0.9, 0.8]}, "pozlama": 0.3}, None
 
 
@@ -276,7 +281,9 @@ def sekil_ornekleri():
 
 
 def ornek_yaz(klasor):
+    import coklu
     import cv2
+    import dosya
     import numpy as np
     klasor.mkdir(parents=True, exist_ok=True)
     foto = cv2.cvtColor(cv2.imdecode(np.fromfile(KOK / "tayf" / "ders_foto" / "kopek.jpg", np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
@@ -284,6 +291,8 @@ def ornek_yaz(klasor):
     def boy(uzun):
         return cv2.resize(foto, (uzun, round(foto.shape[0] * uzun / foto.shape[1])) if foto.shape[1] >= foto.shape[0] else
                           (round(foto.shape[1] * uzun / foto.shape[0]), uzun), interpolation=cv2.INTER_AREA)
+    islem.LUT_KLASOR = klasor
+    (klasor / "ornek.cube").write_text("TITLE \"ornek\"\nLUT_3D_SIZE 5\n" + "".join(f"{(r / 4) ** 1.4:.5f} {0.1 + 0.8 * g / 4:.5f} {min(1, b / 4 + 0.1 * r / 4):.5f}\n" for b in range(5) for g in range(5) for r in range(5)), encoding="utf-8")
     liste = []
     for n, (ad, uzun, p, bolge) in enumerate(ornekler()):
         im = boy(uzun)
@@ -312,8 +321,27 @@ def ornek_yaz(klasor):
     k = islem.yeni_kopya({**islem.varsayilan(), "pozlama": 1.0, "yildiz": 3})  # aynı adımlar telefonda da aynı düzenlemeye varmalı
     k = islem.yeni_kopya({**k, "pozlama": 2.0})
     k = islem.kopyaya_gec({**k, "golge": 30.0}, 0)
+    obur = cv2.resize(cv2.cvtColor(cv2.imdecode(np.fromfile(sorted((KOK / "tayf" / "ders_foto").glob("*.jpg"))[0], np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB), (400, 300), interpolation=cv2.INTER_AREA)
+    obur.tofile(klasor / "obur.rgb")
+    q = islem.temizle({"pozlama": 0.5, "sicaklik": 20})
+    noktalar = [(0.1, 0.1), (0.5, 0.35), (0.3, 0.5), (0.72, 0.2)]
+    olcek = max(im.shape) / islem.TUVAL
+    islem.toz_goster(im, olcek).tofile(klasor / "toz.rgb")
+    dosya.keskinlestir(im, "ekran").tofile(klasor / "ekran.rgb")
+    dosya.keskinlestir(im, "baski").tofile(klasor / "baski.rgb")
+    mini = islem.minyatur(im.shape[1], im.shape[0], {"kirp": {**islem.varsayilan()["kirp"], "aci": 5.0, "kutu": [0.1, 0.2, 0.9, 0.8]}})
+    kolajlar = []
+    for oran, W, H, b in (([1.5, 0.75, 1.0], 3000, 3000, 30), ([1.5] * 5, 3000, 2000, 0), ([1.5, 0.67] * 6, 2400, 3000, 60)):
+        oran = np.array(oran)
+        y, d = coklu._diz(oran, W, H, b), coklu._diz(1 / oran, H, W, b)
+        kolajlar.append([oran.tolist(), W, H, b, [[int(v) for v in k] for k in (y[1] if y[0] <= d[0] else [(y0, x0, y1, x1) for x0, y0, x1, y1 in d[1]])]])
+    oneri = {"kirpma": [islem.kirpma_onerileri(im), islem.kirpma_onerileri(im, oran=1.0), islem.kirpma_onerileri(obur)],
+             "aktar": islem.renk_aktar(im, islem.varsayilan()["kirp"], obur.astype(np.float32) / 255), "noktalar": noktalar,
+             "pay": [{str(i): v for i, v in islem.renk_paylari(im, q, n).items()} for n in noktalar], "egri_yeri": [islem.egri_yeri(im, q, n) for n in noktalar],
+             "minyatur": mini, "kolaj": kolajlar,
+             "cerceve": [[w, h, c, k, *dosya._cerceve_boyut(w, h, {"cerceve": c, "kenar": k})] for w, h in ((3000, 2000), (900, 1600)) for c in ("yok", "kenar", "1:1", "4:5", "9:16") for k in (0, 5)]}
     (klasor / "ornekler.json").write_text(json.dumps({
-        "liste": liste, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
+        "liste": liste, "oneri": oneri, "otomatik": islem.otomatik_isik(im, islem.varsayilan()["kirp"]),
         "beyaz": [islem.otomatik_beyaz(im, islem.varsayilan()["kirp"]), islem.beyaz_ayari(im, (0.3, 0.3))], "donus": donus, "duzelt": duz, "kopya": [k, islem.kopya_sil(k, 0)],
         "yarim_sinematik": islem.hafiflet(h, 0.4)}, ensure_ascii=False), encoding="utf-8")
     (klasor / "sekil.json").write_text(json.dumps(sekil_ornekleri(), ensure_ascii=False), encoding="utf-8")

@@ -133,6 +133,8 @@ object Isle {
         val canlilik = deger("canlilik")
         val renkVar = ht != null || hd != null || hp != null || var_("canlilik", "doygunluk")
         val bolgeler = bolgeTablolari(p)
+        val lut = if (p["lut_guc"] == 0.0) null else p.lut?.let { Lut.bul(it) }
+        val lutGuc = (p["lut_guc"] / 100).toFloat()
         val vinyet = if (!var_("vinyet")) null else {
             val us = 1.5 * 4.0.pow(-p["vinyet_gen"] / 100)
             Tablo(0.0, 1.0) { r -> 2.0.pow(1.4 * p["vinyet"] / 100 * r.pow(2 * us)) }  // girdisi uzaklığın karekökü
@@ -144,6 +146,7 @@ object Isle {
         val sonuc = IntArray((x1 - x0) * (y1 - y0))
         paralel(y1 - y0) { bas, son ->
             val hsv = FloatArray(3)
+            val uc = FloatArray(3)
             for (s in bas until son) for (x in 0 until x1 - x0) {
                 val i = (s + y0 - Y0) * en + x + x0 - X0
                 var r = c.r[i]
@@ -246,6 +249,15 @@ object Isle {
                     r += t[0][l] * alan[i]
                     g += t[1][l] * alan[i]
                     b += t[2][l] * alan[i]
+                }
+                if (lut != null) {
+                    uc[0] = r.coerceIn(0f, 1f)
+                    uc[1] = g.coerceIn(0f, 1f)
+                    uc[2] = b.coerceIn(0f, 1f)
+                    lut.uygula(uc, lutGuc)
+                    r = uc[0]
+                    g = uc[1]
+                    b = uc[2]
                 }
                 if (vinyet != null) {
                     val u = (x + x0 + 0.5f) / d.en * 2 - 1
