@@ -29,11 +29,14 @@ import tayf.mobil.akana.AkanaEkran
 import tayf.mobil.akana.TahtaDepo
 import tayf.mobil.ayzit.AyzitEkran
 import tayf.mobil.ayzit.KutuphaneEkran
+import tayf.mobil.ortak.AltPencere
+import tayf.mobil.ortak.Bolmeli
 import tayf.mobil.ortak.DOLU
 import tayf.mobil.ortak.Depo
 import tayf.mobil.ortak.Dil
 import tayf.mobil.ortak.Fotograf
 import tayf.mobil.ortak.SARMA
+import tayf.mobil.ortak.Satir
 import tayf.mobil.ortak.T
 import tayf.mobil.ortak.bildir
 import tayf.mobil.ortak.bosluk
@@ -42,8 +45,11 @@ import tayf.mobil.ortak.dalga
 import tayf.mobil.ortak.dizi
 import tayf.mobil.ortak.dp
 import tayf.mobil.ortak.dugme
+import tayf.mobil.ortak.dugmeOl
+import tayf.mobil.ortak.etiket
 import tayf.mobil.ortak.kokKur
-import tayf.mobil.ortak.komutlar
+import tayf.mobil.ortak.menu
+import tayf.mobil.ortak.onayla
 import tayf.mobil.ortak.simgeDugme
 import tayf.mobil.ortak.tekSatir
 import tayf.mobil.ortak.tercih
@@ -180,7 +186,7 @@ class AnaEkran : Activity() {
         liste.removeAllViews()
         val isler = depo.hepsi(SON_COK)
         val hepsi = (isler.map { i ->
-            Son(i.ad, i.zaman, depo.kucukResim(i.id), 0, c("Listeden çıkar (fotoğrafın aslı silinmez)"), { startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, i.id)) }, { depo.sil(i) })
+            Son(i.ad, i.zaman, depo.kucukResim(i.id), 0, c("Listeden çıkar"), { startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, i.id)) }, { depo.sil(i) })
         } + tahtalar.hepsi().map { i ->
             Son(i.ad, i.zaman, tahtalar.kucukResim(i.id), R.drawable.s_tahta, c("Tahtayı sil"), { startActivity(AkanaEkran.ac(this, i.id)) }, { tahtalar.sil(i.id) })
         }).sortedByDescending { it.zaman }
@@ -217,9 +223,12 @@ class AnaEkran : Activity() {
                 i.sil()
                 sonlar()
             }
-            komutlar(i.ad, listOf(i.silme to {
-                if (i.simge == 0) sil() else komutlar(c("Bu tahta silinsin mi? Geri alınamaz."), listOf(c("Sil") to sil, c("Vazgeç") to {}))
-            }))
+            menu(i.ad, listOf(
+                Satir(c("Aç"), if (i.simge == 0) R.drawable.s_resim else i.simge, tik = i.ac),
+                Satir(i.silme, R.drawable.s_sil, aciklama = if (i.simge == 0) c("Fotoğrafın aslı silinmez, düzenlemesi silinir.") else "", tehlike = true) {
+                    if (i.simge == 0) sil() else onayla(c("Bu tahta silinsin mi?"), c("Geri alınamaz."), c("Sil"), sil)
+                },
+            ))
             true
         }
     }
@@ -255,19 +264,46 @@ class AnaEkran : Activity() {
     private fun ayarlar() {
         val t = tercih()
         val surum = packageManager.getPackageInfo(packageName, 0).versionName
-        komutlar(c("Ayarlar"), listOf(
-            c("Tema") to { ->
-                val s = T.secenekler
-                komutlar(c("Tema"), s.map { x -> c(x.ad) to { degis("tema", x.id) } }, s.indexOfFirst { it.id == t.getString("tema", "obsidyen") })
-            },
-            c("Dil") to { ->
-                val s = listOf("" to c("Telefonun dili"), "tr" to "Türkçe", "en" to "English")
-                komutlar(c("Dil"), s.map { (k, ad) -> ad to { degis("dil", k) } }, s.indexOfFirst { it.first == t.getString("dil", "") })
-            },
-            c("Hakkında") to { ->
-                komutlar("Tayf $surum", listOf(c("Açık kaynak, GPL-3.0. Fotoğrafların telefondan çıkmaz.") to {}))
-            },
-        ))
+        AltPencere(this, c("Ayarlar")) { p ->
+            addView(etiket(c("Tema")))
+            addView(dizi(false) {
+                val simdi = t.getString("tema", "obsidyen")
+                T.secenekler.forEachIndexed { i, s ->
+                    addView(temaKarti(s, s.id == simdi) {
+                        p.kapat()
+                        if (s.id != simdi) degis("tema", s.id)
+                    }, yer(0, SARMA, 1f).bosluk(sol = if (i > 0) dp(8) else 0))
+                }
+            }, yer(DOLU, SARMA).bosluk(alt = dp(18)))
+            addView(etiket(c("Dil")))
+            val diller = listOf("", "tr", "en")
+            addView(Bolmeli(context, listOf(c("Telefonun dili"), "Türkçe", "English"), diller.indexOf(t.getString("dil", ""))) {
+                p.kapat()
+                degis("dil", diller[it])
+            }, yer(DOLU, SARMA).bosluk(alt = dp(20)))
+            addView(yazi("Tayf $surum", 13f, T.YAZI2, true).apply { gravity = Gravity.CENTER })
+            addView(yazi(c("Açık kaynak, GPL-3.0. Fotoğrafların telefondan çıkmaz."), 12.5f, T.YAZI3).apply { gravity = Gravity.CENTER }, yer(DOLU, SARMA).bosluk(ust = dp(2)))
+        }.ac()
+    }
+
+    /** Temanın küçük önizlemesi, kendi renkleriyle. */
+    private fun temaKarti(s: T.Secenek, secili: Boolean, tik: () -> Unit) = dizi(true) {
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(dizi(true) {
+            background = yuvarlak(s.tuval, 14f, if (secili) T.VURGU else T.KART_KENAR)
+            if (secili) foreground = yuvarlak(0, 14f).apply { setStroke(dp(2), T.VURGU) }
+            setPadding(dp(9), dp(11), dp(9), dp(9))
+            addView(View(context).apply { background = yuvarlak(s.yazi, 2f) }, yer(dp(22), dp(4)))
+            addView(View(context).apply { background = yuvarlak(s.kart, 5f) }, yer(DOLU, 0, 1f).bosluk(ust = dp(7)))
+            addView(View(context).apply { background = yuvarlak(s.vurgu, 4f) }, yer(DOLU, dp(9)).bosluk(ust = dp(5)))
+        }, yer(DOLU, dp(76)))
+        addView(yazi(c(s.ad), 11.5f, if (secili) T.VURGU else T.YAZI2, secili).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+        }, yer(DOLU, SARMA).bosluk(ust = dp(6)))
+        contentDescription = c(s.ad)
+        isSelected = secili
+        dugmeOl(tik)
     }
 
     private fun degis(ad: String, deger: String) {

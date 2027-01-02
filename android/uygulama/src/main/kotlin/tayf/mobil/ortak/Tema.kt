@@ -31,7 +31,7 @@ fun c(s: String) = Dil.cevir(s)
 
 /** Temanın renkleri; adları masaüstündeki tema.py ile aynı. */
 object T {
-    class Secenek(val id: String, val ad: String)
+    class Secenek(val id: String, val ad: String, val tuval: Int, val kart: Int, val yazi: Int, val vurgu: Int)
 
     private lateinit var hepsi: List<JSONObject>
     private var renk = emptyMap<String, Int>()
@@ -58,9 +58,14 @@ object T {
     val CUKUR get() = al("CUKUR")
     val DAL get() = al("DAL")
     val DAL2 get() = al("DAL2")
+    val HATA get() = al("HATA")
     val VURGU_YAZI get() = al("VURGU_YAZI")
 
-    val secenekler get() = hepsi.map { Secenek(it.getString("id"), it.getString("ad")) }
+    val secenekler get() = hepsi.map { t ->
+        val r = t.getJSONObject("renkler")
+        fun al(ad: String) = Color.parseColor(r.getString(ad))
+        Secenek(t.getString("id"), t.getString("ad"), al("TUVAL"), al("DUGME"), al("YAZI2"), al("VURGU"))
+    }
 
     fun kur(c: Context, d: JSONObject) {
         hepsi = d.getJSONArray("temalar").let { a -> List(a.length()) { a.getJSONObject(it) } }

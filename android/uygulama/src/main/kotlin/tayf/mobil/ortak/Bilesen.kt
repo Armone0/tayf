@@ -3,12 +3,10 @@
 package tayf.mobil.ortak
 
 import android.app.Activity
-import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -16,13 +14,10 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
-import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -135,65 +130,6 @@ class Secmeli(c: Context, private val adlar: List<String>, private var secili: I
     }
 }
 
-/** Ekranın altından açılan pencere. */
-class AltPencere(private val a: Activity, baslik: String, kur: LinearLayout.(AltPencere) -> Unit) {
-    private val d = Dialog(a, android.R.style.Theme_Material_Dialog_NoActionBar)
-
-    init {
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val ic = a.dizi(true) {
-            background = GradientDrawable().apply {
-                setColor(T.PANEL)
-                cornerRadii = dp(18f).let { floatArrayOf(it, it, it, it, 0f, 0f, 0f, 0f) }
-            }
-            setPadding(dp(20), dp(18), dp(20), dp(20))
-            if (baslik.isNotEmpty()) addView(a.yazi(baslik, 17f, kalin = true), yer(DOLU, SARMA).bosluk(alt = dp(10)))
-            kur(this@AltPencere)
-        }
-        d.setContentView(ScrollView(a).apply {
-            isFillViewport = true
-            addView(ic)
-            setOnApplyWindowInsetsListener { _, i ->
-                @Suppress("DEPRECATION")
-                ic.setPadding(dp(20), dp(18), dp(20), dp(20) + i.systemWindowInsetBottom)
-                i
-            }
-        })
-        d.window!!.run {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setGravity(Gravity.BOTTOM)
-            setLayout(minOf(a.resources.displayMetrics.widthPixels, a.dp(560)), SARMA)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            setWindowAnimations(android.R.style.Animation_InputMethod)
-        }
-    }
-
-    fun ac() = apply { if (!a.isFinishing) d.show() }
-    fun kapat() {
-        if (d.isShowing && !a.isDestroyed) d.dismiss()
-    }
-
-    fun kapatilamaz() = apply { d.setCancelable(false) }
-}
-
-/** Alt pencerede satır satır komutlar. secili verilirse o satır vurgulu durur. */
-fun Activity.komutlar(baslik: String, satirlar: List<Pair<String, () -> Unit>>, secili: Int = -1) {
-    AltPencere(this, baslik) { p ->
-        satirlar.forEachIndexed { i, (ad, is_) ->
-            addView(yazi(ad, 15f, if (i == secili) T.VURGU else T.YAZI, i == secili).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minHeight = dp(48)
-                background = dalga(null, 8f)
-                isSelected = i == secili
-                dugmeOl {
-                    p.kapat()
-                    is_()
-                }
-            }, yer(DOLU, SARMA))
-        }
-    }.ac()
-}
-
 fun Activity.adSor(baslik: String, ilk: String, tamam: (String) -> Unit) {
     val kutu = EditText(this).apply {
         setText(ilk)
@@ -201,23 +137,19 @@ fun Activity.adSor(baslik: String, ilk: String, tamam: (String) -> Unit) {
         textSize = 16f
         isSingleLine = true
         filters = arrayOf(android.text.InputFilter.LengthFilter(40))
-        background = yuvarlak(T.GIRDI, 10f, T.CIZGI)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = yuvarlak(T.GIRDI, 14f, T.CIZGI)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
         selectAll()
     }
     AltPencere(this, baslik) { p ->
         addView(kutu, yer(DOLU, SARMA))
-        addView(dizi(false) {
-            gravity = Gravity.END
-            addView(dugme(c("Vazgeç")) { p.kapat() })
-            addView(dugme(c("Kaydet"), true) {
-                val s = kutu.text.toString().trim()
-                if (s.isNotEmpty()) {
-                    p.kapat()
-                    tamam(s)
-                }
-            }, yer(SARMA, SARMA).bosluk(sol = dp(10)))
-        }, yer(DOLU, SARMA).bosluk(ust = dp(16)))
+        addView(pencereDugmeleri(dugme(c("Vazgeç")) { p.kapat() }, dugme(c("Kaydet"), true) {
+            val s = kutu.text.toString().trim()
+            if (s.isNotEmpty()) {
+                p.kapat()
+                tamam(s)
+            }
+        }), yer(DOLU, SARMA).bosluk(ust = dp(14)))
     }.ac()
 }
 
