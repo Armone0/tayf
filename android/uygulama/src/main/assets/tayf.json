@@ -1059,7 +1059,9 @@
     "VURGU_BASILI": "#cc8c2c",
     "VURGU_YAZI": "#181818",
     "DAL": "#f0a23a",
-    "DAL2": "#35a66f"
+    "DAL2": "#35a66f",
+    "DAL3": "#9ba3a1",
+    "DAL4": "#3a9fa8"
    }
   },
   {
@@ -1093,7 +1095,9 @@
     "VURGU_BASILI": "#cc8c2c",
     "VURGU_YAZI": "#181818",
     "DAL": "#f0a23a",
-    "DAL2": "#3ab077"
+    "DAL2": "#3ab077",
+    "DAL3": "#91a5c4",
+    "DAL4": "#3da6b0"
    }
   },
   {
@@ -1127,7 +1131,9 @@
     "VURGU_BASILI": "#613803",
     "VURGU_YAZI": "#fdfbf7",
     "DAL": "#e9a03c",
-    "DAL2": "#4bae7c"
+    "DAL2": "#4bae7c",
+    "DAL3": "#9aa3a8",
+    "DAL4": "#45a5ae"
    }
   },
   {
@@ -1161,7 +1167,9 @@
     "VURGU_BASILI": "#663a00",
     "VURGU_YAZI": "#ffffff",
     "DAL": "#f0a136",
-    "DAL2": "#3fb27c"
+    "DAL2": "#3fb27c",
+    "DAL3": "#8f9db5",
+    "DAL4": "#3aa6b3"
    }
   },
   {
@@ -1195,7 +1203,9 @@
     "VURGU_BASILI": "#e5a224",
     "VURGU_YAZI": "#000000",
     "DAL": "#ffbe42",
-    "DAL2": "#4ce095"
+    "DAL2": "#4ce095",
+    "DAL3": "#cbd4d2",
+    "DAL4": "#52d4e0"
    }
   }
  ],
@@ -1792,6 +1802,7 @@
   "Mor": "Purple",
   "Mor saçak": "Purple fringe",
   "Mozaik": "Mosaic",
+  "Müzik": "Music",
   "Müşteri yorumu": "Customer review",
   "Müşterinin adı": "Customer name",
   "Ne değişti?": "What changed?",
@@ -1858,6 +1869,7 @@
   "Pembe rüya": "Pink dream",
   "Pencere": "Window",
   "Perşembe": "Thursday",
+  "Piksel": "Pixel art",
   "Piksel olarak, %d ile %d arası": "In pixels, from %d to %d",
   "Podcast kapağı": "Podcast cover",
   "Polaroid": "Polaroid",
@@ -2039,6 +2051,7 @@
   "Vektörskop": "Vectorscope",
   "Veri": "Data",
   "Veritabanı": "Database",
+  "Video": "Video",
   "Video kapağı": "Video thumbnail",
   "Videonun başlığını buraya yaz": "Write your video title here",
   "Vinyet": "Vignette",
@@ -2052,6 +2065,7 @@
   "YENİ VİDEO": "NEW VIDEO",
   "YENİ YERLER": "NEW PLACES",
   "Ya da tahtada bir yer": "Or a place on the board",
+  "Yakında": "Coming soon",
   "Yakınlaştır": "Zoom in",
   "Yalnız kenarlar": "Edges only",
   "Yalnız kesiştiği yer": "Only where they intersect",
@@ -2093,7 +2107,6 @@
   "Yeni": "New",
   "Yeni kopya": "New copy",
   "Yeni maske": "New mask",
-  "Yeni tahta": "New board",
   "Yeni video": "New video",
   "Yeni ürün": "New product",
   "Yer ve ölçü": "Position and size",
@@ -2156,6 +2169,7 @@
   "Çerçeve": "Border",
   "Çerçeve %d": "Frame %d",
   "Çerçeve ve filigran": "Frame and watermark",
+  "Çevirici": "Converter",
   "Çevresini çizerek seç": "Select by drawing around",
   "Çeyrek daire": "Quarter circle",
   "Çift renk": "Two-color",

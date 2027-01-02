@@ -58,6 +58,8 @@ object T {
     val CUKUR get() = al("CUKUR")
     val DAL get() = al("DAL")
     val DAL2 get() = al("DAL2")
+    val DAL3 get() = al("DAL3")
+    val DAL4 get() = al("DAL4")
     val HATA get() = al("HATA")
     val VURGU_YAZI get() = al("VURGU_YAZI")
 
