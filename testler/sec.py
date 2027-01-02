@@ -22,7 +22,7 @@ GRUPLAR = [
     ["test_uygulama.py"],
     ["test_islem.py", "test_coklu.py"],
     ["test_yapay.py", "test_canli.py"],
-    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py", "test_yazdir.py", "test_dil.py"],
+    ["test_arsiv.py", "test_sayfa.py", "test_duzen.py", "test_sistem.py", "test_onizle.py", "test_menu.py", "test_komutara.py", "test_gecis.py", "test_yazdir.py", "test_dil.py", "test_mobil.py"],
 ]
 
 # Ana pencere (uygulama.py) bütün modülleri açar. Bu yüzden bağlar onun üstünden başka modüllere geçmez;
@@ -92,7 +92,10 @@ def sec(degisen):
         if yol.startswith("tayf/ders_foto/"):  # yalnız ders.py okur
             yol = "tayf/ders.py"
         if yol.startswith("tayf/dil/"):  # sözlük
-            secilen.add("test_dil.py")
+            secilen |= {"test_dil.py", "test_mobil.py"}  # telefondaki İngilizce de buradan gelir
+            continue
+        if yol.startswith("android/"):
+            secilen.add("test_mobil.py")
             continue
         if belge(yol):
             continue
@@ -106,6 +109,11 @@ def sec(degisen):
         if yol.startswith("tayf/") and yol.endswith(".py"):  # yeni yazının İngilizcesi de var mı
             secilen.add("test_dil.py")
     return secilen
+
+
+def android(degisen):
+    """Telefon uygulaması derlensin mi: kendisi, masaüstünden aldığı bilgi ya da karşılaştırıldığı hesap değiştiyse."""
+    return degisen is None or any(y.startswith(("android/", ".github/")) or y in ("tayf/islem.py", "testler/mobil_yap.py") for y in degisen)
 
 
 def grupla(secilen):
@@ -132,4 +140,4 @@ if __name__ == "__main__":
         print("Çalışacak test yok.")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-            f.write(f"gruplar={json.dumps(gruplar)}\n")
+            f.write(f"gruplar={json.dumps(gruplar)}\nandroid={json.dumps(android(degisen))}\n")

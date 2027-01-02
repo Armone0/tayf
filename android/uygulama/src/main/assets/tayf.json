@@ -1,0 +1,970 @@
+{
+ "gruplar": {
+  "isik": [
+   [
+    "pozlama",
+    "Pozlama",
+    -5,
+    5,
+    0.05
+   ],
+   [
+    "kontrast",
+    "Kontrast",
+    -100,
+    100,
+    1
+   ],
+   [
+    "parlak",
+    "Parlak alanlar",
+    -100,
+    100,
+    1
+   ],
+   [
+    "golge",
+    "Gölgeler",
+    -100,
+    100,
+    1
+   ],
+   [
+    "beyaz",
+    "Beyazlar",
+    -100,
+    100,
+    1
+   ],
+   [
+    "siyah",
+    "Siyahlar",
+    -100,
+    100,
+    1
+   ]
+  ],
+  "renk": [
+   [
+    "sicaklik",
+    "Sıcaklık",
+    -100,
+    100,
+    1
+   ],
+   [
+    "ton",
+    "Renk tonu",
+    -100,
+    100,
+    1
+   ],
+   [
+    "canlilik",
+    "Canlılık",
+    -100,
+    100,
+    1
+   ],
+   [
+    "doygunluk",
+    "Doygunluk",
+    -100,
+    100,
+    1
+   ]
+  ],
+  "detay": [
+   [
+    "doku",
+    "Doku",
+    -100,
+    100,
+    1
+   ],
+   [
+    "netlik",
+    "Netlik",
+    -100,
+    100,
+    1
+   ],
+   [
+    "sis",
+    "Sis giderme",
+    -100,
+    100,
+    1
+   ],
+   [
+    "keskinlik",
+    "Keskinlik",
+    0,
+    100,
+    1
+   ],
+   [
+    "kes_yari",
+    "Keskinlik genişliği",
+    -100,
+    100,
+    1
+   ],
+   [
+    "kes_maske",
+    "Yalnız kenarlar",
+    0,
+    100,
+    1
+   ],
+   [
+    "gren_azalt",
+    "Gren azaltma",
+    0,
+    100,
+    1
+   ],
+   [
+    "renk_gren",
+    "Renk greni azaltma",
+    0,
+    100,
+    1
+   ],
+   [
+    "cilt",
+    "Cilt yumuşatma",
+    0,
+    100,
+    1
+   ],
+   [
+    "parilti",
+    "Yumuşak parıltı",
+    0,
+    100,
+    1
+   ],
+   [
+    "vinyet",
+    "Vinyet",
+    -100,
+    100,
+    1
+   ],
+   [
+    "vinyet_gen",
+    "Vinyet genişliği",
+    -100,
+    100,
+    1
+   ],
+   [
+    "gren",
+    "Film greni",
+    0,
+    100,
+    1
+   ],
+   [
+    "gren_boy",
+    "Gren boyutu",
+    -100,
+    100,
+    1
+   ]
+  ],
+  "hsl_t": [
+   [
+    "hsl_t0",
+    "Kırmızı",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_t1",
+    "Turuncu",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_t2",
+    "Sarı",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_t3",
+    "Yeşil",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_t4",
+    "Camgöbeği",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_t5",
+    "Mavi",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_t6",
+    "Mor",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_t7",
+    "Macenta",
+    -100,
+    100,
+    1
+   ]
+  ],
+  "hsl_d": [
+   [
+    "hsl_d0",
+    "Kırmızı",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_d1",
+    "Turuncu",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_d2",
+    "Sarı",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_d3",
+    "Yeşil",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_d4",
+    "Camgöbeği",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_d5",
+    "Mavi",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_d6",
+    "Mor",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_d7",
+    "Macenta",
+    -100,
+    100,
+    1
+   ]
+  ],
+  "hsl_p": [
+   [
+    "hsl_p0",
+    "Kırmızı",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_p1",
+    "Turuncu",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_p2",
+    "Sarı",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_p3",
+    "Yeşil",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_p4",
+    "Camgöbeği",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_p5",
+    "Mavi",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_p6",
+    "Mor",
+    -100,
+    100,
+    1
+   ],
+   [
+    "hsl_p7",
+    "Macenta",
+    -100,
+    100,
+    1
+   ]
+  ],
+  "renklendirme": [
+   [
+    "rb_golge_t",
+    "Renk",
+    0,
+    360,
+    1
+   ],
+   [
+    "rb_golge_d",
+    "Miktar",
+    0,
+    100,
+    1
+   ],
+   [
+    "rb_golge_p",
+    "Parlaklık",
+    -100,
+    100,
+    1
+   ],
+   [
+    "rb_orta_t",
+    "Renk",
+    0,
+    360,
+    1
+   ],
+   [
+    "rb_orta_d",
+    "Miktar",
+    0,
+    100,
+    1
+   ],
+   [
+    "rb_orta_p",
+    "Parlaklık",
+    -100,
+    100,
+    1
+   ],
+   [
+    "rb_parlak_t",
+    "Renk",
+    0,
+    360,
+    1
+   ],
+   [
+    "rb_parlak_d",
+    "Miktar",
+    0,
+    100,
+    1
+   ],
+   [
+    "rb_parlak_p",
+    "Parlaklık",
+    -100,
+    100,
+    1
+   ],
+   [
+    "rb_genel_t",
+    "Renk",
+    0,
+    360,
+    1
+   ],
+   [
+    "rb_genel_d",
+    "Miktar",
+    0,
+    100,
+    1
+   ],
+   [
+    "rb_genel_p",
+    "Parlaklık",
+    -100,
+    100,
+    1
+   ],
+   [
+    "rb_denge",
+    "Denge",
+    -100,
+    100,
+    1
+   ]
+  ],
+  "diger": [
+   [
+    "kal_golge",
+    "Gölgenin tonu",
+    -100,
+    100,
+    1
+   ],
+   [
+    "kal_t0",
+    "Kırmızı: ton",
+    -100,
+    100,
+    1
+   ],
+   [
+    "kal_d0",
+    "Kırmızı: doygunluk",
+    -100,
+    100,
+    1
+   ],
+   [
+    "kal_t1",
+    "Yeşil: ton",
+    -100,
+    100,
+    1
+   ],
+   [
+    "kal_d1",
+    "Yeşil: doygunluk",
+    -100,
+    100,
+    1
+   ],
+   [
+    "kal_t2",
+    "Mavi: ton",
+    -100,
+    100,
+    1
+   ],
+   [
+    "kal_d2",
+    "Mavi: doygunluk",
+    -100,
+    100,
+    1
+   ],
+   [
+    "bozulma",
+    "Fıçı düzeltme",
+    -100,
+    100,
+    1
+   ],
+   [
+    "sac_k",
+    "Kırmızı saçılma",
+    -100,
+    100,
+    1
+   ],
+   [
+    "sac_m",
+    "Mavi saçılma",
+    -100,
+    100,
+    1
+   ],
+   [
+    "sacak_mor",
+    "Mor saçak",
+    0,
+    100,
+    1
+   ],
+   [
+    "sacak_yesil",
+    "Yeşil saçak",
+    0,
+    100,
+    1
+   ],
+   [
+    "lut_guc",
+    "LUT gücü",
+    0,
+    100,
+    1
+   ]
+  ]
+ },
+ "renkler": [
+  [
+   "Kırmızı",
+   0
+  ],
+  [
+   "Turuncu",
+   30
+  ],
+  [
+   "Sarı",
+   60
+  ],
+  [
+   "Yeşil",
+   120
+  ],
+  [
+   "Camgöbeği",
+   180
+  ],
+  [
+   "Mavi",
+   240
+  ],
+  [
+   "Mor",
+   270
+  ],
+  [
+   "Macenta",
+   300
+  ]
+ ],
+ "bolgeler": [
+  [
+   "golge",
+   "Gölgeler"
+  ],
+  [
+   "orta",
+   "Orta tonlar"
+  ],
+  [
+   "parlak",
+   "Parlak alanlar"
+  ],
+  [
+   "genel",
+   "Genel"
+  ]
+ ],
+ "bagli": {
+  "kes_yari": "keskinlik",
+  "kes_maske": "keskinlik",
+  "vinyet_gen": "vinyet",
+  "gren_boy": "gren"
+ },
+ "yerel": [
+  "kirp",
+  "maskeler",
+  "lekeler",
+  "cekim_isigi",
+  "yildiz",
+  "bayrak",
+  "renk_etiketi",
+  "etiket",
+  "baslik",
+  "not",
+  "kopyalar",
+  "kopya"
+ ],
+ "hazir": [
+  [
+   "Siyah beyaz",
+   {
+    "doygunluk": -100,
+    "kontrast": 25,
+    "netlik": 15
+   }
+  ],
+  [
+   "Sıcak akşam",
+   {
+    "sicaklik": 28,
+    "golge": 20,
+    "canlilik": 15,
+    "rb_parlak_t": 42,
+    "rb_parlak_d": 25
+   }
+  ],
+  [
+   "Soğuk sabah",
+   {
+    "sicaklik": -25,
+    "kontrast": 8,
+    "rb_golge_t": 215,
+    "rb_golge_d": 25
+   }
+  ],
+  [
+   "Sinematik",
+   {
+    "kontrast": 18,
+    "parlak": -25,
+    "doygunluk": -12,
+    "rb_golge_t": 195,
+    "rb_golge_d": 35,
+    "rb_parlak_t": 35,
+    "rb_parlak_d": 30,
+    "vinyet": -20
+   }
+  ],
+  [
+   "Soluk film",
+   {
+    "kontrast": -18,
+    "siyah": 45,
+    "doygunluk": -15,
+    "gren": 25,
+    "rb_golge_t": 160,
+    "rb_golge_d": 12
+   }
+  ],
+  [
+   "Canlı manzara",
+   {
+    "canlilik": 40,
+    "sis": 18,
+    "netlik": 18,
+    "golge": 25,
+    "parlak": -30,
+    "hsl_d5": 15
+   }
+  ]
+ ],
+ "temalar": [
+  {
+   "id": "obsidyen",
+   "ad": "Obsidyen",
+   "koyu": true,
+   "renkler": {
+    "TUVAL": "#1c1c1c",
+    "PANEL": "#232323",
+    "CUBUK": "#2a2a2a",
+    "GIRDI": "#161616",
+    "CIZGI": "#383838",
+    "KENAR": "#4d4d4d",
+    "RAY": "#525252",
+    "SIFIR": "#737373",
+    "UZERI": "#333333",
+    "SECILI": "#3d3d3d",
+    "DUGME": "#343434",
+    "DUGME_UZERI": "#404040",
+    "KART": "#2b2b2b",
+    "KART_KENAR": "#383838",
+    "CUKUR": "#181818",
+    "YAZI": "#ebebeb",
+    "YAZI2": "#b8b8b8",
+    "YAZI3": "#9c9c9c",
+    "KAPALI": "#787878",
+    "TUTAMAC": "#dcdcdc",
+    "HATA": "#ff7b7b",
+    "VURGU": "#e8a33d",
+    "VURGU_UZERI": "#f2b65c",
+    "VURGU_BASILI": "#cc8c2c",
+    "VURGU_YAZI": "#181818"
+   }
+  },
+  {
+   "id": "gece",
+   "ad": "Gece Kayası",
+   "koyu": true,
+   "renkler": {
+    "TUVAL": "#181b20",
+    "PANEL": "#1f232a",
+    "CUBUK": "#262b34",
+    "GIRDI": "#14171c",
+    "CIZGI": "#343b47",
+    "KENAR": "#495262",
+    "RAY": "#4f596b",
+    "SIFIR": "#727e93",
+    "UZERI": "#2e3440",
+    "SECILI": "#38404f",
+    "DUGME": "#2f3542",
+    "DUGME_UZERI": "#3b4353",
+    "KART": "#262b33",
+    "KART_KENAR": "#343b47",
+    "CUKUR": "#15181d",
+    "YAZI": "#e8ecf2",
+    "YAZI2": "#b3bcc9",
+    "YAZI3": "#97a2b3",
+    "KAPALI": "#768194",
+    "TUTAMAC": "#d8dee9",
+    "HATA": "#ff7b7b",
+    "VURGU": "#e8a33d",
+    "VURGU_UZERI": "#f2b65c",
+    "VURGU_BASILI": "#cc8c2c",
+    "VURGU_YAZI": "#181818"
+   }
+  },
+  {
+   "id": "kagit",
+   "ad": "Sıcak Kâğıt",
+   "koyu": false,
+   "renkler": {
+    "TUVAL": "#e8e3d9",
+    "PANEL": "#f4f0e8",
+    "CUBUK": "#ebe6dc",
+    "GIRDI": "#fbf9f4",
+    "CIZGI": "#d5cec0",
+    "KENAR": "#b8afa0",
+    "RAY": "#b0a797",
+    "SIFIR": "#7d7567",
+    "UZERI": "#e2dcd0",
+    "SECILI": "#d8d0c1",
+    "DUGME": "#e5dfd3",
+    "DUGME_UZERI": "#dad2c3",
+    "KART": "#faf7f0",
+    "KART_KENAR": "#ddd6c8",
+    "CUKUR": "#e4ded2",
+    "YAZI": "#24211c",
+    "YAZI2": "#4f4940",
+    "YAZI3": "#615a4f",
+    "KAPALI": "#827a6d",
+    "TUTAMAC": "#3b362e",
+    "HATA": "#b3261e",
+    "VURGU": "#8f5406",
+    "VURGU_UZERI": "#784604",
+    "VURGU_BASILI": "#613803",
+    "VURGU_YAZI": "#fdfbf7"
+   }
+  },
+  {
+   "id": "studyo",
+   "ad": "Saf Stüdyo",
+   "koyu": false,
+   "renkler": {
+    "TUVAL": "#e6e7ea",
+    "PANEL": "#f5f6f8",
+    "CUBUK": "#eceef1",
+    "GIRDI": "#ffffff",
+    "CIZGI": "#d4d7dd",
+    "KENAR": "#b5bac4",
+    "RAY": "#aeb4bf",
+    "SIFIR": "#767c87",
+    "UZERI": "#e2e5ea",
+    "SECILI": "#d7dbe3",
+    "DUGME": "#e7e9ee",
+    "DUGME_UZERI": "#dce0e7",
+    "KART": "#fcfcfd",
+    "KART_KENAR": "#dcdfe5",
+    "CUKUR": "#e1e4e9",
+    "YAZI": "#1b1d21",
+    "YAZI2": "#4a4e57",
+    "YAZI3": "#5c616c",
+    "KAPALI": "#7c828e",
+    "TUTAMAC": "#343840",
+    "HATA": "#b3261e",
+    "VURGU": "#945600",
+    "VURGU_UZERI": "#7d4800",
+    "VURGU_BASILI": "#663a00",
+    "VURGU_YAZI": "#ffffff"
+   }
+  },
+  {
+   "id": "kontrast",
+   "ad": "Yüksek Kontrast",
+   "koyu": true,
+   "renkler": {
+    "TUVAL": "#080808",
+    "PANEL": "#101010",
+    "CUBUK": "#181818",
+    "GIRDI": "#050505",
+    "CIZGI": "#6e6e6e",
+    "KENAR": "#969696",
+    "RAY": "#8a8a8a",
+    "SIFIR": "#b5b5b5",
+    "UZERI": "#242424",
+    "SECILI": "#303030",
+    "DUGME": "#1f1f1f",
+    "DUGME_UZERI": "#2e2e2e",
+    "KART": "#161616",
+    "KART_KENAR": "#6e6e6e",
+    "CUKUR": "#000000",
+    "YAZI": "#ffffff",
+    "YAZI2": "#dcdcdc",
+    "YAZI3": "#c4c4c4",
+    "KAPALI": "#969696",
+    "TUTAMAC": "#ffffff",
+    "HATA": "#ff8f8f",
+    "VURGU": "#ffbe42",
+    "VURGU_UZERI": "#ffd070",
+    "VURGU_BASILI": "#e5a224",
+    "VURGU_YAZI": "#000000"
+   }
+  }
+ ],
+ "moduller": [
+  [
+   "Ayzıt",
+   "Fotoğraf",
+   "Işık, renk, maske ve onarım"
+  ]
+ ],
+ "en": {
+  "%s hazır ayarlara eklendi ve uygulandı.": "%s was added to presets and applied.",
+  "Asıl oran": "Original",
+  "Ayarlar": "Settings",
+  "Ayarları dosya olarak paylaş...": "Share settings as a file...",
+  "Ayarsız": "No settings",
+  "Açık kaynak, GPL-3.0. Fotoğrafların telefondan çıkmaz.": "Open source, GPL-3.0. Your photos never leave your phone.",
+  "Basılı tut: öncesi": "Hold: before",
+  "Beyazlar": "Whites",
+  "Bilgisayarda sürdür": "Continue on your computer",
+  "Bilgisayarda sürdür...": "Continue on your computer...",
+  "Bu dosya Tayf'ın ayar dosyası değil.": "This is not a Tayf settings file.",
+  "Bu düzenlemede telefonun gösteremediği ayarlar var, bilgisayarda yerinde durur: %s": "This edit has settings the phone can't show. They stay in place on your computer: %s",
+  "Bu fotoğraf tam boyda belleğe sığmadı. 2048 px seçip yeniden dene.": "This photo doesn't fit in memory at full size. Choose 2048 px and try again.",
+  "Bütün ayarları sıfırla": "Reset all settings",
+  "Camgöbeği": "Cyan",
+  "Canlı manzara": "Vivid landscape",
+  "Canlılık": "Vibrance",
+  "Cilt yumuşatma": "Skin smoothing",
+  "Denge": "Balance",
+  "Detay": "Detail",
+  "Dikey perspektif": "Vertical perspective",
+  "Dikey çevir": "Flip vertically",
+  "Dil": "Language",
+  "Diğer": "Other",
+  "Doku": "Texture",
+  "Dosya hazırlanamadı.": "The file could not be prepared.",
+  "Dosyadan ayar al...": "Load settings from a file...",
+  "Doygunluk": "Saturation",
+  "Düzenleme saklanamadı. Telefonda yer kalmamış olabilir.": "The edit could not be stored. Your phone may be out of space.",
+  "Eğiklik": "Tilt",
+  "Film greni": "Film grain",
+  "Fotoğraf": "Photo",
+  "Fotoğraf aç": "Open photo",
+  "Fotoğraf açılamadı. Silinmiş, taşınmış ya da bozuk olabilir.": "The photo could not be opened. It may be deleted, moved or damaged.",
+  "Fotoğraf kaydedilemedi. Telefonda yer kalmamış olabilir.": "The photo could not be saved. Your phone may be out of space.",
+  "Fotoğrafı kaydet": "Save photo",
+  "Fotoğrafın aslı ve düzenlemesi iki dosya olarak gider. İkisini bilgisayarda aynı klasöre koy, fotoğrafı Tayf'ta aç: düzenleme kaldığı yerden gelir.": "The original photo and its edit are sent as two files. Put both in the same folder on your computer and open the photo in Tayf: the edit continues where you left off.",
+  "Fotoğrafının aslı değişmez, yeni bir kopya oluşur.": "Your original stays as it is. This makes a new copy.",
+  "Galeriye kaydedildi: Pictures/Tayf": "Saved to gallery: Pictures/Tayf",
+  "Galeriye kaydet": "Save to gallery",
+  "Gece Kayası": "Night Rock",
+  "Genel": "General",
+  "Geri al": "Undo",
+  "Gren azaltma": "Noise reduction",
+  "Gren boyutu": "Grain size",
+  "Gölgeler": "Shadows",
+  "Gönder": "Send",
+  "Gücü": "Strength",
+  "Hakkında": "About",
+  "Hazır ayar": "Preset",
+  "Hazır ayar kaydet": "Save preset",
+  "Hazır ayar olarak kaydet...": "Save as preset...",
+  "Işık": "Light",
+  "Işık, renk, kırpma ve hazır ayarlar": "Light, color, crop and presets",
+  "Işık, renk, maske ve onarım": "Light, color, masks and retouching",
+  "Kapat": "Close",
+  "Kaydediliyor...": "Saving...",
+  "Kaydet": "Save",
+  "Keskinlik": "Sharpening",
+  "Keskinlik genişliği": "Sharpening radius",
+  "Kontrast": "Contrast",
+  "Kırmızı": "Red",
+  "Kırp": "Crop",
+  "LUT": "LUT",
+  "Leke düzeltmeleri": "Spot fixes",
+  "Listeden çıkar (fotoğrafın aslı silinmez)": "Remove from list (the original is not deleted)",
+  "Macenta": "Magenta",
+  "Maskeler": "Masks",
+  "Mavi": "Blue",
+  "Miktar": "Amount",
+  "Mor": "Purple",
+  "Netlik": "Clarity",
+  "Nokta rengi": "Point color",
+  "Objektif ve kalibrasyon": "Lens and calibration",
+  "Obsidyen": "Obsidian",
+  "Orta tonlar": "Midtones",
+  "Otomatik": "Auto",
+  "Parlak alanlar": "Highlights",
+  "Parlaklık": "Luminance",
+  "Paylaş": "Share",
+  "Pozlama": "Exposure",
+  "Renk": "Color",
+  "Renk greni azaltma": "Color noise reduction",
+  "Renk karışımı": "Color mix",
+  "Renk tonu": "Tint",
+  "Renklendirme": "Color grading",
+  "Saf Stüdyo": "Pure Studio",
+  "Sarı": "Yellow",
+  "Sağa döndür": "Rotate right",
+  "Serbest": "Free",
+  "Sil": "Delete",
+  "Sinematik": "Cinematic",
+  "Sis giderme": "Dehaze",
+  "Siyah beyaz": "Black and white",
+  "Siyahlar": "Blacks",
+  "Sola döndür": "Rotate left",
+  "Soluk film": "Faded film",
+  "Son açılanlar": "Recent",
+  "Soğuk sabah": "Cold morning",
+  "Sıcak Kâğıt": "Warm Paper",
+  "Sıcak akşam": "Warm evening",
+  "Sıcaklık": "Temperature",
+  "Sıfırla": "Reset",
+  "Tam boy": "Full size",
+  "Tarif": "Recipe",
+  "Tarifim": "My recipe",
+  "Tarifin adı": "Recipe name",
+  "Telefonda dosya seçici yok.": "There is no file picker on this phone.",
+  "Telefonun dili": "Phone language",
+  "Tema": "Theme",
+  "Temel": "Basic",
+  "Ton": "Hue",
+  "Turuncu": "Orange",
+  "Vazgeç": "Cancel",
+  "Vinyet": "Vignette",
+  "Vinyet genişliği": "Vignette size",
+  "Yalnız kenarlar": "Edges only",
+  "Yatay perspektif": "Horizontal perspective",
+  "Yatay çevir": "Flip horizontally",
+  "Yeşil": "Green",
+  "Yumuşak parıltı": "Soft glow",
+  "Yüksek Kontrast": "High Contrast",
+  "Çekim ışığı": "Shooting light",
+  "İleri al": "Redo",
+  "Şu anki ayarları kaydet...": "Save current settings..."
+ }
+}

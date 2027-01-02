@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- İzin istemez: fotoğraf sistemin seçicisinden gelir, kaydedilen yeni dosyadır. İnternet izni de yoktur, hiçbir şey telefondan çıkmaz. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:name=".Tayf"
+        android:allowBackup="true"
+        android:icon="@mipmap/simge"
+        android:label="Tayf"
+        android:largeHeap="true"
+        android:supportsRtl="false"
+        android:theme="@style/Tayf">
+
+        <activity
+            android:name=".AnaEkran"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ayzit.AyzitEkran"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="true"
+            android:label="Ayzıt"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter android:label="Ayzıt">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name=".ortak.Saglayici"
+            android:authorities="${applicationId}.paylas"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
