@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorSpace
@@ -19,6 +20,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import tayf.cekirdek.Ayar
 import tayf.cekirdek.Bolge
+import tayf.cekirdek.Duzlem
 import tayf.cekirdek.Isle
 import tayf.cekirdek.Kaynak
 import tayf.cekirdek.donusum
@@ -32,6 +34,13 @@ class BitmapKaynak(val b: Bitmap) : Kaynak {
     override val en = b.width
     override val boy = b.height
     override fun oku(x: Int, y: Int, w: Int, h: Int, c: IntArray) = b.getPixels(c, 0, w, x, y, w, h)
+}
+
+/** Dosyadaki maskenin gri PNG'si, 0..1. */
+fun maskeResmi(b: ByteArray): Duzlem? {
+    val r = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return null
+    val c = IntArray(r.width * r.height).also { r.getPixels(it, 0, r.width, 0, 0, r.width, r.height) }
+    return Duzlem(r.width, r.height, FloatArray(c.size) { (c[it] shr 16 and 255) / 255f })
 }
 
 fun IntArray.bitmap(en: Int, boy: Int): Bitmap = Bitmap.createBitmap(this, en, boy, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }

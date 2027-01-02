@@ -12,6 +12,9 @@ import tayf.cekirdek.Ayar
 import tayf.cekirdek.Bolge
 import tayf.cekirdek.Isle
 import tayf.cekirdek.Kaynak
+import tayf.cekirdek.Leke
+import tayf.cekirdek.Maske
+import tayf.cekirdek.Nokta
 import tayf.cekirdek.donusum
 import tayf.mobil.ortak.BitmapKaynak
 import tayf.mobil.ortak.Fotograf
@@ -82,6 +85,22 @@ class Cizici(private val c: Context, private val uri: Uri) {
             // Sürüklerken geç kalan kare de gösterilir; bırakınca yalnız sonuncusu
             ekranda { if (suruyor || n == surum) bitti(b, dagilim) }
         }
+    }
+
+    private val ortuSira = AtomicReference<(() -> Unit)?>()
+
+    /** Maskenin kapladığı yer, yarı saydam kırmızı. */
+    fun ortu(p: Ayar, g: List<Maske>, bitti: (Bitmap) -> Unit) = sirala(ortuSira, is_) {
+        val d = donusum(hizli.en, hizli.boy, p.kirp)
+        val a = Isle.maskeYeri(hizli, p, g)
+        // Renkler alfayla çarpılı değil: Bitmap kendisi çarpar
+        val b = Bitmap.createBitmap(IntArray(a.size) { (a[it].coerceIn(0f, 1f) * 140).toInt() shl 24 or 0xE0332C }, d.en, d.boy, Bitmap.Config.ARGB_8888)
+        ekranda { bitti(b) }
+    }
+
+    /** Lekenin kapanacağı dokuyu arar. */
+    fun leke(p: Ayar, n: List<Nokta>, r: Double, bitti: (Leke) -> Unit) {
+        if (!kapandi) is_.execute { Isle.lekeSil(kucuk, p, n, r).let { l -> ekranda { bitti(l) } } }
     }
 
     /** Kırmızı, yeşil ve mavinin 128 basamaklı dağılımı. */

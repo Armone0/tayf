@@ -106,6 +106,31 @@ internal fun Duzlem.gauss(sigma: Double): Duzlem {
     return ayrik(f, f)
 }
 
+/** k yarıçaplı, kenarı yumuşak dairede ortalama. Satırların içi toplam dizisinden okunur: daire büyüse de yavaşlamaz. */
+internal fun Duzlem.daire(k: Double): Duzlem {
+    val r = ceil(k).toInt()
+    val agir = Array(2 * r + 1) { j -> FloatArray(2 * r + 1) { i -> (k + 0.5 - kotlin.math.hypot((i - r).toDouble(), (j - r).toDouble())).coerceIn(0.0, 1.0).toFloat() } }
+    val bol = 1 / agir.sumOf { it.sum().toDouble() }.toFloat()
+    val y = Duzlem(en, boy)
+    val toplam = DoubleArray((en + 2 * r + 1) * boy)
+    val gen = en + 2 * r + 1
+    paralel(boy) { a, b -> for (s in a until b) for (x in 0 until en + 2 * r) toplam[s * gen + x + 1] = toplam[s * gen + x] + v[s * en + (x - r).coerceIn(0, en - 1)] }
+    paralel(boy) { a, b ->
+        for (s in a until b) for (j in agir.indices) {
+            val w = agir[j]
+            val g = (s + j - r).coerceIn(0, boy - 1)
+            val ilk = w.indexOfFirst { it == 1f }
+            val son = w.indexOfLast { it == 1f } + 1
+            for (x in 0 until en) {
+                var t = if (ilk < 0) 0.0 else toplam[g * gen + x + son] - toplam[g * gen + x + ilk]
+                for (i in w.indices) if (w[i] > 0 && w[i] < 1) t += w[i] * v[g * en + (x + i - r).coerceIn(0, en - 1)]
+                y.v[s * en + x] += (t * bol).toFloat()
+            }
+        }
+    }
+    return y
+}
+
 /** Kenar gücü (Sobel, 3x3). */
 internal fun Duzlem.kenar(): Duzlem {
     val fark = floatArrayOf(-1f, 0f, 1f)

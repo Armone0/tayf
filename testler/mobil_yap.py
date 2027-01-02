@@ -19,8 +19,8 @@ import moduller  # noqa: E402
 UYGULAMA = KOK / "android" / "uygulama" / "src" / "main"
 KODLAR = UYGULAMA / "kotlin"
 SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir", "yeni", "ayarlar",
-            "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik")
-MOBIL_YOL = {"kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"}  # masaüstünde olmayan
+            "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif")
+MOBIL_YOL = {"kamera": "M2.500 6h3.500l1.500-2.500h5L14 6h3.500v10.500h-15z M10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "objektif": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15z M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z"}  # masaüstünde olmayan
 
 
 def _sabit(dosya, ad):
@@ -36,7 +36,7 @@ def katalog():
     gruplar = {"isik": islem.ISIK, "renk": islem.RENK, "detay": detay, **{f"hsl_{t}": islem.HSL[t] for t in "tdp"}, "renklendirme": islem.RENKLENDIRME,
                "objektif": islem.OBJEKTIF + islem.SACAK, "kalibrasyon": islem.KALIBRASYON, "diger": islem.LUT}
     assert {k[0] for g in gruplar.values() for k in g} == {k[0] for k in islem.KAYDIRICILAR}, "islem.py'de yeni bir kaydırıcı grubu var, telefona da ekle"
-    return {"gruplar": gruplar, "renkler": islem.RENKLER, "bolgeler": islem.BOLGELER, "bagli": islem.BAGLI, "nokta": islem.NOKTA_RENK, "kopya": islem.KOPYA, "yerel": islem.YEREL,
+    return {"gruplar": gruplar, "renkler": islem.RENKLER, "bolgeler": islem.BOLGELER, "bagli": islem.BAGLI, "nokta": islem.NOKTA_RENK, "maske": islem.MASKE_AYAR, "maske_renk": islem.MASKE_RENK, "kopya": islem.KOPYA, "yerel": islem.YEREL,
             "hazir": list(islem.HAZIR.items())}
 
 
@@ -53,7 +53,7 @@ def temalar():
 
 def yazilar(d):
     """Telefonda görünen bütün Türkçe yazılar: katalogdaki adlar ve Kotlin kodundaki c("...")."""
-    y = {k[1] for ad, g in d["gruplar"].items() if ad != "diger" for k in g} | {r[0] for r in d["renkler"]} | {n[1] for n in d["nokta"]} | {k[0] for k in d["kopya"]} | {b[1] for b in d["bolgeler"]} | {h[0] for h in d["hazir"]}
+    y = {k[1] for ad, g in d["gruplar"].items() if ad != "diger" for k in g} | {r[0] for r in d["renkler"]} | {n[1] for n in d["nokta"] + d["maske"]} | {k[0] for k in d["kopya"]} | {b[1] for b in d["bolgeler"]} | {h[0] for h in d["hazir"]}
     y |= {t["ad"] for t in d["temalar"]} | {m[i] for m in d["moduller"] for i in (1, 2)}
     for f in sorted(KODLAR.rglob("*.kt")) + [KOK / "android" / "cekirdek" / "src" / "main" / "kotlin" / "tayf" / "cekirdek" / "Ayar.kt"]:
         kod = f.read_text(encoding="utf-8")
@@ -96,6 +96,12 @@ def uret():
 
 # ---------- örnek çıktılar ----------
 
+def ornek_resim():
+    import numpy as np
+    y, x = np.mgrid[:80, :120]
+    return (np.clip(1.5 - np.hypot(x - 50, y - 40) / 25, 0, 1) * 255).astype(np.uint8)
+
+
 def ornekler():
     """(ad, uzun kenar, ayar, bölge)"""
     for ad, h in islem.HAZIR.items():
@@ -116,6 +122,18 @@ def ornekler():
     yield "kalibrasyon", 1200, {"kal_golge": 60, "kal_t0": 40, "kal_d1": -50, "kal_t2": -70, "kal_d2": 60}, None
     yield "tek_renk", 1200, {"golge": 20, "renkler": [{"renk": [0.85, 0.75, 0.42], "ton": 120, "doygunluk": 30, "parlaklik": -40, "yayilim": 35},
                                                       {"renk": [0.6, 0.35, 0.15], "ton": -40, "doygunluk": -60, "parlaklik": 50, "yayilim": 20}]}, None
+    def maske(tur, ayar=None, **ek):
+        return {**islem.yeni_maske(tur), "ayar": ayar or {}, **ek}
+    vurus = {"n": [[0.3, 0.3], [0.5, 0.35], [0.6, 0.2]], "r": 0.06, "y": 0.5, "sil": False}
+    yield "maske_degrade", 1200, {"maskeler": [maske("dogrusal", {"pozlama": -1.5, "sicaklik": 40, "golge": 50}), maske("dairesel", {"pozlama": 1, "kontrast": 40, "beyaz": 30, "siyah": -30, "netlik": 50}, guc=0.7)]}, None
+    yield "maske_firca", 1200, {"kirp": {"don": 0, "yatay": True, "dikey": False, "aci": 5.0, "dikey_p": 10.0, "yatay_p": 0.0, "kutu": [0, 0, 1, 1]}, "maskeler": [
+        maske("firca", {"doygunluk": -80, "ton_kay": 60, "doku": 50, "keskinlik": -60}, vuruslar=[vurus, {"n": [[0.45, 0.33]], "r": 0.03, "y": 0.2, "sil": True}])]}, None
+    yield "maske_grup", 1200, {"maskeler": [maske("parlaklik", {"pozlama": -1, "rb_golge_t": 200, "rb_golge_d": 80, "parlak": -40}, alt=0.5, ust=0.9), maske("dairesel", birles="cikar"),
+                                            maske("renk", birles="ekle", renk=[0.6, 0.35, 0.15], tolerans=0.3), maske("dogrusal", birles="kesis", ters=True)], "golge": 30}, None
+    yield "maske_egri", 1200, {"maskeler": [maske("dairesel", ters=True, egri={"rgb": [[0, 0], [0.5, 0.3], [1, 1]], "b": [[0, 0.1], [1, 1]]}), maske("dogrusal", {"gren_azalt": 80, "canlilik": 60, "sis": 30, "ton": 30})]}, None
+    yield "maske_bulanik", 1200, {"maskeler": [maske("dairesel", {"bulanik": 80}, ters=True)]}, None
+    yield "maske_resim", 1200, {"maskeler": [maske("resim", {"pozlama": 1}, **{k: v for k, v in islem.resim_maskesi("Deneme", ornek_resim()).items() if k in ("ad", "png")})]}, None
+    yield "leke", 1200, {"lekeler": [{"n": [[0.25, 0.35]], "r": 0.02, "k": [0.05, 0.1]}, {"n": [[0.7, 0.4], [0.75, 0.42]], "r": 0.012, "k": [-0.06, 0.0]}]}, None
     yield "egik", 1200, {"kirp": {"don": 3, "yatay": False, "dikey": True, "aci": 7.3, "dikey_p": 25.0, "yatay_p": -10.0, "kutu": [0.2, 0.1, 0.9, 0.8]}, "pozlama": 0.3}, None
 
 

@@ -193,6 +193,102 @@ class EkranTest {
         assertTrue("geri önce menüyü kapatır", !a.isFinishing && t.height > boy + 300)
     }
 
+    private fun surukle(v: View, vararg n: Pair<Float, Float>) {
+        olay(v, MotionEvent.ACTION_DOWN, n[0].first, n[0].second)
+        n.drop(1).forEach { (x, y) -> olay(v, MotionEvent.ACTION_MOVE, x, y) }
+        olay(v, MotionEvent.ACTION_UP, n.last().first, n.last().second)
+    }
+
+    @Test
+    fun `maske ve leke`() {
+        yeniIs("alti")
+        val a = ac("alti")
+        cizilsin(a)
+        val t = bul<Tuval>(a).single()
+        fun ayar() = Depo(c).oku("alti")!!.ayar
+        fun yer(x: Float, y: Float) = t.fotoYeri.let { it.left + it.width() * x to it.top + it.height() * y }
+        tikla(a, "Maskeler")
+        cizilsin(a)
+        cek(a, "m0-bos")
+        tikla(a, "Fırça")
+        cizilsin(a)
+        surukle(t, yer(0.3f, 0.3f), yer(0.5f, 0.35f), yer(0.6f, 0.5f))
+        cizilsin(a)
+        val v = ayar().maskeler.single().vuruslar.single()
+        assertEquals(3, v.n.size)
+        val asil = BitmapFactory.decodeFile(foto.path)
+        assertEquals(0.3 * asil.width / maxOf(asil.width, asil.height), v.n[0].first, 0.01)
+        cek(a, "m1-firca")
+        // ikinci parmak gelince çizim olmaz, fotoğraf yakınlaşır
+        val en = t.fotoYeri.width()
+        fun iki(tur: Int, ara: Float) {
+            val o = yer(0.5f, 0.5f)
+            val n = Array(2) { MotionEvent.PointerCoords().apply { x = t.width / 2f + (if (it == 0) -ara else ara); y = o.second; pressure = 1f; size = 1f } }
+            val k = Array(2) { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+            val z = android.os.SystemClock.uptimeMillis()
+            t.dispatchTouchEvent(MotionEvent.obtain(z, z, tur, 2, k, n, 0, 0, 1f, 1f, 0, 0, 0, 0))
+        }
+        olay(t, MotionEvent.ACTION_DOWN, t.width / 2f - 100, yer(0.5f, 0.5f).second)
+        iki(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 100f)
+        for (i in 1..8) iki(MotionEvent.ACTION_MOVE, 100f + i * 30)
+        iki(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 340f)
+        olay(t, MotionEvent.ACTION_UP, t.width / 2f - 340, yer(0.5f, 0.5f).second)
+        cizilsin(a)
+        assertTrue("yakınlaşmadı", t.fotoYeri.width() > en * 1.3f)
+        assertEquals(1, ayar().maskeler.single().vuruslar.size)
+        tikla(a, "Yeni maske")
+        pencerede("Dairesel")
+        cizilsin(a)
+        assertEquals(2, ayar().maskeler.size)
+        val m = ayar().maskeler[1]
+        val g = yer(0.5f, 0.5f)
+        surukle(t, g, g.first + 40 to g.second + 90)
+        cizilsin(a)
+        assertTrue(ayar().maskeler[1].m.second > m.m.second && ayar().maskeler[1].rx == m.rx)
+        tikla(a, "Ters çevir")
+        cizilsin(a)
+        cek(a, "m2-dairesel")
+        sayfa(a, "Işık")
+        bul<Kaydirici>(a)[0].let { k -> repeat(3) { k.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null) } }
+        cizilsin(a)
+        assertTrue(ayar().maskeler[1].ayar.getValue("pozlama") < 0 && ayar().maskeler[0].ayar.values.all { it == 0.0 })
+        cek(a, "m3-isik")
+        for ((i, s) in listOf("Ton eğrisi", "Renklendirme").withIndex()) {
+            sayfa(a, s)
+            cizilsin(a)
+            cek(a, "m${4 + i}")
+        }
+        tikla(a, "Leke silme")
+        cizilsin(a)
+        surukle(t, yer(0.7f, 0.2f))
+        cizilsin(a)
+        val l = ayar().lekeler.single()
+        assertTrue("$l", l.k != null)
+        cek(a, "m6-leke")
+        tikla(a, "Geri getir")
+        cizilsin(a)
+        assertEquals(0, ayar().lekeler.size)
+        tikla(a, "Geri al")
+        cizilsin(a)
+        assertEquals(l.k, ayar().lekeler.single().k)
+    }
+
+    @Test
+    fun `masaustunun maske resmi okunur`() {
+        val o = java.io.ByteArrayOutputStream()
+        Bitmap.createBitmap(intArrayOf(-1, 0xFF000000.toInt()), 2, 1, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, o)
+        val png = java.util.Base64.getEncoder().encodeToString(o.toByteArray())
+        val a = Ayar.oku(JSONObject("""{"maskeler": [{"tur": "resim", "ad": "Kişi", "png": "$png"}]}"""))
+        assertEquals("resim", a.maskeler.single().tur)
+    }
+
+    /** Alt şeritte de aynı adda bölüm var; maskenin sayfası ondan önce gelir. */
+    private fun sayfa(a: Activity, ad: String) =
+        assertTrue(ad, hepsi(a.window.decorView).first { it.isClickable && (it as? android.widget.TextView)?.text == ad }.performClick())
+
+    private fun pencerede(ad: String) =
+        assertTrue(ad, hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).first { (it as? android.widget.TextView)?.text == ad }.performClick())
+
     private fun olay(v: View, tur: Int, x: Float, y: Float) {
         val t = android.os.SystemClock.uptimeMillis()
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, tur, x, y, 0))

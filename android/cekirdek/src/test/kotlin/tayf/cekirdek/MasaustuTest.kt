@@ -15,6 +15,9 @@ class MasaustuTest {
     private val ornek: JSONObject
 
     init {
+        Maske.resimCoz = { b ->
+            javax.imageio.ImageIO.read(b.inputStream())?.let { r -> Duzlem(r.width, r.height, FloatArray(r.width * r.height) { r.raster.getSample(it % r.width, it / r.width, 0) / 255f }) }
+        }
         Katalog.kur(JSONObject(File(System.getProperty("katalog")).readText()))
         val f = File(klasor, "ornekler.json")
         assertTrue(f.exists(), "Önce: python testler/mobil_yap.py ornek $klasor")
@@ -96,15 +99,16 @@ class MasaustuTest {
 
     @Test
     fun `taninmayan ayar kaybolmaz`() {
-        val d = JSONObject("""{"pozlama": 9, "sicaklik": "x", "maskeler": [{"tur": "dairesel"}], "yildiz": 4, "kirp": {"kutu": [0.5, 0, 0.4, 1], "aci": 3}}""")
+        val d = JSONObject("""{"pozlama": 9, "sicaklik": "x", "maskeler": [{"tur": "dairesel"}], "yildiz": 4, "lut": "x.cube", "lut_guc": 50, "kirp": {"kutu": [0.5, 0, 0.4, 1], "aci": 3}}""")
         val p = Ayar.oku(d)
         assertEquals(5.0, p["pozlama"])
         assertEquals(0.0, p["sicaklik"])
         assertEquals(Kirp.TAM, p.kirp.kutu)
-        assertEquals(listOf("Maskeler"), p.gosterilmeyen())
+        assertEquals("dairesel", p.maskeler.single().tur)
         val y = Ayar.oku(JSONObject(p.ile("golge", 20.0).hazirUygula(Ayar.oku(JSONObject("""{"kontrast": 10, "yildiz": 1}"""))).json().toString()))
         assertEquals(4, y.json().getInt("yildiz"))
         assertEquals(1, y.json().getJSONArray("maskeler").length())
+        assertEquals(listOf("LUT"), p.gosterilmeyen())
         assertEquals(listOf(10.0, 0.0, 3.0), listOf(y["kontrast"], y["golge"], y.kirp.aci))
         assertTrue(!y.tarif().has("maskeler") && !y.tarif().has("kirp") && y.tarif().has("kontrast"))
     }

@@ -627,6 +627,185 @@
    1
   ]
  ],
+ "maske": [
+  [
+   "pozlama",
+   "Pozlama",
+   -5,
+   5,
+   0.05
+  ],
+  [
+   "kontrast",
+   "Kontrast",
+   -100,
+   100,
+   1
+  ],
+  [
+   "parlak",
+   "Parlak alanlar",
+   -100,
+   100,
+   1
+  ],
+  [
+   "golge",
+   "Gölgeler",
+   -100,
+   100,
+   1
+  ],
+  [
+   "sicaklik",
+   "Sıcaklık",
+   -100,
+   100,
+   1
+  ],
+  [
+   "doygunluk",
+   "Doygunluk",
+   -100,
+   100,
+   1
+  ],
+  [
+   "netlik",
+   "Netlik",
+   -100,
+   100,
+   1
+  ],
+  [
+   "ton_kay",
+   "Rengi kaydır",
+   -180,
+   180,
+   1
+  ],
+  [
+   "beyaz",
+   "Beyazlar",
+   -100,
+   100,
+   1
+  ],
+  [
+   "siyah",
+   "Siyahlar",
+   -100,
+   100,
+   1
+  ],
+  [
+   "ton",
+   "Renk tonu",
+   -100,
+   100,
+   1
+  ],
+  [
+   "canlilik",
+   "Canlılık",
+   -100,
+   100,
+   1
+  ],
+  [
+   "doku",
+   "Doku",
+   -100,
+   100,
+   1
+  ],
+  [
+   "sis",
+   "Sis giderme",
+   -100,
+   100,
+   1
+  ],
+  [
+   "keskinlik",
+   "Keskinlik",
+   -100,
+   100,
+   1
+  ],
+  [
+   "gren_azalt",
+   "Gren azaltma",
+   0,
+   100,
+   1
+  ],
+  [
+   "bulanik",
+   "Bulanıklık",
+   0,
+   100,
+   1
+  ]
+ ],
+ "maske_renk": [
+  [
+   "rb_golge_t",
+   "Renk",
+   0,
+   360,
+   1
+  ],
+  [
+   "rb_golge_d",
+   "Miktar",
+   0,
+   100,
+   1
+  ],
+  [
+   "rb_orta_t",
+   "Renk",
+   0,
+   360,
+   1
+  ],
+  [
+   "rb_orta_d",
+   "Miktar",
+   0,
+   100,
+   1
+  ],
+  [
+   "rb_parlak_t",
+   "Renk",
+   0,
+   360,
+   1
+  ],
+  [
+   "rb_parlak_d",
+   "Miktar",
+   0,
+   100,
+   1
+  ],
+  [
+   "rb_genel_t",
+   "Renk",
+   0,
+   360,
+   1
+  ],
+  [
+   "rb_genel_d",
+   "Miktar",
+   0,
+   100,
+   1
+  ]
+ ],
  "kopya": [
   [
    "Işık",
@@ -1024,6 +1203,7 @@
  ],
  "en": {
   "%s hazır ayarlara eklendi ve uygulandı.": "%s was added to presets and applied.",
+  "Adını değiştir...": "Rename...",
   "Asıl oran": "Original",
   "Ayarlar": "Settings",
   "Ayarları dosya olarak paylaş...": "Share settings as a file...",
@@ -1036,10 +1216,13 @@
   "Beyazlar": "Whites",
   "Bilgisayarda sürdür": "Continue on your computer",
   "Bilgisayarda sürdür...": "Continue on your computer...",
+  "Boya": "Paint",
+  "Boyut": "Size",
   "Bu dosya Tayf'ın ayar dosyası değil.": "This is not a Tayf settings file.",
   "Bu düzenlemede telefonun gösteremediği ayarlar var, bilgisayarda yerinde durur: %s": "This edit has settings the phone can't show. They stay in place on your computer: %s",
   "Bu fotoğraf tam boyda belleğe sığmadı. 2048 px seçip yeniden dene.": "This photo doesn't fit in memory at full size. Choose 2048 px and try again.",
   "Bu fotoğrafta ışığın rengi okunamadı.": "The color of the light could not be read in this photo.",
+  "Bulanıklık": "Blur",
   "Burası çok koyu ya da çok parlak, başka bir yer dene.": "That spot is too dark or too bright, try another one.",
   "Bölümü sıfırla": "Reset section",
   "Bütün ayarları sıfırla": "Reset all settings",
@@ -1047,6 +1230,7 @@
   "Canlı manzara": "Vivid landscape",
   "Canlılık": "Vibrance",
   "Cilt yumuşatma": "Skin smoothing",
+  "Dairesel": "Radial",
   "Denge": "Balance",
   "Detay": "Detail",
   "Detay ve efekt": "Detail and effects",
@@ -1055,12 +1239,16 @@
   "Dil": "Language",
   "Diğer": "Other",
   "Doku": "Texture",
+  "Dolu yuvarlağı sürükleyince doku başka yerden alınır.": "Drag the filled circle to take the texture from another place.",
   "Dosya hazırlanamadı.": "The file could not be prepared.",
   "Dosyadan ayar al...": "Load settings from a file...",
   "Doygunluk": "Saturation",
+  "Doğrusal": "Linear",
   "Düzenleme saklanamadı. Telefonda yer kalmamış olabilir.": "The edit could not be stored. Your phone may be out of space.",
   "Dışa aktar": "Export",
   "Efekt": "Effects",
+  "En az": "Minimum",
+  "En çok": "Maximum",
   "Eğiklik": "Tilt",
   "Film greni": "Film grain",
   "Fotoğraf": "Photo",
@@ -1069,21 +1257,26 @@
   "Fotoğraf kaydedilemedi. Telefonda yer kalmamış olabilir.": "The photo could not be saved. Your phone may be out of space.",
   "Fotoğrafta değiştirmek istediğin renge dokun.": "Tap the color you want to change in the photo.",
   "Fotoğrafta gri ya da beyaz olması gereken bir yere dokun.": "Tap something in the photo that should be gray or white.",
+  "Fotoğrafta istediğin yeri boya. İki parmakla yakınlaşırsın.": "Paint the area you want. Zoom with two fingers.",
+  "Fotoğrafta maskelemek istediğin renge dokun.": "Tap the color you want to mask in the photo.",
   "Fotoğraftan bir renk seç; yalnız o renge benzeyen yerler değişir.": "Pick a color from the photo; only areas like it will change.",
   "Fotoğrafı kaydet": "Save photo",
   "Fotoğrafın aslı ve düzenlemesi iki dosya olarak gider. İkisini bilgisayarda aynı klasöre koy, fotoğrafı Tayf'ta aç: düzenleme kaldığı yerden gelir.": "The original photo and its edit are sent as two files. Put both in the same folder on your computer and open the photo in Tayf: the edit continues where you left off.",
   "Fotoğrafının aslı değişmez, yeni bir kopya oluşur.": "Your original stays as it is. This makes a new copy.",
+  "Fırça": "Brush",
   "Fıçı düzeltme": "Barrel correction",
   "Galeriye kaydedildi: Pictures/Tayf": "Saved to gallery: Pictures/Tayf",
   "Galeriye kaydet": "Save to gallery",
   "Gece Kayası": "Night Rock",
   "Genel": "General",
   "Geri al": "Undo",
+  "Geri getir": "Restore",
   "Gren azaltma": "Noise reduction",
   "Gren boyutu": "Grain size",
   "Gölgeler": "Shadows",
   "Gölgenin tonu": "Shadow hue",
   "Gönder": "Send",
+  "Göster": "Show",
   "Gücü": "Strength",
   "Hakkında": "About",
   "Hazır ayar kaydet": "Save preset",
@@ -1100,6 +1293,7 @@
   "Karışım": "Mix",
   "Kaydediliyor...": "Saving...",
   "Kaydet": "Save",
+  "Kesiştir...": "Intersect...",
   "Keskinlik": "Sharpening",
   "Keskinlik genişliği": "Sharpening radius",
   "Kontrast": "Contrast",
@@ -1113,9 +1307,23 @@
   "Kırpma ve döndürme": "Crop and rotate",
   "LUT": "LUT",
   "Leke düzeltmeleri": "Spot fixes",
+  "Leke silme": "Spot removal",
+  "Lekeye dokun ya da üstünü boya. Silinen lekenin noktasına dokununca seçilir.": "Tap a spot or paint over it. Tap a removed spot's dot to select it.",
+  "Lekeye dokun ya da üstünü boya. Çevresindeki dokuyla kapanır.": "Tap a spot or paint over it. It is filled with the surrounding texture.",
   "Listeden çıkar (fotoğrafın aslı silinmez)": "Remove from list (the original is not deleted)",
   "Macenta": "Magenta",
+  "Maske menüsü": "Mask menu",
+  "Maske, ayarı fotoğrafın yalnız bir yerine uygular.": "A mask applies settings to only one part of the photo.",
+  "Maskeden çıkar": "Subtract from mask",
+  "Maskeden çıkar...": "Subtract from mask...",
   "Maskeler": "Masks",
+  "Maskenin adı": "Mask name",
+  "Maskenin gücü": "Mask strength",
+  "Maskeye ekle": "Add to mask",
+  "Maskeye ekle...": "Add to mask...",
+  "Maskeyi aç": "Turn mask on",
+  "Maskeyi kapat": "Turn mask off",
+  "Maskeyi sil": "Delete mask",
   "Mavi": "Blue",
   "Mavi saçılma": "Blue fringing",
   "Mavi: doygunluk": "Blue: saturation",
@@ -1133,9 +1341,12 @@
   "Otomatik": "Auto",
   "Parlak alanlar": "Highlights",
   "Parlaklık": "Luminance",
+  "Parlaklık aralığı": "Luminance range",
   "Paylaş": "Share",
   "Pozlama": "Exposure",
+  "Rengi kaydır": "Shift color",
   "Renk": "Color",
+  "Renk aralığı": "Color range",
   "Renk greni azaltma": "Color noise reduction",
   "Renk karışımı (HSL)": "Color mix (HSL)",
   "Renk seç": "Pick a color",
@@ -1145,7 +1356,10 @@
   "Sarı": "Yellow",
   "Sağa döndür": "Rotate right",
   "Serbest": "Free",
+  "Seçili parçayı sil": "Delete selected part",
+  "Seçim": "Selection",
   "Sil": "Delete",
+  "Silgi": "Eraser",
   "Sinematik": "Cinematic",
   "Sis giderme": "Dehaze",
   "Siyah beyaz": "Black and white",
@@ -1166,6 +1380,7 @@
   "Telefonda dosya seçici yok.": "There is no file picker on this phone.",
   "Telefonun dili": "Phone language",
   "Tema": "Theme",
+  "Ters çevir": "Reverse",
   "Ton": "Hue",
   "Ton eğrisi": "Tone curve",
   "Turuncu": "Orange",
@@ -1173,18 +1388,23 @@
   "Vinyet": "Vignette",
   "Vinyet genişliği": "Vignette size",
   "Yalnız kenarlar": "Edges only",
+  "Yalnız kesiştiği yer": "Only where they intersect",
   "Yan yana": "Side by side",
   "Yatay perspektif": "Horizontal perspective",
   "Yatay çevir": "Flip horizontally",
   "Yayılım": "Range",
+  "Yeni maske": "New mask",
+  "Yeri": "Position",
   "Yeşil": "Green",
   "Yeşil saçak": "Green fringe",
   "Yeşil: doygunluk": "Green: saturation",
   "Yeşil: ton": "Green: hue",
   "Yumuşak parıltı": "Soft glow",
+  "Yumuşaklık": "Softness",
   "Yüksek Kontrast": "High Contrast",
   "Çekim ışığı": "Shooting light",
   "Çekim ışığı (yalnız RAW)": "Shooting light (RAW only)",
+  "Çoğalt": "Duplicate",
   "Önce bir fotoğrafın ayarlarını kopyala.": "Copy a photo's settings first.",
   "Öncesi": "Before",
   "İleri al": "Redo",
