@@ -1153,6 +1153,7 @@ class AyzitEkran : Activity(), Tuval.Dinleyen {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(istek: Int, sonuc: Int, d: Intent?) {
+        if (logoSonucu(istek, sonuc, d)) return
         val u = d?.data ?: return
         if (sonuc != RESULT_OK || !hazirMi) return
         if (istek == RENK_AL) return renkleriAl(u)
