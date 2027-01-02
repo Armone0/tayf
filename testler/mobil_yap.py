@@ -26,8 +26,9 @@ SIMGELER = ("geri", "ileri", "kirp", "oncesi", "diger", "sola", "saga", "cevir",
             "parlaklik", "filtre", "damlalik", "kapali", "acik", "aktar", "egri", "palet", "ogeler", "faderler", "gecis", "maske", "kamera", "sil", "otomatik", "firca", "silgi", "dogrusal", "elips", "ters", "goz", "leke", "objektif", "yildiz",
             "tahta", "imlec", "kalem", "sekil", "kutu", "daire", "baklava", "ok", "cizgi", "yazi", "not", "resim", "kement", "sigdir", "kopyala", "yukari", "asagi", "grup", "kilit", "klasor", "tik", "ok_sag", "gonder", "katmanlar", "kesistir", "histogram", "sifirla", "yapistir", "eksi",
             "vurgu", "degnek", "sablon", "igne", "baglanti", "makas", "olcu", "noktalar", "cerceve", "sunum", "ara", "harita", "carpi", "belge", "en_on", "en_arka", "ayna_x", "ayna_y", "hiza_sol", "hiza_orta", "hiza_sag", "hiza_ust", "hiza_dikey", "hiza_alt", "dagit_x", "dagit_y",
-             "hedef", "gecmis", "minyatur", "lut", "izgara", "kisi", "gokyuzu", "manzara")
-MOBIL_YOL = {"sunum": "M2.500 4h15v10h-15z M8.500 6.500l4 2.500-4 2.500z M7 17h6", "harita": "M3 4h14v12H3z M9.500 9.500h5v4h-5z", "carpi": "M5 5l10 10 M15 5L5 15",
+             "hedef", "gecmis", "minyatur", "lut", "izgara", "kisi", "gokyuzu", "manzara", "tasarim", "cikartma")
+MOBIL_YOL = {"cikartma": "M17 11V5.500A2.500 2.500 0 0 0 14.500 3h-9A2.500 2.500 0 0 0 3 5.500v9A2.500 2.500 0 0 0 5.500 17H11z M17 11h-3.500a2.500 2.500 0 0 0-2.500 2.500V17 M7 7.500h0.010 M12 7.500h0.010 M7 10.500c1 1.500 3 1.800 4.500 0.800",
+             "sunum": "M2.500 4h15v10h-15z M8.500 6.500l4 2.500-4 2.500z M7 17h6", "harita": "M3 4h14v12H3z M9.500 9.500h5v4h-5z", "carpi": "M5 5l10 10 M15 5L5 15",
              "olcu": "M3 7h14v6H3z M6 7v2.500 M9 7v3.500 M12 7v2.500 M15 7v2.500", "en_on": "M5 3.500h10 M10 17V7 M6 11l4-4 4 4", "en_arka": "M5 16.500h10 M10 3v10 M6 9l4 4 4-4",
              "noktalar": "M5 5h0.010 M10 5h0.010 M15 5h0.010 M5 10h0.010 M10 10h0.010 M15 10h0.010 M5 15h0.010 M10 15h0.010 M15 15h0.010", "histogram": "M3 17h14 M4.500 14v-3 M7.500 14v-7 M10.500 14V4 M13.500 14V8.500 M16 14v-2", "sifirla": "M4 10a6 6 0 1 0 2-4.500 M6.500 2.500L5.500 6l3.500 1", "eksi": "M4 10h12",
              "hedef": "M10 1.500v4.500 M7.800 3.700L10 1.500l2.200 2.200 M10 18.500v-4.500 M7.800 16.300L10 18.500l2.200-2.200 M10 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5z",
@@ -76,19 +77,29 @@ def sekiller():
     return {"sekiller": [[bolum, [[ad, belge(L)] for ad, L in S]] for bolum, S in tahtasekil.SEKILLER], "tahtalar": [[ad, belge(kur())] for ad, _, kur in tahtasekil.TAHTALAR]}
 
 
+def umay():
+    """Telefondaki Umay'ın malzemesi; çizimleri Qt kurar, o yüzden yalnız gerekince yüklenir."""
+    import mobil_umay
+    return mobil_umay
+
+
 def yazilar(d):
     """Telefonda görünen bütün Türkçe yazılar: katalogdaki adlar ve Kotlin kodundaki c("...")."""
     y = {k[1] for ad, g in d["gruplar"].items() if ad != "diger" for k in g} | {r[0] for r in d["renkler"]} | {n[1] for n in d["nokta"] + d["maske"]} | {k[0] for k in d["kopya"]} | {b[1] for b in d["bolgeler"]} | {h[0] for h in d["hazir"]}
     y |= {t["ad"] for t in d["temalar"]} | {m[i] for m in d["moduller"] for i in (1, 2)}
     for ad, b in [x for _, L in d["akana"]["sekiller"] for x in L] + d["akana"]["tahtalar"]:
         y |= {ad} | {o["metin"] for o in b["ogeler"] if o.get("metin")}
-    y |= {b[0] for b in d["akana"]["sekiller"]}
+    y |= {b[0] for b in d["akana"]["sekiller"]} | umay().yazilar(d["umay"])
     y |= {*arkaplan.KISI_YERI, *arkaplan.MANZARA_YERI, "Gökyüzü", "Konu", "Derinlik"}  # bulunan maskelerin adı
     for f in sorted(KODLAR.rglob("*.kt")) + [KOK / "android" / "cekirdek" / "src" / "main" / "kotlin" / "tayf" / "cekirdek" / "Ayar.kt"]:
         kod = f.read_text(encoding="utf-8")
         y |= {json.loads(s) for s in re.findall(r'\bc\(("(?:[^"\\]|\\.)*")', kod)}
         if f.name == "Ayar.kt":  # gosterilmeyen() adları
             y |= {json.loads(s) for s in re.findall(r'(?:add\(| to )("(?:[^"\\]|\\.)*")', kod)}
+        if f.parent.name == "umay":  # filtrelerin, karışımların, yazı stillerinin adları
+            y |= {s for s in re.findall(r'"([^"]+)" to (?:BlendMode|"""|\{ k)', kod)}
+    kod = (KOK / "android" / "cekirdek" / "src" / "main" / "kotlin" / "tayf" / "cekirdek" / "umay" / "Efekt.kt").read_text(encoding="utf-8")
+    y |= {"Bulanık", *re.findall(r'"([^"]+)" to \d', kod)}
     return y
 
 
@@ -114,12 +125,14 @@ def uret():
     """{dosya: içerik}"""
     d = katalog()
     d["temalar"] = temalar()
-    d["moduller"] = [[m[0], m[2], m[3]] for m in moduller.MODULLER if m[0] in ("Ayzıt", "Akana")]  # telefondaki modüller, masaüstündeki sırayla
+    d["moduller"] = [[m[0], m[2], m[3]] for m in moduller.MODULLER if m[0] in ("Ayzıt", "Umay", "Akana")]  # telefondaki modüller, masaüstündeki sırayla
     d["akana"] = sekiller()
+    d["umay"] = umay().uret()
     d["en"] = ingilizce(d)
     yollar = _sabit("tema.py", "YOLLAR")
-    akana = d.pop("akana")
-    sonuc = {UYGULAMA / "assets" / "akana.json": json.dumps(akana, ensure_ascii=False, separators=(",", ":")) + "\n", UYGULAMA / "assets" / "tayf.json": json.dumps(d, ensure_ascii=False, indent=1) + "\n"}
+    akana, tasarim = d.pop("akana"), d.pop("umay")
+    sonuc = {UYGULAMA / "assets" / "umay.json": json.dumps(tasarim, ensure_ascii=False, separators=(",", ":")) + "\n",
+             UYGULAMA / "assets" / "akana.json": json.dumps(akana, ensure_ascii=False, separators=(",", ":")) + "\n", UYGULAMA / "assets" / "tayf.json": json.dumps(d, ensure_ascii=False, indent=1) + "\n"}
     for ad in SIMGELER:
         sonuc[UYGULAMA / "res" / "drawable" / f"s_{ad}.xml"] = simge(MOBIL_YOL.get(ad) or yollar[ad])
     return sonuc

@@ -56,18 +56,22 @@ import tayf.mobil.ortak.tercih
 import tayf.mobil.ortak.yazi
 import tayf.mobil.ortak.yer
 import tayf.mobil.ortak.yuvarlak
+import tayf.mobil.umay.UmayDepo
+import tayf.mobil.umay.UmayEkran
 import java.io.IOException
 
 /** Açılış: modüller, son açılanlar, ayarlar. Telefona yeni modül gelince buraya kendi kartıyla eklenir. */
 class AnaEkran : Activity() {
     private lateinit var depo: Depo
     private lateinit var tahtalar: TahtaDepo
+    private lateinit var tasarimlar: UmayDepo
     private lateinit var liste: LinearLayout
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         depo = Depo(this)
         tahtalar = TahtaDepo(this)
+        tasarimlar = UmayDepo(this)
         liste = dizi(true)
         kokKur(ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
@@ -179,8 +183,8 @@ class AnaEkran : Activity() {
         Depo.resimYazildi = null
     }
 
-    /** Son açılanlardan biri; fotoğraf ya da tahta. */
-    private class Son(val ad: String, val zaman: Long, val resim: java.io.File, val simge: Int, val silme: String, val ac: () -> Unit, val sil: () -> Unit)
+    /** Son açılanlardan biri; fotoğraf, tahta ya da tasarım. soru: silmeden önce sorulan. */
+    private class Son(val ad: String, val zaman: Long, val resim: java.io.File, val simge: Int, val silme: String, val ac: () -> Unit, val sil: () -> Unit, val soru: String = "")
 
     private fun sonlar() {
         liste.removeAllViews()
@@ -188,7 +192,9 @@ class AnaEkran : Activity() {
         val hepsi = (isler.map { i ->
             Son(i.ad, i.zaman, depo.kucukResim(i.id), 0, c("Listeden çıkar"), { startActivity(Intent(this, AyzitEkran::class.java).putExtra(AyzitEkran.ID, i.id)) }, { depo.sil(i) })
         } + tahtalar.hepsi().map { i ->
-            Son(i.ad, i.zaman, tahtalar.kucukResim(i.id), R.drawable.s_tahta, c("Tahtayı sil"), { startActivity(AkanaEkran.ac(this, i.id)) }, { tahtalar.sil(i.id) })
+            Son(i.ad, i.zaman, tahtalar.kucukResim(i.id), R.drawable.s_tahta, c("Tahtayı sil"), { startActivity(AkanaEkran.ac(this, i.id)) }, { tahtalar.sil(i.id) }, c("Bu tahta silinsin mi?"))
+        } + tasarimlar.hepsi().map { i ->
+            Son(i.ad, i.zaman, tasarimlar.kucukResim(i.id), R.drawable.s_tasarim, c("Tasarımı sil"), { startActivity(UmayEkran.ac(this, i.id)) }, { tasarimlar.sil(i.id) }, c("Bu tasarım silinsin mi?"))
         }).sortedByDescending { it.zaman }
         if (hepsi.isEmpty()) return
         liste.addView(dizi(false) {
@@ -209,7 +215,7 @@ class AnaEkran : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             BitmapFactory.decodeFile(i.resim.path)?.let(::setImageBitmap)
         }, FrameLayout.LayoutParams(DOLU, DOLU))
-        if (i.simge != 0) addView(yazi(i.ad, 11f).tekSatir().apply {  // tahtanın adı; fotoğrafı resmi anlatır
+        if (i.simge != 0) addView(yazi(i.ad, 11f).tekSatir().apply {  // tahtanın, tasarımın adı; fotoğrafı resmi anlatır
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(8), 0)
             setBackgroundColor(T.KART and 0xFFFFFF or 0xD9000000.toInt())
@@ -226,7 +232,7 @@ class AnaEkran : Activity() {
             menu(i.ad, listOf(
                 Satir(c("Aç"), if (i.simge == 0) R.drawable.s_resim else i.simge, tik = i.ac),
                 Satir(i.silme, R.drawable.s_sil, aciklama = if (i.simge == 0) c("Fotoğrafın aslı silinmez, düzenlemesi silinir.") else "", tehlike = true) {
-                    if (i.simge == 0) sil() else onayla(c("Bu tahta silinsin mi?"), c("Geri alınamaz."), c("Sil"), sil)
+                    if (i.simge == 0) sil() else onayla(i.soru, c("Geri alınamaz."), c("Sil"), sil)
                 },
             ))
             true

@@ -747,51 +747,6 @@ class AkanaEkran : Activity(), Gorunum.Dinleyen {
         }, yer(en, dp(42)))
     }
 
-    private fun renkSor(ilk: String, tamam: (String) -> Unit) {
-        lateinit var secici: RenkSecici
-        val ornek = GradientDrawable().apply {
-            cornerRadius = dp(14f)
-            setColor(Color.parseColor(ilk))
-        }
-        var elle = true
-        val kutu = EditText(this).apply {
-            setText(ilk)
-            setTextColor(T.YAZI)
-            textSize = 16f
-            isSingleLine = true
-            contentDescription = c("Renk kodu")
-            filters = arrayOf(InputFilter.LengthFilter(7))
-            background = yuvarlak(T.GIRDI, 14f, T.CIZGI)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable) {
-                    if (!elle || !Regex("#?[0-9a-fA-F]{6}").matches(s)) return
-                    secici.yaz("#" + s.toString().removePrefix("#"))
-                    ornek.setColor(Color.parseColor(secici.renk))
-                }
-            })
-        }
-        secici = RenkSecici(this, ilk) { r ->
-            ornek.setColor(Color.parseColor(r))
-            elle = false
-            kutu.setText(r)
-            elle = true
-        }
-        AltPencere(this, c("Renk")) { p ->
-            addView(secici, yer(DOLU, dp(240)))
-            addView(dizi(false) {
-                addView(View(context).apply { background = ornek }, yer(dp(48), dp(48)).bosluk(sag = dp(10)))
-                addView(kutu, yer(0, dp(48), 1f))
-            }, yer(DOLU, SARMA).bosluk(ust = dp(16)))
-            addView(pencereDugmeleri(dugme(c("Vazgeç")) { p.kapat() }, dugme(c("Uygula"), true) {
-                p.kapat()
-                tamam(secici.renk)
-            }), yer(DOLU, SARMA).bosluk(ust = dp(14)))
-        }.ac()
-    }
-
     private fun panelKur() {
         panel.removeAllViews()
         val lp = panel.layoutParams as LinearLayout.LayoutParams

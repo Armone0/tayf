@@ -126,17 +126,20 @@ Kaydırıcılar takılmasın diye önizleme fotoğrafın küçük bir kopyasınd
 
 ## Android uygulaması
 
-`android/` klasöründe, Kotlin ile, ek kitaplık olmadan. Şimdilik Ayzıt ve Akana var.
+`android/` klasöründe, Kotlin ile, ek kitaplık olmadan. Şimdilik Ayzıt, Akana ve Umay var.
 
 | Yer | İşi |
 |---|---|
 | `cekirdek/` | `islem.isle()`'nin karşılığı, ayar dosyası, kırpma. Android'i bilmez; sonucu masaüstüyle karşılaştırılarak denenir |
 | `cekirdek/.../tahta/` | `tahta.py`'nin karşılığı: öğeler, oklar, elle çizilmiş görünüm, `.tht` dosyası |
+| `cekirdek/.../umay/` | Umay'ın belgesi, hazır malzemesi, efektleri ve düz zemin silmesi. Masaüstündeki Umay'ın uyarlaması değil, yalnız telefon için |
 | `uygulama/.../ortak/` | Tema, dil, kaydırıcı, pencere, saklama, paylaşma: yeni modül bunları kullanır |
 | `uygulama/.../ayzit/` | Ayzıt'ın ekranı |
 | `uygulama/.../akana/` | Akana'nın ekranı; duran öğeler ekran kartında hazır katmanda tutulur |
+| `uygulama/.../umay/` | Umay: `Cizer` ekranı da dosyayı da çizer, `Tuval` parmakla düzenleme, `Resimler` filtreli fotoğrafların arka planda hesabı, `Paneller` araçların ayarları |
 | `en.json` | Masaüstünün sözlüğünde olmayan telefon yazılarının İngilizcesi |
 | `assets/*.onnx` | Kişi ve manzara modelleri derlerken `tayf/model`'den kopyalanır. ONNX Runtime yalnız arm64 için eklenir; öykünücüde `-PtayfAbi=x86_64`. Paketin istediği internet izni `AndroidManifest.xml`'de kaldırılır, geri gelirse `EkranTest` düşer |
+| `assets/umay.json` | Elle yazılmaz: hazır boylar, şablonlar ve çıkartmalar; `testler/mobil_umay.py` masaüstündeki `tasarim.py` ve `tasarimsablon.py`'den alır, `mobil_yap.py` yazar |
 | `assets/tayf.json`, `assets/akana.json`, `res/drawable/s_*.xml` | Elle yazılmaz: `python testler/mobil_yap.py` ayarları, hazır ayarları, temaları, Akana'nın hazır şekillerini ve simgeleri masaüstünün kodundan alır |
 
 Düzenleme `.duzen.json`, hazır ayar `.tayf` olarak iki tarafta da açılır. Telefonun gösteremediği ayarlar (çekim ışığı, telefonda bulunmayan LUT dosyası) silinmeden taşınır. Akana'nın `.tht` dosyası iki tarafta aynıdır. `islem.py`'de ya da `tahta.py`'de bir hesap değişirse Kotlin'deki karşılığı da değişir, yoksa GitHub'daki Android işi düşer. `tahtatani.py` ve `tahtasekil.py` için de böyledir.
