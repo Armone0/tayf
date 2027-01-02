@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.armone0.tayf"
         minSdk = 29  // Android 10: galeriye izin istemeden kaydedilir
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
         // Öykünücüde denemek için: -PtayfAbi=x86_64
         ndk.abiFilters += providers.gradleProperty("tayfAbi").getOrElse("arm64-v8a")
     }

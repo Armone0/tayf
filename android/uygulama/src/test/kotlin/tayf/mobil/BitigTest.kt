@@ -154,7 +154,9 @@ class BitigTest {
         assertEquals("aynı dosya bir kez saklanır", 1, PdfDepo(c).hepsi().size)
         bekle { PdfDepo(c).kucukResim(PdfDepo(c).hepsi()[0].id).exists() }
         val menu = Robolectric.buildActivity(AnaEkran::class.java).setup().get()
-        assertTrue(hepsi(menu.window.decorView).last { it.isClickable && it.contentDescription == PdfDepo(c).hepsi()[0].ad }.performClick())
+        val ad = PdfDepo(c).hepsi()[0].ad
+        assertTrue(hepsi(menu.window.decorView).last { it.contentDescription == "Bitig: $ad, 1 iş" }.performClick())
+        assertTrue(hepsi(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView).first { it.contentDescription == ad }.performClick())
         assertEquals(BitigEkran::class.java.name, shadowOf(menu).nextStartedActivity.component!!.className)
     }
 

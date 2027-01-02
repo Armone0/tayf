@@ -397,7 +397,8 @@ class EkranTest {
         val b = Robolectric.buildActivity(AnaEkran::class.java).setup().get()
         tikla(b, "Ayarlar")
         pencereCek(b, "p5-ayarlar")
-        hepsi(b.window.decorView).first { it.contentDescription == "köpek.jpg" }.performLongClick()
+        hepsi(b.window.decorView).first { it.contentDescription?.startsWith("Ayzıt: ") == true }.performClick()
+        hepsi(pencere()).first { it.contentDescription == "köpek.jpg" }.performLongClick()
         pencereCek(b, "p6-son")
     }
 
