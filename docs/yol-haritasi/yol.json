@@ -294,11 +294,17 @@
   {"id": "ayzitders", "ad": "Ayzıt dersleri: yedi kurs, 27 ders", "m": "ayzit", "d": "bitti", "ilgili": ["egitim"], "not": "Işıktan maskelere; okur, gerçek bir fotoğrafın üstünde adım adım yaparsın.", "pr": 174},
   {"id": "9.7", "ad": "Öbür modüllere uygulamalı dersler ve kurslar", "m": "ortak", "d": "plan", "bekler": ["9.1", "9.2", "9.3", "9.4", "9.5"], "ilgili": ["egitim", "ayzitders"], "not": "Ders uygulamanın içinde, modülü kullanarak yapılır. Ayrıntılı olacak; 3.0'ın son işi.", "onay": "başlama"}
 ]},
-{"id":"faz10","no":"Faz 10","ad":"Tayf Mobil","tarih":"","ozet":"Ayrı ve küçük bir telefon uygulaması. Android'de Ayzıt ve Akana; bütün Tayf telefona taşınmayacak.","isler":[
-  {"id": "10.1", "ad": "Telefonda Ayzıt (Android)", "m": "ayzit", "d": "simdi", "ilgili": ["isik"], "not": "Işık, eğri, renk, kırpma, objektif, kişiyi ve gökyüzünü kendisi bulan maskeler, leke silme, kolaj, çerçeve ve kütüphane hazır, telefonda sınanıyor."},
-  {"id": "10.2", "ad": "Telefonda başlayıp bilgisayarda sürdürme", "m": "ayzit", "d": "simdi", "bekler": ["10.1"], "not": "Telefondaki düzenleme bilgisayarda Ayzıt'ta açılır."},
+{"id":"faz10","no":"Faz 10","ad":"Tayf Mobil","tarih":"","ozet":"Ayrı bir telefon uygulaması. Android'de Ayzıt ve Akana hazır; sırada altı modül daha var, ağır işler bilgisayarda kalır.","isler":[
+  {"id": "10.1", "ad": "Telefonda Ayzıt (Android)", "m": "ayzit", "d": "bitti", "ilgili": ["isik"], "not": "Işık, eğri, renk, kırpma, objektif, kişiyi ve gökyüzünü kendisi bulan maskeler, leke silme, kolaj, çerçeve ve kütüphane.", "pr": 315},
+  {"id": "10.2", "ad": "Telefonda başlayıp bilgisayarda sürdürme", "m": "ayzit", "d": "simdi", "bekler": ["10.1"], "not": "Telefondaki düzenleme bilgisayarda Ayzıt'ta açılır. Gerçek telefonda sınanacak."},
   {"id": "10.3", "ad": "iPhone sürümü", "m": "ayzit", "d": "plan", "bekler": ["10.1"], "not": "Mac bilgisayar ve ücretli geliştirici hesabı gerekir.", "onay": "ücretli hesap"},
-  {"id": "10.4", "ad": "Telefona Umay", "m": "tasarim", "d": "karar", "bekler": ["10.1"], "ilgili": ["tasarimmodul"], "not": "İlk sürüm tutarsa. Korkut ve video bilgisayarda kalır."},
-  {"id": "10.5", "ad": "Telefonda Akana (Android)", "m": "tahta", "d": "simdi", "ilgili": ["tahtamodul"], "not": "Kalem, şekil, ok, yazı, not, resim, hazır şekiller, çerçeve, sunum, arama, PDF ve SVG hazır, telefonda sınanıyor. Aynı tahta dosyası bilgisayarda da açılır."}
+  {"id": "10.4", "ad": "Telefona özel Umay", "m": "tasarim", "d": "simdi", "bekler": ["10.1"], "ilgili": ["tasarimmodul"], "not": "Umay ile Ülgen'in telefona uyan yanları bir arada: hazır boylar ve şablonlar, yazı, çıkartma, arka plan silme, karışım ve efektler. Ağır işler bilgisayarda kalır."},
+  {"id": "10.5", "ad": "Telefonda Akana (Android)", "m": "tahta", "d": "bitti", "ilgili": ["tahtamodul"], "not": "Kalem, şekil, ok, yazı, not, resim, hazır şekiller, çerçeve, sunum, arama, PDF ve SVG. Aynı tahta dosyası bilgisayarda da açılır.", "pr": 313},
+  {"id": "10.6", "ad": "Telefonda Bitig: PDF görüntüleyici", "m": "pdf", "d": "plan", "ilgili": ["pdfmodul"], "not": "Bir PDF'e basınca “birlikte aç” listesinde Tayf-Bitig çıkar. Arama, kopyalama, gece okuma.", "onay": "başlama"},
+  {"id": "10.7", "ad": "Telefonda Bitig: düzenleme ve tarama", "m": "pdf", "d": "plan", "bekler": ["10.6"], "ilgili": ["pdfmodul", "4.3"], "not": "Birleştirme, sayfa sıralama, imza, karartma, kâğıdı kamerayla tarama.", "onay": "başlama ve paket"},
+  {"id": "10.8", "ad": "Telefonda Alaz", "m": "cevirici", "d": "plan", "bekler": ["10.6"], "ilgili": ["cevirici"], "not": "Önce görsel ve PDF, sonra Word belgeleri, videodan sonra ses ve video.", "onay": "başlama"},
+  {"id": "10.9", "ad": "Telefonda Mergen", "m": "piksel", "d": "plan", "ilgili": ["pikselmodul"], "not": "Kalem, palet, katman, kareler ve GIF. Aynı dosya bilgisayarda da açılır.", "onay": "başlama"},
+  {"id": "10.10", "ad": "Telefonda Tepegöz", "m": "video", "d": "plan", "ilgili": ["videomodul"], "not": "Kesme, yazı, müzik, geçiş, dikey video ve MP4. Çok kamera ve maske bilgisayarda kalır.", "onay": "başlama ve paket"},
+  {"id": "10.11", "ad": "Telefonda Korkut", "m": "sesvideo", "d": "plan", "ilgili": ["sesmodul"], "not": "Ritim, piyano rulosu, çalgılar ve kayıt. Önce sesin gecikmesi telefonda ölçülür.", "onay": "başlama"}
 ]}
 ]}
