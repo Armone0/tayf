@@ -64,7 +64,8 @@ def sekiller():
     def belge(L):
         if len({o.id for o in L}) < len(L):
             L = [o._replace(id=i) for i, o in enumerate(L, 1)]
-        return json.loads(tahta.yaz(tahta.Belge(tuple(L))))
+        # Windows ile Linux'un sinüsü son basamakta ayrılır; yuvarlanmazsa dosya iki yerde iki türlü çıkar
+        return json.loads(tahta.yaz(tahta.Belge(tuple(L))), parse_float=lambda x: round(float(x), 6) + 0.0)
     return {"sekiller": [[bolum, [[ad, belge(L)] for ad, L in S]] for bolum, S in tahtasekil.SEKILLER], "tahtalar": [[ad, belge(kur())] for ad, _, kur in tahtasekil.TAHTALAR]}
 
 
